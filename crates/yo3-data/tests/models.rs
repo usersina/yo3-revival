@@ -112,7 +112,7 @@ fn a_figures_scale_and_width_resize_the_whole_body_about_its_feet_and_keep_its_a
         model.each_frame(&mut |f| {
             for item in &f.items {
                 if let FrameItem::Mesh(m) = item && m.name == b"bodyShape1" {
-                    for c in m.positions.chunks_exact(12) {
+                    for c in m.positions.as_chunks::<12>().0 {
                         let v: Vec<f32> = c.chunks(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
                         top = top.max(v[1]); wide = wide.max(v[0].abs()); deep = deep.max(v[2].abs());
                     }

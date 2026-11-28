@@ -137,7 +137,7 @@ fn rename_materials(frame: &mut Frame, model: &str) {
         match item {
             FrameItem::Mesh(m) => for p in &mut m.parts {
                 if let MeshPart::Materials { materials, .. } = p {
-                    for r in materials { if let MaterialRef::Named(n) = r && n.to_ascii_lowercase() != b"lambert1" { n.extend(format!("_{model}").bytes()) } }
+                    for r in materials { if let MaterialRef::Named(n) = r && !n.eq_ignore_ascii_case(b"lambert1") { n.extend(format!("_{model}").bytes()) } }
                 }
             },
             FrameItem::Child(c) => rename_materials(c, model),
@@ -341,9 +341,9 @@ pub fn resize(model: &mut Model, k: [f32; 3]) {
                 FrameItem::Matrix(m) => scale_translation(m, k),
                 FrameItem::Child(c) => walk(c, k),
                 FrameItem::Mesh(mesh) => {
-                    for c in mesh.positions.chunks_exact_mut(12) {
-                        for i in 0..3 {
-                            let v = f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()) * k[i];
+                    for c in mesh.positions.as_chunks_mut::<12>().0 {
+                        for (i, f) in k.iter().enumerate() {
+                            let v = f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()) * f;
                             c[4 * i..4 * i + 4].copy_from_slice(&v.to_le_bytes());
                         }
                     }
@@ -364,9 +364,9 @@ pub fn resize(model: &mut Model, k: [f32; 3]) {
                     for (kind, keys) in tracks.iter_mut() {
                         if *kind != 2 { continue }
                         for key in keys.iter_mut() {
-                            for i in 0..3 {
+                            for (i, f) in k.iter().enumerate() {
                                 let at = 2 + 4 * i;
-                                let v = f32::from_le_bytes(key[at..at + 4].try_into().unwrap()) * k[i];
+                                let v = f32::from_le_bytes(key[at..at + 4].try_into().unwrap()) * f;
                                 key[at..at + 4].copy_from_slice(&v.to_le_bytes());
                             }
                         }

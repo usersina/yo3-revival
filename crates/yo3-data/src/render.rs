@@ -10,6 +10,7 @@ use crate::mdl::{AnimationItem, Frame, FrameItem, MaterialRef, MeshPart, Model, 
 use std::collections::HashMap;
 
 type M = [f32; 16];
+type Tracks = Vec<(u8, Vec<Vec<u8>>)>;
 
 const IDENT: M = [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.];
 
@@ -59,11 +60,11 @@ fn local(tracks: &[(u8, Vec<Vec<u8>>)], rest: &M) -> M {
 /// Every joint's world matrix in the pose of animation `set` (`None`: the bind pose).
 fn joints(model: &Model, set: Option<usize>) -> HashMap<Vec<u8>, M> {
     let anim = set.and_then(|s| model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).nth(s));
-    let mut tracks: HashMap<&[u8], &Vec<(u8, Vec<Vec<u8>>)>> = HashMap::new();
+    let mut tracks: HashMap<&[u8], &Tracks> = HashMap::new();
     if let Some(a) = anim {
         for item in &a.items { if let AnimationItem::Joint(name, t) = item { tracks.insert(name, t); } }
     }
-    fn walk(f: &Frame, parent: &M, tracks: &HashMap<&[u8], &Vec<(u8, Vec<Vec<u8>>)>>, out: &mut HashMap<Vec<u8>, M>) {
+    fn walk(f: &Frame, parent: &M, tracks: &HashMap<&[u8], &Tracks>, out: &mut HashMap<Vec<u8>, M>) {
         let rest = f.items.iter().find_map(|i| if let FrameItem::Matrix(m) = i { Some(floats(m)) } else { None }).unwrap_or(IDENT);
         let at = tracks.get(f.name.as_slice()).map_or(rest, |t| local(t, &rest));
         let world = mul(&at, parent);
