@@ -14,6 +14,24 @@ use std::collections::{HashMap, HashSet};
 
 /// The prefix of a figure that is made of avatar parts.
 pub const PREFIX: &str = "avatar:";
+/// The prefix of a part that is ours rather than the game's (`avatar:own:dartz_hair,...`): a model made in Blender and
+/// converted by `tools/models/gltf-to-mdl.py`, shipped in `assets/parts/` ([`own_part`]).
+pub const OWN: &str = "own:";
+
+/// Our own parts: (name, the part's `.mdl`, its textures by file name).
+const OWN_PARTS: &[(&str, &[u8], &[(&str, &[u8])])] = &[
+    ("dartz_hair", include_bytes!("../assets/parts/dartz_hair.mdl"), &[("dartz_hair.png", include_bytes!("../assets/parts/dartz_hair.png"))]),
+];
+
+/// A file of an own part by the path [`compose`] asks for: `data/avatar/own:NAME.mdl` or its texture.
+fn own_part(path: &str) -> Option<Vec<u8>> {
+    let file = path.strip_prefix("data/avatar/own:")?;
+    for (name, mdl, textures) in OWN_PARTS {
+        if file == format!("{name}.mdl") { return Some(mdl.to_vec()) }
+        if let Some((_, png)) = textures.iter().find(|(t, _)| file == format!("{name}/{t}")) { return Some(png.to_vec()) }
+    }
+    None
+}
 /// The donor's meshes that are its head and body: the parts bring theirs.
 const DROP: [&[u8]; 8] =
     [b"bodyShape", b"faceShape", b"hairShape", b"eyesShape", b"millenniumeyeShape", b"ha_upperShape", b"ha_lowerShape", b"kuchiShape"];
@@ -95,7 +113,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
             None => (item, None),
         };
         let (model, texture) = match item.split_once('+') { Some((m, t)) => (m, Some(t)), None => (item, None) };
-        if !name_ok(model) || texture.is_some_and(|t| !name_ok(t)) {
+        if !name_ok(model.strip_prefix(OWN).unwrap_or(model)) || texture.is_some_and(|t| !name_ok(t)) {
             return Err(format!("the part {item:?} is not a file name of data/avatar"));
         }
         parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
@@ -182,7 +200,15 @@ pub type Built = (Vec<u8>, Vec<(String, Vec<u8>)>);
 /// read from `data/avatar/`. `read` gives a game file by its path (`data/avatar/mh001.mdl`).
 pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<Built, String> {
     let parts = &figure.parts;
+    let own_or_game = |path: &str| own_part(path).or_else(|| read(path));
+    let read = &own_or_game;
     let mut model = Model::parse(donor)?;
+    // The donor's inverse bind matrices by joint: our own parts are skinned on Blender's bones, whose orientations are not
+    // the donor's, so they wear the donor's.
+    let mut bind: HashMap<Name, [u8; 64]> = HashMap::new();
+    model.each_frame(&mut |f| for item in &f.items {
+        if let FrameItem::Mesh(m) = item { for p in &m.parts { if let MeshPart::Weights(w) = p { bind.entry(w.joint.clone()).or_insert(w.matrix); } } }
+    });
     // The donor's head and body go; what is left of its mesh frames (hands, disk, cards) stays.
     let mesh_frame = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.name != b"body_sk"))
         .ok_or("the donor has no mesh frame")?;
@@ -206,7 +232,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             let lower = name.to_ascii_lowercase();
             if lower == b"lambert1" { continue }
             let mut renamed = name.clone();
-            renamed.extend(format!("_{}", part.model).bytes());
+            renamed.extend(format!("_{}", part.model.replace(':', "_")).bytes());
             let lower = renamed.to_ascii_lowercase();
             if have.contains(&lower) { continue }
             let mut material: Material = material.clone();
@@ -215,15 +241,17 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             let named = material.textures.first().map(|t| String::from_utf8_lossy(t).rsplit(['\\', '/']).next().unwrap_or("").to_string());
             let mut file = named.clone();
             if let (Some(t), Some(n)) = (&part.texture, &named) && n.get(..2) == t.get(..2) { file = Some(format!("{t}.png")) }
+            let own_dir = part.model.starts_with(OWN);
             if let (Some(n), Some(skin)) = (&file, figure.skin) && (n.starts_with("mf") || n.starts_with("ff")) && n.len() == 10 {
                 let skinned = format!("{}{skin}.png", &n[..5]);
                 if read(&format!("data/avatar/{skinned}")).is_some() { file = Some(skinned) }
             }
             if let (Some(n), Some(eyes)) = (&file, &figure.eyes) && (n.starts_with("me") || n.starts_with("fe")) { file = Some(format!("{eyes}.png")) }
             if let Some(file) = file {
-                let mut bytes = read(&format!("data/avatar/{file}")).ok_or_else(|| format!("the game has no data/avatar/{file}"))?;
+                let dir = if part.model.starts_with(OWN) { format!("{}/", part.model) } else { String::new() };
+                let mut bytes = read(&format!("data/avatar/{dir}{file}")).ok_or_else(|| format!("the game has no data/avatar/{dir}{file}"))?;
                 let mut file = file;
-                if let Some(rgb) = part.tint && file.get(..2) == part.model.get(..2) {
+                if let Some(rgb) = part.tint && (own_dir || file.get(..2) == part.model.get(..2)) {
                     bytes = tint(&bytes, rgb).map_err(|e| format!("{file}: {e}"))?;
                     file = format!("{}-{:02x}{:02x}{:02x}.png", file.trim_end_matches(".png"), rgb[0], rgb[1], rgb[2]);
                 }
@@ -247,7 +275,10 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
                 }
             }
             for mut frame in worn {
-                rename_materials(&mut frame, &part.model);
+                rename_materials(&mut frame, &part.model.replace(':', "_"));
+                if part.model.starts_with(OWN) {
+                    weights_of(&mut frame, &mut |w| if let Some(m) = bind.get(&w.joint) { w.matrix = *m });
+                }
                 grafted.push(frame);
             }
         }

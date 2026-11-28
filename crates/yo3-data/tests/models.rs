@@ -230,3 +230,41 @@ fn a_figures_portrait_and_duel_faces_are_rendered_from_it() {
         for (k, p) in faces.iter().enumerate() { std::fs::write(dir.join(format!("face{k}.png")), p).unwrap() }
     }
 }
+
+#[test]
+fn an_own_part_made_in_blender_is_worn_on_the_donors_joints_with_the_donors_inverse_bind_matrices() {
+    use std::collections::HashMap;
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let f = figure::parse_figure("avatar:own:dartz_hair,mf041,mb012").unwrap();
+    assert_eq!(f.parts[0].model, "own:dartz_hair");
+    let (built, textures) = figure::compose(&donor, &read, &f).unwrap();
+    assert!(textures.iter().any(|(n, png)| n == "dartz_hair.png" && png.starts_with(b"\x89PNG")), "its texture comes with it");
+    let mut model = Model::parse(&built).unwrap();
+    assert_eq!(model.encode(), built);
+    assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53);
+    // The donor's own inverse bind matrices, per joint, from its head and body meshes.
+    let mut donors: HashMap<Vec<u8>, [u8; 64]> = HashMap::new();
+    Model::parse(&donor).unwrap().each_frame(&mut |fr| for i in &fr.items {
+        if let FrameItem::Mesh(m) = i { for p in &m.parts { if let MeshPart::Weights(w) = p { donors.entry(w.joint.clone()).or_insert(w.matrix); } } }
+    });
+    let (mut hair, mut joints) = (0, vec![]);
+    model.each_frame(&mut |fr| for i in &fr.items {
+        if let FrameItem::Mesh(m) = i && m.name == b"dartz_hair" {
+            hair += 1;
+            for p in &m.parts {
+                if let MeshPart::Weights(w) = p {
+                    assert_eq!(Some(&w.matrix), donors.get(&w.joint), "{} wears the donor's matrix", String::from_utf8_lossy(&w.joint));
+                    joints.push(String::from_utf8_lossy(&w.joint).to_string());
+                }
+            }
+        }
+    });
+    assert_eq!(hair, 1, "one hair mesh");
+    joints.sort();
+    assert_eq!(joints, ["neck_face", "upper_02"]);
+    assert!(figure::parse_figure("avatar:own:../x").is_err());
+    assert!(figure::compose(&donor, &read, &figure::parse_figure("avatar:own:nothing").unwrap()).is_err());
+}
