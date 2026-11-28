@@ -19,7 +19,8 @@ pub const PREFIX: &str = "avatar:";
 pub const OWN: &str = "own:";
 
 /// Our own parts: (name, the part's `.mdl`, its textures by file name).
-const OWN_PARTS: &[(&str, &[u8], &[(&str, &[u8])])] = &[
+type OwnPart = (&'static str, &'static [u8], &'static [(&'static str, &'static [u8])]);
+const OWN_PARTS: &[OwnPart] = &[
     ("dartz_hair", include_bytes!("../assets/parts/dartz_hair.mdl"), &[("dartz_hair.png", include_bytes!("../assets/parts/dartz_hair.png"))]),
 ];
 
