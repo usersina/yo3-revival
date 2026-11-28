@@ -85,6 +85,7 @@ TABLE = os.path.join(ENGINE, 'added', 'cards.tsv')
 ANIME_TABLE = os.path.join(ENGINE, 'anime', 'cards.tsv')
 OUT = os.path.join(ENGINE, 'added-cards.json')
 NPCS = os.path.join(ENGINE, 'added', 'npcs.json')
+AVATAR_ITEMS = os.path.join(ENGINE, 'added', 'avatar-items.json')
 FORMAT = 'yo3-added-cards'
 STAT_MAX = 0x1FE * 10  # nine bits of tens; 0x1FF is the client's "?"
 FIRST_ROW = 4834
@@ -618,6 +619,12 @@ def build():
         # The game's own NPCs' anime decks (their printed decks stay the client's presets).
         if both.get('game_npcs'):
             doc['game_npcs'] = both['game_npcs']
+    # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md), carried as they are.
+    if os.path.isfile(AVATAR_ITEMS):
+        with open(AVATAR_ITEMS, encoding='utf-8') as f:
+            items = json.load(f).get('avatar_items')
+        if items:
+            doc['avatar_items'] = items
     return doc
 
 

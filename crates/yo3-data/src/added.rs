@@ -100,6 +100,51 @@ pub struct Added {
     /// check knows it. Not in the engine's file; the server sets them in what it serves.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub banlists: Vec<AddedBanlist>,
+    /// Avatar items the game never had (`engine/added/avatar-items.json`): a free catalogue id, a style, new files made from
+    /// a game part's model and texture. See [`AddedAvatarItem`] and docs/avatar-items.md.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub avatar_items: Vec<AddedAvatarItem>,
+}
+
+fn male() -> u8 {
+    1
+}
+
+/// The UI text ids of the new avatar items' names (`AddedAvatarItem::text_id`): 26900-26999 are free in every language
+/// (the game's item names run 26000-26600).
+pub const AVATAR_TEXTS: std::ops::Range<u32> = 26900..27000;
+/// The catalogue ids the client's tables cover (`0x427AA0`: below 0x4FA); a new item takes a free one (kind 0).
+pub const AVATAR_IDS: u16 = 0x4FA;
+/// The only men's hair style no game item uses (the leftover `mh087`): the connection DLL's first new hair takes it.
+pub const FREE_HAIR_STYLE: u32 = 21;
+/// The duel disk styles a new disk takes: the game's table has 108 rows (its 53 disks, then the facial accessories' files),
+/// and the connection DLL's copy of it 128 (docs/avatar-items.md).
+pub const NEW_DISK_STYLES: std::ops::RangeInclusive<u32> = 108..=127;
+
+/// A new avatar item (men's hair and duel disks are the categories the connection DLL's tables take yet): `id` a catalogue row the
+/// game leaves free, shown as `name` (text `text_id`), worn through `style`. Its files are made from the game's own: the
+/// model `from_model` (`mh001`) copied as `model` (`mh900`), the texture `from_texture` (`mh0100`) turned by `hue` degrees
+/// into `texture` (`mh9000`), in the launcher's folder (`avatar/`); the DLL reads them by full path.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AddedAvatarItem {
+    pub id: u16,
+    pub name: String,
+    pub text_id: u32,
+    /// 1 men's hair, 8 duel disks.
+    pub category: u32,
+    /// 1 a men's part, 2 a women's (duel disks only: the women's hair window is not extended).
+    #[serde(default = "male")]
+    pub kind: u8,
+    pub style: u32,
+    /// 0 the shop sells it (100 BP), 1 every player owns it.
+    pub sub: u8,
+    pub model: String,
+    pub texture: String,
+    pub from_model: String,
+    pub from_texture: String,
+    /// The texture's hue turned by this many degrees (-180 to 180), 0 for the game's colours.
+    #[serde(default)]
+    pub hue: i32,
 }
 
 /// A banlist the game never had: its number (21 on, never reused), its name and its name's UI text id, its lists by
@@ -357,6 +402,7 @@ impl Added {
         }
         check_npcs(&added.npcs).map_err(|e| format!("added cards: custom NPC {e}"))?;
         check_game_npcs(&added.game_npcs).map_err(|e| format!("added cards: game NPC {e}"))?;
+        check_avatar_items(&added.avatar_items).map_err(|e| format!("added cards: {e}"))?;
         Ok(added)
     }
 
@@ -545,11 +591,13 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
     out.extend(anime_pack_files(&read, added)?);
     out.extend(text_files(&read, added)?);
     out.extend(npc_files(&read, added)?);
+    out.extend(avatar_files(&read, added)?);
     Ok(out)
 }
 
-/// What [`extend_files`] writes, as part of [`Added::hash`]: 3 rendered an avatar figure's portrait and faces, 2 added the Anime Collection pack's file and texts.
-const FILES_FORMAT: &str = "files 3 ";
+/// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
+/// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture.
+const FILES_FORMAT: &str = "files 4 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -606,6 +654,7 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
         texts.extend(npc.texts());
     }
     texts.extend(added.banlists.iter().map(|b| (b.name_id, b.name.clone())));
+    texts.extend(added.avatar_items.iter().map(|i| (i.text_id, i.name.clone())));
     if texts.is_empty() {
         return Ok(vec![]);
     }
@@ -616,6 +665,141 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
         let Some(table) = read(&name) else { continue };
         out.push((name.clone(), with_texts(&table, &texts).map_err(|e| format!("{name}: {e}"))?));
     }
+    Ok(out)
+}
+
+fn avatar_stem_ok(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// What a list of new avatar items needs to be: free catalogue ids, one style and one name text each, file stems the
+/// DLL's manifest takes.
+pub fn check_avatar_items(items: &[AddedAvatarItem]) -> Result<(), String> {
+    for (i, item) in items.iter().enumerate() {
+        let who = format!("avatar item {} ({})", item.id, item.name);
+        if item.id >= AVATAR_IDS {
+            return Err(format!("{who}: the client's tables stop below id {AVATAR_IDS}"));
+        }
+        let style_ok = match item.category {
+            1 => item.kind == 1 && item.style < 33,
+            8 => NEW_DISK_STYLES.contains(&item.style) && matches!(item.kind, 1 | 2),
+            _ => false,
+        };
+        if !style_ok {
+            return Err(format!("{who}: only men's hair (category 1, style 0-32) and duel disks (category 8, style 108-127) are supported"));
+        }
+        if !AVATAR_TEXTS.contains(&item.text_id) || item.sub > 1 || item.hue.abs() > 180 {
+            return Err(format!("{who}: text {} outside {AVATAR_TEXTS:?}, sub {} or hue {} out of range", item.text_id, item.sub, item.hue));
+        }
+        for stem in [&item.model, &item.texture, &item.from_model, &item.from_texture] {
+            if !avatar_stem_ok(stem) {
+                return Err(format!("{who}: {stem:?} is not a file stem (letters, digits, - and _, up to 16)"));
+            }
+        }
+        if items[..i].iter().any(|o| o.id == item.id || o.text_id == item.text_id || (o.category == item.category && o.style == item.style)) {
+            return Err(format!("{who}: id, text or style given twice"));
+        }
+    }
+    Ok(())
+}
+
+/// A catalogue file (`yo3pbininfo.bin`: u32 count, then {u16 id, u8 sub, u8 kind, u16 a, u16 b} per pbin id) with the items'
+/// rows: each id must be a free row (kind 0).
+pub fn with_avatar_catalogue(catalogue: &[u8], items: &[AddedAvatarItem]) -> Result<Vec<u8>, String> {
+    let mut out = catalogue.to_vec();
+    let count = catalogue.get(..4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).ok_or("the catalogue is too short")? as usize;
+    if catalogue.len() != 4 + 8 * count {
+        return Err(format!("the catalogue has {} bytes for {count} rows", catalogue.len()));
+    }
+    for item in items {
+        let at = 4 + 8 * usize::from(item.id);
+        if usize::from(item.id) >= count || out[at + 3] != 0 {
+            return Err(format!("avatar item {} ({}): the catalogue's row is not free", item.id, item.name));
+        }
+        out[at..at + 2].copy_from_slice(&item.id.to_le_bytes());
+        out[at + 2] = item.sub;
+        out[at + 3] = item.kind; // 1 a men's part, 2 a women's
+        out[at + 4..at + 6].copy_from_slice(&(item.category as u16).to_le_bytes());
+        out[at + 6..at + 8].copy_from_slice(&(item.text_id as u16).to_le_bytes());
+    }
+    Ok(out)
+}
+
+/// A PNG with its hue turned by `degrees`, alpha and size kept (a recolour: the part's shading is painted in, so only
+/// the colour moves). Greys stay grey.
+pub fn recolour_png(png: &[u8], degrees: i32) -> Result<Vec<u8>, String> {
+    let mut decoder = png::Decoder::new(png);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().map_err(|e| format!("texture: {e}"))?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).map_err(|e| format!("texture: {e}"))?;
+    let channels = match info.color_type {
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        other => return Err(format!("texture: {other:?} is not RGB or RGBA")),
+    };
+    let (sin, cos) = (f32::from(degrees as i16).to_radians().sin(), f32::from(degrees as i16).to_radians().cos());
+    // The rotation about the grey axis (the usual hue matrix).
+    let m = [
+        [cos + (1.0 - cos) / 3.0, (1.0 - cos) / 3.0 - 0.577_350_3 * sin, (1.0 - cos) / 3.0 + 0.577_350_3 * sin],
+        [(1.0 - cos) / 3.0 + 0.577_350_3 * sin, cos + (1.0 - cos) / 3.0, (1.0 - cos) / 3.0 - 0.577_350_3 * sin],
+        [(1.0 - cos) / 3.0 - 0.577_350_3 * sin, (1.0 - cos) / 3.0 + 0.577_350_3 * sin, cos + (1.0 - cos) / 3.0],
+    ];
+    for px in buf[..info.buffer_size()].chunks_exact_mut(channels) {
+        let c = [f32::from(px[0]), f32::from(px[1]), f32::from(px[2])];
+        for k in 0..3 {
+            px[k] = (m[k][0] * c[0] + m[k][1] * c[1] + m[k][2] * c[2]).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    let mut out = vec![];
+    let mut encoder = png::Encoder::new(&mut out, info.width, info.height);
+    encoder.set_color(info.color_type);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().map_err(|e| e.to_string())?.write_image_data(&buf[..info.buffer_size()]).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// The new avatar items' files, by the game's name: `data/avatar/<model>.mdl` and `<texture>.png` made from the game's,
+/// `data/avatar/items.txt` (the DLL's manifest, avatar-items-logic.h) and `data/extra/yo3pbininfo.bin` with their rows.
+pub fn avatar_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    check_avatar_items(&added.avatar_items)?;
+    if added.avatar_items.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut out = vec![];
+    let mut manifest = String::from("# the new avatar items (yo3-added-cards avatar_items)\n");
+    for item in &added.avatar_items {
+        // The model names its textures (`.\\mh0300.png`) and the game loads them beside it, retrying a missing one for ever (a
+        // black screen when a duel loads): the recoloured texture takes the source's place, any other is copied from the game.
+        let from = format!("data/avatar/{}.mdl", item.from_model);
+        let mut model = crate::mdl::Model::parse(&read(&from).ok_or_else(|| format!("the game has no {from}"))?).map_err(|e| format!("{from}: {e}"))?;
+        let source = format!("{}.png", item.from_texture);
+        let mut others: Vec<String> = vec![];
+        for top in &mut model.items {
+            let crate::mdl::Top::Material(_, material) = top else { continue };
+            for name in &mut material.textures {
+                let file = String::from_utf8_lossy(name).rsplit(['\\', '/']).next().unwrap_or("").to_string();
+                if file.eq_ignore_ascii_case(&source) {
+                    *name = format!(".\\\\{}.png", item.texture).into_bytes();
+                } else if !file.is_empty() && !others.contains(&file) {
+                    others.push(file);
+                }
+            }
+        }
+        out.push((format!("data/avatar/{}.mdl", item.model), model.encode()));
+        for file in others {
+            let path = format!("data/avatar/{file}");
+            out.push((path.clone(), read(&path).ok_or_else(|| format!("the game has no {path}"))?));
+        }
+        let from = format!("data/avatar/{source}");
+        let png = read(&from).ok_or_else(|| format!("the game has no {from}"))?;
+        out.push((format!("data/avatar/{}.png", item.texture), recolour_png(&png, item.hue).map_err(|e| format!("{from}: {e}"))?));
+        manifest += &format!("item {} {} {} {} {}\n", item.id, item.category, item.style, item.model, item.texture);
+    }
+    out.push(("data/avatar/items.txt".into(), manifest.into_bytes()));
+    let name = "data/extra/yo3pbininfo.bin";
+    let catalogue = read(name).ok_or_else(|| format!("the game has no {name}"))?;
+    out.push((name.into(), with_avatar_catalogue(&catalogue, &added.avatar_items)?));
     Ok(out)
 }
 
@@ -950,4 +1134,101 @@ mod tests {
         assert_eq!(level.anime_cards(|_| false), (level.anime_deck.clone(), level.anime_extra.clone()));
     }
 
+
+    fn hair() -> AddedAvatarItem {
+        AddedAvatarItem { id: 50, name: "Azure Spiky Hair".into(), text_id: 26900, category: 1, kind: 1, style: FREE_HAIR_STYLE, sub: 1,
+            model: "mh900".into(), texture: "mh9000".into(), from_model: "mh030".into(), from_texture: "mh0300".into(), hue: 180 }
+    }
+
+    fn png(rgba: [u8; 4]) -> Vec<u8> {
+        let mut out = vec![];
+        let mut encoder = png::Encoder::new(&mut out, 2, 1);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.write_header().unwrap().write_image_data(&[rgba, [90, 90, 90, 255]].concat()).unwrap();
+        out
+    }
+
+    fn pixels(png_bytes: &[u8]) -> Vec<u8> {
+        let mut reader = png::Decoder::new(png_bytes).read_info().unwrap();
+        let mut buf = vec![0; reader.output_buffer_size()];
+        let info = reader.next_frame(&mut buf).unwrap();
+        buf[..info.buffer_size()].to_vec()
+    }
+
+    #[test]
+    fn avatar_items_are_checked() {
+        assert!(check_avatar_items(&[hair()]).is_ok());
+        for bad in [
+            AddedAvatarItem { id: AVATAR_IDS, ..hair() },                // the client's tables stop below 0x4FA
+            AddedAvatarItem { category: 6, ..hair() },                    // only men's hair
+            AddedAvatarItem { style: 33, ..hair() },                      // the men's hair window is 0-32
+            AddedAvatarItem { text_id: 26000, ..hair() },                 // a text of the game's
+            AddedAvatarItem { model: "../x".into(), ..hair() },           // not a file stem
+            AddedAvatarItem { hue: 181, ..hair() },
+        ] {
+            assert!(check_avatar_items(&[bad]).is_err());
+        }
+        let disk = AddedAvatarItem { id: 51, text_id: 26901, category: 8, style: 108, from_model: "dd001".into(), from_texture: "dd0010".into(), ..hair() };
+        assert!(check_avatar_items(&[hair(), disk.clone()]).is_ok());
+        for bad in [AddedAvatarItem { style: 107, ..disk.clone() }, AddedAvatarItem { style: 128, ..disk.clone() }, AddedAvatarItem { kind: 3, ..disk.clone() },
+                    AddedAvatarItem { kind: 2, ..hair() }] {
+            assert!(check_avatar_items(&[bad]).is_err());
+        }
+        let twin = AddedAvatarItem { id: 51, text_id: 26901, ..hair() }; // the same style
+        assert!(check_avatar_items(&[hair(), twin]).is_err());
+    }
+
+    #[test]
+    fn avatar_catalogue_rows_are_made_in_free_ids_only() {
+        let mut catalogue = 4096u32.to_le_bytes().to_vec();
+        catalogue.extend(vec![0u8; 8 * 4096]);
+        catalogue[4 + 8 * 7 + 3] = 1; // id 7 is the game's
+        let out = with_avatar_catalogue(&catalogue, &[hair()]).unwrap();
+        assert_eq!(&out[4 + 8 * 50..4 + 8 * 51], &[50, 0, 1, 1, 1, 0, 0x14, 0x69]); // id 50, sub 1, kind 1, category 1, text 26900
+        assert_eq!(out.len(), catalogue.len());
+        assert!(with_avatar_catalogue(&catalogue, &[AddedAvatarItem { id: 7, ..hair() }]).is_err());
+        assert!(with_avatar_catalogue(&catalogue[..100], &[hair()]).is_err());
+    }
+
+    #[test]
+    fn a_recolour_turns_the_hue_and_keeps_greys_and_alpha() {
+        let orange = png([220, 160, 90, 200]);
+        let same = pixels(&recolour_png(&orange, 0).unwrap());
+        assert_eq!(same, [220, 160, 90, 200, 90, 90, 90, 255]);
+        let blue = pixels(&recolour_png(&orange, 180).unwrap());
+        assert!(blue[2] > blue[0] + 40, "orange turned half way round is bluish: {blue:?}");
+        assert_eq!((blue[3], &blue[4..]), (200, &[90, 90, 90, 255][..])); // alpha and the grey stay
+    }
+
+    #[test]
+    fn avatar_files_are_the_games_copies_the_manifest_and_the_catalogue() {
+        let mut files = game();
+        let material = |textures: &[&str]| crate::mdl::Top::Material(b"hair".to_vec(), crate::mdl::Material {
+            face: [0; 4], power: [0; 4], specular: [0; 3], emissive: [0; 3], textures: textures.iter().map(|t| t.as_bytes().to_vec()).collect() });
+        files.insert("data/avatar/mh030.mdl".into(), crate::mdl::Model { items: vec![material(&[".\\\\mh0300.png", ".\\\\other.png"])] }.encode());
+        files.insert("data/avatar/mh0300.png".into(), png([220, 160, 90, 255]));
+        files.insert("data/avatar/other.png".into(), png([1, 2, 3, 255]));
+        let mut catalogue = 4096u32.to_le_bytes().to_vec();
+        catalogue.extend(vec![0u8; 8 * 4096]);
+        files.insert("data/extra/yo3pbininfo.bin".into(), catalogue);
+        let added = Added { avatar_items: vec![hair()], ..Default::default() };
+        let out: HashMap<String, Vec<u8>> = avatar_files(&|name| files.get(name).cloned(), &added).unwrap().into_iter().collect();
+        // The copy names the new texture in the source's place, and any other texture it names comes along.
+        let model = crate::mdl::Model::parse(&out["data/avatar/mh900.mdl"]).unwrap();
+        let [crate::mdl::Top::Material(_, m)] = &model.items[..] else { panic!("one material") };
+        assert_eq!(m.textures, [b".\\\\mh9000.png".to_vec(), b".\\\\other.png".to_vec()]);
+        assert!(out.contains_key("data/avatar/other.png"));
+        assert!(out["data/avatar/mh9000.png"].starts_with(&[0x89, b'P', b'N', b'G']));
+        assert_eq!(String::from_utf8_lossy(&out["data/avatar/items.txt"]).lines().last(), Some("item 50 1 21 mh900 mh9000"));
+        assert_eq!(out["data/extra/yo3pbininfo.bin"][4 + 8 * 50 + 3], 1);
+        assert!(avatar_files(&|_| None, &added).is_err(), "a game without the part's files");
+        assert!(avatar_files(&|_| None, &Added::default()).unwrap().is_empty());
+        // The names go into every language's texts.
+        let empty = with_texts(&[0u8; 8], &[]).unwrap();
+        for lang in LANGUAGES { files.insert(format!("data/text/txttbl_{lang}.bin"), empty.clone()); }
+        let texts = text_files(&|name| files.get(name).cloned(), &added).unwrap();
+        assert_eq!(texts.len(), LANGUAGES.len());
+        assert!(texts.iter().all(|(_, table)| crate::parse_texts(table).get(&26900).map(String::as_str) == Some("Azure Spiky Hair")));
+    }
 }

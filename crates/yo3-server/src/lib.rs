@@ -561,6 +561,7 @@ pub fn game_data(game_dir: &std::path::Path) -> anyhow::Result<(yo3_data::GameDa
     let mut data = yo3_data::GameData::load(game_dir)?;
     let added = engine::Engine::dir().map(|dir| yo3_data::added::Added::load(&dir)).transpose().map_err(anyhow::Error::msg)?.unwrap_or_default();
     data.cards.add(&added).map_err(anyhow::Error::msg)?;
+    data.add_avatar_items(&added).map_err(anyhow::Error::msg)?;
     Ok((data, added))
 }
 

@@ -1013,6 +1013,14 @@ Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the pr
   pose; the quaternion keys are applied conjugated, which stands the figure the way the game does).
 - **Archives win.** A loose file cannot replace a name the `.ypk` holds (the resource manager asks its archives first); a
   name they lack opens from disk, or from the DLL's redirect.
+- **The item tables and the new-item path** (2026-11-28, live): [avatar items](avatar-items.md) has the category map (the
+  catalogue's category `a`: 1 Hair Style (Front), 2 and 9 the facial accessories, 4 eyes, 5 mouth, 6 clothes, 7 Hair
+  Style (Back), 8 **Duel Disk**, the windows `0x468B00`/`B20`/`B40`/`B60`/`AE0`), the tables (`0x78D2E8` ids to
+  `{category, style}`, the records, the 283 model and 435 texture names read at 12 sites), and how the connection DLL adds
+  hair and disks (`tools/mod/avatar-items.h`). Two facts that matter beyond it: the style tables and the id table are
+  `.rdata` (the DLL must `VirtualProtect` before writing), and a model that names a texture the folder lacks stalls the
+  duel's loading screen (the loader retries a missing texture for ever; Avatar Settings overrides the texture and does
+  not show it).
 
 ## Behaviours worth knowing
 

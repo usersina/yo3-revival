@@ -36,6 +36,11 @@ int main(void) {
     assert(!yo3_added_npc_path("C:/x", "data/npc/npcsel024.png", out, sizeof out));
     assert(!yo3_added_npc_path("C:/x", "data/model/np02.mdl", out, sizeof out));
     assert(!yo3_added_npc_path("C:/x", "data/model/../np025.mdl", out, sizeof out));
+    /* The item catalogue: only the game's own file name, only with a folder. */
+    assert(yo3_added_catalogue_path("C:/x", "data/extra/yo3pbininfo.bin", out, sizeof out) && !strcmp(out, "C:/x/extra/yo3pbininfo.bin"));
+    assert(!yo3_added_catalogue_path("C:/x", "data/extra/other.bin", out, sizeof out));
+    assert(!yo3_added_catalogue_path("", "data/extra/yo3pbininfo.bin", out, sizeof out));
+    assert(!yo3_added_catalogue_path("C:/x", "data/extra/../yo3pbininfo.bin", out, sizeof out));
     /* A custom NPC's donor.txt: the donor's animations, then its cut-in background (else the donor's: 0). */
     int donor, bg;
     yo3_npc_donor("5", &donor, &bg); assert(donor == 5 && bg == 0);

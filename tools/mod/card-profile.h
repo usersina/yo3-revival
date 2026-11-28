@@ -38,6 +38,7 @@ static void card_profile_log(const char *format, ...) {
     memcpy(line + n, "\r\n", 3);
     starter_log(line);
 }
+#include "avatar-items.h"
 
 /* The profile text: the file named by YO3_CARD_PROFILE, else the helper's. Heap, NUL ended; NULL when there is none. */
 static char *card_profile_fetch(size_t *length) {
@@ -184,11 +185,20 @@ static void card_added_learn(void) {
     if (!ok || !yo3_added_folder(text, n, card_added_folder, sizeof card_added_folder)) { card_added_folder[0] = 0; return; }
     card_profile_log("[YO3 MOD] added cards: files from %s", card_added_folder);
     npc_models_point(card_added_folder);
+    avatar_items_point(card_added_folder);
 }
 static void *(__attribute__((thiscall)) *card_open_original)(void *, const char *) __attribute__((used));
 static unsigned card_art_hits, card_art_asked;
 static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(void *self, const char *path) {
     char file[MAX_PATH * 2 + 32]; int mini;
+    /* The item catalogue with the server's avatar items' rows: read at the start, so learn the folder here too. */
+    if (path && !strcmp(path, YO3_CATALOGUE_PATH)) {
+        card_added_learn();
+        if (yo3_added_catalogue_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+            card_profile_log("[YO3 MOD] avatar items: %s -> %s", path, file);
+            return card_open_original(self, file);
+        }
+    }
     if (path && !strncmp(path, YO3_ADDED_PREFIX, sizeof YO3_ADDED_PREFIX - 1)) {
         card_added_learn();
         if (yo3_added_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
@@ -215,6 +225,7 @@ static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(v
             return card_open_original(self, file);
         }
     }
+    if (path && avi_items_added && strstr(path, "/avatar/")) { static unsigned seen; if (seen++ < 24) card_profile_log("[YO3 MOD] avatar item file asked: %s", path); }
     if (path && strstr(path, "model/np02")) { static unsigned seen; if (seen++ < 8) card_profile_log("[YO3 MOD] custom NPC asked: %s", path); }
     /* A custom NPC's body, skins, portrait and faces (slots 25 on). */
     if (card_added_folder[0] && yo3_added_npc_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
@@ -513,6 +524,7 @@ static int card_profile_install(void) {
     if (!open_tramp) return 0;
     card_exists_install();
     npc_models_install();
+    avatar_items_install();
     field_change_install();
     card_open_original = (void *(__attribute__((thiscall)) *)(void *, const char *))open_tramp;
     return 1;

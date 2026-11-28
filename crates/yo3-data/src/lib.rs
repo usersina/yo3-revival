@@ -427,6 +427,18 @@ impl GameData {
         Ok(GameData { cards, regulations, decks, packs, texts, catalogue, field_pictures })
     }
 
+    /// Adds the new avatar items' catalogue rows and names (`added.avatar_items`; the launcher's copy of the catalogue has
+    /// the same rows): each id must be a free row.
+    pub fn add_avatar_items(&mut self, added: &added::Added) -> std::result::Result<(), String> {
+        added::check_avatar_items(&added.avatar_items)?;
+        for item in &added.avatar_items {
+            let entry = self.catalogue.get_mut(usize::from(item.id)).filter(|e| e.kind == 0).ok_or_else(|| format!("avatar item {}: the catalogue's row is not free", item.id))?;
+            *entry = CatalogueEntry { id: item.id, sub: item.sub, kind: item.kind, a: item.category as u16, b: item.text_id as u16 };
+            self.texts.insert(item.text_id, item.name.clone());
+        }
+        Ok(())
+    }
+
     /// The avatar items the shop sells: the parts to acquire (sub 0), male and female.
     pub fn avatar_items_for_sale(&self) -> Vec<CatalogueEntry> {
         self.catalogue.iter().filter(|e| matches!(e.kind, 1 | 2) && e.sub == 0 && e.id < AVATAR_IDS).copied().collect()
