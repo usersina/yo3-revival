@@ -7,7 +7,7 @@
 //! file in `data/avatar/` without its extension and its texture another PNG there that replaces the one the part's
 //! material names (the client picks the colour variants itself; an NPC's model names its textures).
 
-use crate::mdl::{Frame, FrameItem, Material, MaterialRef, MeshPart, Model, Name, Top};
+use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Material, MeshPart, Model, Name, Top};
 use std::collections::{HashMap, HashSet};
 
 /// The prefix of a figure that is made of avatar parts.
@@ -28,12 +28,30 @@ pub struct Part {
     pub texture: Option<String>,
 }
 
+/// A figure: its parts and which of the avatar master's animation files (`mmaster_a`, `_b`, `_e`: the same 53 sets as an
+/// NPC body's, in the same order, with every joint animated) lends the joints it adds (a cape, a skirt, a collar) their
+/// motion. `avatar:mh001,mf001,mb007,motion=a`; `motion=none` leaves them at rest; absent: `a`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Figure {
+    pub parts: Vec<Part>,
+    pub motion: Option<char>,
+}
+
 /// The parts of `avatar:mh001+mh0100,mf001,mb001+mb0010`.
 pub fn parse(figure: &str) -> Result<Vec<Part>, String> {
+    parse_figure(figure).map(|f| f.parts)
+}
+
+/// The figure `avatar:mh001+mh0100,mf001,mb001+mb0010,motion=b`.
+pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let list = figure.strip_prefix(PREFIX).ok_or_else(|| format!("{figure:?} is not an avatar figure"))?;
     let name_ok = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    let mut parts = vec![];
+    let (mut parts, mut motion) = (vec![], Some('a'));
     for item in list.split(',') {
+        if let Some(m) = item.strip_prefix("motion=") {
+            motion = match m { "none" => None, "a" | "b" => m.chars().next(), _ => return Err(format!("motion={m:?} (a, b or none)")) };
+            continue;
+        }
         let (model, texture) = match item.split_once('+') { Some((m, t)) => (m, Some(t)), None => (item, None) };
         if !name_ok(model) || texture.is_some_and(|t| !name_ok(t)) {
             return Err(format!("the part {item:?} is not a file name of data/avatar"));
@@ -41,7 +59,7 @@ pub fn parse(figure: &str) -> Result<Vec<Part>, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into) });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(parts)
+    Ok(Figure { parts, motion })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -83,8 +101,10 @@ fn weights_of(frame: &mut Frame, f: &mut impl FnMut(&mut crate::mdl::Weights)) {
 }
 
 /// Each joint's parent and its matrix frame items in a skeleton (a part carries the full one).
-fn skeleton(model: &Model) -> HashMap<Name, (Option<Name>, Vec<FrameItem>)> {
-    fn walk(frame: &Frame, parent: Option<&Name>, out: &mut HashMap<Name, (Option<Name>, Vec<FrameItem>)>) {
+type Skeleton = HashMap<Name, (Option<Name>, Vec<FrameItem>)>;
+
+fn skeleton(model: &Model) -> Skeleton {
+    fn walk(frame: &Frame, parent: Option<&Name>, out: &mut Skeleton) {
         let matrices = frame.items.iter().filter(|i| matches!(i, FrameItem::Matrix(_) | FrameItem::Identity)).cloned().collect();
         out.entry(frame.name.clone()).or_insert((parent.cloned(), matrices));
         for item in &frame.items {
@@ -98,9 +118,13 @@ fn skeleton(model: &Model) -> HashMap<Name, (Option<Name>, Vec<FrameItem>)> {
     out
 }
 
+/// A built figure: the model and the textures it names (file name, PNG).
+pub type Built = (Vec<u8>, Vec<(String, Vec<u8>)>);
+
 /// The figure `parts` wear on `donor` (a game NPC body's `.mdl`): the model, and the textures it names (file name, PNG)
 /// read from `data/avatar/`. `read` gives a game file by its path (`data/avatar/mh001.mdl`).
-pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, parts: &[Part]) -> Result<(Vec<u8>, Vec<(String, Vec<u8>)>), String> {
+pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<Built, String> {
+    let parts = &figure.parts;
     let mut model = Model::parse(donor)?;
     // The donor's head and body go; what is left of its mesh frames (hands, disk, cards) stays.
     let mesh_frame = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.name != b"body_sk"))
@@ -112,7 +136,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, parts: &[P
     let mut new_materials: Vec<Top> = vec![];
     let mut grafted: Vec<Frame> = vec![];
     let mut textures: Vec<(String, Vec<u8>)> = vec![];
-    let mut part_skeletons: Vec<HashMap<Name, (Option<Name>, Vec<FrameItem>)>> = vec![];
+    let mut part_skeletons: Vec<Skeleton> = vec![];
     for part in parts {
         let path = format!("data/avatar/{}.mdl", part.model);
         let data = read(&path).ok_or_else(|| format!("the game has no {path}"))?;
@@ -171,17 +195,38 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, parts: &[P
     let mut names = HashSet::new();
     for item in &model.items { if let Top::Frame(f) = item { frame_names(f, &mut names) } }
     let skel_at = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.name == b"body_sk")).ok_or("the donor has no skeleton")?;
-    fn ensure(name: &[u8], skels: &[HashMap<Name, (Option<Name>, Vec<FrameItem>)>], names: &mut HashSet<Name>, root: &mut Frame) -> Result<(), String> {
+    fn ensure(name: &[u8], skels: &[Skeleton], names: &mut HashSet<Name>, root: &mut Frame, added: &mut Vec<Name>) -> Result<(), String> {
         if names.contains(name) { return Ok(()) }
         let (parent, matrices) = skels.iter().find_map(|s| s.get(name)).ok_or_else(|| format!("no joint {} in the donor or the parts", String::from_utf8_lossy(name)))?;
         let parent = parent.clone().ok_or_else(|| format!("joint {} has no parent", String::from_utf8_lossy(name)))?;
-        ensure(&parent, skels, names, root)?;
+        ensure(&parent, skels, names, root, added)?;
         let at = find_mut(root, &parent).ok_or("a parent joint vanished")?;
         at.items.push(FrameItem::Child(Frame { name: name.to_vec(), items: matrices.clone() }));
         names.insert(name.to_vec());
+        added.push(name.to_vec());
         Ok(())
     }
     let Top::Frame(skel) = &mut model.items[skel_at] else { unreachable!() };
-    for joint in &wanted { ensure(joint, &part_skeletons, &mut names, skel)? }
+    let mut added: Vec<Name> = vec![];
+    for joint in &wanted { ensure(joint, &part_skeletons, &mut names, skel, &mut added)? }
+    // The added joints move as the avatar master's do: the master's file for this motion holds the same 53 sets as the
+    // donor, one for one, each with a track for every joint.
+    if let Some(letter) = figure.motion && !added.is_empty() {
+        let path = format!("data/avatar/mmaster_{letter}.mdl");
+        let master = Model::parse(&read(&path).ok_or_else(|| format!("the game has no {path}"))?).map_err(|e| format!("{path}: {e}"))?;
+        let lent: Vec<&Animation> = master.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+        let mut index = 0;
+        for item in &mut model.items {
+            let Top::Animation(set) = item else { continue };
+            let from = lent.get(index).ok_or_else(|| format!("{path} has fewer sets than the donor"))?;
+            for lend in &from.items {
+                if let AnimationItem::Joint(joint, tracks) = lend && added.contains(joint)
+                    && !set.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == joint)) {
+                    set.items.push(AnimationItem::Joint(joint.clone(), tracks.clone()));
+                }
+            }
+            index += 1;
+        }
+    }
     Ok((model.encode(), textures))
 }

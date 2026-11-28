@@ -970,6 +970,36 @@ re-encode identical (2026-11-26).
   built on the player's machine from their own game's donor, so no Konami data ships. Authoring one:
   [custom NPCs](custom-npcs.md#authoring-a-3d-body).
 
+### Avatar parts
+
+Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the preferred image base's).
+
+- **Files.** `mh`/`fh` hair, `mf`/`ff` face (with eyes `me`, mouth), `mb`/`fb` body and clothes, `ma`/`fa` and `gl`
+  accessories and glasses, `dd` duel disks; textures `mh0100.png` (style + colour digit), 256x256 for body, hair and face,
+  8x8 to 32x32 for accessories. Each part is a model with 1 to 8 meshes, a full 95-104 frame skeleton and no animation;
+  `mmaster.mdl`/`fmaster.mdl` (125 joints, the face, hair, eyes and disk, 58 sets `010f0`-`250f0`), and the companion files
+  `_a`, `_b`, `_e` (53 sets each, the NPC bodies' sets in the NPC bodies' order and names, every joint animated; `_e` swaps
+  the four turn-call sets' order), `_guts`, `Facial`, `Idle` (one set each).
+- **Same skeleton as the NPC bodies.** The master's, np000-np024's (all but np018, np020 and np021, whose hips and
+  shoulders sit lower: the game's own smaller skeletons) and every part's joints share names and a 172-unit bind pose
+  (checked from the inverse bind matrices: `neck_face` (0, 153, 0), `under` (0, 114, -4), `L_arm_02` (38, 141, 2)); male
+  and female masters have the same bind pose. A part calls the head joint `face` where the bodies say `neck_face`
+  (inverse bind 0.06 units apart); parts carry the cape (`mant_`), collar (`eri_`) and skirt (`skirt_`) joints the NPC bodies
+  lack. No joint name besides the five of the body classification is in the exe: nothing is simulated by name, the cape,
+  skirt, collar and hair motion is keyframed in the `_a`/`_b`/`_e` sets.
+- **Names to files.** One pointer table is both the precache list and the index: `data/avatar/*.mdl` names at `0x7F5BD0`
+  (the master files first, male and female alternating: Idle, Facial, `_a`, `_b`, `_guts`, `_e`; then the parts from
+  index 12, `mh000`) and the textures from `0x7F6040`, index 1 `mh0000.png`. The model loader (`0x4DFF00`) and the
+  texture setter (`0x4DFDE0`) take an index into them. The avatar's parts come from records of two dwords (model index,
+  texture index) in tables from `0x78C360` (men's hair, `0x78C580` women's, then faces, bodies, disks, accessories,
+  glasses: about 45 code sites) indexed by style and colour; a part's style comes from the catalogue id by a table of
+  8-byte entries at `0x78D2E8` (`0x427AA0`: ids below `0x4FA` give the second dword, -1 otherwise), checked against fixed
+  ranges per category (`0x468B00` and the like: the men's hair styles 0-32, the women's 33-63). An id or file the
+  tables lack never reaches the screen, so a new part needs those tables extended by the connection DLL (as for the
+  25-entry NPC tables); a part's replacement only needs its table pointer pointed at another path.
+- **Archives win.** A loose file cannot replace a name the `.ypk` holds (the resource manager asks its archives first); a
+  name they lack opens from disk, or from the DLL's redirect.
+
 ## Behaviours worth knowing
 
 - Every field zone, empty or not, is a click target (pick areas `0x509CD0`; the hover place `0x50B510`); a click sends the

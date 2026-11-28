@@ -646,7 +646,7 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
             mesh = crate::doll::mannequin(&mesh).map_err(|e| format!("{}'s mannequin: {e}", npc.name))?;
             out.push((format!("data/model/np{to:03}/{}", crate::doll::TEXTURE), crate::doll::shading_png()));
         } else if let Some(figure) = npc.figure.as_deref().filter(|f| f.starts_with(crate::figure::PREFIX)) {
-            let parts = crate::figure::parse(figure).map_err(|e| format!("{}: {e}", npc.name))?;
+            let parts = crate::figure::parse_figure(figure).map_err(|e| format!("{}: {e}", npc.name))?;
             let (built, textures) = crate::figure::compose(&mesh, read, &parts).map_err(|e| format!("{}'s figure: {e}", npc.name))?;
             mesh = built;
             for (name, png) in textures { out.push((format!("data/model/np{to:03}/{name}"), png)) }
@@ -655,7 +655,7 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         }
         // Its own folder, `data/model/np025/`: the model finds its skins by name beside it, so the borrowed body's
         // textures go there too (a character's own skins later replace them under the same names: the "doll").
-        for skin in skins(&mesh).into_iter().filter(|s| s != crate::doll::TEXTURE && !out.iter().any(|(n, _)| n.ends_with(&format!("/np{to:03}/{s}")))) {
+        for skin in skins(&mesh).into_iter().filter(|s| s != crate::doll::TEXTURE) {
             if let Some(png) = read(&format!("data/model/{skin}")) {
                 out.push((format!("data/model/np{to:03}/{skin}"), png));
             }

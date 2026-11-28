@@ -141,7 +141,7 @@ Add an entry to `engine/added/npcs.json`:
 | `name`, `help` | Kaiba Corporation's list and info panel (text ids `0x5208 + 2·slot` and `+1`). Keep the help in the character's world (no "anime cards") |
 | `series` | the tab: 0 Yu-Gi-Oh!, 1 GX, 2 5D's |
 | `body` | the game NPC (0-24) whose skeleton and 53 animations it moves with |
-| `figure` | `"mannequin"` for our clothes-store mannequin on that skeleton; absent: the game NPC's own body and skins |
+| `figure` | `"mannequin"` for our clothes-store mannequin on that skeleton; `"avatar:mh001+mh0100,mf001,mb001+mb0010"` for the game's own player avatar parts on it ([avatar parts](#a-body-of-avatar-parts)); absent: the game NPC's own body and skins |
 | `cutin_bg` | the duel cut-in's background, `data/gfx/cutin_bg_npc01.swf` to `10` (optional; absent: the body's) |
 | `levels[].anime_waiting` | anime-only cards of a later batch the anime deck wants (optional): `[{"card": "…", "instead": "…"}]`, each in place of one copy of `instead` (in `anime_deck`, or `anime_extra` for an Extra Deck card) until the server has the card, then swapped in by itself (`AddedNpcLevel::anime_cards`) |
 | `levels` | three, easiest first: a deck `title` (text `0x5FB4 + 2·id`, from id 250 `200000 + 2·id`), the printed `deck` (and optional `extra`), and an `anime_deck` (and `anime_extra`) played while `anime-cards` is on; 40-60 cards, each by its exact English name as the server knows it (the game's cards and the added ones) |
@@ -218,6 +218,19 @@ the launcher from their own game files: our shapes (committed code or files) on 
   paddle hands and feet, each part rigidly on one joint. Its colour is painted: each corner's UV is its smooth normal
   seen from the front, on a lit ivory sphere (`mannequin.png`, a "matcap"), as the game's bodies carry their shading in
   their skins.
+
+## A body of avatar parts
+
+A player's avatar is the game's own parts on one skeleton (`data/avatar/`: `mh` hair, `mf` face, `mb` body and clothes, `ma`
+and `gl` accessories and glasses, `dd` duel disks; `f` for the women's), skinned to joints with the names and the
+172-unit bind pose every NPC body shares ([client internals](client-internals.md#avatar-parts)). So a figure can be
+"these parts on NPC body 5": `yo3_data::figure` keeps the donor's skeleton, 53 animations, duel disk and cards, drops its
+head and body, and wears the parts' meshes (`avatar:PART[+TEXTURE],...`). A part is a file name of `data/avatar/` without
+its extension, a texture another PNG there replacing the one its material names (the client picks colour variants
+itself; an NPC's model names its textures). The head joint parts call `face` is the bodies' `neck_face`; joints a part
+carries and the donor lacks (collar `eri_`, skirt `skirt_`, cape `mant_`) come from the part's skeleton, and take their
+motion from the avatar master's `mmaster_a.mdl` (`motion=a`, or `b`, or `none`): its 53 sets are the NPC bodies' in the
+same order, with every joint animated. Built on the player's machine from their own files, like the mannequin.
 
 ## Authoring a 3D body
 

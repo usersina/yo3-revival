@@ -45,7 +45,7 @@ fn an_avatar_figure_wears_catalogue_parts_on_the_donors_skeleton_and_keeps_its_5
     let Some(ypk) = game() else { return };
     let read = |name: &str| ypk.read(name).ok().flatten();
     let donor = read("data/model/np005.mdl").unwrap();
-    let parts = figure::parse("avatar:mh001+mh0100,mf001,mb001+mb0010").unwrap();
+    let parts = figure::parse_figure("avatar:mh001+mh0100,mf001,mb001+mb0010").unwrap();
     let (built, textures) = figure::compose(&donor, &read, &parts).unwrap();
     let mut model = Model::parse(&built).unwrap();
     assert_eq!(model.encode(), built, "writes back the same");
@@ -63,9 +63,10 @@ fn an_avatar_figure_wears_catalogue_parts_on_the_donors_skeleton_and_keeps_its_5
     });
     let loose: Vec<String> = weighted.difference(&frames).map(|n| String::from_utf8_lossy(n).into()).collect();
     assert!(loose.is_empty(), "weights on no frame: {loose:?}");
-    for name in [&b"hairShape"[..], b"faceShape", b"bodyShape1", b"bodyShape2", b"kuchiShape", b"opt00_disk_bandShape", b"opt11_goo_LShape"] {
+    for name in [&b"hairShape"[..], b"faceShape", b"bodyShape1", b"bodyShape2", b"kuchiShape", b"opt11_goo_LShape"] {
         assert_eq!(meshes.iter().filter(|m| m.as_slice() == name).count(), 1, "{}", String::from_utf8_lossy(name));
     }
+    assert!(meshes.iter().any(|m| m.starts_with(b"opt00_disk")) && meshes.iter().any(|m| m.starts_with(b"opt01_tefuda")), "the donor's duel disk and cards stay");
     assert!(!meshes.iter().any(|m| m == b"bodyShape" || m == b"eyesShape"), "the donor's own head and body are gone");
     let names: Vec<&str> = textures.iter().map(|(n, _)| n.as_str()).collect();
     assert!(names.contains(&"mh0100.png") && names.contains(&"mb0010.png") && names.contains(&"mf0000.png"), "{names:?}");
@@ -78,4 +79,20 @@ fn an_avatar_figure_is_written_as_a_list_of_parts() {
     assert_eq!(parse("avatar:mh001+mh0100,mf001").unwrap(), vec![
         Part { model: "mh001".into(), texture: Some("mh0100".into()) }, Part { model: "mf001".into(), texture: None }]);
     assert!(parse("mannequin").is_err() && parse("avatar:").is_err() && parse("avatar:../x").is_err());
+}
+
+#[test]
+fn a_figures_cape_moves_as_the_avatar_masters_does_in_every_one_of_the_donors_sets() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    for (spec, joint) in [("avatar:mh001,mf001,mb007,motion=a", &b"mant_root"[..]), ("avatar:mh001,mf001,mb007,motion=none", b"mant_root")] {
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let model = Model::parse(&built).unwrap();
+        let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+        assert_eq!(sets.len(), 53);
+        let with = sets.iter().filter(|a| a.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == joint))).count();
+        assert_eq!(with, if spec.ends_with("none") { 0 } else { 53 }, "{spec}");
+    }
 }
