@@ -77,7 +77,7 @@ fn main() {
     let model = Model::parse(&built).unwrap();
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
     let names: Vec<String> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(String::from_utf8_lossy(&a.name).to_string()) } else { None }).collect();
-    let set_of = |name: &str| -> usize { name.parse().ok().or_else(|| names.iter().position(|n| n == name)).unwrap_or_else(|| panic!("no animation set {name:?}; the donor has {names:?}")) };
+    let set_of = |name: &str| -> usize { name.parse().ok().or_else(|| names.iter().position(|n| n == name)).or_else(|| names.iter().position(|n| yo3_data::rigs::stem(n.as_bytes()).eq_ignore_ascii_case(yo3_data::rigs::stem(name.as_bytes())))).unwrap_or_else(|| panic!("no animation set {name:?}; the donor has {names:?}")) };
     let list = |v: &str| v.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect::<Vec<_>>();
     let views = list(&views);
     let wants = |v: &str| views.iter().any(|x| x == v);

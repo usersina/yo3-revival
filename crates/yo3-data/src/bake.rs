@@ -7,6 +7,13 @@
 //! hanging part off its rest direction (gravity itself is the rest pose: a body at rest or moving steadily moves nothing); a damped angular spring follows that push (semi-implicit Euler with fixed
 //! substeps, so the same model gives the same keys). A set whose body motion starts and ends in the same pose is a loop
 //! and is run to its steady cycle, so it loops without a jump. Angles are clamped.
+//!
+//! Collision: capsules on the body (the legs, the hips, the torso, the arms: [`CAPSULES`], from the donor's joints in every
+//! frame) push a link's hanging part out. A link has two sample points on it (halfway and at its end); one that has come
+//! closer to a capsule's axis than the capsule's radius plus the cloth's thickness (never more than the sample was from it in
+//! the bind pose, so the rest pose is untouched) is moved out along the way from the axis, and the link is turned to
+//! point at the result, by the shortest turn and never past [`COLLIDE_MAX`]. It is a function of the frame alone, so the keys are
+//! the same every time and a loop still closes. `YO3_NO_COLLISION=1` leaves it out (for pictures that show the difference).
 
 use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Model, Name, Top, Track};
 use std::collections::{HashMap, HashSet};
@@ -20,6 +27,16 @@ const GRAVITY: f32 = 981.0;
 /// The largest angle a swinging joint is pushed off its rest, in radians, and how much of it the spring may reach.
 const MAX_PUSH: f32 = 0.75;
 const SUBSTEPS: usize = 6;
+/// The most a link may be turned off its rest direction once collisions move it (the spring's own limit is 0.83).
+pub const COLLIDE_MAX: f32 = MAX_PUSH * 1.5;
+/// The cloth's thickness: how far outside a capsule's radius a link's samples are kept.
+const CLOTH: f32 = 1.5;
+/// The body's capsules for a 172-unit figure: (joint, joint, radius). A capsule is skipped for a donor that lacks a joint.
+pub const CAPSULES: [(&[u8], &[u8], f32); 11] = [
+    (b"L_leg_01", b"L_leg_02", 8.0), (b"L_leg_02", b"L_foot_01", 6.0), (b"R_leg_01", b"R_leg_02", 8.0), (b"R_leg_02", b"R_foot_01", 6.0),
+    (b"L_leg_01", b"R_leg_01", 9.5), (b"under", b"upper_02", 11.5), (b"upper_02", b"neck", 12.5),
+    (b"L_arm_01", b"L_arm_02", 5.5), (b"L_arm_02", b"L_hand", 4.5), (b"R_arm_01", b"R_arm_02", 5.5), (b"R_arm_02", b"R_hand", 4.5),
+];
 
 /// Which joints swing: a cape (`mant_`), skirt (`skirt_`), collar (`eri_`) or hair (`hair`) joint that is not a chain's root
 /// (the root stays rigid on the body).
@@ -55,6 +72,9 @@ fn f32_at(b: &[u8], at: usize) -> f32 { f32::from_le_bytes(b[at..at + 4].try_int
 fn sub(a: V, b: V) -> V { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
 fn cross(a: V, b: V) -> V { [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
 fn len(a: V) -> f32 { (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt() }
+fn dot(a: V, b: V) -> f32 { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+fn add(a: V, b: V) -> V { [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
+fn scale(a: V, k: f32) -> V { [a[0] * k, a[1] * k, a[2] * k] }
 fn unit(a: V) -> V { let l = len(a); if l < 1e-6 { [0.0, -1.0, 0.0] } else { [a[0] / l, a[1] / l, a[2] / l] } }
 
 /// The row-vector rotation matrix of a stored key (the stored quaternion is the inverse of the rotation: its conjugate is applied).
@@ -169,6 +189,35 @@ fn nodes_of(model: &Model) -> Vec<Node> {
     out
 }
 
+/// A joint's world matrix at frame `f` (0-based) under the set's tracks, cached by (joint, frame).
+fn world(i: usize, f: usize, nodes: &[Node], tracks: &HashMap<usize, Vec<Track>>, cache: &mut HashMap<(usize, usize), M>) -> M {
+    if let Some(m) = cache.get(&(i, f)) { return *m }
+    let none = vec![];
+    let l = local(tracks.get(&i).unwrap_or(&none), &nodes[i].rest, f as f32 + 1.0);
+    let m = match nodes[i].parent { Some(p) => mul(&l, &world(p, f, nodes, tracks, cache)), None => l };
+    cache.insert((i, f), m);
+    m
+}
+
+/// The body's capsules in this model: (node a, node b, radius scaled to the body's height) for each of [`CAPSULES`] whose joints it has,
+/// and the nodes' rest (bind) world matrices.
+fn body_capsules(nodes: &[Node], index: &HashMap<&[u8], usize>) -> (Vec<(usize, usize, f32)>, Vec<M>) {
+    let mut rest: Vec<M> = Vec::with_capacity(nodes.len());
+    for n in nodes { rest.push(match n.parent { Some(p) => mul(&n.rest, &rest[p]), None => n.rest }) }
+    // The hips' height against the standard 113.8 scales the radii (the twins' joints are lower).
+    let k = index.get(b"under".as_slice()).map_or(1.0, |&u| (rest[u][13] / 113.8).clamp(0.5, 1.5));
+    let caps = CAPSULES.iter().filter_map(|(a, b, r)| Some((*index.get(*a)?, *index.get(*b)?, r * k))).collect();
+    (caps, rest)
+}
+
+/// The point of the segment `a`-`b` nearest to `p`.
+fn closest(p: V, a: V, b: V) -> V {
+    let ab = sub(b, a);
+    let l2 = dot(ab, ab);
+    let t = if l2 < 1e-9 { 0.0 } else { (dot(sub(p, a), ab) / l2).clamp(0.0, 1.0) };
+    add(a, scale(ab, t))
+}
+
 /// Whether a rotation track holds the joint still: no keys, or all of them the same.
 fn is_still(tracks: &[Track]) -> bool {
     match tracks.iter().find(|t| t.0 == 0) {
@@ -196,6 +245,11 @@ pub fn swing(model: &mut Model, joints: &[Name], mode: Swing) -> usize {
 
 /// [`swing`], leaving the (set number, joint) pairs in `keyed` alone: a part's own keys for them ([`crate::rigs`]).
 pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &HashSet<(usize, Name)>) -> usize {
+    swing_with(model, joints, mode, keyed, std::env::var_os("YO3_NO_COLLISION").is_none())
+}
+
+/// [`swing_skipping`] with collisions on or off, whatever the environment says (the tests and pictures that compare them).
+pub fn swing_with(model: &mut Model, joints: &[Name], mode: Swing, keyed: &HashSet<(usize, Name)>, collide: bool) -> usize {
     if mode == Swing::Off { return 0 }
     let nodes = nodes_of(model);
     let index: HashMap<&[u8], usize> = nodes.iter().enumerate().map(|(i, n)| (n.name.as_slice(), i)).collect();
@@ -203,6 +257,7 @@ pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &H
     let targets: Vec<usize> = (0..nodes.len()).filter(|&i| wanted.contains(nodes[i].name.as_slice())).collect();
     if targets.is_empty() { return 0 }
     let fps = model.items.iter().find_map(|i| if let Top::Fps(f) = i { Some(*f as f32) } else { None }).unwrap_or(30.0);
+    let (caps, rest_world) = body_capsules(&nodes, &index);
     let mut written = 0;
     let mut set_index = 0;
     for item in &mut model.items {
@@ -217,6 +272,12 @@ pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &H
         }
         let mut cache: HashMap<(usize, usize), M> = HashMap::new();
         let mut baked: Vec<(usize, Vec<Track>)> = vec![];
+        // The capsules' end points in every frame, from the body's own keys (the swinging joints are not their ancestors).
+        let capw: Vec<Vec<(V, V)>> = if collide {
+            let mut cc = HashMap::new();
+            let at = |m: M| [m[12], m[13], m[14]];
+            caps.iter().map(|&(a, b, _)| (0..n).map(|f| (at(world(a, f, &nodes, &tracks, &mut cc)), at(world(b, f, &nodes, &tracks, &mut cc)))).collect()).collect()
+        } else { vec![] };
         for &j in &targets {
             let Some(p) = nodes[j].parent else { continue };
             if keyed.contains(&(set_index, nodes[j].name.clone())) { continue }
@@ -224,14 +285,6 @@ pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &H
             let own = tracks.get(&j).unwrap_or(&empty);
             if mode == Swing::Fill && !is_still(own) { continue }
             cache.clear();
-            fn world(i: usize, f: usize, nodes: &[Node], tracks: &HashMap<usize, Vec<Track>>, cache: &mut HashMap<(usize, usize), M>) -> M {
-                if let Some(m) = cache.get(&(i, f)) { return *m }
-                let none = vec![];
-                let l = local(tracks.get(&i).unwrap_or(&none), &nodes[i].rest, f as f32 + 1.0);
-                let m = match nodes[i].parent { Some(p) => mul(&l, &world(p, f, nodes, tracks, cache)), None => l };
-                cache.insert((i, f), m);
-                m
-            }
             let parent_world: Vec<M> = (0..n).map(|f| world(p, f, &nodes, &tracks, &mut cache)).collect();
             let base = local(own, &nodes[j].rest, 1.0);
             let base_rot = rotation_of(&base);
@@ -244,6 +297,7 @@ pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &H
             // A leaf hangs the way it hangs from its parent when that is a link of a chain too; a chain's own end, whose parent
             // is a body joint at some other place, hangs down.
             if len(d) < 1e-4 && is_swinging(&nodes[p].name) { d = [base[12], base[13], base[14]] }
+            let d_sum = d;
             let d = unit(d);
             let at = |f: i64| -> usize { if looped { f.rem_euclid(n as i64 - 1) as usize } else { f.clamp(0, n as i64 - 1) as usize } };
             let dt2 = (1.0 / fps) * (1.0 / fps);
@@ -294,6 +348,51 @@ pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &H
                     if l > MAX_PUSH * 1.1 { for e in x.iter_mut() { *e *= MAX_PUSH * 1.1 / l } }
                 }
             }
+            if collide && !caps.is_empty() {
+                // How long the hanging part is: the length of the mean of its children's offsets, so the end sample is where they sit on average (a leaf: its own offset from a link above, else 8).
+                let ell = if nodes[j].children.is_empty() {
+                    if is_swinging(&nodes[p].name) { len([base[12], base[13], base[14]]) } else { 8.0 }
+                } else { len(d_sum) / nodes[j].children.len() as f32 };
+                // Each capsule's reach for each sample: its radius and the cloth, but no further in than the bind pose has it.
+                let p_rest = [rest_world[j][12], rest_world[j][13], rest_world[j][14]];
+                let dw_rest = if nodes[j].children.is_empty() { unit(vec_by(vec_by(d, &rotation_of(&nodes[j].rest)), &rotation_of(&rest_world[p]))) } else {
+                    let sum = nodes[j].children.iter().fold([0.0; 3], |s, &c| add(s, [rest_world[c][12], rest_world[c][13], rest_world[c][14]]));
+                    unit(sub(scale(sum, 1.0 / nodes[j].children.len() as f32), p_rest))
+                };
+                let reach: Vec<[f32; 2]> = caps.iter().map(|&(a, b, r)| {
+                    let (ra, rb) = ([rest_world[a][12], rest_world[a][13], rest_world[a][14]], [rest_world[b][12], rest_world[b][13], rest_world[b][14]]);
+                    [0.5f32, 1.0].map(|s| { let pt = add(p_rest, scale(dw_rest, ell * s)); (r + CLOTH).min(len(sub(pt, closest(pt, ra, rb)))) })
+                }).collect();
+                for f in 0..if looped { n - 1 } else { n } {
+                    let dwf = unit(vec_by(vec_by(d, &base_rot), &rotation_of(&parent_world[f])));
+                    let mut dir = vec_by(dwf, &turn(out[f]));
+                    let before = dir;
+                    for _ in 0..3 {
+                        let mut moved = false;
+                        for (ci, _) in caps.iter().enumerate() {
+                            let (a, b) = capw[ci][f];
+                            for (si, s) in [0.5f32, 1.0].iter().enumerate() {
+                                let pt = add(pivot[f], scale(dir, ell * s));
+                                let q = closest(pt, a, b);
+                                let v = sub(pt, q);
+                                let dist = len(v);
+                                if dist >= reach[ci][si] - 0.01 { continue }
+                                // Out along the way from the axis (a sample on the axis itself goes out the way the link hangs from it).
+                                let way = if dist > 1e-4 { scale(v, 1.0 / dist) } else { dir };
+                                dir = unit(sub(add(q, scale(way, reach[ci][si])), pivot[f]));
+                                moved = true;
+                            }
+                        }
+                        if !moved { break }
+                    }
+                    if dir != before {
+                        let axis = cross(dwf, dir);
+                        let (sin, cos) = (len(axis), dot(dwf, dir));
+                        let angle = sin.atan2(cos).min(COLLIDE_MAX);
+                        out[f] = if sin < 1e-6 { [0.0; 3] } else { scale(axis, angle / sin) };
+                    }
+                }
+            }
             if looped { out[n - 1] = out[0] }
             // The rotation each frame: the joint's own, then the push turned about the world axis, in the parent's frame.
             let rot_keys: Vec<Vec<u8>> = (0..n).map(|f| {
@@ -319,6 +418,66 @@ pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &H
         }
     }
     written
+}
+
+/// What [`collision_report`] counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Collisions {
+    /// The samples looked at: two a link a frame (halfway to its first child, and the child).
+    pub samples: usize,
+    /// How many are further into a capsule than a quarter unit past the reach they have in the bind pose.
+    pub inside: usize,
+    /// The deepest of them, in units.
+    pub deepest: f32,
+}
+
+/// How far the swinging joints among `joints` pass into the body's capsules in the model's own keys (the baked ones included): forward
+/// kinematics of every set, each link's samples against [`CAPSULES`] with the same reach the bake keeps them to. A link with no child
+/// joint is not looked at.
+pub fn collision_report(model: &Model, joints: &[Name]) -> Collisions {
+    let nodes = nodes_of(model);
+    let index: HashMap<&[u8], usize> = nodes.iter().enumerate().map(|(i, n)| (n.name.as_slice(), i)).collect();
+    let wanted: HashSet<&[u8]> = joints.iter().map(|j| j.as_slice()).filter(|j| is_swinging(j)).collect();
+    let (caps, rest_world) = body_capsules(&nodes, &index);
+    let at = |m: &M| [m[12], m[13], m[14]];
+    let mean_child = |kids: &[usize], pos: &mut dyn FnMut(usize) -> V| -> V {
+        let sum = kids.iter().fold([0.0; 3], |s, &c| add(s, pos(c)));
+        scale(sum, 1.0 / kids.len() as f32)
+    };
+    let links: Vec<(usize, Vec<[f32; 2]>)> = (0..nodes.len()).filter(|&i| wanted.contains(nodes[i].name.as_slice()) && !nodes[i].children.is_empty()).map(|j| {
+        let (p0, p1) = (at(&rest_world[j]), mean_child(&nodes[j].children, &mut |c| at(&rest_world[c])));
+        let reach = caps.iter().map(|&(a, b, r)| [0.5f32, 1.0].map(|s| {
+            let pt = add(p0, scale(sub(p1, p0), s));
+            (r + CLOTH).min(len(sub(pt, closest(pt, at(&rest_world[a]), at(&rest_world[b])))))
+        })).collect();
+        (j, reach)
+    }).collect();
+    let mut out = Collisions::default();
+    for item in &model.items {
+        let Top::Animation(set) = item else { continue };
+        let n = last_frame(set);
+        let mut tracks: HashMap<usize, Vec<Track>> = HashMap::new();
+        for it in &set.items {
+            if let AnimationItem::Joint(name, t) = it && let Some(&i) = index.get(name.as_slice()) { tracks.insert(i, t.clone()); }
+        }
+        let mut cache = HashMap::new();
+        for f in 0..n {
+            for (j, reach) in &links {
+                let p1 = mean_child(&nodes[*j].children, &mut |c| at(&world(c, f, &nodes, &tracks, &mut cache)));
+                let p0 = at(&world(*j, f, &nodes, &tracks, &mut cache));
+                for (ci, &(a, b, _)) in caps.iter().enumerate() {
+                    let (wa, wb) = (at(&world(a, f, &nodes, &tracks, &mut cache)), at(&world(b, f, &nodes, &tracks, &mut cache)));
+                    for (si, s) in [0.5f32, 1.0].iter().enumerate() {
+                        let pt = add(p0, scale(sub(p1, p0), *s));
+                        let depth = reach[ci][si] - len(sub(pt, closest(pt, wa, wb)));
+                        out.samples += 1;
+                        if depth > 0.25 { out.inside += 1; out.deepest = out.deepest.max(depth) }
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

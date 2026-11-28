@@ -157,7 +157,7 @@ tasks:
     desc: "A scripted UI scenario on the running headless client: task client:scenario -- tools/client/scenarios/FILE.scn"
     cmds: ['python3 tools/client/ui-scenario.py {{.CLI_ARGS}}']
   models:rig:
-    desc: "The reference rig for Blender from your game files: task models:rig -- --out DIR (rig-np005.blend/.glb; docs/custom-npcs.md)"
+    desc: "The reference rig of a donor body for Blender from your game files: task models:rig -- --out DIR [--donor N] (rig-npNNN.blend/.glb; docs/custom-npcs.md)"
     cmds: ['blender --background --python tools/models/export-rig.py -- {{.CLI_ARGS}}']
   models:convert:
     desc: "A Blender .glb into an own part in crates/yo3-data/assets/parts: task models:convert -- IN.glb [--name N] [--rig RIG.glb]"
@@ -166,13 +166,13 @@ tasks:
     desc: "Rebuild our own parts (Dartz's hair and cape) from their Blender scripts: rig, scripts, conversion (tools/models/build-parts.sh)"
     cmds: ['tools/models/build-parts.sh {{.CLI_ARGS}}']
   models:starter:
-    desc: "The designer's Blender starter file from your game files: rig, reference body, picker camera frame, part collections (logs/models/starter; docs/custom-npcs.md)"
+    desc: "The designer's Blender starter file from your game files: task models:starter [-- --donor N] (rig, the donor's reference body, its picker camera frame, part collections; logs/models/starter; docs/custom-npcs.md)"
     cmds: ['python3 tools/models/starter.py {{.CLI_ARGS}}']
   models:export:
     desc: "A part from the starter .blend into a .glb: task models:export -- FILE.blend --collection hair --out hair.glb"
     cmds: ['python3 tools/models/export.py {{.CLI_ARGS}}']
   models:check:
-    desc: "Check a .glb against the game's rules (bones, weights, textures, polygons, fit, winding, UVs, motion): task models:check -- PART.glb [--scale 1.0] [--item]"
+    desc: "Check a .glb against the game's rules (bones, animation, weights, textures, polygons, fit, winding, UVs, motion): task models:check -- PART.glb [--donor N] [--scale 1.0] [--item]"
     cmds: ['python3 tools/models/part_check.py {{.CLI_ARGS}}']
   models:preview:
     desc: "One sheet of a .glb on a figure without the game running (picker camera, turnaround, cut-in poses, portrait): task models:preview -- PART.glb --npc Dartz"

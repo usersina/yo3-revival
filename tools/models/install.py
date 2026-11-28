@@ -3,7 +3,7 @@
 either an NPC's figure or a player item pointed at it, then `engine/added-cards.json` made again.
 
     python3 tools/models/install.py PART.glb --npc NAME [--slot hair|outfit|cape|accessory|disk] [--mode replace|add]
-                                    [--name PARTNAME] [--tint RRGGBB] [--scale S] [--force] [--dry-run]
+                                    [--name PARTNAME] [--tint RRGGBB] [--scale S] [--donor N] [--force] [--dry-run]
     python3 tools/models/install.py PART.glb --item hair|clothes|disk --item-name "Azure Fringe" [--kind 1|2] [--sub 0|1]
                                     [--id N] [--style N] [--text-id N] [--name PARTNAME] [--force] [--dry-run]
     task models:install -- PART.glb --npc Dartz
@@ -41,7 +41,7 @@ STYLES = {  # yo3_data::added's NEW_* ranges: the styles new items take, by cate
 
 
 def parse(argv):
-    o = dict(npc=None, item=None, item_name=None, kind='1', sub='0', id=None, style=None, text_id=None, slot=None, mode='replace', name=None,
+    o = dict(donor=None, npc=None, item=None, item_name=None, kind='1', sub='0', id=None, style=None, text_id=None, slot=None, mode='replace', name=None,
              tint=None, scale=None, rig=None, force=False, dry_run=False)
     files, i = [], 0
     while i < len(argv):
@@ -95,8 +95,17 @@ def regenerate():
     return (r.stdout.strip().splitlines() or ['engine/added-cards.json written'])[-1]
 
 
+def drop_animations(mdl):
+    """(the part without the animations its actions became, whether it had any): a player item's file is the game's own kind of
+    part, which carries none (the keys are for an NPC figure: docs/designer-guide.md, "Bones and animation of your own")."""
+    import yo3mdl
+    top = yo3mdl.parse(mdl)
+    kept = [(t, v) for t, v in top if t not in (0x28, 1)]
+    return (yo3mdl.encode(kept), True) if len(kept) != len(top) else (mdl, False)
+
+
 def convert(o, data, name, rename=None, frame_name=None):
-    rigp = mk.find_rig(o['rig'])
+    rigp = mk.find_rig(o['rig'], int(o['donor'] or 5))
     rig = mk.rig_joints(rigp) if rigp else None
     if rig is None: print('note: no rig found (task models:rig): the bone names are not compared', file=sys.stderr)
     try:
@@ -109,15 +118,17 @@ def main(argv):
     o = parse(argv)
     with open(o['glb'], 'rb') as f: data = f.read()
     name = part_name(o)
-    rigp = mk.find_rig(o['rig'])
-    rig = mk.rig_joints(rigp) if rigp else None
     npc = None
     if o['npc']:
         npc, _ = mk.npc(o['npc'])
+        o['donor'] = o['donor'] or str(npc['body'])
         fig = npc.get('figure') or ''
         if not fig.startswith('avatar:'): sys.exit('%s wears %r, not a figure of avatar parts: only those can wear a part' % (npc['name'], fig or 'the donor body'))
+    donor = int(o['donor'] or 5)
+    rigp = mk.find_rig(o['rig'], donor)
+    rig = mk.rig_joints(rigp) if rigp else None
     scale = float(o['scale']) if o['scale'] else (1.0 if not npc else float((re.search(r'scale=([0-9.]+)', npc['figure']) or [0, 1.0])[1]))
-    rep = part_check.check_glb(data, os.path.basename(o['glb']), rig, o['slot'], scale, mk.game_dir(), bool(o['item']))
+    rep = part_check.check_glb(data, os.path.basename(o['glb']), rig, o['slot'], scale, mk.game_dir(), bool(o['item']), donor=donor)
     print(rep.render())
     if rep.failed and not o['force']:
         sys.exit('\nnot installed: the check failed (--force installs anyway)')
@@ -135,6 +146,9 @@ def main(argv):
     rename = {'neck_face': 'face'} if o['item'] and kind in ('hair', 'accessory') else None
     frame_name = ('duel_disc_' + name)[:30] if kind == 'disk' else None
     (mdl, textures), _ = convert(o, data, name, rename, frame_name)
+    if o['item']:
+        mdl, dropped = drop_animations(mdl)
+        if dropped: print('note: the file\'s actions are left out of a player item (they move NPC figures)', file=sys.stderr)
     plan = []
     if npc:
         entry = 'own:' + name + ('~' + o['tint'] if o['tint'] else '')

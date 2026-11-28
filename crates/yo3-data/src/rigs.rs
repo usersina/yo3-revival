@@ -31,9 +31,20 @@ pub fn actions_of(part: &Model) -> Vec<Action> {
     }).collect()
 }
 
-/// Whether an action named `name` is for the set called `set` that stands at `index` among the donor's.
+/// A set's name without its last letter (`summon_00c` -> `summon_00`, `turncall_00_b` -> `turncall_00_`): the 25 donors name the
+/// same 53 sets in the same order but end some of the names with another letter (`posture_00a`, `posture_00b`), and the stems
+/// are the same and distinct for all of them.
+pub fn stem(name: &[u8]) -> &[u8] {
+    match name {
+        [rest @ .., prev, last] if last.is_ascii_alphabetic() && (prev.is_ascii_digit() || *prev == b'_') => &name[..rest.len() + 1],
+        _ => name,
+    }
+}
+
+/// Whether an action named `name` is for the set called `set` that stands at `index` among the donor's: its name, the name
+/// without the last letter, or its number.
 pub fn is_for(name: &str, set: &[u8], index: usize) -> bool {
-    name.as_bytes().eq_ignore_ascii_case(set) || name.parse::<usize>().ok() == Some(index)
+    stem(name.as_bytes()).eq_ignore_ascii_case(stem(set)) || name.parse::<usize>().ok() == Some(index)
 }
 
 fn frame_of(key: &[u8]) -> u16 { u16::from_le_bytes([key[0], key[1]]) }
@@ -123,6 +134,9 @@ mod tests {
     fn an_action_is_for_a_set_by_its_name_or_its_number() {
         assert!(is_for("summon_00c", b"summon_00c", 3) && is_for("Summon_00C", b"summon_00c", 3));
         assert!(is_for("3", b"summon_00c", 3) && !is_for("4", b"summon_00c", 3) && !is_for("summon_01c", b"summon_00c", 3));
+        // the donors end some names with another letter: the stem matches them all, and `all` is nobody's
+        assert!(is_for("posture_00a", b"posture_00b", 46) && is_for("posture_00", b"posture_00b", 46) && is_for("turncall_00_b", b"turncall_00_a", 49));
+        assert!(!is_for("all", b"all_x", 1) && !is_for("summon_00c", b"summon_10c", 6));
     }
 
     #[test]

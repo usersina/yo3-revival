@@ -857,3 +857,28 @@ fn an_own_part_with_new_bones_and_actions_flaps_in_every_set_and_spreads_in_the_
     let spread = |keys: &Vec<Vec<u8>>| keys.iter().map(|k| 1.0 - w(k)).fold(0.0f32, f32::max);
     assert!(spread(&rot(sets[3], b"wing_L_02").unwrap()) > spread(&rot(idle, b"wing_L_02").unwrap()), "the summon opens the wings further than the idle flap");
 }
+
+#[test]
+fn collisions_keep_a_cape_and_a_robe_out_of_the_legs_hips_and_torso() {
+    use std::collections::HashSet;
+    use yo3_data::{bake, figure};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let spec = "avatar:own:dartz_hair,own:dartz_cape,mf041,mb012,own:robe_skirt,disk=dd004+dd0043,motion=bake";
+    let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+    let joints: Vec<Vec<u8>> = {
+        let mut names = vec![];
+        Model::parse(&built).unwrap().each_frame(&mut |f| if bake::is_swinging(&f.name) { names.push(f.name.clone()) });
+        names
+    };
+    assert!(joints.iter().any(|j| j.starts_with(b"mant")) && joints.iter().any(|j| j.starts_with(b"skirt")), "{joints:?}");
+    let none = HashSet::new();
+    let (mut with, mut without) = (Model::parse(&built).unwrap(), Model::parse(&built).unwrap());
+    bake::swing_with(&mut with, &joints, bake::Swing::All, &none, true);
+    bake::swing_with(&mut without, &joints, bake::Swing::All, &none, false);
+    let (a, b) = (bake::collision_report(&with, &joints), bake::collision_report(&without, &joints));
+    assert!(b.inside > 200, "the cape and the robe do pass into the body without collisions: {b:?}");
+    assert!(a.inside * 10 <= b.inside && a.deepest < b.deepest * 0.7, "with them: {a:?}, without: {b:?}");
+    assert_eq!(with.encode(), { let mut again = Model::parse(&built).unwrap(); bake::swing_with(&mut again, &joints, bake::Swing::All, &none, true); again.encode() }, "deterministic");
+}

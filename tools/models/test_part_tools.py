@@ -255,5 +255,25 @@ class Scripts(unittest.TestCase):
         self.assertIn('REF_picker_camera', open(os.path.join(HERE, 'make-starter.py')).read())
 
 
+class Donors(unittest.TestCase):
+    def test_a_rig_is_found_by_its_donor_and_the_head_joint_alias_follows_the_donors_head(self):
+        self.assertEqual(mk.rig_stem(16), 'rig-np016'); self.assertEqual(mk.rig_stem('5'), 'rig-np005')
+        self.assertIsNone(mk.find_rig('/nonexistent.glb', 777))
+        ex = mk.load('export_rig', 'export-rig.py')
+        self.assertEqual(ex.head_alias({'neck': 0, 'face': 0}), {'neck_face': 'face'})
+        self.assertEqual(ex.head_alias({'neck': 0, 'neck_face': 0}), {})
+
+    def test_a_player_item_drops_the_animations_a_part_made_of_its_actions(self):
+        s2 = 0.5 ** 0.5
+        data = fx.with_animation(fx.box_glb(top='wing_01'), 'all', 'wing_01', [0.0, 0.1], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        mdl, _ = mk.converter().convert(data, 'x', {'under': (0.0, 100.0, 0.0)})
+        import yo3mdl
+        self.assertTrue([t for t, _ in yo3mdl.parse(mdl) if t == 0x28])
+        dropped, had = install.drop_animations(mdl)
+        self.assertTrue(had)
+        self.assertFalse([t for t, _ in yo3mdl.parse(dropped) if t in (0x28, 1)])
+        self.assertEqual(install.drop_animations(dropped), (dropped, False))
+
+
 if __name__ == '__main__':
     unittest.main()

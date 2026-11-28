@@ -420,7 +420,8 @@ def animation_rules(R, g, rig, new, info):
             ok = int(low) < 53
             where = ' (%s)' % names[int(low)] if ok and names else ''
         else:
-            ok = names is None or low in [n.lower() for n in names]
+            stem = lambda n: n[:-1] if len(n) > 1 and n[-1].isalpha() and (n[-2].isdigit() or n[-2] == '_') else n     # the donors end some set names with another letter
+            ok = names is None or stem(low) in [stem(n.lower()) for n in names]
             where = ''
         if not ok:
             near = difflib.get_close_matches(low, [n.lower() for n in names or []], n=3, cutoff=0.5)

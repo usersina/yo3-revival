@@ -21,7 +21,8 @@ launcher's own software renderer (`cargo run -p yo3-data --example part_preview`
 
 Writes OUT/sheet.png (OUT: logs/models/preview/STEM), OUT/check.txt, the single pictures in OUT/img/ and the GIFs, and prints
 the check's lines and the sheet's path. Needs Blender's output (a .glb), the game's files, the Rust toolchain, Pillow.
-`--slot` says which of the figure's parts the file replaces (default: its kind from the materials). `--item` also applies the
+`--donor N` (default: the NPC's body, else 5) is the body the figure stands on, and the one whose rig (`task models:rig -- --donor N`) the
+file is checked against. `--slot` says which of the figure's parts the file replaces (default: its kind from the materials). `--item` also applies the
 rules of a player item (hair painted white for the client's colour multiply)."""
 import json, os, shutil, subprocess, sys, tempfile
 import modelkit as mk
@@ -178,11 +179,11 @@ def main(argv):
     shutil.rmtree(imgdir, ignore_errors=True)
     spec, donor, label = base_figure(o)
     scale = float(o['scale']) if o['scale'] else figure_scale(spec)
-    rigp = mk.find_rig(o['rig'])
+    rigp = mk.find_rig(o['rig'], donor)
     rig = mk.rig_joints(rigp) if rigp else None
     rows = []
     if o['check']:
-        rep = part_check.check_glb(data, os.path.basename(o['glb']), rig, o['slot'], scale, game, o['item'])
+        rep = part_check.check_glb(data, os.path.basename(o['glb']), rig, o['slot'], scale, game, o['item'], donor=donor)
         rows = rep.rows
         with open(os.path.join(out, 'check.txt'), 'w') as f: f.write(rep.render() + '\n')
         print(rep.render())
