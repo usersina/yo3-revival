@@ -18,6 +18,23 @@
 #define YO3_AVI_HAIR_MEN_FIRST 64
 #define YO3_AVI_HAIR_WOMEN_FIRST 128
 #define YO3_AVI_HAIR_BACKS 4          /* a men's hair record is `back + 4 * style` (the back hair style 0-3 picks the row), women's `back + 3 * style` (back 4-6) */
+#define YO3_AVI_EYES 4                /* category 4: Eyes; category 5: Mouth. A face model is one per (eyes, mouth) pair, `mouth + 3 * eyes` (men's) from 0x78C780, `mouth + 2 * eyes`
+                                       * (women's) from 0x78CAF8, and its texture comes in three skin tones (the row's texture index + the skin colour) */
+#define YO3_AVI_MOUTH 5
+#define YO3_AVI_EYE_STYLES 96         /* eyes 0-95: the game's men's 0-8 and women's 9-16, new men's 17-55, new women's 56-95 (window 0x468B40) */
+#define YO3_AVI_EYE_MEN_FIRST 17
+#define YO3_AVI_EYE_WOMEN_FIRST 56
+#define YO3_AVI_MOUTH_STYLES 48       /* mouths 0-47: the game's men's 0-2 and women's 3-4, new men's 5-25, new women's 26-47 (window 0x468B60) */
+#define YO3_AVI_MOUTH_MEN_FIRST 5
+#define YO3_AVI_MOUTH_WOMEN_FIRST 26
+#define YO3_AVI_ACC1 2                /* categories 2 and 9: Facial Accessory 1 (slot 1) and 2 (slot 2, the glasses); one table of styles, `style * 8` from 0x78D130 */
+#define YO3_AVI_ACC2 9
+#define YO3_AVI_ACC_GAME 55           /* the game's 55 rows: glasses 0-13 (both sexes), men's slot 1 14-36 and slot 2 {27, 28, 34, 37-40}, women's slot 1 41-50 and slot 2 {44, 48, 51-54} */
+#define YO3_AVI_ACC_STYLES 184        /* new: slot 1 men's 55-86, women's 87-118; slot 2 men's 119-150, women's 151-182 */
+#define YO3_AVI_ACC1_MEN_FIRST 55
+#define YO3_AVI_ACC1_WOMEN_FIRST 87
+#define YO3_AVI_ACC2_MEN_FIRST 119
+#define YO3_AVI_ACC2_WOMEN_FIRST 151
 #define YO3_AVI_CLOTHES 6             /* category 6: Clothes */
 #define YO3_AVI_CLOTHES_GAME 109      /* the game's table: men's styles 0-60, women's 61-108 (0x78CC20) */
 #define YO3_AVI_CLOTHES_MEN_FIRST 109
@@ -26,7 +43,11 @@
 #define YO3_AVI_DISK 8                /* category 8: Duel Disk */
 #define YO3_AVI_DISK_GAME 108         /* the game's table of 108 rows: disks 0-52, then the facial accessories' (0x78CF88-0x78D2E8) */
 #define YO3_AVI_DISK_FIRST 108        /* a new disk's style: a row of the DLL's copy of that table, after the game's */
-#define YO3_AVI_DISK_LAST 127         /* (the disk reader's bound, 0x4DF8C8, becomes this) */
+#define YO3_AVI_DISK_LAST 255         /* (the disk reader's bound, 0x4DF8C8, becomes a cave that tests this) */
+#define YO3_AVI_BACK 7                /* category 7: Hair Style (Back) */
+#define YO3_AVI_BACK_STYLES 72        /* back styles 0-71: the game's men's 0-3 and women's 4-6, new men's 7-38, new women's 39-71 (window 0x468B20) */
+#define YO3_AVI_BACK_MEN_FIRST 7
+#define YO3_AVI_BACK_WOMEN_FIRST 39
 
 typedef struct { int id, category, style; char model[24], texture[24]; } Yo3AviItem;
 
@@ -44,10 +65,18 @@ static int yo3_avi_style_ok(int category, int style) {
     if (category == YO3_AVI_HAIR) return style == YO3_AVI_HAIR_FREE || (style >= YO3_AVI_HAIR_MEN_FIRST && style < YO3_AVI_HAIR_STYLES);
     if (category == YO3_AVI_CLOTHES) return style >= YO3_AVI_CLOTHES_MEN_FIRST && style < YO3_AVI_CLOTHES_STYLES;
     if (category == YO3_AVI_DISK) return style >= YO3_AVI_DISK_FIRST && style <= YO3_AVI_DISK_LAST;
+    if (category == YO3_AVI_BACK) return style >= YO3_AVI_BACK_MEN_FIRST && style < YO3_AVI_BACK_STYLES;
+    if (category == YO3_AVI_ACC1) return style >= YO3_AVI_ACC1_MEN_FIRST && style < YO3_AVI_ACC2_MEN_FIRST;
+    if (category == YO3_AVI_ACC2) return style >= YO3_AVI_ACC2_MEN_FIRST && style < YO3_AVI_ACC_STYLES;
+    if (category == YO3_AVI_EYES) return style >= YO3_AVI_EYE_MEN_FIRST && style < YO3_AVI_EYE_STYLES;
+    if (category == YO3_AVI_MOUTH) return style >= YO3_AVI_MOUTH_MEN_FIRST && style < YO3_AVI_MOUTH_STYLES;
     return 0;
 }
 static int yo3_avi_women(int category, int style) {
-    return category == YO3_AVI_HAIR ? style >= YO3_AVI_HAIR_WOMEN_FIRST : category == YO3_AVI_CLOTHES && style >= YO3_AVI_CLOTHES_WOMEN_FIRST;
+    return category == YO3_AVI_HAIR ? style >= YO3_AVI_HAIR_WOMEN_FIRST : category == YO3_AVI_CLOTHES ? style >= YO3_AVI_CLOTHES_WOMEN_FIRST :
+           category == YO3_AVI_BACK ? style >= YO3_AVI_BACK_WOMEN_FIRST : category == YO3_AVI_EYES ? style >= YO3_AVI_EYE_WOMEN_FIRST :
+           category == YO3_AVI_MOUTH ? style >= YO3_AVI_MOUTH_WOMEN_FIRST : category == YO3_AVI_ACC1 ? style >= YO3_AVI_ACC1_WOMEN_FIRST :
+           category == YO3_AVI_ACC2 && style >= YO3_AVI_ACC2_WOMEN_FIRST;
 }
 /* The style windows (the client's 0x468AE0 clothes and 0x468B00 hair front, called by the avatar's reader 0x4DBDE0 and writer 0x46C750 with the
  * style in eax and the sex on the stack: 0 men, else women): the game's own range, or the sex's new styles. */
@@ -55,6 +84,28 @@ static int yo3_avi_window(int category, unsigned style, int sex) {
     if (category == YO3_AVI_HAIR) {
         if (!sex) return style <= 32 || (style >= YO3_AVI_HAIR_MEN_FIRST && style < YO3_AVI_HAIR_WOMEN_FIRST);
         return (style >= 33 && style <= 63) || (style >= YO3_AVI_HAIR_WOMEN_FIRST && style < YO3_AVI_HAIR_STYLES);
+    }
+    if (category == YO3_AVI_ACC1) {         /* slot 1: none, men's 14-36 but 27, 28, 34, women's 41-50 but 44, 48 (0x4DBBC0), or a new one */
+        if (style == 0) return 1;
+        if (!sex) return (style >= 14 && style <= 36 && style != 27 && style != 28 && style != 34) || (style >= YO3_AVI_ACC1_MEN_FIRST && style < YO3_AVI_ACC1_WOMEN_FIRST);
+        return (style >= 41 && style <= 50 && style != 44 && style != 48) || (style >= YO3_AVI_ACC1_WOMEN_FIRST && style < YO3_AVI_ACC2_MEN_FIRST);
+    }
+    if (category == YO3_AVI_ACC2) {         /* slot 2: the glasses 0-13, men's 27, 28, 34, 37-40, women's 44, 48, 51-54 (0x4DBC00), or a new one */
+        if (style <= 13) return 1;
+        if (!sex) return style == 27 || style == 28 || style == 34 || (style >= 37 && style <= 40) || (style >= YO3_AVI_ACC2_MEN_FIRST && style < YO3_AVI_ACC2_WOMEN_FIRST);
+        return style == 44 || style == 48 || (style >= 51 && style <= 54) || (style >= YO3_AVI_ACC2_WOMEN_FIRST && style < YO3_AVI_ACC_STYLES);
+    }
+    if (category == YO3_AVI_EYES) {
+        if (!sex) return style <= 8 || (style >= YO3_AVI_EYE_MEN_FIRST && style < YO3_AVI_EYE_WOMEN_FIRST);
+        return (style >= 9 && style <= 16) || (style >= YO3_AVI_EYE_WOMEN_FIRST && style < YO3_AVI_EYE_STYLES);
+    }
+    if (category == YO3_AVI_MOUTH) {
+        if (!sex) return style <= 2 || (style >= YO3_AVI_MOUTH_MEN_FIRST && style < YO3_AVI_MOUTH_WOMEN_FIRST);
+        return (style >= 3 && style <= 4) || (style >= YO3_AVI_MOUTH_WOMEN_FIRST && style < YO3_AVI_MOUTH_STYLES);
+    }
+    if (category == YO3_AVI_BACK) {
+        if (!sex) return style <= 3 || (style >= YO3_AVI_BACK_MEN_FIRST && style < YO3_AVI_BACK_WOMEN_FIRST);
+        return (style >= 4 && style <= 6) || (style >= YO3_AVI_BACK_WOMEN_FIRST && style < YO3_AVI_BACK_STYLES);
     }
     if (category == YO3_AVI_CLOTHES) {
         if (!sex) return style <= 60 || (style >= YO3_AVI_CLOTHES_MEN_FIRST && style < YO3_AVI_CLOTHES_WOMEN_FIRST);
@@ -107,6 +158,13 @@ static int yo3_avi_parse(const char *text, size_t n, Yo3AviItem *items, int max)
 }
 /* The record of men's hair `style`, back hair style `back` (0-3) in the game's table at 0x78C360 (8 bytes: model index, texture index). */
 static size_t yo3_avi_hair_record(int style, int back) { return (size_t)back + YO3_AVI_HAIR_BACKS * (size_t)style; }
+/* The DLL's own tables of hair rows (the game's `back + 4 * style` and `back + 3 * style` do not leave room for more back styles): one row per
+ * (front style, back style), `front * 72 + back`, for each sex. */
+static size_t yo3_avi_hair_row(int front, int back) { return (size_t)front * YO3_AVI_BACK_STYLES + (size_t)back; }
+#define YO3_AVI_HAIR_ROWS ((size_t)YO3_AVI_HAIR_STYLES * YO3_AVI_BACK_STYLES)
+/* The face rows, `eyes * 48 + mouth`, for each sex. */
+static size_t yo3_avi_face_row(int eyes, int mouth) { return (size_t)eyes * YO3_AVI_MOUTH_STYLES + (size_t)mouth; }
+#define YO3_AVI_FACE_ROWS ((size_t)YO3_AVI_EYE_STYLES * YO3_AVI_MOUTH_STYLES)
 /* Women's: row `back + 3 * style` (back hair style 4-6) of the table based at 0x78C580. */
 static size_t yo3_avi_hair_record_women(int style, int back) { return (size_t)back + 3 * (size_t)style; }
 #define YO3_AVI_HAIR_WOMEN_ROWS (3 * YO3_AVI_HAIR_STYLES + 7)

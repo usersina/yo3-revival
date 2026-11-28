@@ -635,10 +635,15 @@ def build():
 # by sex, the first style of the game's window a new item may also take, and the names of the slots of a character set.
 AVATAR_STYLES = {
     'hair': (1, {1: [21] + list(range(64, 128)), 2: list(range(128, 192))}),
+    'accessory': (2, {1: list(range(55, 87)), 2: list(range(87, 119))}),
+    'glasses': (9, {1: list(range(119, 151)), 2: list(range(151, 184))}),
+    'eyes': (4, {1: list(range(17, 56)), 2: list(range(56, 96))}),
+    'mouth': (5, {1: list(range(5, 26)), 2: list(range(26, 48))}),
+    'hairback': (7, {1: list(range(7, 39)), 2: list(range(39, 72))}),
     'clothes': (6, {1: list(range(109, 173)), 2: list(range(173, 237))}),
-    'disk': (8, {1: list(range(108, 128)), 2: list(range(108, 128))}),
+    'disk': (8, {1: list(range(108, 256)), 2: list(range(108, 256))}),
 }
-AVATAR_SLOT_NAMES = {'hair': 'Hair', 'clothes': 'Clothes', 'disk': 'Duel Disk'}
+AVATAR_SLOT_NAMES = {'hair': 'Hair', 'hairback': 'Back Hair', 'eyes': 'Eyes', 'mouth': 'Mouth', 'accessory': 'Accessory', 'glasses': 'Glasses', 'clothes': 'Clothes', 'disk': 'Duel Disk'}
 AVATAR_TEXT_FIRST = 26700            # the sets' names texts are numbered from here (26700-26999 are ours)
 AVATAR_SET_FIELDS = {'name', 'title', 'kind', 'sub', 'face', 'skin', 'eyes', 'parts'}
 AVATAR_PART_FIELDS = {'slot', 'id', 'name', 'text_id', 'style', 'sub', 'model', 'texture', 'from_model', 'from_texture', 'hue'}

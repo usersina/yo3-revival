@@ -125,11 +125,28 @@ pub const AVATAR_IDS: u16 = 0x4FA;
 pub const FREE_HAIR_STYLE: u32 = 21;
 /// The duel disk styles a new disk takes: the game's table has 108 rows (its 53 disks, then the facial accessories' files),
 /// and the connection DLL's copy of it 128 (docs/avatar-items.md).
-pub const NEW_DISK_STYLES: std::ops::RangeInclusive<u32> = 108..=127;
+pub const NEW_DISK_STYLES: std::ops::RangeInclusive<u32> = 108..=255;
 /// The hair front styles of new items (the connection DLL copies the game's tables, men's 0-32 and women's 33-63, to hold 192): men's 64-127
 /// and, besides the free [`FREE_HAIR_STYLE`], women's 128-191.
 pub const NEW_HAIR_MEN: std::ops::RangeInclusive<u32> = 64..=127;
 pub const NEW_HAIR_WOMEN: std::ops::RangeInclusive<u32> = 128..=191;
+/// The back hair styles of new items (the game's are men's 0-3 and women's 4-6): men's 7-38, women's 39-71. A back style is a column of every
+/// front hair's rows, so a new one is a whole-hair mesh worn with any front style.
+pub const NEW_BACK_MEN: std::ops::RangeInclusive<u32> = 7..=38;
+pub const NEW_BACK_WOMEN: std::ops::RangeInclusive<u32> = 39..=71;
+/// The eyes and mouth styles of new items (the game's eyes are men's 0-8 and women's 9-16, its mouths men's 0-2 and women's 3-4). A face model is
+/// one per (eyes, mouth) pair, so a new eyes style is one face mesh worn with any mouth and a new mouth one worn with any eyes.
+pub const NEW_EYES_MEN: std::ops::RangeInclusive<u32> = 17..=55;
+pub const NEW_EYES_WOMEN: std::ops::RangeInclusive<u32> = 56..=95;
+pub const NEW_MOUTH_MEN: std::ops::RangeInclusive<u32> = 5..=25;
+pub const NEW_MOUTH_WOMEN: std::ops::RangeInclusive<u32> = 26..=47;
+/// The facial accessories' styles of new items (one table of styles; the game's are glasses 0-13 for both sexes, men's slot 1 14-36 and slot 2
+/// {27, 28, 34, 37-40}, women's slot 1 41-50 and slot 2 {44, 48, 51-54}): slot 1 (category 2) men's 55-86, women's 87-118, slot 2 (category 9, the
+/// glasses) men's 119-150, women's 151-183.
+pub const NEW_ACC1_MEN: std::ops::RangeInclusive<u32> = 55..=86;
+pub const NEW_ACC1_WOMEN: std::ops::RangeInclusive<u32> = 87..=118;
+pub const NEW_ACC2_MEN: std::ops::RangeInclusive<u32> = 119..=150;
+pub const NEW_ACC2_WOMEN: std::ops::RangeInclusive<u32> = 151..=183;
 /// The clothes styles of new items (the game's table has 109 rows, men's 0-60 and women's 61-108): men's 109-172, women's 173-236.
 pub const NEW_CLOTHES_MEN: std::ops::RangeInclusive<u32> = 109..=172;
 pub const NEW_CLOTHES_WOMEN: std::ops::RangeInclusive<u32> = 173..=236;
@@ -143,7 +160,8 @@ pub struct AddedAvatarItem {
     pub id: u16,
     pub name: String,
     pub text_id: u32,
-    /// 1 hair front, 6 clothes, 8 duel disks.
+    /// 1 hair front, 2 and 9 facial accessories 1 and 2, 4 eyes, 5 mouth, 6 clothes, 7 back hair, 8 duel disks. For eyes and mouth `texture` and `from_texture` are stems without the
+    /// skin tone's digit (`mf000` for `mf0000.png`, `mf0001.png`, `mf0002.png`).
     pub category: u32,
     /// 1 a men's part, 2 a women's (a disk's style is shared: only the catalogue row differs; hair and clothes take the
     /// sex's own style range).
@@ -721,6 +739,31 @@ pub fn check_avatar_items(items: &[AddedAvatarItem]) -> Result<(), String> {
                 2 => NEW_HAIR_WOMEN.contains(&item.style),
                 _ => false,
             },
+            2 => match item.kind {
+                1 => NEW_ACC1_MEN.contains(&item.style),
+                2 => NEW_ACC1_WOMEN.contains(&item.style),
+                _ => false,
+            },
+            9 => match item.kind {
+                1 => NEW_ACC2_MEN.contains(&item.style),
+                2 => NEW_ACC2_WOMEN.contains(&item.style),
+                _ => false,
+            },
+            4 => match item.kind {
+                1 => NEW_EYES_MEN.contains(&item.style),
+                2 => NEW_EYES_WOMEN.contains(&item.style),
+                _ => false,
+            },
+            5 => match item.kind {
+                1 => NEW_MOUTH_MEN.contains(&item.style),
+                2 => NEW_MOUTH_WOMEN.contains(&item.style),
+                _ => false,
+            },
+            7 => match item.kind {
+                1 => NEW_BACK_MEN.contains(&item.style),
+                2 => NEW_BACK_WOMEN.contains(&item.style),
+                _ => false,
+            },
             6 => match item.kind {
                 1 => NEW_CLOTHES_MEN.contains(&item.style),
                 2 => NEW_CLOTHES_WOMEN.contains(&item.style),
@@ -730,7 +773,7 @@ pub fn check_avatar_items(items: &[AddedAvatarItem]) -> Result<(), String> {
             _ => false,
         };
         if !style_ok {
-            return Err(format!("{who}: hair front (category 1: men's style 21 or 64-127, women's 128-191), clothes (6: men's 109-172, women's 173-236) and duel disks (8: style 108-127) are supported"));
+            return Err(format!("{who}: hair front (category 1: men's style 21 or 64-127, women's 128-191), back hair (7: men's 7-38, women's 39-71), eyes (4: men's 17-55, women's 56-95), mouth (5: men's 5-25, women's 26-47), facial accessories (2: men's 55-86, women's 87-118; 9: men's 119-150, women's 151-183), clothes (6: men's 109-172, women's 173-236) and duel disks (8: style 108-255) are supported"));
         }
         if !AVATAR_TEXTS.contains(&item.text_id) || item.sub > 1 || item.hue.abs() > 180 {
             return Err(format!("{who}: text {} outside {AVATAR_TEXTS:?}, sub {} or hue {} out of range", item.text_id, item.sub, item.hue));
@@ -782,11 +825,20 @@ pub fn expand_sets(figure: &str, added: &Added) -> Result<String, String> {
     for entry in list.split(',') {
         let Some(name) = entry.strip_prefix("set=") else { out.push(entry.to_string()); continue };
         let set = added.character_sets.iter().find(|s| s.name == name).ok_or_else(|| format!("no character set named {name:?}"))?;
-        out.push(set.face.clone().unwrap_or_else(|| if set.kind == 2 { "ff000" } else { "mf001" }.into()));
+        // The face: the set's own, else a new eyes or mouth item's face mesh (its skin 0 texture), else the game's default.
+        let face_item = [4u32, 5].iter().find_map(|c| set.items.iter().filter_map(|id| added.avatar_items.iter().find(|a| a.id == *id)).find(|a| a.category == *c));
+        out.push(match (&set.face, face_item) {
+            (Some(face), _) => face.clone(),
+            (None, Some(item)) => format!("{}+{}0", item.model, item.texture),
+            (None, None) => if set.kind == 2 { "ff000" } else { "mf001" }.into(),
+        });
         for id in &set.items {
             let item = added.avatar_items.iter().find(|a| a.id == *id).ok_or_else(|| format!("character set {name}: no avatar item {id}"))?;
+            // A back hair item is a whole-hair mesh: a figure wears it as its hair when the set has no front hair of its own.
+            let has_front = set.items.iter().any(|o| added.avatar_items.iter().any(|a| a.id == *o && a.category == 1));
             match item.category {
                 1 | 6 => out.push(format!("{}+{}", item.model, item.texture)),
+                7 if !has_front => out.push(format!("{}+{}", item.model, item.texture)),
                 8 => out.push(format!("disk={}+{}", item.model, item.texture)),
                 _ => {}
             }
@@ -870,14 +922,17 @@ pub fn avatar_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> R
         // black screen when a duel loads): the recoloured texture takes the source's place, any other is copied from the game.
         let from = format!("data/avatar/{}.mdl", item.from_model);
         let mut model = crate::mdl::Model::parse(&source(&from).ok_or_else(|| format!("the game has no {from}"))?).map_err(|e| format!("{from}: {e}"))?;
-        let png_name = format!("{}.png", item.from_texture);
+        // A face's texture comes in three skin tones (`mf0000`, `mf0001`, `mf0002`): the model names the first.
+        let face = matches!(item.category, 4 | 5);
+        let tones: &[&str] = if face { &["0", "1", "2"] } else { &[""] };
+        let source_png = format!("{}{}.png", item.from_texture, tones[0]);
         let mut others: Vec<String> = vec![];
         for top in &mut model.items {
             let crate::mdl::Top::Material(_, material) = top else { continue };
             for name in &mut material.textures {
                 let file = String::from_utf8_lossy(name).rsplit(['\\', '/']).next().unwrap_or("").to_string();
-                if file.eq_ignore_ascii_case(&png_name) {
-                    *name = format!(".\\\\{}.png", item.texture).into_bytes();
+                if file.eq_ignore_ascii_case(&source_png) {
+                    *name = format!(".\\\\{}{}.png", item.texture, tones[0]).into_bytes();
                 } else if !file.is_empty() && !others.contains(&file) {
                     others.push(file);
                 }
@@ -888,9 +943,11 @@ pub fn avatar_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> R
             let path = format!("{dir}{file}");
             out.push((format!("data/avatar/{file}"), source(&path).ok_or_else(|| format!("the game has no {path}"))?));
         }
-        let from = format!("{dir}{png_name}");
-        let png = source(&from).ok_or_else(|| format!("the game has no {from}"))?;
-        out.push((format!("data/avatar/{}.png", item.texture), recolour_png(&png, item.hue).map_err(|e| format!("{from}: {e}"))?));
+        for tone in tones {
+            let from = format!("{dir}{}{tone}.png", item.from_texture);
+            let png = source(&from).ok_or_else(|| format!("the game has no {from}"))?;
+            out.push((format!("data/avatar/{}{tone}.png", item.texture), recolour_png(&png, item.hue).map_err(|e| format!("{from}: {e}"))?));
+        }
         manifest += &format!("item {} {} {} {} {}\n", item.id, item.category, item.style, item.model, item.texture);
     }
     out.push(("data/avatar/items.txt".into(), manifest.into_bytes()));
@@ -1277,7 +1334,7 @@ mod tests {
         }
         let disk = AddedAvatarItem { id: 51, text_id: 26901, category: 8, style: 108, from_model: "dd001".into(), from_texture: "dd0010".into(), ..hair() };
         assert!(check_avatar_items(&[hair(), disk.clone()]).is_ok());
-        for bad in [AddedAvatarItem { style: 107, ..disk.clone() }, AddedAvatarItem { style: 128, ..disk.clone() }, AddedAvatarItem { kind: 3, ..disk.clone() },
+        for bad in [AddedAvatarItem { style: 107, ..disk.clone() }, AddedAvatarItem { style: 256, ..disk.clone() }, AddedAvatarItem { kind: 3, ..disk.clone() },
                     AddedAvatarItem { kind: 2, ..hair() }] {
             assert!(check_avatar_items(&[bad]).is_err());
         }
@@ -1288,10 +1345,10 @@ mod tests {
     #[test]
     fn hair_and_clothes_take_the_sexs_own_new_styles() {
         let item = |category, kind, style| AddedAvatarItem { id: 60, text_id: 26910, category, kind, style, ..hair() };
-        for (category, kind, style) in [(1, 1, 64), (1, 1, 127), (1, 2, 128), (1, 2, 191), (6, 1, 109), (6, 1, 172), (6, 2, 173), (6, 2, 236)] {
+        for (category, kind, style) in [(1, 1, 64), (1, 1, 127), (1, 2, 128), (1, 2, 191), (6, 1, 109), (6, 1, 172), (6, 2, 173), (6, 2, 236), (7, 1, 7), (7, 1, 38), (7, 2, 39), (7, 2, 71), (8, 1, 255), (8, 2, 200), (4, 1, 17), (4, 1, 55), (4, 2, 56), (4, 2, 95), (5, 1, 5), (5, 1, 25), (5, 2, 26), (5, 2, 47), (2, 1, 55), (2, 1, 86), (2, 2, 87), (2, 2, 118), (9, 1, 119), (9, 1, 150), (9, 2, 151), (9, 2, 183)] {
             assert!(check_avatar_items(&[item(category, kind, style)]).is_ok(), "{category} {kind} {style}");
         }
-        for (category, kind, style) in [(1, 1, 128), (1, 2, 127), (1, 2, 63), (1, 1, 192), (1, 1, 20), (6, 1, 173), (6, 2, 172), (6, 1, 108), (6, 2, 237), (6, 3, 120)] {
+        for (category, kind, style) in [(1, 1, 128), (1, 2, 127), (1, 2, 63), (1, 1, 192), (1, 1, 20), (6, 1, 173), (6, 2, 172), (6, 1, 108), (6, 2, 237), (6, 3, 120), (7, 1, 6), (7, 1, 39), (7, 2, 38), (7, 2, 72), (8, 1, 256), (4, 1, 16), (4, 1, 56), (4, 2, 55), (4, 2, 96), (5, 1, 4), (5, 1, 26), (5, 2, 25), (5, 2, 48), (2, 1, 54), (2, 1, 87), (2, 2, 86), (2, 2, 119), (9, 1, 118), (9, 1, 151), (9, 2, 150), (9, 2, 184)] {
             assert!(check_avatar_items(&[item(category, kind, style)]).is_err(), "{category} {kind} {style}");
         }
     }
