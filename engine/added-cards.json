@@ -18451,7 +18451,7 @@
    "help": "The ancient king of Atlantis and leader of the Doma organisation, who has lived ten thousand years.\n\nWith The Seal of Orichalcos he seals the souls of the Duelists he defeats, to awaken the Great Leviathan.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:own:dartz_hair,mf041,mb012,scale=1.12,width=0.95",
+   "figure": "avatar:own:dartz_hair,own:dartz_cape,mf041,mb012,disk=dd004+dd0043,scale=1.12,width=0.95",
    "levels": [
     {
      "title": "The Seal of Orichalcos",

@@ -2,7 +2,8 @@
 """Converts a glTF 2.0 binary (.glb) modelled in Blender on the donor's reference rig into a part file of the game's
 `.mdl` format plus its texture, ready to name in a figure (`avatar:own:NAME,...`, crates/yo3-data/assets/parts/).
 
-    python3 tools/models/gltf-to-mdl.py IN.glb OUT_DIR [--name NAME]    writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png
+    python3 tools/models/gltf-to-mdl.py IN.glb [OUT_DIR] [--name NAME] [--rig RIG.glb | --no-rig-check]
+                                                                       writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png (OUT_DIR: crates/yo3-data/assets/parts)
 
 What it reads: every skinned mesh node not named REF_* (positions, UV 0, joints and weights, triangle indices), the skin's
 joint names (the donor's: `neck_face`, `upper_02`, ...), and the base colour image of each material (a PNG, a power of
@@ -15,7 +16,16 @@ So game = (x, y, -z), and the triangles keep their order: a glTF triangle counte
 the game's clockwise-from-outside (a closed mesh then has a negative signed volume, as the loader expects).
 
 The inverse bind matrices written are translations by minus each joint's position, a stand-in: yo3_data::figure replaces
-them with the donor body's own when it wears the part (the joints' bind orientations are the donor's, not Blender's)."""
+them with the donor body's own when it wears the part (the joints' bind orientations are the donor's, not Blender's).
+
+Joints of its own: a part also carries a `body_sk` skeleton, the chain of frames from the root down to every joint its
+meshes are weighted to (each frame a translation by the joint's offset from its parent, no rotation). A joint the donor
+body lacks (the cape's `mant_*`, a skirt's `skirt_*`, the collar's `eri_*`, hair joints the donor has not) is added from
+it, under its parent, and moves as the avatar master's does (`motion=`, yo3_data::figure); the others are the donor's.
+
+Checking against the rig: with `--rig rig-np005.glb` (or $YO3_RIG, or logs/designer-pack/blender/rig-np005.glb when it
+exists) every weighted joint must be a bone of that rig, in its place, or the conversion stops naming the bone and the
+nearest bone names; `--no-rig-check` skips it. The rig is made by tools/models/export-rig.py from your game files."""
 import json, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 're'))
@@ -84,8 +94,49 @@ def png_size(png):
     if png[:8] != b'\x89PNG\r\n\x1a\n': raise ValueError('a texture that is not a PNG (export images as PNG: Auto picks it for an opaque or alpha image)')
     return struct.unpack('>II', png[16:24])
 
-def convert(data, name):
-    """The part's .mdl bytes and its textures [(file name, PNG bytes)]."""
+def skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes):
+    """The `body_sk` frame holding the chain from the root to each weighted joint: a frame per joint with no rotation and
+    the translation from its parent's bind position (game axes: x, y, -z), children in the order the file lists them."""
+    keep = set()
+    for jn in weighted:
+        k = node_named[jn]
+        while k is not None and k not in keep:
+            keep.add(k); k = parent_of.get(k) if parent_of.get(k) in joint_nodes else None
+    def game(k): return (pos[k][0], pos[k][1], -pos[k][2])
+    def frame(k, at):
+        here = game(k)
+        mat = struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, here[0] - at[0], here[1] - at[1], here[2] - at[2], 1)
+        kids = [(10, frame(c, here)) for c in nodes[k].get('children', []) if c in keep]
+        return dict(name=nodes[k].get('name', 'joint%d' % k).encode(), items=[(0xb, mat)] + kids)
+    roots = [k for k in sorted(keep) if parent_of.get(k) not in keep]
+    return dict(name=b'body_sk', items=[(10, frame(k, (0.0, 0.0, 0.0))) for k in roots])
+
+def rig_joints(data):
+    """{joint name: bind position in the game's axes} of a rig .glb (export-rig.py's armature)."""
+    j = Glb(data).j
+    pos = world_positions(j)
+    out = {}
+    for sk in j.get('skins', []):
+        for k in sk['joints']:
+            x, y, z = pos[k]
+            out[j['nodes'][k].get('name', 'joint%d' % k)] = (x, y, -z)
+    return out
+
+def check_joints(used, rig, positions):
+    """Raises ValueError for the first weighted joint that is not a bone of the rig, or that moved from its place."""
+    import difflib
+    for jn in sorted(used):
+        if jn not in rig:
+            near = difflib.get_close_matches(jn, rig, n=3, cutoff=0.5)
+            raise ValueError("a vertex group named %r is not a joint of the rig%s (the exporter keeps only groups named for bones; "
+                             "if the rig predates cape, skirt, collar and hair joints, make it again with tools/models/export-rig.py)"
+                             % (jn, '; did you mean ' + ' or '.join(repr(n) for n in near) if near else ''))
+        d = max(abs(a - b) for a, b in zip(rig[jn], positions[jn]))
+        if d > 0.75: raise ValueError('the bone %r moved %.1f units from the rig (do not move bones: only their weights matter)' % (jn, d))
+
+def convert(data, name, rig=None):
+    """The part's .mdl bytes and its textures [(file name, PNG bytes)]. `rig` is `rig_joints()` of the rig to check the
+    weighted joints against, or None."""
     g = Glb(data); j = g.j
     nodes = j['nodes']
     pos = world_positions(j)
@@ -115,6 +166,18 @@ def convert(data, name):
                 tex = png
             meshes.append((node.get('name', name), P, T, J, W, tris, joints, mname, tex))
     if not meshes: raise ValueError('no skinned mesh in the file')
+    parent_of = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
+    node_named = {n.get('name'): i for i, n in enumerate(nodes)}
+    used = {jn for m in meshes for jn in m[6]}
+    weighted = set()
+    for m in meshes:
+        P, T, J, W, tris, joints = m[1], m[2], m[3], m[4], m[5], m[6]
+        for tri in tris:
+            for v in tri:
+                for k in range(4):
+                    if W[v][k] > 0: weighted.add(joints[J[v][k]])
+    if rig is not None:
+        check_joints(weighted, rig, {n: (pos[node_named[n]][0], pos[node_named[n]][1], -pos[node_named[n]][2]) for n in weighted if n in node_named})
     items, tops = [], []
     seen_materials = {}
     out_textures = []
@@ -164,17 +227,30 @@ def convert(data, name):
             subs.append((0x46, dict(name=jn.encode(), n=len(lst), idruns=idruns, vals=vals, vruns=vruns, mat=ibm)))
         items.append((0x14, dict(name=mn.encode(), pos=pos_b, face_ctl=runs, face_sizes=[3] * faces, sub=subs)))
     frame = dict(name=name.encode(), items=[(0xc, None)] + items)
-    top = tops + [(10, frame), (0xff, None)]
-    return yo3mdl.encode(top), out_textures
+    return yo3mdl.encode(tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, {k for sk in j['skins'] for k in sk['joints']})), (10, frame), (0xff, None)]), out_textures
+
+def find_rig(argv):
+    """The rig .glb to check against: --rig, $YO3_RIG, or the designer pack's, else None."""
+    if '--no-rig-check' in argv: return None
+    path = argv[argv.index('--rig') + 1] if '--rig' in argv else os.environ.get('YO3_RIG')
+    if path is None:
+        for cand in (os.path.join(HERE, '..', '..', 'logs', 'designer-pack', 'blender', 'rig-np005.glb'),):
+            if os.path.exists(cand): path = cand
+    if path is None:
+        print('note: no rig to check the bone names against (--rig rig-np005.glb, made by tools/models/export-rig.py)', file=sys.stderr)
+        return None
+    with open(path, 'rb') as f: return rig_joints(f.read())
 
 def main(argv):
-    if not argv or argv[0] in ('-h', '--help') or len(argv) < 2:
-        print(__doc__); return 0 if argv and argv[0] in ('-h', '--help') else 2
-    src, out = argv[0], argv[1]
+    if not argv or argv[0] in ('-h', '--help'):
+        print(__doc__); return 0 if argv else 2
+    src = argv[0]
+    out = argv[1] if len(argv) > 1 and not argv[1].startswith('--') else os.path.join(HERE, '..', '..', 'crates', 'yo3-data', 'assets', 'parts')
     name = argv[argv.index('--name') + 1] if '--name' in argv else os.path.splitext(os.path.basename(src))[0].replace('-', '_')
     try:
-        with open(src, 'rb') as f: mdl, textures = convert(f.read(), name)
-    except ValueError as e:
+        rig = find_rig(argv)
+        with open(src, 'rb') as f: mdl, textures = convert(f.read(), name, rig)
+    except (ValueError, OSError) as e:
         print('%s: %s' % (src, e), file=sys.stderr); return 1
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, name + '.mdl'), 'wb') as f: f.write(mdl)

@@ -304,6 +304,7 @@ are the same tables, one category at a time).
 | --- | --- |
 | `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.3 (below; above 1 the cameras follow); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
 | `width=1.2` | on top of that, the width and depth (x and z), 0.7 to 1.4: a broad man or a slight one. Exact for the bind pose; a limb bent by an animation shears a little |
+| `disk=dd004+dd0043` | a duel disk in place of the donor's own: a `dd` part of the game's (or `own:NAME`) with an optional texture (`dd0043` is the black one). The donor's disk frame (`duel_disc_DA_obj`, its numbered twin, `duel_disc1`, `disk`) goes, the part's `duel_disc...` frame takes its place under the donor's name, its children take the donor's names where the donor keyed them (the cards' visibility) and the avatar master's keys otherwise (the arcs); the joints `disc_root`, `disc_arc_01`... are shared, with the same bind. Tested on the np000, np002, np003 and np005 donors; the GX donors (np009 and up) have arc disks of their own: not tried |
 | `PART~RRGGBB` | the part's main texture turned towards that colour, the way the client does hair: Avatar Settings' Hair Colour sends an RGB (`HairColorChange` `0x42B6E0`, to `AvatarViewer` `0x4DEB20`, which hands it to the avatar's scene node) that multiplies the texture, and every hair texture is one orange picture. `tint` in `figure.rs` takes each saturated pixel as the colour scaled by its lightness against the picture's own (shadows darker, strokes of light lifted towards white), which keeps the style's cel shading and, unlike a plain multiply of the orange, reaches blondes, whites and blues; white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
 | `skin=N` | the skin tone, 0 to 2 (the digit that ends `mf0000`, `ff0000`...: 0 the default, 1 pale, 2 tan) on every part that names a skin texture |
 | `eyes=me0300` | the eyes' texture (`me0000`-`me0300`, `me0601`: dark, pale, white, brown, green; `fe0000`, `fe0100`, `fe0600` for women) |
@@ -412,11 +413,17 @@ end with Dartz's long turquoise hair (2026-11-28): modelled by script in Blender
 worn by `avatar:own:dartz_hair,mf041,mb012,...`, seen live in the picker, the talk, the janken face and the duel's cut-ins (the hair follows the head and the chest in the draw and summon; at scale 1.04 its crown touches the picker's top edge, so Dartz stands at 1.0).
 
 **1. The reference rig.** `blender --background --python tools/models/export-rig.py -- --out DIR [--donor 5]` reads the
-player's own game files and writes `rig-np005.blend` and `rig-np005.glb` into DIR: one armature of the donor's 75 joints
-(bones named as the game's joints, parented as its frames, each bone's head at the joint's bind position, which is the
-inverse of its inverse bind matrix), a wireframe `REF_head` the size of the avatar head and a `REF_ground` plane. It is
-**generated, not committed**: the skeleton is Konami's data. Give the designer the two files (or the command). Bones are
-oriented along their children, whatever the game's joint orientation is: only the heads matter.
+player's own game files and writes `rig-np005.blend` and `rig-np005.glb` into DIR (`task models:rig -- --out DIR`): one
+armature of 100 joints: the donor's 75 (bones named as the game's joints, parented as its frames, each bone's head at the
+joint's bind position, which is the inverse of its inverse bind matrix) and the avatar master's that the donor lacks: the
+cape `mant_root`, `mantC_1`, `mantC_2`, `mantL_01`-`03`, `mantR_01`-`03` (under `upper_02`), the collar `eri_L`, `eri_R`,
+`eri_Rrim`, the skirt `skirt_L1_01`... under `group1`, and `hair4`. A joint some avatar part weights has its bind position
+from that part's inverse bind matrix; the others take their parent's plus their frame's own offset when the frame has no
+rotation (the hair joints no mesh weights: `hair03`, `hair_L01`...). A wireframe `REF_head` the size of the avatar head and a
+`REF_ground` plane come too. It is **generated, not committed**: the skeleton is Konami's data. Give the designer the two
+files (or the command). Bones are oriented along their children, whatever the game's joint orientation is: only the heads
+matter. (The rig is np005's: the other donors' skeletons differ in the face and hair joints; a joint the part names that a
+donor lacks is added from the part, see 5.)
 
 **2. Axes.** The game is y-up with the figure facing -z and +x its left; the glTF exporter's y-up has it facing +z with +x
 still its left; Blender (z-up, the front view looking along +y) has it facing -y, +x its left. So:
@@ -450,14 +457,28 @@ glTF triangle counter-clockwise seen from outside keeps its corner order and bec
 images as PNG (Auto), no animation needed. `export_scene.gltf(export_format='GLB', export_yup=True, export_skins=True,
 use_selection=True, export_image_format='AUTO')`.
 
-**5. Convert.** `python3 tools/models/gltf-to-mdl.py dartz-hair.glb crates/yo3-data/assets/parts --name dartz_hair` writes
-`dartz_hair.mdl` (a part file in the format of `data/avatar/*.mdl`: a frame holding the meshes, their weights by joint
-name, the material) and `dartz_hair.png`, and reads back with `tools/re/yo3mdl.py`. Add the pair to `OWN_PARTS` in
-`crates/yo3-data/src/figure.rs`. The file is ours (the designer's mesh and texture): it is committed. Tests:
-`tools/models/test_gltf_to_mdl.py` (a skinned box built by hand: axes, winding, weights, texture limits) and
-`yo3-data` `models.rs`.
+**5. Convert.** `python3 tools/models/gltf-to-mdl.py dartz-cape.glb --name dartz_cape --rig rig-np005.glb` (or `task models:convert
+-- ...`; the output folder defaults to `crates/yo3-data/assets/parts`) writes `dartz_cape.mdl` (a part file in the format of
+`data/avatar/*.mdl`: a frame holding the meshes, their weights by joint name, the material) and `dartz_cape.png`, and reads
+back with `tools/re/yo3mdl.py`. Two more things are in it:
+- **the part's skeleton**: a `body_sk` frame holding the chain from the root (`sk`) down to every joint the meshes weight
+  (a frame per joint, no rotation, the translation from its parent's bind position). `figure::compose` adds a joint the
+  donor lacks from it, under its parent, and gives it the avatar master's keys (`motion=a`, the default: the master's 53
+  sets are the donor's in order, with every joint keyed); a joint the donor has is the donor's, with the donor's keys.
+- **the bone check**: every weighted joint must be a bone of the rig (`--rig FILE`, `$YO3_RIG`, or the designer pack's
+  `logs/designer-pack/blender/rig-np005.glb` when it exists; `--no-rig-check` skips it) and within 0.75 units of its place,
+  or the conversion stops: `a vertex group named 'hair_L2' is not a joint of the rig; did you mean 'hair_L12' or ...`. Bones
+  must not be moved or renamed.
 
-**6. Wear it.** `avatar:own:dartz_hair,mf041,mb012,scale=1.04,width=0.95` in the character's `figure`: `own:NAME` is a part
+The pair goes in `crates/yo3-data/assets/parts/` and is **found by `yo3-data`'s `build.rs`**, which writes the table of own
+parts from the folder: no code is edited per part (`NAME.mdl` and its textures `NAME.png`, `NAME_1.png`...). The file is
+ours (the designer's mesh and texture): it is committed. `tools/models/build-parts.sh` (`task models:parts`) rebuilds the two
+parts we ship from their Blender scripts (`dartz-hair.blender.py`, `dartz-cape.blender.py`, which share `blender_part.py`:
+the rig, a mesh from game-axes vertices, the weight chains, the painted texture, the export) with the rig made from your game
+files; the committed files come out byte for byte. Tests: `tools/models/test_gltf_to_mdl.py` (a skinned box built by hand:
+axes, winding, weights, texture limits, the skeleton chain, the bone check) and `yo3-data` `models.rs`.
+
+**6. Wear it.** `avatar:own:dartz_hair,own:dartz_cape,mf041,mb012,disk=dd004+dd0043,scale=1.0,width=0.95` in the character's `figure`: `own:NAME` is a part
 like the game's (`mh081`...), and the figure builder gives it the donor's own inverse bind matrices for the joints it
 weights (the stand-ins the converter wrote are translations; the donor's bind orientations are not Blender's), renames
 its material with the part's name and names its texture beside the model.
@@ -468,15 +489,33 @@ unchanged, the launcher needs no glTF reader, and the delivery is reviewable as 
 changing a mesh reruns one command. The alternative, reading `.glb` in the launcher, would add a parser and a dependency to
 the shipped program for no gain.
 
-**Hair that follows the head.** Dartz's hair weights the crown to `neck_face` and blends the hanging part to `upper_02`;
-in the cut-ins' animations (the draw, the summon) it moved with the head and the chest. It is stiff: the game's own
-hair swings on keyframed `hair_root`/`hair01`... joints of each donor, which our mesh doesn't use (a designer may weight to
-them: they are in the rig, with the donor's keys for set 0-52).
+**Capes, collars, skirts: joints of our own.** Dartz's cape (`dartz-cape.blender.py`) is a two-sided cloak behind the figure
+weighted to the master's cape joints: the top edge on `mant_root`, the middle strip down `mantC_1`/`mantC_2`, each side down
+its `mantL_01`-`03` / `mantR_01`-`03` chain, flaring to the hem, violet folds and a gold border painted in the picture.
+np005 has none of these joints, so the part's skeleton adds them and the master's keys move them. The master keys the cape in
+few sets (the summon sets 30-32, the monster set, the invokes and a few attacks have 12 to 81 rotation keys; the
+rest hold it at rest), so it trails and settles rather than flowing all the time: **there is no cloth simulation**, a part
+can only play the keys the game made for its joints. A skirt (`skirt_*`, under `group1`) and a collar (`eri_*`) work the
+same way and are in the rig; none is modelled yet. Live (2026-11-28): the picker and the talk showed the cape behind
+Dartz (purple, gold hem); in the cut-ins it trailed behind the arm in "Take this!" and showed in the monster set and summon.
 
-**Not done yet**: a cape on the `mant_` joints (the donor has none: `figure::compose` adds them from a part's skeleton, so a
-cape part needs a skeleton frame like the avatar parts', which the converter does not write yet); one weight set per
-mesh is assumed (a mesh may name any joints of the rig, but a joint not in the donor is an error in the game's loader's
-terms); several textures per glb are written as `NAME_k.png`; no animation tracks (the donor's are used).
+**Hair that swings.** Dartz's hair is weighted to the hair joints the game itself keys: the crown and the fringe rigid on
+`neck_face`; the back blended down `hair02`, `hair03` and `hair4` (a chain falling down the back of the head); each side lock
+down its side's `hair_L11`/`hair_L12`/`hair_L1rim` (`hair_R...`). The game's own hair parts weight only `hair_root`, `hair01`
+(and `hair02` for `mh080`); the donors and the avatar master key many more hair joints (the donor np005's `hair0*`, `hair_L*`,
+`hair_R*` carry 20 to 77 rotation keys in the draw, summon, attack, set and invoke sets; the master's `hair01`, `hair_L01` and
+`hair_R01` 19 to 46 in the draw, set and shock sets), so any mesh weighted to them moves with the head and the arm in the
+cut-ins: live, the hair streamed to the side in the janken pose and "Take this!". The weights are all there is: the motion is
+the joints' own (the donor's keys, or the master's for a joint the donor lacks: `figure::compose` adds a missing joint from
+the part and lends it the master's track). The hair is as long as the weights let it: a lock weighted to the last joint of a
+chain swings about that joint's bind position.
+
+**What a designer cannot do yet**: model on another donor's rig than np005's (the rig's face and hair joints are np005's);
+animate (no tracks of our own: only the donor's and the master's keys); weight a part to a joint no donor, part or the master
+has (a new joint: the converter would write it, nothing would key it); use more than one texture size above 256; a disk
+with joints and meshes of its own that the arc animations key (an own disk may rename its frame, but the arcs' joints and
+their keys are the master's: `disc_arc_01`-`03`, `disc_arc_exp`, `disk_arc_piv`); several textures per glb are written as
+`NAME_k.png`.
 
 ## Checking it
 

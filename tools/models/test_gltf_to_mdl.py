@@ -119,6 +119,37 @@ class Convert(unittest.TestCase):
         for size in (300, 100):
             with self.assertRaises(ValueError): g2m.convert(box_glb(size=size), 'x')
 
+    def test_the_part_carries_the_chain_of_frames_down_to_its_weighted_joints(self):
+        mdl, _ = g2m.convert(box_glb(), 'box_part')
+        top, _, _ = parts(mdl)
+        sk = [v for t, v in top if t == 10 and v['name'] == b'body_sk']
+        self.assertEqual(len(sk), 1)
+        def chain(nd, out):
+            m = [struct.unpack('<16f', v) for t, v in nd['items'] if t == 0xb]
+            out.append((nd['name'], m[0][12:15] if m else None))
+            for t, c in nd['items']:
+                if t == 10: chain(c, out)
+        out = []
+        for t, c in sk[0]['items']:
+            if t == 10: chain(c, out)
+        # under is at y 100 and neck_face 50 below it in the glb; z would flip, y does not
+        self.assertEqual([n for n, _ in out], [b'under', b'neck_face'])
+        self.assertEqual(out[0][1], (0.0, 100.0, 0.0))
+        self.assertEqual(out[1][1], (0.0, 50.0, 0.0))
+
+    def test_a_joint_the_rig_does_not_have_is_refused_by_name_with_a_suggestion(self):
+        rig = {'under': (0.0, 100.0, 0.0), 'neck_face': (0.0, 150.0, 0.0), 'mant_root': (0.0, 147.0, 2.7)}
+        g2m.convert(box_glb(), 'x', rig)            # a rig that has both bones: fine
+        with self.assertRaises(ValueError) as e: g2m.convert(box_glb(), 'x', {'under': (0.0, 100.0, 0.0), 'neck_fac': (0.0, 150.0, 0.0)})
+        self.assertIn("'neck_face'", str(e.exception)); self.assertIn("neck_fac", str(e.exception))
+        with self.assertRaises(ValueError) as e: g2m.convert(box_glb(), 'x', {'under': (0.0, 100.0, 0.0), 'neck_face': (0.0, 160.0, 0.0)})
+        self.assertIn('moved', str(e.exception))
+
+    def test_the_rig_is_read_from_a_glb_as_joint_positions_in_the_games_axes(self):
+        rig = g2m.rig_joints(box_glb())
+        self.assertEqual(rig['neck_face'], (0.0, 150.0, -0.0))
+        self.assertEqual(g2m.convert(box_glb(), 'x', rig)[0], g2m.convert(box_glb(), 'x')[0])
+
     def test_the_command_line_writes_the_files_and_has_help(self):
         import tempfile, io, contextlib
         with tempfile.TemporaryDirectory() as d:

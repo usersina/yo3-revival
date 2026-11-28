@@ -27,19 +27,26 @@ def argv():
     if not o['out']: sys.exit('--out DIR is required')
     return o
 
-def read_game(game, name):
-    """A file of the game's .ypk archives."""
+def game_files(game, wanted):
+    """{name: bytes} of the files of the game's .ypk archives that `wanted(name)` accepts."""
     pk = os.path.join(game, 'package')
+    out = {}
     for f in sorted(os.listdir(pk)):
         if not f.endswith('.ypk'): continue
         d = open(os.path.join(pk, f), 'rb').read(); p = 0
         while p + 30 <= len(d) and d[p:p+4] == b'YO\x03\x04':
             _, _, meth, _, _, _, csz, usz, nl, el = struct.unpack_from('<HHHHHIIIHH', d, p + 4)
             n = d[p+30:p+30+nl].decode('latin1'); off = p + 30 + nl + el
-            if n == name:
-                raw = d[off:off+csz]; return raw if meth == 0 else zlib.decompress(raw, -15)
+            if wanted(n) and n not in out:
+                raw = d[off:off+csz]; out[n] = raw if meth == 0 else zlib.decompress(raw, -15)
             p = off + csz
-    raise SystemExit('the game has no ' + name)
+    return out
+
+def read_game(game, name):
+    """A file of the game's .ypk archives."""
+    got = game_files(game, lambda n: n == name)
+    if name not in got: raise SystemExit('the game has no ' + name)
+    return got[name]
 
 def inverse_affine(m):
     """The inverse of a 4x4 affine matrix (row vectors, translation last) by its 3x3 block's adjugate."""
@@ -59,7 +66,7 @@ def meshes(nd):
 def skeleton(model):
     """[(name, parent, bind position in game axes)]: the frames give the hierarchy (their own matrices are not the bind
     pose); a weighted joint's position is the inverse of its inverse bind matrix; the others (a root, a helper) take their
-    parent's."""
+    parent's, plus their frame's offset when the frame has no rotation (a hair joint no mesh weights)."""
     ibm = {}
     for t, v in model:
         if t != 10: continue
@@ -70,6 +77,10 @@ def skeleton(model):
     def walk(nd, parent, at):
         name = nd['name'].decode()
         pos = tuple(inverse_affine(ibm[name])[12:15]) if name in ibm else at
+        if name not in ibm:
+            m = [struct.unpack('<16f', v) for t, v in nd['items'] if t == 0xb]
+            if m and all(abs(m[0][i] - (1.0 if i % 5 == 0 else 0.0)) < 1e-3 for i in (0, 1, 2, 4, 5, 6, 8, 9, 10)) and parent is not None and name != 'sk':
+                pos = tuple(at[i] + m[0][12 + i] for i in range(3))     # an unrotated frame: its offset from the parent is in the world's axes
         if name != 'body_sk': out.append((name, parent, pos))
         for t, c in nd['items']:
             if t == 10: walk(c, name if name != 'body_sk' else None, pos)
@@ -77,11 +88,50 @@ def skeleton(model):
         if t == 10 and v['name'] == b'body_sk': walk(v, None, (0.0, 0.0, 0.0))
     return out
 
+def frame_tree(model):
+    """[(name, parent, local translation in game axes)] of the model's body_sk frames, parents first."""
+    out = []
+    def walk(nd, parent):
+        name = nd['name'].decode()
+        m = [struct.unpack('<16f', v) for t, v in nd['items'] if t == 0xb]
+        if name != 'body_sk': out.append((name, parent, tuple(m[0][12:15]) if m else (0.0, 0.0, 0.0)))
+        for t, c in nd['items']:
+            if t == 10: walk(c, name if name != 'body_sk' else None)
+    for t, v in model:
+        if t == 10 and v['name'] == b'body_sk': walk(v, None)
+    return out
+
+def extra_joints(game, have):
+    """The avatar master's joints the donor lacks (cape `mant_*`, skirt `skirt_*`/`group1`, collar `eri_*`, hair the donor
+    has not, ...) as [(name, parent, bind position)], parents first. A joint some avatar part weights has its bind position
+    from that part's inverse bind matrix (the same for every part that uses it); the others sit at their parent's position
+    plus their frame's own offset (the master's joints under `upper_02`, `neck_face` and `sk` have no rotation at bind)."""
+    files = game_files(game, lambda n: n.startswith('data/avatar/') and n.endswith('.mdl') and n[12:].startswith(('mmaster_a', 'mb', 'mh', 'dd')))
+    master = yo3mdl.parse(files['data/avatar/mmaster_a.mdl'])
+    known = {}
+    for n, data in files.items():
+        for t, v in yo3mdl.parse(data):
+            if t != 10: continue
+            for me in meshes(v):
+                for st, d in me['sub']:
+                    if st == 0x46: known.setdefault(d['name'].decode(), tuple(inverse_affine(struct.unpack('<16f', d['mat']))[12:15]))
+    where = dict(have)
+    out = []
+    for name, parent, local in frame_tree(master):
+        if name in have or name == 'card_single_sk': continue
+        if name in known: pos = known[name]
+        elif parent in where: pos = tuple(where[parent][i] + local[i] for i in range(3))
+        else: continue
+        where[name] = pos
+        out.append((name, parent, pos))
+    return out
+
 def main():
     o = argv()
     import bpy, mathutils
     model = yo3mdl.parse(read_game(o['game-dir'], 'data/model/np%03d.mdl' % int(o['donor'])))
     joints = skeleton(model)
+    joints += extra_joints(o['game-dir'], {n: p for n, _, p in joints})
     print('%d joints' % len(joints))
     bl = lambda p: mathutils.Vector((p[0], p[2], p[1]))     # game (x, y, z) -> Blender (x, z, y)
     bpy.ops.wm.read_factory_settings(use_empty=True)

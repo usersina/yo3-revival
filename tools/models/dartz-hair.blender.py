@@ -5,20 +5,18 @@
 
 (`tools/models/export-rig.py` makes the rig from your game files.) It builds one skinned mesh (a hair shell over the head
 that hangs past the shoulders: the fringe stops above the eyes, side locks fall in front of the shoulders, the back falls
-to the middle of the back, strands end in points), skins it with vertex groups named for the donor's joints (`neck_face`
-for the head, blending to `upper_02` down the back), UVs it, paints a 256x256 cel-shaded texture (three tones, the strands
+to the middle of the back, strands end in points), UVs it, paints a 256x256 cel-shaded texture (three tones, the strands
 and one highlight band: the game's lighting is off, so the shading is in the picture) and exports `dartz-hair.glb`.
+
+It swings: the hair is weighted to the hair joints the game's own hair keys (the donor bodies and the avatar master both
+have them, with keys in the draw, set, shock and attack animations): the crown and the fringe rigid on `neck_face`; the
+back of the head blending down `hair02`, `hair03` and `hair4` (a chain falling down the back); each side lock down its
+side's `hair_L11`/`hair_L12`/`hair_L1rim` (`hair_R...` on the right). The weights are all there is to it: the motion is the
+joints' own, from the donor's animations, or from the avatar master's when the donor lacks the joint.
 Coordinates are written in the game's axes and mapped to Blender's (x, z, y) (see export-rig.py)."""
 import math, os, sys
-
-def argv():
-    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-    o = {'rig': None, 'out': None}
-    for i in range(0, len(a), 2):
-        if a[i] in ('-h', '--help'): print(__doc__); sys.exit(0)
-        o[a[i].lstrip('-')] = a[i + 1]
-    if not o['rig'] or not o['out']: sys.exit('--rig FILE.blend and --out DIR are required')
-    return o
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import blender_part as bp
 
 NU, NV = 48, 20
 CX, CY, CZ = 0.0, 158.0, -3.0          # the avatar head's centre: the face mesh spans y 144-165, x +-10.3, z -12.7 to 6 (neck_face is at y 153)
@@ -58,9 +56,16 @@ def build():
     return ring
 
 def weights(p):
-    """neck_face for the head, blending to upper_02 (the chest) down the hair."""
-    w = min(1.0, max(0.0, (p[1] - 128.0) / (153.0 - 128.0)))
-    return {'neck_face': w, 'upper_02': 1.0 - w} if w < 1.0 else {'neck_face': 1.0}
+    """The head's joint for the crown and the fringe; below the ears the back's chain and each side's, by the strand's angle."""
+    x, y, z = p
+    d = abs(math.atan2(x, z - CZ) % (2 * math.pi) - math.pi)         # 0 at the front, pi at the back
+    side = 'L' if x >= 0 else 'R'
+    head = {'neck_face': 1.0}
+    back = bp.chain_weights(y, [('neck_face', 160.0), ('hair02', 152.0), ('hair03', 139.9), ('hair4', 125.6)])
+    lock = bp.chain_weights(y, [('neck_face', 163.0), ('hair_%s12' % side, 157.0), ('hair_%s1rim' % side, 148.0)])
+    s_side = bp.smooth(0.35, 0.7, d) * (1.0 - bp.smooth(1.0, 1.35, d))
+    s_back = bp.smooth(1.0, 1.35, d)
+    return bp.mix((1.0 - bp.smooth(0.35, 0.7, d), head), (s_side, lock), (s_back, back))
 
 def paint(size=256):
     """The cel-shaded texture: u around the head in 48 columns of strands, v from the crown to the tips."""
@@ -81,58 +86,21 @@ def paint(size=256):
     return px
 
 def main():
-    o = argv()
-    import bpy, bmesh, mathutils
-    bpy.ops.wm.open_mainfile(filepath=o['rig'])
-    rig = bpy.data.objects['rig']
+    o = bp.argv()
     ring = build()
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new('UVMap')
-    verts = [[bm.verts.new((p[0], p[2], p[1])) for p in col] for col in ring]      # game (x, y, z) -> Blender (x, z, y)
-    faces = []
+    verts, faces = [], []
+    for i in range(NU + 1):                       # the seam's column twice: its UV is 0 on one side and 1 on the other
+        for j in range(NV + 1): verts.append(ring[i % NU][j])
+    at = lambda i, j: i * (NV + 1) + j
     for i in range(NU):
-        i2 = (i + 1) % NU
         for j in range(NV):
-            a, b, c, d = verts[i][j], verts[i2][j], verts[i2][j + 1], verts[i][j + 1]
-            f = bm.faces.new((a, d, c, b) if j else (a, d, c))   # the crown row is a triangle (the poles coincide)
-            faces.append((f, i, j))
-    # Outward, whichever way the loop went: the shell's normals must point away from the head's centre.
-    c0 = mathutils.Vector((CX, CZ, CY))
-    bm.normal_update()
-    out = sum(1 for f, _, _ in faces if (f.calc_center_median() - c0).dot(f.normal) > 0)
-    if out < len(faces) / 2:
-        for f, _, _ in faces: f.normal_flip()
-    for f, i, j in faces:
-        for l in f.loops:
-            u_i = i if l.vert in verts[i] else i + 1
-            jj = verts[i].index(l.vert) if l.vert in verts[i] else verts[(i + 1) % NU].index(l.vert)
-            l[uv].uv = (u_i / NU, 1.0 - jj / NV)
-    mesh = bpy.data.meshes.new('dartz_hair'); bm.to_mesh(mesh); bm.free()
-    obj = bpy.data.objects.new('dartz_hair', mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    # Vertex groups on the donor's joint names; weights sum to 1.
-    pos_game = lambda v: (v.co.x, v.co.z, v.co.y)
-    for v in mesh.vertices:
-        for name, w in weights(pos_game(v)).items():
-            g = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
-            g.add([v.index], w, 'REPLACE')
-    obj.parent = rig
-    mod = obj.modifiers.new('Armature', 'ARMATURE'); mod.object = rig
-    # The texture and its material (Principled BSDF: the glTF exporter reads the base colour image).
-    img = bpy.data.images.new('dartz_hair', 256, 256, alpha=True); img.pixels = paint(); img.pack()
-    img.file_format = 'PNG'
-    mat = bpy.data.materials.new('hairDartz'); mat.use_nodes = True
-    nt = mat.node_tree; bsdf = nt.nodes['Principled BSDF']
-    tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = img; tex.interpolation = 'Closest'
-    nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
-    mesh.materials.append(mat)
-    mesh.polygons.foreach_set('use_smooth', [False] * len(mesh.polygons))
-    os.makedirs(o['out'], exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(o['out'], 'dartz-hair.blend'))
-    for ob in bpy.data.objects: ob.select_set(ob in (rig, obj))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(o['out'], 'dartz-hair.glb'), export_format='GLB', export_yup=True,
-                              export_skins=True, use_selection=True, export_image_format='AUTO')
-    print('wrote', os.path.join(o['out'], 'dartz-hair.glb'), len(mesh.vertices), 'vertices', len(mesh.polygons), 'faces')
+            a, b, c, d = at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)
+            uv = {at(i, j): (i / NU, 1.0 - j / NV), at(i + 1, j): ((i + 1) / NU, 1.0 - j / NV),
+                  at(i + 1, j + 1): ((i + 1) / NU, 1.0 - (j + 1) / NV), at(i, j + 1): (i / NU, 1.0 - (j + 1) / NV)}
+            faces.append(((a, d, c, b) if j else (a, d, c), uv))      # the crown row is a triangle (the poles coincide)
+    centre = (CX, CY, CZ)
+    outward = lambda c: (c[0] - centre[0], c[1] - centre[1], c[2] - centre[2])
+    bp.build(o['rig'], 'dartz_hair', verts, faces, weights, 'hairDartz', paint(), outward, o['out'])
 
 if __name__ == '__main__':
     main()
