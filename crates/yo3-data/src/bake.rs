@@ -429,6 +429,8 @@ pub struct Collisions {
     pub inside: usize,
     /// The deepest of them, in units.
     pub deepest: f32,
+    /// Where the deepest is: (animation set number, frame, counted from 1).
+    pub worst: (usize, usize),
 }
 
 /// How far the swinging joints among `joints` pass into the body's capsules in the model's own keys (the baked ones included): forward
@@ -453,8 +455,10 @@ pub fn collision_report(model: &Model, joints: &[Name]) -> Collisions {
         (j, reach)
     }).collect();
     let mut out = Collisions::default();
+    let mut set_number = 0;
     for item in &model.items {
         let Top::Animation(set) = item else { continue };
+        set_number += 1;
         let n = last_frame(set);
         let mut tracks: HashMap<usize, Vec<Track>> = HashMap::new();
         for it in &set.items {
@@ -471,7 +475,7 @@ pub fn collision_report(model: &Model, joints: &[Name]) -> Collisions {
                         let pt = add(p0, scale(sub(p1, p0), *s));
                         let depth = reach[ci][si] - len(sub(pt, closest(pt, wa, wb)));
                         out.samples += 1;
-                        if depth > 0.25 { out.inside += 1; out.deepest = out.deepest.max(depth) }
+                        if depth > 0.25 { out.inside += 1; if depth > out.deepest { out.deepest = depth; out.worst = (set_number - 1, f + 1) } }
                     }
                 }
             }

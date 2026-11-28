@@ -420,9 +420,13 @@ def animation_rules(R, g, rig, new, info):
             ok = int(low) < 53
             where = ' (%s)' % names[int(low)] if ok and names else ''
         else:
-            stem = lambda n: n[:-1] if len(n) > 1 and n[-1].isalpha() and (n[-2].isdigit() or n[-2] == '_') else n     # the donors end some set names with another letter
-            ok = names is None or stem(low) in [stem(n.lower()) for n in names]
             where = ''
+            stem = lambda n: n[:-1] if len(n) > 1 and n[-1].isalpha() and (n[-2].isdigit() or n[-2] == '_') else n     # the donors end some set names with another letter
+            if low.endswith('*'):                   # a prefix of the stems: `summon_*`, `summon_0*`
+                hit = [n for n in names or [] if len(low) > 1 and stem(n.lower()).startswith(low[:-1])]
+                ok, where = names is None or bool(hit), ' (%d set%s)' % (len(hit), '' if len(hit) == 1 else 's')
+            else:
+                ok = names is None or stem(low) in [stem(n.lower()) for n in names]
         if not ok:
             near = difflib.get_close_matches(low, [n.lower() for n in names or []], n=3, cutoff=0.5)
             R.add('WARN', 'animation', 'action %r is not the name or number of one of the 53 sets%s: no set takes it' % (name, '; did you mean ' + ' or '.join(near) if near else ''),

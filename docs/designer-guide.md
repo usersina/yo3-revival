@@ -13,6 +13,8 @@ developer references it links to hold the details.
   - [The loop: from Blender to the game](#the-loop-from-blender-to-the-game)
   - [Modelling rules](#modelling-rules)
   - [Recipes by kind of piece](#recipes-by-kind-of-piece)
+  - [Bones and animation of your own](#bones-and-animation-of-your-own)
+  - [Which donor](#which-donor)
   - [A character's figure line](#a-characters-figure-line)
   - [Player items and character sets](#player-items-and-character-sets)
   - [Portraits and duel faces](#portraits-and-duel-faces)
@@ -83,16 +85,16 @@ Five commands. Only the last step touches the game itself.
 
 | Step | Command | What it does |
 | --- | --- | --- |
-| 1. Start | `task models:starter` | Writes `logs/models/starter/yo3-starter-np005.blend`, the file to model in |
+| 1. Start | `task models:starter` (`-- --donor N` for another body: [which donor](#which-donor)) | Writes `logs/models/starter/yo3-starter-np005.blend` (`-np016` for donor 16), the file to model in |
 | 2. Export | `task models:export -- FILE.blend --collection hair --out hair.glb` | Exports one collection (`hair`, `outfit`, `cape`, `accessory`, `disk`) with the rig |
-| 3. Check | `task models:check -- hair.glb [--scale 1.1] [--item]` | One PASS, WARN or FAIL line per rule, each with how to fix it |
+| 3. Check | `task models:check -- hair.glb [--donor N] [--scale 1.1] [--item]` | One PASS, WARN or FAIL line per rule, each with how to fix it |
 | 4. Look | `task models:preview -- hair.glb --npc Dartz` | One picture sheet, in about 8 seconds, without the game running |
 | 5. Install | `task models:install -- hair.glb --npc Dartz`, or `--item hair --item-name "Dartz's Hair"` | Puts the piece on the character, or makes it a player item |
 
 **The starter file** (step 1) holds:
 
-- the **rig**: 100 bones named like the game's joints, including the cape, skirt, collar and hair chains;
-- `REF_body` and `REF_face`: the game's own body and face in the bind pose, locked, for scale;
+- the **rig**: 100 bones (the other donors': 93 to 143) named like the game's joints, including the cape, skirt, collar and hair chains;
+- `REF_body` and `REF_face`: the game's own body and face in the bind pose, locked, for scale (the donor's own, for a donor other than 5);
 - height marks: neck 153, crown 171, full height 172;
 - `REF_picker_camera`: the picker's real camera. Press Numpad 0: what fits the frame fits the game;
 - the collections `hair`, `outfit`, `cape`, `accessory` and `disk`;
@@ -101,7 +103,8 @@ Five commands. Only the last step touches the game itself.
 
 **The check** (step 3) tests:
 
-- bones, and every weighted vertex group against the rig;
+- bones: every weighted vertex group is a bone of the rig, or a bone of your own hanging from one;
+- animation: your actions' names, frames and joints (below);
 - weights: at most 4 a vertex, summing to 1;
 - textures: PNG, a power of two, 256 at most;
 - material name prefixes;
@@ -127,7 +130,7 @@ It goes in `logs/models/preview/NAME/`.
 Options:
 
 - `--slot hair|outfit|cape|accessory|disk` says which piece yours replaces; `--mode add` keeps the old one too.
-- `--figure "avatar:..."` previews on any figure.
+- `--figure "avatar:..."` previews on any figure, and `--donor N` on any body (`--npc` takes the character's own).
 - `--scale` and `--tint RRGGBB` change the height and the hair colour.
 - `--sets` picks other cut-ins.
 
@@ -147,8 +150,8 @@ does this step.
 
 - Model on the rig in its **bind pose**: a T-pose 172 units tall, feet on the ground.
 - In Blender's front view the figure faces you, and **+x is the figure's left**.
-- Don't move or rename bones. The converter refuses a bone that moved more than 0.75 units, and names the bone you
-  probably meant.
+- Don't move or rename the rig's bones. The converter refuses a bone that moved more than 0.75 units, and names the bone you
+  probably meant. Bones of your own are allowed: [below](#bones-and-animation-of-your-own).
 
 **Weights.**
 
@@ -207,8 +210,8 @@ weighting.
 | Piece | Weight to | Notes | Example |
 | --- | --- | --- | --- |
 | **Hair that swings** | crown and fringe on `neck_face`; the back down `hair02`, `hair03`, `hair4`; side locks down `hair_L11`, `hair_L12`, `hair_L1rim` (and `hair_R…`) | The game keys those joints, so the hair moves with the head. A lock swings about the last joint it is weighted to. For a player item, paint it near **white** (see [items](#player-items-and-character-sets)) | `dartz-hair.blender.py` |
-| **Cape** | top edge `mant_root`; the middle down `mantC_1`, `mantC_2`; each side down `mantL_01`–`03` and `mantR_01`–`03` | Two-sided cloth. Swing is baked in every cut-in, but nothing collides, so the cape can pass through the body; keep it away from the arms | `dartz-cape.blender.py` |
-| **Long robe, skirt** | the six skirt anchors `skirt_L1_01`/`02`, `skirt_L2…`, `skirt_L3_01` and the right side's, by angle round the body, then down each chain by height | Swings below the hips. The legs inside stay visible if the trousers are lighter than the robe | `robe-skirt.blender.py` |
+| **Cape** | top edge `mant_root`; the middle down `mantC_1`, `mantC_2`; each side down `mantL_01`–`03` and `mantR_01`–`03` | Two-sided cloth. Swing is baked in every cut-in, and the baked links are pushed out of simple capsules on the legs, hips, torso and arms, so the cape clears the body in motion; the cloth between the links is not collided, so keep the model clear of the body at rest | `dartz-cape.blender.py` |
+| **Long robe, skirt** | the six skirt anchors `skirt_L1_01`/`02`, `skirt_L2…`, `skirt_L3_01` and the right side's, by angle round the body, then down each chain by height | Swings below the hips and is pushed out of the legs and hips when it swings in. The legs inside stay visible if the trousers are lighter than the robe | `robe-skirt.blender.py` |
 | **High collar** | from `neck` at the base to `eri_L` (figure's left) and `eri_R` at the top | The rig has no left rim joint | `high-collar.blender.py` |
 | **Outfit (body clothes)** | the body joints above | Replaces the game's clothes part. One mesh: jacket, trousers and boots together, like the game's `mb…` parts | — |
 | **Face** | `neck_face` | A whole face with its eyes and mouth. The duel faces use five expressions (see [portraits](#portraits-and-duel-faces)); design for them | — |
@@ -217,6 +220,123 @@ weighting.
 
 The shared helper `blender_part.py` builds a mesh from game coordinates, weights chains and paints a texture.
 `build-parts.sh` (`task models:parts`) rebuilds the committed examples.
+
+## Bones and animation of your own
+
+A piece can bring bones the game doesn't have, and move them: wings, a tail, a mechanical arm, a disk's moving piece, a
+hanging charm. You add the bones in Blender, key them in actions, and export. The check, the preview and the game do the rest.
+
+**1. Add bones.** In the starter file, in Edit mode on `rig`, add bones and **parent each one to a rig bone** (or to
+another new bone of yours): wings from `upper_02`, a tail from `under`. Give them names the rig doesn't use, of letters,
+digits and `_` (`wing_L_01`; at most 31). Don't start a name with `mant`, `skirt`, `eri_` or `hair` unless you want the
+baked swing on it. Weight your mesh to them like to any bone (a rigid piece is one group at 1). The rig's own bones still
+may not be moved or renamed; the check says so if you do, and says if a new bone sits where a rig bone does under a
+near name (a renamed bone) or hangs from nothing the game has.
+
+**2. Key them in actions.** The scene runs at **30 frames a second**: one Blender frame is one game frame, and frame 1 is the
+first. Make one action per animation set you want to change, and name it for the set:
+
+- the set's name without its last letter, `summon_00`, or with it, `summon_00c`, or its **number** 0 to 52 (`3`): the donors
+  end some names with another letter (`posture_00a`, `posture_00b`), so any of these finds the set on every donor;
+- or a prefix with a `*`: `summon_*` is every summon set (3 to 14), `summon_0*` the first three, `attack_*` the attacks;
+- or `all`: a **loop** that plays over every set (the picker's idle included), repeated to the set's length.
+  A named action replaces `all` for the joints it keys, in its own set.
+
+Key the bones in **bone-local rotation** (the pose bone's rotation, any mode): the converter reads each bone's turn from its
+bind pose, expressed in the axes the figure was bound in, so a wing key is the same on every donor. Location keys of a new bone work
+too (a piece that slides); **scale keys are ignored**. Keys on the donor's own bones (the arms, the head) are left out, as the
+game's keys move those; keys on the cape, skirt, collar and hair joints (`mant*`, `skirt*`, `eri_*`, `hair*`) replace the game's and the baked
+swing in that set. A bone with no key in an action keeps the game's motion for it, or the baked swing, or rests on its parent.
+Export with Animation on, actions mode (the `export_part.py` text does).
+
+**Which set is which.** The 53 sets, by number, with np005's length in frames (the picker and the talk play 46; the others are the cut-ins):
+
+| Numbers | Set | Frames |
+| --- | --- | --- |
+| 0-2 | `draw_00`-`02` (drawing a card) | 64 |
+| 3-5, 6-8, 9-11, 12-14 | `summon_00`-`02`, `10`-`12`, `20`-`22`, `30`-`32` | 108, 101, 79, 121 |
+| 15-17, 18-20, 21-23 | `attack_00`-`02`, `10`-`12`, `20`-`22` | 71, 73, 151 |
+| 24-26, 27-29 | `h_invoke_00`-`02`, `10`-`12` | 57, 111 |
+| 30-32, 33-35 | `f_invoke_00`-`02`, `10`-`12` | 77, 137 |
+| 36-38, 39-41 | `m_set_00`-`02`, `set_00`-`02` | 50, 42 |
+| 42, 43, 44, 45 | `damage_00`, `01`, `02`, `shock_00` | 72, 107, 71, 41 |
+| **46-48** | `posture_00`-`02`: **the idle** (46: the picker and the talk) | **91** |
+| 49-52 | `turncall_00`, `turncall_loop_00`, `turncall_01`, `turncall_loop_01` | 71, 121, 71, 121 |
+
+(Which of the three variants of a set a cut-in plays is the game's choice and isn't mapped here. Use `all` for what should always move, a named action for a moment.)
+
+**Make the `all` loop fit the idle.** The idle is 91 frames, 90 between its first and last key, and it loops: a loop
+of **30 frames** (key frames 1 to 31, the last pose the first) repeats three times and closes. 18, 45 and 90 do too. The
+check warns when your loop isn't a divisor of 90: the figure would jump when the idle starts again.
+
+**3. Check and look.** `task models:check -- wings.glb` lists each action (for the set it is for, the frames, the joints it
+moves) and warns for a name that is none of the sets (`sumon_00c`: did you mean `summon_00c`), keys between frames (the scene wasn't at 30
+fps), a loop that doesn't fit the idle, and keys on bones that the game moves. `task models:preview -- wings.glb --npc Dartz --slot
+accessory --mode add --anim summon_00c,posture_00a` shows the picker, the poses and the GIFs: the idle flaps, the summon opens
+the wings.
+
+**A worked example: `tools/models/angel-wings.blender.py`** (`task models:parts` builds it into `own:angel_wings`). Four new
+bones, `wing_L_01` and `wing_R_01` from `upper_02`, `wing_L_02` and `wing_R_02` from them, and a fan of rigid feathers on each (inner
+feathers on `_01`, outer on `_02`, so a wing bends at the elbow). Two actions: `all`, a 30-frame flap (the shoulder 18 degrees, the
+outer wing lagging a quarter beat), and `summon_00c`, the wings opening wide and forward by frame 28, holding, closing by 108. Wear
+it as an accessory next to the rest of a figure: `avatar:own:dartz_hair,mf041,mb012,own:angel_wings`. The helpers `add_bones` and
+`action` in `blender_part.py` do what steps 1 and 2 do by hand.
+
+**Name the material `body…`, not `accessory…`, for wings and other pieces that sit behind the body.** Live, the first wings (an
+`accessory…` material) showed over the chest in the cut-ins; see the check's *materials* line for the kind it guessed, and say
+`--slot accessory --mode add` to the preview and install whatever it says.
+
+**Limits.** Keys are rotation (and location) of your own bones and of the cape, skirt, collar and hair joints. A player item
+(`--item`) keeps no animation: its file is the game's own kind of part, so the keys are left out. The disk's arcs stay the
+game's. A bone's motion is the same whoever wears the part: it doesn't react to the figure's height except by scaling with it.
+
+## Which donor
+
+The **donor** is one of the game's 25 bodies. It lends its skeleton, its 53 animations (the stance, the walk of the arm to the
+disk, the cards), its picker camera, its duel disk and its proportions; its head and clothes are replaced by your parts. The
+parts are skinned to the donor's own bones, so **start from the donor's starter file**: `task models:starter -- --donor 16` writes
+`yo3-starter-np016.blend` with that body's bones (the bind positions, the face and hair joints it has, the avatar master's cape, skirt and
+collar joints it lacks), its own body and head as the reference, and its own picker camera. `task models:check -- hair.glb --donor 16`,
+`task models:preview -- ... --donor 16` (or `--npc NAME`, which uses the character's body) and `task models:install` follow it.
+Tested on donors 3, 9 and 16: the wings' check is 12 pass, the wings flap and spread on each.
+
+| Donor | Rig bones (+ the master's) | Head joint | Hair joints it has | Cape, skirt, collar joints it has | Picker camera (x, y, z) | Stance, and what suits |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 80 + 20 | `neck_face` | 2 | cape 9, collar 3 | 54, 138, -277 | far camera, a hand on the hip: a small-looking figure in the picker |
+| 1 | 77 + 18 | `neck_face` | 2 | skirt 10, collar 3 | 37, 134, -204 | leaning, a close camera |
+| 2 | 64 + 29 | `neck_face` | 2 | collar 3 | 44, 133, -236 | a hand on the hip |
+| 3 | 73 + 20 | `neck_face` | 11 | collar 3 | 53, 137, -228 | **a woman**: a fist at the chest; the women's cut-in motions; many hair joints |
+| 4 | 65 + 32 | `neck_face` | 7 | collar 3 | 55, 134, -181 | an arm bent at the hip, close camera |
+| 5 | 75 + 25 | `neck_face` | 16 | none | 58, 136, -185 | **the standard man**: upright, a fist at the hip; the starter's default; the most hair joints (with 23) |
+| 6 | 73 + 23 | `neck_face` | 11 | none | 39, 118, -223 | composed, arms near the body, a lower camera |
+| 7 | 73 + 28 | `neck_face` | 2 | cape 9 | 60, 138, -212 | a hand on the hip, the arm out |
+| 8 | 80 + 20 | `neck_face` | 2 | cape 9, collar 3 | 54, 138, -277 | arms low, far camera |
+| 9 | 93 + 35 | `face` | 5 | collar 3 | 54, 138, -236 | a GX body: an arm bent across the chest |
+| 10 | 86 + 24 | `face` | 4 | skirt 12, collar 3 | 44, 137, -230 | arms down |
+| 11 | 65 + 30 | `face` | 4 | collar 2 | 47, 125, -226 | arms down, a lower camera |
+| 12 | 79 + 34 | `face` | 4 | collar 2 | 66, 130, -275 | a small, far figure |
+| 13 | 92 + 23 | `face` | 3 | skirt 12, collar 2 | 40, 136, -207 | wide stance, a hand on the hip; binds its right side mirrored |
+| 14 | 110 + 33 | `face` | 4 | skirt 12, collar 6 | 36, 128, -192 | a close camera, a hand on the hip; the most joints of any donor |
+| 15 | 65 + 36 | `face` | 4 | skirt 2 | 41, 137, -218 | arms at the sides |
+| 16 | 71 + 35 | `face` | 1 | collar 2 | 57, 138, -226 | an arm out to the side holding the disk; binds its right side mirrored |
+| 17 | 67 + 34 | `face` | 2 | collar 3 | 44, 133, -239 | arms at the sides, the head tilted |
+| 18 | 99 + 31 | `face` | 8 | cape 1, collar 8 | 33, 123, -206 | low hips (104), a close camera, one arm bent |
+| 19 | 87 + 24 | `face` | 8 | collar 2 | 48, 125, -231 | **a woman**, hands at her sides |
+| 20 | 58 + 45 | `face` | 1 | none | 66, 129, -346 | **a child** (the twins): hips at 90. Not for adult parts: use `head=` on 5 |
+| 21 | 59 + 45 | `face` | 2 | none | 66, 129, -346 | **a child** (the twins): hips at 90. Not for adult parts: use `head=` on 5 |
+| 22 | 64 + 31 | `face` | 2 | collar 5 | 51, 137, -261 | a hand on the hip, the head tilted |
+| 23 | 75 + 30 | `face` | 16 | none | 60, 139, -206 | **a woman**, a fist at her chest |
+| 24 | 68 + 34 | `neck_face` | 1 | none | 60, 138, -201 | a hand on the hip, a close camera |
+
+How to choose: **the stance first** (what the arms do in every cut-in; compare the pictures with
+`task models:preview -- PART.glb --donor N`), then **the camera** (a donor with a far camera frames a tall figure more loosely, a
+close one cuts a tall head off sooner: the `fit` check uses the donor's own camera), then **the joints** (a donor with hair, cape,
+skirt or collar joints of its own has the game's keys for them; the others have the avatar master's keys and the baked swing; np005 has no
+cape, skirt or collar joints, so its parts for them are all new ones).
+Men's and women's parts both fit every donor; a woman's cut-in motions come from 3, 19 or 23. On a donor whose head joint is `face` (the table)
+the rig has `face`, not `neck_face`: weight head pieces to `face`. (The figure builder renames a weight to the head joint the donor has, which is how
+the game's own parts go on either kind.) That donor's own face layout is replaced in a figure by the parts' face joints, so don't weight to its
+`lip_`, `mayu` or eye joints. Facts measured on the game's files (2026-11-28).
 
 ## A character's figure line
 
@@ -241,17 +361,8 @@ or one of yours (`own:dartz_hair`).
 | `motion=a\|b\|bake\|none` | Cape, skirt, collar and hair motion: the game's keys plus the baked swing where the game has none (`a`, the default), the baked swing everywhere (`bake`), or none |
 | `set=dartz` | A whole character set of player items ([below](#player-items-and-character-sets)) |
 
-**Donors** (`"body": N`) set the stance, the cut-in motions and the proportions:
-
-| Donor | What it brings |
-| --- | --- |
-| 5 | Standard upright man. Use it for most men |
-| 3 | A woman |
-| 9–16 (the GX bodies) | Other stances and their own disks |
-| 17 and 22 | Tilt the head |
-| 20 and 21 (the children) | **Don't use them for adult parts.** Use `head=` on body 5 instead |
-
-The full table is in [Bodies: donors](custom-npcs.md#a-body-of-avatar-parts).
+**Donors** (`"body": N`) set the stance, the cut-in motions, the camera and the proportions: [which donor](#which-donor) has the table, and
+`task models:starter -- --donor N` the Blender file for any of them.
 
 ## Player items and character sets
 
@@ -306,13 +417,13 @@ Run `cargo run -p yo3-data --example figure_portraits` to render the current one
 
 Tell us before planning around any of these:
 
-- **Animations of your own.** The motion is the game's 53 sets plus the baked swing. Hand-keyed animation isn't supported.
-- **New bones.** Weight only to the rig's bones.
-- **Other donors' rigs.** The rig is body 5's. Other donors' face and hair joints differ, and their skirt joints keep the
-  donor's own keys.
-- **Collisions.** A cape or robe can pass through the body.
+- **Animating the donor's own bones.** The arms, head and legs move as the game's 53 sets say. Your actions move your new bones and
+  the cape, skirt, collar and hair joints.
+- **Scale keys, and animation on a player item.**
+- **Cloth between the links.** Collisions keep each baked link out of the body's capsules; the cloth between two links, and
+  anything that isn't a link, can still pass through.
 - **Textures above 256.**
-- **Disks with moving parts of their own.**
+- **Disks with moving parts of their own that the disk's arcs key.** A new bone on a disk part can move with your action; the arcs' own bones keep the game's keys.
 - **Per-pair items.** A front hair can't have its own version for each back hair, and an eyes item and a mouth item worn
   together show the mouth item's face.
 - **Accessories and glasses in an NPC figure.** They work as player items but aren't parts of a figure.
@@ -326,9 +437,10 @@ For each piece:
 3. [ ] `task models:preview` sheet attached, looked at: the picker, the turnaround, the four cut-ins and the faces.
 4. [ ] Textures painted for no lighting, 256×256 at most, named by kind. Item hair painted near white.
 5. [ ] All original work: no game textures or meshes copied.
-6. [ ] For a character, the figure line you propose (parts, height, width, head, disk, donor). For an item, its
+6. [ ] If the piece moves: the actions (`all`, and the sets they are for), the new bones' names, and the check's *animation* lines.
+7. [ ] For a character, the figure line you propose (parts, height, width, head, disk, donor). For an item, its
    category, name, men's or women's, and whether it is sold or given.
-7. [ ] Optional: the portrait and the five faces as drawings, at the sizes above.
+8. [ ] Optional: the portrait and the five faces as drawings, at the sizes above.
 
 The developer references, for anything this guide leaves out:
 

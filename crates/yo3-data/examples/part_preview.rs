@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! cargo run -p yo3-data --example part_preview -- OUT_DIR --spec avatar:... [--donor 5] [--parts-dir DIR]
-//!     [--added engine/added-cards.json] [--views picker,turn,sets,portrait,anim] [--sets draw_00c,summon_00c,...]
+//!     [--added engine/added-cards.json] [--views picker,turn,sets,body,portrait,anim] [--yaw 150] [--sets draw_00c,summon_00c,...]
 //!     [--at 0.5] [--anim summon_00c,attack_00d] [--anim-frames 12] [--tpose] [--size 320x240]
 //! ```
 //!
@@ -25,6 +25,7 @@ fn main() {
     let (mut spec, mut donor, mut parts_dir, mut added_file) = (String::new(), 5u32, None::<PathBuf>, None::<PathBuf>);
     let mut views = "picker,turn,sets,portrait".to_string();
     let mut sets = "draw_00c,summon_00c,attack_00d,damage_00b".to_string();
+    let mut yaw_degrees = 150.0f32;
     let (mut at, mut anim, mut anim_frames, mut tpose, mut size) = (0.5f32, String::new(), 12usize, false, (320usize, 240usize));
     while let Some(a) = args.next() {
         let mut next = || args.next().unwrap_or_else(|| panic!("{a} needs a value"));
@@ -39,6 +40,7 @@ fn main() {
             "--anim" => anim = next(),
             "--anim-frames" => anim_frames = next().parse().unwrap(),
             "--tpose" => tpose = true,
+            "--yaw" => yaw_degrees = next().parse().unwrap(),
             "--size" => { let v = next(); let (w, h) = v.split_once('x').expect("--size WxH"); size = (w.parse().unwrap(), h.parse().unwrap()) }
             other => panic!("unknown option {other}"),
         }
@@ -111,6 +113,17 @@ fn main() {
             let Some(cam) = render::set_camera(&model, set, Some(frame)) else { continue };
             let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true };
             save(&format!("set_{name}.png"), format!("{name} frame {frame:.0}"), render::shot(&model, &tex, &s, 2, dusk), size.0, size.1);
+        }
+    }
+    if wants("body") {
+        // The whole figure in each of `--sets` at `--at`, from `--yaw` degrees round (0 the front, 90 the left, 180 the back), the
+        // set's own pose: where the cape and the legs meet, with no cut-in camera to crop it.
+        let s = fig.scale;
+        for name in list(&sets) {
+            let set = set_of(&name);
+            let frame = (render::set_frames(&model, set) as f32 * at).max(1.0);
+            let shot = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw: yaw_degrees.to_radians() }, width_px: 240, height_px: 360, outline: 0.0, props: true };
+            save(&format!("body_{name}.png"), format!("{name} frame {frame:.0}"), render::shot(&model, &tex, &shot, 2, grey), 240, 360);
         }
     }
     if wants("anim") {

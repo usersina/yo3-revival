@@ -42,8 +42,13 @@ pub fn stem(name: &[u8]) -> &[u8] {
 }
 
 /// Whether an action named `name` is for the set called `set` that stands at `index` among the donor's: its name, the name
-/// without the last letter, or its number.
+/// without the last letter, its number, or a prefix of the set's stem ending in `*` (`summon_*` is every summon set, `summon_0*` the
+/// first three).
 pub fn is_for(name: &str, set: &[u8], index: usize) -> bool {
+    if let Some(prefix) = name.strip_suffix('*') {
+        let stem = stem(set);
+        return !prefix.is_empty() && stem.len() >= prefix.len() && stem[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes());
+    }
     stem(name.as_bytes()).eq_ignore_ascii_case(stem(set)) || name.parse::<usize>().ok() == Some(index)
 }
 
@@ -137,6 +142,9 @@ mod tests {
         // the donors end some names with another letter: the stem matches them all, and `all` is nobody's
         assert!(is_for("posture_00a", b"posture_00b", 46) && is_for("posture_00", b"posture_00b", 46) && is_for("turncall_00_b", b"turncall_00_a", 49));
         assert!(!is_for("all", b"all_x", 1) && !is_for("summon_00c", b"summon_10c", 6));
+        // a trailing * is a prefix of the stem
+        assert!(is_for("summon_*", b"summon_21c", 10) && is_for("summon_0*", b"summon_02c", 5) && !is_for("summon_0*", b"summon_10c", 6) && !is_for("*", b"draw_00c", 0));
+        assert!(is_for("turncall_*", b"turncall_loop_00_b", 50));
     }
 
     #[test]

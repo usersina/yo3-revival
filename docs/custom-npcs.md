@@ -368,10 +368,29 @@ deterministic (no randomness, fixed steps). Gravity itself is the rest pose: a b
 moves nothing, so the picker's idle (set 46, the posture loop) stays still and **loops** exactly; a set whose body ends
 where it began (the other loops) is run four cycles and recorded on the last, so its first and last keys agree.
 `Swing::Fill` (the default) bakes only joints whose rotation keys the master leaves still, `motion=bake` replaces the master's
-keys too, `motion=none` bakes nothing. Limits: the push ignores collisions (a cape can pass through the body, though the clamp keeps it
-inside about 45 degrees); a body at rest gets no ambient sway; a chain's hang direction is its children's mean offset
+keys too, `motion=none` bakes nothing. Limits: collisions only move a link's two samples (below), so the cloth between links can still pass through the body; a body at rest gets no ambient sway; a chain's hang direction is its children's mean offset
 (down for a leaf whose parent is not a chain link). Checked: `models.rs` `a_capes_swing_is_baked_into_every_set_and_the_pickers_loops`
 (52 of 53 sets move the cape, none past the clamp, set 46 loops) and live, below.
+
+**Collisions.** After the spring, each link's hanging part is kept out of capsules on the body (`bake::CAPSULES`, from the donor's own
+joints in every frame of the set: the thighs `L_leg_01`-`02` (radius 8) and shins `02`-`foot_01` (6), the hips between the two thigh
+joints (9.5), the torso `under`-`upper_02` (11.5) and `upper_02`-`neck` (12.5), the upper arms (5.5) and forearms (4.5), scaled by the hips'
+height against 113.8; a capsule is skipped for a donor without the joints). A link has two sample points on it, halfway to its
+children's mean position and at it (so a multi-child link is judged where its children sit on average). A sample closer to a
+capsule's axis than the radius plus 1.5 units of cloth, **but never further in than the bind pose has it** (so the rest pose, the
+picker's idle and a skirt whose joints start inside the hips are untouched), is moved radially out to that distance, up to three
+passes over the capsules; the link is turned to point at the result by the shortest turn from its rest direction, never past
+`COLLIDE_MAX` (1.125 rad, 1.5 times the spring's own 0.75 limit), and its rotation key written from that. It is a function of the
+frame alone, so the keys are the same every time, a loop still closes (the closing key copies the first) and a chain's lower links
+feel the parent's corrected key. `YO3_NO_COLLISION=1` in the launcher's environment leaves it out (the before pictures);
+`bake::swing_with(..., collide)` and `bake::collision_report` (how many samples are in a capsule beyond their bind reach, and the
+deepest) are what the tests use. Measured on Dartz's cape, hair and the robe skirt in all 53 sets (`motion=bake`): 38,108 of
+2,084,720 samples inside a capsule without collisions, 1,456 with them (deepest 13.1 units against 7.7: the remainder is mostly hair
+at the head joint, where a link's pivot is inside the neck capsule and only the tip can move); the worst cut-ins before were
+`f_invoke_10b` (13.5 units at frame 71), `summon_20c` (10.2, frame 19) and `summon_30c`. Test:
+`models.rs` `collisions_keep_a_cape_and_a_robe_out_of_the_legs_hips_and_torso`. Look: `part_preview --views body --sets summon_30c --at 0.17 --yaw 90`
+renders the whole figure in a set's pose (no cut-in camera), with and without `YO3_NO_COLLISION=1`: in `summon_30c` the robe's
+hem no longer lets the legs through, and the cape's lower links stand off the hips.
 
 ### A skirt and a collar
 
@@ -490,8 +509,7 @@ from that part's inverse bind matrix; the others take their parent's plus their 
 rotation (the hair joints no mesh weights: `hair03`, `hair_L01`...). A wireframe `REF_head` the size of the avatar head and a
 `REF_ground` plane come too. It is **generated, not committed**: the skeleton is Konami's data. Give the designer the two
 files (or the command). Bones are oriented along their children, whatever the game's joint orientation is: only the heads
-matter. (The rig is np005's: the other donors' skeletons differ in the face and hair joints; a joint the part names that a
-donor lacks is added from the part, see 5.)
+matter. (`--donor N` makes the other donors' rigs, below; a joint the part names that a donor lacks is added from the part, see 5.)
 
 **2. Axes.** The game is y-up with the figure facing -z and +x its left; the glTF exporter's y-up has it facing +z with +x
 still its left; Blender (z-up, the front view looking along +y) has it facing -y, +x its left. So:
@@ -533,7 +551,7 @@ back with `tools/re/yo3mdl.py`. Two more things are in it:
   (a frame per joint, no rotation, the translation from its parent's bind position). `figure::compose` adds a joint the
   donor lacks from it, under its parent, and gives it the avatar master's keys (`motion=a`, the default: the master's 53
   sets are the donor's in order, with every joint keyed); a joint the donor has is the donor's, with the donor's keys.
-- **the bone check**: every weighted joint must be a bone of the rig (`--rig FILE`, `$YO3_RIG`, or the designer pack's
+- **the bone check**: every weighted joint must be a bone of the rig, or a [new bone of yours](#bones-and-animation-of-your-own) (`--rig FILE`, `$YO3_RIG`, or the designer pack's
   `logs/designer-pack/blender/rig-np005.glb` when it exists; `--no-rig-check` skips it) and within 0.75 units of its place,
   or the conversion stops: `a vertex group named 'hair_L2' is not a joint of the rig; did you mean 'hair_L12' or ...`. Bones
   must not be moved or renamed.
@@ -578,9 +596,65 @@ the joints' own (the donor's keys, or the master's for a joint the donor lacks: 
 the part and lends it the master's track). The hair is as long as the weights let it: a lock weighted to the last joint of a
 chain swings about that joint's bind position.
 
-**What a designer cannot do yet**: model on another donor's rig than np005's (the rig's face and hair joints are np005's);
-animate by hand (no tracks of our own: the donor's and the master's keys, and the baked follow-through); weight a part to a joint no donor, part or the master
-has (a new joint: the converter would write it, nothing would key it); use more than one texture size above 256; a disk
+### Bones and animation of your own
+
+A part may bring bones the donor and the avatar master do not have (wings, a tail, a mechanical arm) and key them. In Blender, add
+bones as **children of rig bones** (or of earlier new ones), weight meshes to them, and key actions on the armature. Converted
+(`tools/models/gltf-to-mdl.py`):
+
+- **Bones.** A weighted joint that is not a bone of the rig is a new bone when its glTF parent chain reaches a rig bone through new
+  bones only (`new_bones`): its name is letters, digits and `_` (at most 31, starting with a letter, not `neutral_bone`), and it is
+  not at a rig bone's place under a near name (that is a renamed rig bone: refused with both names). Rig bones that moved
+  (0.75 units) or are renamed are still refused. A new bone's frame goes into the part's `body_sk` chain like the cape's, and
+  `figure::compose` adds it under its parent (`ensure`) with the donor's rest pose for everything above it. Its inverse bind matrix is the
+  converter's stand-in, a translation by minus its position, which is exact for a bone bound with no turn (the figure's joints are
+  bound with no rotation: the stand-in is only wrong for a rig bone, where the donor's own is worn instead).
+- **Actions.** Each glTF animation becomes an animation of the part's file named as the action (`all`, a set's name or its number), with
+  `Top::Fps(30)` before it. A set is chosen by `yo3_data::rigs::is_for`: the set's name or its stem (the name without its last letter:
+  the 25 donors name the same 53 sets in the same order with stems that are the same and distinct, but some end with another letter:
+  `posture_00a` or `posture_00b`), its number among the donor's 53 (0 to 52), or a stem prefix ending in `*` (`summon_*`, `summon_0*`).
+  `all` is the loop. Frame N of the Blender timeline is frame N of the game (Blender 5.3's exporter writes a key at frame N as N/30
+  seconds; the scene must be at 30 fps: the check warns for keys between frames).
+- **Which joints.** Tracks are written for new bones and for the rig's swinging joints (`mant*`, `skirt*`, `eri_*`, `hair*`, not
+  `...root`): the others are the donor's, which its keys move, and a track on them is listed by the check as left out. One rotation key a
+  frame (`rotate = bind-relative turn in the world's axes at bind`: for bone `j` with parent `p`, rest rotations `L0` and `Rb`
+  (the parent's world rest rotation) and a sampled local rotation `L(t)`, the key is `Rb (L(t) L0^-1) Rb^-1`, mirrored for the game's -z
+  and stored inverted as the game's keys are), and a position key a frame when the bone's location moves (the part's own offset plus the
+  parent-axes delta, in the game's axes). A joint that no action moves gets no track. Scale keys are not read.
+- **In the figure.** `rigs::apply` (called from `figure::compose` after the master's keys are lent and before the baked follow-through) writes into
+  each set, for joints that the figure added or that are swinging and exist: the tracks of an action named for the set (later parts
+  override earlier ones), else those of `all`, **looped**: one key a frame from 1 to the set's last keyed frame at the action's phase
+  `first + (frame - 1) mod (last - first)`, so a 30-frame loop (keys 1 to 31) repeats and closes in the picker's 91-frame idle (90 is a multiple
+  of 30, 18, 45). The donor's other keys and the baked swing are untouched; `bake::swing_skipping` leaves the joints a part keyed (per set)
+  alone. `motion=none` does not stop a part's keys. A player item drops the animations (`install.py`: `drop_animations`).
+- **Tools.** The check's *bones* line accepts them and lists them; its *animation* rule lists each action (the set, the frames, the joints),
+  warns for a name that is none of the 53 sets (with the nearest), keys between frames, a loop that does not divide the idle's 90 frames, and rig
+  bones with keys; *motion* leaves new bones to it. `blender_part.add_bones` and `blender_part.action` build bones and actions from a
+  script; `export-part.py` exports with `export_animations=True, export_animation_mode='ACTIONS'`.
+
+Worked example: `tools/models/angel-wings.blender.py` (`own:angel_wings`, committed, 25 KB): two wings of six rigid feathers on `_01`
+and six on `_02` each, bones `wing_L_01`, `wing_L_02` (and `R`) from `upper_02`; an `all` flap of 30 frames and a `summon_00c` that
+opens them. Tests: `test_gltf_to_mdl.py` (a new bone accepted, hung from nothing / badly named / renamed refused, an action's keys in the
+game's axes and at 30 a second, a still or donor-bone action leaves nothing), `test_part_tools.py` (the check's lines, the set names by
+stem and `*`, a loop that does not fit the idle, `drop_animations`), `rigs.rs` unit tests and `models.rs`
+`an_own_part_with_new_bones_and_actions_flaps_in_every_set_and_spreads_in_the_summon` (frames, parents, the flap in all 53 sets,
+the summon's own 108 keys, the idle's loop closing). Looked at: the preview sheet and GIFs on np005, np003, np009 and np016. Live (2026-11-28, scratch server on 27443/28080, headless client `:79`, Dartz wearing the cape, the robe skirt and `own:angel_wings`, going second): the picker, the talk and the janken face show the wings behind his shoulders, and in "I set a monster." the wings spread behind him. The first wings had an `accessory...` material and showed over his chest in the cut-ins (the game draws that kind over what is in front of it); with `body...` they sit behind him as in the preview. Collisions were seen only in the renderer's pictures (`part_preview --views body`, with and without `YO3_NO_COLLISION=1`: `summon_30c` and `f_invoke_10b`), not live.
+
+### Which rig: any donor
+
+`task models:rig -- --out DIR --donor N` and `task models:starter -- --donor N` (`tools/models/export-rig.py`, `make-starter.py`)
+make the rig and starter file of any of the 25 bodies: `rig-npNNN.blend/.glb` and `yo3-starter-npNNN.blend`. The skeleton is
+found as the top frame with `under` below it (`skeleton_root`: `body_sk`, or the GX bodies' `jyudai02_sk`, `yohan01_sk`...), each
+joint's bind position as for np005, plus the master's joints the donor lacks. For a donor whose head joint is `face`, the master's
+`neck_face` is not added as a second head and the joints that hang under it hang under `face` (`head_alias`). The starter's picker camera
+is the donor's own set 46 first keys, and `REF_body`/`REF_face` are its own meshes in the bind pose (the body: every mesh weighted to
+more than the head and the props; the head: those weighted to the head joints and hair). `modelkit.find_rig(arg, donor)`, `part_check
+--donor N` (its rig, camera and the set names and motion of its own file), `preview --donor N` (default the NPC's body) and `install
+--donor N` follow. Rigs have 93 to 143 bones; per donor facts and the stances are in the
+[designer's guide](designer-guide.md#which-donor). Tested live and in the sheets on np003 (a woman), np009 and np016 (GX): the starters
+open with each body in the picker camera, the wings' check passes on each and the figure builds and animates there.
+
+**What a designer cannot do yet**: animate the donor's own bones (the donor's keys move them); scale keys; use more than one texture size above 256; a disk
 with joints and meshes of its own that the arc animations key (an own disk may rename its frame, but the arcs' joints and
 their keys are the master's: `disc_arc_01`-`03`, `disc_arc_exp`, `disk_arc_piv`); several textures per glb are written as
 `NAME_k.png`.

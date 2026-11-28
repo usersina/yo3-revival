@@ -12,7 +12,7 @@ bends at the elbow only. Two actions of the rig are exported with it:
                   every animation set: 30 divides the picker's set (`posture_00a`, 90 frames), so the idle loops seamlessly;
   * `summon_00c`  the summon cut-in: the wings open wide and forward over frames 1 to 40, hold, and close by 108 (the set's end).
 
-Painted in the picture (the game's lighting is off): white feathers with a blue vein and a gold tip."""
+The material is called body... (not accessory...): the game draws an accessory-kind material over the body it sits behind, so feathers behind the chest showed on it. Painted in the picture (the game's lighting is off): white feathers with a blue vein and a gold tip."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blender_part as bp
@@ -115,7 +115,7 @@ def main():
     def outward(c):
         near = min(centres, key=lambda q: sum((c[k] - q[k]) ** 2 for k in range(3)))
         return tuple(c[k] - near[k] for k in range(3))
-    bp.build(o['rig'], 'angel_wings', verts, faces, weights, 'accessoryWings', paint(), outward, o['out'], setup=setup)
+    bp.build(o['rig'], 'angel_wings', verts, faces, weights, 'bodyWings', paint(), outward, o['out'], setup=setup)
 
 if __name__ == '__main__':
     main()

@@ -56,11 +56,13 @@ class Check(unittest.TestCase):
         s2 = 0.5 ** 0.5
         data = fx.with_animation(fx.box_glb(top='wing_01'), 'summon_00c', 'wing_01', [1 / 30, 11 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
         data = fx.with_animation(data, 'sumon_00c', 'wing_01', [1 / 30, 11 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        data = fx.with_animation(data, 'summon_*', 'wing_01', [1 / 30, 11 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
         data = fx.with_animation(data, 'all', 'wing_01', [1 / 30, 1.0], [(0, 0, 0, 1), (0, 0, s2, s2)])        # 29 frames: not a divisor of 90
         rep = pc.check_glb(data, 'box.glb', {'under': RIG['under']}, game='/g')
         anim = rows(rep, 'animation')
         text = ' | '.join(r['level'] + ' ' + r['text'] for r in anim)
         self.assertIn('PASS summon_00c: frames 1..11', text)
+        self.assertIn('PASS summon_* (1 set): frames 1..11', text)
         self.assertTrue(any(r['level'] == 'WARN' and "'sumon_00c'" in r['text'] and 'summon_00c' in r['text'] for r in anim), text)
         self.assertTrue(any(r['level'] == 'WARN' and 'not a multiple' in r['text'] for r in anim), text)
         self.assertFalse(rep.failed, rep.render())

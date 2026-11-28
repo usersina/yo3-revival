@@ -47,7 +47,7 @@ def export(collections, out):
         ob.hide_set(False); ob.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_skins=True, use_selection=True,
-                              export_image_format='AUTO', export_apply=False, export_animations=False)
+                              export_image_format='AUTO', export_apply=False, export_animations=True, export_animation_mode='ACTIONS')
     print('wrote', out, '(%d meshes: %s)' % (len(objs), ', '.join(o.name for o in objs)))
 
 
