@@ -997,6 +997,14 @@ Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the pr
   ranges per category (`0x468B00` and the like: the men's hair styles 0-32, the women's 33-63). An id or file the
   tables lack never reaches the screen, so a new part needs those tables extended by the connection DLL (as for the
   25-entry NPC tables); a part's replacement only needs its table pointer pointed at another path.
+- **Live, 2026-11-28 (np005 as donor, scratch server, headless client).** `avatar:mh001+mh0100,mf001,mb001+mb0010` shows in the
+  Kaiba Corporation picker, the talk and the duel's cut-ins (janken pose, "My turn. I draw.") with the coat's tails
+  flaring; `mb007` (the hooded cloak) with `motion=a` drapes its cape. Joints a part needs but the donor lacks must be
+  added as frames: leaving the coat's skirt weights on joints that are no frame tore the tails (the vertices stay
+  where the weight puts them), while a head joint called `face` left unrenamed looked right at rest. The same model
+  scaled about the feet (every mesh vertex, inverse bind matrix and frame translation, and every position key, by 0.85 and
+  1.12) animates and stands in the picker at the new size, disk and cards included (the picker's camera is fixed: at
+  1.12 the head leaves the panel).
 - **Archives win.** A loose file cannot replace a name the `.ypk` holds (the resource manager asks its archives first); a
   name they lack opens from disk, or from the DLL's redirect.
 
