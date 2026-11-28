@@ -12,6 +12,7 @@ pub mod added;
 pub mod doll;
 pub mod figure;
 pub mod mdl;
+pub mod render;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

@@ -5,7 +5,9 @@
 //!
 //! A figure is written `avatar:PART[+TEXTURE],PART[+TEXTURE]...` (`avatar:mh001+mh0100,mf001,mb001+mb0010`): a part is a
 //! file in `data/avatar/` without its extension and its texture another PNG there that replaces the one the part's
-//! material names (the client picks the colour variants itself; an NPC's model names its textures).
+//! material names (the client picks the colour variants itself; an NPC's model names its textures). `scale=0.9` makes
+//! the figure that much of the donor's height (about 172 units, feet at y 0) and `width=1.15` stretches it across and
+//! through its width (x and z) on top of that: a build, kept to what the picker's fixed camera can show ([`MAX_SCALE`]).
 
 use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Material, MeshPart, Model, Name, Top};
 use std::collections::{HashMap, HashSet};
@@ -35,7 +37,19 @@ pub struct Part {
 pub struct Figure {
     pub parts: Vec<Part>,
     pub motion: Option<char>,
+    /// The height as a multiple of the donor's, 1 when absent.
+    pub scale: f32,
+    /// The width (x and z) as a multiple of the height's, 1 when absent.
+    pub width: f32,
 }
+
+/// The tallest a figure can stand: the Kaiba Corporation picker's camera is fixed, and a head above about this leaves
+/// its panel (the owner's check of the live picker settles the value).
+pub const MAX_SCALE: f32 = 1.06;
+/// The smallest height and the width limits `scale` and `width` accept: past them the animations' reach (a card held
+/// to the disk, the arm to the face) no longer meets.
+pub const MIN_SCALE: f32 = 0.6;
+pub const WIDTH: std::ops::RangeInclusive<f32> = 0.7..=1.4;
 
 /// The parts of `avatar:mh001+mh0100,mf001,mb001+mb0010`.
 pub fn parse(figure: &str) -> Result<Vec<Part>, String> {
@@ -46,8 +60,16 @@ pub fn parse(figure: &str) -> Result<Vec<Part>, String> {
 pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let list = figure.strip_prefix(PREFIX).ok_or_else(|| format!("{figure:?} is not an avatar figure"))?;
     let name_ok = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    let (mut parts, mut motion) = (vec![], Some('a'));
+    let (mut parts, mut motion, mut scale, mut width) = (vec![], Some('a'), 1.0f32, 1.0f32);
     for item in list.split(',') {
+        if let Some(v) = item.strip_prefix("scale=") {
+            scale = v.parse().ok().filter(|s| (MIN_SCALE..=MAX_SCALE).contains(s)).ok_or_else(|| format!("scale={v:?} ({MIN_SCALE} to {MAX_SCALE})"))?;
+            continue;
+        }
+        if let Some(v) = item.strip_prefix("width=") {
+            width = v.parse().ok().filter(|s| WIDTH.contains(s)).ok_or_else(|| format!("width={v:?} ({} to {})", WIDTH.start(), WIDTH.end()))?;
+            continue;
+        }
         if let Some(m) = item.strip_prefix("motion=") {
             motion = match m { "none" => None, "a" | "b" => m.chars().next(), _ => return Err(format!("motion={m:?} (a, b or none)")) };
             continue;
@@ -59,7 +81,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into) });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, motion })
+    Ok(Figure { parts, motion, scale, width })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -228,5 +250,65 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             index += 1;
         }
     }
+    if figure.scale != 1.0 || figure.width != 1.0 {
+        let (s, w) = (figure.scale, figure.scale * figure.width);
+        resize(&mut model, [w, s, w]);
+    }
     Ok((model.encode(), textures))
+}
+
+fn scale_translation(m: &mut [u8; 64], k: [f32; 3]) {
+    for (i, f) in k.iter().enumerate() {
+        let at = 48 + 4 * i;
+        let v = f32::from_le_bytes(m[at..at + 4].try_into().unwrap()) * f;
+        m[at..at + 4].copy_from_slice(&v.to_le_bytes());
+    }
+}
+
+/// The model `k` times as large along x, y and z about the feet (y 0): every mesh corner, joint frame, inverse bind
+/// matrix and position key. The bodies' bind poses have no rotation in their joints' frames, so scaling their
+/// translations scales the skeleton; a rotation key then turns a limb the scaled way (exact for a uniform `k`, a small
+/// shear in a bent limb for an uneven one). The cut-in camera's keys stay as they are.
+pub fn resize(model: &mut Model, k: [f32; 3]) {
+    fn walk(frame: &mut Frame, k: [f32; 3]) {
+        for item in &mut frame.items {
+            match item {
+                FrameItem::Matrix(m) => scale_translation(m, k),
+                FrameItem::Child(c) => walk(c, k),
+                FrameItem::Mesh(mesh) => {
+                    for c in mesh.positions.chunks_exact_mut(12) {
+                        for i in 0..3 {
+                            let v = f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()) * k[i];
+                            c[4 * i..4 * i + 4].copy_from_slice(&v.to_le_bytes());
+                        }
+                    }
+                    for part in &mut mesh.parts {
+                        if let MeshPart::Weights(w) = part { scale_translation(&mut w.matrix, k) }
+                    }
+                }
+                FrameItem::Identity => {}
+            }
+        }
+    }
+    for item in &mut model.items {
+        match item {
+            Top::Frame(f) => walk(f, k),
+            Top::Animation(a) => {
+                for item in &mut a.items {
+                    let AnimationItem::Joint(_, tracks) = item else { continue };
+                    for (kind, keys) in tracks.iter_mut() {
+                        if *kind != 2 { continue }
+                        for key in keys.iter_mut() {
+                            for i in 0..3 {
+                                let at = 2 + 4 * i;
+                                let v = f32::from_le_bytes(key[at..at + 4].try_into().unwrap()) * k[i];
+                                key[at..at + 4].copy_from_slice(&v.to_le_bytes());
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
 }

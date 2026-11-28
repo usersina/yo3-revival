@@ -96,3 +96,65 @@ fn a_figures_cape_moves_as_the_avatar_masters_does_in_every_one_of_the_donors_se
         assert_eq!(with, if spec.ends_with("none") { 0 } else { 53 }, "{spec}");
     }
 }
+
+#[test]
+fn a_figures_scale_and_width_resize_the_whole_body_about_its_feet_and_keep_its_animations() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let extent = |spec: &str| {
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let mut model = Model::parse(&built).unwrap();
+        assert_eq!(model.encode(), built);
+        assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53);
+        let (mut top, mut wide, mut deep) = (0f32, 0f32, 0f32);
+        model.each_frame(&mut |f| {
+            for item in &f.items {
+                if let FrameItem::Mesh(m) = item && m.name == b"bodyShape1" {
+                    for c in m.positions.chunks_exact(12) {
+                        let v: Vec<f32> = c.chunks(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+                        top = top.max(v[1]); wide = wide.max(v[0].abs()); deep = deep.max(v[2].abs());
+                    }
+                }
+            }
+        });
+        (top, wide, deep)
+    };
+    let (t0, w0, d0) = extent("avatar:mh001,mf001,mb001");
+    let (t1, w1, d1) = extent("avatar:mh001,mf001,mb001,scale=0.8");
+    let (t2, w2, d2) = extent("avatar:mh001,mf001,mb001,scale=0.8,width=1.25");
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-3 * b.abs().max(1.0);
+    assert!(near(t1, t0 * 0.8) && near(w1, w0 * 0.8) && near(d1, d0 * 0.8), "scale is uniform about the feet");
+    assert!(near(t2, t0 * 0.8) && near(w2, w0 * 0.8 * 1.25) && near(d2, d0 * 0.8 * 1.25), "width is across and through only");
+}
+
+#[test]
+fn a_figures_scale_and_width_are_kept_inside_what_the_pickers_camera_shows() {
+    use yo3_data::figure::{MAX_SCALE, parse_figure};
+    let f = parse_figure("avatar:mh001,scale=0.9,width=1.2").unwrap();
+    assert_eq!((f.scale, f.width), (0.9, 1.2));
+    let f = parse_figure("avatar:mh001").unwrap();
+    assert_eq!((f.scale, f.width), (1.0, 1.0));
+    for bad in ["scale=1.5", "scale=0.1", "scale=x", "width=2", "width=0.2"] {
+        assert!(parse_figure(&format!("avatar:mh001,{bad}")).is_err(), "{bad}");
+    }
+    assert!(parse_figure(&format!("avatar:mh001,scale={MAX_SCALE}")).is_ok());
+}
+
+#[test]
+fn a_composed_figure_renders_a_front_view_with_its_head_above_its_shoulders() {
+    use yo3_data::{figure, render};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001+mh0100,mf001,mb001+mb0010").unwrap()).unwrap();
+    let model = Model::parse(&built).unwrap();
+    let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone());
+    let view = render::View { set: Some(46), centre: [0.0, 88.0], height: 190.0, width_px: 90, height_px: 180 };
+    let img = render::front(&model, &tex, &view, |_, _| [0, 0, 0, 0]);
+    let covered = |row: usize| img[row * 90 * 4..][..90 * 4].chunks(4).filter(|p| p[3] != 0).count();
+    assert!(covered(15) > 5, "a head near the top");
+    assert!(covered(60) > covered(15), "wider at the shoulders than the head");
+    assert_eq!(covered(0), 0, "headroom above it");
+}
