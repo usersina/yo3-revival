@@ -1,0 +1,17 @@
+{
+ "avatar_items": [
+  {
+   "id": 50,
+   "name": "Azure Spiky Hair",
+   "text_id": 26900,
+   "category": 1,
+   "style": 21,
+   "sub": 1,
+   "model": "mh900",
+   "texture": "mh9000",
+   "from_model": "mh030",
+   "from_texture": "mh0300",
+   "hue": 180
+  }
+ ]
+}

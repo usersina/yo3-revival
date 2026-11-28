@@ -105,6 +105,13 @@ static int yo3_added_npc_path(const char *folder, const char *path, char *out, s
     }
     return 0;
 }
+/* The item catalogue (new avatar items): the game's open of `data/extra/yo3pbininfo.bin` becomes `folder/extra/yo3pbininfo.bin`
+ * when the launcher wrote a copy with the server's items' rows (the caller redirects only when the file is there). */
+#define YO3_CATALOGUE_PATH "data/extra/yo3pbininfo.bin"
+static int yo3_added_catalogue_path(const char *folder, const char *path, char *out, size_t size) {
+    if (!folder || !folder[0] || !path || strcmp(path, YO3_CATALOGUE_PATH)) return 0;
+    return yo3_added_join(folder, "extra", "yo3pbininfo.bin", out, size);
+}
 /* A custom NPC's `model/npNNN/donor.txt` (yo3_data::added::npc_files): the game NPC (0-24) whose animations and cut-in
  * timing it uses, then, optionally after a space or a line break, its duel cut-in background (`cutin_bg_npc01.swf` to 10).
  * A donor out of range is 0 (Yami Yugi); a missing or out-of-range background is 0, "the donor's". */
