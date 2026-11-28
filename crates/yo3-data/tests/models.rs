@@ -37,3 +37,45 @@ fn the_mannequin_keeps_the_donors_skeleton_and_animations_and_wears_its_own_body
     let texture = after.items.iter().find_map(|i| if let Top::Material(n, m) = i && n == b"body_Material" { Some(m.textures.clone()) } else { None });
     assert_eq!(texture, Some(vec![b".\\\\mannequin.png".to_vec()]));
 }
+
+#[test]
+fn an_avatar_figure_wears_catalogue_parts_on_the_donors_skeleton_and_keeps_its_53_animations() {
+    use std::collections::HashSet;
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let parts = figure::parse("avatar:mh001+mh0100,mf001,mb001+mb0010").unwrap();
+    let (built, textures) = figure::compose(&donor, &read, &parts).unwrap();
+    let mut model = Model::parse(&built).unwrap();
+    assert_eq!(model.encode(), built, "writes back the same");
+    assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53);
+    // Every weighted joint is a frame of the model (a weight naming none would make a loose root joint).
+    let (mut frames, mut weighted, mut meshes) = (HashSet::new(), HashSet::new(), vec![]);
+    model.each_frame(&mut |f| {
+        frames.insert(f.name.clone());
+        for item in &f.items {
+            if let FrameItem::Mesh(m) = item {
+                meshes.push(m.name.clone());
+                for p in &m.parts { if let MeshPart::Weights(w) = p { weighted.insert(w.joint.clone()); } }
+            }
+        }
+    });
+    let loose: Vec<String> = weighted.difference(&frames).map(|n| String::from_utf8_lossy(n).into()).collect();
+    assert!(loose.is_empty(), "weights on no frame: {loose:?}");
+    for name in [&b"hairShape"[..], b"faceShape", b"bodyShape1", b"bodyShape2", b"kuchiShape", b"opt00_disk_bandShape", b"opt11_goo_LShape"] {
+        assert_eq!(meshes.iter().filter(|m| m.as_slice() == name).count(), 1, "{}", String::from_utf8_lossy(name));
+    }
+    assert!(!meshes.iter().any(|m| m == b"bodyShape" || m == b"eyesShape"), "the donor's own head and body are gone");
+    let names: Vec<&str> = textures.iter().map(|(n, _)| n.as_str()).collect();
+    assert!(names.contains(&"mh0100.png") && names.contains(&"mb0010.png") && names.contains(&"mf0000.png"), "{names:?}");
+    assert!(textures.iter().all(|(_, png)| png.starts_with(b"\x89PNG")));
+}
+
+#[test]
+fn an_avatar_figure_is_written_as_a_list_of_parts() {
+    use yo3_data::figure::{Part, parse};
+    assert_eq!(parse("avatar:mh001+mh0100,mf001").unwrap(), vec![
+        Part { model: "mh001".into(), texture: Some("mh0100".into()) }, Part { model: "mf001".into(), texture: None }]);
+    assert!(parse("mannequin").is_err() && parse("avatar:").is_err() && parse("avatar:../x").is_err());
+}

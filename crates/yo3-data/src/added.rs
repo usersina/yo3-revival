@@ -645,12 +645,17 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         if npc.figure.as_deref() == Some("mannequin") {
             mesh = crate::doll::mannequin(&mesh).map_err(|e| format!("{}'s mannequin: {e}", npc.name))?;
             out.push((format!("data/model/np{to:03}/{}", crate::doll::TEXTURE), crate::doll::shading_png()));
+        } else if let Some(figure) = npc.figure.as_deref().filter(|f| f.starts_with(crate::figure::PREFIX)) {
+            let parts = crate::figure::parse(figure).map_err(|e| format!("{}: {e}", npc.name))?;
+            let (built, textures) = crate::figure::compose(&mesh, read, &parts).map_err(|e| format!("{}'s figure: {e}", npc.name))?;
+            mesh = built;
+            for (name, png) in textures { out.push((format!("data/model/np{to:03}/{name}"), png)) }
         } else if let Some(figure) = &npc.figure {
-            return Err(format!("{}: no figure named {figure:?} (mannequin)", npc.name));
+            return Err(format!("{}: no figure named {figure:?} (mannequin, avatar:PART,...)", npc.name));
         }
         // Its own folder, `data/model/np025/`: the model finds its skins by name beside it, so the borrowed body's
         // textures go there too (a character's own skins later replace them under the same names: the "doll").
-        for skin in skins(&mesh).into_iter().filter(|s| s != crate::doll::TEXTURE) {
+        for skin in skins(&mesh).into_iter().filter(|s| s != crate::doll::TEXTURE && !out.iter().any(|(n, _)| n.ends_with(&format!("/np{to:03}/{s}")))) {
             if let Some(png) = read(&format!("data/model/{skin}")) {
                 out.push((format!("data/model/np{to:03}/{skin}"), png));
             }
@@ -661,7 +666,7 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         let donor = match npc.cutin_bg { Some(bg) => format!("{from}\n{bg}"), None => from.to_string() };
         out.push((format!("data/model/np{to:03}/donor.txt"), donor.into_bytes()));
         // Its portrait and duel faces: the mannequin's own pictures, else the borrowed NPC's.
-        let mannequin = npc.figure.as_deref() == Some("mannequin");
+        let mannequin = npc.figure.as_deref().is_some_and(|f| f == "mannequin" || f.starts_with(crate::figure::PREFIX));
         let portrait = if mannequin { Some(crate::doll::portrait_png()) } else { read(&format!("data/npc/npcsel{from:03}.png")) };
         if let Some(portrait) = portrait {
             out.push((format!("data/npc/npcsel{to:03}.png"), portrait));

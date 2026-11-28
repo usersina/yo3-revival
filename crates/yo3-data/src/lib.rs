@@ -10,6 +10,7 @@ use yo3_proto::{Message, Value};
 
 pub mod added;
 pub mod doll;
+pub mod figure;
 pub mod mdl;
 
 #[derive(Debug, thiserror::Error)]
