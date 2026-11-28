@@ -16,7 +16,7 @@ checked live under Wine (2026-11-28, scratch server, headless clients `:79` and 
 - [Character sets](#character-sets)
 - [Which categories need what](#which-categories-need-what)
 - [Motion sets, female items, the file lookup](#motion-sets-female-items-the-file-lookup)
-- [Does a new mesh need Blender?](#does-a-new-mesh-need-blender)
+- [Does a new mesh need Blender?](#does-a-new-mesh-need-blender) ([items from Blender](#items-from-blender))
 - [Risks and the next steps](#risks-and-the-next-steps)
 
 ## What works
@@ -244,6 +244,19 @@ and `yo3_data::mdl` (which write it and round-trip every game file byte for byte
 
 Do not start before the converter exists: a Python script `glTF -> yo3_data::mdl::Model` is the one missing tool; the
 format work is done.
+
+### Items from Blender
+
+The converter exists now ([a model from Blender](custom-npcs.md#a-model-from-blender), [the designer's tools](custom-npcs.md#the-designers-tools)).
+An `avatar_items` entry may name one of our own parts as its source: `"from_model": "own:NAME", "from_texture": "NAME", "hue": 0` makes
+the item's model a copy of `assets/parts/NAME.mdl` naming the item's own texture, and its texture `NAME.png` (`yo3_data::added`,
+`an_item_made_in_blender_takes_its_own_part_for_its_source_and_needs_no_game_part`). `task models:install -- PART.glb --item hair
+--item-name "..."` does the whole step: the head joint of a hair is written as `face` (the game's `mh*` and `gl*` weight `face`, the
+rig's name is `neck_face`), a disk gets a `duel_disc_NAME` frame, the id is the next one, the style the highest free of the category
+and sex (character sets take the lowest, so their numbers never move) and the name text the one after the last. Rules for the
+file: hair painted near white (the client multiplies it by Hair Colour: the check warns), 256x256 at most (accessories 8x8 to
+32x32 in the game), weights on the rig's bones only. `task models:check -- PART.glb --item` and `task models:preview -- PART.glb
+--item` run the item's rules; the preview wears the part on a figure, not on the player's avatar.
 
 ## Risks and the next steps
 

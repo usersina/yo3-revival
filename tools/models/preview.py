@@ -195,13 +195,15 @@ def main(argv):
         except ValueError as e:
             sys.exit('conversion stopped: %s' % e)
         os.makedirs(parts)
-        open(os.path.join(parts, name + '.mdl'), 'wb').write(mdl)
-        for tf, png in textures: open(os.path.join(parts, tf), 'wb').write(png)
         import yo3mdl
         mats = [v[0].decode() for t, v in yo3mdl.parse(mdl) if t == 2]
         joints = [d['name'].decode() for t, v in yo3mdl.parse(mdl) if t == 10 and v['name'] != b'body_sk' for d in iter_weights(v)]
         kind = o['slot'] or mk.part_kind(mats, joints)
         if not kind: sys.exit('cannot tell what kind of part this is: give --slot hair|outfit|cape|accessory|disk')
+        if kind == 'disk':      # the figure builder wears the part's `duel_disc...` frame
+            mdl, textures = mk.converter().convert(data, name, rig, None, 'duel_disc_' + name)
+        open(os.path.join(parts, name + '.mdl'), 'wb').write(mdl)
+        for tf, png in textures: open(os.path.join(parts, tf), 'wb').write(png)
         entry = 'own:' + name + ('~' + o['tint'] if o['tint'] else '')
         if kind == 'disk' and o['tint']: sys.exit('a disk has no tint')
         new, old = mk.swap_part(spec, kind, entry if kind != 'disk' else 'own:' + name, o['mode'])

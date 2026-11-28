@@ -22,7 +22,7 @@ own:PARTNAME`. `--kind 1` men's (default), `2` women's; `--sub 1` every player o
 
 Afterwards rebuild (the parts are compiled into yo3-data) and look at it on a scratch server:
 
-    cargo build --release -p yo3-server -p yo3-desktop     # or task build:dev
+    cargo build --release -p yo3-server -p yo3-launcher -p yo3-engine     # or task build:dev
     task dev:server                                          # prints the client exports; then task client -- start
     (NPC: Kaiba Corporation (765,275), pick the character; item: Avatar Settings > the category's list)
 
@@ -164,7 +164,7 @@ def main(argv):
         with open(mk.ITEMS, 'w', encoding='utf-8') as f: json.dump(doc, f, indent=1, ensure_ascii=False); f.write('\n')
         print('added to engine/added/avatar-items.json: item', item['id'], item['name'])
     print(regenerate())
-    print('\nnext: cargo build --release -p yo3-server -p yo3-desktop (the parts are compiled in), task dev:server, then look at it (docs/custom-npcs.md, "Checking a part")')
+    print('\nnext: cargo build --release -p yo3-server -p yo3-launcher -p yo3-engine (the parts are compiled in), task dev:server, then look at it (docs/custom-npcs.md, "Checking a part")')
     return 0
 
 

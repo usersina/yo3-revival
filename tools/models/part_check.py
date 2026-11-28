@@ -332,10 +332,14 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
         d, mst = motion.get(j, (0, 0))
         n = mst if extra else d
         (keyed if n else still).append((j, n, extra))
+    props = [x for x in still if x[0].startswith(('disc_', 'disk_'))]
+    still = [x for x in still if x not in props]
+    if props:
+        R.add('PASS', 'motion', '%s: a prop joint the arm carries (no keys of its own, it follows its parent)' % ', '.join(j for j, _, _ in props))
     if keyed:
         R.add('PASS', 'motion', '%d joint%s move: %s' % (len(keyed), '' if len(keyed) == 1 else 's', ', '.join('%s %d/53%s' % (j, n, ' (master)' if x else '') for j, n, x in keyed)))
     if still:
-        R.add('WARN', 'motion', '%d joint%s no keys in any animation set, so %s rigid on %s parent: %s' % (len(still), ' has' if len(still) == 1 else 's have', 'it stays' if len(still) == 1 else 'they stay', 'its' if len(still) == 1 else 'their', ', '.join(j for j, _, _ in still)),
+        R.add('WARN', 'motion', '%d joint%s no keys of its own in any animation set, so %s rigid on %s parent: %s' % (len(still), ' has' if len(still) == 1 else 's have', 'it stays' if len(still) == 1 else 'they stay', 'its' if len(still) == 1 else 'their', ', '.join(j for j, _, _ in still)),
               'fine for cloth the game never animates (part of a cape); weight those vertices to a joint that moves if the piece should follow the body')
     if motion is None and weighted:
         miss = sorted(j for j in weighted if j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX))
