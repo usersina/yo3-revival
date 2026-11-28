@@ -569,3 +569,24 @@ fn a_portrait_has_an_outline_hanging_arms_and_the_figures_own_eyes_in_every_face
     assert!(pictures.iter().all(|(w, h, _)| (*w, *h) == (128, 128)));
     assert!((1..5).all(|k| pictures[k].2 != pictures[0].2));
 }
+
+#[test]
+fn the_new_faces_texture_comes_in_three_skin_tones_and_the_model_names_the_first() {
+    use yo3_data::added::{self, AddedAvatarItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let item = |id, category, style: u32, from_model: &str, from_texture: &str| AddedAvatarItem {
+        id, name: format!("Face {id}"), text_id: 26700 + u32::from(id), category, kind: 1, style, sub: 1, model: format!("mf{id}"), texture: format!("mf{id}t"),
+        from_model: from_model.into(), from_texture: from_texture.into(), hue: 90,
+    };
+    let eyes = item(200, 4, 17, "mf050", "mf050");
+    let added = added::Added { avatar_items: vec![eyes], ..Default::default() };
+    let files: std::collections::HashMap<String, Vec<u8>> = added::avatar_files(&read, &added).unwrap().into_iter().collect();
+    for tone in 0..3 {
+        assert!(files[&format!("data/avatar/mf200t{tone}.png")].starts_with(b"\x89PNG"), "skin tone {tone}");
+    }
+    let model = Model::parse(&files["data/avatar/mf200.mdl"]).unwrap();
+    let names: Vec<String> = model.items.iter().filter_map(|i| if let Top::Material(_, m) = i { Some(m.textures.iter().map(|t| String::from_utf8_lossy(t).to_string()).collect::<Vec<_>>()) } else { None }).flatten().collect();
+    assert!(names.iter().any(|n| n.ends_with("mf200t0.png")), "{names:?}");
+    assert!(files["data/avatar/items.txt"].starts_with(b"# the new") && String::from_utf8_lossy(&files["data/avatar/items.txt"]).contains("item 200 4 17 mf200 mf200t"));
+}

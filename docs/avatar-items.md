@@ -1,7 +1,8 @@
 # Avatar items
 
-Player customization items the game never had: men's and women's hair (front), clothes and duel disks work today; hair
-back, eyes, mouth and the facial accessories need more than a table copy ([which categories need what](#which-categories-need-what)).
+Player customization items the game never had: every category of Avatar Settings that is a list of parts works today (hair front and
+back, eyes, mouth, both facial accessories, clothes, duel disks), for men and women ([room per category](#room-per-category), [the designer's
+guide](#a-designers-guide)).
 The client binary is the spec; everything here was read from `yo3.exe` (addresses are the preferred image base's) and
 checked live under Wine (2026-11-28, scratch server, headless clients `:79` and `:80`).
 
@@ -14,6 +15,7 @@ checked live under Wine (2026-11-28, scratch server, headless clients `:79` and 
 - [Duel disks](#duel-disks)
 - [Room per category](#room-per-category)
 - [Character sets](#character-sets)
+- [A designer's guide](#a-designers-guide)
 - [Which categories need what](#which-categories-need-what)
 - [Motion sets, female items, the file lookup](#motion-sets-female-items-the-file-lookup)
 - [Does a new mesh need Blender?](#does-a-new-mesh-need-blender)
@@ -39,6 +41,11 @@ The second round (2026-11-28, headless client `:80`, a scratch server with test 
 game's window), a new **women's hair** in 128, a new **men's coat** in style 109 and a new **women's outfit** in 173 are listed by
 name, worn on the 3D avatar, saved and still worn after a relog; a female avatar's duel **cut-in** (the go-second NPC duel, a
 summon) shows the new women's hair, the new outfit and the disk. See [room per category](#room-per-category).
+
+The third round (2026-11-28, client `:80`): men's and women's **hair back** (a whole-hair mesh), **eyes** (a recoloured face, skin and all), **mouth**,
+**facial accessory 1** (a face mask; a women's whisker paint), **glasses** and **disks 200 and 255** were listed, worn, saved and still worn after a relog,
+and the cut-ins showed them (the men's with the whole-hair back, the green shades, the grin and disk 255; the men's with the green face and the mask; the
+women's with the purple face, the whiskers, the glasses and the long back hair).
 
 ## The categories
 
@@ -98,12 +105,13 @@ opens under `/avatar/` once an item is in, which is what showed the missing-text
 
 1. A line in `engine/added/avatar-items.json` (`yo3_data::added::AddedAvatarItem`): `id` (a free catalogue row: `kind == 0` in the
    game's catalogue and an unused `0x78D2E8` entry; the server refuses a row that is not free at start, the DLL logs a skip),
-   `name`, `text_id` (26700-26999, unique), `category` (1 hair front, 6 clothes, 8 duel disk), `kind` (1 men's, 2 women's), `style`, `sub`,
+   `name`, `text_id` (26700-26999, unique), `category` (1 hair front, 2 and 9 facial accessories 1 and 2, 4 eyes, 5 mouth, 6 clothes, 7 hair back, 8 duel disk), `kind` (1 men's, 2 women's), `style`, `sub`,
    `model` and `texture` (new file stems of at most 16 letters, digits, `-` and `_`), `from_model` and `from_texture` (the
    game's part to copy), `hue` (-180 to 180).
    - Hair front: men's style 21 (the one style of the game's own window no item uses, the leftover `mh087`) or 64-127, women's 128-191.
-   - Clothes: men's 109-172, women's 173-236.
-   - Disks: style 108 to 127 (either sex's catalogue row: the style is shared).
+   - Clothes: men's 109-172, women's 173-236. Hair back: men's 7-38, women's 39-71. Eyes: men's 17-55, women's 56-95. Mouth: men's 5-25, women's 26-47.
+     Accessory 1: men's 55-86, women's 87-118. Glasses: men's 119-150, women's 151-183. (Eyes and mouth: `texture` and `from_texture` without the skin tone's digit.)
+   - Disks: style 108 to 255 (either sex's catalogue row: the style is shared).
 2. `python3 tools/engine/added-cards.py` writes `engine/added-cards.json` (the server serves it to launchers; `--check`
    in CI).
 3. Restart the server; the launcher builds the files into its `added-cards/<hash>/avatar/` folder (hash includes the item
@@ -119,8 +127,8 @@ Tests: `yo3-data` `added::tests::avatar_*` (checks, catalogue rows, recolour, fi
   `0x78CF88` (`dd001`-`dd010` and `dd101`, `dd104` with their colour textures `dd0010`... in `data/avatar`; each model also names
   `card_side.png`, `0000.png` and `4006.png`, which the launcher copies beside the new model). The table's next rows (53-107) are other categories' files. The preview and the
   cut-in read it at six places (`0x4DE589`, `0x4DE590`, `0x4DF8CD`, `0x4E3814`, texture `0x4DE6AC`, `0x4DF8FF`) and the
-  reader `0x4DF8B0` refuses a style above `0x34`. A new disk is therefore a copy of the table with rows 108-127 and that
-  bound raised to 127: done and live.
+  reader `0x4DF8B0` refuses a style above `0x34`. A new disk is therefore a copy of the table with rows 108-255 and that
+  bound replaced by a cave comparing with 255: done and live (disks 200 and 255 worn, in the cut-in).
 - Colours are separate catalogue rows with their own texture of the same mesh (`dd002` has four, `dd008` and `dd009` seven):
   a recolour is a new row and a PNG, no Blender.
 - **Inside NPC bodies** the disk is part of the body model (`np005`: under `duel_disk_DA_sk` on `L_arm_02`, riding
@@ -137,15 +145,35 @@ Tests: `yo3-data` `added::tests::avatar_*` (checks, catalogue rows, recolour, fi
 
 Every figure below is what the connection DLL's tables and the checks take today (`avatar-items-logic.h`, `yo3_data::added`'s
 `NEW_*` ranges). The model and texture tables hold 256 new files each (one model and one texture per item), the text ids 300 names
-(26700-26999) and the catalogue 323 free rows (shared by every category and both sexes), so about 250 new items per server.
+(26700-26999) and the catalogue 323 free rows (shared by every category and both sexes), so about 250 new items per server (a face item takes three of the textures).
 
 | Category | New items | How |
 | --- | --- | --- |
-| Hair front, men's (1) | 65: style 21 and 64-127 | Both of the game's hair tables copied into DLL arrays of 192 styles (men's `back + 4 * style` from `0x78C360`: `0x4DE2B0`, `0x4DF686`, `0x4E37AB`; women's `back + 3 * style` from `0x78C580`: `0x4DE2BE`, `0x4DF694`, `0x4E37C6`), the three reads of each repointed, all or none |
-| Hair front, women's (1) | 64: styles 128-191 | The same tables |
+| Hair front, men's (1) | 65: style 21 and 64-127 | The (front, back) row tables below |
+| Hair front, women's (1) | 64: styles 128-191 | The same |
+| Hair back (7), men's / women's | 32 (7-38) / 33 (39-71) | A back style is a column of every front's rows: **a new back hair is a whole-hair mesh worn with any front style** |
+| Eyes (4), men's / women's | 39 (17-55) / 40 (56-95) | A face model is one per (eyes, mouth) pair: **a new eyes style is one face mesh worn with any mouth** |
+| Mouth (5), men's / women's | 21 (5-25) / 22 (26-47) | **A new mouth is one face mesh worn with any eyes** (a mouth after an eyes style: the cell they share takes the mouth) |
+| Facial accessory 1 (2), men's / women's | 32 (55-86) / 32 (87-118) | One table of 184 styles, the two slot rules replaced |
+| Facial accessory 2 = glasses (9), men's / women's | 32 (119-150) / 33 (151-183) | The same table |
 | Clothes, men's (6) | 64: styles 109-172 | `0x78CC20` copied to 237 rows (`0x4DDFC4`, `0x4DDFCB`, `0x4DF2F9`, `0x4E37F2` and the texture half `0x4DF3C8`) |
 | Clothes, women's (6) | 64: styles 173-236 | The same table |
-| Duel disks (8) | 20: styles 108-127 | The disk table copied to 128 rows; the reader's bound is an 8-bit immediate (`cmp ebx,0x34`), so 127 is the most it holds |
+| Duel disks (8) | 148: styles 108-255 | The disk table copied to 256 rows; the reader's `cmp ebx,0x34; ja` (an 8-bit immediate, 127 at most) became a `jmp` to a cave that compares with 255 |
+
+**Hair rows.** A front hair's records are one per (front style, back style): men's `back + 4 * front` from `0x78C360` (style 0's four rows are four
+meshes, `mh060a/b/c`-like variants with the back hair in them, one texture), women's `back + 3 * front` (back 4-6) from `0x78C580`. The code computes
+the row in two or three instructions at six places (`0x4DE2AD`, `0x4DF683`, `0x4E37A8` men's, `0x4DE2B9`, `0x4DF68F`, `0x4E37C1` women's), each
+becoming a `call` to a stub that asks the DLL's own tables (192 fronts by 72 backs, `front * 72 + back`) for the row's address. The game's rows are
+copied in; any back style a game front has no mesh for shows the front's default-back row. There is **no separate back-hair model** in the game.
+
+**Face rows.** The same shape: the row of an (eyes, mouth) pair is `mouth + 3 * eyes` from `0x78C780` (men's: eyes 0-8, mouth 0-2) or `mouth + 2 * eyes`
+from `0x78CAF8` (women's: eyes 9-16, mouth 3-4), computed by the helper `0x4DBC50` (replaced whole), by two inline copies in `0x4DC270` and by the
+setter `0x4DF400`. The row's texture index plus the **skin colour** is the face texture (and the body's skin), so a face item brings three textures in
+a row of the table (skin tones 0-2). DLL tables: 96 eyes by 48 mouths.
+
+**Accessories.** Both slots read one table, `0x78D130` (six places), by style; the rule functions `0x4DBBC0` (slot 1) and `0x4DBC00` (slot 2) say which
+style fits which slot and sex (glasses 0-13 for both sexes, men's slot 1 14-36 but 27, 28, 34, women's 41-50 but 44, 48, slot 2 also men's 27, 28, 34, 37-40
+and women's 44, 48, 51-54): both are replaced by `yo3_avi_window` with the same rules plus the new ranges.
 
 **The style windows.** The avatar's reader `0x4DBDE0` (a saved avatar arriving) and writer `0x46C750` (Confirm) test each part's style
 with five small functions (clothes `0x468AE0`, hair front `0x468B00`, hair back `0x468B20`, eyes `0x468B40`, mouth `0x468B60`: the style in
@@ -189,19 +217,45 @@ figure an **NPC** wears whole.
   `from_model`/`from_texture` the way `figure::OWN` parts do. Tests: `a_character_set_is_checked_and_written_out_as_a_figure`,
   `a_figure_wears_a_character_set_in_the_new_items_own_files` (needs the game), `tools/engine/test_added_cards.py`'s `AvatarSets`.
 
+## A designer's guide
+
+What a designer delivers for each category, and how a line of `engine/added/avatar-items.json` (or a part of a character set) names it. A game part
+is copied and turned in hue (`from_model`/`from_texture`/`hue`); a made part is the same line with its own files in the game's folders' place.
+
+| Category | Mesh to deliver | Texture | Naming (`model`, `texture`: up to 16 letters, digits, `-`, `_`) |
+| --- | --- | --- | --- |
+| Hair front (1) | A hair mesh on the avatar's skeleton (`hair_root`; see below), one for all back styles | 256x256 painted for a white hair colour | `mh1056`/`mh10560` (the generated stems: the part's first two letters, 1000 + the id) |
+| Hair back (7) | A **whole** hair mesh (front and back in one): it replaces the front choice | the same | the same |
+| Eyes (4) | A **face** mesh with the eyes (`mf050` is a face with eyes 5), one for every mouth | Three PNGs `TEXTURE0.png` to `TEXTURE2.png`, the three skin tones of the face **and the body skin** (the face texture is the avatar's skin) | `texture` is the stem without the tone digit (`mf105t`: `mf105t0.png`...); `from_texture` likewise (`mf050` for `mf0500.png`) |
+| Mouth (5) | A face mesh with the mouth, one for every eyes | Three skin tones as above | as eyes |
+| Facial accessory 1 (2) | A small mesh at the face (a mask, face paint, a hat: the game's `ma204`, `ma207`, `fa201`) | 8x8 to 32x32 | |
+| Facial accessory 2 (9) | Glasses (`gl002`, `fa200`) | | |
+| Clothes (6) | A body mesh (`mb001`, `fb001`: jacket, trousers, boots in one) | 256x256 | |
+| Duel disk (8) | A disk (`dd001`), with `card_side.png` and the files it names | 256x256 | |
+
+- **Hair colour is a multiply.** The avatar's hair colour multiplies the texture, so paint hair for **white**: a dark texture shows as black under the
+  default colour, and a hue-turned grey stays grey. The skin is a multiply too (the face texture keeps the tones the game's three skin textures have).
+- **Rows share one mesh.** A back hair, eyes or mouth item is worn with every front style and mouth (an eyes item and a mouth item worn together show the
+  mouth's mesh, which takes the cell they share), so design them as complete heads (a hair that includes its front, a face that includes its eyes and mouth).
+  The game's own rows pair a front with each of the back styles it fits.
+- **Textures a model names are loaded beside it** and a missing one stalls the loading screen for ever: the launcher renames the source texture in the copy
+  and copies any other the model names. Name the texture the mesh really uses.
+- **Skeleton.** The avatar parts are skinned to the master's skeleton (`mmaster.mdl`, 125 joints, 172-unit bind pose; a part calls the head joint `face`).
+  `tools/models/gltf-to-mdl.py` converts a glTF made on that armature (see [client internals](client-internals.md#3d-models-mdl)).
+- **Set it in a character set.** Slots `hair`, `hairback`, `eyes`, `mouth`, `accessory`, `glasses`, `clothes`, `disk` (see [character sets](#character-sets)).
+
 ## Which categories need what
 
-| Category | State | What it would take |
-| --- | --- | --- |
-| Hair front, clothes, disks (1, 6, 8) | Done: [room per category](#room-per-category) | |
-| Hair back (7) | Not done | Its window `0x468B20` is a stub like the others and its table `0x78C858` (7 rows: men's 0-3, women's 4-6) copies the same way (`0x4DF9AE`, `0x4DF9B5`, `0x4E359C`, and the `0x78C85C` reads of `0x4DC294`/`0x4DC2AC`/`0x4DC2C7`), but **the front hair's rows are one per (front, back) pair** (`back + 4 * style`: style 0's four rows are four different models, `mh060a/b/c`-style variants) with the stride in the code (`lea ebp,[ecx+eax*4]`, women's `lea; add`). A new back style needs a wider stride at six sites, which for women's `ecx+eax*2+eax` is not a one-byte patch (a code cave), and a row for every front hair (the front's default-back row copied) |
-| Eyes (4), mouth (5) | Not done | Windows `0x468B40`, `0x468B60` and inline ones in the setters (the mouth setter `0x4DF5C0`: `param < 3` / `param - 3 < 2`); the eye texture is chosen by index arithmetic (`lea eax,[ebp+0x78]`, `0x4DFAFB`: the style plus `0x78` into the texture table) so a style is a slot of the (copied) texture table, not a record |
-| Facial accessories (2, 9) | Not done | Two rule functions with exceptions and a swap between the slots (`0x4DBBC0`: men's 14-36 minus 27, 28, 34, women's 41-50 minus 44, 48; `0x4DBC00`), the styles' tables at `0x78C780` (111 rows) and `0x78CAF8` (37), the setter `0x4DFBB0` and `0x78D130` (the by-style file index), each read at several sites |
-| Duel disks beyond 127 | Not done | The reader's `cmp ebx,0x34` is an 8-bit immediate: past 127 needs a code cave |
+Every category of Avatar Settings that lists parts is extended. What is left:
 
-Each is the same recipe as the disk: copy the table, patch its reads (each guarded), replace the window (and the setter's inline one). The
-reader of the avatar (`0x4DBDE0`) rejects the whole avatar when one part fails, which makes the client reset it to the defaults and save
-them (seen once: an avatar whose hair style the DLL no longer supplied came back as the default avatar and was saved).
+| Not done | Why |
+| --- | --- |
+| New combinations per front (a front hair that fits a new back style, a face per mouth) | The game pairs meshes per row; the new back, eyes and mouth items are one mesh for the whole row/column (above). A per-pair table in the manifest would give each pair its own |
+| A hair back or face accessory on an NPC's figure | `figure.rs` takes a hair and a face; a set's back hair is worn as the figure's hair when the set has no front hair, its eyes or mouth item as the figure's face; accessories and glasses are not parts of a figure |
+| Disks past 255, a style above the id table's | The cave compares with 255; the id table itself is 8 bytes an id and not the limit |
+
+The reader of the avatar (`0x4DBDE0`) rejects the whole avatar when one part fails, which makes the client reset it to the defaults and save them (seen
+once: an avatar whose hair style the DLL no longer supplied came back as the default avatar and was saved).
 
 ## Motion sets, female items, the file lookup
 
@@ -256,5 +310,5 @@ format work is done.
   per server, shared by both sexes and all categories.
 - **A model naming a missing texture stalls the loading screen** (see 6): the launcher test above and the DLL's open log
   guard it. A converter must write the texture name it ships.
-- Next: (1) hair back and the accessories (the table above); (2) made-for-the-purpose meshes for the sets. Done elsewhere: the glTF converter
+- Next: made-for-the-purpose meshes for the sets, and per-pair rows (a front's own variant for a new back style). Done elsewhere: the glTF converter
   (`tools/models/gltf-to-mdl.py`) and a `dd` disk on a custom NPC body (`disk=` in a figure).

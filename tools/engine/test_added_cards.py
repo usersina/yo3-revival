@@ -56,6 +56,15 @@ class AvatarSets(unittest.TestCase):
         items, _ = added.expand_avatar({'character_sets': [self.set(kind=2)]})
         self.assertEqual([(i['style'], i.get('kind')) for i in items], [(128, 2), (173, 2), (108, 2)])
 
+    def test_every_slot_has_its_own_ranges(self):
+        parts = [{'slot': slot, 'id': 60 + i, 'from_model': 'mf050', 'from_texture': 'mf050'} for i, slot in enumerate(
+            ['hair', 'hairback', 'eyes', 'mouth', 'accessory', 'glasses', 'clothes', 'disk'])]
+        for kind, expected in ((1, [21, 7, 17, 5, 55, 119, 109, 108]), (2, [128, 39, 56, 26, 87, 151, 173, 108])):
+            items, sets = added.expand_avatar({'character_sets': [self.set(kind=kind, parts=parts)]})
+            self.assertEqual([i['style'] for i in items], expected)
+            self.assertEqual([i['category'] for i in items], [1, 7, 4, 5, 2, 9, 6, 8])
+            self.assertEqual(sets[0]['items'], [60 + i for i in range(8)])
+
     def test_a_set_that_is_not_right_is_refused(self):
         for bad in [self.set(name='Dartz'), self.set(parts=[]), self.set(kind=3), self.set(colour='red'),
                     self.set(parts=[{'slot': 'cape', 'id': 1, 'from_model': 'a', 'from_texture': 'b'}]),
