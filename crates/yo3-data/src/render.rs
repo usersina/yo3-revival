@@ -57,14 +57,43 @@ fn local(tracks: &[(u8, Vec<Vec<u8>>)], rest: &M) -> M {
     m
 }
 
-/// Every joint's world matrix in the pose of animation `set` (`None`: the bind pose).
-fn joints(model: &Model, set: Option<usize>) -> HashMap<Vec<u8>, M> {
-    let anim = set.and_then(|s| model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).nth(s));
-    let mut tracks: HashMap<&[u8], &Tracks> = HashMap::new();
-    if let Some(a) = anim {
-        for item in &a.items { if let AnimationItem::Joint(name, t) = item { tracks.insert(name, t); } }
+/// The key of `keys` (stored as the file has them: a u16 frame, then 3 floats, 4 for a rotation, 1 for a field of view) at
+/// `frame`: the neighbours blended (a `rotation` by normalised linear blend, the shorter way round), the first or last key
+/// outside the range.
+fn key_at(rotation: bool, keys: &[Vec<u8>], frame: f32) -> Option<Vec<u8>> {
+    let at = |k: &Vec<u8>| u16::from_le_bytes([k[0], k[1]]) as f32;
+    let next = keys.iter().position(|k| at(k) >= frame)?;
+    if next == 0 || at(&keys[next]) == frame { return Some(keys[next].clone()) }
+    let (a, b) = (&keys[next - 1], &keys[next]);
+    let t = (frame - at(a)) / (at(b) - at(a));
+    let n = (a.len() - 2) / 4;
+    let mut v: Vec<f32> = (0..n).map(|i| f32_at(a, 2 + 4 * i)).collect();
+    let w: Vec<f32> = (0..n).map(|i| f32_at(b, 2 + 4 * i)).collect();
+    let flip = rotation && v.iter().zip(&w).map(|(x, y)| x * y).sum::<f32>() < 0.0;
+    for i in 0..n { v[i] += ((if flip { -w[i] } else { w[i] }) - v[i]) * t }
+    if rotation {
+        let len = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-9);
+        v.iter_mut().for_each(|x| *x /= len);
     }
-    fn walk(f: &Frame, parent: &M, tracks: &HashMap<&[u8], &Tracks>, out: &mut HashMap<Vec<u8>, M>) {
+    let mut out = a[..2].to_vec();
+    for x in v { out.extend(x.to_le_bytes()) }
+    Some(out)
+}
+
+/// The tracks `set` has for one joint reduced to the single key at `frame` (`None`: the first key, the picker's pose).
+fn sampled(tracks: &Tracks, frame: Option<f32>) -> Tracks {
+    let Some(frame) = frame else { return tracks.clone() };
+    tracks.iter().map(|(kind, keys)| (*kind, key_at(*kind == 0, keys, frame).or_else(|| keys.last().cloned()).into_iter().collect())).collect()
+}
+
+/// Every joint's world matrix in the pose of animation `set` at `frame` (`None`: the first key; `set` `None`: the bind pose).
+fn joints(model: &Model, set: Option<usize>, frame: Option<f32>) -> HashMap<Vec<u8>, M> {
+    let anim = set.and_then(|s| model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).nth(s));
+    let mut tracks: HashMap<&[u8], Tracks> = HashMap::new();
+    if let Some(a) = anim {
+        for item in &a.items { if let AnimationItem::Joint(name, t) = item { tracks.insert(name, sampled(t, frame)); } }
+    }
+    fn walk(f: &Frame, parent: &M, tracks: &HashMap<&[u8], Tracks>, out: &mut HashMap<Vec<u8>, M>) {
         let rest = f.items.iter().find_map(|i| if let FrameItem::Matrix(m) = i { Some(floats(m)) } else { None }).unwrap_or(IDENT);
         let at = tracks.get(f.name.as_slice()).map_or(rest, |t| local(t, &rest));
         let world = mul(&at, parent);
@@ -135,12 +164,22 @@ struct Layers {
     id: Vec<u16>,
 }
 
+/// Where a skinned point lands: its picture position in pixels, its distance along the view and the reciprocal of its
+/// perspective divisor (1 for an orthographic view), which [`layers_with`] interpolates textures by.
+type Projection<'a> = &'a dyn Fn([f32; 3]) -> (f32, f32, f32, f32);
+
 fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View) -> Layers {
-    let world = joints(model, view.set);
-    let materials: HashMap<Vec<u8>, &crate::mdl::Material> = model.items.iter().filter_map(|i| if let Top::Material(n, m) = i { Some((n.to_ascii_lowercase(), m)) } else { None }).collect();
-    let mut cache: HashMap<String, Option<Texture>> = HashMap::new();
     let (w, h) = (view.width_px, view.height_px);
     let scale = h as f32 / view.height;
+    let project = |p: [f32; 3]| ((p[0] - view.centre[0]) * scale + w as f32 / 2.0, (view.centre[1] - p[1]) * scale + h as f32 / 2.0, p[2], 1.0);
+    layers_with(model, textures, view.set, None, (w, h), false, &project)
+}
+
+fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: Option<usize>, frame: Option<f32>, size: (usize, usize), props: bool, project: Projection) -> Layers {
+    let world = joints(model, set, frame);
+    let materials: HashMap<Vec<u8>, &crate::mdl::Material> = model.items.iter().filter_map(|i| if let Top::Material(n, m) = i { Some((n.to_ascii_lowercase(), m)) } else { None }).collect();
+    let mut cache: HashMap<String, Option<Texture>> = HashMap::new();
+    let (w, h) = size;
     let mut depth = vec![f32::INFINITY; w * h];
     let mut pixels: Vec<Option<[u8; 3]>> = vec![None; w * h];
     let mut ids = vec![0u16; w * h];
@@ -174,6 +213,7 @@ fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View
         let uvs: Vec<[f32; 2]> = mesh.parts.iter().find_map(|p| if let MeshPart::Uvs(u) = p { Some(u) } else { None })
             .map(|u| (0..u.len() / 8).map(|i| [f32_at(u, i * 8), f32_at(u, i * 8 + 4)]).collect()).unwrap_or_default();
         let list = mesh.parts.iter().find_map(|p| if let MeshPart::Materials { per_face, materials, .. } = p { Some((per_face, materials)) } else { None });
+        let screen: Vec<(f32, f32, f32, f32)> = pos.iter().map(|&p| project(p)).collect();
         let mut corner = 0;
         for (face, &size) in mesh.face_sizes.iter().enumerate() {
             let size = size as usize;
@@ -186,8 +226,10 @@ fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View
             for t in 1..size - 1 {
                 let idx = [corner, corner + t, corner + t + 1];
                 let tri: Vec<([f32; 3], [f32; 2])> = idx.iter().map(|&i| (pos[i], uvs.get(i).copied().unwrap_or([0.0, 0.0]))).collect();
-                let sx = |p: [f32; 3]| ((p[0] - view.centre[0]) * scale + w as f32 / 2.0, (view.centre[1] - p[1]) * scale + h as f32 / 2.0);
-                let s: Vec<(f32, f32)> = tri.iter().map(|t| sx(t.0)).collect();
+                let sc = [screen[idx[0]], screen[idx[1]], screen[idx[2]]];
+                // A corner at or behind the camera is not finite: the triangle is dropped (no clipping).
+                if sc.iter().any(|c| !c.0.is_finite() || !c.1.is_finite() || !c.2.is_finite()) { continue }
+                let s: Vec<(f32, f32)> = sc.iter().map(|c| (c.0, c.1)).collect();
                 let area = (s[1].0 - s[0].0) * (s[2].1 - s[0].1) - (s[2].0 - s[0].0) * (s[1].1 - s[0].1);
                 if area.abs() < 1e-6 { continue }
                 let (x0, x1) = (s.iter().map(|p| p.0).fold(f32::INFINITY, f32::min).floor().max(0.0) as usize, (s.iter().map(|p| p.0).fold(f32::NEG_INFINITY, f32::max).ceil().min(w as f32 - 1.0)).max(0.0) as usize);
@@ -199,7 +241,11 @@ fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View
                         let l1 = ((s[2].0 - px) * (s[0].1 - py) - (s[0].0 - px) * (s[2].1 - py)) / area;
                         let l2 = 1.0 - l0 - l1;
                         if l0 < -1e-4 || l1 < -1e-4 || l2 < -1e-4 { continue }
-                        let z = l0 * tri[0].0[2] + l1 * tri[1].0[2] + l2 * tri[2].0[2];
+                        // Perspective-correct weights (all 1 / w equal in an orthographic view, so the same barycentrics).
+                        let (a0, a1, a2) = (l0 * sc[0].3, l1 * sc[1].3, l2 * sc[2].3);
+                        let norm = a0 + a1 + a2;
+                        let (l0, l1, l2) = (a0 / norm, a1 / norm, a2 / norm);
+                        let z = l0 * sc[0].2 + l1 * sc[1].2 + l2 * sc[2].2;
                         if z >= depth[y * w + x] { continue }
                         let colour = match tex {
                             Some(tx) => {
@@ -222,17 +268,17 @@ fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View
             corner += size;
         }
     };
-    fn each(frame: &Frame, f: &mut impl FnMut(&crate::mdl::Mesh)) {
+    fn each(frame: &Frame, props: bool, f: &mut impl FnMut(&crate::mdl::Mesh)) {
         for item in &frame.items {
             match item {
-                FrameItem::Mesh(m) if !m.name.starts_with(b"opt") && !is_prop(m) => f(m),
-                FrameItem::Child(c) => each(c, f),
+                FrameItem::Mesh(m) if props || (!m.name.starts_with(b"opt") && !is_prop(m)) => f(m),
+                FrameItem::Child(c) => each(c, props, f),
                 _ => {}
             }
         }
     }
     for item in &model.items {
-        if let Top::Frame(f) = item && !f.is_skeleton() { each(f, &mut draw) }
+        if let Top::Frame(f) = item && !f.is_skeleton() { each(f, props, &mut draw) }
     }
     Layers { colour: pixels, depth, id: ids }
 }
@@ -298,15 +344,19 @@ fn outline_mask(l: &Layers, w: usize, h: usize, radius: usize) -> Vec<bool> {
 /// along the silhouette and where parts overlap.
 pub fn smooth(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View, factor: usize, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
     let big = View { outline: 0.0, set: view.set, centre: view.centre, height: view.height, width_px: view.width_px * factor, height_px: view.height_px * factor };
-    let mut layers = layers(model, textures, &big);
-    let (bw, bh) = (big.width_px, big.height_px);
-    if view.outline > 0.0 {
-        let mask = outline_mask(&layers, bw, bh, ((view.outline * factor as f32 / 2.0).round() as usize).max(1));
+    let layers = layers(model, textures, &big);
+    downsample(layers, (big.width_px, big.height_px), view.outline, (view.width_px, view.height_px), factor, background)
+}
+
+/// [`smooth`]'s second half: the outline on `layers` (drawn `factor` times as large as the `(w, h)` result), then each
+/// block of `factor` x `factor` pixels averaged over the part of it the figure covers, on `background`.
+fn downsample(mut layers: Layers, (bw, bh): (usize, usize), outline: f32, (w, h): (usize, usize), factor: usize, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
+    if outline > 0.0 {
+        let mask = outline_mask(&layers, bw, bh, ((outline * factor as f32 / 2.0).round() as usize).max(1));
         for (c, &on) in layers.colour.iter_mut().zip(&mask) {
             if on && let Some(c) = c { for v in c.iter_mut() { *v = (*v as f32 * 0.22) as u8 } }
         }
     }
-    let (w, h) = (view.width_px, view.height_px);
     let mut out = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         for x in 0..w {
@@ -331,4 +381,93 @@ pub fn smooth(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &
         }
     }
     out
+}
+
+/// A perspective camera: the eye, the point it looks at and the vertical field of view in radians. The game's cut-in
+/// camera is one: [`set_camera`] reads it from an animation set's camera keys.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Camera {
+    pub eye: [f32; 3],
+    pub target: [f32; 3],
+    pub fov: f32,
+}
+
+/// What a [`shot`] looks through: the set's own camera or one given (perspective), or an orthographic window on the figure
+/// turned `yaw` radians about the vertical axis (0 the front, pi the back, pi/2 the figure's left side).
+#[derive(Clone, Copy, Debug)]
+pub enum Lens {
+    Perspective(Camera),
+    Orthographic { centre: [f32; 2], height: f32, yaw: f32 },
+}
+
+/// One picture: the pose (`set` at `frame`, `None` the first key; `set` `None` the bind pose), the lens, the size, the outline
+/// width in pixels and whether the duel's props (disk, cards, janken hands) are drawn.
+#[derive(Clone, Copy, Debug)]
+pub struct Shot {
+    pub set: Option<usize>,
+    pub frame: Option<f32>,
+    pub lens: Lens,
+    pub width_px: usize,
+    pub height_px: usize,
+    pub outline: f32,
+    pub props: bool,
+}
+
+/// The camera animation set `set` has at `frame` (`None`: its first keys): position and target keys as stored, the field of
+/// view times 0.6 as the client's `animateCamera` (`0x591D00`) does. `None` when the set has no camera keys.
+pub fn set_camera(model: &Model, set: usize, frame: Option<f32>) -> Option<Camera> {
+    let Top::Animation(a) = model.items.iter().filter(|i| matches!(i, Top::Animation(_))).nth(set)? else { return None };
+    let tracks = a.items.iter().find_map(|i| if let AnimationItem::Camera(t) = i { Some(t) } else { None })?;
+    let key = |kind: u8| -> Option<Vec<u8>> {
+        let keys = &tracks.iter().find(|t| t.0 == kind)?.1;
+        match frame { Some(f) => key_at(false, keys, f).or_else(|| keys.last().cloned()), None => keys.first().cloned() }
+    };
+    let v3 = |k: &[u8]| [f32_at(k, 2), f32_at(k, 6), f32_at(k, 10)];
+    Some(Camera { eye: v3(&key(0)?), target: v3(&key(1)?), fov: f32_at(&key(2)?, 2) * 0.6 })
+}
+
+/// The last key frame of animation set `set` (its length: 1 when it has none).
+pub fn set_frames(model: &Model, set: usize) -> u16 {
+    let Some(Top::Animation(a)) = model.items.iter().filter(|i| matches!(i, Top::Animation(_))).nth(set) else { return 1 };
+    let last = |t: &Tracks| t.iter().filter(|(kind, _)| *kind != 9).flat_map(|(_, keys)| keys.iter().map(|k| u16::from_le_bytes([k[0], k[1]]))).max().unwrap_or(1);
+    a.items.iter().map(|i| match i { AnimationItem::Joint(_, t) | AnimationItem::Camera(t) => last(t) }).max().unwrap_or(1)
+}
+
+fn look_at(c: &Camera) -> ([f32; 3], [f32; 3], [f32; 3]) {
+    let norm = |v: [f32; 3]| { let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-9); [v[0] / l, v[1] / l, v[2] / l] };
+    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let f = norm([c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]]);
+    let r = norm(cross([0.0, 1.0, 0.0], f));
+    (f, r, cross(f, r))
+}
+
+/// A picture of the figure ([`Shot`]), drawn `factor` times as large each way and averaged down onto `background` (RGBA
+/// from the position, 0-1), with the shot's outline. The perspective view is the left-handed y-up one of the game's
+/// camera: the eye looks along its forward axis, +x is the picture's right.
+pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Shot, factor: usize, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
+    let (bw, bh) = (shot.width_px * factor, shot.height_px * factor);
+    let layers = match shot.lens {
+        Lens::Orthographic { centre, height, yaw } => {
+            let scale = bh as f32 / height;
+            let (s, c) = yaw.sin_cos();
+            let project = move |p: [f32; 3]| {
+                let (x, z) = (p[0] * c + p[2] * s, -p[0] * s + p[2] * c);
+                ((x - centre[0]) * scale + bw as f32 / 2.0, (centre[1] - p[1]) * scale + bh as f32 / 2.0, z, 1.0)
+            };
+            layers_with(model, textures, shot.set, shot.frame, (bw, bh), shot.props, &project)
+        }
+        Lens::Perspective(cam) => {
+            let (f, r, u) = look_at(&cam);
+            let focal = bh as f32 / 2.0 / (cam.fov / 2.0).tan();
+            let project = move |p: [f32; 3]| {
+                let d = [p[0] - cam.eye[0], p[1] - cam.eye[1], p[2] - cam.eye[2]];
+                let dot = |a: [f32; 3]| a[0] * d[0] + a[1] * d[1] + a[2] * d[2];
+                let z = dot(f);
+                if z < 1.0 { return (f32::NAN, f32::NAN, f32::NAN, 0.0) }
+                (bw as f32 / 2.0 + dot(r) / z * focal, bh as f32 / 2.0 - dot(u) / z * focal, z, 1.0 / z)
+            };
+            layers_with(model, textures, shot.set, shot.frame, (bw, bh), shot.props, &project)
+        }
+    };
+    downsample(layers, (bw, bh), shot.outline, (shot.width_px, shot.height_px), factor, background)
 }
