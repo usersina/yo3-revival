@@ -795,15 +795,21 @@ fn neutral_pose(model: &mut Model, read: &impl Fn(&str) -> Option<Vec<u8>>, figu
     }
 }
 
-/// The mouth's joints and how far each moves, in the face's units (x, y), for the four expressions that are not the
-/// neutral one (happy, angry, hurt, eyes shut): the women's faces have one mouth, so theirs is posed (the men's faces
-/// come in three mouths, [`expression_faces`]). `_L` is the +x side; a pair moves mirrored.
-const MOUTH: [(&[u8], [[f32; 2]; 4]); 5] = [
-    (b"lip_end_L_s", [[0.6, 1.4], [-0.1, -1.0], [-0.5, -1.2], [0.3, 0.5]]),
-    (b"lip_up_mid_L_s", [[0.3, 0.6], [0.0, -0.3], [-0.2, -0.6], [0.1, 0.2]]),
-    (b"lip_low_mid_L_s", [[0.3, 0.3], [0.0, 0.5], [-0.2, -1.8], [0.1, 0.1]]),
-    (b"lip_low_cent_s", [[0.0, 0.0], [0.0, 0.4], [0.0, -2.2], [0.0, 0.0]]),
-    (b"lip_up_cent_s", [[0.0, 0.2], [0.0, -0.4], [0.0, 0.5], [0.0, 0.1]]),
+/// The face's joints and how far each moves, in the face's units (x, y), for the four expressions that are not the neutral one
+/// (happy, angry, hurt, eyes shut): the women's faces have one small mouth and one pair of eyes, so theirs are posed (the men's
+/// faces come in three mouths, [`expression_faces`]). `_L` is the +x side and a pair moves mirrored; the brow (`mayu_`: the
+/// inner joint at the nose, the outer at the temple), the eyelids (`mabuta_`) and the jaw (`ago`) are single joints. The
+/// faces are 128 px for about 48 units, so a unit is under 3 px: the moves are large for the mouth's 4-unit width.
+const MOUTH: [(&[u8], [[f32; 2]; 4]); 9] = [
+    (b"lip_end_L_s", [[1.3, 3.0], [-0.5, -1.6], [-0.9, -2.2], [0.4, 0.8]]),
+    (b"lip_up_mid_L_s", [[0.7, 1.7], [0.0, -0.6], [-0.4, -1.0], [0.2, 0.3]]),
+    (b"lip_low_mid_L_s", [[0.7, 1.5], [0.0, 0.2], [-0.4, -2.6], [0.2, 0.2]]),
+    (b"lip_low_cent_s", [[0.0, 0.3], [0.0, 0.2], [0.0, -3.4], [0.0, 0.0]]),
+    (b"lip_up_cent_s", [[0.0, 0.4], [0.0, -0.5], [0.0, 0.8], [0.0, 0.2]]),
+    (b"ago", [[0.0, 0.3], [0.0, -0.4], [0.0, -1.3], [0.0, 0.0]]),
+    (b"mayu_inner", [[0.0, 0.5], [0.0, -1.6], [0.0, 1.4], [0.0, -0.2]]),
+    (b"mayu_outer", [[0.0, 0.5], [0.0, 0.6], [0.0, -0.9], [0.0, -0.1]]),
+    (b"mabuta_upper", [[0.0, -0.9], [0.0, -0.8], [0.0, 0.4], [0.0, -2.8]]),
 ];
 
 /// Poses the mouth joints of animation set 46 for expression `look` (0 neutral, 1 happy, 2 angry, 3 hurt, 4 eyes shut): each
@@ -844,43 +850,51 @@ fn eye_texture(read: &impl Fn(&str) -> Option<Vec<u8>>, face: &str) -> Option<St
     })
 }
 
+/// Renders `figure` in the picker's standing pose: a square picture `size` px wide of the window `(centre y, height)` in the
+/// donor's units (scaled with the figure's height), at `factor` times supersampling, the mouth and brows posed for expression
+/// `look` (see [`express`]; women's figures only).
+fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, window: (f32, f32), size: usize, factor: usize, outline: f32, look: usize, background: &dyn Fn(f32, f32) -> [u8; 4]) -> Result<Vec<u8>, String> {
+    let (built, textures) = compose(donor, read, figure)?;
+    let mut model = Model::parse(&built)?;
+    neutral_pose(&mut model, read, figure);
+    if figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look) }
+    let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
+    let s = figure.scale;
+    let view = crate::render::View { outline, set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
+    Ok(crate::render::png(size, size, &crate::render::smooth(&model, &tex, &view, factor, background)))
+}
+
+fn dusk(_: f32, y: f32) -> [u8; 4] { [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y) as u8, (110.0 - 30.0 * y) as u8, 255] }
+
+/// One of a figure's five duel faces (`k` 0 neutral, 1 happy, 2 angry, 3 hurt, 4 eyes shut): a square `size` px wide, on a
+/// dusk gradient, head and shoulders. [`portraits`] makes them at 128.
+pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, k: usize, size: usize) -> Result<Vec<u8>, String> {
+    let own = figure.parts.iter().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")).map(|p| p.model.clone());
+    // Without a face part the figure has none to change: the same picture five times.
+    let f = match &own {
+        Some(own) => {
+            let name = &expression_faces(own)[k];
+            if read(&format!("data/avatar/{name}.mdl")).is_some() {
+                // The expression's face part brings its own eye colour (the women's `ff041` has blue ones): the
+                // figure keeps its own.
+                let mut f = figure.with_face(name);
+                if f.eyes.is_none() { f.eyes = eye_texture(read, own) }
+                f
+            } else {
+                figure.clone()
+            }
+        }
+        None => figure.clone(),
+    };
+    render_with(donor, read, &f, (155.0, 48.0), size, if size > 200 { 2 } else { 3 }, if size > 200 { 2.0 } else { 1.0 }, k, &dusk)
+}
+
 /// A figure's Kaiba Corporation portrait (512x512, on transparency, head and chest) and its five duel faces (128x128 on
 /// a dusk gradient, head and shoulders), rendered from the composed figure in the picker's standing pose. Hair, face
 /// and clothes are the figure's, whatever its height: the window is its own height's.
 pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
-    let render_with = |figure: &Figure, window: (f32, f32), size: usize, factor: usize, outline: f32, look: usize, background: &dyn Fn(f32, f32) -> [u8; 4]| -> Result<Vec<u8>, String> {
-        let (built, textures) = compose(donor, read, figure)?;
-        let mut model = Model::parse(&built)?;
-        neutral_pose(&mut model, read, figure);
-        if figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look) }
-        let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
-        let s = figure.scale;
-        let view = crate::render::View { outline, set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
-        Ok(crate::render::png(size, size, &crate::render::smooth(&model, &tex, &view, factor, background)))
-    };
     // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
-    let portrait = render_with(figure, (146.0, 76.0), 512, 2, 2.4, 0, &|_, _| [0, 0, 0, 0])?;
-    let dusk = |_: f32, y: f32| [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y) as u8, (110.0 - 30.0 * y) as u8, 255];
-    let own = figure.parts.iter().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")).map(|p| p.model.clone());
-    let mut faces = vec![];
-    for k in 0..5 {
-        // Without a face part the figure has none to change: the same picture five times.
-        let f = match &own {
-            Some(own) => {
-                let name = &expression_faces(own)[k];
-                if read(&format!("data/avatar/{name}.mdl")).is_some() {
-                    // The expression's face part brings its own eye colour (the women's `ff041` has blue ones): the
-                    // figure keeps its own.
-                    let mut f = figure.with_face(name);
-                    if f.eyes.is_none() { f.eyes = eye_texture(read, own) }
-                    f
-                } else {
-                    figure.clone()
-                }
-            }
-            None => figure.clone(),
-        };
-        faces.push(render_with(&f, (155.0, 48.0), 128, 3, 1.0, k, &dusk)?);
-    }
+    let portrait = render_with(donor, read, figure, (146.0, 76.0), 512, 2, 2.4, 0, &|_, _| [0, 0, 0, 0])?;
+    let faces = (0..5).map(|k| face_picture(donor, read, figure, k, 128)).collect::<Result<Vec<_>, _>>()?;
     Ok((portrait, faces))
 }

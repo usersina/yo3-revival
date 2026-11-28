@@ -684,3 +684,25 @@ fn a_figures_head_grows_on_its_own_and_the_body_does_not() {
     let (plain, big) = (plain_head.1 - plain_head.0, big_head.1 - big_head.0);
     assert!(big > plain * 1.2 && big < plain * 1.5, "the head's height {plain} grows to {big}");
 }
+
+#[test]
+fn a_womans_five_faces_differ_in_brows_lids_and_mouth_not_in_the_eyes_alone() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np003.mdl").unwrap();
+    let fig = figure::parse_figure("avatar:fh001~f0e090,ff000,fb031").unwrap();
+    let pixels = |png: &[u8]| {
+        let mut r = png::Decoder::new(png).read_info().unwrap();
+        let mut buf = vec![0; r.output_buffer_size()];
+        let i = r.next_frame(&mut buf).unwrap();
+        buf[..i.buffer_size()].to_vec()
+    };
+    let faces: Vec<Vec<u8>> = (0..5).map(|k| pixels(&figure::face_picture(&donor, &read, &fig, k, 128).unwrap())).collect();
+    for a in 0..5 {
+        for b in a + 1..5 {
+            let differing = faces[a].chunks(4).zip(faces[b].chunks(4)).filter(|(x, y)| x.iter().zip(*y).any(|(p, q)| p.abs_diff(*q) > 24)).count();
+            assert!(differing > 120, "faces {a} and {b} differ in {differing} pixels only");
+        }
+    }
+}
