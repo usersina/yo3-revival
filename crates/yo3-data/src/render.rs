@@ -471,3 +471,44 @@ pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Sh
     };
     downsample(layers, (bw, bh), shot.outline, (shot.width_px, shot.height_px), factor, background)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(frame: u16, v: &[f32]) -> Vec<u8> {
+        let mut k = frame.to_le_bytes().to_vec();
+        for x in v { k.extend(x.to_le_bytes()) }
+        k
+    }
+
+    #[test]
+    fn a_position_between_two_keys_is_their_blend_and_outside_the_keys_it_is_the_nearest() {
+        let keys = vec![key(1, &[0.0, 10.0, 20.0]), key(11, &[100.0, 10.0, -20.0])];
+        let at = |f: f32| key_at(false, &keys, f).map(|k| [f32_at(&k, 2), f32_at(&k, 6), f32_at(&k, 10)]);
+        assert_eq!(at(6.0), Some([50.0, 10.0, 0.0]));
+        assert_eq!(at(0.0), Some([0.0, 10.0, 20.0]), "before the first key");
+        assert_eq!(at(11.0), Some([100.0, 10.0, -20.0]), "on a key");
+        assert_eq!(at(12.0), None, "after the last: the caller holds the last key");
+    }
+
+    #[test]
+    fn a_rotation_between_two_keys_stays_a_unit_quaternion_and_takes_the_short_way_round() {
+        // w x y z: the identity, then the same rotation written with the opposite sign (q and -q are one rotation).
+        let keys = vec![key(1, &[1.0, 0.0, 0.0, 0.0]), key(3, &[-1.0, 0.0, 0.0, 0.0])];
+        let k = key_at(true, &keys, 2.0).unwrap();
+        let q: Vec<f32> = (0..4).map(|i| f32_at(&k, 2 + 4 * i)).collect();
+        assert!((q.iter().map(|x| x * x).sum::<f32>() - 1.0).abs() < 1e-5 && q[0].abs() > 0.99, "{q:?}: no collapse through zero");
+        let turn = vec![key(1, &[1.0, 0.0, 0.0, 0.0]), key(3, &[0.0, 1.0, 0.0, 0.0])];
+        let k = key_at(true, &turn, 2.0).unwrap();
+        let s = std::f32::consts::FRAC_1_SQRT_2;
+        assert!((f32_at(&k, 2) - s).abs() < 1e-4 && (f32_at(&k, 6) - s).abs() < 1e-4, "halfway is 45 degrees about x");
+    }
+
+    #[test]
+    fn a_perspective_camera_looks_down_its_axis_with_plus_x_to_the_right() {
+        let cam = Camera { eye: [0.0, 0.0, -100.0], target: [0.0, 0.0, 0.0], fov: 1.0 };
+        let (f, r, u) = look_at(&cam);
+        assert_eq!((f, r, u), ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]));
+    }
+}
