@@ -1005,6 +1005,12 @@ Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the pr
   scaled about the feet (every mesh vertex, inverse bind matrix and frame translation, and every position key, by 0.85 and
   1.12) animates and stands in the picker at the new size, disk and cards included (the picker's camera is fixed: at
   1.12 the head leaves the panel).
+- **Figures live, 2026-11-28 (34 characters).** The picker frames head and chest with a fixed camera: a bare or flat head
+  fits at a scale of 1.04, spiky hair and hats want 1.0, at 1.05 the head is cut. The textures of a hair style are one
+  colour (`mh0000`-`mh0800` are the same orange picture) and the game's own parts files all call their body material
+  `bodyMaterial` (the same as some donors'), so ours rename each part's materials; the women's parts wear on np003. The
+  portrait and faces are rendered by `yo3_data::render` (a skinned software rasteriser: set 46's first keys give the
+  pose; the quaternion keys are applied conjugated, which stands the figure the way the game does).
 - **Archives win.** A loose file cannot replace a name the `.ypk` holds (the resource manager asks its archives first); a
   name they lack opens from disk, or from the DLL's redirect.
 

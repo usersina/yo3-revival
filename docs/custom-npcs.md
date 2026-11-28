@@ -59,7 +59,7 @@ an older launcher refuses them when it writes the added files.
 
 ## The characters
 
-34 so far, each on the mannequin with its portrait and faces, three levels (titles easiest first), printed and anime
+34 so far, each in a body of avatar parts ([their parts](#the-characters-bodies)) with a portrait and faces rendered from it, three levels (titles easiest first), printed and anime
 decks that pass the server's deck check in both modes (`tests/custom_npc.rs`), talk, chat lines and a bot style.
 "Waiting" counts the later-batch anime-only cards their anime decks list (`anime_waiting`): each plays its stand-in
 until the server has the card.
@@ -113,6 +113,58 @@ anime Dark Tuner (setcode 0x600, batches 32-34), whose Level minus the non-Tuner
 Spider Cocoon (5) makes Dark Diviner with a Level 1, Greiger's Doom Submarine (9) Underground Arachnid with a Level 3,
 Trudge's Chaos Rogue (8) Dark Diviner with a Level 4. Rex's Dark Goddess Witaka (3) takes a Synchro Monster's
 Level for 1000 LP: at Hundred Eyes Dragon's 8 she makes Dark Diviner with a Level 4, or Underground Arachnid with Man-Eater Bug (2).
+
+## The characters' bodies
+
+Each character is `avatar:...` in `engine/added/npcs.json`'s `figure`, picked from the game's avatar catalogue (the
+files of `data/avatar/`: about 60 hairs, 30 faces, 50 men's and 35 women's clothes, 30 accessories and glasses) for the
+character's anime look and height (a scale of about height in centimetres over 184, kept inside the picker's limit).
+"Match" is how close it comes, 1 to 5: 5 would pass for the character, 3 is recognisable by hair colour, clothes and
+build, 2 is a stand-in whose outfit or face the parts do not have. The last column is what a model of our own would add
+([authoring](#authoring-a-3d-body)); the parts can't make Yubel's, Anubis' or Camula's non-human features at all.
+
+| Slot | Name | Donor | Parts (`~` a colour) | Scale | Width | Skin | Match | A custom mesh would add |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | Dartz | np005 | `mh081~b8b0cc`, `mf041`, `mb012` | 1.04 | 0.95 |  | 3 | his long coat and Orichalcos pendant, a bare cape; long hair past the shoulder |
+| 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 0.99 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
+| 27 | Valon | np005 | `mh040~c8a060`, `mf010`, `mb049` | 0.97 | 1.05 | 1 | 3 | his Dark God's armour, the head band |
+| 28 | Alister | np005 | `mh041~202838`, `mf002`, `mb050` | 1.0 | 1 |  | 2 | his coat and goatee, a face of his own |
+| 29 | Noah Kaiba | np005 | `mh080~1a2038`, `mf001`, `mb005` | 0.82 | 0.9 |  | 3 | a boy's proportions (the parts are an adult's: the scale only shrinks them) and Kaiba's long hair |
+| 30 | Ishizu Ishtar | np003 | `fh001~181820`, `ff010`, `fb102` | 0.97 | 1 | 2 | 3 | her Egyptian robe, the Millennium Necklace, her long fringe |
+| 31 | Weevil Underwood | np005 | `mh060~181818`, `mf000`, `mb043` | 0.82 | 1.05 |  | 3 | his antennae headband, round glasses and striped shirt |
+| 32 | Rex Raptor | np005 | `mh030~c04820`, `mf020`, `mb004` | 0.9 | 1 |  | 3 | his dinosaur claw necklace, the dinosaur-eye face paint and jacket |
+| 33 | Zigfried von Schroeder | np005 | `mh080~f0e0a0`, `mf001`, `mb052` | 1.0 | 0.95 |  | 4 | his sash and cape, a less feminine coat |
+| 34 | Odion | np005 | `mf002`, `mb200` | 1.04 | 1.15 | 2 | 3 | the tomb guardian's robe and his shaved head with a headband |
+| 35 | Mako Tsunami | np005 | `mh053~181820`, `mf030`, `mb201` | 1.0 | 1.25 | 2 | 3 | his sailor outfit, bandana and scarred face |
+| 36 | Yubel | np003 | `fh001~e8a0c0`, `ff061`, `fb007`, `gl004` | 1.0 | 1 |  | 2 | everything: her horns, wings, mismatched eyes and monster forms (a full custom creature) |
+| 37 | Sartorius | np005 | `mh080~e8e0f0`, `mf041`, `mb054` | 1.03 | 1 |  | 3 | his long white coat with the lilac sash, a thin face |
+| 38 | Bastion Misawa | np005 | `mh040~282830`, `mf000`, `mb080` | 0.97 | 1 |  | 3 | the Obelisk Blue uniform in his own cut, glasses-less face |
+| 39 | Nightshroud | np005 | `mh100`, `mf001`, `mb007` | 1.0 | 1 |  | 4 | his mask and flowing cloak (close already) |
+| 40 | Tyranno Hassleberry | np005 | `mh033~383020`, `mf020`, `mb056` | 0.98 | 1.25 | 2 | 4 | the Ra Yellow jacket, a dinosaur tail, his army look |
+| 41 | Axel Brodie | np005 | `mh085`, `mf011`, `mb011` | 1.0 | 1.1 |  | 3 | his jacket, the fire motif |
+| 42 | Camula | np003 | `fh001~181420`, `ff050`, `fb201` | 1.0 | 1 | 1 | 4 | her fangs and bat-wing cape, a gown cut |
+| 43 | Lyman Banner | np005 | `mh061~604030`, `mf000`, `mb032`, `gl003` | 0.95 | 1.2 |  | 3 | his round build, his jacket and a chemist's coat in his cut |
+| 44 | Jim Crocodile Cook | np005 | `mh203`, `mf010`, `mb031`, `ma005` | 1.0 | 1.15 | 2 | 4 | his crocodile-hide hat and a coat |
+| 45 | Blair Flannigan | np003 | `fh300~e08850`, `ff010`, `fb008` | 0.82 | 1 |  | 5 | nothing: the match is close |
+| 46 | Z-one | np005 | `mh080~d8d8f0`, `mf001`, `mb090` | 1.0 | 1 |  | 3 | his white-and-gold suit with the Z mark and tall swept hair |
+| 47 | Rex Goodwin | np005 | `mh081~d0d0d8`, `mf002`, `mb015` | 1.0 | 1.1 |  | 3 | his long coat with the large collar and long hair |
+| 48 | Aporia | np005 | `mh062~403830`, `mf000`, `mb057` | 0.98 | 1 |  | 2 | his Sparks-era suit and a face of his own |
+| 49 | Primo | np005 | `mh063~909098`, `mf001`, `mb053` | 1.0 | 1 |  | 2 | his suit and hair, a face of his own |
+| 50 | Antinomy | np005 | `mh060~50382a`, `mf000`, `mb009`, `gl009` | 0.97 | 1 |  | 2 | his suit, goggles and a face of his own |
+| 51 | Misty Tredwell | np003 | `fh001~f0e090`, `ff000`, `fb031` | 1.0 | 1 |  | 3 | her long coat and stare (a face with gleaming eyes) |
+| 52 | Roman Goodwin | np005 | `mh063~c8c8d0`, `mf000`, `mb026` | 0.98 | 1 |  | 3 | his coat and long hair |
+| 53 | Sherry LeBlanc | np003 | `fh301~e8d070`, `ff010`, `fb035` | 0.9 | 1 |  | 4 | her gown and hat |
+| 54 | Greiger | np005 | `mh084~181818`, `mf002`, `mb002`, `gl001` | 1.0 | 1.2 |  | 3 | his bulk (the parts reach 1.4 wide) and a bald head |
+| 55 | Tetsu Trudge | np005 | `mh060~181818`, `mf000`, `mb028` | 0.92 | 1.3 |  | 4 | his Security cap and moustache |
+| 56 | Anubis | np005 | `mh207`, `mf002`, `mb007` | 0.98 | 1.1 | 2 | 2 | his jackal head, bandaged arms and the Pyramid of Light's armour |
+| 57 | Aigami (Diva) | np005 | `mh082~181020`, `mf002`, `mb025` | 0.98 | 1 |  | 3 | his hooded coat of Cubes |
+| 58 | Paradox | np005 | `mh053~2a2a3a`, `mf002`, `mb204` | 1.02 | 1 |  | 2 | his long coat, hair and the face of a man from the future |
+
+Contact sheets: the whole roster in the picker's pose from `tools/models/figure-sheet.py OUT.png --cols 9 --npcs
+engine/added/npcs.json`, the picker itself live (below). Checked live on a scratch server and the headless client
+(2026-11-28, np005 and np003 donors): the picker for all 34 (every body, hair, cloak and the heights), the talk scene,
+the janken with the rendered face and the duel's cut-ins ("Start Duel", draw, summon) for Blair Flannigan (the small
+woman), Dartz (the tallest, 1.04) and Nightshroud (cloaked).
 
 ## Adding a character
 
@@ -192,8 +244,13 @@ closes on nothing. Dartz's are in `npcs.json` as a model.
 
 ## Art
 
-Without art of its own, a character shows its body's pictures: a game NPC's portrait and faces, or the mannequin's
-(its bust, generated by `yo3_data::doll`). Art the owner draws replaces them, under the same names:
+Without art of its own, a character shows its body's pictures: a game NPC's portrait and faces, the mannequin's (its
+bust, generated by `yo3_data::doll`), or, for a body of avatar parts, the figure itself rendered by `yo3_data::render`
+(a front view in the picker's standing pose, orthographic, textured, 2x supersampled; the portrait is the head and chest
+on transparency, the faces the head and shoulders on a dusk gradient). Its five faces are the same figure with another
+face part: a man's `mf0GN` has the eye style G and the mouth N, so smile is `mf0G2` (an open smile), angry `mf031`,
+shocked `mf022` and eyes closed `mf052`; a woman's `ff` faces have no mouths, so hers differ by eyes (`ff041`, `ff060`,
+`ff020`, `ff050`; none has closed eyes, so the fifth is the nearest). Art the owner draws replaces them, under the same names:
 
 | File | Size | What |
 | --- | --- | --- |
@@ -231,6 +288,37 @@ itself; an NPC's model names its textures). The head joint parts call `face` is 
 carries and the donor lacks (collar `eri_`, skirt `skirt_`, cape `mant_`) come from the part's skeleton, and take their
 motion from the avatar master's `mmaster_a.mdl` (`motion=a`, or `b`, or `none`): its 53 sets are the NPC bodies' in the
 same order, with every joint animated. Built on the player's machine from their own files, like the mannequin.
+
+**Build, colour and sex of a figure.** Items after the parts, all optional:
+
+| Item | Meaning |
+| --- | --- |
+| `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.04 (below); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
+| `width=1.2` | on top of that, the width and depth (x and z), 0.7 to 1.4: a broad man or a slight one. Exact for the bind pose; a limb bent by an animation shears a little |
+| `PART~RRGGBB` | the part's main texture turned towards that colour: a hair texture is one orange (the colour variants `mh0000`...`mh0800` are identical pictures; how the client colours an avatar's hair is not known), so ours rotates the saturated pixels' hue to the target's and scales their saturation and lightness (`tint` in `figure.rs`); white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
+| `skin=N` | the skin tone, 0 to 2 (the digit that ends `mf0000`, `ff0000`...: 0 the default, 1 pale, 2 tan) on every part that names a skin texture |
+| `eyes=me0300` | the eyes' texture (`me0000`-`me0300`, `me0601`: dark, pale, white, brown, green; `fe0000`, `fe0100`, `fe0600` for women) |
+
+Parts' materials are renamed with their model (`bodyMaterial_mb001`): the parts and some donors all call theirs
+`bodyMaterial`, a mesh finds its material by name, and a shared name put the donor's own skin on the body (found when
+the women's bodies came out in the wrong clothes). A part that weights a joint no skeleton has (mb031's glove,
+`R_hand_rim`) moves with the joint its name extends (`R_hand`).
+
+**Women.** The women's parts (`fh` hair, `ff` faces, `fb` clothes, `fa` accessories) share the bind pose, so they go on
+any donor with the `body_sk` skeleton; the game's women are np003 (Mai), np019 (Akiza) and np023 (the girl with glasses),
+and the character's `body` names the one whose cut-in motions it takes (ours use np003). The GX bodies (np009-np016,
+frames named `*_sk`) and the twins np020/np021 (`sk`) do not have a `body_sk` frame: figures cannot be built on them
+yet. np017 (Yusei) and np022 (Crow) pose the head tilted, which tips a worn head; np018, np020 and np021 have lower hips.
+The male donor is np005 (Pegasus: upright, the card hand at the hip).
+
+**Height limits.** Kaiba Corporation's picker has a fixed camera framing the head and chest. Live (2026-11-28, np005,
+scratch server): at 1.04 a bare head or a flat-topped one fits; spiky hair, a hat or a head-dress needs 1.0 or less
+(Zigfried, Rafael, Greiger and Anubis were cut at 1.02-1.05); at 1.05 and 1.12 the head is cut off. The talk scene
+frames the figure lower and showed no cut at 1.0 (Blair at 0.82 stands lower in it, as a smaller person would). The
+duel cut-ins use the donor's camera keys, which follow a standard height, so a figure at 0.82 is lower in them and one
+at 1.04 fills them a little more. The smallest, 0.6, is the limit where the held card still meets the disk. Tools:
+`tools/models/figure-sheet.py` (a labelled contact sheet of figures, rendered with `yo3_data::render` in the picker's
+pose; `--npcs engine/added/npcs.json` is the whole roster), `cargo run -p yo3-data --example figure_sheet`.
 
 ## Authoring a 3D body
 

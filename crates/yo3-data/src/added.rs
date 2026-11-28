@@ -548,8 +548,8 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
     Ok(out)
 }
 
-/// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts.
-const FILES_FORMAT: &str = "files 2 ";
+/// What [`extend_files`] writes, as part of [`Added::hash`]: 3 rendered an avatar figure's portrait and faces, 2 added the Anime Collection pack's file and texts.
+const FILES_FORMAT: &str = "files 3 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;

@@ -49,9 +49,10 @@ pub struct Figure {
     pub width: f32,
 }
 
-/// The tallest a figure can stand: the Kaiba Corporation picker's camera is fixed, and a head above about this leaves
-/// its panel (the owner's check of the live picker settles the value).
-pub const MAX_SCALE: f32 = 1.06;
+/// The tallest a figure can stand. Kaiba Corporation's picker has a fixed camera that frames the head and chest: live
+/// (2026-11-28), at 1.04 a bare head or a flat-topped one fits with a little headroom, while spiky hair, a hat or a
+/// head-dress (the avatar hair `mh030`, `mh207`, `mh203`) wants 1.0 or less, and at 1.05 and 1.12 the head is cut off.
+pub const MAX_SCALE: f32 = 1.04;
 /// The smallest height and the width limits `scale` and `width` accept: past them the animations' reach (a card held
 /// to the disk, the arm to the face) no longer meets.
 pub const MIN_SCALE: f32 = 0.6;
