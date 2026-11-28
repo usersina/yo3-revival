@@ -74,6 +74,10 @@ pub struct Figure {
     /// A duel disk (`disk=dd004+dd0040`: a `dd` part of the game's or `own:NAME`) worn in place of the donor's own: its
     /// meshes take the donor's disk frame's place, on the joints they share (`disc_root`, `disc_arc_01`...).
     pub disk: Option<Part>,
+    /// The head's size as a multiple of its own, 1 when absent: a child's proportions on an adult donor (`scale=0.75,head=1.25`).
+    /// Every vertex is moved away from the neck joint by its weight on the head's joints, so the face, hair and hat grow
+    /// together and rotate with the head as before.
+    pub head: f32,
     /// The height as a multiple of the donor's, 1 when absent.
     pub scale: f32,
     /// The width (x and z) as a multiple of the height's, 1 when absent.
@@ -89,6 +93,8 @@ pub const MAX_SCALE: f32 = 1.3;
 /// to the disk, the arm to the face) no longer meets.
 pub const MIN_SCALE: f32 = 0.6;
 pub const WIDTH: std::ops::RangeInclusive<f32> = 0.7..=1.4;
+/// The head's size relative to the body: past these the face's expression joints and the hair no longer sit right.
+pub const HEAD: std::ops::RangeInclusive<f32> = 0.8..=1.6;
 
 /// The parts of `avatar:mh001+mh0100,mf001,mb001+mb0010`.
 pub fn parse(figure: &str) -> Result<Vec<Part>, String> {
@@ -101,6 +107,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let name_ok = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
     let (mut parts, mut motion, mut scale, mut width, mut skin, mut eyes, mut disk) = (vec![], Some('a'), 1.0f32, 1.0f32, None, None, None);
     let mut swing = crate::bake::Swing::Fill;
+    let mut head = 1.0f32;
     for item in list.split(',') {
         if let Some(v) = item.strip_prefix("skin=") {
             skin = Some(v.parse::<u8>().ok().filter(|s| *s <= 2).ok_or_else(|| format!("skin={v:?} (0 to 2)"))?);
@@ -117,6 +124,10 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         }
         if let Some(v) = item.strip_prefix("width=") {
             width = v.parse().ok().filter(|s| WIDTH.contains(s)).ok_or_else(|| format!("width={v:?} ({} to {})", WIDTH.start(), WIDTH.end()))?;
+            continue;
+        }
+        if let Some(v) = item.strip_prefix("head=") {
+            head = v.parse().ok().filter(|s| HEAD.contains(s)).ok_or_else(|| format!("head={v:?} ({} to {})", HEAD.start(), HEAD.end()))?;
             continue;
         }
         if let Some(v) = item.strip_prefix("disk=") {
@@ -148,7 +159,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, skin, eyes, motion, swing, disk, scale, width })
+    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -164,6 +175,11 @@ fn find_mut<'a>(frame: &'a mut Frame, name: &[u8]) -> Option<&'a mut Frame> {
         if let FrameItem::Child(c) = item && let Some(found) = find_mut(c, name) { return Some(found) }
     }
     None
+}
+
+fn find_in<'a>(frame: &'a Frame, name: &[u8]) -> Option<&'a Frame> {
+    if frame.name == name { return Some(frame) }
+    frame.items.iter().find_map(|i| if let FrameItem::Child(c) = i { find_in(c, name) } else { None })
 }
 
 fn has_mesh(frame: &Frame) -> bool {
@@ -523,6 +539,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     // Follow-through for the cape, skirt, collar and hair joints the parts brought: from the body's own motion in each set,
     // where the master's keys leave them still (or everywhere).
     crate::bake::swing(&mut model, &added, figure.swing);
+    if figure.head != 1.0 { scale_head(&mut model, &bind, figure.head) }
     if figure.scale != 1.0 || figure.width != 1.0 {
         let (s, w) = (figure.scale, figure.scale * figure.width);
         resize(&mut model, [w, s, w]);
@@ -545,6 +562,50 @@ fn scale_translation(m: &mut [u8; 64], k: [f32; 3]) {
         let v = f32::from_le_bytes(m[at..at + 4].try_into().unwrap()) * f;
         m[at..at + 4].copy_from_slice(&v.to_le_bytes());
     }
+}
+
+/// Every vertex `k` times as far from the head joint's bind position, by its weight on the head joints (the head joint and all
+/// below it): the head part of a figure at another size than the body's. A vertex weighted to the head alone grows by `k`,
+/// the neck's blend in between, the body's stay.
+fn scale_head(model: &mut Model, bind: &HashMap<Name, [u8; 64]>, k: f32) {
+    let mut head: HashSet<Name> = HashSet::new();
+    for item in &model.items {
+        if let Top::Frame(f) = item && f.is_skeleton() {
+            for name in [&b"neck_face"[..], b"face"] {
+                if let Some(frame) = find_in(f, name) { frame_names(frame, &mut head) }
+            }
+        }
+    }
+    let Some(pivot) = [&b"neck_face"[..], b"face"].iter().find_map(|n| bind.get(*n)).map(|m| {
+        let f = |i: usize| f32::from_le_bytes(m[4 * i..4 * i + 4].try_into().unwrap());
+        // The inverse bind matrix takes a world point to the joint's own: the joint is at minus its translation, turned back.
+        [0, 1, 2].map(|c| -(0..3).map(|r| f(12 + r) * f(c * 4 + r)).sum::<f32>())
+    }) else { return };
+    model.each_frame(&mut |frame| for item in &mut frame.items {
+        let FrameItem::Mesh(mesh) = item else { continue };
+        let corners = mesh.positions.len() / 12;
+        let mut weight = vec![0.0f32; corners];
+        for part in &mesh.parts {
+            let MeshPart::Weights(w) = part else { continue };
+            if !head.contains(&w.joint) { continue }
+            let mut at = 0;
+            for (first, run) in &w.ids {
+                for i in 0..*run as usize {
+                    let c = *first as usize + i;
+                    if c < corners && at < w.values.len() { weight[c] += f32::from_le_bytes(w.values[at]) }
+                    at += 1;
+                }
+            }
+        }
+        for (c, v) in mesh.positions.as_chunks_mut::<12>().0.iter_mut().enumerate() {
+            let grow = (k - 1.0) * weight[c].clamp(0.0, 1.0);
+            if grow == 0.0 { continue }
+            for (i, p) in pivot.iter().enumerate() {
+                let x = f32::from_le_bytes(v[4 * i..4 * i + 4].try_into().unwrap());
+                v[4 * i..4 * i + 4].copy_from_slice(&(x + (x - p) * grow).to_le_bytes());
+            }
+        }
+    });
 }
 
 /// The model `k` times as large along x, y and z about the feet (y 0): every mesh corner, joint frame, inverse bind

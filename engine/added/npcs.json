@@ -1768,7 +1768,7 @@
    "help": "The brilliant young mind who built a whole virtual world, and rules over it as its master.\n\nNoah plays with a bold mix of monsters and traps, and his greatest card is Shinato, King of a Higher Plane.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh080~1a2038,mf001,mb005,scale=0.82,width=0.9",
+   "figure": "avatar:mh080~1a2038,mf001,mb005,scale=0.78,head=1.3,width=0.95",
    "cutin_bg": 4,
    "levels": [
     {
@@ -2646,7 +2646,7 @@
    "help": "The insect master who won fame in Duelist Kingdom, and has never lost his love for bugs.\n\nWeevil swarms the field with insects and parasites, and he is not shy of playing dirty to win.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh060~181818,mf000,mb043,scale=0.82,width=1.05",
+   "figure": "avatar:mh060~181818,mf000,mb043,scale=0.8,head=1.25,width=1.05",
    "cutin_bg": 6,
    "levels": [
     {

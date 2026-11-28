@@ -654,3 +654,33 @@ fn a_duel_disk_replaces_the_donors_own_on_every_game_body() {
         }
     }
 }
+
+#[test]
+fn a_figures_head_grows_on_its_own_and_the_body_does_not() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    for bad in ["head=0.5", "head=3", "head=x"] { assert!(figure::parse_figure(&format!("avatar:mh001,mf001,mb001,{bad}")).is_err(), "{bad}") }
+    let heights = |spec: &str| {
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let mut model = Model::parse(&built).unwrap();
+        // The highest and lowest corner of the hair/face meshes and the body's.
+        let (mut head, mut body) = ((f32::MAX, f32::MIN), (f32::MAX, f32::MIN));
+        model.each_frame(&mut |f| for i in &f.items {
+            if let FrameItem::Mesh(m) = i {
+                let which = if m.name == b"hairShape" || m.name == b"faceShape" { &mut head } else if m.name.starts_with(b"bodyShape") { &mut body } else { continue };
+                for c in m.positions.chunks(12) {
+                    let y = f32::from_le_bytes(c[4..8].try_into().unwrap());
+                    which.0 = which.0.min(y); which.1 = which.1.max(y);
+                }
+            }
+        });
+        (head, body)
+    };
+    let (plain_head, plain_body) = heights("avatar:mh001,mf001,mb001");
+    let (big_head, big_body) = heights("avatar:mh001,mf001,mb001,head=1.4");
+    assert_eq!(plain_body, big_body, "the body stays");
+    let (plain, big) = (plain_head.1 - plain_head.0, big_head.1 - big_head.0);
+    assert!(big > plain * 1.2 && big < plain * 1.5, "the head's height {plain} grows to {big}");
+}
