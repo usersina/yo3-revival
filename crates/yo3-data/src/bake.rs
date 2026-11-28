@@ -232,7 +232,9 @@ pub fn swing(model: &mut Model, joints: &[Name], mode: Swing) -> usize {
             // The hanging part's direction: towards the joint's children (else the way the joint itself hangs from its parent).
             let mut d: V = [0.0; 3];
             for &c in &nodes[j].children { for (k, v) in d.iter_mut().enumerate() { *v += nodes[c].rest[12 + k] } }
-            if len(d) < 1e-4 { d = [base[12], base[13], base[14]] }
+            // A leaf hangs the way it hangs from its parent when that is a link of a chain too; a chain's own end, whose parent
+            // is a body joint at some other place, hangs down.
+            if len(d) < 1e-4 && is_swinging(&nodes[p].name) { d = [base[12], base[13], base[14]] }
             let d = unit(d);
             let at = |f: i64| -> usize { if looped { f.rem_euclid(n as i64 - 1) as usize } else { f.clamp(0, n as i64 - 1) as usize } };
             let dt2 = (1.0 / fps) * (1.0 / fps);

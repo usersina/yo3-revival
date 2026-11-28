@@ -706,3 +706,32 @@ fn a_womans_five_faces_differ_in_brows_lids_and_mouth_not_in_the_eyes_alone() {
         }
     }
 }
+
+#[test]
+fn an_own_skirt_and_collar_bring_their_joints_and_swing_in_the_cut_ins() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let skirt = [b"skirt_L1_01".as_slice(), b"skirt_L1_02", b"skirt_L2_01", b"skirt_L2_02", b"skirt_L3_01", b"skirt_R1_01", b"skirt_R1_02", b"skirt_R2_01", b"skirt_R2_02", b"skirt_R3"];
+    let collar = [b"eri_L".as_slice(), b"eri_R"];
+    let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001,mf001,mb001,own:robe_skirt,own:high_collar").unwrap()).unwrap();
+    assert!(textures.iter().any(|(n, _)| n == "robe_skirt.png") && textures.iter().any(|(n, _)| n == "high_collar.png"));
+    let mut model = Model::parse(&built).unwrap();
+    assert_eq!(model.encode(), built);
+    let (parents, weighted) = joints_of(&mut model);
+    for j in skirt.iter().chain(&collar) {
+        assert!(weighted.contains(*j) && parents.contains_key(*j), "{} is weighted and a frame", String::from_utf8_lossy(j));
+    }
+    assert_eq!(parents[b"skirt_L1_02".as_slice()].as_deref(), Some(b"skirt_L1_01".as_slice()));
+    assert_eq!(parents[b"skirt_L1_01".as_slice()].as_deref(), Some(b"group1".as_slice()));
+    assert_eq!(parents[b"eri_R".as_slice()].as_deref(), Some(b"upper_02".as_slice()));
+    assert!(weighted.iter().all(|w| parents.contains_key(w)), "no weight names a missing frame");
+    let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+    assert_eq!(sets.len(), 53);
+    for (names, label) in [(&skirt[..], "skirt"), (&collar[..], "collar")] {
+        for j in names { assert!(sets.iter().all(|s| s.items.iter().any(|i| matches!(i, AnimationItem::Joint(n, _) if n == j))), "every set keys {}", String::from_utf8_lossy(j)) }
+        let swinging = sets.iter().filter(|s| s.items.iter().any(|i| matches!(i, AnimationItem::Joint(n, t) if names.contains(&n.as_slice()) && t.iter().any(|(k, keys)| *k == 0 && keys.len() > 2)))).count();
+        assert!(swinging > 25, "the {label} swings in {swinging} of 53 sets");
+    }
+}
