@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Builds the reference rig of a donor body for Blender: its skeleton (joint names, parents, bind positions) as an armature,
+saved as `rig-npNNN.blend` and `rig-npNNN.glb`, made from the player's own game files (the skeleton is Konami's data, so the
+rig is generated here and never committed). Run it with Blender:
+
+    blender --background --python tools/models/export-rig.py -- [--game-dir DIR] [--donor 5] --out DIR
+
+The axes: the game's models are y-up, the figure facing -z, +x its left (a left-handed system); Blender is z-up, front
+view looking along +y, so the figure faces -y with +x its left. Game (x, y, z) is Blender (x, z, y): swap y and z, no
+sign changes. glTF (the exporter's y-up) is (x, y, -z_game): the figure faces +z, +x still its left. A bone's head is
+the joint; its tail points at its first child (a leaf's 2 units along its parent's direction)."""
+import os, sys, math
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 're'))
+import struct, zlib
+import yo3mdl
+
+def argv():
+    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+    o = {'game-dir': os.path.expanduser('~/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3'), 'donor': '5', 'out': None}
+    i = 0
+    while i < len(a):
+        if a[i] in ('-h', '--help'): print(__doc__); sys.exit(0)
+        k = a[i].lstrip('-')
+        if k not in o: sys.exit('unknown option ' + a[i])
+        o[k] = a[i + 1]; i += 2
+    if not o['out']: sys.exit('--out DIR is required')
+    return o
+
+def read_game(game, name):
+    """A file of the game's .ypk archives."""
+    pk = os.path.join(game, 'package')
+    for f in sorted(os.listdir(pk)):
+        if not f.endswith('.ypk'): continue
+        d = open(os.path.join(pk, f), 'rb').read(); p = 0
+        while p + 30 <= len(d) and d[p:p+4] == b'YO\x03\x04':
+            _, _, meth, _, _, _, csz, usz, nl, el = struct.unpack_from('<HHHHHIIIHH', d, p + 4)
+            n = d[p+30:p+30+nl].decode('latin1'); off = p + 30 + nl + el
+            if n == name:
+                raw = d[off:off+csz]; return raw if meth == 0 else zlib.decompress(raw, -15)
+            p = off + csz
+    raise SystemExit('the game has no ' + name)
+
+def inverse_affine(m):
+    """The inverse of a 4x4 affine matrix (row vectors, translation last) by its 3x3 block's adjugate."""
+    a, b, c, d, e, f, g, h, i = (m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10])
+    det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+    r = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
+         (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+         (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det]
+    t = [-(m[12] * r[0 + k] + m[13] * r[3 + k] + m[14] * r[6 + k]) for k in range(3)]
+    return (r[0], r[1], r[2], 0., r[3], r[4], r[5], 0., r[6], r[7], r[8], 0., t[0], t[1], t[2], 1.)
+
+def meshes(nd):
+    for t, v in nd['items']:
+        if t == 0x14: yield v
+        elif t == 10: yield from meshes(v)
+
+def skeleton(model):
+    """[(name, parent, bind position in game axes)]: the frames give the hierarchy (their own matrices are not the bind
+    pose); a weighted joint's position is the inverse of its inverse bind matrix; the others (a root, a helper) take their
+    parent's."""
+    ibm = {}
+    for t, v in model:
+        if t != 10: continue
+        for me in meshes(v):
+            for st, d in me['sub']:
+                if st == 0x46: ibm.setdefault(d['name'].decode(), struct.unpack('<16f', d['mat']))
+    out = []
+    def walk(nd, parent, at):
+        name = nd['name'].decode()
+        pos = tuple(inverse_affine(ibm[name])[12:15]) if name in ibm else at
+        if name != 'body_sk': out.append((name, parent, pos))
+        for t, c in nd['items']:
+            if t == 10: walk(c, name if name != 'body_sk' else None, pos)
+    for t, v in model:
+        if t == 10 and v['name'] == b'body_sk': walk(v, None, (0.0, 0.0, 0.0))
+    return out
+
+def main():
+    o = argv()
+    import bpy, mathutils
+    model = yo3mdl.parse(read_game(o['game-dir'], 'data/model/np%03d.mdl' % int(o['donor'])))
+    joints = skeleton(model)
+    print('%d joints' % len(joints))
+    bl = lambda p: mathutils.Vector((p[0], p[2], p[1]))     # game (x, y, z) -> Blender (x, z, y)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    arm = bpy.data.armatures.new('rig'); obj = bpy.data.objects.new('rig', arm)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    kids = {}
+    for n, par, p in joints: kids.setdefault(par, []).append(n)
+    where = {n: bl(p) for n, _, p in joints}
+    parent = {n: par for n, par, _ in joints}
+    for n, par, p in joints:
+        b = arm.edit_bones.new(n); b.head = where[n]
+        c = kids.get(n)
+        if c:
+            tail = sum((where[k] for k in c), mathutils.Vector()) / len(c)
+            if (tail - b.head).length < 0.5: tail = b.head + mathutils.Vector((0, 0, 1.0))
+        else:
+            d = (b.head - where[par]) if par else mathutils.Vector((0, 0, 1))
+            tail = b.head + (d.normalized() * 2.0 if d.length > 1e-6 else mathutils.Vector((0, 0, 2.0)))
+        b.tail = tail
+    for n, par, _ in joints:
+        if par: arm.edit_bones[n].parent = arm.edit_bones[par]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # Reference objects (not skinned, named REF_*): a head the size of the donor's, and the ground.
+    col = bpy.data.collections.new('reference'); bpy.context.scene.collection.children.link(col)
+    head = where['neck_face']
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(head.x, head.y + 0.8, head.z + 7.5))
+    h = bpy.context.active_object; h.name = 'REF_head'; h.scale = (7.6, 8.8, 10.2); h.display_type = 'WIRE'
+    bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, 0)); g = bpy.context.active_object; g.name = 'REF_ground'
+    for ob in (h, g):
+        for c in ob.users_collection: c.objects.unlink(ob)
+        col.objects.link(ob)
+    os.makedirs(o['out'], exist_ok=True)
+    stem = os.path.join(o['out'], 'rig-np%03d' % int(o['donor']))
+    bpy.ops.wm.save_as_mainfile(filepath=stem + '.blend')
+    bpy.ops.export_scene.gltf(filepath=stem + '.glb', export_format='GLB', export_yup=True, export_skins=True, use_selection=False)
+    print('wrote', stem + '.blend', stem + '.glb')
+
+if __name__ == '__main__':
+    main()
