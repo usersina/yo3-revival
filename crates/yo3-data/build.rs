@@ -13,10 +13,11 @@ fn main() {
     names.sort();
     let mut out = String::from("&[\n");
     for name in names.iter().filter_map(|n| n.strip_suffix(".mdl")) {
-        // A texture is `NAME.png` or `NAME_<number>.png`: another part whose name begins with this one's is not one of its own.
+        // A texture is `NAME.png`, `NAME_<number>.png` or, for a face, `NAME_smile.png` (an expression: smile, angry, shocked, closed;
+        // yo3_data::figure::EXPRESSIONS): another part whose name begins with this one's is not one of its own.
         let textures: Vec<&String> = names.iter().filter(|n| {
             n.strip_suffix(".png").is_some_and(|stem| {
-                stem == name || stem.strip_prefix(name).and_then(|r| r.strip_prefix('_')).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit()))
+                stem == name || stem.strip_prefix(name).and_then(|r| r.strip_prefix('_')).is_some_and(|r| (!r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())) || (name.ends_with("_face") && ["smile", "angry", "shocked", "closed"].contains(&r)))
             })
         }).collect();
         let p = |f: &str| format!("{}/assets/parts/{f}", env!("CARGO_MANIFEST_DIR"));

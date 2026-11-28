@@ -120,7 +120,8 @@ class Kit(unittest.TestCase):
         self.assertEqual(mk.swap_part(fig, 'hair', 'own:x', 'add')[0], 'avatar:mh001+mh0100,mf001,mb001+mb0010,own:x,disk=dd004,scale=1.1')
         self.assertEqual(mk.swap_part(fig, 'disk', 'own:d'), ('avatar:mh001+mh0100,mf001,mb001+mb0010,scale=1.1,disk=own:d', 'disk=dd004'))
         with self.assertRaises(ValueError): mk.swap_part('mannequin', 'hair', 'own:x')
-        with self.assertRaises(ValueError): mk.swap_part(fig, 'face', 'own:x')
+        self.assertEqual(mk.swap_part(fig, 'face', 'own:x_face'), ('avatar:mh001+mh0100,own:x_face,mb001+mb0010,disk=dd004,scale=1.1', 'mf001'))
+        self.assertEqual(mk.swap_part('avatar:mh001,own:sample_face,mb001', 'face', 'own:b_face')[0], 'avatar:mh001,own:b_face,mb001', 'an own face is replaced too')
 
     def test_the_png_reader_reads_rgb_and_rgba_and_refuses_the_rest(self):
         w, h, px = mk.read_png(png(3, 2))
