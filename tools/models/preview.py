@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The designer's feedback loop: a Blender .glb in, one labelled sheet out, without the game running.
 
-    python3 tools/models/preview.py PART.glb [--npc NAME | --figure SPEC] [--slot hair|outfit|cape|accessory|disk]
+    python3 tools/models/preview.py PART.glb [--npc NAME | --figure SPEC] [--slot hair|outfit|cape|accessory|disk|face]
            [--mode replace|add] [--scale S] [--tint RRGGBB] [--donor N] [--item] [--out DIR]
            [--sets draw_00c,summon_00c,...] [--at 0.5] [--anim summon_00c,attack_00d | --no-anim] [--tpose]
            [--rig RIG.glb] [--game-dir DIR] [--no-check]
@@ -191,7 +191,9 @@ def main(argv):
         parts = os.path.join(tmp, 'parts')
         name = 'pv_' + stem
         try:
-            mdl, textures = mk.converter().convert(data, name, rig)
+            conv = mk.converter()
+            beside = conv.expressions_beside(os.path.dirname(os.path.abspath(o['glb'])), stem) if stem.endswith('face') else None
+            mdl, textures = conv.convert(data, name, rig, None, None, beside)
         except ValueError as e:
             sys.exit('conversion stopped: %s' % e)
         os.makedirs(parts)
@@ -199,7 +201,7 @@ def main(argv):
         mats = [v[0].decode() for t, v in yo3mdl.parse(mdl) if t == 2]
         joints = [d['name'].decode() for t, v in yo3mdl.parse(mdl) if t == 10 and v['name'] != b'body_sk' for d in iter_weights(v)]
         kind = o['slot'] or mk.part_kind(mats, joints)
-        if not kind: sys.exit('cannot tell what kind of part this is: give --slot hair|outfit|cape|accessory|disk')
+        if not kind: sys.exit('cannot tell what kind of part this is: give --slot hair|outfit|cape|accessory|disk|face')
         if kind == 'disk':      # the figure builder wears the part's `duel_disc...` frame
             mdl, textures = mk.converter().convert(data, name, rig, None, 'duel_disc_' + name)
         open(os.path.join(parts, name + '.mdl'), 'wb').write(mdl)

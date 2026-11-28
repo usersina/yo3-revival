@@ -837,7 +837,8 @@ pub fn expand_sets(figure: &str, added: &Added) -> Result<String, String> {
             // A back hair item is a whole-hair mesh: a figure wears it as its hair when the set has no front hair of its own.
             let has_front = set.items.iter().any(|o| added.avatar_items.iter().any(|a| a.id == *o && a.category == 1));
             match item.category {
-                1 | 6 => out.push(format!("{}+{}", item.model, item.texture)),
+                // Hair and clothes, and the facial accessories (slot 1) and glasses (slot 2): parts of the figure like any `ma`/`fa`/`gl` part.
+                1 | 2 | 6 | 9 => out.push(format!("{}+{}", item.model, item.texture)),
                 7 if !has_front => out.push(format!("{}+{}", item.model, item.texture)),
                 8 => out.push(format!("disk={}+{}", item.model, item.texture)),
                 _ => {}
@@ -1361,6 +1362,17 @@ mod tests {
             character_sets: vec![CharacterSet { name: "dartz".into(), title: "Dartz".into(), kind: 1, items: vec![56, 57, 58], face: Some("mf041".into()), skin: Some(1), eyes: None }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_character_sets_accessory_and_glasses_are_worn_by_its_figure() {
+        let mut added = dartz();
+        let item = |id, category, style, from: &str| AddedAvatarItem { id, name: format!("Dartz {id}"), text_id: 26910 + u32::from(id), category, style, kind: 1,
+            model: format!("{}{id}", &from[..2]), texture: format!("{}{id}0", &from[..2]), from_model: from.into(), from_texture: format!("{from}0"), ..hair() };
+        added.avatar_items.extend([item(60, 2, 55, "ma002"), item(61, 9, 119, "gl001")]);
+        added.character_sets[0].items = vec![56, 57, 60, 61, 58];
+        assert!(check_character_sets(&added).is_ok());
+        assert_eq!(expand_sets("avatar:set=dartz", &added).unwrap(), "avatar:mf041,mh56+mh560,mb57+mb570,ma60+ma600,gl61+gl610,disk=dd58+dd580,skin=1");
     }
 
     #[test]

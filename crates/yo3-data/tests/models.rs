@@ -889,3 +889,50 @@ fn an_own_face_weighted_to_the_face_detail_joints_composes_on_the_donor_and_the_
         }
     }
 }
+
+#[test]
+fn a_figure_wears_accessory_and_glasses_parts_of_the_game_and_of_its_own_on_every_kind_of_donor() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let worn = |body: u32, spec: &str| {
+        let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+        let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let mut model = Model::parse(&built).unwrap();
+        assert_eq!(model.encode(), built, "np{body:03} {spec}");
+        let mut meshes = vec![];
+        model.each_frame(&mut |f| for i in &f.items { if let FrameItem::Mesh(m) = i { meshes.push(String::from_utf8_lossy(&m.name).to_string()) } });
+        let (parents, weighted) = joints_of_named_model(&mut model);
+        assert!(weighted.iter().all(|w| parents.contains_key(w)), "np{body:03} {spec}: no weight names a missing frame");
+        (meshes, textures.into_iter().map(|(n, _)| n).collect::<Vec<_>>())
+    };
+    for body in [5, 9, 16, 19] {
+        // The game's glasses and its facial accessory together: both meshes and both textures.
+        let (meshes, textures) = worn(body, "avatar:mh001,mf001,mb001,gl002,ma205");
+        assert!(meshes.iter().any(|m| m == "glassesShape") && meshes.iter().any(|m| m == "higeShape"), "np{body:03}: {meshes:?}");
+        assert!(textures.iter().any(|t| t == "gl0020.png") && textures.iter().any(|t| t == "ma2050.png"), "np{body:03}: {textures:?}");
+        // One of ours, weighted to the head joint, with its own texture.
+        let (meshes, textures) = worn(body, "avatar:mh001,mf001,mb001,own:sample_glasses");
+        assert!(meshes.iter().any(|m| m == "sample_glasses"), "np{body:03}: {meshes:?}");
+        assert!(textures.iter().any(|t| t == "sample_glasses.png"), "np{body:03}: {textures:?}");
+    }
+    // A woman's mask on a woman's body (fa200's material is a `glassMaterial`).
+    let (meshes, _) = worn(3, "avatar:fh041,ff000,fb200,fa200,gl002");
+    assert!(meshes.iter().any(|m| m == "maskShape") && meshes.iter().any(|m| m == "glassesShape"), "{meshes:?}");
+}
+
+#[test]
+fn glasses_show_in_the_picker_render_and_the_portrait() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let bare = figure::parse_figure("avatar:mh001,mf001,mb001").unwrap();
+    let (plain, _) = figure::portraits(&donor, &read, &bare).unwrap();
+    for with in ["avatar:mh001,mf001,mb001,gl002", "avatar:mh001,mf001,mb001,own:sample_glasses"] {
+        let (glassed, faces) = figure::portraits(&donor, &read, &figure::parse_figure(with).unwrap()).unwrap();
+        let (a, b) = (rgba(&plain), rgba(&glassed));
+        assert!(differing(&a, &b) > 150, "{with}: the portrait differs in {} pixels only", differing(&a, &b));
+        assert_eq!(faces.len(), 5);
+    }
+}

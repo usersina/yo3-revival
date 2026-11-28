@@ -797,9 +797,15 @@ pub fn is_face(model: &str) -> bool {
 /// The texture an own face `model` (`own:dartz_face`) has for duel face `k` (1 to 4, [`EXPRESSIONS`]): `dartz_face_smile`, when
 /// the part has that picture. The same mesh and weights wear it, so the eyes and mouth still move in the cut-ins.
 pub fn own_expression(model: &str, k: usize) -> Option<String> {
+    own_expression_in(model, k, &|_| None)
+}
+
+/// [`own_expression`] where `read` also gives parts made elsewhere (the preview's scratch part), besides the shipped ones.
+pub fn own_expression_in(model: &str, k: usize, read: &impl Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
     let stem = model.strip_prefix(OWN)?;
     let name = format!("{stem}_{}", EXPRESSIONS.get(k.checked_sub(1)?)?);
-    own_part(&format!("data/avatar/{model}/{name}.png")).map(|_| name)
+    let path = format!("data/avatar/{model}/{name}.png");
+    own_part(&path).or_else(|| read(&path)).map(|_| name)
 }
 
 impl Figure {
@@ -948,7 +954,7 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
     let (f, pose) = match &own {
         // An own face keeps itself: the texture its part has for the expression (the same mesh, so its eyes and mouth still move
         // in the cut-ins), else its face joints are posed as a woman's game face's are.
-        Some(own) if own.starts_with(OWN) => match own_expression(own, k).filter(|_| !figure.pose_faces) {
+        Some(own) if own.starts_with(OWN) => match own_expression_in(own, k, read).filter(|_| !figure.pose_faces) {
             Some(texture) => (figure.with_face_texture(&texture), false),
             None => (figure.clone(), k > 0),
         },
