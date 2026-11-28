@@ -31,6 +31,41 @@ def waiting_anime_card(test):
     return waiting[-1]
 
 
+class AvatarSets(unittest.TestCase):
+    """expand_avatar: a character set's parts become items with the next free text and style, and the set names them."""
+
+    def set(self, **extra):
+        parts = [{'slot': 'hair', 'id': 56, 'from_model': 'mh040', 'from_texture': 'mh0400', 'hue': 160},
+                 {'slot': 'clothes', 'id': 57, 'from_model': 'mb012', 'from_texture': 'mb0120'},
+                 {'slot': 'disk', 'id': 58, 'from_model': 'dd004', 'from_texture': 'dd0040', 'sub': 1}]
+        return {'name': 'dartz', 'title': 'Dartz', 'kind': 1, 'face': 'mf041', 'parts': parts, **extra}
+
+    def test_the_parts_become_items_and_the_set_names_them(self):
+        items, sets = added.expand_avatar({'avatar_items': [], 'character_sets': [self.set()]})
+        self.assertEqual([i['name'] for i in items], ['Dartz Hair', 'Dartz Clothes', 'Dartz Duel Disk'])
+        self.assertEqual([(i['category'], i['style'], i['text_id']) for i in items], [(1, 21, 26910), (6, 109, 26911), (8, 108, 26912)])
+        self.assertEqual((items[0]['model'], items[0]['texture'], items[0]['sub'], items[2]['sub']), ('mh1056', 'mh10560', 0, 1))
+        self.assertEqual(sets, [{'name': 'dartz', 'title': 'Dartz', 'kind': 1, 'items': [56, 57, 58], 'face': 'mf041'}])
+
+    def test_styles_and_texts_continue_after_the_files_own_items(self):
+        own = {'id': 50, 'name': 'A', 'text_id': 26900, 'category': 1, 'style': 21, 'sub': 1, 'model': 'a', 'texture': 'b', 'from_model': 'c', 'from_texture': 'd'}
+        items, _ = added.expand_avatar({'avatar_items': [own], 'character_sets': [self.set()]})
+        self.assertEqual((items[1]['style'], items[1]['text_id']), (64, 26910), "21 is taken: the first new men's hair")
+
+    def test_a_womens_set_takes_the_womens_ranges_and_marks_its_items(self):
+        items, _ = added.expand_avatar({'character_sets': [self.set(kind=2)]})
+        self.assertEqual([(i['style'], i.get('kind')) for i in items], [(128, 2), (173, 2), (108, 2)])
+
+    def test_a_set_that_is_not_right_is_refused(self):
+        for bad in [self.set(name='Dartz'), self.set(parts=[]), self.set(kind=3), self.set(colour='red'),
+                    self.set(parts=[{'slot': 'cape', 'id': 1, 'from_model': 'a', 'from_texture': 'b'}]),
+                    self.set(parts=[{'slot': 'hair', 'id': 1, 'style': 5, 'from_model': 'mh040', 'from_texture': 'mh0400'}])]:
+            with self.assertRaises(ValueError, msg=str(bad)):
+                added.expand_avatar({'character_sets': [bad]})
+        with self.assertRaises(ValueError):
+            added.expand_avatar({'character_sets': [self.set(), self.set()]})
+
+
 class AddedCards(unittest.TestCase):
     def test_the_committed_file_is_current(self):
         self.assertEqual(added.main(['--check']), 0)

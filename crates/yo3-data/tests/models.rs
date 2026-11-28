@@ -268,3 +268,30 @@ fn an_own_part_made_in_blender_is_worn_on_the_donors_joints_with_the_donors_inve
     assert!(figure::parse_figure("avatar:own:../x").is_err());
     assert!(figure::compose(&donor, &read, &figure::parse_figure("avatar:own:nothing").unwrap()).is_err());
 }
+
+#[test]
+fn a_figure_wears_a_character_set_in_the_new_items_own_files() {
+    use yo3_data::{added, figure};
+    let Some(ypk) = game() else { return };
+    let game_read = |name: &str| ypk.read(name).ok().flatten();
+    let all = added::Added::parse(include_str!("../../../engine/added-cards.json")).unwrap();
+    let dartz = all.character_sets.iter().find(|s| s.name == "dartz").expect("the Dartz set");
+    let only = added::Added { avatar_items: all.avatar_items.clone(), character_sets: all.character_sets.clone(), ..Default::default() };
+    // The items' files as the launcher makes them, served beside the game's, as `npc_files` does.
+    let files: std::collections::HashMap<String, Vec<u8>> = added::avatar_files(&game_read, &only).unwrap().into_iter().collect();
+    let read = |name: &str| files.get(name).cloned().or_else(|| game_read(name));
+    let spec = added::expand_sets("avatar:set=dartz,scale=0.95", &only).unwrap();
+    let hair = only.avatar_items.iter().find(|i| i.id == dartz.items[0]).unwrap();
+    assert!(spec.contains(&format!("{}+{}", hair.model, hair.texture)), "{spec}");
+    let parts = figure::parse_figure(&spec).unwrap();
+    let (built, textures) = figure::compose(&game_read_donor(&ypk), &read, &parts).unwrap();
+    let model = Model::parse(&built).unwrap();
+    assert_eq!(model.encode(), built);
+    let names: Vec<&str> = textures.iter().map(|(n, _)| n.as_str()).collect();
+    assert!(names.contains(&format!("{}.png", hair.texture).as_str()), "the hair's recoloured texture is the figure's: {names:?}");
+    assert!(textures.iter().all(|(_, png)| png.starts_with(b"\x89PNG")));
+}
+
+fn game_read_donor(ypk: &Ypk) -> Vec<u8> {
+    ypk.read("data/model/np005.mdl").unwrap().unwrap()
+}

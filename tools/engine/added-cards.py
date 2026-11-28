@@ -619,13 +619,83 @@ def build():
         # The game's own NPCs' anime decks (their printed decks stay the client's presets).
         if both.get('game_npcs'):
             doc['game_npcs'] = both['game_npcs']
-    # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md), carried as they are.
+    # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md): the file's own items and the
+    # items of its character sets, which are also carried as sets (an NPC's figure `avatar:set=NAME` wears them).
     if os.path.isfile(AVATAR_ITEMS):
         with open(AVATAR_ITEMS, encoding='utf-8') as f:
-            items = json.load(f).get('avatar_items')
+            items, sets = expand_avatar(json.load(f))
         if items:
             doc['avatar_items'] = items
+        if sets:
+            doc['character_sets'] = sets
     return doc
+
+
+# What the client's tables take (yo3_data::added's NEW_* ranges and tools/mod/avatar-items-logic.h): a category's styles
+# by sex, the first style of the game's window a new item may also take, and the names of the slots of a character set.
+AVATAR_STYLES = {
+    'hair': (1, {1: [21] + list(range(64, 128)), 2: list(range(128, 192))}),
+    'clothes': (6, {1: list(range(109, 173)), 2: list(range(173, 237))}),
+    'disk': (8, {1: list(range(108, 128)), 2: list(range(108, 128))}),
+}
+AVATAR_SLOT_NAMES = {'hair': 'Hair', 'clothes': 'Clothes', 'disk': 'Duel Disk'}
+AVATAR_TEXT_FIRST = 26910            # the sets' names texts are numbered from here (26900-26999 are ours)
+AVATAR_SET_FIELDS = {'name', 'title', 'kind', 'sub', 'face', 'skin', 'eyes', 'parts'}
+AVATAR_PART_FIELDS = {'slot', 'id', 'name', 'text_id', 'style', 'sub', 'model', 'texture', 'from_model', 'from_texture', 'hue'}
+
+
+def expand_avatar(doc):
+    """(items, sets) of engine/added/avatar-items.json: its `avatar_items` as they are, then each character set's parts as
+    items (a set `{name, title, kind, parts: [{slot, id, from_model, from_texture, hue}]}`: the item's name is
+    "TITLE Slot", its text and style the next free ones, its model and texture stems `<from>` + 1000 + the id) and the
+    sets as `{name, title, kind, items: [ids], face, skin, eyes}`. Raises ValueError for a set that is not right."""
+    items = [dict(i) for i in doc.get('avatar_items', [])]
+    sets = []
+    texts = {i['text_id'] for i in items}
+    styles = {(i['category'], i.get('kind', 1) if i['category'] != 8 else 0, i['style']) for i in items}
+    names = set()
+    for cs in doc.get('character_sets', []):
+        who = f"character set {cs.get('name')!r}"
+        extra = set(cs) - AVATAR_SET_FIELDS
+        if extra or not re.fullmatch(r'[a-z][a-z0-9_]{0,15}', str(cs.get('name', ''))) or cs.get('name') in names or cs.get('kind', 1) not in (1, 2) or not cs.get('parts'):
+            raise ValueError(f'{who}: needs a unique lowercase name, kind 1 or 2, parts and no fields beyond {sorted(AVATAR_SET_FIELDS)}')
+        names.add(cs['name'])
+        kind = cs.get('kind', 1)
+        ids = []
+        seen = set()
+        for part in cs['parts']:
+            extra = set(part) - AVATAR_PART_FIELDS
+            slot = part.get('slot')
+            if extra or slot not in AVATAR_STYLES or slot in seen or not isinstance(part.get('id'), int):
+                raise ValueError(f'{who}: a part needs an id, one slot of {sorted(AVATAR_STYLES)} (once) and no fields beyond {sorted(AVATAR_PART_FIELDS)}')
+            seen.add(slot)
+            category, by_kind = AVATAR_STYLES[slot]
+            key = 0 if category == 8 else kind
+            text = part.get('text_id') or next(t for t in range(AVATAR_TEXT_FIRST, 27000) if t not in texts)
+            style = part.get('style')
+            if style is None:
+                style = next((st for st in by_kind[kind] if (category, key, st) not in styles), None)
+                if style is None:
+                    raise ValueError(f'{who}: no free {slot} style left')
+            elif style not in by_kind[kind]:
+                raise ValueError(f'{who}: {slot} style {style} is outside {by_kind[kind][0]}-{by_kind[kind][-1]}')
+            texts.add(text)
+            styles.add((category, key, style))
+            stem = part['from_model'][:2] + str(1000 + part['id'])
+            item = {
+                'id': part['id'], 'name': part.get('name') or f"{cs.get('title', cs['name'].title())} {AVATAR_SLOT_NAMES[slot]}",
+                'text_id': text, 'category': category, **({'kind': kind} if kind != 1 else {}), 'style': style,
+                'sub': part.get('sub', cs.get('sub', 0)), 'model': part.get('model', stem), 'texture': part.get('texture', stem + '0'),
+                'from_model': part['from_model'], 'from_texture': part['from_texture'], 'hue': part.get('hue', 0),
+            }
+            items.append(item)
+            ids.append(part['id'])
+        entry = {'name': cs['name'], 'title': cs.get('title', cs['name'].title()), 'kind': kind, 'items': ids}
+        for field in ('face', 'skin', 'eyes'):
+            if field in cs:
+                entry[field] = cs[field]
+        sets.append(entry)
+    return items, sets
 
 
 @functools.cache

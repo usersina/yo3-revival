@@ -38322,6 +38322,58 @@
    "from_model": "fb001",
    "from_texture": "fb0010",
    "hue": -120
+  },
+  {
+   "id": 56,
+   "name": "Dartz Hair",
+   "text_id": 26910,
+   "category": 1,
+   "style": 65,
+   "sub": 0,
+   "model": "mh1056",
+   "texture": "mh10560",
+   "from_model": "mh040",
+   "from_texture": "mh0400",
+   "hue": 160
+  },
+  {
+   "id": 57,
+   "name": "Dartz Clothes",
+   "text_id": 26911,
+   "category": 6,
+   "style": 110,
+   "sub": 0,
+   "model": "mb1057",
+   "texture": "mb10570",
+   "from_model": "mb012",
+   "from_texture": "mb0120",
+   "hue": -40
+  },
+  {
+   "id": 58,
+   "name": "Dartz Duel Disk",
+   "text_id": 26912,
+   "category": 8,
+   "style": 109,
+   "sub": 0,
+   "model": "dd1058",
+   "texture": "dd10580",
+   "from_model": "dd004",
+   "from_texture": "dd0040",
+   "hue": -120
+  }
+ ],
+ "character_sets": [
+  {
+   "name": "dartz",
+   "title": "Dartz",
+   "kind": 1,
+   "items": [
+    56,
+    57,
+    58
+   ],
+   "face": "mf041"
   }
  ]
 }

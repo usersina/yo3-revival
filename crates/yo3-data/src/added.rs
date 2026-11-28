@@ -19,6 +19,7 @@
 //!
 //! The added cards' names and texts are English in every language's files (the database has no other).
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 use crate::{Card, CardDb};
 
@@ -104,6 +105,11 @@ pub struct Added {
     /// a game part's model and texture. See [`AddedAvatarItem`] and docs/avatar-items.md.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub avatar_items: Vec<AddedAvatarItem>,
+    /// Characters' looks (`engine/added/avatar-items.json`'s `character_sets`, expanded by tools/engine/added-cards.py): each
+    /// names the [`avatar_items`](Self::avatar_items) that make it up, which a player wears piece by piece and an NPC's figure
+    /// `avatar:set=NAME` wears whole. See [`CharacterSet`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub character_sets: Vec<CharacterSet>,
 }
 
 fn male() -> u8 {
@@ -153,6 +159,26 @@ pub struct AddedAvatarItem {
     /// The texture's hue turned by this many degrees (-180 to 180), 0 for the game's colours.
     #[serde(default)]
     pub hue: i32,
+}
+
+/// A character's look: new avatar items (a hair, clothes, a duel disk) a player can wear and an NPC's figure can wear whole
+/// (`avatar:set=dartz,scale=0.95`, see [`expand_sets`]). `face` is the face part the figure takes (`mf001`, `ff000` by `kind`
+/// when absent), `skin` and `eyes` as in a figure.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CharacterSet {
+    pub name: String,
+    pub title: String,
+    /// 1 men's, 2 women's.
+    #[serde(default = "male")]
+    pub kind: u8,
+    /// The ids of [`Added::avatar_items`] that make it up.
+    pub items: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eyes: Option<String>,
 }
 
 /// A banlist the game never had: its number (21 on, never reused), its name and its name's UI text id, its lists by
@@ -411,6 +437,7 @@ impl Added {
         check_npcs(&added.npcs).map_err(|e| format!("added cards: custom NPC {e}"))?;
         check_game_npcs(&added.game_npcs).map_err(|e| format!("added cards: game NPC {e}"))?;
         check_avatar_items(&added.avatar_items).map_err(|e| format!("added cards: {e}"))?;
+        check_character_sets(&added).map_err(|e| format!("added cards: {e}"))?;
         Ok(added)
     }
 
@@ -720,6 +747,53 @@ pub fn check_avatar_items(items: &[AddedAvatarItem]) -> Result<(), String> {
     Ok(())
 }
 
+/// What a list of character sets needs to be: unique names, items that exist (each a hair or clothes of the set's sex, or a disk)
+/// and no item in two sets.
+pub fn check_character_sets(added: &Added) -> Result<(), String> {
+    for (i, set) in added.character_sets.iter().enumerate() {
+        let who = format!("character set {}", set.name);
+        if set.name.is_empty() || !set.name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') || !matches!(set.kind, 1 | 2) {
+            return Err(format!("{who}: a lowercase name and kind 1 or 2"));
+        }
+        if added.character_sets[..i].iter().any(|o| o.name == set.name || o.items.iter().any(|id| set.items.contains(id))) {
+            return Err(format!("{who}: name or item given twice"));
+        }
+        for id in &set.items {
+            let item = added.avatar_items.iter().find(|a| a.id == *id).ok_or_else(|| format!("{who}: no avatar item {id}"))?;
+            if item.category != 8 && item.kind != set.kind {
+                return Err(format!("{who}: item {id} is not for kind {}", set.kind));
+            }
+        }
+        if set.skin.is_some_and(|s| s > 2) {
+            return Err(format!("{who}: skin 0 to 2"));
+        }
+    }
+    Ok(())
+}
+
+/// A figure's `set=NAME` entries (`avatar:set=dartz,scale=0.95`) written out as the parts the set stands for: its face (the set's, else
+/// `mf001`/`ff000`), then its hair and clothes each as `MODEL+TEXTURE` (the new item's own files, which [`avatar_files`]
+/// makes), `skin=` and `eyes=` when the set has them. Other entries stay as they are, so a figure can add or override parts. A
+/// figure with no `set=` is returned unchanged.
+pub fn expand_sets(figure: &str, added: &Added) -> Result<String, String> {
+    let Some(list) = figure.strip_prefix(crate::figure::PREFIX) else { return Ok(figure.to_string()) };
+    let mut out: Vec<String> = vec![];
+    for entry in list.split(',') {
+        let Some(name) = entry.strip_prefix("set=") else { out.push(entry.to_string()); continue };
+        let set = added.character_sets.iter().find(|s| s.name == name).ok_or_else(|| format!("no character set named {name:?}"))?;
+        out.push(set.face.clone().unwrap_or_else(|| if set.kind == 2 { "ff000" } else { "mf001" }.into()));
+        for id in &set.items {
+            let item = added.avatar_items.iter().find(|a| a.id == *id).ok_or_else(|| format!("character set {name}: no avatar item {id}"))?;
+            if matches!(item.category, 1 | 6) {
+                out.push(format!("{}+{}", item.model, item.texture));
+            }
+        }
+        if let Some(skin) = set.skin { out.push(format!("skin={skin}")) }
+        if let Some(eyes) = &set.eyes { out.push(format!("eyes={eyes}")) }
+    }
+    Ok(format!("{}{}", crate::figure::PREFIX, out.join(",")))
+}
+
 /// A catalogue file (`yo3pbininfo.bin`: u32 count, then {u16 id, u8 sub, u8 kind, u16 a, u16 b} per pbin id) with the items'
 /// rows: each id must be a free row (kind 0).
 pub fn with_avatar_catalogue(catalogue: &[u8], items: &[AddedAvatarItem]) -> Result<Vec<u8>, String> {
@@ -839,6 +913,14 @@ fn skins(mesh: &[u8]) -> Vec<String> {
 pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
     check_npcs(&added.npcs)?;
     let mut out = vec![];
+    // A figure that wears a character set wears its new items' files, made as the player's are (the game's part, recoloured).
+    let wears_set = added.npcs.iter().any(|n| n.figure.as_deref().is_some_and(|f| f.contains("set=")));
+    let item_files: HashMap<String, Vec<u8>> = if wears_set {
+        avatar_files(read, added)?.into_iter().filter(|(name, _)| name.starts_with("data/avatar/")).collect()
+    } else {
+        HashMap::new()
+    };
+    let with_items = |path: &str| item_files.get(path).cloned().or_else(|| read(path));
     for npc in &added.npcs {
         let (from, to) = (npc.body, npc.slot);
         let model = format!("data/model/np{from:03}.mdl");
@@ -849,9 +931,10 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
             mesh = crate::doll::mannequin(&mesh).map_err(|e| format!("{}'s mannequin: {e}", npc.name))?;
             out.push((format!("data/model/np{to:03}/{}", crate::doll::TEXTURE), crate::doll::shading_png()));
         } else if let Some(figure) = npc.figure.as_deref().filter(|f| f.starts_with(crate::figure::PREFIX)) {
-            let parts = crate::figure::parse_figure(figure).map_err(|e| format!("{}: {e}", npc.name))?;
-            let (built, textures) = crate::figure::compose(&mesh, read, &parts).map_err(|e| format!("{}'s figure: {e}", npc.name))?;
-            pictures = Some(crate::figure::portraits(&mesh, read, &parts).map_err(|e| format!("{}'s portrait: {e}", npc.name))?);
+            let figure = expand_sets(figure, added).map_err(|e| format!("{}: {e}", npc.name))?;
+            let parts = crate::figure::parse_figure(&figure).map_err(|e| format!("{}: {e}", npc.name))?;
+            let (built, textures) = crate::figure::compose(&mesh, &with_items, &parts).map_err(|e| format!("{}'s figure: {e}", npc.name))?;
+            pictures = Some(crate::figure::portraits(&mesh, &with_items, &parts).map_err(|e| format!("{}'s portrait: {e}", npc.name))?);
             mesh = built;
             for (name, png) in textures { out.push((format!("data/model/np{to:03}/{name}"), png)) }
         } else if let Some(figure) = &npc.figure {
@@ -1205,6 +1288,39 @@ mod tests {
         for (category, kind, style) in [(1, 1, 128), (1, 2, 127), (1, 2, 63), (1, 1, 192), (1, 1, 20), (6, 1, 173), (6, 2, 172), (6, 1, 108), (6, 2, 237), (6, 3, 120)] {
             assert!(check_avatar_items(&[item(category, kind, style)]).is_err(), "{category} {kind} {style}");
         }
+    }
+
+    fn dartz() -> Added {
+        let item = |id, category, style, from: &str| AddedAvatarItem { id, name: format!("Dartz {id}"), text_id: 26910 + u32::from(id), category, style, kind: 1,
+            model: format!("{}{id}", &from[..2]), texture: format!("{}{id}0", &from[..2]), from_model: from.into(), from_texture: format!("{from}0"), ..hair() };
+        Added {
+            avatar_items: vec![item(56, 1, 65, "mh040"), item(57, 6, 110, "mb012"), item(58, 8, 109, "dd004")],
+            character_sets: vec![CharacterSet { name: "dartz".into(), title: "Dartz".into(), kind: 1, items: vec![56, 57, 58], face: Some("mf041".into()), skin: Some(1), eyes: None }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_character_set_is_checked_and_written_out_as_a_figure() {
+        let added = dartz();
+        assert!(check_character_sets(&added).is_ok());
+        // the face, then the hair and clothes as the new items' own files (the disk is not worn by a figure), skin
+        assert_eq!(expand_sets("avatar:set=dartz,scale=0.95", &added).unwrap(), "avatar:mf041,mh56+mh560,mb57+mb570,skin=1,scale=0.95");
+        assert_eq!(expand_sets("avatar:mh001,mf001,mb001", &added).unwrap(), "avatar:mh001,mf001,mb001", "no set: unchanged");
+        assert_eq!(expand_sets("mannequin", &added).unwrap(), "mannequin");
+        assert!(expand_sets("avatar:set=nobody", &added).is_err());
+        let women = Added { character_sets: vec![CharacterSet { face: None, skin: None, kind: 2, items: vec![], ..added.character_sets[0].clone() }], ..added.clone() };
+        assert_eq!(expand_sets("avatar:set=dartz", &women).unwrap(), "avatar:ff000", "a women's set takes the women's face");
+        for bad in [
+            CharacterSet { name: "Dartz".into(), ..added.character_sets[0].clone() },
+            CharacterSet { items: vec![56, 99], ..added.character_sets[0].clone() },       // an item that does not exist
+            CharacterSet { kind: 2, ..added.character_sets[0].clone() },                      // men's items in a women's set
+            CharacterSet { skin: Some(3), ..added.character_sets[0].clone() },
+        ] {
+            assert!(check_character_sets(&Added { character_sets: vec![bad], ..added.clone() }).is_err());
+        }
+        let twice = Added { character_sets: vec![added.character_sets[0].clone(), CharacterSet { name: "again".into(), ..added.character_sets[0].clone() }], ..added.clone() };
+        assert!(check_character_sets(&twice).is_err(), "an item in two sets");
     }
 
     #[test]

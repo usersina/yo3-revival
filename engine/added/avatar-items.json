@@ -80,5 +80,36 @@
    "from_texture": "fb0010",
    "hue": -120
   }
+ ],
+ "character_sets": [
+  {
+   "name": "dartz",
+   "title": "Dartz",
+   "kind": 1,
+   "face": "mf041",
+   "parts": [
+    {
+     "slot": "hair",
+     "id": 56,
+     "from_model": "mh040",
+     "from_texture": "mh0400",
+     "hue": 160
+    },
+    {
+     "slot": "clothes",
+     "id": 57,
+     "from_model": "mb012",
+     "from_texture": "mb0120",
+     "hue": -40
+    },
+    {
+     "slot": "disk",
+     "id": 58,
+     "from_model": "dd004",
+     "from_texture": "dd0040",
+     "hue": -120
+    }
+   ]
+  }
  ]
 }
