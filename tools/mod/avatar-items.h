@@ -176,6 +176,28 @@ static const AviRead avi_hair_men_sites[] = {
 static const AviRead avi_hair_women_sites[] = {
     { 0x4DE2BE, { 0x8d, 0x2c, 0xed }, 0x78C580 }, { 0x4DF694, { 0x8d, 0x3c, 0xfd }, 0x78C580 }, { 0x4E37C6, { 0x8d, 0x04, 0xd5 }, 0x78C580 },
 };
+/* The setters' own windows, inline (a vtable slot each: hair 0x4DF630, its front half 0x4DF760, clothes 0x4DF2C0): `cmp reg,imm; jbe ok` for men,
+ * `lea/add reg,-k; cmp reg,imm; ja fail` for women. The jump after each compare is made unconditional (`jbe` -> `jmp`) or never taken
+ * (`ja` -> two nops): the reader and writer windows above are the checks. Each is `jcc rel8` and checked first, all or none. */
+static const struct { uintptr_t at; unsigned char was[2], now[2]; } avi_inline[] = {
+    { 0x4DF64F, { 0x76, 0x10 }, { 0xEB, 0x10 } }, { 0x4DF65F, { 0x77, 0xF0 }, { 0x90, 0x90 } },
+    { 0x4DF77A, { 0x76, 0x0E }, { 0xEB, 0x0E } }, { 0x4DF788, { 0x77, 0xF2 }, { 0x90, 0x90 } },
+};
+static const struct { uintptr_t at; unsigned char was[2], now[2]; } avi_inline_clothes[] = {
+    { 0x4DF2DE, { 0x76, 0x18 }, { 0xEB, 0x18 } }, { 0x4DF2F2, { 0x77, 0xEC }, { 0x90, 0x90 } },
+};
+static int avi_inline_apply(const void *list, size_t n) {
+    const struct { uintptr_t at; unsigned char was[2], now[2]; } *sites = (const void *)list;
+    for (size_t i = 0; i < n; ++i) if (memcmp(game_address(sites[i].at), sites[i].was, 2)) return 0;
+    for (size_t i = 0; i < n; ++i) {
+        unsigned char *at = (unsigned char *)game_address(sites[i].at);
+        DWORD previous, ignored;
+        if (!VirtualProtect(at, 2, PAGE_EXECUTE_READWRITE, &previous)) return 0;
+        memcpy(at, sites[i].now, 2);
+        FlushInstructionCache(GetCurrentProcess(), at, 2); VirtualProtect(at, 2, previous, &ignored);
+    }
+    return 1;
+}
 static int avi_hair_installed, avi_clothes_installed;
 static int avatar_hair_install(void) {
     if (!avi_reads_check(avi_hair_men_sites, 3, "hair") || !avi_reads_check(avi_hair_women_sites, 3, "hair") || !avi_window_check(0x468B00)) return 0;
@@ -183,11 +205,12 @@ static int avatar_hair_install(void) {
     memcpy(avi_hair_women + 2 * 99, (const uint32_t *)game_address(0x78C580) + 2 * 99, (196 - 99 + 1) * 8);
     if (!avi_reads_patch(avi_hair_men_sites, 3, 0x78C360, avi_hair_men) || !avi_reads_patch(avi_hair_women_sites, 3, 0x78C580, avi_hair_women)) return 0;
     if (!avi_window_patch(0x468B00, (const void *)avi_window_hair)) return 0;
+    if (!avi_inline_apply(avi_inline, sizeof avi_inline / sizeof *avi_inline)) card_profile_log("[YO3 MOD] avatar items: the hair setters' own windows are not the expected code, left as they are");
     return avi_hair_installed = 1;
 }
 /* Clothes: records `style` (8 bytes) from 0x78CC20, the game's 109 rows (men's 0-60, women's 61-108), read at 0x4DDFC4, 0x4DDFCB, 0x4DF2F9, 0x4E37F2
- * and (the texture, +4) 0x4DF3C8. The setter 0x4DF2C0 (a vtable slot) has the game's window inline (`cmp esi,0x3c`, `add eax,-0x3d; cmp eax,0x2f`),
- * left as it is: the reader and writer windows are the checks every saved avatar and every pick goes through. */
+ * and (the texture, +4) 0x4DF3C8. The setter 0x4DF2C0 (a vtable slot) has the game's window inline too
+ * (see avi_inline). */
 static uint32_t avi_clothes[YO3_AVI_CLOTHES_STYLES * 2];
 static const AviRead avi_clothes_sites[] = {
     { 0x4DDFC4, { 0x8b, 0x04, 0xed }, 0x78CC20 }, { 0x4DDFCB, { 0x8d, 0x2c, 0xed }, 0x78CC20 }, { 0x4DF2F9, { 0x8b, 0x2c, 0xf5 }, 0x78CC20 },
@@ -198,6 +221,7 @@ static int avatar_clothes_install(void) {
     memcpy(avi_clothes, game_address(0x78CC20), YO3_AVI_CLOTHES_GAME * 8);
     if (!avi_reads_patch(avi_clothes_sites, 5, 0x78CC20, avi_clothes)) return 0;
     if (!avi_window_patch(0x468AE0, (const void *)avi_window_clothes)) return 0;
+    if (!avi_inline_apply(avi_inline_clothes, sizeof avi_inline_clothes / sizeof *avi_inline_clothes)) card_profile_log("[YO3 MOD] avatar items: the clothes setter's own window is not the expected code, left as it is");
     return avi_clothes_installed = 1;
 }
 /* A style of `category` no catalogue id maps to (a new disk's style is beyond the game's rows: free unless a manifest line took it). */
