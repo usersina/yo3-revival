@@ -736,7 +736,8 @@ pub fn check_avatar_items(items: &[AddedAvatarItem]) -> Result<(), String> {
             return Err(format!("{who}: text {} outside {AVATAR_TEXTS:?}, sub {} or hue {} out of range", item.text_id, item.sub, item.hue));
         }
         for stem in [&item.model, &item.texture, &item.from_model, &item.from_texture] {
-            if !avatar_stem_ok(stem) {
+            // A source of ours (`own:NAME`, a part from Blender in `assets/parts`) is a stem behind the prefix.
+            if !avatar_stem_ok(stem.strip_prefix(crate::figure::OWN).unwrap_or(stem)) {
                 return Err(format!("{who}: {stem:?} is not a file stem (letters, digits, - and _, up to 16)"));
             }
         }
@@ -861,18 +862,21 @@ pub fn avatar_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> R
     }
     let mut out = vec![];
     let mut manifest = String::from("# the new avatar items (yo3-added-cards avatar_items)\n");
+    // The game's part or, for `from_model: "own:NAME"`, one of ours made in Blender (its textures in the folder `own:NAME/`).
+    let source = |path: &str| crate::figure::own_part(path).or_else(|| read(path));
     for item in &added.avatar_items {
+        let dir = if item.from_model.starts_with(crate::figure::OWN) { format!("data/avatar/{}/", item.from_model) } else { "data/avatar/".to_string() };
         // The model names its textures (`.\\mh0300.png`) and the game loads them beside it, retrying a missing one for ever (a
         // black screen when a duel loads): the recoloured texture takes the source's place, any other is copied from the game.
         let from = format!("data/avatar/{}.mdl", item.from_model);
-        let mut model = crate::mdl::Model::parse(&read(&from).ok_or_else(|| format!("the game has no {from}"))?).map_err(|e| format!("{from}: {e}"))?;
-        let source = format!("{}.png", item.from_texture);
+        let mut model = crate::mdl::Model::parse(&source(&from).ok_or_else(|| format!("the game has no {from}"))?).map_err(|e| format!("{from}: {e}"))?;
+        let png_name = format!("{}.png", item.from_texture);
         let mut others: Vec<String> = vec![];
         for top in &mut model.items {
             let crate::mdl::Top::Material(_, material) = top else { continue };
             for name in &mut material.textures {
                 let file = String::from_utf8_lossy(name).rsplit(['\\', '/']).next().unwrap_or("").to_string();
-                if file.eq_ignore_ascii_case(&source) {
+                if file.eq_ignore_ascii_case(&png_name) {
                     *name = format!(".\\\\{}.png", item.texture).into_bytes();
                 } else if !file.is_empty() && !others.contains(&file) {
                     others.push(file);
@@ -881,11 +885,11 @@ pub fn avatar_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> R
         }
         out.push((format!("data/avatar/{}.mdl", item.model), model.encode()));
         for file in others {
-            let path = format!("data/avatar/{file}");
-            out.push((path.clone(), read(&path).ok_or_else(|| format!("the game has no {path}"))?));
+            let path = format!("{dir}{file}");
+            out.push((format!("data/avatar/{file}"), source(&path).ok_or_else(|| format!("the game has no {path}"))?));
         }
-        let from = format!("data/avatar/{source}");
-        let png = read(&from).ok_or_else(|| format!("the game has no {from}"))?;
+        let from = format!("{dir}{png_name}");
+        let png = source(&from).ok_or_else(|| format!("the game has no {from}"))?;
         out.push((format!("data/avatar/{}.png", item.texture), recolour_png(&png, item.hue).map_err(|e| format!("{from}: {e}"))?));
         manifest += &format!("item {} {} {} {} {}\n", item.id, item.category, item.style, item.model, item.texture);
     }
@@ -1376,5 +1380,26 @@ mod tests {
         let texts = text_files(&|name| files.get(name).cloned(), &added).unwrap();
         assert_eq!(texts.len(), LANGUAGES.len());
         assert!(texts.iter().all(|(_, table)| crate::parse_texts(table).get(&26900).map(String::as_str) == Some("Azure Spiky Hair")));
+    }
+
+    #[test]
+    fn an_item_made_in_blender_takes_its_own_part_for_its_source_and_needs_no_game_part() {
+        // `own:dartz_hair` is a part of ours in assets/parts: the item's model is a copy of it naming the item's texture, the
+        // texture its picture; only the catalogue comes from the game.
+        let mut catalogue = 4096u32.to_le_bytes().to_vec();
+        catalogue.extend(vec![0u8; 8 * 4096]);
+        let item = AddedAvatarItem { from_model: "own:dartz_hair".into(), from_texture: "dartz_hair".into(), hue: 0, ..hair() };
+        let added = Added { avatar_items: vec![item], ..Default::default() };
+        assert!(check_avatar_items(&added.avatar_items).is_ok());
+        let read = |name: &str| (name == "data/extra/yo3pbininfo.bin").then(|| catalogue.clone());
+        let out: HashMap<String, Vec<u8>> = avatar_files(&read, &added).unwrap().into_iter().collect();
+        let model = crate::mdl::Model::parse(&out["data/avatar/mh900.mdl"]).unwrap();
+        let named: Vec<Vec<u8>> = model.items.iter().filter_map(|i| if let crate::mdl::Top::Material(_, m) = i { Some(m.textures.clone()) } else { None }).flatten().collect();
+        assert_eq!(named, [b".\\\\mh9000.png".to_vec()], "the copy names the item's own texture");
+        assert!(out["data/avatar/mh9000.png"].starts_with(&[0x89, b'P', b'N', b'G']));
+        let missing = AddedAvatarItem { from_model: "own:nobody".into(), ..added.avatar_items[0].clone() };
+        assert!(avatar_files(&read, &Added { avatar_items: vec![missing], ..Default::default() }).is_err(), "no such part of ours");
+        let bad = AddedAvatarItem { from_model: "own:bad name".into(), ..added.avatar_items[0].clone() };
+        assert!(check_avatar_items(&[bad]).is_err());
     }
 }

@@ -29,7 +29,7 @@ pub fn own_part_names() -> Vec<String> {
 }
 
 /// A file of an own part by the path [`compose`] asks for: `data/avatar/own:NAME.mdl` or its texture.
-fn own_part(path: &str) -> Option<Vec<u8>> {
+pub(crate) fn own_part(path: &str) -> Option<Vec<u8>> {
     let file = path.strip_prefix("data/avatar/own:")?;
     for (name, mdl, textures) in OWN_PARTS {
         if file == format!("{name}.mdl") { return Some(mdl.to_vec()) }
