@@ -294,7 +294,8 @@ its extension, a texture another PNG there replacing the one its material names 
 itself; an NPC's model names its textures). The head joint parts call `face` is the bodies' `neck_face`; joints a part
 carries and the donor lacks (collar `eri_`, skirt `skirt_`, cape `mant_`) come from the part's skeleton, and take their
 motion from the avatar master's `mmaster_a.mdl` (`motion=a`, or `b`, or `none`): its 53 sets are the NPC bodies' in the
-same order, with every joint animated. Built on the player's machine from their own files, like the mannequin.
+same order, with every joint animated; where the master holds a cape, skirt, collar or hair joint still, a baked
+follow-through moves it (`motion=bake` for it everywhere, below). Built on the player's machine from their own files, like the mannequin.
 A player can wear new parts of the same kind as items: see [avatar items](avatar-items.md) (a character's coat and hair as player items
 are the same tables, one category at a time).
 
@@ -304,7 +305,9 @@ are the same tables, one category at a time).
 | --- | --- |
 | `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.3 (below; above 1 the cameras follow); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
 | `width=1.2` | on top of that, the width and depth (x and z), 0.7 to 1.4: a broad man or a slight one. Exact for the bind pose; a limb bent by an animation shears a little |
-| `disk=dd004+dd0043` | a duel disk in place of the donor's own: a `dd` part of the game's (or `own:NAME`) with an optional texture (`dd0043` is the black one). The donor's disk frame (`duel_disc_DA_obj`, its numbered twin, `duel_disc1`, `disk`) goes, the part's `duel_disc...` frame takes its place under the donor's name, its children take the donor's names where the donor keyed them (the cards' visibility) and the avatar master's keys otherwise (the arcs); the joints `disc_root`, `disc_arc_01`... are shared, with the same bind. Tested on the np000, np002, np003 and np005 donors; the GX donors (np009 and up) have arc disks of their own: not tried |
+| `head=1.3` | the head's size against the body's, 0.8 to 1.6: a child's proportions on the adult donor (`scale=0.78,head=1.3`, Noah and Weevil). Each vertex moves away from the head joint's bind position by its weight on the head joints (the face, hair, hat and eyes grow together and still turn with the head; the neck blends). The expression joints and the camera keep their places, so past about 1.5 the mouth sits low on a big face |
+| `motion=a` `b` `bake` `none` | which keys the joints a figure adds (cape, skirt, collar, hair) take: the master's file `a` or `b` with the baked follow-through filling the sets where the master holds a joint still (default `a`), `bake` for the baked keys in every set, `none` for no keys at all |
+| `disk=dd004+dd0043` | a duel disk in place of the donor's own: a `dd` part of the game's (or `own:NAME`) with an optional texture (`dd0043` is the black one). The donor's disk frame (`duel_disc_DA_obj`, its numbered twin, `duel_disc1`, `disk`) goes, the part's `duel_disc...` frame takes its place under the donor's name, its children take the donor's names where the donor keyed them (the cards' visibility) and the avatar master's keys otherwise (the arcs); the joints `disc_root`, `disc_arc_01`... are shared, with the same bind. Tested on all 25 donors with three kinds of disk part (`dd004` arc, `dd007` with a field hand of cards, `dd010` prefixed arcs): the donors' own disk goes whatever its shape, including the GX donors' arc disks (np009-np016), np014's `ddisk`, np017/np022/np024's `disk` frames and np018's single mesh. The donors' loose disk pieces go too (np010, np012, np014 and np016 keep their `opt09_tefuda_DD`/`opt10_tefuda_DD` hands of cards beside the disk frame, np019 a mesh weighted to `disc_root`: `is_loose_disk_piece`), so the part's own are the only ones, and a part frame the donor does not name (`duel_disc_DA_obj_opt09_tefuda_DD`) takes the master's key of its plain name. The field hand `opt08_tefuda_FD`, which the master does not key, is hidden by a key. Live: see [Motion and donors](#motion-and-donors) |
 | `PART~RRGGBB` | the part's main texture turned towards that colour, the way the client does hair: Avatar Settings' Hair Colour sends an RGB (`HairColorChange` `0x42B6E0`, to `AvatarViewer` `0x4DEB20`, which hands it to the avatar's scene node) that multiplies the texture, and every hair texture is one orange picture. `tint` in `figure.rs` takes each saturated pixel as the colour scaled by its lightness against the picture's own (shadows darker, strokes of light lifted towards white), which keeps the style's cel shading and, unlike a plain multiply of the orange, reaches blondes, whites and blues; white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
 | `skin=N` | the skin tone, 0 to 2 (the digit that ends `mf0000`, `ff0000`...: 0 the default, 1 pale, 2 tan) on every part that names a skin texture |
 | `eyes=me0300` | the eyes' texture (`me0000`-`me0300`, `me0601`: dark, pale, white, brown, green; `fe0000`, `fe0100`, `fe0600` for women) |
@@ -328,7 +331,7 @@ proportions (the parts' meshes are skinned to the donor's joints, so a shorter s
 | np000-np008, np019, np023, np024 | `body_sk`, head joint `neck_face` | the standard 172 units; np005 upright, a fist at the hip; np003 a woman's | most men (np005), women (np003) |
 | np009-np016 (GX: Jaden, Chazz, Syrus, Alexis, Bastion, Zane...) | `jyudai02_sk`, `thunder_blk01_sk`..., head joint `face`, their own camera, GX disk | standard height; np013 and np016 bind their right-side joints turned half a circle (the part then wears the donor's inverse bind matrices there: [internals](client-internals.md#avatar-parts)), np010 and np014 have skirt joints | a character with another stance or disk (np009 raises the disk, np013 and np015 stand with the hands down) |
 | np017 (Yusei), np022 (Crow), np018 | `body_sk` | standard; np017 and np022 pose the head tilted, np018 has low hips | Duel-Disk-forward stances; avoid for anyone who must stand straight |
-| np020, np021 (Lua and Luna) | `sk`, head joint `face`, hips at 90 units | a child: shorter legs and torso, head and hands the standard size; its camera frames lower | Noah, Weevil, Blair: a boy or girl of ten |
+| np020, np021 (Lua and Luna) | `sk`, head joint `face`, hips at 90 units | a child's joints, but the adult parts keep their size (a part's vertices are placed from the donor's joint, not scaled to it), so the shoulders hunch, the arms fold into the torso and the head sits on a short neck: it renders as a distorted adult, not a child | not for adult parts: build a child on np005 with `scale=0.78,head=1.3` |
 
 The head joint is `neck_face` in np000-np008 and `face` in the GX bodies and the twins, and the parts use both (the faces
 weight `neck_face`, the hair `face`), so each weight takes the name the donor has: a weight on a joint the donor lacks
@@ -348,6 +351,69 @@ way, where the held card still meets the disk. Tools: `tools/models/figure-sheet
 rendered with `yo3_data::render` in the picker's pose; `--npcs engine/added/npcs.json` is the whole roster; `--window
 X,Y,H` a close-up), `cargo run -p yo3-data --example figure_portraits` (the portrait and five faces of each), and `cargo
 run -p yo3-data --example figure_sheet`.
+
+### Baked follow-through
+
+`yo3_data::bake` gives the cape, skirt, collar and hair joints a figure adds (`mant*`, `skirt*`, `eri_*`, `hair*`, not a
+chain's `...root`) motion in every cut-in. The game keys every joint of every animation set and simulates nothing, and the
+master's keys move a cape in a few sets only. For each set and each such joint (parents first) the bake takes the pivot's world
+position from the body's own keys (forward kinematics at the set's rate, 30 a second), its acceleration (second difference,
+smoothed over three frames), and turns the push `hang direction x (-acceleration / g)` into a target angle, soft-limited at 0.75
+rad (`tanh`) and never past 0.83. A damped angular spring follows it (semi-implicit Euler, six substeps a frame; cape 1.7 Hz,
+skirt 2.6, hair 2.4, collar 4, damping 0.3-0.55), and the result is written as one rotation key per frame, turned about the world
+axis in the parent's frame. A chain's links feed each other: a link's pivot moves with the one above it, so the tip lags. It is
+deterministic (no randomness, fixed steps). Gravity itself is the rest pose: a body that stands still or moves steadily
+moves nothing, so the picker's idle (set 46, the posture loop) stays still and **loops** exactly; a set whose body ends
+where it began (the other loops) is run four cycles and recorded on the last, so its first and last keys agree.
+`Swing::Fill` (the default) bakes only joints whose rotation keys the master leaves still, `motion=bake` replaces the master's
+keys too, `motion=none` bakes nothing. Limits: the push ignores collisions (a cape can pass through the body, though the clamp keeps it
+inside about 45 degrees); a body at rest gets no ambient sway; a chain's hang direction is its children's mean offset
+(down for a leaf whose parent is not a chain link). Checked: `models.rs` `a_capes_swing_is_baked_into_every_set_and_the_pickers_loops`
+(52 of 53 sets move the cape, none past the clamp, set 46 loops) and live, below.
+
+### A skirt and a collar
+
+`tools/models/robe-skirt.blender.py` models a long robe from the hips to the shins (y 113 to 36), double-walled, flaring from
+12.5 to 30 units half width: its vertices are weighted by their angle round the body to the two nearest of the master's six
+skirt anchors (`skirt_L1_01`/`02` at 48 degrees from the front, `L2` at 85, `skirt_L3_01` at 141 and the right side's: R3 is
+`skirt_R3`) and down each chain by height, and the part below a chain's last joint (y 78) swings about it, so a long robe
+sways more than the game's short skirts. `tools/models/high-collar.blender.py` models a stand-up collar (an open ring from the
+neck's base, y 140, to the jaw, y 151) weighted from `neck` at the bottom to `eri_L` (the figure's left) and `eri_R` at the top.
+Both build with `tools/models/build-parts.sh` and are committed as `own:robe_skirt` and `own:high_collar`
+(`avatar:mh001,mf001,mb001,own:robe_skirt,own:high_collar`); the converter's bone check accepted the joints, the figure
+builder added them from the parts' skeletons under `group1` and `upper_02`, and `an_own_skirt_and_collar_bring_their_joints_and_swing_in_the_cut_ins`
+checks the frames, parents and keys in all 53 sets. Limits: the robe is a single-colour painted shell (the legs inside stay
+visible through its hem if the body's trousers are lighter), the collar has no left rim joint of its own (the rig lacks `eri_Lrim`), and
+a donor with its own skirt joints (np010, np014) keeps its own keys for them.
+
+### Motion and donors
+
+Live checks (2026-11-28, scratch server on 17543/18180, headless client on `:78`, `--duel-lp 1000`, going second after a won janken):
+- **Cape bake.** Dartz (np005, `own:dartz_cape`, default `motion=a`): in "My turn. I draw." the cape streams behind the raised arm and
+  trails left in the draw's first frames, in "I set a monster." it hangs wide behind the turning body, his hair swings with it.
+- **Disk on GX donors.** Rafael on np009 with `disk=dd007` (red and white) and Valon on np016 with `disk=dd004+dd0043`: the
+  picker shows the swapped disk on the raised arm; Valon's cut-ins ("My draw!", "Suit up!" with the card to the disk, "Heh heh.") show
+  the black arc disk, the card held to it, the field and the hand of cards.
+- **Children.** Noah (`scale=0.78,head=1.3`) and Weevil (`scale=0.8,head=1.25`) in the picker: a big head over a small body, hair
+  and face grown together.
+- **A GX donor's face.** The first live cut-in of Valon on np016 had no eyes and the mouth in the wrong place: the GX bodies lay
+  their face joints out another way (np016: the mouth under `twist`, lips and eyes at other places and turned frames of
+  their own) and key them in every set, and a part's face weighted to those joints came out buried. `figure::compose` now takes
+  the face-detail branches (eyes, pupils, lips, mouth, brows, eyelids, jaw) out of a donor whose head joint is `face` and adds the
+  parts' own from their skeleton with the master's keys (`remove_face_detail`); after it the eyes and mouth show in every cut-in
+  (np016 live, and the contact sheet for np009/np010/np012). np005 and the other `neck_face` donors keep their joints.
+- **Not done live:** the women's five faces (checked as pictures: `figure_faces` example, `a_womans_five_faces_differ...`),
+  the robe skirt and collar in a cut-in (checked as pictures with `figure-sheet.py` and the model test), a duel with
+  one of each of the 25 donors (the model checks run every donor).
+
+**Women's expressions.** The game's women's faces have one small mouth and one pair of eyes, so the five duel faces (neutral,
+happy, angry, hurt, eyes shut) were nearly alike. The women's figures pose more joints per face now: the lip corners and
+middles, the jaw (`ago`), the brow (`mayu_inner` at the nose, `mayu_outer` at the temple: inner down and outer up for angry, the
+reverse for hurt) and the upper eyelid (`mabuta_upper`: down for happy squint, nearly shut for the eyes-shut face), and the face
+part's eye style changes as before (`expression_faces`). The 128 px faces are under 3 px a unit, so the moves are large (a lip
+corner 3 units for happy). `cargo run -p yo3-data --example figure_faces -- OUT.png --px 256 SPEC...` draws them large;
+`figure::face_picture` is the one-face renderer the launcher's faces use. Limits: the hurt face drops the jaw a little and the
+chin outline moves with it; the eye colour of a one-eyed accessory (Yubel's patch) stays the figure's.
 
 ## Authoring a 3D body
 
@@ -494,9 +560,9 @@ weighted to the master's cape joints: the top edge on `mant_root`, the middle st
 its `mantL_01`-`03` / `mantR_01`-`03` chain, flaring to the hem, violet folds and a gold border painted in the picture.
 np005 has none of these joints, so the part's skeleton adds them and the master's keys move them. The master keys the cape in
 few sets (the summon sets 30-32, the monster set, the invokes and a few attacks have 12 to 81 rotation keys; the
-rest hold it at rest), so it trails and settles rather than flowing all the time: **there is no cloth simulation**, a part
-can only play the keys the game made for its joints. A skirt (`skirt_*`, under `group1`) and a collar (`eri_*`) work the
-same way and are in the rig; none is modelled yet. Live (2026-11-28): the picker and the talk showed the cape behind
+rest hold it at rest), and the game simulates nothing: it only plays keys. So `figure::compose` bakes the missing motion
+([Baked follow-through](#baked-follow-through)). A skirt (`skirt_*`, under `group1`) and a collar (`eri_*`) work the
+same way: `robe-skirt.blender.py` and `high-collar.blender.py` are the worked examples ([skirt and collar](#a-skirt-and-a-collar)). Live (2026-11-28): the picker and the talk showed the cape behind
 Dartz (purple, gold hem); in the cut-ins it trailed behind the arm in "Take this!" and showed in the monster set and summon.
 
 **Hair that swings.** Dartz's hair is weighted to the hair joints the game itself keys: the crown and the fringe rigid on
@@ -511,7 +577,7 @@ the part and lends it the master's track). The hair is as long as the weights le
 chain swings about that joint's bind position.
 
 **What a designer cannot do yet**: model on another donor's rig than np005's (the rig's face and hair joints are np005's);
-animate (no tracks of our own: only the donor's and the master's keys); weight a part to a joint no donor, part or the master
+animate by hand (no tracks of our own: the donor's and the master's keys, and the baked follow-through); weight a part to a joint no donor, part or the master
 has (a new joint: the converter would write it, nothing would key it); use more than one texture size above 256; a disk
 with joints and meshes of its own that the arc animations key (an own disk may rename its frame, but the arcs' joints and
 their keys are the master's: `disc_arc_01`-`03`, `disc_arc_exp`, `disk_arc_piv`); several textures per glb are written as
