@@ -883,10 +883,14 @@ fn eye_texture(read: &impl Fn(&str) -> Option<Vec<u8>>, face: &str) -> Option<St
     })
 }
 
+/// How [`render_with`] frames a picture: the window `(centre y, height)`, its size in px, the supersampling and the outline width.
+struct Shot { window: (f32, f32), size: usize, factor: usize, outline: f32 }
+
 /// Renders `figure` in the picker's standing pose: a square picture `size` px wide of the window `(centre y, height)` in the
 /// donor's units (scaled with the figure's height), at `factor` times supersampling, the mouth and brows posed for expression
 /// `look` (see [`express`]; women's figures only).
-fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, window: (f32, f32), size: usize, factor: usize, outline: f32, look: usize, background: &dyn Fn(f32, f32) -> [u8; 4]) -> Result<Vec<u8>, String> {
+fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, shot: Shot, look: usize, background: &dyn Fn(f32, f32) -> [u8; 4]) -> Result<Vec<u8>, String> {
+    let Shot { window, size, factor, outline } = shot;
     let (built, textures) = compose(donor, read, figure)?;
     let mut model = Model::parse(&built)?;
     neutral_pose(&mut model, read, figure);
@@ -919,7 +923,7 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
         }
         None => figure.clone(),
     };
-    render_with(donor, read, &f, (155.0, 48.0), size, if size > 200 { 2 } else { 3 }, if size > 200 { 2.0 } else { 1.0 }, k, &dusk)
+    render_with(donor, read, &f, Shot { window: (155.0, 48.0), size, factor: if size > 200 { 2 } else { 3 }, outline: if size > 200 { 2.0 } else { 1.0 } }, k, &dusk)
 }
 
 /// A figure's Kaiba Corporation portrait (512x512, on transparency, head and chest) and its five duel faces (128x128 on
@@ -927,7 +931,7 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
 /// and clothes are the figure's, whatever its height: the window is its own height's.
 pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
     // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
-    let portrait = render_with(donor, read, figure, (146.0, 76.0), 512, 2, 2.4, 0, &|_, _| [0, 0, 0, 0])?;
+    let portrait = render_with(donor, read, figure, Shot { window: (146.0, 76.0), size: 512, factor: 2, outline: 2.4 }, 0, &|_, _| [0, 0, 0, 0])?;
     let faces = (0..5).map(|k| face_picture(donor, read, figure, k, 128)).collect::<Result<Vec<_>, _>>()?;
     Ok((portrait, faces))
 }
