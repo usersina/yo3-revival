@@ -73,7 +73,7 @@ fn joints(model: &Model, set: Option<usize>) -> HashMap<Vec<u8>, M> {
     }
     let mut out = HashMap::new();
     for item in &model.items {
-        if let Top::Frame(f) = item && f.name == b"body_sk" { walk(f, &IDENT, &tracks, &mut out) }
+        if let Top::Frame(f) = item && f.is_skeleton() { walk(f, &IDENT, &tracks, &mut out) }
     }
     out
 }
@@ -101,6 +101,8 @@ fn decode(png: &[u8]) -> Option<Texture> {
 /// What to draw and how: the animation set to pose by (46 is the picker's standing pose; `None` the T-pose), the
 /// window on the figure (`centre` x and y, `height` of world units shown) and the picture's size.
 pub struct View {
+    /// The line drawn round the figure and where its parts overlap, in pixels of the final picture (0: none).
+    pub outline: f32,
     pub set: Option<usize>,
     pub centre: [f32; 2],
     pub height: f32,
@@ -112,6 +114,28 @@ pub struct View {
 /// `textures` gives a texture's PNG by file name. Meshes of the duel's props (`opt...`, the cards and disk) are left
 /// out; a pixel of a texture that is less than half opaque is skipped.
 pub fn front(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
+    let layers = layers(model, textures, view);
+    let (w, h) = (view.width_px, view.height_px);
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for x in 0..w {
+            match layers.colour[y * w + x] {
+                Some(c) => out.extend([c[0], c[1], c[2], 255]),
+                None => out.extend(background((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32)),
+            }
+        }
+    }
+    out
+}
+
+/// What [`layers`] drew: each pixel's colour (`None`: nothing there), its distance and which mesh drew it (1 on).
+struct Layers {
+    colour: Vec<Option<[u8; 3]>>,
+    depth: Vec<f32>,
+    id: Vec<u16>,
+}
+
+fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View) -> Layers {
     let world = joints(model, view.set);
     let materials: HashMap<Vec<u8>, &crate::mdl::Material> = model.items.iter().filter_map(|i| if let Top::Material(n, m) = i { Some((n.to_ascii_lowercase(), m)) } else { None }).collect();
     let mut cache: HashMap<String, Option<Texture>> = HashMap::new();
@@ -119,7 +143,10 @@ pub fn front(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &V
     let scale = h as f32 / view.height;
     let mut depth = vec![f32::INFINITY; w * h];
     let mut pixels: Vec<Option<[u8; 3]>> = vec![None; w * h];
+    let mut ids = vec![0u16; w * h];
+    let mut mesh_id = 0u16;
     let mut draw = |mesh: &crate::mdl::Mesh| {
+        mesh_id = mesh_id.saturating_add(1);
         let n = mesh.positions.len() / 12;
         let mut pos: Vec<[f32; 3]> = (0..n).map(|i| [f32_at(&mesh.positions, i * 12), f32_at(&mesh.positions, i * 12 + 4), f32_at(&mesh.positions, i * 12 + 8)]).collect();
         // Skin: each corner is the weighted sum of its joints' positions.
@@ -188,6 +215,7 @@ pub fn front(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &V
                         };
                         depth[y * w + x] = z;
                         pixels[y * w + x] = Some(colour);
+                        ids[y * w + x] = mesh_id;
                     }
                 }
             }
@@ -197,25 +225,28 @@ pub fn front(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &V
     fn each(frame: &Frame, f: &mut impl FnMut(&crate::mdl::Mesh)) {
         for item in &frame.items {
             match item {
-                FrameItem::Mesh(m) if !m.name.starts_with(b"opt") => f(m),
+                FrameItem::Mesh(m) if !m.name.starts_with(b"opt") && !is_prop(m) => f(m),
                 FrameItem::Child(c) => each(c, f),
                 _ => {}
             }
         }
     }
     for item in &model.items {
-        if let Top::Frame(f) = item && f.name != b"body_sk" { each(f, &mut draw) }
+        if let Top::Frame(f) = item && !f.is_skeleton() { each(f, &mut draw) }
     }
-    let mut out = Vec::with_capacity(w * h * 4);
-    for y in 0..h {
-        for x in 0..w {
-            match pixels[y * w + x] {
-                Some(c) => out.extend([c[0], c[1], c[2], 255]),
-                None => out.extend(background((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32)),
-            }
+    Layers { colour: pixels, depth, id: ids }
+}
+
+/// A mesh weighted only to props' joints: the duel disk (`disc_root`...), a card in hand, the janken hands.
+fn is_prop(mesh: &crate::mdl::Mesh) -> bool {
+    let mut any = false;
+    for p in &mesh.parts {
+        if let MeshPart::Weights(w) = p {
+            if ![&b"disc_"[..], b"disk_", b"card_", b"R_hand", b"L_hand"].iter().any(|x| w.joint.starts_with(x)) { return false }
+            any = true;
         }
     }
-    out
+    any
 }
 
 /// RGBA pixels as a PNG.
@@ -231,11 +262,50 @@ pub fn png(width: usize, height: usize, rgba: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Marks the pixels of `layers` an outline goes on, `radius` pixels thick: the figure's silhouette, and where one part
+/// (hair, a collar, an arm) lies in front of another, or a part folds over itself, on the farther one's side. The edge
+/// pixels are found by looking at their four neighbours, then grown by stamping a disc round each.
+fn outline_mask(l: &Layers, w: usize, h: usize, radius: usize) -> Vec<bool> {
+    let r = radius as isize;
+    let mut mask = vec![false; w * h];
+    let edge = |i: usize, j: usize| match l.colour[j] {
+        // Nothing there: the silhouette. A nearer surface: the other part's edge (parts over the face a hair's width
+        // apart count; the eyes, which sit in the face, do not).
+        None => true,
+        Some(_) => l.depth[j] < l.depth[i] - if l.id[j] != l.id[i] { 2.5 } else { 5.0 },
+    };
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            if l.colour[i].is_none() { continue }
+            let near = [(x > 0).then(|| i - 1), (x + 1 < w).then(|| i + 1), (y > 0).then(|| i - w), (y + 1 < h).then(|| i + w)];
+            if !near.iter().flatten().any(|&j| edge(i, j)) { continue }
+            for dy in -(r - 1)..=r - 1 {
+                for dx in -(r - 1)..=r - 1 {
+                    if dx * dx + dy * dy > r * r { continue }
+                    let (nx, ny) = (x as isize + dx, y as isize + dy);
+                    if nx < 0 || ny < 0 || nx >= w as isize || ny >= h as isize { continue }
+                    mask[ny as usize * w + nx as usize] = true;
+                }
+            }
+        }
+    }
+    mask
+}
+
 /// [`front`] drawn `factor` times as large each way and averaged down (smooth edges), on `background` (RGBA per pixel
-/// from its position, 0-1 each way; the figure's edge pixels blend into it).
+/// from its position, 0-1 each way; the figure's edge pixels blend into it), with `view.outline` pixels of dark line
+/// along the silhouette and where parts overlap.
 pub fn smooth(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View, factor: usize, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
-    let big = View { set: view.set, centre: view.centre, height: view.height, width_px: view.width_px * factor, height_px: view.height_px * factor };
-    let src = front(model, textures, &big, |_, _| [0, 0, 0, 0]);
+    let big = View { outline: 0.0, set: view.set, centre: view.centre, height: view.height, width_px: view.width_px * factor, height_px: view.height_px * factor };
+    let mut layers = layers(model, textures, &big);
+    let (bw, bh) = (big.width_px, big.height_px);
+    if view.outline > 0.0 {
+        let mask = outline_mask(&layers, bw, bh, ((view.outline * factor as f32 / 2.0).round() as usize).max(1));
+        for (c, &on) in layers.colour.iter_mut().zip(&mask) {
+            if on && let Some(c) = c { for v in c.iter_mut() { *v = (*v as f32 * 0.22) as u8 } }
+        }
+    }
     let (w, h) = (view.width_px, view.height_px);
     let mut out = Vec::with_capacity(w * h * 4);
     for y in 0..h {
@@ -243,8 +313,10 @@ pub fn smooth(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &
             let (mut covered, mut sum) = (0u32, [0u32; 3]);
             for dy in 0..factor {
                 for dx in 0..factor {
-                    let p = &src[(((y * factor + dy) * w * factor) + x * factor + dx) * 4..][..4];
-                    if p[3] != 0 { covered += 1; for c in 0..3 { sum[c] += p[c] as u32 } }
+                    if let Some(p) = layers.colour[(y * factor + dy) * bw + x * factor + dx] {
+                        covered += 1;
+                        for c in 0..3 { sum[c] += p[c] as u32 }
+                    }
                 }
             }
             let bg = background((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);

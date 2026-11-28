@@ -7,7 +7,7 @@
 //! file in `data/avatar/` without its extension and its texture another PNG there that replaces the one the part's
 //! material names (the client picks the colour variants itself; an NPC's model names its textures). `scale=0.9` makes
 //! the figure that much of the donor's height (about 172 units, feet at y 0) and `width=1.15` stretches it across and
-//! through its width (x and z) on top of that: a build, kept to what the picker's fixed camera can show ([`MAX_SCALE`]).
+//! through its width (x and z) on top of that: a build ([`MAX_SCALE`]; above 1 the model's cameras are taken out as far, [`scale_cameras`]).
 
 use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Material, MaterialRef, MeshPart, Model, Name, Top};
 use std::collections::{HashMap, HashSet};
@@ -38,9 +38,10 @@ const DROP: [&[u8]; 8] =
     [b"bodyShape", b"faceShape", b"hairShape", b"eyesShape", b"millenniumeyeShape", b"ha_upperShape", b"ha_lowerShape", b"kuchiShape"];
 /// A part's frames that are the janken hands: the donor keeps its own (the animations show and hide them by name).
 const KEEP_DONOR: [&[u8]; 1] = [b"hands"];
-/// Joints the parts name differently from the NPC bodies: the head (`face` in parts, `neck_face` in bodies; their
-/// inverse bind matrices differ by under 0.1 units).
-const RENAME: [(&[u8], &[u8]); 1] = [(b"face", b"neck_face")];
+/// The head joint is `neck_face` in np000-np008 and `face` in the GX bodies and the twins; the parts use both (the faces
+/// weight `neck_face`, the hair `face`) and their inverse bind matrices differ by under 0.1 units. A weight takes the
+/// name the donor has.
+const RENAME: [(&[u8], &[u8]); 2] = [(b"face", b"neck_face"), (b"neck_face", b"face")];
 
 /// One part of a figure: `data/avatar/{model}.mdl`, the texture that replaces its material's, and a colour its main
 /// texture is turned towards (hair, clothes: [`tint`]).
@@ -68,10 +69,11 @@ pub struct Figure {
     pub width: f32,
 }
 
-/// The tallest a figure can stand. Kaiba Corporation's picker has a fixed camera that frames the head and chest: live
-/// (2026-11-28), at 1.04 a bare head or a flat-topped one fits with a little headroom, while spiky hair, a hat or a
-/// head-dress (the avatar hair `mh030`, `mh207`, `mh203`) wants 1.0 or less, and at 1.05 and 1.12 the head is cut off.
-pub const MAX_SCALE: f32 = 1.04;
+/// The tallest a figure can stand. The picker, the talk and the cut-ins take their camera from keys of the model's animation
+/// sets, placed for the donor's height, so a taller figure's keys are scaled with it ([`scale_cameras`]): live
+/// (2026-11-28) its head stays in frame at 1.12 (Dartz), 1.1 and 1.06 with spiky or long hair; past 1.3 the figure's
+/// reach (the card held to the disk) is the next limit.
+pub const MAX_SCALE: f32 = 1.3;
 /// The smallest height and the width limits `scale` and `width` accept: past them the animations' reach (a card held
 /// to the disk, the arm to the face) no longer meets.
 pub const MIN_SCALE: f32 = 0.6;
@@ -142,9 +144,24 @@ fn has_mesh(frame: &Frame) -> bool {
     frame.items.iter().any(|i| match i { FrameItem::Mesh(_) => true, FrameItem::Child(c) => has_mesh(c), _ => false })
 }
 
+/// A joint only the duel's props are weighted to: the disk (`disc_root`, `disk_arc_piv`), a card in hand, the janken hands.
+fn is_prop_joint(joint: &[u8]) -> bool {
+    [&b"disc_"[..], b"disk_", b"card_", b"R_hand", b"L_hand"].iter().any(|p| joint.starts_with(p))
+}
+
+/// Whether a donor's mesh is its head or body: one of `DROP`, or any other (the GX bodies' `kao`, `karada5`, `udewa`...)
+/// that is weighted to a joint other than a prop's. The `opt` meshes (hands, cards, disk) stay.
+fn is_body_mesh(mesh: &crate::mdl::Mesh) -> bool {
+    if DROP.contains(&mesh.name.as_slice()) { return true }
+    let weighted = |f: &dyn Fn(&[u8]) -> bool| mesh.parts.iter().any(|p| matches!(p, MeshPart::Weights(w) if f(&w.joint)));
+    // An `opt` mesh is a prop (hands, cards, disk), unless it is weighted to the hips or head (np016's side hair `opt30_kami_L`).
+    if mesh.name.starts_with(b"opt") { return weighted(&|j| [&b"under"[..], b"face", b"neck", b"neck_face", b"hair_root", b"hair_01"].contains(&j)) }
+    weighted(&|j| !is_prop_joint(j))
+}
+
 /// Removes the meshes named in `DROP` and then every frame left with nothing in it (a head's frames: not a skeleton's).
 fn strip(frame: &mut Frame) {
-    frame.items.retain(|i| !matches!(i, FrameItem::Mesh(m) if DROP.contains(&m.name.as_slice())));
+    frame.items.retain(|i| !matches!(i, FrameItem::Mesh(m) if is_body_mesh(m)));
     for item in &mut frame.items {
         if let FrameItem::Child(c) = item { strip(c) }
     }
@@ -189,7 +206,7 @@ fn skeleton(model: &Model) -> Skeleton {
     }
     let mut out = HashMap::new();
     for item in &model.items {
-        if let Top::Frame(f) = item && f.name == b"body_sk" { walk(f, None, &mut out) }
+        if let Top::Frame(f) = item && f.is_skeleton() { walk(f, None, &mut out) }
     }
     out
 }
@@ -211,7 +228,9 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
         if let FrameItem::Mesh(m) = item { for p in &m.parts { if let MeshPart::Weights(w) = p { bind.entry(w.joint.clone()).or_insert(w.matrix); } } }
     });
     // The donor's head and body go; what is left of its mesh frames (hands, disk, cards) stays.
-    let mesh_frame = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.name != b"body_sk"))
+    let mut donor_joints = HashSet::new();
+    for item in &model.items { if let Top::Frame(f) = item && f.is_skeleton() { frame_names(f, &mut donor_joints) } }
+    let mesh_frame = model.items.iter().position(|i| matches!(i, Top::Frame(f) if !f.is_skeleton() && has_mesh(f)))
         .ok_or("the donor has no mesh frame")?;
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
     strip(root);
@@ -266,7 +285,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
         // meshes in them (the janken hands stay the donor's).
         for item in &pm.items {
             let Top::Frame(f) = item else { continue };
-            if f.name == b"body_sk" { continue }
+            if f.is_skeleton() { continue }
             let mut worn: Vec<Frame> = vec![];
             if f.items.iter().any(|i| matches!(i, FrameItem::Mesh(_))) {
                 worn.push(f.clone());
@@ -288,7 +307,10 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
     for mut frame in grafted {
         weights_of(&mut frame, &mut |w| {
-            if let Some((_, to)) = RENAME.iter().find(|(from, _)| *from == w.joint.as_slice()) { w.joint = to.to_vec() }
+            // The GX bodies bind their right-side joints mirrored (a left side copied across): a part's inverse bind matrix
+            // for such a joint would flip the mesh about it, so the part wears the donor's, as our own parts do.
+            if let Some(b) = bind.get(&w.joint) && !w.joint.ends_with(b"_exp") && rotation_differs(&w.matrix, b) { w.matrix = *b }
+            if let Some((_, to)) = RENAME.iter().find(|(from, to)| *from == w.joint.as_slice() && !donor_joints.contains(*from) && donor_joints.contains(*to)) { w.joint = to.to_vec() }
         });
         root.items.push(FrameItem::Child(frame));
     }
@@ -303,22 +325,33 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     // A part may weight a joint no skeleton here has (a glove's `R_hand_rim`): it moves with the joint its name extends
     // (`R_hand`), the nearest one the model has.
     let known = |n: &[u8], skels: &[Skeleton], names: &HashSet<Name>| names.contains(n) || skels.iter().any(|s| s.contains_key(n));
+    let donor_unframed: HashSet<Name> = bind.keys().filter(|j| !names.contains(*j) && !part_skeletons.iter().any(|s| s.contains_key(*j))).cloned().collect();
     let mut wanted: Vec<Name> = vec![];
     for item in &mut model.items {
-        if let Top::Frame(f) = item && f.name != b"body_sk" {
+        if let Top::Frame(f) = item && !f.is_skeleton() {
             weights_of(f, &mut |w| {
+                let original = w.joint.clone();
                 while !known(&w.joint, &part_skeletons, &names) {
-                    match w.joint.iter().rposition(|&b| b == b'_') { Some(at) if at > 0 => w.joint.truncate(at), _ => break }
+                    match w.joint.iter().rposition(|&b| b == b'_') { Some(at) if at > 0 => w.joint.truncate(at), _ => { w.joint = original; break } }
+                    // A glove's `L_foot_rim` on a body whose foot joints are `L_foot_01`, `L_foot_02`: the first of them.
+                    let first = [w.joint.clone(), b"_01".to_vec()].concat();
+                    if !known(&w.joint, &part_skeletons, &names) && names.contains(&first) { w.joint = first }
                 }
+                // The donor's own props may weight a joint its skeleton has no frame for (`disc_rim02`): left as they are.
+                if donor_unframed.contains(&w.joint) { return }
                 if !wanted.contains(&w.joint) { wanted.push(w.joint.clone()) }
             });
         }
     }
-    let skel_at = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.name == b"body_sk")).ok_or("the donor has no skeleton")?;
+    let skel_at = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.is_skeleton())).ok_or("the donor has no skeleton")?;
     fn ensure(name: &[u8], skels: &[Skeleton], names: &mut HashSet<Name>, root: &mut Frame, added: &mut Vec<Name>) -> Result<(), String> {
         if names.contains(name) { return Ok(()) }
         let (parent, matrices) = skels.iter().find_map(|s| s.get(name)).ok_or_else(|| format!("no joint {} in the donor or the parts", String::from_utf8_lossy(name)))?;
         let parent = parent.clone().ok_or_else(|| format!("joint {} has no parent", String::from_utf8_lossy(name)))?;
+        // The head by the other name the donor has it under.
+        let parent = if names.contains(&parent) { parent } else {
+            RENAME.iter().find(|(from, to)| *from == parent.as_slice() && names.contains(*to)).map_or(parent, |(_, to)| to.to_vec())
+        };
         ensure(&parent, skels, names, root, added)?;
         let at = find_mut(root, &parent).ok_or("a parent joint vanished")?;
         at.items.push(FrameItem::Child(Frame { name: name.to_vec(), items: matrices.clone() }));
@@ -352,7 +385,16 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
         let (s, w) = (figure.scale, figure.scale * figure.width);
         resize(&mut model, [w, s, w]);
     }
+    // The picker's and the cut-ins' cameras are keys of the animation sets, placed for the donor's standard height: a
+    // taller figure takes them out as far (about the feet), so its head stays in the frame as a standard one's does.
+    if figure.scale > 1.0 { scale_cameras(&mut model, figure.scale) }
     Ok((model.encode(), textures))
+}
+
+/// Whether two inverse bind matrices' 3x3 blocks differ by more than any turn (a mirrored joint is 2 off).
+fn rotation_differs(a: &[u8; 64], b: &[u8; 64]) -> bool {
+    let f = |m: &[u8; 64], i: usize| f32::from_le_bytes(m[4 * i..4 * i + 4].try_into().unwrap());
+    (0..3).any(|row| (0..3).any(|col| (f(a, row * 4 + col) - f(b, row * 4 + col)).abs() > 1.0))
 }
 
 fn scale_translation(m: &mut [u8; 64], k: [f32; 3]) {
@@ -411,6 +453,27 @@ pub fn resize(model: &mut Model, k: [f32; 3]) {
     }
 }
 
+/// Every animation set's camera position and target keys `k` times as far from the origin (the feet): the same shot of a
+/// figure `k` times as large. The field of view keys stay.
+pub fn scale_cameras(model: &mut Model, k: f32) {
+    for item in &mut model.items {
+        let Top::Animation(a) = item else { continue };
+        for item in &mut a.items {
+            let AnimationItem::Camera(tracks) = item else { continue };
+            for (kind, keys) in tracks.iter_mut() {
+                if *kind > 1 { continue }
+                for key in keys.iter_mut() {
+                    for i in 0..3 {
+                        let at = 2 + 4 * i;
+                        let v = f32::from_le_bytes(key[at..at + 4].try_into().unwrap()) * k;
+                        key[at..at + 4].copy_from_slice(&v.to_le_bytes());
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// `RRGGBB`.
 fn parse_colour(hex: &str) -> Option<[u8; 3]> {
     if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) { return None }
@@ -425,17 +488,13 @@ fn hsv(c: [f32; 3]) -> [f32; 3] {
     [h * 60.0, if max == 0.0 { 0.0 } else { d / max }, max]
 }
 
-fn rgb(h: f32, s: f32, v: f32) -> [f32; 3] {
-    let (c, h) = (v * s, h.rem_euclid(360.0) / 60.0);
-    let x = c * (1.0 - (h.rem_euclid(2.0) - 1.0).abs());
-    let (r, g, b) = match h as u32 { 0 => (c, x, 0.0), 1 => (x, c, 0.0), 2 => (0.0, c, x), 3 => (0.0, x, c), 4 => (x, 0.0, c), _ => (c, 0.0, x) };
-    [r + v - c, g + v - c, b + v - c]
-}
-
-/// A texture's colours turned towards `target`: the hue of its saturated pixels (a hair texture is one orange; a coat's
-/// is its own few colours) is rotated to the target's, its saturation and lightness scaled to it, and white and grey
-/// pixels (a shirt, a highlight) stay. How the client shows the hair and clothes colours of a player's avatar is not
-/// known (the textures of a style are all the one colour); this is ours.
+/// A texture's colours turned towards `target`, the way the client colours a player's hair: the colour multiplies the
+/// texture (its Avatar Settings send an RGB, `HairColorChange` `0x42B6E0`, to `AvatarViewer`'s `0x4DEB20`), and every
+/// game hair texture is one orange picture whose light and dark strokes carry the shading. So each saturated pixel
+/// (a hair, a coat's colours; white and grey pixels, a shirt or a highlight, stay) takes the target scaled by how light
+/// it is against the texture's own mean (its shadows darker than the target, its strokes of light lifted towards
+/// white), which keeps the style's cel shading in any colour, a blonde's or a black's: a plain multiply cannot make
+/// the orange texture lighter than itself or blue.
 pub fn tint(png: &[u8], target: [u8; 3]) -> Result<Vec<u8>, String> {
     let mut decoder = png::Decoder::new(png);
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -444,29 +503,30 @@ pub fn tint(png: &[u8], target: [u8; 3]) -> Result<Vec<u8>, String> {
     let info = reader.next_frame(&mut buf).map_err(|e| e.to_string())?;
     let channels = match info.color_type { png::ColorType::Rgb => 3, png::ColorType::Rgba => 4, c => return Err(format!("a {c:?} texture")) };
     let pixels = &mut buf[..info.width as usize * info.height as usize * channels];
-    // The texture's own colour: the saturated pixels' mean hue (as a vector), saturation and lightness.
-    let (mut hx, mut hy, mut ss, mut vv, mut n) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let luma = |p: &[u8]| 0.299 * p[0] as f32 / 255.0 + 0.587 * p[1] as f32 / 255.0 + 0.114 * p[2] as f32 / 255.0;
+    // The texture's own colour: the mean lightness of its saturated pixels, each weighted by its saturation and value.
+    let (mut sum, mut n) = (0.0f32, 0.0f32);
     for p in pixels.chunks(channels) {
         if channels == 4 && p[3] < 128 { continue }
-        let [h, s, v] = hsv([p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0]);
+        let [_, s, v] = hsv([p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0]);
         if s < 0.25 || v < 0.15 { continue }
         let w = s * v;
-        hx += w * h.to_radians().cos(); hy += w * h.to_radians().sin();
-        ss += w * s; vv += w * v; n += w;
+        sum += w * luma(p);
+        n += w;
     }
-    let to = hsv(target.map(|c| c as f32 / 255.0));
-    let (dh, ks, kv) = if n > 0.0 {
-        let (ref_h, ref_s, ref_v) = (hy.atan2(hx).to_degrees(), ss / n, vv / n);
-        (if to[1] < 0.08 { 0.0 } else { to[0] - ref_h }, (to[1] / ref_s).clamp(0.0, 4.0), (to[2] / ref_v).clamp(0.05, 4.0))
-    } else {
-        (0.0, 1.0, (to[2] / 0.5).clamp(0.05, 4.0))
-    };
+    let mean = if n > 0.0 { sum / n } else { 0.5 };
+    let to = target.map(|c| c as f32 / 255.0);
     for p in pixels.chunks_mut(channels) {
-        let [h, s, v] = hsv([p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0]);
-        let tinted = (s * 3.0).min(1.0).max(if n > 0.0 { 0.0 } else { 1.0 });
-        let (s2, v2) = ((s * ks).clamp(0.0, 1.0), (v * (1.0 + (kv - 1.0) * tinted)).clamp(0.0, 1.0));
-        let out = rgb(h + dh * tinted, s2, v2);
-        for i in 0..3 { p[i] = (out[i] * 255.0).round().clamp(0.0, 255.0) as u8 }
+        let [_, s, _] = hsv([p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0]);
+        // How far the pixel is the texture's colour rather than white or grey (a texture with none is all colour).
+        let tinted = if n > 0.0 { (s * 3.0).min(1.0) } else { 1.0 };
+        let l = luma(p) / mean;
+        let lift = ((l - 1.0) * 1.8).clamp(0.0, 1.0) * 0.55;
+        for i in 0..3 {
+            let shaded = if l <= 1.0 { to[i] * l } else { to[i] + (1.0 - to[i]) * lift };
+            let v = p[i] as f32 / 255.0 * (1.0 - tinted) + shaded.clamp(0.0, 1.0) * tinted;
+            p[i] = (v * 255.0).round() as u8;
+        }
     }
     let mut out = vec![];
     {
@@ -505,20 +565,98 @@ pub fn expression_faces(own: &str) -> [String; 5] {
     }
 }
 
+/// The joints the standing pose of a portrait takes from the avatar's own idle animation: the arms hang at the sides
+/// (the donors' posture 00 holds a duel disk's arm up or a fist at the hip, which the bust would show).
+const IDLE_ARMS: [&[u8]; 12] = [
+    b"L_shoulder", b"L_arm_01", b"L_arm_02", b"L_hand", b"L_hand_exp", b"L_shoulder_exp", b"R_shoulder", b"R_arm_01",
+    b"R_arm_02", b"R_hand", b"R_hand_exp", b"R_shoulder_exp",
+];
+
+/// Sets the rotations of the arms in animation set 46 (the picker's pose, which the renderer draws) to the avatar idle
+/// animation's first keys: `data/avatar/mmasterIdle.mdl`, the women's `fmasterIdle.mdl`. Without the file, nothing changes.
+fn neutral_pose(model: &mut Model, read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) {
+    let female = figure.parts.iter().any(|p| p.model.starts_with('f'));
+    let path = format!("data/avatar/{}masterIdle.mdl", if female { 'f' } else { 'm' });
+    let Some(idle) = read(&path).and_then(|d| Model::parse(&d).ok()) else { return };
+    let Some(Top::Animation(from)) = idle.items.iter().find(|i| matches!(i, Top::Animation(_))) else { return };
+    let Some(Top::Animation(set)) = model.items.iter_mut().filter(|i| matches!(i, Top::Animation(_))).nth(46) else { return };
+    for item in &from.items {
+        let AnimationItem::Joint(joint, tracks) = item else { continue };
+        if !IDLE_ARMS.contains(&joint.as_slice()) { continue }
+        let Some((_, keys)) = tracks.iter().find(|(kind, keys)| *kind == 0 && !keys.is_empty()) else { continue };
+        for target in &mut set.items {
+            let AnimationItem::Joint(name, ts) = target else { continue };
+            if name != joint { continue }
+            for (kind, k) in ts.iter_mut() { if *kind == 0 { *k = vec![keys[0].clone()] } }
+        }
+    }
+}
+
+/// The mouth's joints and how far each moves, in the face's units (x, y), for the four expressions that are not the
+/// neutral one (happy, angry, hurt, eyes shut): the women's faces have one mouth, so theirs is posed (the men's faces
+/// come in three mouths, [`expression_faces`]). `_L` is the +x side; a pair moves mirrored.
+const MOUTH: [(&[u8], [[f32; 2]; 4]); 5] = [
+    (b"lip_end_L_s", [[0.6, 1.4], [-0.1, -1.0], [-0.5, -1.2], [0.3, 0.5]]),
+    (b"lip_up_mid_L_s", [[0.3, 0.6], [0.0, -0.3], [-0.2, -0.6], [0.1, 0.2]]),
+    (b"lip_low_mid_L_s", [[0.3, 0.3], [0.0, 0.5], [-0.2, -1.8], [0.1, 0.1]]),
+    (b"lip_low_cent_s", [[0.0, 0.0], [0.0, 0.4], [0.0, -2.2], [0.0, 0.0]]),
+    (b"lip_up_cent_s", [[0.0, 0.2], [0.0, -0.4], [0.0, 0.5], [0.0, 0.1]]),
+];
+
+/// Poses the mouth joints of animation set 46 for expression `look` (0 neutral, 1 happy, 2 angry, 3 hurt, 4 eyes shut): each
+/// joint's resting position moved by [`MOUTH`], the `_R` joint mirrored. A model without those joints is left alone.
+fn express(model: &mut Model, look: usize) {
+    if look == 0 || look > 4 { return }
+    let mut rest: HashMap<Name, [f32; 3]> = HashMap::new();
+    model.each_frame(&mut |f| for item in &f.items {
+        if let FrameItem::Matrix(m) = item {
+            let at = |i: usize| f32::from_le_bytes(m[48 + 4 * i..52 + 4 * i].try_into().unwrap());
+            rest.insert(f.name.clone(), [at(0), at(1), at(2)]);
+        }
+    });
+    let Some(Top::Animation(set)) = model.items.iter_mut().filter(|i| matches!(i, Top::Animation(_))).nth(46) else { return };
+    for (name, deltas) in MOUTH {
+        for (joint, mirror) in [(name.to_vec(), 1.0f32), (name.iter().map(|&b| if b == b'L' { b'R' } else { b }).collect::<Vec<u8>>(), -1.0)] {
+            if mirror < 0.0 && joint == name { continue }
+            let Some(p) = rest.get(&joint) else { continue };
+            let [dx, dy] = deltas[look - 1];
+            let to = [p[0] + dx * mirror, p[1] + dy, p[2]];
+            let mut key = vec![1u8, 0];
+            for v in to { key.extend(v.to_le_bytes()) }
+            set.items.retain(|i| !matches!(i, AnimationItem::Joint(j, _) if *j == joint));
+            set.items.push(AnimationItem::Joint(joint, vec![(2, vec![key])]));
+        }
+    }
+}
+
+/// The eyes' texture a face part names (`fe0100` for `ff041`), by its `eye` material.
+fn eye_texture(read: &impl Fn(&str) -> Option<Vec<u8>>, face: &str) -> Option<String> {
+    let model = Model::parse(&read(&format!("data/avatar/{face}.mdl"))?).ok()?;
+    model.items.iter().find_map(|i| match i {
+        Top::Material(n, m) if n.to_ascii_lowercase().starts_with(b"eye") => {
+            let t = String::from_utf8_lossy(m.textures.first()?).to_string();
+            Some(t.rsplit(['\\', '/']).next()?.trim_end_matches(".png").to_string())
+        }
+        _ => None,
+    })
+}
+
 /// A figure's Kaiba Corporation portrait (512x512, on transparency, head and chest) and its five duel faces (128x128 on
 /// a dusk gradient, head and shoulders), rendered from the composed figure in the picker's standing pose. Hair, face
 /// and clothes are the figure's, whatever its height: the window is its own height's.
 pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
-    let render_with = |figure: &Figure, window: (f32, f32), size: usize, factor: usize, background: &dyn Fn(f32, f32) -> [u8; 4]| -> Result<Vec<u8>, String> {
+    let render_with = |figure: &Figure, window: (f32, f32), size: usize, factor: usize, outline: f32, look: usize, background: &dyn Fn(f32, f32) -> [u8; 4]| -> Result<Vec<u8>, String> {
         let (built, textures) = compose(donor, read, figure)?;
-        let model = Model::parse(&built)?;
+        let mut model = Model::parse(&built)?;
+        neutral_pose(&mut model, read, figure);
+        if figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look) }
         let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
         let s = figure.scale;
-        let view = crate::render::View { set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
+        let view = crate::render::View { outline, set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
         Ok(crate::render::png(size, size, &crate::render::smooth(&model, &tex, &view, factor, background)))
     };
     // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
-    let portrait = render_with(figure, (146.0, 76.0), 512, 2, &|_, _| [0, 0, 0, 0])?;
+    let portrait = render_with(figure, (146.0, 76.0), 512, 2, 2.4, 0, &|_, _| [0, 0, 0, 0])?;
     let dusk = |_: f32, y: f32| [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y) as u8, (110.0 - 30.0 * y) as u8, 255];
     let own = figure.parts.iter().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")).map(|p| p.model.clone());
     let mut faces = vec![];
@@ -527,11 +665,19 @@ pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: 
         let f = match &own {
             Some(own) => {
                 let name = &expression_faces(own)[k];
-                if read(&format!("data/avatar/{name}.mdl")).is_some() { figure.with_face(name) } else { figure.clone() }
+                if read(&format!("data/avatar/{name}.mdl")).is_some() {
+                    // The expression's face part brings its own eye colour (the women's `ff041` has blue ones): the
+                    // figure keeps its own.
+                    let mut f = figure.with_face(name);
+                    if f.eyes.is_none() { f.eyes = eye_texture(read, own) }
+                    f
+                } else {
+                    figure.clone()
+                }
             }
             None => figure.clone(),
         };
-        faces.push(render_with(&f, (155.0, 48.0), 128, 3, &dusk)?);
+        faces.push(render_with(&f, (155.0, 48.0), 128, 3, 1.0, k, &dusk)?);
     }
     Ok((portrait, faces))
 }
