@@ -12,7 +12,7 @@ def png(w, h):
     chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
 
-def box_glb(size=16, material='hairBox', bad_weights=False, flip=False):
+def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='neck_face'):
     """A unit-ish box (glTF axes, front +z) of 12 counter-clockwise triangles, the lower half on joint `under`, the upper on `neck_face`."""
     c = [(x, y, z) for z in (-1, 1) for y in (0, 2) for x in (-1, 1)]       # index = x + 2y + 4z bits
     quads = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]   # outward by the right-hand rule, checked below
@@ -40,7 +40,7 @@ def box_glb(size=16, material='hairBox', bad_weights=False, flip=False):
     j = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0, 3]}],
          'nodes': [{'name': 'rig', 'children': [1], 'translation': [0, 0, 0]},
                    {'name': 'under', 'children': [2], 'translation': [0, 100, 0]},
-                   {'name': 'neck_face', 'translation': [0, 50, 0]},
+                   {'name': top, 'translation': [0, 50, 0]},
                    {'name': 'boxnode', 'mesh': 0, 'skin': 0}],
          'skins': [{'joints': [2, 1]}],        # joint 0 = neck_face, 1 = under
          'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'TEXCOORD_0': 1, 'JOINTS_0': 2, 'WEIGHTS_0': 3}, 'indices': 4, 'material': 0}]}],
@@ -69,6 +69,25 @@ def parts(mdl):
         if t == 10: walk(v)
         if t == 2: mats[v[0]] = v[1]
     return top, meshes, mats
+
+def with_animation(data, name, node_name, times, quats, path='rotation'):
+    """The glb with one more animation `name` that keys `node_name`'s `path` (rotation quaternions or translations)."""
+    g = g2m.Glb(data); j = g.j
+    blob = b''.join(struct.pack('<f', t) for t in times)
+    blob += b''.join(struct.pack('<%df' % len(v), *v) for v in quats)
+    base = len(g.bin) + (-len(g.bin) % 4)
+    bin_ = g.bin + b'\0' * (base - len(g.bin)) + blob
+    j['bufferViews'] += [{'buffer': 0, 'byteOffset': base, 'byteLength': 4 * len(times)}, {'buffer': 0, 'byteOffset': base + 4 * len(times), 'byteLength': len(blob) - 4 * len(times)}]
+    n = len(j['accessors'])
+    j['accessors'] += [{'bufferView': len(j['bufferViews']) - 2, 'componentType': 5126, 'count': len(times), 'type': 'SCALAR'},
+                       {'bufferView': len(j['bufferViews']) - 1, 'componentType': 5126, 'count': len(times), 'type': 'VEC4' if path == 'rotation' else 'VEC3'}]
+    target = next(i for i, nd in enumerate(j['nodes']) if nd.get('name') == node_name)
+    j.setdefault('animations', []).append({'name': name, 'samplers': [{'input': n, 'output': n + 1, 'interpolation': 'LINEAR'}],
+                                           'channels': [{'sampler': 0, 'target': {'node': target, 'path': path}}]})
+    j['buffers'][0]['byteLength'] = len(bin_)
+    js = json.dumps(j).encode(); js += b' ' * (-len(js) % 4)
+    body = struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(bin_), 0x004E4942) + bin_
+    return b'glTF' + struct.pack('<II', 2, 12 + len(body)) + body
 
 class Convert(unittest.TestCase):
     def test_a_skinned_box_becomes_a_part_that_reads_back(self):
@@ -168,6 +187,71 @@ class Convert(unittest.TestCase):
         rig = g2m.rig_joints(box_glb())
         self.assertEqual(rig['neck_face'], (0.0, 150.0, -0.0))
         self.assertEqual(g2m.convert(box_glb(), 'x', rig)[0], g2m.convert(box_glb(), 'x')[0])
+
+    def test_a_new_bone_hanging_from_a_rig_bone_is_accepted_and_becomes_a_frame_of_the_part(self):
+        rig = {'under': (0.0, 100.0, 0.0)}
+        mdl, _ = g2m.convert(box_glb(top='wing_01'), 'x', rig)
+        top = yo3mdl.parse(mdl)
+        sk = next(v for t, v in top if t == 10 and v['name'] == b'body_sk')
+        chain = []
+        def walk(nd):
+            chain.append(nd['name'])
+            for t, c in nd['items']:
+                if t == 10: walk(c)
+        walk(sk)
+        self.assertEqual(chain, [b'body_sk', b'under', b'wing_01'])
+        weighted = [d['name'] for t, v in top if t == 10 and v['name'] != b'body_sk' for t2, m in v['items'] if t2 == 0x14 for st, d in m['sub'] if st == 0x46]
+        self.assertIn(b'wing_01', weighted)
+
+    def test_a_new_bone_that_hangs_from_nothing_of_the_rig_a_bad_name_or_a_renamed_bone_is_refused(self):
+        with self.assertRaises(ValueError) as e: g2m.convert(box_glb(top='wing_01'), 'x', {'mant_root': (0.0, 147.0, 2.7)})
+        self.assertIn('hangs from no bone of the rig', str(e.exception))
+        with self.assertRaises(ValueError) as e: g2m.convert(box_glb(top='1 wing'), 'x', {'under': (0.0, 100.0, 0.0)})
+        self.assertIn('letters, digits', str(e.exception))
+        with self.assertRaises(ValueError) as e: g2m.convert(box_glb(top='neutral_bone'), 'x', {'under': (0.0, 100.0, 0.0)})
+        self.assertIn('neutral_bone', str(e.exception))
+        # a bone at a rig bone's place under a near name is a renamed bone, not a new one
+        with self.assertRaises(ValueError) as e: g2m.convert(box_glb(top='neck_fce'), 'x', {'under': (0.0, 100.0, 0.0), 'neck_face': (0.0, 150.0, 0.0)})
+        self.assertIn('renamed', str(e.exception))
+
+    def test_an_action_of_a_new_bone_becomes_the_parts_own_keys_in_the_games_axes_at_30_a_second(self):
+        rig = {'under': (0.0, 100.0, 0.0)}
+        s2 = 0.5 ** 0.5
+        # 90 degrees about glTF x (frames 1 and 11), then about z: the mirror in z keeps x and flips the sense of the turn about z
+        data = with_animation(box_glb(top='wing_01'), 'summon_00c', 'wing_01', [1 / 30, 11 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        data = with_animation(data, 'all', 'wing_01', [0.0, 0.1], [(0, 0, 0, 1), (0, 0, s2, s2)])
+        mdl, _ = g2m.convert(data, 'x', rig)
+        top = yo3mdl.parse(mdl)
+        sets = {v['name']: v for t, v in top if t == 0x28}
+        self.assertEqual(set(sets), {b'summon_00c', b'all'})
+        self.assertIn((1, 30), [(t, v) for t, v in top if t == 1])
+        def keys(set_name):
+            (it,) = sets[set_name]['items']
+            self.assertEqual(it[1], b'wing_01')
+            (kind, ks), = it[2]
+            self.assertEqual(kind, 0)
+            return [struct.unpack('<H4f', k) for k in ks]
+        k = keys(b'summon_00c')
+        self.assertEqual([f for f, *_ in k], list(range(1, 12)), 'one key a frame, frame N = N/30 s')
+        self.assertAlmostEqual(k[0][1], 1.0, places=5)
+        # the stored key is (w, x, y, z) of the inverse in the game's axes: x unchanged in sign pairs as (w, qx, qy, -qz)
+        self.assertEqual([round(x, 4) for x in k[-1][1:]], [round(s2, 4), round(s2, 4), 0.0, 0.0])
+        z = keys(b'all')
+        self.assertEqual([f for f, *_ in z], [0, 1, 2, 3])
+        self.assertEqual([round(x, 4) for x in z[-1][1:]], [round(s2, 4), 0.0, 0.0, round(-s2, 4)])
+
+    def test_a_still_action_a_rig_bone_and_a_swinging_rig_bone(self):
+        rig = {'under': (0.0, 100.0, 0.0), 'neck_face': (0.0, 150.0, 0.0)}
+        s2 = 0.5 ** 0.5
+        # the donor's own bones (neck_face) are moved by its keys: an action on them is left out; a still action writes nothing
+        data = with_animation(box_glb(), 'all', 'neck_face', [0.0, 0.1], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        self.assertFalse([t for t, _ in yo3mdl.parse(g2m.convert(data, 'x', rig)[0]) if t == 0x28])
+        data = with_animation(box_glb(top='wing_01'), 'all', 'wing_01', [0.0, 0.1], [(0, 0, 0, 1), (0, 0, 0, 1)])
+        self.assertFalse([t for t, _ in yo3mdl.parse(g2m.convert(data, 'x', {'under': (0.0, 100.0, 0.0)})[0]) if t == 0x28])
+        # a rig's cape joint is animated: `mantL_01` under `under` stands for the rig's swinging joints
+        data = with_animation(box_glb(top='mantL_01'), 'all', 'mantL_01', [0.0, 0.1], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        mdl, _ = g2m.convert(data, 'x', {'under': (0.0, 100.0, 0.0), 'mantL_01': (0.0, 150.0, 0.0)})
+        self.assertEqual([v['name'] for t, v in yo3mdl.parse(mdl) if t == 0x28], [b'all'])
 
     def test_the_command_line_writes_the_files_and_has_help(self):
         import tempfile, io, contextlib

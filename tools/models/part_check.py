@@ -2,12 +2,14 @@
 """Checks a Blender .glb against what the game and our converter need, before it is converted: one PASS, WARN or FAIL line per
 rule, each with how to fix it. Exit status 1 when anything FAILs (`--strict`: or WARNs).
 
-    python3 tools/models/part_check.py PART.glb [--rig RIG.glb] [--kind hair|outfit|cape|accessory|disk] [--scale 1.0]
+    python3 tools/models/part_check.py PART.glb [--rig RIG.glb] [--donor N] [--kind hair|outfit|cape|accessory|disk] [--scale 1.0]
                                        [--item] [--standalone] [--game-dir DIR] [--json] [--strict]
 
 The rules (docs/custom-npcs.md, "Checking a part"):
   structure   at least one skinned mesh (REF_* and unskinned meshes are not exported)
-  bones       every weighted vertex group is a bone of the rig (np005's, made from your game files), none moved
+  bones       every weighted vertex group is a bone of the rig (the donor's, made from your game files), none moved, or a new bone
+              of your own that hangs from a rig bone (wings, a tail)
+  animation   the file's actions: `all`, a game animation set's name or number; their frames at 30 a second, the joints they move
   weights     at most 4 influences a vertex, sums near 1, every vertex weighted
   textures    PNG, a power of two up to 256 each way, one per material
   polygons    triangles against the game's own parts of that kind and the format's 21,845 a mesh
@@ -19,7 +21,8 @@ The rules (docs/custom-npcs.md, "Checking a part"):
   motion      each weighted joint's keys: the donor's, the avatar master's, or none (a rigid piece)
   item        (`--item`) the rules of a player item: file stems, the head joint, hair painted white for the client's colour
 
-`--kind` is guessed from the materials and joints. `--game-dir` (or $YO3_GAME_DIR) lets the motion rule count the keys the
+`--donor N` (0-24, default 5) checks against that body's rig (`logs/models/rig/rig-npNNN.glb`, made by `task models:rig -- --donor N`),
+its picker camera and its animation sets' names. `--kind` is guessed from the materials and joints. `--game-dir` (or $YO3_GAME_DIR) lets the motion rule count the keys the
 game has; without the game it says what it could not check."""
 import difflib, json, math, os, struct, sys
 import modelkit as mk
@@ -68,10 +71,34 @@ class Report:
         return '\n'.join(out)
 
 
-def motion_table(game):
-    """{joint: (donor sets keyed, master sets keyed)}: how many of the 53 animation sets of np005 and of the avatar master
-    (`mmaster_a`) move each joint (a rotation or position track with two or more keys). Cached in logs/models/motion.json."""
-    cache = os.path.join(mk.WORK, 'motion.json')
+_INFO = {}
+
+def donor_info(game, donor=5):
+    """What the check needs of a donor body's own file: `joints` (its skeleton's names), `sets` ([(name, last frame)] of its 53
+    animation sets) and `camera` (the picker's `eye`, `target`, `fov`, from set 46's first camera keys; np005's when it has none).
+    None when the game's file cannot be read."""
+    if (game, donor) not in _INFO:
+        try:
+            import yo3mdl
+            ex = mk.load('export_rig', 'export-rig.py')
+            top = yo3mdl.parse(ex.read_game(game, 'data/model/np%03d.mdl' % donor))
+            sets = [a for t, a in top if t == 0x28]
+            last = lambda a: max([struct.unpack_from('<H', k)[0] for it in a['items'] if it[0] == 0x29 for kt, ks in it[2] if kt != 9 for k in ks] or [1])
+            cam = dict(PICKER)
+            keys = {kt: ks[0] for it in sets[46]['items'] if it[0] == 0x32 for kt, ks in it[1]}
+            if len(keys) == 3:
+                cam.update(eye=struct.unpack_from('<3f', keys[0], 2), target=struct.unpack_from('<3f', keys[1], 2), fov=struct.unpack_from('<f', keys[2], 2)[0] * 0.6)
+            _INFO[(game, donor)] = dict(joints={n for n, _, _ in ex.skeleton(top)}, sets=[(a['name'].decode(), last(a)) for a in sets], camera=cam)
+        except (OSError, KeyError, ValueError, IndexError, struct.error, SystemExit):
+            _INFO[(game, donor)] = None
+    return _INFO[(game, donor)]
+
+
+def motion_table(game, donor=5):
+    """{joint: (donor sets keyed, master sets keyed)}: how many of the 53 animation sets of the donor (np005 unless `donor`) and
+    of the avatar master (`mmaster_a`) move each joint (a rotation or position track with two or more keys). Cached in
+    logs/models/motion.json (motion-npNNN.json for another donor)."""
+    cache = os.path.join(mk.WORK, 'motion.json' if donor == 5 else 'motion-np%03d.json' % donor)
     stamp = max(os.path.getmtime(os.path.join(game, 'package', f)) for f in os.listdir(os.path.join(game, 'package')) if f.endswith('.ypk'))
     try:
         c = json.load(open(cache))
@@ -80,9 +107,9 @@ def motion_table(game):
         pass
     import yo3mdl
     ex = mk.load('export_rig', 'export-rig.py')
-    files = ex.game_files(game, lambda n: n in ('data/model/np005.mdl', 'data/avatar/mmaster_a.mdl'))
+    files = ex.game_files(game, lambda n: n in ('data/model/np%03d.mdl' % donor, 'data/avatar/mmaster_a.mdl'))
     out = {}
-    for slot, name in enumerate(('data/model/np005.mdl', 'data/avatar/mmaster_a.mdl')):
+    for slot, name in enumerate(('data/model/np%03d.mdl' % donor, 'data/avatar/mmaster_a.mdl')):
         for t, a in yo3mdl.parse(files[name]):
             if t != 40: continue
             for it in a['items']:
@@ -136,8 +163,10 @@ def signed_volume(pos, tris):
     return vol, all(n == 2 for n in edges.values())
 
 
-def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item=False, standalone=False, donor_joints=None):
-    """A Report of the rules above for the .glb bytes. `rig` is `rig_joints()` of the rig (None: the bone rule cannot run)."""
+def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item=False, standalone=False, donor_joints=None, donor=5):
+    """A Report of the rules above for the .glb bytes. `rig` is `rig_joints()` of the rig (None: the bone rule cannot run); `donor`
+    the body it was made for (the picker camera, the set names and the motion are that body's)."""
+    info = donor_info(game, donor) if game else None
     R = Report(name)
     conv = mk.converter()
     try:
@@ -155,6 +184,7 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
           ', '.join(sorted({m['name'] for m in meshes})), tri_total))
 
     # bones ---------------------------------------------------------------------------------------------------------
+    new = set()
     weighted = {}
     for m in meshes:
         if m['joints'] is None or m['weights'] is None: continue
@@ -166,26 +196,29 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
     elif rig is None:
         R.add('WARN', 'bones', '%d weighted joints, not compared with the rig (none found)' % len(weighted), 'run `task models:rig` (Blender and the game needed) or pass --rig rig-np005.glb')
     else:
-        bad = [j for j in sorted(weighted) if j not in rig]
-        for j in bad:
-            near = [] if j == 'neutral_bone' else difflib.get_close_matches(j, rig, n=3, cutoff=0.5)
-            hint = ("Blender's glTF exporter writes `neutral_bone` for vertices whose vertex groups match no bone of the armature (a misspelt or renamed group, or none); " if j == 'neutral_bone' else '')
-            R.add('FAIL', 'bones', 'vertex group %r (%d vertices) is not a bone of the rig%s' % (j, weighted[j], '; did you mean ' + ' or '.join(repr(n) for n in near) if near else ''),
-                  hint + 'rename the vertex group to the bone it belongs to, or delete it; bones cannot be renamed or added (a rig made before the cape, skirt and collar joints existed lacks them: remake it with `task models:rig`)')
-        if not bad:
-            pos = conv.world_positions(g.j)
-            by = {n.get('name'): i for i, n in enumerate(g.j['nodes'])}
+        nodes = g.j['nodes']
+        parent_of = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
+        node_named = {n.get('name'): i for i, n in enumerate(nodes)}
+        joint_nodes = {k for sk in g.j.get('skins', []) for k in sk['joints']}
+        pos = conv.world_positions(g.j)
+        at = {n: (pos[i][0], pos[i][1], -pos[i][2]) for n, i in node_named.items() if n}
+        try:
+            new = conv.new_bones(set(weighted), rig, rig, {n: at[n] for n in weighted if n in at}, nodes, parent_of, node_named, joint_nodes)
+        except ValueError as e:
+            R.add('FAIL', 'bones', str(e), "a bone of your own must hang from a rig bone (`upper_02`, `under`...) and have a name the rig does not use; rig bones may not be moved or renamed (a rig made before the cape, skirt and collar joints existed lacks them: remake it with `task models:rig`; the mesh's vertex groups must be named for bones)")
+        else:
             moved = []
-            for j in sorted(weighted):
-                if j in by:
-                    p = (pos[by[j]][0], pos[by[j]][1], -pos[by[j]][2])
-                    d = max(abs(a - b) for a, b in zip(rig[j], p))
+            for j in sorted(set(weighted) - new):
+                if j in at:
+                    d = max(abs(a - b) for a, b in zip(rig[j], at[j]))
                     if d > 0.75: moved.append((j, d))
             if moved:
                 R.add('FAIL', 'bones', 'bone%s moved from the rig: %s' % ('s' if len(moved) > 1 else '', ', '.join('%s (%.1f units)' % m for m in moved)),
                       'undo the move: only weights matter, the rig stays as `task models:rig` made it (apply no transforms to the armature, never edit bones)')
             else:
-                R.add('PASS', 'bones', 'all %d weighted joints are bones of the rig, in place' % len(weighted))
+                have = len(weighted) - len(new)
+                mine = '%d new bone%s of your own, each hanging from a rig bone: %s' % (len(new), '' if len(new) == 1 else 's', ', '.join(sorted(new)))
+                R.add('PASS', 'bones', ('all %d weighted joints are bones of the rig, in place' % have if have else '') + (', and ' if have and new else '') + (mine if new else ''))
 
     # weights -------------------------------------------------------------------------------------------------------
     if any(m['more'] for m in meshes):
@@ -258,7 +291,7 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
     elif kind == 'disk':
         R.add('PASS', 'fit', 'size %s (a disk rides the arm joints; the check is the preview)' % size)
     else:
-        pr = [project(p, scale) for p in allp]
+        pr = [project(p, scale, info['camera'] if info else PICKER) for p in allp]
         if min(p[2] for p in pr) < 1:
             R.add('WARN', 'fit', 'size %s: part of it is behind the picker camera' % size, 'the units are the game\'s (a figure is 172 tall, feet at y 0): check the scale of the armature (Apply All Transforms) and that you are in the rig\'s units')
         else:
@@ -323,12 +356,13 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
         R.add('PASS', 'under', 'none of the five classification joints is weighted; fine for a part (the donor\'s body brings `under`)')
     motion = None
     if game:
-        try: motion = motion_table(game)
+        try: motion = motion_table(game, donor)
         except (OSError, KeyError, ValueError, SystemExit) as e: R.add('WARN', 'motion', 'could not read the game\'s keys (%s)' % e)
     keyed, still = [], []
     for j in sorted(weighted):
         if motion is None: break
-        extra = j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX)
+        if j in new: continue                       # a bone of the designer's own: the animation rule below
+        extra = (j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX)) and not (info and j in info['joints'])
         d, mst = motion.get(j, (0, 0))
         n = mst if extra else d
         (keyed if n else still).append((j, n, extra))
@@ -341,13 +375,62 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
     if still:
         R.add('WARN', 'motion', '%d joint%s no keys of its own in any animation set, so %s rigid on %s parent: %s' % (len(still), ' has' if len(still) == 1 else 's have', 'it stays' if len(still) == 1 else 'they stay', 'its' if len(still) == 1 else 'their', ', '.join(j for j, _, _ in still)),
               'fine for cloth the game never animates (part of a cape); weight those vertices to a joint that moves if the piece should follow the body')
+    animation_rules(R, g, rig, new, info)
     if motion is None and weighted:
-        miss = sorted(j for j in weighted if j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX))
+        miss = sorted(j for j in weighted if (j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX)) and j not in new)
         R.add('PASS' if not miss else 'WARN', 'motion', 'joints the donor lacks: %s (their keys come from the avatar master; give --game-dir to count them)' % (', '.join(miss) if miss else 'none'),
               None if not miss else 'run with the game folder to see how many sets key each')
     if item:
         item_rules(R, meshes, kind, weighted)
     return R
+
+
+def animation_rules(R, g, rig, new, info):
+    """The part's own animations (docs/designer-guide.md, "Bones and animation of your own"): the actions of the file, by the
+    set they are for, and what each moves. `new` are the weighted new bones, `info` the donor's (`donor_info`) or None."""
+    conv = mk.converter()
+    if not g.j.get('animations') and not new: return
+    try:
+        anims, notes, ignored = conv.part_animations(g, rig)
+    except (ValueError, KeyError, IndexError, struct.error) as e:
+        R.add('WARN', 'animation', 'could not read the file\'s animations (%s)' % e, 'export with Animation on (Actions), the armature selected with the meshes'); return
+    if not anims:
+        if new:
+            R.add('PASS', 'animation', '%d new bone%s, no animation: rigid on %s parent (add an action named `all`, or for a set, to move %s)' % (len(new), '' if len(new) == 1 else 's', 'its' if len(new) == 1 else 'their', 'it' if len(new) == 1 else 'them'))
+        elif g.j.get('animations') and not ignored:
+            R.add('WARN', 'animation', 'the file has actions but they move no new bone and no cape, skirt, collar or hair joint', 'key the new bones you added (the pose, not the rest pose), or a rig bone `mant*`, `skirt*`, `eri_*`, `hair*`')
+    names = [n for n, _ in info['sets']] if info else None
+    lengths = dict(info['sets']) if info else {}
+    for n in notes: R.add('WARN', 'animation', n, 'set the scene to 30 fps (Output properties > Frame Rate) before keying: one Blender frame is one game frame')
+    for name in sorted(anims):
+        joints = anims[name]
+        frames = [f for tracks in joints.values() for _, ks in tracks for f, _ in ks]
+        span = '%d..%d' % (min(frames), max(frames))
+        low = name.lower()
+        if low == 'all':
+            period = max(frames) - min(frames)
+            line = 'all: a loop of %d frames (%s) over every set, %d joint%s: %s' % (period, span, len(joints), '' if len(joints) == 1 else 's', ', '.join(sorted(joints)))
+            R.add('PASS', 'animation', line)
+            idle = lengths.get('posture_00a') or (info and dict(info['sets']).get(names[46]) if info else None)
+            if period and info and (idle - 1) % period:
+                R.add('WARN', 'animation', 'the loop is %d frames and the picker\'s idle (%s, %d frames) is not a multiple of it: the loop jumps when the idle repeats' % (period, names[46], idle - 1),
+                      'make the loop %s frames (a divisor of %d)' % (' or '.join(str(d) for d in range(10, idle) if (idle - 1) % d == 0 and d >= 10)[:40], idle - 1))
+            continue
+        if low.isdigit():
+            ok = int(low) < 53
+            where = ' (%s)' % names[int(low)] if ok and names else ''
+        else:
+            ok = names is None or low in [n.lower() for n in names]
+            where = ''
+        if not ok:
+            near = difflib.get_close_matches(low, [n.lower() for n in names or []], n=3, cutoff=0.5)
+            R.add('WARN', 'animation', 'action %r is not the name or number of one of the 53 sets%s: no set takes it' % (name, '; did you mean ' + ' or '.join(near) if near else ''),
+                  'name it for a set (`summon_00c`, `attack_00d`...) or its number 0-52, or `all`; `part_preview` lists the names')
+        else:
+            R.add('PASS', 'animation', '%s%s: frames %s, %d joint%s: %s' % (name, where, span, len(joints), '' if len(joints) == 1 else 's', ', '.join(sorted(joints))))
+    if ignored:
+        R.add('WARN', 'animation', 'actions move the rig bone%s %s: the donor\'s own keys move those, so these tracks are left out' % ('' if len(ignored) == 1 else 's', ', '.join(ignored[:8]) + ('...' if len(ignored) > 8 else '')),
+              'key only your new bones (and the rig\'s cape, skirt, collar and hair joints); delete the other bones\' keys from the action')
 
 
 def item_rules(R, meshes, kind, weighted):
@@ -380,7 +463,7 @@ def item_rules(R, meshes, kind, weighted):
 def main(argv):
     if not argv or argv[0] in ('-h', '--help'):
         print(__doc__); return 0 if argv else 2
-    opts = {'--rig': None, '--kind': None, '--scale': '1.0', '--game-dir': None}
+    opts = {'--rig': None, '--kind': None, '--scale': '1.0', '--game-dir': None, '--donor': '5'}
     flags, files, i = set(), [], 0
     while i < len(argv):
         if argv[i] in opts: opts[argv[i]] = argv[i + 1]; i += 2
@@ -389,11 +472,12 @@ def main(argv):
         else: files.append(argv[i]); i += 1
     if len(files) != 1:
         print('one .glb file, please'); return 2
-    rigp = mk.find_rig(opts['--rig'])
+    donor = int(opts['--donor'])
+    rigp = mk.find_rig(opts['--rig'], donor)
     rig = mk.rig_joints(rigp) if rigp else None
     with open(files[0], 'rb') as f:
         rep = check_glb(f.read(), os.path.basename(files[0]), rig, opts['--kind'], float(opts['--scale']), mk.game_dir(opts['--game-dir']),
-                        '--item' in flags, '--standalone' in flags)
+                        '--item' in flags, '--standalone' in flags, donor=donor)
     print(json.dumps(rep.rows, indent=1) if '--json' in flags else rep.render())
     return 1 if rep.failed or ('--strict' in flags and rep.count('WARN')) else 0
 

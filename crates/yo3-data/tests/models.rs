@@ -811,3 +811,49 @@ fn joints_of_named_model(model: &mut Model) -> (Parents, std::collections::HashS
     });
     (parents, weighted)
 }
+
+#[test]
+fn an_own_part_with_new_bones_and_actions_flaps_in_every_set_and_spreads_in_the_summon() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let wings = [b"wing_L_01".as_slice(), b"wing_L_02", b"wing_R_01", b"wing_R_02"];
+    let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001,mf001,mb001,own:angel_wings").unwrap()).unwrap();
+    assert!(textures.iter().any(|(n, _)| n == "angel_wings.png"));
+    let mut model = Model::parse(&built).unwrap();
+    assert_eq!(model.encode(), built);
+    let (parents, weighted) = joints_of(&mut model);
+    for j in wings { assert!(weighted.contains(j) && parents.contains_key(j), "{} is weighted and a frame", String::from_utf8_lossy(j)) }
+    assert_eq!(parents[b"wing_L_01".as_slice()].as_deref(), Some(b"upper_02".as_slice()), "the new bone hangs from the rig's");
+    assert_eq!(parents[b"wing_R_02".as_slice()].as_deref(), Some(b"wing_R_01".as_slice()));
+    assert!(weighted.iter().all(|w| parents.contains_key(w)), "no weight names a missing frame");
+    let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+    assert_eq!(sets.len(), 53);
+    let rot = |s: &yo3_data::mdl::Animation, j: &[u8]| s.items.iter().find_map(|i| match i {
+        AnimationItem::Joint(n, t) if n == j => t.iter().find(|(k, _)| *k == 0).map(|(_, keys)| keys.clone()),
+        _ => None,
+    });
+    let frame = |k: &[u8]| u16::from_le_bytes([k[0], k[1]]);
+    let w = |k: &[u8]| f32::from_le_bytes(k[2..6].try_into().unwrap());
+    for (i, s) in sets.iter().enumerate() {
+        for j in wings {
+            let keys = rot(s, j).unwrap_or_else(|| panic!("set {i} ({}) keys {}", String::from_utf8_lossy(&s.name), String::from_utf8_lossy(j)));
+            if s.name == b"summon_00c" {
+                assert_eq!(keys.len(), 108, "the summon set takes its own action, one key a frame to the set's end");
+            } else {
+                // `all`: a 30-frame loop repeated over the set's length, one key a frame: frame 31 is frame 1 again
+                assert!(keys.len() > 30 && (w(&keys[0]) - w(&keys[30])).abs() < 1e-4, "set {i}: the flap loops every 30 frames");
+                assert_eq!(frame(&keys[0]), 1);
+            }
+        }
+    }
+    // The picker's idle (set 46, 91 frames) takes three whole flaps and loops: its last key is its first
+    let idle = sets[46];
+    let keys = rot(idle, b"wing_L_01").unwrap();
+    assert_eq!(keys.len(), 91);
+    assert!((w(&keys[0]) - w(&keys[90])).abs() < 1e-4);
+    // The summon spreads the wings wider than the flap ever does
+    let spread = |keys: &Vec<Vec<u8>>| keys.iter().map(|k| 1.0 - w(k)).fold(0.0f32, f32::max);
+    assert!(spread(&rot(sets[3], b"wing_L_02").unwrap()) > spread(&rot(idle, b"wing_L_02").unwrap()), "the summon opens the wings further than the idle flap");
+}

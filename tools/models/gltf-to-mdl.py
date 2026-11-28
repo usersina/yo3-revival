@@ -29,6 +29,14 @@ joint as `face`; the bodies and NPC figures call it `neck_face`), in the weights
 A duel disk part (`disk=own:NAME`): the figure builder wears the part's frame called `duel_disc...` that holds meshes, so
 name it so: `--frame duel_disc_NAME`, with the mesh weighted to `disc_root`.
 
+Bones of your own: a bone that is not in the rig, a descendant of rig bones through new ones only (wings from `upper_02`, a
+tail from `under`), may be weighted: its frame goes in the part's skeleton and the figure builder adds it under its parent. Rig
+bones still may not be moved or renamed. The glTF's animations become the part's own keys (docs/designer-guide.md, "Bones and
+animation of your own"): an action named for a game animation set (its name `summon_00c`, or its number `3`) or `all` (a loop for
+every set) is written as an animation of that name, holding rotation (and position) keys per frame at 30 a second (frame N of the
+Blender timeline is frame N of the game's) for each new bone, and for the cape, skirt, collar and hair joints the rig has
+(`mant*`, `skirt*`, `eri_*`, `hair*`); other rig bones' tracks are left out, as the donor's own keys move them.
+
 Checking against the rig: with `--rig rig-np005.glb` (or $YO3_RIG, or logs/designer-pack/blender/rig-np005.glb when it
 exists) every weighted joint must be a bone of that rig, in its place, or the conversion stops naming the bone and the
 nearest bone names; `--no-rig-check` skips it. The rig is made by tools/models/export-rig.py from your game files."""
@@ -141,6 +149,186 @@ def check_joints(used, rig, positions):
         d = max(abs(a - b) for a, b in zip(rig[jn], positions[jn]))
         if d > 0.75: raise ValueError('the bone %r moved %.1f units from the rig (do not move bones: only their weights matter)' % (jn, d))
 
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Bones of our own and the part's own animations (docs/designer-guide.md, "Bones and animation of your own")
+
+FPS = 30                    # the game's animation rate: Blender frame N is game frame N, the scene at 30 fps
+IDENTITY = (0.0, 0.0, 0.0, 1.0)
+SWINGING = ('mant', 'skirt', 'eri_', 'hair')       # yo3_data::bake::is_swinging: joints the part's keys may override
+
+def q_mul(a, b):
+    ax, ay, az, aw = a; bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+
+def q_conj(a): return (-a[0], -a[1], -a[2], a[3])
+
+def q_norm(a):
+    n = sum(c * c for c in a) ** 0.5 or 1.0
+    return tuple(c / n for c in a)
+
+def q_slerp(a, b, t):
+    d = sum(x * y for x, y in zip(a, b))
+    if d < 0: b, d = tuple(-c for c in b), -d
+    if d > 0.9995: return q_norm(tuple(x + (y - x) * t for x, y in zip(a, b)))
+    import math
+    th = math.acos(min(1.0, d)); s = math.sin(th)
+    ka, kb = math.sin((1 - t) * th) / s, math.sin(t * th) / s
+    return q_norm(tuple(ka * x + kb * y for x, y in zip(a, b)))
+
+def q_rotate(q, v):
+    """The vector `v` turned by the unit quaternion `q` (x, y, z, w)."""
+    x, y, z, w = q
+    t = (2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0]))
+    return (v[0] + w * t[0] + (y * t[2] - z * t[1]), v[1] + w * t[1] + (z * t[0] - x * t[2]), v[2] + w * t[2] + (x * t[1] - y * t[0]))
+
+def node_rotation(n):
+    """A node's rest rotation (x, y, z, w): its `rotation`, or the turn of its `matrix` (no shear assumed)."""
+    if 'matrix' in n:
+        m = n['matrix']; cols = []
+        for c in range(3):
+            l = (m[c * 4] ** 2 + m[c * 4 + 1] ** 2 + m[c * 4 + 2] ** 2) ** 0.5 or 1.0
+            cols.append((m[c * 4] / l, m[c * 4 + 1] / l, m[c * 4 + 2] / l))
+        r = [[cols[c][rr] for c in range(3)] for rr in range(3)]
+        tr = r[0][0] + r[1][1] + r[2][2]
+        if tr > 0:
+            s = (tr + 1) ** 0.5 * 2; return q_norm(((r[2][1] - r[1][2]) / s, (r[0][2] - r[2][0]) / s, (r[1][0] - r[0][1]) / s, 0.25 * s))
+        i = max(range(3), key=lambda k: r[k][k]); j, k = (i + 1) % 3, (i + 2) % 3
+        s = (1 + r[i][i] - r[j][j] - r[k][k]) ** 0.5 * 2
+        q = [0.0] * 4; q[i] = 0.25 * s; q[j] = (r[j][i] + r[i][j]) / s; q[k] = (r[k][i] + r[i][k]) / s; q[3] = (r[k][j] - r[j][k]) / s
+        return q_norm(tuple(q))
+    return q_norm(tuple(n.get('rotation', IDENTITY)))
+
+def is_swinging_name(name): return not name.endswith('root') and name.startswith(SWINGING)
+
+def new_bones(weighted, rig, rig_pos, positions, nodes, parent_of, node_named, joint_nodes):
+    """The weighted joints that are bones of the designer's own: not in the rig, and descending from a rig bone through new
+    bones only. Raises ValueError for one that does not (a bone hung from nothing the game has), a name the file format
+    cannot take, or a new bone sitting in the place of a rig bone under a near name (a renamed rig bone)."""
+    import difflib, re
+    new = {jn for jn in weighted if jn not in rig}
+    for jn in sorted(new):
+        if jn == 'neutral_bone':
+            raise ValueError("a vertex group named 'neutral_bone' (Blender's exporter writes it for vertices whose vertex groups match no bone of the armature: a misspelt or deleted group)")
+        if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,30}', jn):
+            raise ValueError('new bone %r: a name of letters, digits and _ (at most 31, starting with a letter)' % jn)
+        if jn not in node_named: raise ValueError('a vertex group named %r is not a bone of the armature' % jn)
+        k, seen = node_named[jn], set()
+        while parent_of.get(k) in joint_nodes and k not in seen:
+            seen.add(k); k = parent_of[k]
+            if nodes[k].get('name') in rig: break
+        else:
+            raise ValueError('new bone %r hangs from no bone of the rig (a new bone must be a child of a rig bone, directly or through other new bones)' % jn)
+        if nodes[k].get('name') not in rig:
+            raise ValueError('new bone %r hangs from no bone of the rig (a new bone must be a child of a rig bone, directly or through other new bones)' % jn)
+        near = [n for n in difflib.get_close_matches(jn, rig, n=3, cutoff=0.8) if max(abs(a - b) for a, b in zip(rig_pos[n], positions[jn])) < 0.75]
+        if near:
+            raise ValueError('the bone %r is where the rig\'s %r is: a renamed rig bone? (do not rename bones: only weights matter; a new bone needs a name and a place of its own)' % (jn, near[0]))
+    return new
+
+def animations(g, nodes, parent_of, node_named, pos, emit):
+    """The part's own animations: {action name: {joint: [(kind, [(frame, floats)])]}} from the glTF's animations, for the joints
+    named in `emit`. Rotation keys are the stored form the game reads (w, then x, y, z of the inverse, in the game's axes) as
+    the turn of the bone from its bind pose in the world's axes at bind, relative to its parent; position keys the joint's local
+    offset in the game's axes. One key per frame at 30 a second (Blender frame N = game frame N); a joint whose action never
+    leaves its bind pose has no track. Returns (animations, notes): notes name the sampling rates that do not fit."""
+    j = g.j
+    wrot = {}
+    def world_rot(i):
+        if i not in wrot:
+            q = node_rotation(nodes[i])
+            wrot[i] = q_norm(q_mul(world_rot(parent_of[i]), q)) if i in parent_of else q
+        return wrot[i]
+    out, notes = {}, []
+    for ai, anim in enumerate(j.get('animations', [])):
+        name = anim.get('name') or 'animation%d' % ai
+        chans = {}
+        for ch in anim['channels']:
+            node, path = ch['target'].get('node'), ch['target']['path']
+            if node is None or path not in ('rotation', 'translation'): continue
+            if nodes[node].get('name') not in emit: continue
+            sm = anim['samplers'][ch['sampler']]
+            times = [r[0] for r in g.accessor(sm['input'])]
+            vals = g.accessor(sm['output'])
+            if sm.get('interpolation') == 'CUBICSPLINE': vals = vals[1::3]
+            chans.setdefault(node, {})[path] = (times, vals, sm.get('interpolation', 'LINEAR') == 'STEP')
+        if not chans: continue
+        t_all = [t for c in chans.values() for tv in c.values() for t in tv[0]]
+        off = [abs(t * FPS - round(t * FPS)) for t in t_all]
+        if max(off) > 0.06: notes.append('action %r has keys between frames (not on a 30 a second timeline: set the scene to 30 fps): resampled' % name)
+        f0, f1 = round(min(t_all) * FPS), round(max(t_all) * FPS)       # Blender 5.3 writes a key at frame N as N/30 seconds
+        joints = {}
+        for node, c in chans.items():
+            jn = nodes[node]['name']
+            p = parent_of.get(node)
+            rest_q = node_rotation(nodes[node])
+            rb = world_rot(p) if p is not None else IDENTITY
+            rest_t = nodes[node].get('translation', [0.0, 0.0, 0.0])
+            def at(path, t):
+                times, vals, step = c[path]
+                if t <= times[0]: return vals[0]
+                if t >= times[-1]: return vals[-1]
+                k = next(i for i in range(1, len(times)) if times[i] >= t)
+                if step: return vals[k - 1]
+                u = (t - times[k - 1]) / ((times[k] - times[k - 1]) or 1.0)
+                if path == 'rotation': return q_slerp(tuple(vals[k - 1]), tuple(vals[k]), u)
+                return tuple(a + (b - a) * u for a, b in zip(vals[k - 1], vals[k]))
+            rot_keys, pos_keys, last, moved_r, moved_p = [], [], None, False, False
+            for f in range(f0, f1 + 1):
+                t = f / FPS
+                if 'rotation' in c:
+                    q = q_norm(tuple(at('rotation', t)))
+                    d = q_norm(q_mul(q_mul(rb, q_mul(q, q_conj(rest_q))), q_conj(rb)))       # the turn in the world's axes at bind
+                    if last is not None and sum(a * b for a, b in zip(d, last)) < 0: d = tuple(-x for x in d)
+                    last = d
+                    gx, gy, gz, w = -d[0], -d[1], d[2], d[3]                               # glTF -> game axes: one mirror in z
+                    rot_keys.append((f, (w, -gx, -gy, -gz)))                                # the key stores the inverse
+                    moved_r = moved_r or abs(d[3]) < 0.99999
+                if 'translation' in c:
+                    tr = at('translation', t)
+                    dv = q_rotate(rb, tuple(a - b for a, b in zip(tr, rest_t)))
+                    here = pos[node]; up = pos[p] if p is not None else (0.0, 0.0, 0.0)
+                    rest = (here[0] - up[0], here[1] - up[1], -(here[2] - up[2]))        # the part's own frame offset, game axes
+                    pos_keys.append((f, (rest[0] + dv[0], rest[1] + dv[1], rest[2] - dv[2])))
+                    moved_p = moved_p or max(abs(x) for x in dv) > 1e-3
+            tracks = []
+            if rot_keys and moved_r: tracks.append((0, rot_keys))
+            if pos_keys and moved_p: tracks.append((2, pos_keys))
+            if tracks: joints[jn] = tracks
+        if joints: out[name] = joints
+    return out, notes
+
+def part_animations(g, rig):
+    """(animations, notes, ignored) of a glb read against a rig (`rig_joints()`, or None): `animations()` for the joints that are
+    new bones or the rig's swinging ones, and `ignored`, the other joints some action moves (the donor's keys move those)."""
+    j = g.j; nodes = j['nodes']
+    parent_of = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
+    node_named = {n.get('name'): i for i, n in enumerate(nodes)}
+    joint_nodes = {k for sk in j.get('skins', []) for k in sk['joints']}
+    pos = world_positions(j)
+    names = {nodes[k].get('name', '') for k in joint_nodes}
+    emit = {n for n in names if (rig is not None and n not in rig) or is_swinging_name(n)}
+    if not j.get('animations'): return {}, [], []
+    mine, notes = animations(g, nodes, parent_of, node_named, pos, emit)
+    every, _ = animations(g, nodes, parent_of, node_named, pos, names)
+    ignored = sorted({jn for a in every.values() for jn in a} - {jn for a in mine.values() for jn in a} - emit)
+    return mine, notes, ignored
+
+def animation_tops(anims):
+    """The yo3mdl animation items (`0x28`) for `animations()`'s result, and the frame rate item that goes before them."""
+    tops = [(1, FPS)] if anims else []
+    for name in sorted(anims):
+        items = []
+        for jn, tracks in anims[name].items():
+            keys = []
+            for kind, ks in tracks:
+                raw = [struct.pack('<H%df' % len(v), f, *v) for f, v in ks]
+                keys.append((kind, raw))
+            items.append((0x29, jn.encode(), keys))
+        tops.append((0x28, dict(name=name.encode(), items=items)))
+    return tops
+
 def convert(data, name, rig=None, rename=None, frame_name=None):
     """The part's .mdl bytes and its textures [(file name, PNG bytes)]. `rig` is `rig_joints()` of the rig to check the
     weighted joints against, or None. `rename` {joint: name} writes a joint under another name (a player item's hair and
@@ -186,8 +374,16 @@ def convert(data, name, rig=None, rename=None, frame_name=None):
             for v in tri:
                 for k in range(4):
                     if W[v][k] > 0: weighted.add(joints[J[v][k]])
+    joint_nodes = {k for sk in j['skins'] for k in sk['joints']}
+    new = set()
     if rig is not None:
-        check_joints(weighted, rig, {n: (pos[node_named[n]][0], pos[node_named[n]][1], -pos[node_named[n]][2]) for n in weighted if n in node_named})
+        positions = {n: (pos[node_named[n]][0], pos[node_named[n]][1], -pos[node_named[n]][2]) for n in weighted if n in node_named}
+        new = new_bones(weighted, rig, rig, positions, nodes, parent_of, node_named, joint_nodes)
+        check_joints(weighted - new, rig, positions)
+    # The part's own animations: for the new bones and the rig's cape, skirt, collar and hair joints.
+    emit = {n.get('name') for k, n in enumerate(nodes) if k in joint_nodes and ((rig is not None and n.get('name') not in rig) or is_swinging_name(n.get('name', '')))}
+    anims, notes = animations(g, nodes, parent_of, node_named, pos, emit) if j.get('animations') and emit else ({}, [])
+    for note in notes: print('note: ' + note, file=sys.stderr)
     items, tops = [], []
     seen_materials = {}
     out_textures = []
@@ -237,7 +433,7 @@ def convert(data, name, rig=None, rename=None, frame_name=None):
             subs.append((0x46, dict(name=rename.get(jn, jn).encode(), n=len(lst), idruns=idruns, vals=vals, vruns=vruns, mat=ibm)))
         items.append((0x14, dict(name=mn.encode(), pos=pos_b, face_ctl=runs, face_sizes=[3] * faces, sub=subs)))
     frame = dict(name=frame_name.encode(), items=[(0xc, None)] + items)
-    return yo3mdl.encode(tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, {k for sk in j['skins'] for k in sk['joints']}, rename)), (10, frame), (0xff, None)]), out_textures
+    return yo3mdl.encode(animation_tops(anims)[:1] + tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes, rename)), (10, frame)] + animation_tops(anims)[1:] + [(0xff, None)]), out_textures
 
 def find_rig(argv):
     """The rig .glb to check against: --rig, $YO3_RIG, or the designer pack's, else None."""

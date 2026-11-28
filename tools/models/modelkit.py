@@ -35,31 +35,40 @@ def game_dir(arg=None):
     return None
 
 
-def find_rig(arg=None):
-    """The rig .glb: `--rig`, $YO3_RIG, logs/models/rig/rig-np005.glb (`task models:rig`), the older designer pack's; else None."""
-    for cand in (arg, os.environ.get('YO3_RIG'), os.path.join(WORK, 'rig', 'rig-np005.glb'),
-                 os.path.join(ROOT, 'logs', 'designer-pack', 'blender', 'rig-np005.glb')):
+def rig_stem(donor=5):
+    """The rig's file stem for a donor body: `rig-np005`, `rig-np016`."""
+    return 'rig-np%03d' % int(donor)
+
+
+def find_rig(arg=None, donor=5):
+    """The rig .glb: `--rig`, $YO3_RIG, logs/models/rig/rig-npNNN.glb of the donor (`task models:rig`, np005 by default), the
+    older designer pack's (np005); else None."""
+    cands = [arg, os.environ.get('YO3_RIG') if int(donor) == 5 else None, os.path.join(WORK, 'rig', rig_stem(donor) + '.glb')]
+    if int(donor) == 5:
+        cands.append(os.path.join(ROOT, 'logs', 'designer-pack', 'blender', 'rig-np005.glb'))
+    for cand in cands:
         if cand and os.path.isfile(cand):
             return cand
     return None
 
 
-def ensure_rig(game=None, quiet=False):
-    """The rig .glb, made with Blender from the player's game files when none exists yet (`logs/models/rig`)."""
-    rig = find_rig()
+def ensure_rig(game=None, quiet=False, donor=5):
+    """The rig .glb of a donor, made with Blender from the player's game files when none exists yet (`logs/models/rig`)."""
+    rig = find_rig(None, donor)
     if rig:
         return rig
     out = os.path.join(WORK, 'rig')
     cmd = ['blender', '--background', '--python', os.path.join(HERE, 'export-rig.py'), '--']
     if game:
         cmd += ['--game-dir', game]
-    cmd += ['--out', out]
+    cmd += ['--donor', str(int(donor)), '--out', out]
     r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode or not os.path.isfile(os.path.join(out, 'rig-np005.glb')):
+    glb = os.path.join(out, rig_stem(donor) + '.glb')
+    if r.returncode or not os.path.isfile(glb):
         raise SystemExit('could not make the rig (is Blender installed and the game found?):\n' + (r.stdout + r.stderr)[-1500:])
     if not quiet:
         print('made the rig in', out, file=sys.stderr)
-    return os.path.join(out, 'rig-np005.glb')
+    return glb
 
 
 def rig_joints(path):

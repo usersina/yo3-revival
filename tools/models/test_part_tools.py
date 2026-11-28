@@ -43,6 +43,34 @@ class Check(unittest.TestCase):
         self.assertIn("'neck_face'", bones[0]['text']); self.assertIn("'neck_fac'", bones[0]['text'])
         self.assertTrue(rep.failed)
 
+    def test_a_new_bone_hanging_from_a_rig_bone_passes_and_one_hanging_from_nothing_fails(self):
+        rep = pc.check_glb(fx.box_glb(top='wing_01'), 'box.glb', {'under': RIG['under']})
+        self.assertEqual({r['level'] for r in rows(rep, 'bones')}, {'PASS'}, rep.render())
+        self.assertIn('1 new bone', rows(rep, 'bones')[0]['text'])
+        rep = pc.check_glb(fx.box_glb(top='wing_01'), 'box.glb', {'mant_root': (0.0, 147.0, 2.7)})
+        self.assertEqual(rows(rep, 'bones')[0]['level'], 'FAIL'); self.assertIn('hangs from no bone', rows(rep, 'bones')[0]['text'])
+
+    def test_the_actions_are_checked_against_the_donors_set_names_and_a_loop_that_fits_the_idle(self):
+        sets = [('draw_00c', 64), ('summon_00c', 108)] + [('set%d' % i, 50) for i in range(43)] + [('posture_00a', 91)] + [('set%d' % i, 50) for i in range(6)]
+        pc._INFO[('/g', 5)] = dict(joints={'under'}, sets=sets, camera=dict(pc.PICKER))
+        s2 = 0.5 ** 0.5
+        data = fx.with_animation(fx.box_glb(top='wing_01'), 'summon_00c', 'wing_01', [1 / 30, 11 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        data = fx.with_animation(data, 'sumon_00c', 'wing_01', [1 / 30, 11 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        data = fx.with_animation(data, 'all', 'wing_01', [1 / 30, 1.0], [(0, 0, 0, 1), (0, 0, s2, s2)])        # 29 frames: not a divisor of 90
+        rep = pc.check_glb(data, 'box.glb', {'under': RIG['under']}, game='/g')
+        anim = rows(rep, 'animation')
+        text = ' | '.join(r['level'] + ' ' + r['text'] for r in anim)
+        self.assertIn('PASS summon_00c: frames 1..11', text)
+        self.assertTrue(any(r['level'] == 'WARN' and "'sumon_00c'" in r['text'] and 'summon_00c' in r['text'] for r in anim), text)
+        self.assertTrue(any(r['level'] == 'WARN' and 'not a multiple' in r['text'] for r in anim), text)
+        self.assertFalse(rep.failed, rep.render())
+
+    def test_an_action_on_a_donor_bone_is_reported_as_left_out(self):
+        s2 = 0.5 ** 0.5
+        data = fx.with_animation(fx.box_glb(), 'all', 'neck_face', [0.0, 0.1], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        rep = pc.check_glb(data, 'box.glb', RIG)
+        self.assertTrue(any(r['level'] == 'WARN' and 'neck_face' in r['text'] for r in rows(rep, 'animation')), rep.render())
+
     def test_a_moved_bone_fails(self):
         rep = pc.check_glb(fx.box_glb(), 'box.glb', {'under': (0, 100, 0), 'neck_face': (0, 160, 0)})
         self.assertEqual(rows(rep, 'bones')[0]['level'], 'FAIL'); self.assertIn('moved', rows(rep, 'bones')[0]['text'])

@@ -63,6 +63,13 @@ def meshes(nd):
         if t == 0x14: yield v
         elif t == 10: yield from meshes(v)
 
+def skeleton_root(model):
+    """The model's skeleton frame: the top frame with the hips `under` somewhere below it (`body_sk` in np000-np008 and np024,
+    `jyudai02_sk`, `yohan01_sk`... in the GX bodies and the twins: one per character), or None."""
+    def has(nd):
+        return nd['name'] == b'under' or any(t == 10 and has(c) for t, c in nd['items'])
+    return next((v for t, v in model if t == 10 and has(v) and not any(m for m in meshes(v))), None)
+
 def skeleton(model):
     """[(name, parent, bind position in game axes)]: the frames give the hierarchy (their own matrices are not the bind
     pose); a weighted joint's position is the inverse of its inverse bind matrix; the others (a root, a helper) take their
@@ -81,11 +88,11 @@ def skeleton(model):
             m = [struct.unpack('<16f', v) for t, v in nd['items'] if t == 0xb]
             if m and all(abs(m[0][i] - (1.0 if i % 5 == 0 else 0.0)) < 1e-3 for i in (0, 1, 2, 4, 5, 6, 8, 9, 10)) and parent is not None and name != 'sk':
                 pos = tuple(at[i] + m[0][12 + i] for i in range(3))     # an unrotated frame: its offset from the parent is in the world's axes
-        if name != 'body_sk': out.append((name, parent, pos))
+        if nd is not root: out.append((name, parent, pos))
         for t, c in nd['items']:
-            if t == 10: walk(c, name if name != 'body_sk' else None, pos)
-    for t, v in model:
-        if t == 10 and v['name'] == b'body_sk': walk(v, None, (0.0, 0.0, 0.0))
+            if t == 10: walk(c, name if nd is not root else None, pos)
+    root = skeleton_root(model)
+    if root is not None: walk(root, None, (0.0, 0.0, 0.0))
     return out
 
 def frame_tree(model):
@@ -94,12 +101,17 @@ def frame_tree(model):
     def walk(nd, parent):
         name = nd['name'].decode()
         m = [struct.unpack('<16f', v) for t, v in nd['items'] if t == 0xb]
-        if name != 'body_sk': out.append((name, parent, tuple(m[0][12:15]) if m else (0.0, 0.0, 0.0)))
+        if nd is not root: out.append((name, parent, tuple(m[0][12:15]) if m else (0.0, 0.0, 0.0)))
         for t, c in nd['items']:
-            if t == 10: walk(c, name if name != 'body_sk' else None)
-    for t, v in model:
-        if t == 10 and v['name'] == b'body_sk': walk(v, None)
+            if t == 10: walk(c, name if nd is not root else None)
+    root = skeleton_root(model)
+    if root is not None: walk(root, None)
     return out
+
+def head_alias(have):
+    """{'neck_face': 'face'} for a donor whose head joint is `face` (the GX bodies and the twins), else {}: the avatar master's
+    joints that hang under its `neck_face` hang under the donor's head, and its `neck_face` is not a second head."""
+    return {'neck_face': 'face'} if 'face' in have and 'neck_face' not in have else {}
 
 def extra_joints(game, have):
     """The avatar master's joints the donor lacks (cape `mant_*`, skirt `skirt_*`/`group1`, collar `eri_*`, hair the donor
@@ -117,8 +129,10 @@ def extra_joints(game, have):
                     if st == 0x46: known.setdefault(d['name'].decode(), tuple(inverse_affine(struct.unpack('<16f', d['mat']))[12:15]))
     where = dict(have)
     out = []
+    alias = head_alias(have)
     for name, parent, local in frame_tree(master):
-        if name in have or name == 'card_single_sk': continue
+        if name in have or name == 'card_single_sk' or name in alias: continue
+        parent = alias.get(parent, parent)
         if name in known: pos = known[name]
         elif parent in where: pos = tuple(where[parent][i] + local[i] for i in range(3))
         else: continue
@@ -135,6 +149,7 @@ def main():
     print('%d joints' % len(joints))
     bl = lambda p: mathutils.Vector((p[0], p[2], p[1]))     # game (x, y, z) -> Blender (x, z, y)
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = 30; bpy.context.scene.render.fps_base = 1.0      # the game's animation rate
     arm = bpy.data.armatures.new('rig'); obj = bpy.data.objects.new('rig', arm)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
@@ -158,7 +173,7 @@ def main():
     bpy.ops.object.mode_set(mode='OBJECT')
     # Reference objects (not skinned, named REF_*): a head the size of the donor's, and the ground.
     col = bpy.data.collections.new('reference'); bpy.context.scene.collection.children.link(col)
-    head = where['neck_face']
+    head = where['neck_face'] if 'neck_face' in where else where['face']
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(head.x, head.y + 0.8, head.z + 7.5))
     h = bpy.context.active_object; h.name = 'REF_head'; h.scale = (7.6, 8.8, 10.2); h.display_type = 'WIRE'
     bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, 0)); g = bpy.context.active_object; g.name = 'REF_ground'

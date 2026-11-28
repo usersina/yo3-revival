@@ -396,6 +396,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     let mut grafted: Vec<Frame> = vec![];
     let mut textures: Vec<(String, Vec<u8>)> = vec![];
     let mut part_skeletons: Vec<Skeleton> = vec![];
+    let mut part_actions: Vec<crate::rigs::Action> = vec![];
     for part in &parts {
         let is_disk = figure.disk.as_ref().is_some_and(|d| std::ptr::eq(d, *part));
         let path = format!("data/avatar/{}.mdl", part.model);
@@ -466,6 +467,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             }
         }
         part_skeletons.push(skeleton(&pm));
+        part_actions.extend(crate::rigs::actions_of(&pm));
     }
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
     for mut frame in grafted {
@@ -569,9 +571,15 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             index += 1;
         }
     }
+    // The parts' own keys (a designer's new bones, animated in Blender: `rigs`) for the joints they added and for the swinging joints
+    // the model has; the baked follow-through leaves those alone.
+    let own_keys = {
+        let allowed = |j: &[u8]| added.iter().any(|a| a == j) || (crate::bake::is_swinging(j) && names.contains(j));
+        crate::rigs::apply(&mut model, &part_actions, &allowed)
+    };
     // Follow-through for the cape, skirt, collar and hair joints the parts brought: from the body's own motion in each set,
     // where the master's keys leave them still (or everywhere).
-    crate::bake::swing(&mut model, &added, figure.swing);
+    crate::bake::swing_skipping(&mut model, &added, figure.swing, &own_keys);
     if figure.head != 1.0 { scale_head(&mut model, &bind, figure.head) }
     if figure.scale != 1.0 || figure.width != 1.0 {
         let (s, w) = (figure.scale, figure.scale * figure.width);

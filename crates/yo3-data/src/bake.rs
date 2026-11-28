@@ -123,7 +123,7 @@ fn turn(v: V) -> M {
 }
 
 /// A track's value at frame `f`: the keys hold (u16 frame, floats); `n` floats, a quaternion when `quat`.
-fn sample(keys: &[Vec<u8>], f: f32, n: usize, quat: bool) -> Option<Vec<f32>> {
+pub(crate) fn sample(keys: &[Vec<u8>], f: f32, n: usize, quat: bool) -> Option<Vec<f32>> {
     let frame = |k: &Vec<u8>| u16::from_le_bytes([k[0], k[1]]) as f32;
     let value = |k: &Vec<u8>| (0..n).map(|i| f32_at(k, 2 + 4 * i)).collect::<Vec<f32>>();
     let (first, last) = (keys.first()?, keys.last()?);
@@ -178,7 +178,7 @@ fn is_still(tracks: &[Track]) -> bool {
 }
 
 /// The last frame any joint of the set is keyed at (1 for a set without keys).
-fn last_frame(set: &Animation) -> usize {
+pub(crate) fn last_frame(set: &Animation) -> usize {
     let mut n = 1u16;
     for item in &set.items {
         if let AnimationItem::Joint(_, tracks) = item {
@@ -191,6 +191,11 @@ fn last_frame(set: &Animation) -> usize {
 /// Gives the swinging joints among `joints` their follow-through keys in every animation set, `mode` saying which sets.
 /// Returns how many (set, joint) tracks it wrote.
 pub fn swing(model: &mut Model, joints: &[Name], mode: Swing) -> usize {
+    swing_skipping(model, joints, mode, &HashSet::new())
+}
+
+/// [`swing`], leaving the (set number, joint) pairs in `keyed` alone: a part's own keys for them ([`crate::rigs`]).
+pub fn swing_skipping(model: &mut Model, joints: &[Name], mode: Swing, keyed: &HashSet<(usize, Name)>) -> usize {
     if mode == Swing::Off { return 0 }
     let nodes = nodes_of(model);
     let index: HashMap<&[u8], usize> = nodes.iter().enumerate().map(|(i, n)| (n.name.as_slice(), i)).collect();
@@ -199,8 +204,11 @@ pub fn swing(model: &mut Model, joints: &[Name], mode: Swing) -> usize {
     if targets.is_empty() { return 0 }
     let fps = model.items.iter().find_map(|i| if let Top::Fps(f) = i { Some(*f as f32) } else { None }).unwrap_or(30.0);
     let mut written = 0;
+    let mut set_index = 0;
     for item in &mut model.items {
         let Top::Animation(set) = item else { continue };
+        set_index += 1;
+        let set_index = set_index - 1;
         let n = last_frame(set);
         if n < 3 { continue }
         let mut tracks: HashMap<usize, Vec<Track>> = HashMap::new();
@@ -211,6 +219,7 @@ pub fn swing(model: &mut Model, joints: &[Name], mode: Swing) -> usize {
         let mut baked: Vec<(usize, Vec<Track>)> = vec![];
         for &j in &targets {
             let Some(p) = nodes[j].parent else { continue };
+            if keyed.contains(&(set_index, nodes[j].name.clone())) { continue }
             let empty = vec![];
             let own = tracks.get(&j).unwrap_or(&empty);
             if mode == Swing::Fill && !is_still(own) { continue }

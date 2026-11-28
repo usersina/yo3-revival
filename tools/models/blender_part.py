@@ -35,7 +35,51 @@ def mix(*parts):
         for j, w in d.items(): out[j] = out.get(j, 0.0) + f * w
     return {j: w for j, w in out.items() if w > 1e-3}
 
-def build(rig_path, name, verts, faces, weights, material, pixels, outward, out_dir, size=256):
+def add_bones(rig, bones):
+    """Adds bones of the designer's own to the rig: `bones` is [(name, parent, head, tail)] in the game's axes, each hung from
+    a rig bone or an earlier new one (`gltf-to-mdl.py` takes new bones that descend from a rig bone; rig bones are never
+    moved or renamed). Call it after the rig is open (`build(..., setup=...)`)."""
+    import bpy
+    bl = lambda p: (p[0], p[2], p[1])
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    for name, parent, head, tail in bones:
+        b = rig.data.edit_bones.new(name)
+        b.head, b.tail = bl(head), bl(tail)
+        b.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+def action(rig, name, poses, interpolation='BEZIER'):
+    """An action of the rig named `name` (the game's set `summon_00c`, its number `3`, or `all`: a loop for every set): `poses`
+    is {frame: {bone: (axis, degrees) or a list of them}}, the bone turned that much about a world axis (a Blender (x, y, z) vector: x the
+    figure's left, y behind it, z up) from its bind pose, as the game's keys turn a joint in the axes the figure was bound in.
+    Frames are the game's (the scene runs at 30 a second); a bone not named in a frame is at its bind pose there."""
+    import bpy, mathutils, math
+    if rig.animation_data is None: rig.animation_data_create()
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    rig.animation_data.action = act
+    bones = {b for pose in poses.values() for b in pose}
+    for pb in rig.pose.bones:
+        pb.rotation_mode = 'QUATERNION'
+    for f in sorted(poses):
+        for bn in bones:
+            pb = rig.pose.bones[bn]
+            turns = poses[f].get(bn, ((0, 0, 1), 0.0))
+            if isinstance(turns[0], (int, float)) is False and isinstance(turns[0][0], (int, float)): turns = [turns]    # one turn, or a list of them
+            rest = rig.data.bones[bn].matrix_local.to_3x3()
+            turn = mathutils.Matrix.Identity(3)
+            for axis, deg in turns:
+                turn = turn @ mathutils.Matrix.Rotation(math.radians(deg), 3, mathutils.Vector(axis).normalized())
+            pb.rotation_quaternion = (rest.inverted() @ turn @ rest).to_quaternion()
+            pb.keyframe_insert('rotation_quaternion', frame=f)
+    for fc in act.fcurves if hasattr(act, 'fcurves') else []:
+        for k in fc.keyframe_points: k.interpolation = interpolation
+    for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0)
+    rig.animation_data.action = None
+    return act
+
+def build(rig_path, name, verts, faces, weights, material, pixels, outward, out_dir, size=256, setup=None):
     """Builds one skinned mesh and writes `out_dir/NAME.blend` and `NAME.glb`.
     verts   [(x, y, z)] in the game's axes.
     faces   [(vertex indices, {vertex index: (u, v)})]: the corners' UVs by vertex (v from the top, as glTF writes it).
@@ -45,6 +89,7 @@ def build(rig_path, name, verts, faces, weights, material, pixels, outward, out_
     import bpy, bmesh, mathutils
     bpy.ops.wm.open_mainfile(filepath=rig_path)
     rig = bpy.data.objects['rig']
+    if setup: setup(rig)                       # new bones and actions (add_bones, action)
     bl = lambda p: (p[0], p[2], p[1])
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
