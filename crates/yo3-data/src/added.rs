@@ -120,8 +120,15 @@ pub const FREE_HAIR_STYLE: u32 = 21;
 /// The duel disk styles a new disk takes: the game's table has 108 rows (its 53 disks, then the facial accessories' files),
 /// and the connection DLL's copy of it 128 (docs/avatar-items.md).
 pub const NEW_DISK_STYLES: std::ops::RangeInclusive<u32> = 108..=127;
+/// The hair front styles of new items (the connection DLL copies the game's tables, men's 0-32 and women's 33-63, to hold 192): men's 64-127
+/// and, besides the free [`FREE_HAIR_STYLE`], women's 128-191.
+pub const NEW_HAIR_MEN: std::ops::RangeInclusive<u32> = 64..=127;
+pub const NEW_HAIR_WOMEN: std::ops::RangeInclusive<u32> = 128..=191;
+/// The clothes styles of new items (the game's table has 109 rows, men's 0-60 and women's 61-108): men's 109-172, women's 173-236.
+pub const NEW_CLOTHES_MEN: std::ops::RangeInclusive<u32> = 109..=172;
+pub const NEW_CLOTHES_WOMEN: std::ops::RangeInclusive<u32> = 173..=236;
 
-/// A new avatar item (men's hair and duel disks are the categories the connection DLL's tables take yet): `id` a catalogue row the
+/// A new avatar item (hair front, clothes and duel disks are the categories the connection DLL's tables take yet): `id` a catalogue row the
 /// game leaves free, shown as `name` (text `text_id`), worn through `style`. Its files are made from the game's own: the
 /// model `from_model` (`mh001`) copied as `model` (`mh900`), the texture `from_texture` (`mh0100`) turned by `hue` degrees
 /// into `texture` (`mh9000`), in the launcher's folder (`avatar/`); the DLL reads them by full path.
@@ -130,9 +137,10 @@ pub struct AddedAvatarItem {
     pub id: u16,
     pub name: String,
     pub text_id: u32,
-    /// 1 men's hair, 8 duel disks.
+    /// 1 hair front, 6 clothes, 8 duel disks.
     pub category: u32,
-    /// 1 a men's part, 2 a women's (duel disks only: the women's hair window is not extended).
+    /// 1 a men's part, 2 a women's (a disk's style is shared: only the catalogue row differs; hair and clothes take the
+    /// sex's own style range).
     #[serde(default = "male")]
     pub kind: u8,
     pub style: u32,
@@ -681,12 +689,21 @@ pub fn check_avatar_items(items: &[AddedAvatarItem]) -> Result<(), String> {
             return Err(format!("{who}: the client's tables stop below id {AVATAR_IDS}"));
         }
         let style_ok = match item.category {
-            1 => item.kind == 1 && item.style < 33,
+            1 => match item.kind {
+                1 => item.style == FREE_HAIR_STYLE || NEW_HAIR_MEN.contains(&item.style),
+                2 => NEW_HAIR_WOMEN.contains(&item.style),
+                _ => false,
+            },
+            6 => match item.kind {
+                1 => NEW_CLOTHES_MEN.contains(&item.style),
+                2 => NEW_CLOTHES_WOMEN.contains(&item.style),
+                _ => false,
+            },
             8 => NEW_DISK_STYLES.contains(&item.style) && matches!(item.kind, 1 | 2),
             _ => false,
         };
         if !style_ok {
-            return Err(format!("{who}: only men's hair (category 1, style 0-32) and duel disks (category 8, style 108-127) are supported"));
+            return Err(format!("{who}: hair front (category 1: men's style 21 or 64-127, women's 128-191), clothes (6: men's 109-172, women's 173-236) and duel disks (8: style 108-127) are supported"));
         }
         if !AVATAR_TEXTS.contains(&item.text_id) || item.sub > 1 || item.hue.abs() > 180 {
             return Err(format!("{who}: text {} outside {AVATAR_TEXTS:?}, sub {} or hue {} out of range", item.text_id, item.sub, item.hue));
@@ -1177,6 +1194,17 @@ mod tests {
         }
         let twin = AddedAvatarItem { id: 51, text_id: 26901, ..hair() }; // the same style
         assert!(check_avatar_items(&[hair(), twin]).is_err());
+    }
+
+    #[test]
+    fn hair_and_clothes_take_the_sexs_own_new_styles() {
+        let item = |category, kind, style| AddedAvatarItem { id: 60, text_id: 26910, category, kind, style, ..hair() };
+        for (category, kind, style) in [(1, 1, 64), (1, 1, 127), (1, 2, 128), (1, 2, 191), (6, 1, 109), (6, 1, 172), (6, 2, 173), (6, 2, 236)] {
+            assert!(check_avatar_items(&[item(category, kind, style)]).is_ok(), "{category} {kind} {style}");
+        }
+        for (category, kind, style) in [(1, 1, 128), (1, 2, 127), (1, 2, 63), (1, 1, 192), (1, 1, 20), (6, 1, 173), (6, 2, 172), (6, 1, 108), (6, 2, 237), (6, 3, 120)] {
+            assert!(check_avatar_items(&[item(category, kind, style)]).is_err(), "{category} {kind} {style}");
+        }
     }
 
     #[test]
