@@ -8,7 +8,7 @@
 
 What it reads: every skinned mesh node not named REF_* (positions, UV 0, joints and weights, triangle indices), the skin's
 joint names (the donor's: `neck_face`, `upper_02`, ...), and the base colour image of each material (a PNG, a power of
-two up to 256 on a side). What it writes: one mesh per primitive in a frame called NAME, faces with their own corners,
+two up to 1024 on a side; the game's own are 256 or less). What it writes: one mesh per primitive in a frame called NAME, faces with their own corners,
 positions in the game's axes, UVs as stored (v from the top in both), each joint's weights (the four largest, summing to
 1), the material named as in Blender (keep its `hair`, `body`, `accessory` prefix: the game picks the material kind by it).
 
@@ -42,6 +42,10 @@ import json, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 're'))
 import yo3mdl
+
+# The biggest texture side the converter takes on a part: 1024, proven live (2026-11-28: 512 and 1024 faces in the picker, the
+# talk, the janken face and the duel's cut-ins, docs/designer-guide.md, "Textures"). The game's own parts are 256 or less.
+MAX_TEXTURE = 1024
 
 COMPONENT = {5120: ('b', 1), 5121: ('B', 1), 5122: ('h', 2), 5123: ('H', 2), 5125: ('I', 4), 5126: ('f', 4)}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
@@ -182,7 +186,7 @@ def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None
                 png = g.view(img['bufferView']) if 'bufferView' in img else None
                 if png is None: raise ValueError('the image must be embedded (export a .glb)')
                 w, h = png_size(png)
-                if w > 256 or h > 256 or w & (w - 1) or h & (h - 1): raise ValueError('texture %dx%d: a power of two up to 256' % (w, h))
+                if w > MAX_TEXTURE or h > MAX_TEXTURE or w & (w - 1) or h & (h - 1): raise ValueError('texture %dx%d: a power of two up to %d' % (w, h, MAX_TEXTURE))
                 tex = png
             meshes.append((node.get('name', name), P, T, J, W, tris, joints, mname, tex))
     if not meshes: raise ValueError('no skinned mesh in the file')

@@ -2,7 +2,7 @@
 """Puts a designer's .glb into the game's data in one command: the converted part into crates/yo3-data/assets/parts, and
 either an NPC's figure or a player item pointed at it, then `engine/added-cards.json` made again.
 
-    python3 tools/models/install.py PART.glb --npc NAME [--slot hair|outfit|cape|accessory|disk] [--mode replace|add]
+    python3 tools/models/install.py PART.glb --npc NAME [--slot hair|outfit|cape|accessory|disk|face] [--mode replace|add]
                                     [--name PARTNAME] [--tint RRGGBB] [--scale S] [--force] [--dry-run]
     python3 tools/models/install.py PART.glb --item hair|clothes|disk --item-name "Azure Fringe" [--kind 1|2] [--sub 0|1]
                                     [--id N] [--style N] [--text-id N] [--name PARTNAME] [--force] [--dry-run]
@@ -12,7 +12,9 @@ either an NPC's figure or a player item pointed at it, then `engine/added-cards.
 `assets/parts/PARTNAME.mdl` and its `.png` (PARTNAME: `--name`, else the file's name, lowercase letters, digits and `_`, up
 to 16), puts `own:PARTNAME` into the character's `figure` in `engine/added/npcs.json` in place of the part of the same kind
 (`--slot` to say which; `--mode add` keeps the old one) and runs tools/engine/added-cards.py. Installing the same name again
-only refreshes the files. The change to npcs.json is that one line.
+only refreshes the files. A face (`--slot face`, or a part with `flesh`/`eye` materials) is named `NAME_face` and replaces the figure's
+face; the expression textures `NAME_face_smile.png`, `_angry`, `_shocked`, `_closed` beside the .glb are written beside the part
+(yo3_data::figure::own_expression). An accessory or glasses part is added (`--mode add`) when the figure already wears one you want to keep. The change to npcs.json is that one line.
 
 **--item hair|clothes|disk**: the same conversion, written for a player's Avatar Settings: the head joint is written as
 `face` as the game's own hair and glasses weight it, and an entry goes into `engine/added/avatar-items.json`
@@ -69,6 +71,13 @@ def part_name(o):
     return n
 
 
+def face_name_problem(kind, name):
+    """Why a face part cannot be installed under `name`, or None: yo3_data::figure takes an own part named `face` or ending `_face` as the figure's face."""
+    if kind == 'face' and not (name == 'face' or name.endswith('_face')):
+        return 'a face is named so the figure builder knows it: use --name %s_face' % name
+    return None
+
+
 def set_figure(text, npc_name, new):
     """`text` of npcs.json with the `figure` of the NPC called `npc_name` replaced by `new`: that line only."""
     i = text.index('"name": ' + json.dumps(npc_name))
@@ -82,7 +91,7 @@ def set_figure(text, npc_name, new):
 def write_part(mdl, textures, name, frame_name=None):
     os.makedirs(mk.PARTS, exist_ok=True)
     for f in os.listdir(mk.PARTS):                     # NAME.png and NAME_k.png of an earlier install go
-        if f == name + '.png' or re.fullmatch(re.escape(name) + r'_\d+\.png', f): os.remove(os.path.join(mk.PARTS, f))
+        if f == name + '.png' or re.fullmatch(re.escape(name) + r'_(\d+|smile|angry|shocked|closed)\.png', f): os.remove(os.path.join(mk.PARTS, f))
     with open(os.path.join(mk.PARTS, name + '.mdl'), 'wb') as f: f.write(mdl)
     for tf, png in textures:
         with open(os.path.join(mk.PARTS, tf), 'wb') as f: f.write(png)
@@ -96,11 +105,14 @@ def regenerate():
 
 
 def convert(o, data, name, rename=None, frame_name=None):
+    """The converted part; a face (`NAME_face`) takes the expression textures beside the .glb (`NAME_smile.png`...)."""
     rigp = mk.find_rig(o['rig'])
     rig = mk.rig_joints(rigp) if rigp else None
     if rig is None: print('note: no rig found (task models:rig): the bone names are not compared', file=sys.stderr)
     try:
-        return mk.converter().convert(data, name, rig, rename, frame_name), rig
+        conv = mk.converter()
+        expressions = conv.expressions_beside(os.path.dirname(os.path.abspath(o['glb'])), name) if name == 'face' or name.endswith('_face') else None
+        return conv.convert(data, name, rig, rename, frame_name, expressions), rig
     except ValueError as e:
         sys.exit('conversion stopped: %s' % e)
 
@@ -131,7 +143,8 @@ def main(argv):
         want = {'hair': 'hair', 'clothes': 'outfit', 'disk': 'disk'}[o['item']]
         if kind != want and not o['slot']: print('note: the file looks like %s but is installed as %s' % (kind, want), file=sys.stderr)
         kind = want
-    if not kind: sys.exit('cannot tell what kind of part this is: give --slot hair|outfit|cape|accessory|disk')
+    if face_name_problem(kind, name): sys.exit(face_name_problem(kind, name))
+    if not kind: sys.exit('cannot tell what kind of part this is: give --slot hair|outfit|cape|accessory|disk|face')
     rename = {'neck_face': 'face'} if o['item'] and kind in ('hair', 'accessory') else None
     frame_name = ('duel_disc_' + name)[:30] if kind == 'disk' else None
     (mdl, textures), _ = convert(o, data, name, rename, frame_name)

@@ -134,9 +134,10 @@ class Convert(unittest.TestCase):
                 for i, v in zip(ids, d['vals']): total[i] = total.get(i, 0) + struct.unpack('<f', v)[0]
         self.assertTrue(all(abs(v - 1) < 1e-5 for v in total.values()))
 
-    def test_a_texture_that_is_not_a_power_of_two_up_to_256_is_refused(self):
-        for size in (300, 100):
+    def test_a_texture_that_is_not_a_power_of_two_up_to_1024_is_refused(self):
+        for size in (300, 100, 2048):
             with self.assertRaises(ValueError): g2m.convert(box_glb(size=size), 'x')
+        for size in (256, 512, 1024): g2m.convert(box_glb(size=size), 'x')
 
     def test_the_part_carries_the_chain_of_frames_down_to_its_weighted_joints(self):
         mdl, _ = g2m.convert(box_glb(), 'box_part')

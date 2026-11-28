@@ -259,7 +259,11 @@ closed `mf052`. A woman's `ff` faces have one mouth, so hers change the eyes (`f
 has closed eyes, so the fifth is the nearest) and the mouth is posed: the lip joints of animation set 46 are moved
 (`express` in `figure.rs`: the corners up for happy and down for angry and hurt, the jaw open for shocked). The game's
 women's mouths are drawn very small, so the change shows mainly when it opens; the figure keeps its own eye colour in
-all five (a face part's own eyes are another colour). Art the owner draws replaces them, under the same names:
+all five (a face part's own eyes are another colour). **A face of our own** (`own:NAME_face`, a part named `face` or ending `_face`)
+is not swapped for the game's: its duel faces wear its expression textures (`NAME_face_smile.png`, `_angry`, `_shocked`, `_closed`:
+the same mesh and UVs, so its eyes and mouth still move in the cut-ins; `figure::own_expression`) and, for an expression with no
+texture or with `faces=pose` in the figure line, have its face joints posed by the same `express` as the women's. Art the owner
+draws replaces them, under the same names:
 
 | File | Size | What |
 | --- | --- | --- |
@@ -308,6 +312,7 @@ are the same tables, one category at a time).
 | `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.3 (below; above 1 the cameras follow); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
 | `width=1.2` | on top of that, the width and depth (x and z), 0.7 to 1.4: a broad man or a slight one. Exact for the bind pose; a limb bent by an animation shears a little |
 | `head=1.3` | the head's size against the body's, 0.8 to 1.6: a child's proportions on the adult donor (`scale=0.78,head=1.3`, Noah and Weevil). Each vertex moves away from the head joint's bind position by its weight on the head joints (the face, hair, hat and eyes grow together and still turn with the head; the neck blends). The expression joints and the camera keep their places, so past about 1.5 the mouth sits low on a big face |
+| `faces=pose` | an own face's duel faces pose its face joints even where the part has expression textures |
 | `motion=a` `b` `bake` `none` | which keys the joints a figure adds (cape, skirt, collar, hair) take: the master's file `a` or `b` with the baked follow-through filling the sets where the master holds a joint still (default `a`), `bake` for the baked keys in every set, `none` for no keys at all |
 | `disk=dd004+dd0043` | a duel disk in place of the donor's own: a `dd` part of the game's (or `own:NAME`) with an optional texture (`dd0043` is the black one). The donor's disk frame (`duel_disc_DA_obj`, its numbered twin, `duel_disc1`, `disk`) goes, the part's `duel_disc...` frame takes its place under the donor's name, its children take the donor's names where the donor keyed them (the cards' visibility) and the avatar master's keys otherwise (the arcs); the joints `disc_root`, `disc_arc_01`... are shared, with the same bind. Tested on all 25 donors with three kinds of disk part (`dd004` arc, `dd007` with a field hand of cards, `dd010` prefixed arcs): the donors' own disk goes whatever its shape, including the GX donors' arc disks (np009-np016), np014's `ddisk`, np017/np022/np024's `disk` frames and np018's single mesh. The donors' loose disk pieces go too (np010, np012, np014 and np016 keep their `opt09_tefuda_DD`/`opt10_tefuda_DD` hands of cards beside the disk frame, np019 a mesh weighted to `disc_root`: `is_loose_disk_piece`), so the part's own are the only ones, and a part frame the donor does not name (`duel_disc_DA_obj_opt09_tefuda_DD`) takes the master's key of its plain name. The field hand `opt08_tefuda_FD`, which the master does not key, is hidden by a key. Live: see [Motion and donors](#motion-and-donors) |
 | `PART~RRGGBB` | the part's main texture turned towards that colour, the way the client does hair: Avatar Settings' Hair Colour sends an RGB (`HairColorChange` `0x42B6E0`, to `AvatarViewer` `0x4DEB20`, which hands it to the avatar's scene node) that multiplies the texture, and every hair texture is one orange picture. `tint` in `figure.rs` takes each saturated pixel as the colour scaled by its lightness against the picture's own (shadows darker, strokes of light lifted towards white), which keeps the style's cel shading and, unlike a plain multiply of the orange, reaches blondes, whites and blues; white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
@@ -417,6 +422,20 @@ corner 3 units for happy). `cargo run -p yo3-data --example figure_faces -- OUT.
 `figure::face_picture` is the one-face renderer the launcher's faces use. Limits: the hurt face drops the jaw a little and the
 chin outline moves with it; the eye colour of a one-eyed accessory (Yubel's patch) stays the figure's.
 
+**Faces of our own (2026-11-28).** `tools/models/sample-face.blender.py` builds `own:sample_face` (a head shell with eyes, brows and
+mouth painted, weighted region by region to `L_eye`/`R_eye`, `mabuta_upper`/`mabuta_lower`, `mayu_inner`/`mayu_outer`, the lip
+joints and `ago`) with its four expression textures, and `sample-glasses.blender.py` `own:sample_glasses` (an accessory on
+`neck_face`). The rig had the left eye, pupil and upper lid at the head joint (np005's own face weights none of them): `export-rig.py`
+now takes their bind positions from the avatar faces (`face_positions`, the left eye the mirror of the donor's right), so a face
+weighted to them turns about the right pivot. The joints the game moves, per set, are counted by
+`cargo run -p yo3-data --example face_keys -- data/model/np005.mdl`: the eyes turn (rotation keys) in 33 of the 53 sets, the upper
+lid in 7 (the damage, shock and posture loops, 42 to 48), the lower lid in 3, the lips in 4 (damage and shock), the jaw and brows in
+shock only; all other face-detail joints are keyed but held. Live (scratch server on 17443/18080, headless client on `:78`, a duel
+against a character wearing it): the picker and the talk scene show the face and its round glasses; the janken and the duel's five faces
+are the textures (`np025f0`-`f4`) and in the draw, summon and attack cut-ins the eyes turn with the head; Rafael and Valon wore the same face with a 512 and a
+1024 texture and no expression textures: posed duel faces, and Valon's cut-ins (draw, summon, attack) played without a crash or a fallback texture; Rafael wore the game's glasses `gl002` and Dartz the own ones. The lids and lips move under two units
+and are hard to catch in a screenshot: the keys, the weights and the preview's cut-in renders are the evidence.
+
 ## Authoring a 3D body
 
 A body is the game's `.mdl` ([format](client-internals.md#3d-models-mdl)). Ours keep a game body's skeleton and
@@ -513,7 +532,9 @@ glTF triangle counter-clockwise seen from outside keeps its corner order and bec
   largest and normalises). A rigid piece is one group at 1.
 - a UV map (`UVMap`), v from the top as glTF writes it;
 - one material whose name starts with the game's kind (`hair...`, `body...`, `accessory...`: the loader picks the kind by
-  the prefix) and a **Principled BSDF whose Base Color is an image**: PNG, a power of two up to 256 each way. **The game's
+  the prefix) and a **Principled BSDF whose Base Color is an image**: PNG, a power of two, 256 each way by default and up to 1024 (512 and 1024 were
+  proven live on a face in the picker, talk, janken face and cut-ins, 2026-11-28; the client filters a face down by 3 or more at 1024x768, so
+  a stripe pattern of one texel came out grey at both and the extra size shows nothing there). **The game's
   lighting is off for NPCs**, so paint the shading into the image (Dartz's: three tones, strand lines, one highlight band,
   darker tips). Alpha below 0.5 is cut out;
 - faces: the game culls back faces, so a single-sided shell like the hair needs its normals outward; at most 65,535
@@ -604,7 +625,7 @@ from the player's own files, so none of them is in git; they go to `logs/models/
 **The check** (`tools/models/part_check.py`; the converter's own refusals stay): *structure* (a skinned mesh, REF_* skipped);
 *bones* (every weighted vertex group is a bone of the rig and has not moved; Blender's exporter calls a vertex whose groups
 match no bone `neutral_bone`, which the check explains); *weights* (at most 4 a vertex, sums within 5%, none missing); *textures*
-(PNG, a power of two up to 256, one per material); *materials* (the game picks the kind by the name's prefix `hair`, `body`,
+(PNG, a power of two up to 1024, above 256 warns, one per material); *materials* (the game picks the kind by the name's prefix `hair`, `body`,
 `accessory`, `ddisk`, `flesh`, `eye`, `glass`; more than two materials warn); *polygons* (the format's 21,845 triangles a mesh is a
 FAIL; above the largest of the game's own parts of that kind warns: hair 276-3,113, clothes 4,982-7,843, accessories 32-1,520,
 disks 941-1,287, faces 598-1,042, measured on the retail files); *fit* (every vertex through the picker's camera at `--scale`,
