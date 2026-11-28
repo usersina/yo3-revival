@@ -231,6 +231,8 @@ itself; an NPC's model names its textures). The head joint parts call `face` is 
 carries and the donor lacks (collar `eri_`, skirt `skirt_`, cape `mant_`) come from the part's skeleton, and take their
 motion from the avatar master's `mmaster_a.mdl` (`motion=a`, or `b`, or `none`): its 53 sets are the NPC bodies' in the
 same order, with every joint animated. Built on the player's machine from their own files, like the mannequin.
+A player can wear new parts of the same kind as items: see [avatar items](avatar-items.md) (a character's coat and hair as player items
+are the same tables, one category at a time).
 
 ## Authoring a 3D body
 

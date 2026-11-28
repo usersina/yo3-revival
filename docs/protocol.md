@@ -280,6 +280,8 @@ team membership intact. Tests: `a_refused_last_player_deletion_preserves_their_s
   We send 512 bytes: the deck editor's protector loop (`0x47E490`) tests `pbin[id >> 3] & (1 << (id & 7))` for ids
   1 to 4096 (the count in `yo3pbininfo.bin`) with no length check (`0x51C260`), so 4096 bits = 512 bytes is exactly the
   size read (confirmed).
+  New avatar items add no wire field: `avatar1` holds the item's catalogue id in its category's slot and `pbin` its ownership bit (sub 1 and 2
+  rows are every player's, `World::free_items`; sub 0 rows are sold, `0x1B69`). See [avatar items](avatar-items.md).
 - `speech00`–`speech22` and `comment00`–`comment01`: text.
 
 ### Main screen (MainGamen polls `0x472EDC…`, global dispatcher `0x4F4A00`)
