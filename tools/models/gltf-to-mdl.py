@@ -2,7 +2,7 @@
 """Converts a glTF 2.0 binary (.glb) modelled in Blender on the donor's reference rig into a part file of the game's
 `.mdl` format plus its texture, ready to name in a figure (`avatar:own:NAME,...`, crates/yo3-data/assets/parts/).
 
-    python3 tools/models/gltf-to-mdl.py IN.glb [OUT_DIR] [--name NAME] [--rig RIG.glb | --no-rig-check]
+    python3 tools/models/gltf-to-mdl.py IN.glb [OUT_DIR] [--name NAME] [--rig RIG.glb | --no-rig-check] [--rename a=b,...] [--frame FRAME]
                                                                        writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png (OUT_DIR: crates/yo3-data/assets/parts)
 
 What it reads: every skinned mesh node not named REF_* (positions, UV 0, joints and weights, triangle indices), the skin's
@@ -22,6 +22,12 @@ Joints of its own: a part also carries a `body_sk` skeleton, the chain of frames
 meshes are weighted to (each frame a translation by the joint's offset from its parent, no rotation). A joint the donor
 body lacks (the cape's `mant_*`, a skirt's `skirt_*`, the collar's `eri_*`, hair joints the donor has not) is added from
 it, under its parent, and moves as the avatar master's does (`motion=`, yo3_data::figure); the others are the donor's.
+
+Renaming: `--rename neck_face=face` writes that joint under another name (a player item's hair and glasses weight the head
+joint as `face`; the bodies and NPC figures call it `neck_face`), in the weights and the part's skeleton.
+
+A duel disk part (`disk=own:NAME`): the figure builder wears the part's frame called `duel_disc...` that holds meshes, so
+name it so: `--frame duel_disc_NAME`, with the mesh weighted to `disc_root`.
 
 Checking against the rig: with `--rig rig-np005.glb` (or $YO3_RIG, or logs/designer-pack/blender/rig-np005.glb when it
 exists) every weighted joint must be a bone of that rig, in its place, or the conversion stops naming the bone and the
@@ -94,7 +100,7 @@ def png_size(png):
     if png[:8] != b'\x89PNG\r\n\x1a\n': raise ValueError('a texture that is not a PNG (export images as PNG: Auto picks it for an opaque or alpha image)')
     return struct.unpack('>II', png[16:24])
 
-def skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes):
+def skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes, rename=None):
     """The `body_sk` frame holding the chain from the root to each weighted joint: a frame per joint with no rotation and
     the translation from its parent's bind position (game axes: x, y, -z), children in the order the file lists them."""
     keep = set()
@@ -107,7 +113,8 @@ def skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes):
         here = game(k)
         mat = struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, here[0] - at[0], here[1] - at[1], here[2] - at[2], 1)
         kids = [(10, frame(c, here)) for c in nodes[k].get('children', []) if c in keep]
-        return dict(name=nodes[k].get('name', 'joint%d' % k).encode(), items=[(0xb, mat)] + kids)
+        jn = nodes[k].get('name', 'joint%d' % k)
+        return dict(name=(rename or {}).get(jn, jn).encode(), items=[(0xb, mat)] + kids)
     roots = [k for k in sorted(keep) if parent_of.get(k) not in keep]
     return dict(name=b'body_sk', items=[(10, frame(k, (0.0, 0.0, 0.0))) for k in roots])
 
@@ -134,9 +141,12 @@ def check_joints(used, rig, positions):
         d = max(abs(a - b) for a, b in zip(rig[jn], positions[jn]))
         if d > 0.75: raise ValueError('the bone %r moved %.1f units from the rig (do not move bones: only their weights matter)' % (jn, d))
 
-def convert(data, name, rig=None):
+def convert(data, name, rig=None, rename=None, frame_name=None):
     """The part's .mdl bytes and its textures [(file name, PNG bytes)]. `rig` is `rig_joints()` of the rig to check the
-    weighted joints against, or None."""
+    weighted joints against, or None. `rename` {joint: name} writes a joint under another name (a player item's hair and
+    glasses weight the head joint as `face`, the bodies as `neck_face`: `{'neck_face': 'face'}`), after the rig check."""
+    rename = rename or {}
+    frame_name = frame_name or name
     g = Glb(data); j = g.j
     nodes = j['nodes']
     pos = world_positions(j)
@@ -224,10 +234,10 @@ def convert(data, name, rig=None):
             while left: r = min(left, 127); vruns.append((1, r)); left -= r
             p = pos[by_name[jn]] if jn in by_name else (0, 0, 0)
             ibm = struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], p[2], 1)
-            subs.append((0x46, dict(name=jn.encode(), n=len(lst), idruns=idruns, vals=vals, vruns=vruns, mat=ibm)))
+            subs.append((0x46, dict(name=rename.get(jn, jn).encode(), n=len(lst), idruns=idruns, vals=vals, vruns=vruns, mat=ibm)))
         items.append((0x14, dict(name=mn.encode(), pos=pos_b, face_ctl=runs, face_sizes=[3] * faces, sub=subs)))
-    frame = dict(name=name.encode(), items=[(0xc, None)] + items)
-    return yo3mdl.encode(tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, {k for sk in j['skins'] for k in sk['joints']})), (10, frame), (0xff, None)]), out_textures
+    frame = dict(name=frame_name.encode(), items=[(0xc, None)] + items)
+    return yo3mdl.encode(tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, {k for sk in j['skins'] for k in sk['joints']}, rename)), (10, frame), (0xff, None)]), out_textures
 
 def find_rig(argv):
     """The rig .glb to check against: --rig, $YO3_RIG, or the designer pack's, else None."""
@@ -246,10 +256,12 @@ def main(argv):
         print(__doc__); return 0 if argv else 2
     src = argv[0]
     out = argv[1] if len(argv) > 1 and not argv[1].startswith('--') else os.path.join(HERE, '..', '..', 'crates', 'yo3-data', 'assets', 'parts')
+    rename = dict(a.split('=', 1) for a in argv[argv.index('--rename') + 1].split(',')) if '--rename' in argv else None
+    frame = argv[argv.index('--frame') + 1] if '--frame' in argv else None
     name = argv[argv.index('--name') + 1] if '--name' in argv else os.path.splitext(os.path.basename(src))[0].replace('-', '_')
     try:
         rig = find_rig(argv)
-        with open(src, 'rb') as f: mdl, textures = convert(f.read(), name, rig)
+        with open(src, 'rb') as f: mdl, textures = convert(f.read(), name, rig, rename, frame)
     except (ValueError, OSError) as e:
         print('%s: %s' % (src, e), file=sys.stderr); return 1
     os.makedirs(out, exist_ok=True)

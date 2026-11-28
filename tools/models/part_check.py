@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Checks a Blender .glb against what the game and our converter need, before it is converted: one PASS, WARN or FAIL line per
+rule, each with how to fix it. Exit status 1 when anything FAILs (`--strict`: or WARNs).
+
+    python3 tools/models/part_check.py PART.glb [--rig RIG.glb] [--kind hair|outfit|cape|accessory|disk] [--scale 1.0]
+                                       [--item] [--standalone] [--game-dir DIR] [--json] [--strict]
+
+The rules (docs/custom-npcs.md, "Checking a part"):
+  structure   at least one skinned mesh (REF_* and unskinned meshes are not exported)
+  bones       every weighted vertex group is a bone of the rig (np005's, made from your game files), none moved
+  weights     at most 4 influences a vertex, sums near 1, every vertex weighted
+  textures    PNG, a power of two up to 256 each way, one per material
+  polygons    triangles against the game's own parts of that kind and the format's 21,845 a mesh
+  fit         the part's size against the picker camera (animation set 46) at --scale: nothing cut off, the head in frame
+  winding     faces counter-clockwise seen from outside (the game culls back faces)
+  uvs         inside 0-1
+  materials   the game picks a material's kind by its name's prefix (hair, body, accessory, ddisk, flesh, eye, glass)
+  under       the joints the game classifies a body by (`--standalone`: a part that is the whole body must weight one)
+  motion      each weighted joint's keys: the donor's, the avatar master's, or none (a rigid piece)
+  item        (`--item`) the rules of a player item: file stems, the head joint, hair painted white for the client's colour
+
+`--kind` is guessed from the materials and joints. `--game-dir` (or $YO3_GAME_DIR) lets the motion rule count the keys the
+game has; without the game it says what it could not check."""
+import difflib, json, math, os, struct, sys
+import modelkit as mk
+
+# The picker's camera for np005 (animation set 46: position, target, field of view 0.715 x 0.6) and its view's shape: the
+# 3D view takes the render target's size, 1024x768 (docs/client-internals.md "The 3D camera"). A taller figure's keys are
+# taken out from the feet by its scale (`figure::scale_cameras`).
+PICKER = dict(eye=(58.482, 136.398, -184.819), target=(0.0, 132.476, -18.272), fov=0.715045 * 0.6, aspect=4 / 3)
+
+
+def project(p, scale=1.0, cam=PICKER):
+    """Where a game-axes point of a figure of height `scale` falls in the picker's picture: (x, y) in 0-1 (y down), depth."""
+    k = max(scale, 1.0)
+    eye = [c * k for c in cam['eye']]; tgt = [c * k for c in cam['target']]
+    f = [tgt[i] - eye[i] for i in range(3)]; n = math.sqrt(sum(c * c for c in f)); f = [c / n for c in f]
+    r = [f[2], 0.0, -f[0]]; n = math.hypot(r[0], r[2]); r = [r[0] / n, 0.0, r[2] / n]          # cross((0,1,0), f)
+    u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]]
+    d = [p[i] * scale - eye[i] for i in range(3)]
+    z = sum(f[i] * d[i] for i in range(3))
+    t = math.tan(cam['fov'] / 2)
+    x = 0.5 + sum(r[i] * d[i] for i in range(3)) / z / t / 2 / cam['aspect']
+    y = 0.5 - sum(u[i] * d[i] for i in range(3)) / z / t / 2
+    return x, y, z
+
+
+class Report:
+    def __init__(self, name):
+        self.name, self.rows = name, []
+
+    def add(self, level, rule, text, fix=None):
+        self.rows.append(dict(level=level, rule=rule, text=text, fix=fix))
+
+    def count(self, level):
+        return sum(r['level'] == level for r in self.rows)
+
+    @property
+    def failed(self):
+        return self.count('FAIL') > 0
+
+    def render(self):
+        out = ['%s: %d checks, %d FAIL, %d WARN' % (self.name, len(self.rows), self.count('FAIL'), self.count('WARN'))]
+        for r in self.rows:
+            out.append('%-4s  %-9s %s' % (r['level'], r['rule'], r['text']))
+            if r['fix'] and r['level'] != 'PASS':
+                out.append('      fix: ' + r['fix'])
+        return '\n'.join(out)
+
+
+def motion_table(game):
+    """{joint: (donor sets keyed, master sets keyed)}: how many of the 53 animation sets of np005 and of the avatar master
+    (`mmaster_a`) move each joint (a rotation or position track with two or more keys). Cached in logs/models/motion.json."""
+    cache = os.path.join(mk.WORK, 'motion.json')
+    stamp = max(os.path.getmtime(os.path.join(game, 'package', f)) for f in os.listdir(os.path.join(game, 'package')) if f.endswith('.ypk'))
+    try:
+        c = json.load(open(cache))
+        if c.get('stamp') == stamp: return {k: tuple(v) for k, v in c['joints'].items()}
+    except (OSError, ValueError):
+        pass
+    import yo3mdl
+    ex = mk.load('export_rig', 'export-rig.py')
+    files = ex.game_files(game, lambda n: n in ('data/model/np005.mdl', 'data/avatar/mmaster_a.mdl'))
+    out = {}
+    for slot, name in enumerate(('data/model/np005.mdl', 'data/avatar/mmaster_a.mdl')):
+        for t, a in yo3mdl.parse(files[name]):
+            if t != 40: continue
+            for it in a['items']:
+                if it[0] == 50: continue
+                joint, tracks = it[1].decode(), it[2]
+                if any(kind in (0, 2) and any(k[2:] != keys[0][2:] for k in keys[1:]) for kind, keys in tracks):
+                    out.setdefault(joint, [0, 0])[slot] += 1
+    os.makedirs(mk.WORK, exist_ok=True)
+    json.dump(dict(stamp=stamp, joints=out), open(cache, 'w'))
+    return {k: tuple(v) for k, v in out.items()}
+
+
+def read_meshes(g):
+    """The skinned, non-REF mesh primitives of a glb: dicts with name, positions (game axes), uvs, joints, weights, triangles,
+    the joint names of the skin, the material (name, png bytes or None, error)."""
+    j = g.j
+    nodes = j['nodes']
+    out = []
+    for node in nodes:
+        if 'mesh' not in node or 'skin' not in node or node.get('name', '').startswith('REF_'): continue
+        names = [nodes[k].get('name', 'joint%d' % k) for k in j['skins'][node['skin']]['joints']]
+        for prim in j['meshes'][node['mesh']]['primitives']:
+            at = prim['attributes']
+            if 'POSITION' not in at: continue
+            mat = j['materials'][prim['material']] if 'material' in prim else {}
+            png = None
+            ti = mat.get('pbrMetallicRoughness', {}).get('baseColorTexture')
+            if ti is not None:
+                img = j['images'][j['textures'][ti['index']]['source']]
+                png = g.view(img['bufferView']) if 'bufferView' in img else None
+            idx = [r[0] for r in g.accessor(prim['indices'])] if 'indices' in prim else list(range(g.j['accessors'][at['POSITION']]['count']))
+            out.append(dict(name=node.get('name', '?'), pos=[(x, y, -z) for x, y, z in g.accessor(at['POSITION'])],
+                            uv=g.accessor(at['TEXCOORD_0']) if 'TEXCOORD_0' in at else None,
+                            joints=g.accessor(at['JOINTS_0']) if 'JOINTS_0' in at else None,
+                            weights=g.accessor(at['WEIGHTS_0']) if 'WEIGHTS_0' in at else None,
+                            more='JOINTS_1' in at, skin=names, tris=[tuple(idx[k:k + 3]) for k in range(0, len(idx) - 2, 3)],
+                            material=mat.get('name', ''), png=png, has_tex=ti is not None))
+    return out
+
+
+def signed_volume(pos, tris):
+    """The volume the triangles enclose (game axes, so a closed outward-wound-in-glTF mesh is negative) and whether the surface is closed."""
+    vol, edges = 0.0, {}
+    key = lambda p: tuple(round(c, 4) for c in p)
+    for a, b, c in tris:
+        pa, pb, pc = pos[a], pos[b], pos[c]
+        vol += (pa[0] * (pb[1] * pc[2] - pb[2] * pc[1]) - pa[1] * (pb[0] * pc[2] - pb[2] * pc[0]) + pa[2] * (pb[0] * pc[1] - pb[1] * pc[0])) / 6
+        for u, v in ((a, b), (b, c), (c, a)):
+            e = tuple(sorted((key(pos[u]), key(pos[v]))))
+            edges[e] = edges.get(e, 0) + 1
+    return vol, all(n == 2 for n in edges.values())
+
+
+def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item=False, standalone=False, donor_joints=None):
+    """A Report of the rules above for the .glb bytes. `rig` is `rig_joints()` of the rig (None: the bone rule cannot run)."""
+    R = Report(name)
+    conv = mk.converter()
+    try:
+        g = conv.Glb(data)
+        meshes = read_meshes(g)
+    except (ValueError, KeyError, struct.error) as e:
+        R.add('FAIL', 'structure', 'not a readable .glb (%s)' % e, 'export glTF 2.0 Binary (.glb) from Blender, with Skinning on')
+        return R
+    if not meshes:
+        R.add('FAIL', 'structure', 'no skinned mesh in the file',
+              'parent the mesh to the armature with an Armature modifier, select it with the armature and export with "Selected Objects" and Skinning on; meshes named REF_* are skipped on purpose')
+        return R
+    tri_total = sum(len(m['tris']) for m in meshes)
+    R.add('PASS', 'structure', '%d mesh%s (%s), %d triangles' % (len(meshes), '' if len(meshes) == 1 else 'es',
+          ', '.join(sorted({m['name'] for m in meshes})), tri_total))
+
+    # bones ---------------------------------------------------------------------------------------------------------
+    weighted = {}
+    for m in meshes:
+        if m['joints'] is None or m['weights'] is None: continue
+        for jv, wv in zip(m['joints'], m['weights']):
+            for k in range(4):
+                if wv[k] > 0: weighted[m['skin'][jv[k]]] = weighted.get(m['skin'][jv[k]], 0) + 1
+    if not weighted:
+        R.add('FAIL', 'bones', 'no vertex has a weight', 'give every vertex a vertex group named for a bone of the rig (Weights > Assign Automatic from Bones, then clean up)')
+    elif rig is None:
+        R.add('WARN', 'bones', '%d weighted joints, not compared with the rig (none found)' % len(weighted), 'run `task models:rig` (Blender and the game needed) or pass --rig rig-np005.glb')
+    else:
+        bad = [j for j in sorted(weighted) if j not in rig]
+        for j in bad:
+            near = [] if j == 'neutral_bone' else difflib.get_close_matches(j, rig, n=3, cutoff=0.5)
+            hint = ("Blender's glTF exporter writes `neutral_bone` for vertices whose vertex groups match no bone of the armature (a misspelt or renamed group, or none); " if j == 'neutral_bone' else '')
+            R.add('FAIL', 'bones', 'vertex group %r (%d vertices) is not a bone of the rig%s' % (j, weighted[j], '; did you mean ' + ' or '.join(repr(n) for n in near) if near else ''),
+                  hint + 'rename the vertex group to the bone it belongs to, or delete it; bones cannot be renamed or added (a rig made before the cape, skirt and collar joints existed lacks them: remake it with `task models:rig`)')
+        if not bad:
+            pos = conv.world_positions(g.j)
+            by = {n.get('name'): i for i, n in enumerate(g.j['nodes'])}
+            moved = []
+            for j in sorted(weighted):
+                if j in by:
+                    p = (pos[by[j]][0], pos[by[j]][1], -pos[by[j]][2])
+                    d = max(abs(a - b) for a, b in zip(rig[j], p))
+                    if d > 0.75: moved.append((j, d))
+            if moved:
+                R.add('FAIL', 'bones', 'bone%s moved from the rig: %s' % ('s' if len(moved) > 1 else '', ', '.join('%s (%.1f units)' % m for m in moved)),
+                      'undo the move: only weights matter, the rig stays as `task models:rig` made it (apply no transforms to the armature, never edit bones)')
+            else:
+                R.add('PASS', 'bones', 'all %d weighted joints are bones of the rig, in place' % len(weighted))
+
+    # weights -------------------------------------------------------------------------------------------------------
+    if any(m['more'] for m in meshes):
+        R.add('FAIL', 'weights', 'more than 4 influences a vertex (the file has JOINTS_1)', 'Weights > Limit Total to 4 in Weight Paint mode, then Normalize All; export again')
+    unweighted = sum(1 for m in meshes if m['weights'] for w in m['weights'] if sum(w) <= 0) + sum(1 for m in meshes if m['weights'] is None for _ in m['pos'])
+    off = [abs(sum(w) - 1) for m in meshes if m['weights'] for w in m['weights'] if sum(w) > 0]
+    if unweighted:
+        R.add('FAIL', 'weights', '%d vertices have no weight (they would stay where the bind pose puts them, or the conversion stops)' % unweighted,
+              'in Weight Paint mode use Weights > Normalize All, and assign every stray vertex a group (select by Select > Select All by Trait > Ungrouped Vertices)')
+    elif off and max(off) > 0.05:
+        R.add('WARN', 'weights', '%d vertices have weights summing to more or less than 1 (worst %.2f); the converter renormalises them, which can change the bend' % (sum(o > 0.05 for o in off), 1 + max(off)),
+              'Weights > Normalize All before exporting')
+    elif not any(m['more'] for m in meshes):
+        R.add('PASS', 'weights', 'at most 4 influences, sums within 5%, every vertex weighted')
+
+    # textures ------------------------------------------------------------------------------------------------------
+    seen = set()
+    for m in meshes:
+        key = (m['material'], m['png'] is None, len(m['png'] or b''))
+        if key in seen: continue
+        seen.add(key)
+        label = 'material %r' % m['material']
+        if not m['has_tex'] or m['png'] is None:
+            R.add('WARN', 'textures', '%s has no embedded base-colour image: the part would show untextured' % label,
+                  'in the material wire an Image Texture into Principled BSDF > Base Color (a flat colour is not exported), export images as PNG')
+            continue
+        try:
+            w, h = conv.png_size(m['png'])
+        except ValueError as e:
+            R.add('FAIL', 'textures', '%s: %s' % (label, e), 'export with Images set to PNG/Auto and an image with an alpha channel only where needed')
+            continue
+        if w > 256 or h > 256 or w & (w - 1) or h & (h - 1):
+            R.add('FAIL', 'textures', '%s is %dx%d: a power of two up to 256 each way is the most the game takes' % (label, w, h),
+                  'Image > Resize (Scale) to 256x256 (or 128, 64...), keeping the UVs')
+        else:
+            R.add('PASS', 'textures', '%s is %dx%d PNG' % (label, w, h))
+
+    # kind and polygons ---------------------------------------------------------------------------------------------
+    guess = mk.part_kind([m['material'] for m in meshes], list(weighted))
+    kind = kind or guess
+    if kind is None:
+        R.add('WARN', 'materials', 'cannot tell what kind of part this is (no hair, body, accessory, ddisk material name)', 'name the material starting with `hair`, `body`, `accessory` or `ddisk`')
+    for mname in sorted({m['material'] for m in meshes}):
+        base = mname.lower().replace('alpha_', '').replace('add_', '')
+        if not base.startswith(mk.MATERIAL_KINDS):
+            R.add('WARN', 'materials', 'material %r does not start with one of %s: the game picks the material kind by that prefix' % (mname, ', '.join(mk.MATERIAL_KINDS)),
+                  'rename it, e.g. `hair_main`, `body_coat`, `accessory_hat`; `ALPHA_` in front blends')
+    if len({m['material'] for m in meshes}) > 2:
+        R.add('WARN', 'materials', '%d materials: each is a mesh and a texture the game loads' % len({m['material'] for m in meshes}), 'merge materials and textures into one atlas where you can (hair and clothes need one each)')
+    elif kind:
+        R.add('PASS', 'materials', 'kind %s from the materials (%s)' % (kind, ', '.join(sorted({m['material'] for m in meshes}))))
+    worst = max(len(m['tris']) for m in meshes)
+    if worst > mk.MAX_TRIANGLES_PER_MESH:
+        R.add('FAIL', 'polygons', 'a mesh has %d triangles: the format takes at most %d a mesh (u16 corners, unshared)' % (worst, mk.MAX_TRIANGLES_PER_MESH), 'decimate or split it into two meshes with their own materials')
+    elif kind in mk.GAME_TRIANGLES:
+        pre, lo, mid, hi = mk.GAME_TRIANGLES[kind]
+        if tri_total > hi:
+            R.add('WARN', 'polygons', '%d triangles; the game\'s biggest %s (%s) has %d' % (tri_total, kind, pre, hi), 'Decimate (collapse, ratio 0.5) or retopologise; the client draws every figure in a duel in software-friendly budgets')
+        else:
+            R.add('PASS', 'polygons', '%d triangles (the game\'s %s: %d to %d, typically %d)' % (tri_total, kind, lo, hi, mid))
+    else:
+        R.add('PASS', 'polygons', '%d triangles' % tri_total)
+
+    # fit -----------------------------------------------------------------------------------------------------------
+    allp = [p for m in meshes for p in m['pos']]
+    lo = [min(p[i] for p in allp) for i in range(3)]; hi = [max(p[i] for p in allp) for i in range(3)]
+    size = 'x %.0f..%.0f, y %.0f..%.0f, z %.0f..%.0f' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2])
+    if not (all(math.isfinite(c) for c in lo + hi)):
+        R.add('FAIL', 'fit', 'a vertex position is not a number', 'check the mesh for NaN transforms (Object > Apply > All Transforms)')
+    elif kind == 'disk':
+        R.add('PASS', 'fit', 'size %s (a disk rides the arm joints; the check is the preview)' % size)
+    else:
+        pr = [project(p, scale) for p in allp]
+        if min(p[2] for p in pr) < 1:
+            R.add('WARN', 'fit', 'size %s: part of it is behind the picker camera' % size, 'the units are the game\'s (a figure is 172 tall, feet at y 0): check the scale of the armature (Apply All Transforms) and that you are in the rig\'s units')
+        else:
+            top, left, right = min(p[1] for p in pr), min(p[0] for p in pr), max(p[0] for p in pr)
+            msg = 'size %s; in the picker at scale %.2f its highest point is %.0f%% of the frame\'s height from the top edge (negative: outside), %.0f%%..%.0f%% across' % (size, scale, top * 100, left * 100, right * 100)
+            tall = hi[1] > 250 or lo[1] < -30
+            if tall:
+                R.add('FAIL', 'fit', msg + '; a figure is 172 units tall, feet at y 0, so this is out of scale', 'scale the armature and meshes together to the rig\'s size (the REF_body in the starter file is the reference), then Apply All Transforms')
+            elif kind in ('hair', 'accessory', 'outfit') and top < -0.05:
+                R.add('FAIL', 'fit', msg + ': cut off at the top of the picker', 'make the part shorter, or give the figure a lower scale (the picker camera follows a figure above 1.0, not one below)')
+            elif kind in ('hair', 'accessory') and top < 0.02:
+                R.add('WARN', 'fit', msg + ': at the top edge', 'the real picker shows this frame (assumed 4:3); trim a little height or use scale=0.97')
+            else:
+                R.add('PASS', 'fit', msg)
+
+    # winding and uvs -----------------------------------------------------------------------------------------------
+    bad_wind, degenerate = [], 0
+    for m in meshes:
+        pos, tris = m['pos'], m['tris']
+        # `pos` is in the game's axes (z mirrored): a triangle counter-clockwise in glTF is clockwise here, outward faces have
+        # a negative signed volume and a normal (by the left-hand rule of the game's order) that points inward.
+        for a, b, c in tris:
+            u = [pos[b][i] - pos[a][i] for i in range(3)]; v = [pos[c][i] - pos[a][i] for i in range(3)]
+            if sum(x * x for x in (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])) < 1e-9: degenerate += 1
+        vol, closed = signed_volume(pos, tris)
+        if closed and vol > 0:
+            bad_wind.append('%s (closed, volume %+.0f)' % (m['name'], vol))
+        elif not closed and tris:
+            cx = [sum(p[i] for p in pos) / len(pos) for i in range(3)]
+            out = 0
+            for a, b, c in tris:
+                u = [pos[b][i] - pos[a][i] for i in range(3)]; v = [pos[c][i] - pos[a][i] for i in range(3)]
+                n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                mid = [(pos[a][i] + pos[b][i] + pos[c][i]) / 3 - cx[i] for i in range(3)]
+                # game order is clockwise from outside: the (right-hand) cross product points inward
+                out += sum(n[i] * mid[i] for i in range(3)) < 0
+            if out < len(tris) * 0.3 and m['name'].lower().find('cape') < 0 and kind != 'cape':
+                bad_wind.append('%s (open shell, only %d%% of faces point away from its middle)' % (m['name'], 100 * out // len(tris)))
+    if bad_wind:
+        R.add('FAIL', 'winding', 'faces point inward: ' + '; '.join(bad_wind), 'in Edit mode select all, Mesh > Normals > Recalculate Outside (Shift+N); check with Overlays > Face Orientation (blue is outside)')
+    else:
+        R.add('PASS', 'winding', 'faces point outward%s' % ('' if not degenerate else ' (%d zero-area triangles: Mesh > Clean Up > Degenerate Dissolve)' % degenerate))
+    nouv = [m['name'] for m in meshes if m['uv'] is None]
+    if nouv:
+        R.add('FAIL', 'uvs', 'no UV map on %s' % ', '.join(nouv), 'Mesh > UV Unwrap (Smart UV Project) and paint the texture on it')
+    else:
+        outside = sum(1 for m in meshes for u, v in m['uv'] if not (-0.002 <= u <= 1.002 and -0.002 <= v <= 1.002))
+        if any(not (math.isfinite(u) and math.isfinite(v)) for m in meshes for u, v in m['uv']):
+            R.add('FAIL', 'uvs', 'a UV is not a number', 'unwrap again')
+        elif outside:
+            R.add('WARN', 'uvs', '%d of %d corners have UVs outside 0-1 (the game\'s addressing past the edge is untested)' % (outside, sum(len(m['uv']) for m in meshes)), 'in the UV editor move islands inside the square (UVs > Pack Islands)')
+        else:
+            R.add('PASS', 'uvs', 'all UVs inside 0-1')
+
+    # under rule and motion -----------------------------------------------------------------------------------------
+    cls = [j for j in mk.CLASSIFY if j in weighted]
+    if cls:
+        R.add('PASS', 'under', 'weights on %s: the game can classify a body by them' % ', '.join(cls))
+    elif standalone:
+        R.add('FAIL', 'under', 'none of %s carries a weight: the game drops every animation of a body like that' % ', '.join(mk.CLASSIFY), 'weight at least the hips to `under` (a part worn on a donor does not need this)')
+    else:
+        R.add('PASS', 'under', 'none of the five classification joints is weighted; fine for a part (the donor\'s body brings `under`)')
+    motion = None
+    if game:
+        try: motion = motion_table(game)
+        except (OSError, KeyError, ValueError, SystemExit) as e: R.add('WARN', 'motion', 'could not read the game\'s keys (%s)' % e)
+    keyed, still = [], []
+    for j in sorted(weighted):
+        if motion is None: break
+        extra = j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX)
+        d, mst = motion.get(j, (0, 0))
+        n = mst if extra else d
+        (keyed if n else still).append((j, n, extra))
+    if keyed:
+        R.add('PASS', 'motion', '%d joint%s move: %s' % (len(keyed), '' if len(keyed) == 1 else 's', ', '.join('%s %d/53%s' % (j, n, ' (master)' if x else '') for j, n, x in keyed)))
+    if still:
+        R.add('WARN', 'motion', '%d joint%s no keys in any animation set, so %s rigid on %s parent: %s' % (len(still), ' has' if len(still) == 1 else 's have', 'it stays' if len(still) == 1 else 'they stay', 'its' if len(still) == 1 else 'their', ', '.join(j for j, _, _ in still)),
+              'fine for cloth the game never animates (part of a cape); weight those vertices to a joint that moves if the piece should follow the body')
+    if motion is None and weighted:
+        miss = sorted(j for j in weighted if j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX))
+        R.add('PASS' if not miss else 'WARN', 'motion', 'joints the donor lacks: %s (their keys come from the avatar master; give --game-dir to count them)' % (', '.join(miss) if miss else 'none'),
+              None if not miss else 'run with the game folder to see how many sets key each')
+    if item:
+        item_rules(R, meshes, kind, weighted)
+    return R
+
+
+def item_rules(R, meshes, kind, weighted):
+    """The rules of a player item (docs/avatar-items.md): the file stems, the head joint, hair painted white."""
+    if kind in ('hair', 'accessory') and 'neck_face' in weighted and 'face' not in weighted:
+        R.add('PASS', 'item', 'the head joint is `neck_face`; the install renames it to `face` as the game\'s own hair and glasses weight it')
+    if kind == 'hair':
+        for m in meshes:
+            if not m['png']: continue
+            try: w, h, px = mk.read_png(m['png'])
+            except (ValueError, Exception) as e:
+                R.add('WARN', 'item', 'could not read the hair texture to test its colour (%s)' % e); continue
+            vis = [p for p in px if p[3] > 127] or px
+            luma = sum(0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] for p in vis) / len(vis) / 255
+            sat = sum((max(p[:3]) - min(p[:3])) / max(max(p[:3]), 1) for p in vis) / len(vis)
+            if sat > 0.25 or luma < 0.55:
+                R.add('WARN', 'item', 'hair texture is %s (mean brightness %.0f%%, saturation %.0f%%): the client multiplies a hair texture by the player\'s Hair Colour, so a coloured or dark one ends dull or black' % ('coloured' if sat > 0.25 else 'dark', luma * 100, sat * 100),
+                      'paint hair near white with grey shading (the game\'s own are one light orange picture) so the colour bars tint it; a fixed colour for an NPC is better as a figure `~RRGGBB` tint')
+            else:
+                R.add('PASS', 'item', 'hair texture is light and neutral (brightness %.0f%%, saturation %.0f%%): the player\'s Hair Colour tints it' % (luma * 100, sat * 100))
+    if kind == 'accessory':
+        for m in meshes:
+            if m['png']:
+                try: w, h = mk.converter().png_size(m['png'])
+                except ValueError: continue
+                if w > 64 or h > 64:
+                    R.add('WARN', 'item', 'accessory texture %dx%d: the game\'s accessories use 8x8 to 32x32' % (w, h), 'shrink it: larger works but costs memory per avatar in a duel')
+
+
+def main(argv):
+    if not argv or argv[0] in ('-h', '--help'):
+        print(__doc__); return 0 if argv else 2
+    opts = {'--rig': None, '--kind': None, '--scale': '1.0', '--game-dir': None}
+    flags, files, i = set(), [], 0
+    while i < len(argv):
+        if argv[i] in opts: opts[argv[i]] = argv[i + 1]; i += 2
+        elif argv[i] in ('--json', '--strict', '--item', '--standalone'): flags.add(argv[i]); i += 1
+        elif argv[i].startswith('--'): print('unknown option', argv[i], file=sys.stderr); return 2
+        else: files.append(argv[i]); i += 1
+    if len(files) != 1:
+        print('one .glb file, please'); return 2
+    rigp = mk.find_rig(opts['--rig'])
+    rig = mk.rig_joints(rigp) if rigp else None
+    with open(files[0], 'rb') as f:
+        rep = check_glb(f.read(), os.path.basename(files[0]), rig, opts['--kind'], float(opts['--scale']), mk.game_dir(opts['--game-dir']),
+                        '--item' in flags, '--standalone' in flags)
+    print(json.dumps(rep.rows, indent=1) if '--json' in flags else rep.render())
+    return 1 if rep.failed or ('--strict' in flags and rep.count('WARN')) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

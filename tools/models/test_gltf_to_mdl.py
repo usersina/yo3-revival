@@ -12,7 +12,7 @@ def png(w, h):
     chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
 
-def box_glb(size=16, material='hairBox', bad_weights=False):
+def box_glb(size=16, material='hairBox', bad_weights=False, flip=False):
     """A unit-ish box (glTF axes, front +z) of 12 counter-clockwise triangles, the lower half on joint `under`, the upper on `neck_face`."""
     c = [(x, y, z) for z in (-1, 1) for y in (0, 2) for x in (-1, 1)]       # index = x + 2y + 4z bits
     quads = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]   # outward by the right-hand rule, checked below
@@ -26,6 +26,7 @@ def box_glb(size=16, material='hairBox', bad_weights=False):
         mid = [sum(c[k][i] for k in q) / 4 - centre[i] for i in range(3)]
         if sum(cr[i] * mid[i] for i in range(3)) < 0: q = q[::-1]
         tris += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    if flip: tris = [(a, c_, b_) for a, b_, c_ in tris]
     pos = b''.join(struct.pack('<3f', *p) for p in c)
     uv = b''.join(struct.pack('<2f', (p[0] + 1) / 2, (p[1]) / 2) for p in c)
     joints = b''.join(struct.pack('<4H', 0 if p[1] == 0 else 1, 1 if p[1] == 0 else 0, 0, 0) for p in c)
@@ -104,6 +105,24 @@ class Convert(unittest.TestCase):
         self.assertEqual({d['name'] for t, d in meshes[0]['sub'] if t == 0x46}, {b'neck_face', b'under'})
         self.assertEqual(len(w), 36)
         for i, vs in w.items(): self.assertAlmostEqual(sum(vs), 1.0, places=5)
+
+    def test_a_joint_can_be_written_under_another_name_for_a_player_items_head(self):
+        mdl, _ = g2m.convert(box_glb(), 'box_part', rename={'neck_face': 'face'})
+        top, meshes, _ = parts(mdl)
+        self.assertEqual({d['name'] for t, d in meshes[0]['sub'] if t == 0x46}, {b'face', b'under'})
+        names = []
+        def walk(n):
+            names.append(n['name'])
+            for t, c in n['items']:
+                if t == 10: walk(c)
+        for t, v in top:
+            if t == 10 and v['name'] == b'body_sk': walk(v)
+        self.assertIn(b'face', names); self.assertNotIn(b'neck_face', names)
+
+    def test_a_disk_names_its_frame_as_the_figure_builder_looks_for(self):
+        mdl, _ = g2m.convert(box_glb(), 'box_part', frame_name='duel_disc_box')
+        top = yo3mdl.parse(mdl)
+        self.assertEqual([v['name'] for t, v in top if t == 10 and v['name'] != b'body_sk'], [b'duel_disc_box'])
 
     def test_weights_that_do_not_sum_to_one_are_normalised(self):
         mdl, _ = g2m.convert(box_glb(bad_weights=True), 'box_part')
