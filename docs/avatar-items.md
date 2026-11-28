@@ -212,7 +212,7 @@ figure an **NPC** wears whole.
 - An NPC's figure names the set: `"figure": "avatar:set=dartz,scale=0.95"`. `yo3_data::added::expand_sets` writes the entry out as the
   face (`face`, else `mf001`, a women's set `ff000`), the hair and clothes as `MODEL+TEXTURE` of the new items, `skin=` and `eyes=`, and
   other entries stay (a figure can add a part or override the scale). `npc_files` serves the items' files (made as the player's are)
-  beside the game's for the build, so a figure's hair is the same file the player wears. The set's disk becomes `disk=MODEL+TEXTURE`, which swaps the donor's disk meshes. `figure.rs` itself is unchanged.
+  beside the game's for the build, so a figure's hair is the same file the player wears. The set's accessory (category 2) and glasses (9) become parts like the hair (`ma60+ma600,gl61+gl610`: `a_character_sets_accessory_and_glasses_are_worn_by_its_figure`), so the NPC wears what the player does. The set's disk becomes `disk=MODEL+TEXTURE`, which swaps the donor's disk meshes. `figure.rs` itself is unchanged.
 - The set's Dartz is recolours (hue turns of the game's `mh040`, `mb012` and `dd004`); a made-for-the-purpose mesh would replace a part's
   `from_model`/`from_texture` the way `figure::OWN` parts do. Tests: `a_character_set_is_checked_and_written_out_as_a_figure`,
   `a_figure_wears_a_character_set_in_the_new_items_own_files` (needs the game), `tools/engine/test_added_cards.py`'s `AvatarSets`.
@@ -251,7 +251,7 @@ Every category of Avatar Settings that lists parts is extended. What is left:
 | Not done | Why |
 | --- | --- |
 | New combinations per front (a front hair that fits a new back style, a face per mouth) | The game pairs meshes per row; the new back, eyes and mouth items are one mesh for the whole row/column (above). A per-pair table in the manifest would give each pair its own |
-| A hair back or face accessory on an NPC's figure | `figure.rs` takes a hair and a face; a set's back hair is worn as the figure's hair when the set has no front hair, its eyes or mouth item as the figure's face; accessories and glasses are not parts of a figure |
+| A hair back on an NPC's figure | `figure.rs` takes a hair and a face; a set's back hair is worn as the figure's hair when the set has no front hair, its eyes or mouth item as the figure's face. A set's accessory and glasses items are worn by its figure as parts (`ma…`/`gl…` models, `figure::compose` needs nothing more) |
 | Disks past 255, a style above the id table's | The cave compares with 255; the id table itself is 8 bytes an id and not the limit |
 
 The reader of the avatar (`0x4DBDE0`) rejects the whole avatar when one part fails, which makes the client reset it to the defaults and save them (seen

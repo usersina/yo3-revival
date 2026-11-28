@@ -82,6 +82,9 @@ pub struct Figure {
     pub scale: f32,
     /// The width (x and z) as a multiple of the height's, 1 when absent.
     pub width: f32,
+    /// `faces=pose`: an own face's duel faces pose its face joints even where the part brings expression textures
+    /// ([`own_expression`]).
+    pub pose_faces: bool,
 }
 
 /// The tallest a figure can stand. The picker, the talk and the cut-ins take their camera from keys of the model's animation
@@ -108,7 +111,13 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let (mut parts, mut motion, mut scale, mut width, mut skin, mut eyes, mut disk) = (vec![], Some('a'), 1.0f32, 1.0f32, None, None, None);
     let mut swing = crate::bake::Swing::Fill;
     let mut head = 1.0f32;
+    let mut pose_faces = false;
     for item in list.split(',') {
+        if let Some(v) = item.strip_prefix("faces=") {
+            if v != "pose" { return Err(format!("faces={v:?} (pose)")) }
+            pose_faces = true;
+            continue;
+        }
         if let Some(v) = item.strip_prefix("skin=") {
             skin = Some(v.parse::<u8>().ok().filter(|s| *s <= 2).ok_or_else(|| format!("skin={v:?} (0 to 2)"))?);
             continue;
@@ -159,7 +168,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width })
+    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width, pose_faces })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -782,15 +791,47 @@ pub fn tint(png: &[u8], target: [u8; 3]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// The four expressions an own face brings textures for, after its neutral one, in the order of the duel faces 1 to 4
+/// (a confident smile, angry, shocked or hurt, eyes closed): `own:dartz_face` with `dartz_face_smile.png`,
+/// `dartz_face_angry.png`, `dartz_face_shocked.png` and `dartz_face_closed.png` beside it ([`own_expression`]).
+pub const EXPRESSIONS: [&str; 4] = ["smile", "angry", "shocked", "closed"];
+
+/// Whether a part is the figure's face: the game's `mf`/`ff` faces, or an own part named `face` or ending `_face`
+/// (`own:dartz_face`), which the five duel faces then keep and give expressions of its own.
+pub fn is_face(model: &str) -> bool {
+    model.starts_with("mf") || model.starts_with("ff") || model.strip_prefix(OWN).is_some_and(|n| n == "face" || n.ends_with("_face"))
+}
+
+/// The texture an own face `model` (`own:dartz_face`) has for duel face `k` (1 to 4, [`EXPRESSIONS`]): `dartz_face_smile`, when
+/// the part has that picture. The same mesh and weights wear it, so the eyes and mouth still move in the cut-ins.
+pub fn own_expression(model: &str, k: usize) -> Option<String> {
+    own_expression_in(model, k, &|_| None)
+}
+
+/// [`own_expression`] where `read` also gives parts made elsewhere (the preview's scratch part), besides the shipped ones.
+pub fn own_expression_in(model: &str, k: usize, read: &impl Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
+    let stem = model.strip_prefix(OWN)?;
+    let name = format!("{stem}_{}", EXPRESSIONS.get(k.checked_sub(1)?)?);
+    let path = format!("data/avatar/{model}/{name}.png");
+    own_part(&path).or_else(|| read(&path)).map(|_| name)
+}
+
 impl Figure {
     /// The same figure with another face part (`mf002`): the face's own texture and nothing else changes, so the
     /// skin tone, eyes and tints stay the figure's.
     pub fn with_face(&self, face: &str) -> Figure {
         let mut f = self.clone();
-        if let Some(part) = f.parts.iter_mut().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")) {
+        if let Some(part) = f.parts.iter_mut().find(|p| is_face(&p.model)) {
             part.model = face.to_string();
             part.texture = None;
         }
+        f
+    }
+
+    /// The same figure with its own face wearing another of its textures (`dartz_face_smile`): the mesh stays.
+    pub fn with_face_texture(&self, texture: &str) -> Figure {
+        let mut f = self.clone();
+        if let Some(part) = f.parts.iter_mut().find(|p| is_face(&p.model)) { part.texture = Some(texture.to_string()) }
         f
     }
 }
@@ -799,6 +840,7 @@ impl Figure {
 /// closed) for a figure whose own face is `own`: a man's `mf0GN` has its eye style G and its mouth N (2 an open smile),
 /// and the styles 03 (narrowed, angry), 02 (round, wide) and 05 (shut) are the other expressions; the women's `ff`
 /// faces have no mouths to change, so theirs differ by eyes only (04 smiling, 06 narrowed, 02 round, 05 the nearest to shut).
+/// For a game face only: an own face keeps itself ([`own_expression`], else its face joints are posed, [`express`]).
 pub fn expression_faces(own: &str) -> [String; 5] {
     let male = own.starts_with("mf");
     let group = own.get(2..4).unwrap_or("00");
@@ -896,13 +938,14 @@ struct Shot { window: (f32, f32), size: usize, factor: usize, outline: f32 }
 
 /// Renders `figure` in the picker's standing pose: a square picture `size` px wide of the window `(centre y, height)` in the
 /// donor's units (scaled with the figure's height), at `factor` times supersampling, the mouth and brows posed for expression
-/// `look` (see [`express`]; women's figures only).
-fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, shot: Shot, look: usize, background: &dyn Fn(f32, f32) -> [u8; 4]) -> Result<Vec<u8>, String> {
+/// `look` (see [`express`]) when `pose` says so or the figure wears a woman's part: a woman's game face has one mouth, an own face
+/// without a texture for the expression has its face joints posed; a man's game face is swapped for another instead.
+fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, shot: Shot, look: usize, pose: bool, background: &dyn Fn(f32, f32) -> [u8; 4]) -> Result<Vec<u8>, String> {
     let Shot { window, size, factor, outline } = shot;
     let (built, textures) = compose(donor, read, figure)?;
     let mut model = Model::parse(&built)?;
     neutral_pose(&mut model, read, figure);
-    if figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look) }
+    if pose || figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look) }
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
     let s = figure.scale;
     let view = crate::render::View { outline, set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
@@ -914,9 +957,15 @@ fn dusk(_: f32, y: f32) -> [u8; 4] { [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y)
 /// One of a figure's five duel faces (`k` 0 neutral, 1 happy, 2 angry, 3 hurt, 4 eyes shut): a square `size` px wide, on a
 /// dusk gradient, head and shoulders. [`portraits`] makes them at 128.
 pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, k: usize, size: usize) -> Result<Vec<u8>, String> {
-    let own = figure.parts.iter().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")).map(|p| p.model.clone());
+    let own = figure.parts.iter().find(|p| is_face(&p.model)).map(|p| p.model.clone());
     // Without a face part the figure has none to change: the same picture five times.
-    let f = match &own {
+    let (f, pose) = match &own {
+        // An own face keeps itself: the texture its part has for the expression (the same mesh, so its eyes and mouth still move
+        // in the cut-ins), else its face joints are posed as a woman's game face's are.
+        Some(own) if own.starts_with(OWN) => match own_expression_in(own, k, read).filter(|_| !figure.pose_faces) {
+            Some(texture) => (figure.with_face_texture(&texture), false),
+            None => (figure.clone(), k > 0),
+        },
         Some(own) => {
             let name = &expression_faces(own)[k];
             if read(&format!("data/avatar/{name}.mdl")).is_some() {
@@ -924,14 +973,14 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
                 // figure keeps its own.
                 let mut f = figure.with_face(name);
                 if f.eyes.is_none() { f.eyes = eye_texture(read, own) }
-                f
+                (f, false)
             } else {
-                figure.clone()
+                (figure.clone(), false)
             }
         }
-        None => figure.clone(),
+        None => (figure.clone(), false),
     };
-    render_with(donor, read, &f, Shot { window: (155.0, 48.0), size, factor: if size > 200 { 2 } else { 3 }, outline: if size > 200 { 2.0 } else { 1.0 } }, k, &dusk)
+    render_with(donor, read, &f, Shot { window: (155.0, 48.0), size, factor: if size > 200 { 2 } else { 3 }, outline: if size > 200 { 2.0 } else { 1.0 } }, k, pose, &dusk)
 }
 
 /// A figure's Kaiba Corporation portrait (512x512, on transparency, head and chest) and its five duel faces (128x128 on
@@ -939,7 +988,7 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
 /// and clothes are the figure's, whatever its height: the window is its own height's.
 pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
     // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
-    let portrait = render_with(donor, read, figure, Shot { window: (146.0, 76.0), size: 512, factor: 2, outline: 2.4 }, 0, &|_, _| [0, 0, 0, 0])?;
+    let portrait = render_with(donor, read, figure, Shot { window: (146.0, 76.0), size: 512, factor: 2, outline: 2.4 }, 0, false, &|_, _| [0, 0, 0, 0])?;
     let faces = (0..5).map(|k| face_picture(donor, read, figure, k, 128)).collect::<Result<Vec<_>, _>>()?;
     Ok((portrait, faces))
 }

@@ -11,7 +11,7 @@ The rules (docs/custom-npcs.md, "Checking a part"):
               of your own that hangs from a rig bone (wings, a tail)
   animation   the file's actions: `all`, a game animation set's name or number; their frames at 30 a second, the joints they move
   weights     at most 4 influences a vertex, sums near 1, every vertex weighted
-  textures    PNG, a power of two up to 256 each way, one per material
+  textures    PNG, a power of two up to 1024 each way (above 256 warns), one per material
   polygons    triangles against the game's own parts of that kind and the format's 21,845 a mesh
   fit         the part's size against the picker camera (animation set 46) at --scale: nothing cut off, the head in frame
   winding     faces counter-clockwise seen from outside (the game culls back faces)
@@ -250,9 +250,13 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
         except ValueError as e:
             R.add('FAIL', 'textures', '%s: %s' % (label, e), 'export with Images set to PNG/Auto and an image with an alpha channel only where needed')
             continue
-        if w > 256 or h > 256 or w & (w - 1) or h & (h - 1):
-            R.add('FAIL', 'textures', '%s is %dx%d: a power of two up to 256 each way is the most the game takes' % (label, w, h),
-                  'Image > Resize (Scale) to 256x256 (or 128, 64...), keeping the UVs')
+        if w > conv.MAX_TEXTURE or h > conv.MAX_TEXTURE or w & (w - 1) or h & (h - 1):
+            R.add('FAIL', 'textures', '%s is %dx%d: a power of two up to %d each way is the most the converter takes (untested above)' % (label, w, h, conv.MAX_TEXTURE),
+                  'Image > Resize (Scale) to 256x256 (or 512, 128...), keeping the UVs')
+        elif w > 256 or h > 256:
+            R.add('WARN', 'textures', '%s is %dx%d PNG: the game takes it (a face, hair and glasses were checked live at 512 and 1024) but the game\'s own parts are 256 or less, '
+                  'and at 1024x768 an NPC shows no more than 256 of it (the client filters it down: a one-pixel stripe pattern came out a flat grey) while it costs 4 to 16 times the memory' % (label, w, h),
+                  'keep 256 unless the part is drawn large (a cape across the screen) or the game runs at a higher resolution')
         else:
             R.add('PASS', 'textures', '%s is %dx%d PNG' % (label, w, h))
 

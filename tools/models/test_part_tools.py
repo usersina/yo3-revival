@@ -84,11 +84,14 @@ class Check(unittest.TestCase):
         rep = pc.check_glb(fx.box_glb(bad_weights=True), 'box.glb', RIG)
         self.assertEqual(rows(rep, 'weights')[0]['level'], 'WARN'); self.assertFalse(rep.failed)
 
-    def test_a_texture_that_is_not_a_power_of_two_up_to_256_fails_with_the_size(self):
-        for size in (300, 512, 100):
+    def test_a_texture_that_is_not_a_power_of_two_up_to_1024_fails_with_the_size_and_one_above_256_warns(self):
+        for size in (300, 2048, 100):
             rep = pc.check_glb(fx.box_glb(size=size), 'box.glb', RIG)
             self.assertEqual(rows(rep, 'textures')[0]['level'], 'FAIL', size); self.assertIn('%dx%d' % (size, size), rows(rep, 'textures')[0]['text'])
         self.assertEqual(rows(pc.check_glb(fx.box_glb(size=256), 'box.glb', RIG), 'textures')[0]['level'], 'PASS')
+        for size in (512, 1024):
+            rep = pc.check_glb(fx.box_glb(size=size), 'box.glb', RIG)
+            self.assertEqual(rows(rep, 'textures')[0]['level'], 'WARN', size); self.assertFalse(rep.failed)
 
     def test_faces_wound_the_wrong_way_fail_with_the_blender_fix(self):
         rep = pc.check_glb(fx.box_glb(flip=True), 'box.glb', RIG)
@@ -150,7 +153,14 @@ class Kit(unittest.TestCase):
         self.assertEqual(mk.swap_part(fig, 'hair', 'own:x', 'add')[0], 'avatar:mh001+mh0100,mf001,mb001+mb0010,own:x,disk=dd004,scale=1.1')
         self.assertEqual(mk.swap_part(fig, 'disk', 'own:d'), ('avatar:mh001+mh0100,mf001,mb001+mb0010,scale=1.1,disk=own:d', 'disk=dd004'))
         with self.assertRaises(ValueError): mk.swap_part('mannequin', 'hair', 'own:x')
-        with self.assertRaises(ValueError): mk.swap_part(fig, 'face', 'own:x')
+        self.assertEqual(mk.swap_part(fig, 'face', 'own:x_face'), ('avatar:mh001+mh0100,own:x_face,mb001+mb0010,disk=dd004,scale=1.1', 'mf001'))
+        self.assertEqual(mk.swap_part('avatar:mh001,own:sample_face,mb001', 'face', 'own:b_face')[0], 'avatar:mh001,own:b_face,mb001', 'an own face is replaced too')
+
+    def test_a_face_part_must_be_named_so_the_figure_knows_it(self):
+        inst = mk.load('install', 'install.py')
+        self.assertIsNone(inst.face_name_problem('face', 'dartz_face')); self.assertIsNone(inst.face_name_problem('face', 'face'))
+        self.assertIn('--name dartz_face', inst.face_name_problem('face', 'dartz'))
+        self.assertIsNone(inst.face_name_problem('hair', 'dartz'))
 
     def test_the_png_reader_reads_rgb_and_rgba_and_refuses_the_rest(self):
         w, h, px = mk.read_png(png(3, 2))

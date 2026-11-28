@@ -10,7 +10,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="${1:-/tmp/yo3-models}"
-PARTS=(dartz-hair dartz-cape robe-skirt high-collar angel-wings)
+PARTS=(dartz-hair dartz-cape robe-skirt high-collar angel-wings sample-face sample-glasses)
 mkdir -p "$WORK"
 GAME_ARGS=()
 [ -n "${YO3_GAME_DIR:-}" ] && GAME_ARGS=(--game-dir "$YO3_GAME_DIR")

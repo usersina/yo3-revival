@@ -70,10 +70,27 @@ def skeleton_root(model):
         return nd['name'] == b'under' or any(t == 10 and has(c) for t, c in nd['items'])
     return next((v for t, v in model if t == 10 and has(v) and not any(m for m in meshes(v))), None)
 
-def skeleton(model):
+def face_positions(game):
+    """{joint: bind position} of the face-detail joints (eyes, pupils, eyelids, brows, lips, jaw) from the avatar faces `mf001` and
+    `ff000`: the inverse of their inverse bind matrices. The donor's own face weights only some of these joints (np005's has no
+    `L_eye`, `L_pupil` or `mabuta_upper`), and a joint no mesh of the donor weights has no position of its own to read: the avatar
+    faces are worn on the donor and skin to the same joints, so their bind pose is the joints' place (live: the eyes sit right)."""
+    out = {}
+    files = game_files(game, lambda n: n in ('data/avatar/mf001.mdl', 'data/avatar/ff000.mdl'))
+    for n in ('data/avatar/mf001.mdl', 'data/avatar/ff000.mdl'):
+        for t, v in yo3mdl.parse(files[n]):
+            if t != 10: continue
+            for me in meshes(v):
+                for st, d in me['sub']:
+                    if st == 0x46: out.setdefault(d['name'].decode(), tuple(inverse_affine(struct.unpack('<16f', d['mat']))[12:15]))
+    return out
+
+def skeleton(model, placed=None):
     """[(name, parent, bind position in game axes)]: the frames give the hierarchy (their own matrices are not the bind
-    pose); a weighted joint's position is the inverse of its inverse bind matrix; the others (a root, a helper) take their
-    parent's, plus their frame's offset when the frame has no rotation (a hair joint no mesh weights)."""
+    pose); a weighted joint's position is the inverse of its inverse bind matrix; a joint only the avatar faces weight takes
+    theirs (`placed`, `face_positions`), an `L_` joint the donor lacks the mirror of its `R_` twin; the others (a root, a helper) take their parent's, plus their frame's offset when the
+    frame has no rotation (a hair joint no mesh weights)."""
+    placed = placed or {}
     ibm = {}
     for t, v in model:
         if t != 10: continue
@@ -83,8 +100,12 @@ def skeleton(model):
     out = []
     def walk(nd, parent, at):
         name = nd['name'].decode()
-        pos = tuple(inverse_affine(ibm[name])[12:15]) if name in ibm else at
-        if name not in ibm:
+        twin = 'R_' + name[2:]
+        if name in ibm: pos = tuple(inverse_affine(ibm[name])[12:15])
+        elif name.startswith('L_') and twin in ibm:     # np005's face weights `R_eye` and not `L_eye`: the other eye mirrors it
+            r = inverse_affine(ibm[twin]); pos = (-r[12], r[13], r[14])
+        else: pos = placed.get(name, at)
+        if name not in ibm and name not in placed and not (name.startswith('L_') and twin in ibm):
             m = [struct.unpack('<16f', v) for t, v in nd['items'] if t == 0xb]
             if m and all(abs(m[0][i] - (1.0 if i % 5 == 0 else 0.0)) < 1e-3 for i in (0, 1, 2, 4, 5, 6, 8, 9, 10)) and parent is not None and name != 'sk':
                 pos = tuple(at[i] + m[0][12 + i] for i in range(3))     # an unrotated frame: its offset from the parent is in the world's axes
@@ -144,7 +165,7 @@ def main():
     o = argv()
     import bpy, mathutils
     model = yo3mdl.parse(read_game(o['game-dir'], 'data/model/np%03d.mdl' % int(o['donor'])))
-    joints = skeleton(model)
+    joints = skeleton(model, face_positions(o['game-dir']))
     joints += extra_joints(o['game-dir'], {n: p for n, _, p in joints})
     print('%d joints' % len(joints))
     bl = lambda p: mathutils.Vector((p[0], p[2], p[1]))     # game (x, y, z) -> Blender (x, z, y)

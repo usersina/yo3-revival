@@ -882,3 +882,128 @@ fn collisions_keep_a_cape_and_a_robe_out_of_the_legs_hips_and_torso() {
     assert!(a.inside * 10 <= b.inside && a.deepest < b.deepest * 0.7, "with them: {a:?}, without: {b:?}");
     assert_eq!(with.encode(), { let mut again = Model::parse(&built).unwrap(); bake::swing_with(&mut again, &joints, bake::Swing::All, &none, true); again.encode() }, "deterministic");
 }
+
+/// The RGBA pixels of a PNG.
+fn rgba(png: &[u8]) -> Vec<u8> {
+    let mut r = png::Decoder::new(png).read_info().unwrap();
+    let mut buf = vec![0; r.output_buffer_size()];
+    let i = r.next_frame(&mut buf).unwrap();
+    buf[..i.buffer_size()].to_vec()
+}
+
+fn differing(a: &[u8], b: &[u8]) -> usize {
+    a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x.iter().zip(*y).any(|(p, q)| p.abs_diff(*q) > 24)).count()
+}
+
+#[test]
+fn an_own_face_is_a_face_and_names_its_expression_textures() {
+    use yo3_data::figure::{self, is_face, own_expression};
+    for yes in ["mf041", "ff000", "own:dartz_face", "own:face"] { assert!(is_face(yes), "{yes}") }
+    for no in ["mh001", "own:dartz_hair", "own:facelift", "own:interface_x", "gl001"] { assert!(!is_face(no), "{no}") }
+    assert_eq!(own_expression("own:sample_face", 1).as_deref(), Some("sample_face_smile"));
+    assert_eq!(own_expression("own:sample_face", 4).as_deref(), Some("sample_face_closed"));
+    assert_eq!(own_expression("own:sample_face", 0), None, "the neutral face is the part's own texture");
+    assert_eq!(own_expression("own:sample_face", 5), None);
+    assert_eq!(own_expression("own:dartz_hair", 1), None, "a part with no expression textures");
+    assert_eq!(own_expression("mf041", 1), None, "a game face is swapped, not retextured");
+    assert!(figure::parse_figure("avatar:own:sample_face,faces=pose").unwrap().pose_faces);
+    assert!(!figure::parse_figure("avatar:own:sample_face").unwrap().pose_faces);
+    assert!(figure::parse_figure("avatar:own:sample_face,faces=swap").is_err());
+}
+
+#[test]
+fn an_own_face_keeps_itself_in_the_five_duel_faces_with_its_own_textures() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    // With its texture for each expression the face wears it (the same mesh), and no game face replaces it.
+    let fig = figure::parse_figure("avatar:mh001,own:sample_face,mb001").unwrap();
+    let faces: Vec<Vec<u8>> = (0..5).map(|k| rgba(&figure::face_picture(&donor, &read, &fig, k, 128).unwrap())).collect();
+    for a in 0..5 {
+        for b in a + 1..5 { assert!(differing(&faces[a], &faces[b]) > 20, "faces {a} and {b} differ in {} pixels only", differing(&faces[a], &faces[b])) }
+    }
+    // The texture the smile uses is the part's `sample_face_smile.png`, composed in place of the neutral one.
+    let smile = fig.with_face_texture("sample_face_smile");
+    let (_, textures) = figure::compose(&donor, &read, &smile).unwrap();
+    let names: Vec<&str> = textures.iter().map(|(n, _)| n.as_str()).collect();
+    assert!(names.contains(&"sample_face_smile.png") && !names.contains(&"sample_face.png"), "{names:?}");
+    // `faces=pose` poses the face joints instead: the faces differ from the textured ones and among themselves (the mouth and lids move).
+    let posed = figure::parse_figure("avatar:mh001,own:sample_face,mb001,faces=pose").unwrap();
+    let moved: Vec<Vec<u8>> = (0..5).map(|k| rgba(&figure::face_picture(&donor, &read, &posed, k, 128).unwrap())).collect();
+    assert_eq!(moved[0], faces[0], "the neutral face is the same either way");
+    for k in 1..5 {
+        assert!(differing(&moved[k], &moved[0]) > 10, "posed face {k} differs from the neutral one in {} pixels only", differing(&moved[k], &moved[0]));
+        assert!(differing(&moved[k], &faces[k]) > 10, "posed face {k} differs from its textured one");
+    }
+}
+
+#[test]
+fn an_own_face_weighted_to_the_face_detail_joints_composes_on_the_donor_and_the_joints_are_keyed_in_every_set() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    for body in [5, 9, 16] {
+        let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001,own:sample_face,mb001").unwrap()).unwrap();
+        let mut model = Model::parse(&built).unwrap();
+        assert_eq!(model.encode(), built);
+        let (parents, weighted) = joints_of_named_model(&mut model);
+        for j in ["L_eye", "R_eye", "mabuta_upper", "mabuta_lower", "mayu_inner", "mayu_outer", "ago", "lip_up_cent_s", "lip_end_L_s", "lip_end_R_s", "lip_low_cent_s"] {
+            assert!(weighted.contains(j.as_bytes()) && parents.contains_key(j.as_bytes()), "np{body:03}: {j} is weighted and a frame");
+        }
+        assert!(weighted.iter().all(|w| parents.contains_key(w)), "np{body:03}: no weight names a missing frame");
+        let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+        assert_eq!(sets.len(), 53);
+        for j in ["mabuta_upper", "lip_end_L_s", "ago", "L_eye"] {
+            assert!(sets.iter().all(|s| s.items.iter().any(|i| matches!(i, AnimationItem::Joint(n, _) if n == j.as_bytes()))), "np{body:03}: every set keys {j}");
+        }
+    }
+}
+
+#[test]
+fn a_figure_wears_accessory_and_glasses_parts_of_the_game_and_of_its_own_on_every_kind_of_donor() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let worn = |body: u32, spec: &str| {
+        let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+        let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let mut model = Model::parse(&built).unwrap();
+        assert_eq!(model.encode(), built, "np{body:03} {spec}");
+        let mut meshes = vec![];
+        model.each_frame(&mut |f| for i in &f.items { if let FrameItem::Mesh(m) = i { meshes.push(String::from_utf8_lossy(&m.name).to_string()) } });
+        let (parents, weighted) = joints_of_named_model(&mut model);
+        assert!(weighted.iter().all(|w| parents.contains_key(w)), "np{body:03} {spec}: no weight names a missing frame");
+        (meshes, textures.into_iter().map(|(n, _)| n).collect::<Vec<_>>())
+    };
+    for body in [5, 9, 16, 19] {
+        // The game's glasses and its facial accessory together: both meshes and both textures.
+        let (meshes, textures) = worn(body, "avatar:mh001,mf001,mb001,gl002,ma205");
+        assert!(meshes.iter().any(|m| m == "glassesShape") && meshes.iter().any(|m| m == "higeShape"), "np{body:03}: {meshes:?}");
+        assert!(textures.iter().any(|t| t == "gl0020.png") && textures.iter().any(|t| t == "ma2050.png"), "np{body:03}: {textures:?}");
+        // One of ours, weighted to the head joint, with its own texture.
+        let (meshes, textures) = worn(body, "avatar:mh001,mf001,mb001,own:sample_glasses");
+        assert!(meshes.iter().any(|m| m == "sample_glasses"), "np{body:03}: {meshes:?}");
+        assert!(textures.iter().any(|t| t == "sample_glasses.png"), "np{body:03}: {textures:?}");
+    }
+    // A woman's mask on a woman's body (fa200's material is a `glassMaterial`).
+    let (meshes, _) = worn(3, "avatar:fh041,ff000,fb200,fa200,gl002");
+    assert!(meshes.iter().any(|m| m == "maskShape") && meshes.iter().any(|m| m == "glassesShape"), "{meshes:?}");
+}
+
+#[test]
+fn glasses_show_in_the_picker_render_and_the_portrait() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let bare = figure::parse_figure("avatar:mh001,mf001,mb001").unwrap();
+    let (plain, _) = figure::portraits(&donor, &read, &bare).unwrap();
+    for with in ["avatar:mh001,mf001,mb001,gl002", "avatar:mh001,mf001,mb001,own:sample_glasses"] {
+        let (glassed, faces) = figure::portraits(&donor, &read, &figure::parse_figure(with).unwrap()).unwrap();
+        let (a, b) = (rgba(&plain), rgba(&glassed));
+        assert!(differing(&a, &b) > 150, "{with}: the portrait differs in {} pixels only", differing(&a, &b));
+        assert_eq!(faces.len(), 5);
+    }
+}

@@ -165,8 +165,6 @@ def swap_part(spec, kind, new, mode='replace'):
         items = [i for i in items if not i.startswith('disk=')]
         items.append('disk=' + new)
         return 'avatar:' + ','.join(items), old
-    if kind == 'face':
-        raise ValueError('a face is not a part to swap here: the figure keeps its own face and its five expressions')
     old = None
     if mode == 'replace':
         for k, i in enumerate(items):

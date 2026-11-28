@@ -3,11 +3,12 @@
 `.mdl` format plus its texture, ready to name in a figure (`avatar:own:NAME,...`, crates/yo3-data/assets/parts/).
 
     python3 tools/models/gltf-to-mdl.py IN.glb [OUT_DIR] [--name NAME] [--rig RIG.glb | --no-rig-check] [--rename a=b,...] [--frame FRAME]
+                                                                       [--expressions DIR]
                                                                        writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png (OUT_DIR: crates/yo3-data/assets/parts)
 
 What it reads: every skinned mesh node not named REF_* (positions, UV 0, joints and weights, triangle indices), the skin's
 joint names (the donor's: `neck_face`, `upper_02`, ...), and the base colour image of each material (a PNG, a power of
-two up to 256 on a side). What it writes: one mesh per primitive in a frame called NAME, faces with their own corners,
+two up to 1024 on a side; the game's own are 256 or less). What it writes: one mesh per primitive in a frame called NAME, faces with their own corners,
 positions in the game's axes, UVs as stored (v from the top in both), each joint's weights (the four largest, summing to
 1), the material named as in Blender (keep its `hair`, `body`, `accessory` prefix: the game picks the material kind by it).
 
@@ -29,6 +30,11 @@ joint as `face`; the bodies and NPC figures call it `neck_face`), in the weights
 A duel disk part (`disk=own:NAME`): the figure builder wears the part's frame called `duel_disc...` that holds meshes, so
 name it so: `--frame duel_disc_NAME`, with the mesh weighted to `disc_root`.
 
+A face of its own (`avatar:own:dartz_face,...`: a part named `face` or ending `_face` is the figure's face) keeps itself in
+the five duel faces. Beside the neutral texture it may bring up to four expression textures of the same size, `NAME_smile.png`,
+`NAME_angry.png`, `NAME_shocked.png`, `NAME_closed.png`, painted on the same UVs: the converter takes them from the folder of
+the .glb (or `--expressions DIR`) and writes them beside the part. Without them the face's joints are posed instead.
+
 Bones of your own: a bone that is not in the rig, a descendant of rig bones through new ones only (wings from `upper_02`, a
 tail from `under`), may be weighted: its frame goes in the part's skeleton and the figure builder adds it under its parent. Rig
 bones still may not be moved or renamed. The glTF's animations become the part's own keys (docs/designer-guide.md, "Bones and
@@ -44,6 +50,10 @@ import json, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 're'))
 import yo3mdl
+
+# The biggest texture side the converter takes on a part: 1024, proven live (2026-11-28: 512 and 1024 faces in the picker, the
+# talk, the janken face and the duel's cut-ins, docs/designer-guide.md, "Textures"). The game's own parts are 256 or less.
+MAX_TEXTURE = 1024
 
 COMPONENT = {5120: ('b', 1), 5121: ('B', 1), 5122: ('h', 2), 5123: ('H', 2), 5125: ('I', 4), 5126: ('f', 4)}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
@@ -329,10 +339,14 @@ def animation_tops(anims):
         tops.append((0x28, dict(name=name.encode(), items=items)))
     return tops
 
-def convert(data, name, rig=None, rename=None, frame_name=None):
+EXPRESSIONS = ('smile', 'angry', 'shocked', 'closed')    # yo3_data::figure::EXPRESSIONS: the duel faces 1 to 4 after the neutral one
+
+def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None):
     """The part's .mdl bytes and its textures [(file name, PNG bytes)]. `rig` is `rig_joints()` of the rig to check the
     weighted joints against, or None. `rename` {joint: name} writes a joint under another name (a player item's hair and
-    glasses weight the head joint as `face`, the bodies as `neck_face`: `{'neck_face': 'face'}`), after the rig check."""
+    glasses weight the head joint as `face`, the bodies as `neck_face`: `{'neck_face': 'face'}`), after the rig check.
+    `expressions` {smile|angry|shocked|closed: PNG bytes} are a face's textures for the duel faces: the part's name must be `face`
+    or end `_face`, and each picture has the neutral texture's size; they come back as `NAME_smile.png`... beside it."""
     rename = rename or {}
     frame_name = frame_name or name
     g = Glb(data); j = g.j
@@ -360,10 +374,17 @@ def convert(data, name, rig=None, rename=None, frame_name=None):
                 png = g.view(img['bufferView']) if 'bufferView' in img else None
                 if png is None: raise ValueError('the image must be embedded (export a .glb)')
                 w, h = png_size(png)
-                if w > 256 or h > 256 or w & (w - 1) or h & (h - 1): raise ValueError('texture %dx%d: a power of two up to 256' % (w, h))
+                if w > MAX_TEXTURE or h > MAX_TEXTURE or w & (w - 1) or h & (h - 1): raise ValueError('texture %dx%d: a power of two up to %d' % (w, h, MAX_TEXTURE))
                 tex = png
             meshes.append((node.get('name', name), P, T, J, W, tris, joints, mname, tex))
     if not meshes: raise ValueError('no skinned mesh in the file')
+    if expressions:
+        if not (name == 'face' or name.endswith('_face')): raise ValueError('expression textures belong to a face: name the part `face` or end its name `_face` (it is %r)' % name)
+        first = next((t for m in meshes for t in [m[8]] if t is not None), None)
+        if first is None: raise ValueError('expression textures need the face to have a texture of its own')
+        for k, png in sorted(expressions.items()):
+            if k not in EXPRESSIONS: raise ValueError('an expression is one of %s, not %r' % (', '.join(EXPRESSIONS), k))
+            if png_size(png) != png_size(first): raise ValueError('%s is %dx%d, the face texture %dx%d: the same size, on the same UVs' % ((k,) + png_size(png) + png_size(first)))
     parent_of = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
     node_named = {n.get('name'): i for i, n in enumerate(nodes)}
     used = {jn for m in meshes for jn in m[6]}
@@ -433,6 +454,7 @@ def convert(data, name, rig=None, rename=None, frame_name=None):
             subs.append((0x46, dict(name=rename.get(jn, jn).encode(), n=len(lst), idruns=idruns, vals=vals, vruns=vruns, mat=ibm)))
         items.append((0x14, dict(name=mn.encode(), pos=pos_b, face_ctl=runs, face_sizes=[3] * faces, sub=subs)))
     frame = dict(name=frame_name.encode(), items=[(0xc, None)] + items)
+    out_textures += [('%s_%s.png' % (name, k), png) for k, png in sorted((expressions or {}).items(), key=lambda kv: EXPRESSIONS.index(kv[0]))]
     return yo3mdl.encode(animation_tops(anims)[:1] + tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes, rename)), (10, frame)] + animation_tops(anims)[1:] + [(0xff, None)]), out_textures
 
 def find_rig(argv):
@@ -447,6 +469,15 @@ def find_rig(argv):
         return None
     with open(path, 'rb') as f: return rig_joints(f.read())
 
+def expressions_beside(folder, name):
+    """{expression: PNG bytes} of the files `NAME_smile.png`... in `folder` (a face's textures for the duel faces)."""
+    out = {}
+    for k in EXPRESSIONS:
+        path = os.path.join(folder, '%s_%s.png' % (name, k))
+        if os.path.isfile(path):
+            with open(path, 'rb') as f: out[k] = f.read()
+    return out
+
 def main(argv):
     if not argv or argv[0] in ('-h', '--help'):
         print(__doc__); return 0 if argv else 2
@@ -457,7 +488,8 @@ def main(argv):
     name = argv[argv.index('--name') + 1] if '--name' in argv else os.path.splitext(os.path.basename(src))[0].replace('-', '_')
     try:
         rig = find_rig(argv)
-        with open(src, 'rb') as f: mdl, textures = convert(f.read(), name, rig, rename, frame)
+        beside = argv[argv.index('--expressions') + 1] if '--expressions' in argv else os.path.dirname(os.path.abspath(src))
+        with open(src, 'rb') as f: mdl, textures = convert(f.read(), name, rig, rename, frame, expressions_beside(beside, name) if name.endswith('face') else None)
     except (ValueError, OSError) as e:
         print('%s: %s' % (src, e), file=sys.stderr); return 1
     os.makedirs(out, exist_ok=True)

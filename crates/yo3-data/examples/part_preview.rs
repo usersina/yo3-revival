@@ -66,7 +66,7 @@ fn main() {
             made.insert(format!("data/avatar/own:{file}"), std::fs::read(entry.path()).unwrap());
             for tex in std::fs::read_dir(dir).unwrap().flatten() {
                 let t = tex.file_name().to_string_lossy().to_string();
-                let own = t.strip_suffix(".png").is_some_and(|s| s == stem || s.strip_prefix(stem).and_then(|r| r.strip_prefix('_')).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())));
+                let own = t.strip_suffix(".png").is_some_and(|s| s == stem || s.strip_prefix(stem).and_then(|r| r.strip_prefix('_')).is_some_and(|r| (!r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())) || (stem.ends_with("_face") && figure::EXPRESSIONS.contains(&r))));
                 if own { made.insert(format!("data/avatar/own:{stem}/{t}"), std::fs::read(tex.path()).unwrap()); }
             }
         }
