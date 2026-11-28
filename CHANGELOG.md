@@ -16,9 +16,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 ## Unreleased
 
 - **The 34 new opponents have faces and bodies of their own.** Each is dressed from the game's own avatar wardrobe for
-  their look and height: Dartz tall with long pale hair, Weevil small in his vest, Hassleberry broad in his army
+  their look and height: Dartz tall with long turquoise hair, Weevil small in his vest, Hassleberry broad in his army
   vest, Nightshroud in his hooded cloak, Blair in her red top and twin tails, and the women as women. Their portrait
   in Kaiba Corporation and the faces beside their life points show them, and a different face for each mood.
+
+## v0.1.28 (2026-11-28)
+
 - **Opponents play toward their bosses.** The computer now knows its own deck: which monsters it plays toward and
   which cards bring them out, so it keeps Fusion materials, sets up its Field Spells and Special Summons its bosses
   more often (a third more bosses in our test duels). Its slowest thinking is also quicker.
