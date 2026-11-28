@@ -18451,7 +18451,7 @@
    "help": "The ancient king of Atlantis and leader of the Doma organisation, who has lived ten thousand years.\n\nWith The Seal of Orichalcos he seals the souls of the Duelists he defeats, to awaken the Great Leviathan.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:own:dartz_hair,mf041,mb012,scale=1.0,width=0.95",
+   "figure": "avatar:own:dartz_hair,mf041,mb012,scale=1.12,width=0.95",
    "levels": [
     {
      "title": "The Seal of Orichalcos",
@@ -18881,7 +18881,7 @@
    "help": "One of the Three Dark Gods' own, a silent Duelist who commands the Guardians of the gods.\n\nHe fights with a strong sense of honour, and tests his challengers with the full might of his Guardian monsters.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh031~e0c870,mf002,mb014,scale=0.99,width=1.1",
+   "figure": "avatar:mh031~e0c870,mf002,mb014,scale=1.06,width=1.1",
    "cutin_bg": 1,
    "levels": [
     {
@@ -21969,7 +21969,7 @@
    "help": "The young heir to the Schroeder Corporation, who has trained since childhood to be a master Duelist.\n\nZigfried calls on the Valkyries, the Fairy maidens who serve the Goddesses of fate, and waits for the moment to bring their power to bear.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh080~f0e0a0,mf001,mb052,scale=1.0,width=0.95",
+   "figure": "avatar:mh080~f0e0a0,mf001,mb052,scale=1.06,width=0.95",
    "cutin_bg": 8,
    "levels": [
     {
@@ -22408,7 +22408,7 @@
    "help": "The loyal guardian of the Ishtar family, who stands before his master's tomb with his Trap cards.\n\nOdion is calm and patient, and he lures his challengers into the traps of the Embodiment of Apophis.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mf002,mb200,skin=2,scale=1.04,width=1.15",
+   "figure": "avatar:mf002,mb200,skin=2,scale=1.1,width=1.15",
    "cutin_bg": 9,
    "levels": [
     {
@@ -32023,7 +32023,7 @@
    "help": "A brutal bodyguard who serves Rex Goodwin without question.\n\nHe summons Earthbound Immortal Chacu Challhua, the submarine god that dives through the ground and rips its prey apart.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh084~181818,mf002,mb002,gl001,scale=1.0,width=1.2",
+   "figure": "avatar:mh084~181818,mf002,mb002,gl001,scale=1.08,width=1.2",
    "cutin_bg": 10,
    "levels": [
     {

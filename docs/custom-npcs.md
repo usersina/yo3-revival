@@ -118,23 +118,23 @@ Level for 1000 LP: at Hundred Eyes Dragon's 8 she makes Dark Diviner with a Leve
 
 Each character is `avatar:...` in `engine/added/npcs.json`'s `figure`, picked from the game's avatar catalogue (the
 files of `data/avatar/`: about 60 hairs, 30 faces, 50 men's and 35 women's clothes, 30 accessories and glasses) for the
-character's anime look and height (a scale of about height in centimetres over 184, kept inside the picker's limit).
+character's anime look and height (a scale of about height in centimetres over 184, up to 1.3 where the camera still follows the head: [height](#a-body-of-avatar-parts)).
 "Match" is how close it comes, 1 to 5: 5 would pass for the character, 3 is recognisable by hair colour, clothes and
 build, 2 is a stand-in whose outfit or face the parts do not have. The last column is what a model of our own would add
 ([authoring](#authoring-a-3d-body)); the parts can't make Yubel's, Anubis' or Camula's non-human features at all.
 
 | Slot | Name | Donor | Parts (`~` a colour) | Scale | Width | Skin | Match | A custom mesh would add |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012` | 1.0 | 0.95 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
-| 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 0.99 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
+| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012` | 1.12 | 0.95 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
+| 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 1.06 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
 | 27 | Valon | np005 | `mh040~c8a060`, `mf010`, `mb049` | 0.97 | 1.05 | 1 | 3 | his Dark God's armour, the head band |
 | 28 | Alister | np005 | `mh041~202838`, `mf002`, `mb050` | 1.0 | 1 |  | 2 | his coat and goatee, a face of his own |
 | 29 | Noah Kaiba | np005 | `mh080~1a2038`, `mf001`, `mb005` | 0.82 | 0.9 |  | 3 | a boy's proportions (the parts are an adult's: the scale only shrinks them) and Kaiba's long hair |
 | 30 | Ishizu Ishtar | np003 | `fh001~181820`, `ff010`, `fb102` | 0.97 | 1 | 2 | 3 | her Egyptian robe, the Millennium Necklace, her long fringe |
 | 31 | Weevil Underwood | np005 | `mh060~181818`, `mf000`, `mb043` | 0.82 | 1.05 |  | 3 | his antennae headband, round glasses and striped shirt |
 | 32 | Rex Raptor | np005 | `mh030~c04820`, `mf020`, `mb004` | 0.9 | 1 |  | 3 | his dinosaur claw necklace, the dinosaur-eye face paint and jacket |
-| 33 | Zigfried von Schroeder | np005 | `mh080~f0e0a0`, `mf001`, `mb052` | 1.0 | 0.95 |  | 4 | his sash and cape, a less feminine coat |
-| 34 | Odion | np005 | `mf002`, `mb200` | 1.04 | 1.15 | 2 | 3 | the tomb guardian's robe and his shaved head with a headband |
+| 33 | Zigfried von Schroeder | np005 | `mh080~f0e0a0`, `mf001`, `mb052` | 1.06 | 0.95 |  | 4 | his sash and cape, a less feminine coat |
+| 34 | Odion | np005 | `mf002`, `mb200` | 1.1 | 1.15 | 2 | 3 | the tomb guardian's robe and his shaved head with a headband |
 | 35 | Mako Tsunami | np005 | `mh053~181820`, `mf030`, `mb201` | 1.0 | 1.25 | 2 | 3 | his sailor outfit, bandana and scarred face |
 | 36 | Yubel | np003 | `fh001~e8a0c0`, `ff061`, `fb007`, `gl004` | 1.0 | 1 |  | 2 | everything: her horns, wings, mismatched eyes and monster forms (a full custom creature) |
 | 37 | Sartorius | np005 | `mh080~e8e0f0`, `mf041`, `mb054` | 1.03 | 1 |  | 3 | his long white coat with the lilac sash, a thin face |
@@ -154,7 +154,7 @@ build, 2 is a stand-in whose outfit or face the parts do not have. The last colu
 | 51 | Misty Tredwell | np003 | `fh001~f0e090`, `ff000`, `fb031` | 1.0 | 1 |  | 3 | her long coat and stare (a face with gleaming eyes) |
 | 52 | Roman Goodwin | np005 | `mh063~c8c8d0`, `mf000`, `mb026` | 0.98 | 1 |  | 3 | his coat and long hair |
 | 53 | Sherry LeBlanc | np003 | `fh301~e8d070`, `ff010`, `fb035` | 0.9 | 1 |  | 4 | her gown and hat |
-| 54 | Greiger | np005 | `mh084~181818`, `mf002`, `mb002`, `gl001` | 1.0 | 1.2 |  | 3 | his bulk (the parts reach 1.4 wide) and a bald head |
+| 54 | Greiger | np005 | `mh084~181818`, `mf002`, `mb002`, `gl001` | 1.08 | 1.2 |  | 3 | his bulk (the parts reach 1.4 wide) and a bald head |
 | 55 | Tetsu Trudge | np005 | `mh060~181818`, `mf000`, `mb028` | 0.92 | 1.3 |  | 4 | his Security cap and moustache |
 | 56 | Anubis | np005 | `mh207`, `mf002`, `mb007` | 0.98 | 1.1 | 2 | 2 | his jackal head, bandaged arms and the Pyramid of Light's armour |
 | 57 | Aigami (Diva) | np005 | `mh082~181020`, `mf002`, `mb025` | 0.98 | 1 |  | 3 | his hooded coat of Cubes |
@@ -164,7 +164,7 @@ Contact sheets: the whole roster in the picker's pose from `tools/models/figure-
 engine/added/npcs.json`, the picker itself live (below). Checked live on a scratch server and the headless client
 (2026-11-28, np005 and np003 donors): the picker for all 34 (every body, hair, cloak and the heights), the talk scene,
 the janken with the rendered face and the duel's cut-ins ("Start Duel", draw, summon) for Blair Flannigan (the small
-woman), Dartz (the tallest, 1.04) and Nightshroud (cloaked).
+woman), Dartz (the tallest) and Nightshroud (cloaked). Heights of 1.06 to 1.12 for Dartz, Rafael, Zigfried, Odion and Greiger and the camera that follows them: 2026-11-28 (below).
 
 ## Adding a character
 
@@ -246,11 +246,18 @@ closes on nothing. Dartz's are in `npcs.json` as a model.
 
 Without art of its own, a character shows its body's pictures: a game NPC's portrait and faces, the mannequin's (its
 bust, generated by `yo3_data::doll`), or, for a body of avatar parts, the figure itself rendered by `yo3_data::render`
-(a front view in the picker's standing pose, orthographic, textured, 2x supersampled; the portrait is the head and chest
-on transparency, the faces the head and shoulders on a dusk gradient). Its five faces are the same figure with another
-face part: a man's `mf0GN` has the eye style G and the mouth N, so smile is `mf0G2` (an open smile), angry `mf031`,
-shocked `mf022` and eyes closed `mf052`; a woman's `ff` faces have no mouths, so hers differ by eyes (`ff041`, `ff060`,
-`ff020`, `ff050`; none has closed eyes, so the fifth is the nearest). Art the owner draws replaces them, under the same names:
+(a front view, orthographic, textured, 2x supersampled for the portrait and 3x for the faces, with a dark outline along the
+silhouette and where one part lies over another, found from the depth and the mesh of each pixel: `outline_mask` in
+`render.rs`). The pose is the picker's set 46 with the arms from the avatar master's idle animation
+(`mmasterIdle.mdl`, `fmasterIdle.mdl`; the donors' own pose holds a fist at the hip or a disk's arm up, which a bust
+shows), and the duel disk, cards and janken hands are left out. The portrait is the head and chest on transparency, the
+faces the head and shoulders on a dusk gradient. Its five faces are the same figure with another face part: a man's
+`mf0GN` has the eye style G and the mouth N, so smile is `mf0G2` (an open smile), angry `mf031`, shocked `mf022` and eyes
+closed `mf052`. A woman's `ff` faces have one mouth, so hers change the eyes (`ff041`, `ff060`, `ff020`, `ff050`; none
+has closed eyes, so the fifth is the nearest) and the mouth is posed: the lip joints of animation set 46 are moved
+(`express` in `figure.rs`: the corners up for happy and down for angry and hurt, the jaw open for shocked). The game's
+women's mouths are drawn very small, so the change shows mainly when it opens; the figure keeps its own eye colour in
+all five (a face part's own eyes are another colour). Art the owner draws replaces them, under the same names:
 
 | File | Size | What |
 | --- | --- | --- |
@@ -295,9 +302,9 @@ are the same tables, one category at a time).
 
 | Item | Meaning |
 | --- | --- |
-| `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.04 (below); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
+| `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.3 (below; above 1 the cameras follow); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
 | `width=1.2` | on top of that, the width and depth (x and z), 0.7 to 1.4: a broad man or a slight one. Exact for the bind pose; a limb bent by an animation shears a little |
-| `PART~RRGGBB` | the part's main texture turned towards that colour: a hair texture is one orange (the colour variants `mh0000`...`mh0800` are identical pictures; how the client colours an avatar's hair is not known), so ours rotates the saturated pixels' hue to the target's and scales their saturation and lightness (`tint` in `figure.rs`); white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
+| `PART~RRGGBB` | the part's main texture turned towards that colour, the way the client does hair: Avatar Settings' Hair Colour sends an RGB (`HairColorChange` `0x42B6E0`, to `AvatarViewer` `0x4DEB20`, which hands it to the avatar's scene node) that multiplies the texture, and every hair texture is one orange picture. `tint` in `figure.rs` takes each saturated pixel as the colour scaled by its lightness against the picture's own (shadows darker, strokes of light lifted towards white), which keeps the style's cel shading and, unlike a plain multiply of the orange, reaches blondes, whites and blues; white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
 | `skin=N` | the skin tone, 0 to 2 (the digit that ends `mf0000`, `ff0000`...: 0 the default, 1 pale, 2 tan) on every part that names a skin texture |
 | `eyes=me0300` | the eyes' texture (`me0000`-`me0300`, `me0601`: dark, pale, white, brown, green; `fe0000`, `fe0100`, `fe0600` for women) |
 
@@ -307,20 +314,39 @@ the women's bodies came out in the wrong clothes). A part that weights a joint n
 `R_hand_rim`) moves with the joint its name extends (`R_hand`).
 
 **Women.** The women's parts (`fh` hair, `ff` faces, `fb` clothes, `fa` accessories) share the bind pose, so they go on
-any donor with the `body_sk` skeleton; the game's women are np003 (Mai), np019 (Akiza) and np023 (the girl with glasses),
-and the character's `body` names the one whose cut-in motions it takes (ours use np003). The GX bodies (np009-np016,
-frames named `*_sk`) and the twins np020/np021 (`sk`) do not have a `body_sk` frame: figures cannot be built on them
-yet. np017 (Yusei) and np022 (Crow) pose the head tilted, which tips a worn head; np018, np020 and np021 have lower hips.
-The male donor is np005 (Pegasus: upright, the card hand at the hip).
+any donor; the game's women are np003 (Mai), np019 (Akiza) and np023 (the girl with glasses), and the character's `body`
+names the one whose cut-in motions it takes (ours use np003).
 
-**Height limits.** Kaiba Corporation's picker has a fixed camera framing the head and chest. Live (2026-11-28, np005,
-scratch server): at 1.04 a bare head or a flat-topped one fits; spiky hair, a hat or a head-dress needs 1.0 or less
-(Zigfried, Rafael, Greiger and Anubis were cut at 1.02-1.05); at 1.05 and 1.12 the head is cut off. The talk scene
-frames the figure lower and showed no cut at 1.0 (Blair at 0.82 stands lower in it, as a smaller person would). The
-duel cut-ins use the donor's camera keys, which follow a standard height, so a figure at 0.82 is lower in them and one
-at 1.04 fills them a little more. The smallest, 0.6, is the limit where the held card still meets the disk. Tools:
-`tools/models/figure-sheet.py` (a labelled contact sheet of figures, rendered with `yo3_data::render` in the picker's
-pose; `--npcs engine/added/npcs.json` is the whole roster), `cargo run -p yo3-data --example figure_sheet`.
+**Donors.** Any of the game's 25 bodies carries a figure (`figure::compose` finds the skeleton as the top-level frame
+with the hips joint `under` in it, and drops every head and body mesh of the donor, whatever it is called, keeping its
+hands, cards and disk). What a donor brings is its stance, its cut-in motions, its picker and cut-in camera and its
+proportions (the parts' meshes are skinned to the donor's joints, so a shorter skeleton gives a shorter figure):
+
+| Donor | Skeleton | Build and stance | Suits |
+| --- | --- | --- | --- |
+| np000-np008, np019, np023, np024 | `body_sk`, head joint `neck_face` | the standard 172 units; np005 upright, a fist at the hip; np003 a woman's | most men (np005), women (np003) |
+| np009-np016 (GX: Jaden, Chazz, Syrus, Alexis, Bastion, Zane...) | `jyudai02_sk`, `thunder_blk01_sk`..., head joint `face`, their own camera, GX disk | standard height; np013 and np016 bind their right-side joints turned half a circle (the part then wears the donor's inverse bind matrices there: [internals](client-internals.md#avatar-parts)), np010 and np014 have skirt joints | a character with another stance or disk (np009 raises the disk, np013 and np015 stand with the hands down) |
+| np017 (Yusei), np022 (Crow), np018 | `body_sk` | standard; np017 and np022 pose the head tilted, np018 has low hips | Duel-Disk-forward stances; avoid for anyone who must stand straight |
+| np020, np021 (Lua and Luna) | `sk`, head joint `face`, hips at 90 units | a child: shorter legs and torso, head and hands the standard size; its camera frames lower | Noah, Weevil, Blair: a boy or girl of ten |
+
+The head joint is `neck_face` in np000-np008 and `face` in the GX bodies and the twins, and the parts use both (the faces
+weight `neck_face`, the hair `face`), so each weight takes the name the donor has: a weight on a joint the donor lacks
+tore the neck up the picker's picture when first tried (live, 2026-11-28). A part's skirt, collar and cape joints that the
+donor lacks come from the part's skeleton; the donor's props (disk, cards, janken hands) stay and a prop weighted to a joint
+its own skeleton has no frame for (np016's `disc_rim02`) is left as the game has it.
+
+**Height.** Kaiba Corporation's picker, the talk scene and the cut-ins are not fixed cameras: each animation set has its own
+camera keys (position, target and field of view, `AnimationItem::Camera`), and the picker and the talk play set 46
+(`posture_00`), whose keys sit at (58, 136, -185) looking at (0, 132, -18) for a standard body, a child's lower and farther.
+`compose` takes every set's position and target keys out from the feet by the figure's scale when it is above 1, so a
+tall figure's head stays in the frame as a standard one's does (`scale_cameras`; a smaller figure keeps the camera and
+stands lower, as a smaller person would). Live (2026-11-28, scratch server, headless client): Dartz at 1.12 with his head
+in the picker and in the talk, Rafael and Zigfried at 1.06 with their spiky and long hair, Odion at 1.1; before, the
+limit was 1.04 (1.0 with spiky hair) and at 1.05 the head was cut off. The limit now is 1.3 (`MAX_SCALE`) and 0.6 the other
+way, where the held card still meets the disk. Tools: `tools/models/figure-sheet.py` (a labelled contact sheet of figures
+rendered with `yo3_data::render` in the picker's pose; `--npcs engine/added/npcs.json` is the whole roster; `--window
+X,Y,H` a close-up), `cargo run -p yo3-data --example figure_portraits` (the portrait and five faces of each), and `cargo
+run -p yo3-data --example figure_sheet`.
 
 ## Authoring a 3D body
 

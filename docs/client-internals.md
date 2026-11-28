@@ -1011,6 +1011,30 @@ Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the pr
   `bodyMaterial` (the same as some donors'), so ours rename each part's materials; the women's parts wear on np003. The
   portrait and faces are rendered by `yo3_data::render` (a skinned software rasteriser: set 46's first keys give the
   pose; the quaternion keys are applied conjugated, which stands the figure the way the game does).
+- **The picker's, the talk's and the cut-ins' camera is data (2026-11-28).** `CutinForNPC` plays animation set 46 for the picker
+  and the talk, and the cut-in camera (`animateCamera` `0x591D00`, above) takes the set's keys: set 46 of np005 has position
+  (58, 136, -185), target (0, 132, -18) and field of view 0.715 (x 0.6), constant over its 91 frames; np020's, a child's, sits
+  at (66, 129, -346) looking at (2, 126, -18). A figure taller than the donor therefore needs no code patch: its model's
+  camera keys scaled out from the feet by its height keep the head in frame (`figure::scale_cameras`), live at 1.12 in the
+  picker and the talk (Dartz) and 1.06-1.1 (spiky and long hair). The earlier limit (1.04) was the donor's camera, not the
+  client's.
+- **Hair colour is a multiply of an orange picture.** Avatar Settings' three bars send `HairColorChange` (`0x42B6E0`; text at
+  `0x796184`, registered by `0x42AD90`) with R, G and B, which the handler packs as `0xFFRRGGBB` and passes to the viewer
+  (`AvatarViewer` vtable `0x7AF0AC` slot 28, `0x4DEB20`: its scene node's slot `0x100`, else a field at `+0x150`). Every
+  hair texture (`mh0000`-`mh0800`, `mh3000`) is one orange picture, whose lighter strokes are the style's shading; only the
+  items `mh2000`-`mh2090` and others have pictures of their own. Our figures reproduce the look in the texture
+  (`figure::tint`), since an NPC body has no such colour.
+- **Donor skeletons (2026-11-28).** The skeleton is the top-level frame with `under` in it: `body_sk` (np000-np008, np017,
+  np019, np022-np024), `jyudai02_sk`, `thunder_blk01_sk`, `yohan01_sk`... (the GX bodies np009-np016) or `sk` itself (the
+  twins np020, np021; their hips are at 90 units, the others' at 114). np005's head joint is `neck_face`, the GX bodies' and the
+  twins' `face`, while the parts use both (faces `neck_face`, hair `face`); a weight on a name the donor lacks becomes a
+  loose root joint and the mesh stays where its weight leaves it (a neck stretched up out of the picker, live). The GX bodies
+  np013 and np016 bind their right-side joints turned half a circle about the vertical (the inverse bind matrices' 3x3
+  blocks differ by 2 from the parts'), so a part's own matrix for those joints flips the leg; the donor's matrix keeps it.
+  The GX bodies keep the janken hands and cards as `opt` meshes like the others, but their hair and clothes are meshes with
+  other names (`kami1`, `jacket`, `karada5`) and some `opt` ones weight the whole skeleton (np016's side hair `opt30_kami_L`),
+  so a donor's head and body are the meshes weighted to a joint other than the disk's, cards' and hands'.
+
 - **Archives win.** A loose file cannot replace a name the `.ypk` holds (the resource manager asks its archives first); a
   name they lack opens from disk, or from the DLL's redirect.
 - **The item tables and the new-item path** (2026-11-28, live): [avatar items](avatar-items.md) has the category map (the
