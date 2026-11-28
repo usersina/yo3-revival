@@ -772,7 +772,7 @@ pub fn check_character_sets(added: &Added) -> Result<(), String> {
 }
 
 /// A figure's `set=NAME` entries (`avatar:set=dartz,scale=0.95`) written out as the parts the set stands for: its face (the set's, else
-/// `mf001`/`ff000`), then its hair and clothes each as `MODEL+TEXTURE` (the new item's own files, which [`avatar_files`]
+/// `mf001`/`ff000`), then its hair and clothes each as `MODEL+TEXTURE` and its disk as `disk=MODEL+TEXTURE` (the new item's own files, which [`avatar_files`]
 /// makes), `skin=` and `eyes=` when the set has them. Other entries stay as they are, so a figure can add or override parts. A
 /// figure with no `set=` is returned unchanged.
 pub fn expand_sets(figure: &str, added: &Added) -> Result<String, String> {
@@ -784,8 +784,10 @@ pub fn expand_sets(figure: &str, added: &Added) -> Result<String, String> {
         out.push(set.face.clone().unwrap_or_else(|| if set.kind == 2 { "ff000" } else { "mf001" }.into()));
         for id in &set.items {
             let item = added.avatar_items.iter().find(|a| a.id == *id).ok_or_else(|| format!("character set {name}: no avatar item {id}"))?;
-            if matches!(item.category, 1 | 6) {
-                out.push(format!("{}+{}", item.model, item.texture));
+            match item.category {
+                1 | 6 => out.push(format!("{}+{}", item.model, item.texture)),
+                8 => out.push(format!("disk={}+{}", item.model, item.texture)),
+                _ => {}
             }
         }
         if let Some(skin) = set.skin { out.push(format!("skin={skin}")) }
@@ -1304,8 +1306,8 @@ mod tests {
     fn a_character_set_is_checked_and_written_out_as_a_figure() {
         let added = dartz();
         assert!(check_character_sets(&added).is_ok());
-        // the face, then the hair and clothes as the new items' own files (the disk is not worn by a figure), skin
-        assert_eq!(expand_sets("avatar:set=dartz,scale=0.95", &added).unwrap(), "avatar:mf041,mh56+mh560,mb57+mb570,skin=1,scale=0.95");
+        // the face, then the hair, clothes and disk as the new items' own files, skin
+        assert_eq!(expand_sets("avatar:set=dartz,scale=0.95", &added).unwrap(), "avatar:mf041,mh56+mh560,mb57+mb570,disk=dd58+dd580,skin=1,scale=0.95");
         assert_eq!(expand_sets("avatar:mh001,mf001,mb001", &added).unwrap(), "avatar:mh001,mf001,mb001", "no set: unchanged");
         assert_eq!(expand_sets("mannequin", &added).unwrap(), "mannequin");
         assert!(expand_sets("avatar:set=nobody", &added).is_err());

@@ -118,23 +118,23 @@ Level for 1000 LP: at Hundred Eyes Dragon's 8 she makes Dark Diviner with a Leve
 
 Each character is `avatar:...` in `engine/added/npcs.json`'s `figure`, picked from the game's avatar catalogue (the
 files of `data/avatar/`: about 60 hairs, 30 faces, 50 men's and 35 women's clothes, 30 accessories and glasses) for the
-character's anime look and height (a scale of about height in centimetres over 184, kept inside the picker's limit).
+character's anime look and height (a scale of about height in centimetres over 184, up to 1.3 where the camera still follows the head: [height](#a-body-of-avatar-parts)).
 "Match" is how close it comes, 1 to 5: 5 would pass for the character, 3 is recognisable by hair colour, clothes and
 build, 2 is a stand-in whose outfit or face the parts do not have. The last column is what a model of our own would add
 ([authoring](#authoring-a-3d-body)); the parts can't make Yubel's, Anubis' or Camula's non-human features at all.
 
 | Slot | Name | Donor | Parts (`~` a colour) | Scale | Width | Skin | Match | A custom mesh would add |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012` | 1.0 | 0.95 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
-| 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 0.99 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
+| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012` | 1.12 | 0.95 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
+| 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 1.06 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
 | 27 | Valon | np005 | `mh040~c8a060`, `mf010`, `mb049` | 0.97 | 1.05 | 1 | 3 | his Dark God's armour, the head band |
 | 28 | Alister | np005 | `mh041~202838`, `mf002`, `mb050` | 1.0 | 1 |  | 2 | his coat and goatee, a face of his own |
 | 29 | Noah Kaiba | np005 | `mh080~1a2038`, `mf001`, `mb005` | 0.82 | 0.9 |  | 3 | a boy's proportions (the parts are an adult's: the scale only shrinks them) and Kaiba's long hair |
 | 30 | Ishizu Ishtar | np003 | `fh001~181820`, `ff010`, `fb102` | 0.97 | 1 | 2 | 3 | her Egyptian robe, the Millennium Necklace, her long fringe |
 | 31 | Weevil Underwood | np005 | `mh060~181818`, `mf000`, `mb043` | 0.82 | 1.05 |  | 3 | his antennae headband, round glasses and striped shirt |
 | 32 | Rex Raptor | np005 | `mh030~c04820`, `mf020`, `mb004` | 0.9 | 1 |  | 3 | his dinosaur claw necklace, the dinosaur-eye face paint and jacket |
-| 33 | Zigfried von Schroeder | np005 | `mh080~f0e0a0`, `mf001`, `mb052` | 1.0 | 0.95 |  | 4 | his sash and cape, a less feminine coat |
-| 34 | Odion | np005 | `mf002`, `mb200` | 1.04 | 1.15 | 2 | 3 | the tomb guardian's robe and his shaved head with a headband |
+| 33 | Zigfried von Schroeder | np005 | `mh080~f0e0a0`, `mf001`, `mb052` | 1.06 | 0.95 |  | 4 | his sash and cape, a less feminine coat |
+| 34 | Odion | np005 | `mf002`, `mb200` | 1.1 | 1.15 | 2 | 3 | the tomb guardian's robe and his shaved head with a headband |
 | 35 | Mako Tsunami | np005 | `mh053~181820`, `mf030`, `mb201` | 1.0 | 1.25 | 2 | 3 | his sailor outfit, bandana and scarred face |
 | 36 | Yubel | np003 | `fh001~e8a0c0`, `ff061`, `fb007`, `gl004` | 1.0 | 1 |  | 2 | everything: her horns, wings, mismatched eyes and monster forms (a full custom creature) |
 | 37 | Sartorius | np005 | `mh080~e8e0f0`, `mf041`, `mb054` | 1.03 | 1 |  | 3 | his long white coat with the lilac sash, a thin face |
@@ -154,7 +154,7 @@ build, 2 is a stand-in whose outfit or face the parts do not have. The last colu
 | 51 | Misty Tredwell | np003 | `fh001~f0e090`, `ff000`, `fb031` | 1.0 | 1 |  | 3 | her long coat and stare (a face with gleaming eyes) |
 | 52 | Roman Goodwin | np005 | `mh063~c8c8d0`, `mf000`, `mb026` | 0.98 | 1 |  | 3 | his coat and long hair |
 | 53 | Sherry LeBlanc | np003 | `fh301~e8d070`, `ff010`, `fb035` | 0.9 | 1 |  | 4 | her gown and hat |
-| 54 | Greiger | np005 | `mh084~181818`, `mf002`, `mb002`, `gl001` | 1.0 | 1.2 |  | 3 | his bulk (the parts reach 1.4 wide) and a bald head |
+| 54 | Greiger | np005 | `mh084~181818`, `mf002`, `mb002`, `gl001` | 1.08 | 1.2 |  | 3 | his bulk (the parts reach 1.4 wide) and a bald head |
 | 55 | Tetsu Trudge | np005 | `mh060~181818`, `mf000`, `mb028` | 0.92 | 1.3 |  | 4 | his Security cap and moustache |
 | 56 | Anubis | np005 | `mh207`, `mf002`, `mb007` | 0.98 | 1.1 | 2 | 2 | his jackal head, bandaged arms and the Pyramid of Light's armour |
 | 57 | Aigami (Diva) | np005 | `mh082~181020`, `mf002`, `mb025` | 0.98 | 1 |  | 3 | his hooded coat of Cubes |
@@ -164,7 +164,7 @@ Contact sheets: the whole roster in the picker's pose from `tools/models/figure-
 engine/added/npcs.json`, the picker itself live (below). Checked live on a scratch server and the headless client
 (2026-11-28, np005 and np003 donors): the picker for all 34 (every body, hair, cloak and the heights), the talk scene,
 the janken with the rendered face and the duel's cut-ins ("Start Duel", draw, summon) for Blair Flannigan (the small
-woman), Dartz (the tallest, 1.04) and Nightshroud (cloaked).
+woman), Dartz (the tallest) and Nightshroud (cloaked). Heights of 1.06 to 1.12 for Dartz, Rafael, Zigfried, Odion and Greiger and the camera that follows them: 2026-11-28 (below).
 
 ## Adding a character
 
@@ -246,11 +246,18 @@ closes on nothing. Dartz's are in `npcs.json` as a model.
 
 Without art of its own, a character shows its body's pictures: a game NPC's portrait and faces, the mannequin's (its
 bust, generated by `yo3_data::doll`), or, for a body of avatar parts, the figure itself rendered by `yo3_data::render`
-(a front view in the picker's standing pose, orthographic, textured, 2x supersampled; the portrait is the head and chest
-on transparency, the faces the head and shoulders on a dusk gradient). Its five faces are the same figure with another
-face part: a man's `mf0GN` has the eye style G and the mouth N, so smile is `mf0G2` (an open smile), angry `mf031`,
-shocked `mf022` and eyes closed `mf052`; a woman's `ff` faces have no mouths, so hers differ by eyes (`ff041`, `ff060`,
-`ff020`, `ff050`; none has closed eyes, so the fifth is the nearest). Art the owner draws replaces them, under the same names:
+(a front view, orthographic, textured, 2x supersampled for the portrait and 3x for the faces, with a dark outline along the
+silhouette and where one part lies over another, found from the depth and the mesh of each pixel: `outline_mask` in
+`render.rs`). The pose is the picker's set 46 with the arms from the avatar master's idle animation
+(`mmasterIdle.mdl`, `fmasterIdle.mdl`; the donors' own pose holds a fist at the hip or a disk's arm up, which a bust
+shows), and the duel disk, cards and janken hands are left out. The portrait is the head and chest on transparency, the
+faces the head and shoulders on a dusk gradient. Its five faces are the same figure with another face part: a man's
+`mf0GN` has the eye style G and the mouth N, so smile is `mf0G2` (an open smile), angry `mf031`, shocked `mf022` and eyes
+closed `mf052`. A woman's `ff` faces have one mouth, so hers change the eyes (`ff041`, `ff060`, `ff020`, `ff050`; none
+has closed eyes, so the fifth is the nearest) and the mouth is posed: the lip joints of animation set 46 are moved
+(`express` in `figure.rs`: the corners up for happy and down for angry and hurt, the jaw open for shocked). The game's
+women's mouths are drawn very small, so the change shows mainly when it opens; the figure keeps its own eye colour in
+all five (a face part's own eyes are another colour). Art the owner draws replaces them, under the same names:
 
 | File | Size | What |
 | --- | --- | --- |
@@ -295,9 +302,10 @@ are the same tables, one category at a time).
 
 | Item | Meaning |
 | --- | --- |
-| `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.04 (below); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
+| `scale=0.9` | the height as a multiple of the donor's 172 units, 0.6 to 1.3 (below; above 1 the cameras follow); every mesh corner, joint frame, inverse bind matrix and position key is scaled about the feet, so animations, disk and cards follow |
 | `width=1.2` | on top of that, the width and depth (x and z), 0.7 to 1.4: a broad man or a slight one. Exact for the bind pose; a limb bent by an animation shears a little |
-| `PART~RRGGBB` | the part's main texture turned towards that colour: a hair texture is one orange (the colour variants `mh0000`...`mh0800` are identical pictures; how the client colours an avatar's hair is not known), so ours rotates the saturated pixels' hue to the target's and scales their saturation and lightness (`tint` in `figure.rs`); white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
+| `disk=dd004+dd0043` | a duel disk in place of the donor's own: a `dd` part of the game's (or `own:NAME`) with an optional texture (`dd0043` is the black one). The donor's disk frame (`duel_disc_DA_obj`, its numbered twin, `duel_disc1`, `disk`) goes, the part's `duel_disc...` frame takes its place under the donor's name, its children take the donor's names where the donor keyed them (the cards' visibility) and the avatar master's keys otherwise (the arcs); the joints `disc_root`, `disc_arc_01`... are shared, with the same bind. Tested on the np000, np002, np003 and np005 donors; the GX donors (np009 and up) have arc disks of their own: not tried |
+| `PART~RRGGBB` | the part's main texture turned towards that colour, the way the client does hair: Avatar Settings' Hair Colour sends an RGB (`HairColorChange` `0x42B6E0`, to `AvatarViewer` `0x4DEB20`, which hands it to the avatar's scene node) that multiplies the texture, and every hair texture is one orange picture. `tint` in `figure.rs` takes each saturated pixel as the colour scaled by its lightness against the picture's own (shadows darker, strokes of light lifted towards white), which keeps the style's cel shading and, unlike a plain multiply of the orange, reaches blondes, whites and blues; white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
 | `skin=N` | the skin tone, 0 to 2 (the digit that ends `mf0000`, `ff0000`...: 0 the default, 1 pale, 2 tan) on every part that names a skin texture |
 | `eyes=me0300` | the eyes' texture (`me0000`-`me0300`, `me0601`: dark, pale, white, brown, green; `fe0000`, `fe0100`, `fe0600` for women) |
 
@@ -307,20 +315,39 @@ the women's bodies came out in the wrong clothes). A part that weights a joint n
 `R_hand_rim`) moves with the joint its name extends (`R_hand`).
 
 **Women.** The women's parts (`fh` hair, `ff` faces, `fb` clothes, `fa` accessories) share the bind pose, so they go on
-any donor with the `body_sk` skeleton; the game's women are np003 (Mai), np019 (Akiza) and np023 (the girl with glasses),
-and the character's `body` names the one whose cut-in motions it takes (ours use np003). The GX bodies (np009-np016,
-frames named `*_sk`) and the twins np020/np021 (`sk`) do not have a `body_sk` frame: figures cannot be built on them
-yet. np017 (Yusei) and np022 (Crow) pose the head tilted, which tips a worn head; np018, np020 and np021 have lower hips.
-The male donor is np005 (Pegasus: upright, the card hand at the hip).
+any donor; the game's women are np003 (Mai), np019 (Akiza) and np023 (the girl with glasses), and the character's `body`
+names the one whose cut-in motions it takes (ours use np003).
 
-**Height limits.** Kaiba Corporation's picker has a fixed camera framing the head and chest. Live (2026-11-28, np005,
-scratch server): at 1.04 a bare head or a flat-topped one fits; spiky hair, a hat or a head-dress needs 1.0 or less
-(Zigfried, Rafael, Greiger and Anubis were cut at 1.02-1.05); at 1.05 and 1.12 the head is cut off. The talk scene
-frames the figure lower and showed no cut at 1.0 (Blair at 0.82 stands lower in it, as a smaller person would). The
-duel cut-ins use the donor's camera keys, which follow a standard height, so a figure at 0.82 is lower in them and one
-at 1.04 fills them a little more. The smallest, 0.6, is the limit where the held card still meets the disk. Tools:
-`tools/models/figure-sheet.py` (a labelled contact sheet of figures, rendered with `yo3_data::render` in the picker's
-pose; `--npcs engine/added/npcs.json` is the whole roster), `cargo run -p yo3-data --example figure_sheet`.
+**Donors.** Any of the game's 25 bodies carries a figure (`figure::compose` finds the skeleton as the top-level frame
+with the hips joint `under` in it, and drops every head and body mesh of the donor, whatever it is called, keeping its
+hands, cards and disk). What a donor brings is its stance, its cut-in motions, its picker and cut-in camera and its
+proportions (the parts' meshes are skinned to the donor's joints, so a shorter skeleton gives a shorter figure):
+
+| Donor | Skeleton | Build and stance | Suits |
+| --- | --- | --- | --- |
+| np000-np008, np019, np023, np024 | `body_sk`, head joint `neck_face` | the standard 172 units; np005 upright, a fist at the hip; np003 a woman's | most men (np005), women (np003) |
+| np009-np016 (GX: Jaden, Chazz, Syrus, Alexis, Bastion, Zane...) | `jyudai02_sk`, `thunder_blk01_sk`..., head joint `face`, their own camera, GX disk | standard height; np013 and np016 bind their right-side joints turned half a circle (the part then wears the donor's inverse bind matrices there: [internals](client-internals.md#avatar-parts)), np010 and np014 have skirt joints | a character with another stance or disk (np009 raises the disk, np013 and np015 stand with the hands down) |
+| np017 (Yusei), np022 (Crow), np018 | `body_sk` | standard; np017 and np022 pose the head tilted, np018 has low hips | Duel-Disk-forward stances; avoid for anyone who must stand straight |
+| np020, np021 (Lua and Luna) | `sk`, head joint `face`, hips at 90 units | a child: shorter legs and torso, head and hands the standard size; its camera frames lower | Noah, Weevil, Blair: a boy or girl of ten |
+
+The head joint is `neck_face` in np000-np008 and `face` in the GX bodies and the twins, and the parts use both (the faces
+weight `neck_face`, the hair `face`), so each weight takes the name the donor has: a weight on a joint the donor lacks
+tore the neck up the picker's picture when first tried (live, 2026-11-28). A part's skirt, collar and cape joints that the
+donor lacks come from the part's skeleton; the donor's props (disk, cards, janken hands) stay and a prop weighted to a joint
+its own skeleton has no frame for (np016's `disc_rim02`) is left as the game has it.
+
+**Height.** Kaiba Corporation's picker, the talk scene and the cut-ins are not fixed cameras: each animation set has its own
+camera keys (position, target and field of view, `AnimationItem::Camera`), and the picker and the talk play set 46
+(`posture_00`), whose keys sit at (58, 136, -185) looking at (0, 132, -18) for a standard body, a child's lower and farther.
+`compose` takes every set's position and target keys out from the feet by the figure's scale when it is above 1, so a
+tall figure's head stays in the frame as a standard one's does (`scale_cameras`; a smaller figure keeps the camera and
+stands lower, as a smaller person would). Live (2026-11-28, scratch server, headless client): Dartz at 1.12 with his head
+in the picker and in the talk, Rafael and Zigfried at 1.06 with their spiky and long hair, Odion at 1.1; before, the
+limit was 1.04 (1.0 with spiky hair) and at 1.05 the head was cut off. The limit now is 1.3 (`MAX_SCALE`) and 0.6 the other
+way, where the held card still meets the disk. Tools: `tools/models/figure-sheet.py` (a labelled contact sheet of figures
+rendered with `yo3_data::render` in the picker's pose; `--npcs engine/added/npcs.json` is the whole roster; `--window
+X,Y,H` a close-up), `cargo run -p yo3-data --example figure_portraits` (the portrait and five faces of each), and `cargo
+run -p yo3-data --example figure_sheet`.
 
 ## Authoring a 3D body
 
@@ -386,11 +413,17 @@ end with Dartz's long turquoise hair (2026-11-28): modelled by script in Blender
 worn by `avatar:own:dartz_hair,mf041,mb012,...`, seen live in the picker, the talk, the janken face and the duel's cut-ins (the hair follows the head and the chest in the draw and summon; at scale 1.04 its crown touches the picker's top edge, so Dartz stands at 1.0).
 
 **1. The reference rig.** `blender --background --python tools/models/export-rig.py -- --out DIR [--donor 5]` reads the
-player's own game files and writes `rig-np005.blend` and `rig-np005.glb` into DIR: one armature of the donor's 75 joints
-(bones named as the game's joints, parented as its frames, each bone's head at the joint's bind position, which is the
-inverse of its inverse bind matrix), a wireframe `REF_head` the size of the avatar head and a `REF_ground` plane. It is
-**generated, not committed**: the skeleton is Konami's data. Give the designer the two files (or the command). Bones are
-oriented along their children, whatever the game's joint orientation is: only the heads matter.
+player's own game files and writes `rig-np005.blend` and `rig-np005.glb` into DIR (`task models:rig -- --out DIR`): one
+armature of 100 joints: the donor's 75 (bones named as the game's joints, parented as its frames, each bone's head at the
+joint's bind position, which is the inverse of its inverse bind matrix) and the avatar master's that the donor lacks: the
+cape `mant_root`, `mantC_1`, `mantC_2`, `mantL_01`-`03`, `mantR_01`-`03` (under `upper_02`), the collar `eri_L`, `eri_R`,
+`eri_Rrim`, the skirt `skirt_L1_01`... under `group1`, and `hair4`. A joint some avatar part weights has its bind position
+from that part's inverse bind matrix; the others take their parent's plus their frame's own offset when the frame has no
+rotation (the hair joints no mesh weights: `hair03`, `hair_L01`...). A wireframe `REF_head` the size of the avatar head and a
+`REF_ground` plane come too. It is **generated, not committed**: the skeleton is Konami's data. Give the designer the two
+files (or the command). Bones are oriented along their children, whatever the game's joint orientation is: only the heads
+matter. (The rig is np005's: the other donors' skeletons differ in the face and hair joints; a joint the part names that a
+donor lacks is added from the part, see 5.)
 
 **2. Axes.** The game is y-up with the figure facing -z and +x its left; the glTF exporter's y-up has it facing +z with +x
 still its left; Blender (z-up, the front view looking along +y) has it facing -y, +x its left. So:
@@ -424,14 +457,28 @@ glTF triangle counter-clockwise seen from outside keeps its corner order and bec
 images as PNG (Auto), no animation needed. `export_scene.gltf(export_format='GLB', export_yup=True, export_skins=True,
 use_selection=True, export_image_format='AUTO')`.
 
-**5. Convert.** `python3 tools/models/gltf-to-mdl.py dartz-hair.glb crates/yo3-data/assets/parts --name dartz_hair` writes
-`dartz_hair.mdl` (a part file in the format of `data/avatar/*.mdl`: a frame holding the meshes, their weights by joint
-name, the material) and `dartz_hair.png`, and reads back with `tools/re/yo3mdl.py`. Add the pair to `OWN_PARTS` in
-`crates/yo3-data/src/figure.rs`. The file is ours (the designer's mesh and texture): it is committed. Tests:
-`tools/models/test_gltf_to_mdl.py` (a skinned box built by hand: axes, winding, weights, texture limits) and
-`yo3-data` `models.rs`.
+**5. Convert.** `python3 tools/models/gltf-to-mdl.py dartz-cape.glb --name dartz_cape --rig rig-np005.glb` (or `task models:convert
+-- ...`; the output folder defaults to `crates/yo3-data/assets/parts`) writes `dartz_cape.mdl` (a part file in the format of
+`data/avatar/*.mdl`: a frame holding the meshes, their weights by joint name, the material) and `dartz_cape.png`, and reads
+back with `tools/re/yo3mdl.py`. Two more things are in it:
+- **the part's skeleton**: a `body_sk` frame holding the chain from the root (`sk`) down to every joint the meshes weight
+  (a frame per joint, no rotation, the translation from its parent's bind position). `figure::compose` adds a joint the
+  donor lacks from it, under its parent, and gives it the avatar master's keys (`motion=a`, the default: the master's 53
+  sets are the donor's in order, with every joint keyed); a joint the donor has is the donor's, with the donor's keys.
+- **the bone check**: every weighted joint must be a bone of the rig (`--rig FILE`, `$YO3_RIG`, or the designer pack's
+  `logs/designer-pack/blender/rig-np005.glb` when it exists; `--no-rig-check` skips it) and within 0.75 units of its place,
+  or the conversion stops: `a vertex group named 'hair_L2' is not a joint of the rig; did you mean 'hair_L12' or ...`. Bones
+  must not be moved or renamed.
 
-**6. Wear it.** `avatar:own:dartz_hair,mf041,mb012,scale=1.04,width=0.95` in the character's `figure`: `own:NAME` is a part
+The pair goes in `crates/yo3-data/assets/parts/` and is **found by `yo3-data`'s `build.rs`**, which writes the table of own
+parts from the folder: no code is edited per part (`NAME.mdl` and its textures `NAME.png`, `NAME_1.png`...). The file is
+ours (the designer's mesh and texture): it is committed. `tools/models/build-parts.sh` (`task models:parts`) rebuilds the two
+parts we ship from their Blender scripts (`dartz-hair.blender.py`, `dartz-cape.blender.py`, which share `blender_part.py`:
+the rig, a mesh from game-axes vertices, the weight chains, the painted texture, the export) with the rig made from your game
+files; the committed files come out byte for byte. Tests: `tools/models/test_gltf_to_mdl.py` (a skinned box built by hand:
+axes, winding, weights, texture limits, the skeleton chain, the bone check) and `yo3-data` `models.rs`.
+
+**6. Wear it.** `avatar:own:dartz_hair,own:dartz_cape,mf041,mb012,disk=dd004+dd0043,scale=1.0,width=0.95` in the character's `figure`: `own:NAME` is a part
 like the game's (`mh081`...), and the figure builder gives it the donor's own inverse bind matrices for the joints it
 weights (the stand-ins the converter wrote are translations; the donor's bind orientations are not Blender's), renames
 its material with the part's name and names its texture beside the model.
@@ -442,15 +489,33 @@ unchanged, the launcher needs no glTF reader, and the delivery is reviewable as 
 changing a mesh reruns one command. The alternative, reading `.glb` in the launcher, would add a parser and a dependency to
 the shipped program for no gain.
 
-**Hair that follows the head.** Dartz's hair weights the crown to `neck_face` and blends the hanging part to `upper_02`;
-in the cut-ins' animations (the draw, the summon) it moved with the head and the chest. It is stiff: the game's own
-hair swings on keyframed `hair_root`/`hair01`... joints of each donor, which our mesh doesn't use (a designer may weight to
-them: they are in the rig, with the donor's keys for set 0-52).
+**Capes, collars, skirts: joints of our own.** Dartz's cape (`dartz-cape.blender.py`) is a two-sided cloak behind the figure
+weighted to the master's cape joints: the top edge on `mant_root`, the middle strip down `mantC_1`/`mantC_2`, each side down
+its `mantL_01`-`03` / `mantR_01`-`03` chain, flaring to the hem, violet folds and a gold border painted in the picture.
+np005 has none of these joints, so the part's skeleton adds them and the master's keys move them. The master keys the cape in
+few sets (the summon sets 30-32, the monster set, the invokes and a few attacks have 12 to 81 rotation keys; the
+rest hold it at rest), so it trails and settles rather than flowing all the time: **there is no cloth simulation**, a part
+can only play the keys the game made for its joints. A skirt (`skirt_*`, under `group1`) and a collar (`eri_*`) work the
+same way and are in the rig; none is modelled yet. Live (2026-11-28): the picker and the talk showed the cape behind
+Dartz (purple, gold hem); in the cut-ins it trailed behind the arm in "Take this!" and showed in the monster set and summon.
 
-**Not done yet**: a cape on the `mant_` joints (the donor has none: `figure::compose` adds them from a part's skeleton, so a
-cape part needs a skeleton frame like the avatar parts', which the converter does not write yet); one weight set per
-mesh is assumed (a mesh may name any joints of the rig, but a joint not in the donor is an error in the game's loader's
-terms); several textures per glb are written as `NAME_k.png`; no animation tracks (the donor's are used).
+**Hair that swings.** Dartz's hair is weighted to the hair joints the game itself keys: the crown and the fringe rigid on
+`neck_face`; the back blended down `hair02`, `hair03` and `hair4` (a chain falling down the back of the head); each side lock
+down its side's `hair_L11`/`hair_L12`/`hair_L1rim` (`hair_R...`). The game's own hair parts weight only `hair_root`, `hair01`
+(and `hair02` for `mh080`); the donors and the avatar master key many more hair joints (the donor np005's `hair0*`, `hair_L*`,
+`hair_R*` carry 20 to 77 rotation keys in the draw, summon, attack, set and invoke sets; the master's `hair01`, `hair_L01` and
+`hair_R01` 19 to 46 in the draw, set and shock sets), so any mesh weighted to them moves with the head and the arm in the
+cut-ins: live, the hair streamed to the side in the janken pose and "Take this!". The weights are all there is: the motion is
+the joints' own (the donor's keys, or the master's for a joint the donor lacks: `figure::compose` adds a missing joint from
+the part and lends it the master's track). The hair is as long as the weights let it: a lock weighted to the last joint of a
+chain swings about that joint's bind position.
+
+**What a designer cannot do yet**: model on another donor's rig than np005's (the rig's face and hair joints are np005's);
+animate (no tracks of our own: only the donor's and the master's keys); weight a part to a joint no donor, part or the master
+has (a new joint: the converter would write it, nothing would key it); use more than one texture size above 256; a disk
+with joints and meshes of its own that the arc animations key (an own disk may rename its frame, but the arcs' joints and
+their keys are the master's: `disc_arc_01`-`03`, `disc_arc_exp`, `disk_arc_piv`); several textures per glb are written as
+`NAME_k.png`.
 
 ## Checking it
 

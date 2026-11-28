@@ -65,6 +65,11 @@ yo3-server = { path = "crates/yo3-server" }
 yo3-skin = { path = "crates/yo3-skin" }
 yo3-tunnel = { path = "crates/yo3-tunnel" }
 
+# The 3D figures (parts composed on a donor, portraits rendered in software, thirty-four of them in the added-cards tests)
+# are far too slow unoptimised.
+[profile.dev.package.yo3-data]
+opt-level = 2
+
 [workspace.lints.rust]
 # Native Windows integration requires FFI. Keep unsafe operations explicit inside unsafe functions too.
 unsafe_op_in_unsafe_fn = "deny"

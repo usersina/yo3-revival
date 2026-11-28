@@ -156,6 +156,15 @@ tasks:
   client:scenario:
     desc: "A scripted UI scenario on the running headless client: task client:scenario -- tools/client/scenarios/FILE.scn"
     cmds: ['python3 tools/client/ui-scenario.py {{.CLI_ARGS}}']
+  models:rig:
+    desc: "The reference rig for Blender from your game files: task models:rig -- --out DIR (rig-np005.blend/.glb; docs/custom-npcs.md)"
+    cmds: ['blender --background --python tools/models/export-rig.py -- {{.CLI_ARGS}}']
+  models:convert:
+    desc: "A Blender .glb into an own part in crates/yo3-data/assets/parts: task models:convert -- IN.glb [--name N] [--rig RIG.glb]"
+    cmds: ['python3 tools/models/gltf-to-mdl.py {{.CLI_ARGS}}']
+  models:parts:
+    desc: "Rebuild our own parts (Dartz's hair and cape) from their Blender scripts: rig, scripts, conversion (tools/models/build-parts.sh)"
+    cmds: ['tools/models/build-parts.sh {{.CLI_ARGS}}']
   vm:
     desc: "The Windows VMs: task vm -- list | shot win7 FILE | click win7 X Y | run win7 -- ver (tools/vm/vm.py --help)"
     cmds: ['python3 tools/vm/vm.py {{.CLI_ARGS}}']

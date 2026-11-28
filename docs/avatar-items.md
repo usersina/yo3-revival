@@ -126,8 +126,9 @@ Tests: `yo3-data` `added::tests::avatar_*` (checks, catalogue rows, recolour, fi
 - **Inside NPC bodies** the disk is part of the body model (`np005`: under `duel_disk_DA_sk` on `L_arm_02`, riding
   `disc_root`; cards `opt01`/`opt07` skinned to `R_hand`, see [client internals](client-internals.md#3d-models-mdl)). A
   custom NPC takes the donor's disk and cards (`yo3_data::figure`). A different disk on an NPC body is the same
-  composition with a `dd` part's meshes in place of the donor's: not built (untested), `dd001` and `mmaster` both carry `duel_disk_DA_sk` and
-  `disc_root`, the names the NPC bodies' disks use.
+  composition with a `dd` part's meshes in place of the donor's: built (`disk=dd004+dd0043` in a figure, 2026-11-28; see
+  [custom NPCs](custom-npcs.md#a-body-of-avatar-parts)): `dd001` and `mmaster` both carry `duel_disk_DA_sk` and
+  `disc_root`, the names the NPC bodies' disks use, with the same bind pose; seen live on Dartz (a black arc disk).
 - **Other disks** (Dartz's Orichalcos disk, Paradox's, a Dark Signer's, Duel Academia, the 5D's D-Wheel-less disks) are new
   meshes unless a recolour reads as one; the Dark Signer, Duel Academia and 5D's disks need modelling. Textures are
   unlit: shading is painted in (see below).
@@ -183,8 +184,7 @@ figure an **NPC** wears whole.
 - An NPC's figure names the set: `"figure": "avatar:set=dartz,scale=0.95"`. `yo3_data::added::expand_sets` writes the entry out as the
   face (`face`, else `mf001`, a women's set `ff000`), the hair and clothes as `MODEL+TEXTURE` of the new items, `skin=` and `eyes=`, and
   other entries stay (a figure can add a part or override the scale). `npc_files` serves the items' files (made as the player's are)
-  beside the game's for the build, so a figure's hair is the same file the player wears. The disk is not part of a figure: an NPC body keeps
-  its donor's (see [duel disks](#duel-disks)). `figure.rs` itself is unchanged.
+  beside the game's for the build, so a figure's hair is the same file the player wears. The set's disk becomes `disk=MODEL+TEXTURE`, which swaps the donor's disk meshes. `figure.rs` itself is unchanged.
 - The set's Dartz is recolours (hue turns of the game's `mh040`, `mb012` and `dd004`); a made-for-the-purpose mesh would replace a part's
   `from_model`/`from_texture` the way `figure::OWN` parts do. Tests: `a_character_set_is_checked_and_written_out_as_a_figure`,
   `a_figure_wears_a_character_set_in_the_new_items_own_files` (needs the game), `tools/engine/test_added_cards.py`'s `AvatarSets`.
@@ -256,5 +256,5 @@ format work is done.
   per server, shared by both sexes and all categories.
 - **A model naming a missing texture stalls the loading screen** (see 6): the launcher test above and the DLL's open log
   guard it. A converter must write the texture name it ships.
-- Next, in order: (1) the glTF converter; (2) a `dd` disk on a custom NPC body; (3) hair back and the accessories (the table above);
-  (4) made-for-the-purpose meshes for the sets (a Dartz coat).
+- Next: (1) hair back and the accessories (the table above); (2) made-for-the-purpose meshes for the sets. Done elsewhere: the glTF converter
+  (`tools/models/gltf-to-mdl.py`) and a `dd` disk on a custom NPC body (`disk=` in a figure).

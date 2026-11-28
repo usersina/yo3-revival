@@ -261,6 +261,19 @@ fn read_tracks(r: &mut Reader, track_tag: u8, size: impl Fn(u8) -> Option<usize>
     Ok(tracks)
 }
 
+impl Frame {
+    /// Whether a frame of this name is in it or below it.
+    pub fn has_frame(&self, name: &[u8]) -> bool {
+        self.name == name || self.items.iter().any(|i| matches!(i, FrameItem::Child(c) if c.has_frame(name)))
+    }
+
+    /// Whether this top-level frame is a skeleton: the avatar parts and some bodies call theirs `body_sk`, the GX bodies
+    /// and the twins `jyudai02_sk`, `sk`...; what they share is the hips joint `under` somewhere inside.
+    pub fn is_skeleton(&self) -> bool {
+        self.has_frame(b"under")
+    }
+}
+
 impl Model {
     pub fn parse(data: &[u8]) -> Result<Model> {
         if !data.starts_with(MAGIC) { return Err("not a .mdl model".into()) }

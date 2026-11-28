@@ -151,7 +151,7 @@ fn a_composed_figure_renders_a_front_view_with_its_head_above_its_shoulders() {
     let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001+mh0100,mf001,mb001+mb0010").unwrap()).unwrap();
     let model = Model::parse(&built).unwrap();
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone());
-    let view = render::View { set: Some(46), centre: [0.0, 88.0], height: 190.0, width_px: 90, height_px: 180 };
+    let view = render::View { outline: 0.0, set: Some(46), centre: [0.0, 88.0], height: 190.0, width_px: 90, height_px: 180 };
     let img = render::front(&model, &tex, &view, |_, _| [0, 0, 0, 0]);
     let covered = |row: usize| img[row * 90 * 4..][..90 * 4].chunks(4).filter(|p| p[3] != 0).count();
     assert!(covered(15) > 5, "a head near the top");
@@ -256,7 +256,7 @@ fn an_own_part_made_in_blender_is_worn_on_the_donors_joints_with_the_donors_inve
             hair += 1;
             for p in &m.parts {
                 if let MeshPart::Weights(w) = p {
-                    assert_eq!(Some(&w.matrix), donors.get(&w.joint), "{} wears the donor's matrix", String::from_utf8_lossy(&w.joint));
+                    if let Some(own) = donors.get(&w.joint) { assert_eq!(&w.matrix, own, "{} wears the donor's matrix", String::from_utf8_lossy(&w.joint)) }
                     joints.push(String::from_utf8_lossy(&w.joint).to_string());
                 }
             }
@@ -264,7 +264,10 @@ fn an_own_part_made_in_blender_is_worn_on_the_donors_joints_with_the_donors_inve
     });
     assert_eq!(hair, 1, "one hair mesh");
     joints.sort();
-    assert_eq!(joints, ["neck_face", "upper_02"]);
+    for j in ["neck_face", "hair02", "hair03", "hair4", "hair_L12", "hair_L1rim", "hair_R12", "hair_R1rim"] {
+        assert!(joints.iter().any(|x| x == j), "the hair swings on {j}: {joints:?}");
+    }
+    assert!(joints.iter().all(|j| j == "neck_face" || j.starts_with("hair")), "{joints:?}");
     assert!(figure::parse_figure("avatar:own:../x").is_err());
     assert!(figure::compose(&donor, &read, &figure::parse_figure("avatar:own:nothing").unwrap()).is_err());
 }
@@ -294,4 +297,275 @@ fn a_figure_wears_a_character_set_in_the_new_items_own_files() {
 
 fn game_read_donor(ypk: &Ypk) -> Vec<u8> {
     ypk.read("data/model/np005.mdl").unwrap().unwrap()
+}
+
+/// Every weighted joint of a built model is a frame, each frame's parent as the skeleton says, and its animation sets all key
+/// the named joints: the checks a part with joints of its own must pass.
+type Parents = std::collections::HashMap<Vec<u8>, Option<Vec<u8>>>;
+fn joints_of(model: &mut Model) -> (Parents, std::collections::HashSet<Vec<u8>>) {
+    use std::collections::{HashMap, HashSet};
+    let mut parents: HashMap<Vec<u8>, Option<Vec<u8>>> = HashMap::new();
+    fn walk(f: &yo3_data::mdl::Frame, parent: Option<&Vec<u8>>, out: &mut HashMap<Vec<u8>, Option<Vec<u8>>>) {
+        out.insert(f.name.clone(), parent.cloned());
+        for i in &f.items { if let FrameItem::Child(c) = i { walk(c, Some(&f.name), out) } }
+    }
+    for item in &model.items { if let Top::Frame(f) = item && f.name == b"body_sk" { walk(f, None, &mut parents) } }
+    let mut weighted = HashSet::new();
+    model.each_frame(&mut |fr| for i in &fr.items {
+        if let FrameItem::Mesh(m) = i { for p in &m.parts { if let MeshPart::Weights(w) = p { weighted.insert(w.joint.clone()); } } }
+    });
+    (parents, weighted)
+}
+
+#[test]
+fn an_own_cape_on_the_cape_joints_brings_them_to_the_donor_and_moves_with_the_avatar_masters_keys() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let cape = [b"mant_root".as_slice(), b"mantC_1", b"mantC_2", b"mantL_01", b"mantL_02", b"mantL_03", b"mantR_01", b"mantR_02", b"mantR_03"];
+    // np005 has no cape joints of its own.
+    let (_, before) = joints_of(&mut Model::parse(&donor).unwrap());
+    assert!(!before.contains(b"mant_root".as_slice()));
+    let spec = "avatar:own:dartz_hair,own:dartz_cape,mf041,mb012,scale=1.0,width=0.95";
+    let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+    assert!(textures.iter().any(|(n, _)| n == "dartz_cape.png"));
+    let mut model = Model::parse(&built).unwrap();
+    assert_eq!(model.encode(), built);
+    let (parents, weighted) = joints_of(&mut model);
+    for j in cape {
+        assert!(weighted.contains(j), "the cape weights {}", String::from_utf8_lossy(j));
+        assert!(parents.contains_key(j), "{} is a frame", String::from_utf8_lossy(j));
+    }
+    assert_eq!(parents[b"mant_root".as_slice()].as_deref(), Some(b"upper_02".as_slice()));
+    assert_eq!(parents[b"mantL_02".as_slice()].as_deref(), Some(b"mantL_01".as_slice()));
+    assert!(weighted.iter().all(|w| parents.contains_key(w)), "no weight names a missing frame");
+    let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+    assert_eq!(sets.len(), 53);
+    for set in &sets {
+        for j in cape { assert!(set.items.iter().any(|i| matches!(i, AnimationItem::Joint(n, _) if n == j)), "every set keys {}", String::from_utf8_lossy(j)); }
+    }
+    // The master's keys move the cape in some sets: more than the two keys of a still pose.
+    let moving = sets.iter().filter(|a| a.items.iter().any(|i| matches!(i, AnimationItem::Joint(n, t) if n.starts_with(b"mant") && t.iter().any(|(k, keys)| *k == 0 && keys.len() > 2)))).count();
+    assert!(moving > 0, "the cape moves in some animations");
+    // motion=none leaves the joints at rest: no keys for them.
+    let (still, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:own:dartz_cape,mf041,mb012,motion=none").unwrap()).unwrap();
+    let still = Model::parse(&still).unwrap();
+    let keyed = still.items.iter().filter(|i| matches!(i, Top::Animation(a) if a.items.iter().any(|j| matches!(j, AnimationItem::Joint(n, _) if n == b"mant_root")))).count();
+    assert_eq!(keyed, 0);
+}
+
+#[test]
+fn the_generated_table_of_own_parts_lists_every_file_in_the_assets_folder() {
+    let mut on_disk: Vec<String> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/parts")).unwrap()
+        .filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".mdl").map(String::from)).collect();
+    on_disk.sort();
+    assert!(on_disk.len() >= 2, "{on_disk:?}");
+    assert_eq!(yo3_data::figure::own_part_names(), on_disk);
+}
+
+#[test]
+fn a_figures_own_duel_disk_takes_the_donors_place_and_its_cards_visibility_keys() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let f = figure::parse_figure("avatar:mh001,mf001,mb001,disk=dd004+dd0043").unwrap();
+    assert_eq!(f.disk.as_ref().map(|d| (d.model.as_str(), d.texture.as_deref())), Some(("dd004", Some("dd0043"))));
+    for bad in ["disk=mh001", "disk=../x", "disk=dd004+../x", "disk="] { assert!(figure::parse_figure(&format!("avatar:mh001,{bad}")).is_err(), "{bad}") }
+    let names = |model: &mut Model| {
+        let mut out = vec![];
+        model.each_frame(&mut |fr| for i in &fr.items { if let FrameItem::Mesh(m) = i { out.push(String::from_utf8_lossy(&m.name).to_string()) } });
+        out
+    };
+    // Donors whose disk is the common `duel_disc_DA_obj` frame (np005), its numbered twin (np002's `1`), or `duel_disc1` (np000).
+    for body in [5, 2, 0, 3] {
+        let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+        let mut before = Model::parse(&donor).unwrap();
+        let (built, textures) = figure::compose(&donor, &read, &f).unwrap_or_else(|e| panic!("np{body:03}: {e}"));
+        let mut model = Model::parse(&built).unwrap();
+        assert_eq!(model.encode(), built);
+        let (was, now) = (names(&mut before), names(&mut model));
+        assert!(was.iter().any(|n| n == "opt00_disk_bandShape" || n == "polySurfaceShape7" || n.starts_with("opt00_disk")), "np{body:03} had a disk {was:?}");
+        assert!(now.iter().any(|n| n == "polySurfaceShape6"), "np{body:03}: the arc disk's field is worn: {now:?}");
+        assert!(!now.iter().any(|n| n == "opt00_disk_root_dish" || n == "opt00_disk_deck_card"), "np{body:03}: the donor's own disk is gone: {now:?}");
+        assert!(textures.iter().any(|(n, _)| n == "dd0043.png"), "np{body:03}: {:?}", textures.iter().map(|t| &t.0).collect::<Vec<_>>());
+        assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53);
+        // The donor's hands and cards stay.
+        assert!(now.iter().any(|n| n.starts_with("opt11_goo_L")) && now.iter().any(|n| n.starts_with("opt01_tefuda")));
+        // Every weighted joint is a frame.
+        let (parents, weighted) = joints_of(&mut model);
+        assert!(weighted.iter().all(|w| parents.contains_key(w)), "np{body:03}");
+        for j in [b"disc_arc_01".as_slice(), b"disc_arc_02", b"disc_arc_03"] { assert!(parents.contains_key(j), "np{body:03} {}", String::from_utf8_lossy(j)) }
+    }
+    // The disk's new frames take the avatar master's keys where the donor has none, and the donor's where it does.
+    let donor = read("data/model/np005.mdl").unwrap();
+    let (built, _) = figure::compose(&donor, &read, &f).unwrap();
+    let model = Model::parse(&built).unwrap();
+    let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+    for name in [b"opt00_disk_arc_arm".as_slice(), b"opt00_disk_arc_field", b"opt09_tefuda_DD".as_slice()] {
+        let n = sets.iter().filter(|a| a.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == name || j.ends_with(&[b"_".as_slice(), name].concat())))).count();
+        assert_eq!(n, 53, "{} is keyed in every set", String::from_utf8_lossy(name));
+    }
+    // A figure with no disk keeps the donor's.
+    let (plain, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001,mf001,mb001").unwrap()).unwrap();
+    assert!(names(&mut Model::parse(&plain).unwrap()).iter().any(|n| n == "polySurfaceShape7"));
+}
+
+/// The frame names, the joints weighted and the mesh names of a model.
+type Inventory = (std::collections::HashSet<Vec<u8>>, std::collections::HashSet<Vec<u8>>, Vec<Vec<u8>>);
+
+fn frames_and_weights(model: &mut Model) -> Inventory {
+    let (mut frames, mut weighted, mut meshes) = (std::collections::HashSet::new(), std::collections::HashSet::new(), vec![]);
+    model.each_frame(&mut |f| {
+        frames.insert(f.name.clone());
+        for item in &f.items {
+            if let FrameItem::Mesh(m) = item {
+                meshes.push(m.name.clone());
+                for p in &m.parts { if let MeshPart::Weights(w) = p { weighted.insert(w.joint.clone()); } }
+            }
+        }
+    });
+    (frames, weighted, meshes)
+}
+
+#[test]
+fn a_figure_is_built_on_every_game_body_including_the_gx_ones_and_the_twins() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    for (spec, bodies) in [("avatar:mh031,mf002,mb014", 0..25u32), ("avatar:fh001,ff010,fb102", 0..25u32)] {
+        for body in bodies {
+            let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+            let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap_or_else(|e| panic!("{spec} on np{body:03}: {e}"));
+            let mut model = Model::parse(&built).unwrap();
+            assert_eq!(model.encode(), built);
+            assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53, "np{body:03} keeps its 53 animations");
+            let (frames, weighted, meshes) = frames_and_weights(&mut model);
+            // The donor's head is gone and the part's is worn; every joint a part weights is a frame, but the donor's own
+            // props may weight one it has no frame for (np016's `disc_rim02`).
+            assert!(meshes.iter().filter(|m| m.as_slice() == b"faceShape").count() == 1 && meshes.iter().filter(|m| m.as_slice() == b"hairShape").count() == 1, "np{body:03}");
+            for joint in [&b"under"[..], b"neck", b"upper_02"] { assert!(frames.contains(joint) && weighted.contains(joint), "np{body:03}: {}", String::from_utf8_lossy(joint)) }
+            // The head joint is the donor's name for it, whichever the parts call it (a weight on a name the donor lacks
+            // tore the neck up the picture live).
+            let head: &[u8] = if frames.contains(&b"neck_face"[..]) { b"face" } else { b"neck_face" };
+            assert!(!weighted.contains(head), "np{body:03} has one head joint: {}", String::from_utf8_lossy(head));
+            assert!(meshes.iter().any(|m| m.starts_with(b"opt01_tefuda")), "np{body:03}'s hand of cards stays");
+        }
+    }
+}
+
+#[test]
+fn a_gx_bodys_mirrored_right_side_is_worn_without_flipping_the_figures_right_leg() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    // np013 binds its right-side joints turned half a circle: the part's inverse bind matrix there would flip the leg.
+    let donor = read("data/model/np013.mdl").unwrap();
+    let (built, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh031,mf002,mb014").unwrap()).unwrap();
+    let mut model = Model::parse(&built).unwrap();
+    let mut right: Vec<[u8; 64]> = vec![];
+    model.each_frame(&mut |f| for item in &f.items {
+        if let FrameItem::Mesh(m) = item && m.name == b"bottomShape" {
+            for p in &m.parts { if let MeshPart::Weights(w) = p && w.joint == b"R_leg_01" { right.push(w.matrix) } }
+        }
+    });
+    let donor_model = Model::parse(&donor).unwrap();
+    let mut donors: Vec<[u8; 64]> = vec![];
+    let mut dm = donor_model;
+    dm.each_frame(&mut |f| for item in &f.items {
+        if let FrameItem::Mesh(m) = item { for p in &m.parts { if let MeshPart::Weights(w) = p && w.joint == b"R_leg_01" { donors.push(w.matrix) } } }
+    });
+    assert!(!right.is_empty() && right.iter().all(|m| *m == donors[0]), "the part wears the donor's inverse bind matrix for R_leg_01");
+}
+
+#[test]
+fn a_taller_figure_takes_the_pickers_and_the_cut_ins_cameras_out_as_far() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let camera = |spec: &str| -> Vec<f32> {
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let model = Model::parse(&built).unwrap();
+        let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+        let AnimationItem::Camera(tracks) = sets[46].items.iter().find(|i| matches!(i, AnimationItem::Camera(_))).unwrap() else { unreachable!() };
+        let mut out = vec![];
+        for (kind, keys) in tracks {
+            let at = |i: usize| f32::from_le_bytes(keys[0][2 + 4 * i..6 + 4 * i].try_into().unwrap());
+            if *kind <= 1 { out.extend([at(0), at(1), at(2)]) } else { out.push(at(0)) }
+        }
+        out
+    };
+    let (standard, tall, short) = (camera("avatar:mh001,mf001,mb001"), camera("avatar:mh001,mf001,mb001,scale=1.12"), camera("avatar:mh001,mf001,mb001,scale=0.8"));
+    for i in 0..6 { assert!((tall[i] - standard[i] * 1.12).abs() < 1e-3, "position and target scale with the height: {i}") }
+    assert_eq!(tall[6], standard[6], "the field of view stays");
+    assert_eq!(short, standard, "a smaller figure stands lower in the same camera");
+}
+
+#[test]
+fn a_hair_colour_keeps_the_textures_shading_in_light_and_dark_colours() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let orange = ypk.read("data/avatar/mh0300.png").unwrap().unwrap();
+    let pixels = |png: &[u8]| -> Vec<[u8; 4]> {
+        let mut dec = png::Decoder::new(png);
+        dec.set_transformations(png::Transformations::EXPAND);
+        let mut r = dec.read_info().unwrap();
+        let mut buf = vec![0; r.output_buffer_size()];
+        let i = r.next_frame(&mut buf).unwrap();
+        let ch = if i.color_type == png::ColorType::Rgba { 4 } else { 3 };
+        buf[..i.buffer_size()].chunks(ch).map(|p| [p[0], p[1], p[2], if ch == 4 { p[3] } else { 255 }]).collect()
+    };
+    let luma = |p: &[u8; 4]| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) as i32;
+    let orange_pixels = pixels(&orange);
+    for (target, label) in [([0xe8u8, 0xd0, 0x70], "blonde"), ([0x18, 0x18, 0x20], "black"), ([0x30, 0x60, 0xd0], "blue")] {
+        let out = pixels(&figure::tint(&orange, target).unwrap());
+        assert_eq!(out.len(), orange_pixels.len());
+        // The hair's own pixels (saturated orange) take the colour's hue: the dominant channel of the target leads.
+        let hair: Vec<usize> = (0..out.len()).filter(|&i| { let p = orange_pixels[i]; p[3] > 200 && p[0] as i32 - p[2] as i32 > 60 }).collect();
+        assert!(hair.len() > 1000, "{label}: {} hair pixels", hair.len());
+        let mean = |c: usize| hair.iter().map(|&i| out[i][c] as f32).sum::<f32>() / hair.len() as f32;
+        let want = target.iter().enumerate().max_by_key(|(_, v)| **v).unwrap().0;
+        assert!((0..3).filter(|c| *c != want).all(|c| mean(want) >= mean(c) - 1.0), "{label}: mean {} {} {}", mean(0), mean(1), mean(2));
+        // The picture keeps its size and its transparency (the hair's alpha is the style's own).
+        assert!(hair.iter().all(|&i| out[i][3] == orange_pixels[i][3]), "{label}: alpha");
+    }
+    let mean_luma = |target: [u8; 3]| {
+        let out = pixels(&figure::tint(&orange, target).unwrap());
+        let hair: Vec<_> = out.iter().zip(&orange_pixels).filter(|(_, o)| o[3] > 200 && o[0] as i32 - o[2] as i32 > 60).map(|(p, _)| luma(p)).collect();
+        hair.iter().sum::<i32>() / hair.len() as i32
+    };
+    let (blonde, blue, black) = (mean_luma([0xe8, 0xd0, 0x70]), mean_luma([0x30, 0x60, 0xd0]), mean_luma([0x18, 0x18, 0x20]));
+    assert!(blonde > blue && blue > black, "light, mid and dark colours stay in order: {blonde} {blue} {black}");
+    assert!(blonde > luma(&orange_pixels.iter().copied().find(|p| p[3] > 200 && p[0] as i32 - p[2] as i32 > 60).unwrap()) - 10, "a blonde is as light as the orange picture, which a multiply cannot reach");
+}
+
+#[test]
+fn a_portrait_has_an_outline_hanging_arms_and_the_figures_own_eyes_in_every_face() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let decode = |png: &[u8]| -> (usize, usize, Vec<u8>) {
+        let mut r = png::Decoder::new(png).read_info().unwrap();
+        let mut buf = vec![0; r.output_buffer_size()];
+        let i = r.next_frame(&mut buf).unwrap();
+        (i.width as usize, i.height as usize, buf[..i.buffer_size()].to_vec())
+    };
+    let donor = read("data/model/np003.mdl").unwrap();
+    let f = figure::parse_figure("avatar:fh001~181420,ff050,fb201,skin=1").unwrap();
+    let (portrait, faces) = figure::portraits(&donor, &read, &f).unwrap();
+    let (w, h, px) = decode(&portrait);
+    assert_eq!((w, h, faces.len()), (512, 512, 5));
+    // A dark line on the silhouette: an opaque pixel next to a transparent one is much darker than the figure's median.
+    let alpha = |x: usize, y: usize| px[(y * w + x) * 4 + 3];
+    let luma = |x: usize, y: usize| { let p = &px[(y * w + x) * 4..]; 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32 };
+    let edge: Vec<f32> = (1..h - 1).flat_map(|y| (1..w - 1).map(move |x| (x, y))).filter(|&(x, y)| x >= 2 && x + 2 < w && alpha(x, y) >= 200 && (alpha(x - 2, y) < 64 || alpha(x + 2, y) < 64)).map(|(x, y)| luma(x, y)).collect();
+    assert!(edge.len() > 200, "{} silhouette pixels", edge.len());
+    let opaque: Vec<f32> = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|&(x, y)| alpha(x, y) == 255).map(|(x, y)| luma(x, y)).collect();
+    let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+    assert!(mean(&edge) < mean(&opaque) * 0.7, "a dark outline: edge {} against figure {}", mean(&edge), mean(&opaque));
+    // Five faces of one size, differing from each other.
+    let pictures: Vec<_> = faces.iter().map(|p| decode(p)).collect();
+    assert!(pictures.iter().all(|(w, h, _)| (*w, *h) == (128, 128)));
+    assert!((1..5).all(|k| pictures[k].2 != pictures[0].2));
 }
