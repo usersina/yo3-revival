@@ -26,7 +26,7 @@ fn main() {
     let dir = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(default_game_dir);
     let ypks: Vec<Ypk> = ["data000", "data001", "data002", "data003"].iter().filter_map(|n| Ypk::open(dir.join(format!("package/{n}.ypk"))).ok()).collect();
     let read = |name: &str| ypks.iter().find_map(|y| y.read(name).ok().flatten());
-    let (cw, ch) = if head { (200, 200) } else { (180, 360) };
+    let (cw, ch) = if head { if std::env::var_os("YO3_SHEET_BIG").is_some() { (360, 360) } else { (200, 200) } } else { (180, 360) };
     let rows = specs.len().div_ceil(cols);
     let (sw, sh) = (cols * cw, rows * ch);
     let mut sheet = vec![0u8; sw * sh * 4];
@@ -42,7 +42,7 @@ fn main() {
         let model = Model::parse(&built).unwrap();
         let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
         let view = if head {
-            render::View { set, centre: [0.0, 152.0], height: 56.0, width_px: cw, height_px: ch }
+            render::View { set, centre: [0.0, if std::env::var_os("YO3_SHEET_BIG").is_some() { 160.0 } else { 152.0 }], height: if std::env::var_os("YO3_SHEET_BIG").is_some() { 34.0 } else { 56.0 }, width_px: cw, height_px: ch }
         } else {
             render::View { set, centre: [0.0, 88.0], height: 190.0, width_px: cw, height_px: ch }
         };

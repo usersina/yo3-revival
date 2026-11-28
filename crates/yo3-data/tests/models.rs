@@ -208,3 +208,25 @@ fn female_parts_compose_on_a_female_donor_body() {
         assert!(textures.iter().any(|(n, _)| n == "fb2000.png"), "np{body:03}: {:?}", textures.iter().map(|t| &t.0).collect::<Vec<_>>());
     }
 }
+
+#[test]
+fn a_figures_portrait_and_duel_faces_are_rendered_from_it() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let f = figure::parse_figure("avatar:mh081~b8b0cc,mf041,mb025,scale=1.04,width=0.95").unwrap();
+    let (portrait, faces) = figure::portraits(&donor, &read, &f).unwrap();
+    let size = |p: &[u8]| (u32::from_be_bytes(p[16..20].try_into().unwrap()), u32::from_be_bytes(p[20..24].try_into().unwrap()));
+    assert_eq!(size(&portrait), (512, 512));
+    assert_eq!(faces.len(), 5);
+    assert!(faces.iter().all(|p| size(p) == (128, 128)));
+    assert!(faces.windows(2).any(|w| w[0] != w[1]), "the expressions differ");
+    assert_eq!(figure::expression_faces("mf041")[1], "mf042");
+    // YO3_PORTRAIT_PREVIEW=DIR writes them there to look at.
+    if let Some(dir) = std::env::var_os("YO3_PORTRAIT_PREVIEW") {
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::write(dir.join("portrait.png"), &portrait).unwrap();
+        for (k, p) in faces.iter().enumerate() { std::fs::write(dir.join(format!("face{k}.png")), p).unwrap() }
+    }
+}

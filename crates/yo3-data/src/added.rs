@@ -642,12 +642,15 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         let (from, to) = (npc.body, npc.slot);
         let model = format!("data/model/np{from:03}.mdl");
         let mut mesh = read(&model).ok_or_else(|| format!("the game has no {model}"))?;
+        // An avatar figure's own portrait and faces, rendered from it.
+        let mut pictures: Option<(Vec<u8>, Vec<Vec<u8>>)> = None;
         if npc.figure.as_deref() == Some("mannequin") {
             mesh = crate::doll::mannequin(&mesh).map_err(|e| format!("{}'s mannequin: {e}", npc.name))?;
             out.push((format!("data/model/np{to:03}/{}", crate::doll::TEXTURE), crate::doll::shading_png()));
         } else if let Some(figure) = npc.figure.as_deref().filter(|f| f.starts_with(crate::figure::PREFIX)) {
             let parts = crate::figure::parse_figure(figure).map_err(|e| format!("{}: {e}", npc.name))?;
             let (built, textures) = crate::figure::compose(&mesh, read, &parts).map_err(|e| format!("{}'s figure: {e}", npc.name))?;
+            pictures = Some(crate::figure::portraits(&mesh, read, &parts).map_err(|e| format!("{}'s portrait: {e}", npc.name))?);
             mesh = built;
             for (name, png) in textures { out.push((format!("data/model/np{to:03}/{name}"), png)) }
         } else if let Some(figure) = &npc.figure {
@@ -667,12 +670,12 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         out.push((format!("data/model/np{to:03}/donor.txt"), donor.into_bytes()));
         // Its portrait and duel faces: the mannequin's own pictures, else the borrowed NPC's.
         let mannequin = npc.figure.as_deref().is_some_and(|f| f == "mannequin" || f.starts_with(crate::figure::PREFIX));
-        let portrait = if mannequin { Some(crate::doll::portrait_png()) } else { read(&format!("data/npc/npcsel{from:03}.png")) };
+        let portrait = if let Some((p, _)) = &pictures { Some(p.clone()) } else if mannequin { Some(crate::doll::portrait_png()) } else { read(&format!("data/npc/npcsel{from:03}.png")) };
         if let Some(portrait) = portrait {
             out.push((format!("data/npc/npcsel{to:03}.png"), portrait));
         }
         for k in 0..5 {
-            let face = if mannequin { Some(crate::doll::face_png()) } else { read(&format!("data/face/np{from:03}f{k}.png")) };
+            let face = if let Some((_, faces)) = &pictures { Some(faces[k].clone()) } else if mannequin { Some(crate::doll::face_png()) } else { read(&format!("data/face/np{from:03}f{k}.png")) };
             if let Some(face) = face {
                 out.push((format!("data/face/np{to:03}f{k}.png"), face));
             }

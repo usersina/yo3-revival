@@ -230,3 +230,33 @@ pub fn png(width: usize, height: usize, rgba: &[u8]) -> Vec<u8> {
     }
     out
 }
+
+/// [`front`] drawn `factor` times as large each way and averaged down (smooth edges), on `background` (RGBA per pixel
+/// from its position, 0-1 each way; the figure's edge pixels blend into it).
+pub fn smooth(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View, factor: usize, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
+    let big = View { set: view.set, centre: view.centre, height: view.height, width_px: view.width_px * factor, height_px: view.height_px * factor };
+    let src = front(model, textures, &big, |_, _| [0, 0, 0, 0]);
+    let (w, h) = (view.width_px, view.height_px);
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for x in 0..w {
+            let (mut covered, mut sum) = (0u32, [0u32; 3]);
+            for dy in 0..factor {
+                for dx in 0..factor {
+                    let p = &src[(((y * factor + dy) * w * factor) + x * factor + dx) * 4..][..4];
+                    if p[3] != 0 { covered += 1; for c in 0..3 { sum[c] += p[c] as u32 } }
+                }
+            }
+            let bg = background((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
+            let n = (factor * factor) as u32;
+            if covered == 0 { out.extend(bg); continue }
+            let a = covered as f32 / n as f32;
+            let fg = [0, 1, 2].map(|c| sum[c] as f32 / covered as f32);
+            // The figure over the background: straight alpha out.
+            let out_a = a + bg[3] as f32 / 255.0 * (1.0 - a);
+            for c in 0..3 { out.push(((fg[c] * a + bg[c] as f32 * bg[3] as f32 / 255.0 * (1.0 - a)) / out_a).round() as u8) }
+            out.push((out_a * 255.0).round() as u8);
+        }
+    }
+    out
+}

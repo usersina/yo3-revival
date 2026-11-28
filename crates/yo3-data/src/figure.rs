@@ -444,3 +444,61 @@ pub fn tint(png: &[u8], target: [u8; 3]) -> Result<Vec<u8>, String> {
     }
     Ok(out)
 }
+
+impl Figure {
+    /// The same figure with another face part (`mf002`): the face's own texture and nothing else changes, so the
+    /// skin tone, eyes and tints stay the figure's.
+    pub fn with_face(&self, face: &str) -> Figure {
+        let mut f = self.clone();
+        if let Some(part) = f.parts.iter_mut().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")) {
+            part.model = face.to_string();
+            part.texture = None;
+        }
+        f
+    }
+}
+
+/// The face part that shows each of the five duel faces (neutral, a confident smile, angry, shocked or hurt, eyes
+/// closed) for a figure whose own face is `own`: a man's `mf0GN` has its eye style G and its mouth N (2 an open smile),
+/// and the styles 03 (narrowed, angry), 02 (round, wide) and 05 (shut) are the other expressions; the women's `ff`
+/// faces have no mouths to change, so theirs differ by eyes only (04 smiling, 06 narrowed, 02 round, 05 the nearest to shut).
+pub fn expression_faces(own: &str) -> [String; 5] {
+    let male = own.starts_with("mf");
+    let group = own.get(2..4).unwrap_or("00");
+    if male {
+        [own.to_string(), format!("mf{group}2"), "mf031".into(), "mf022".into(), "mf052".into()]
+    } else {
+        [own.to_string(), "ff041".into(), "ff060".into(), "ff020".into(), "ff050".into()]
+    }
+}
+
+/// A figure's Kaiba Corporation portrait (512x512, on transparency, head and chest) and its five duel faces (128x128 on
+/// a dusk gradient, head and shoulders), rendered from the composed figure in the picker's standing pose. Hair, face
+/// and clothes are the figure's, whatever its height: the window is its own height's.
+pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
+    let render_with = |figure: &Figure, window: (f32, f32), size: usize, factor: usize, background: &dyn Fn(f32, f32) -> [u8; 4]| -> Result<Vec<u8>, String> {
+        let (built, textures) = compose(donor, read, figure)?;
+        let model = Model::parse(&built)?;
+        let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
+        let s = figure.scale;
+        let view = crate::render::View { set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
+        Ok(crate::render::png(size, size, &crate::render::smooth(&model, &tex, &view, factor, background)))
+    };
+    // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
+    let portrait = render_with(figure, (146.0, 76.0), 512, 2, &|_, _| [0, 0, 0, 0])?;
+    let dusk = |_: f32, y: f32| [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y) as u8, (110.0 - 30.0 * y) as u8, 255];
+    let own = figure.parts.iter().find(|p| p.model.starts_with("mf") || p.model.starts_with("ff")).map(|p| p.model.clone());
+    let mut faces = vec![];
+    for k in 0..5 {
+        // Without a face part the figure has none to change: the same picture five times.
+        let f = match &own {
+            Some(own) => {
+                let name = &expression_faces(own)[k];
+                if read(&format!("data/avatar/{name}.mdl")).is_some() { figure.with_face(name) } else { figure.clone() }
+            }
+            None => figure.clone(),
+        };
+        faces.push(render_with(&f, (155.0, 48.0), 128, 3, &dusk)?);
+    }
+    Ok((portrait, faces))
+}

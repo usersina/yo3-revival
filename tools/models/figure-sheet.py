@@ -21,7 +21,8 @@ def main():
         sys.exit(run.stderr)
     cells = [l.split('\t') for l in run.stdout.splitlines() if l.count('\t') == 2]
     img = Image.open(out).convert('RGB')
-    cw, ch = (200, 200) if head else (180, 360)
+    import os
+    cw, ch = ((360, 360) if os.environ.get('YO3_SHEET_BIG') else (200, 200)) if head else (180, 360)
     d = ImageDraw.Draw(img)
     for i, (_, name, spec) in enumerate(cells):
         text = labels[i] if labels else (name if name != spec else spec.replace('avatar:', ''))
