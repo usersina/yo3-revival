@@ -341,8 +341,8 @@ fn a_figures_own_duel_disk_takes_the_donors_place_and_its_cards_visibility_keys(
     use yo3_data::{figure, mdl::AnimationItem};
     let Some(ypk) = game() else { return };
     let read = |name: &str| ypk.read(name).ok().flatten();
-    let f = figure::parse_figure("avatar:mh001,mf001,mb001,disk=dd004+dd0040").unwrap();
-    assert_eq!(f.disk.as_ref().map(|d| (d.model.as_str(), d.texture.as_deref())), Some(("dd004", Some("dd0040"))));
+    let f = figure::parse_figure("avatar:mh001,mf001,mb001,disk=dd004+dd0043").unwrap();
+    assert_eq!(f.disk.as_ref().map(|d| (d.model.as_str(), d.texture.as_deref())), Some(("dd004", Some("dd0043"))));
     for bad in ["disk=mh001", "disk=../x", "disk=dd004+../x", "disk="] { assert!(figure::parse_figure(&format!("avatar:mh001,{bad}")).is_err(), "{bad}") }
     let names = |model: &mut Model| {
         let mut out = vec![];
@@ -360,7 +360,7 @@ fn a_figures_own_duel_disk_takes_the_donors_place_and_its_cards_visibility_keys(
         assert!(was.iter().any(|n| n == "opt00_disk_bandShape" || n == "polySurfaceShape7" || n.starts_with("opt00_disk")), "np{body:03} had a disk {was:?}");
         assert!(now.iter().any(|n| n == "polySurfaceShape6"), "np{body:03}: the arc disk's field is worn: {now:?}");
         assert!(!now.iter().any(|n| n == "opt00_disk_root_dish" || n == "opt00_disk_deck_card"), "np{body:03}: the donor's own disk is gone: {now:?}");
-        assert!(textures.iter().any(|(n, _)| n == "dd0040.png"), "np{body:03}: {:?}", textures.iter().map(|t| &t.0).collect::<Vec<_>>());
+        assert!(textures.iter().any(|(n, _)| n == "dd0043.png"), "np{body:03}: {:?}", textures.iter().map(|t| &t.0).collect::<Vec<_>>());
         assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53);
         // The donor's hands and cards stay.
         assert!(now.iter().any(|n| n.starts_with("opt11_goo_L")) && now.iter().any(|n| n.starts_with("opt01_tefuda")));

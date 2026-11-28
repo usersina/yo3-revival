@@ -2,8 +2,8 @@
 """Converts a glTF 2.0 binary (.glb) modelled in Blender on the donor's reference rig into a part file of the game's
 `.mdl` format plus its texture, ready to name in a figure (`avatar:own:NAME,...`, crates/yo3-data/assets/parts/).
 
-    python3 tools/models/gltf-to-mdl.py IN.glb OUT_DIR [--name NAME] [--rig RIG.glb | --no-rig-check]
-                                                                       writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png
+    python3 tools/models/gltf-to-mdl.py IN.glb [OUT_DIR] [--name NAME] [--rig RIG.glb | --no-rig-check]
+                                                                       writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png (OUT_DIR: crates/yo3-data/assets/parts)
 
 What it reads: every skinned mesh node not named REF_* (positions, UV 0, joints and weights, triangle indices), the skin's
 joint names (the donor's: `neck_face`, `upper_02`, ...), and the base colour image of each material (a PNG, a power of
@@ -242,9 +242,10 @@ def find_rig(argv):
     with open(path, 'rb') as f: return rig_joints(f.read())
 
 def main(argv):
-    if not argv or argv[0] in ('-h', '--help') or len(argv) < 2:
-        print(__doc__); return 0 if argv and argv[0] in ('-h', '--help') else 2
-    src, out = argv[0], argv[1]
+    if not argv or argv[0] in ('-h', '--help'):
+        print(__doc__); return 0 if argv else 2
+    src = argv[0]
+    out = argv[1] if len(argv) > 1 and not argv[1].startswith('--') else os.path.join(HERE, '..', '..', 'crates', 'yo3-data', 'assets', 'parts')
     name = argv[argv.index('--name') + 1] if '--name' in argv else os.path.splitext(os.path.basename(src))[0].replace('-', '_')
     try:
         rig = find_rig(argv)
