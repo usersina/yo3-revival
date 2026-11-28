@@ -43,14 +43,14 @@ class AvatarSets(unittest.TestCase):
     def test_the_parts_become_items_and_the_set_names_them(self):
         items, sets = added.expand_avatar({'avatar_items': [], 'character_sets': [self.set()]})
         self.assertEqual([i['name'] for i in items], ['Dartz Hair', 'Dartz Clothes', 'Dartz Duel Disk'])
-        self.assertEqual([(i['category'], i['style'], i['text_id']) for i in items], [(1, 21, 26910), (6, 109, 26911), (8, 108, 26912)])
+        self.assertEqual([(i['category'], i['style'], i['text_id']) for i in items], [(1, 21, 26700), (6, 109, 26701), (8, 108, 26702)])
         self.assertEqual((items[0]['model'], items[0]['texture'], items[0]['sub'], items[2]['sub']), ('mh1056', 'mh10560', 0, 1))
         self.assertEqual(sets, [{'name': 'dartz', 'title': 'Dartz', 'kind': 1, 'items': [56, 57, 58], 'face': 'mf041'}])
 
     def test_styles_and_texts_continue_after_the_files_own_items(self):
         own = {'id': 50, 'name': 'A', 'text_id': 26900, 'category': 1, 'style': 21, 'sub': 1, 'model': 'a', 'texture': 'b', 'from_model': 'c', 'from_texture': 'd'}
         items, _ = added.expand_avatar({'avatar_items': [own], 'character_sets': [self.set()]})
-        self.assertEqual((items[1]['style'], items[1]['text_id']), (64, 26910), "21 is taken: the first new men's hair")
+        self.assertEqual((items[1]['style'], items[1]['text_id']), (64, 26700), "21 is taken: the first new men's hair")
 
     def test_a_womens_set_takes_the_womens_ranges_and_marks_its_items(self):
         items, _ = added.expand_avatar({'character_sets': [self.set(kind=2)]})

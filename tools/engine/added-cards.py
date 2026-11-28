@@ -639,7 +639,7 @@ AVATAR_STYLES = {
     'disk': (8, {1: list(range(108, 128)), 2: list(range(108, 128))}),
 }
 AVATAR_SLOT_NAMES = {'hair': 'Hair', 'clothes': 'Clothes', 'disk': 'Duel Disk'}
-AVATAR_TEXT_FIRST = 26910            # the sets' names texts are numbered from here (26900-26999 are ours)
+AVATAR_TEXT_FIRST = 26700            # the sets' names texts are numbered from here (26700-26999 are ours)
 AVATAR_SET_FIELDS = {'name', 'title', 'kind', 'sub', 'face', 'skin', 'eyes', 'parts'}
 AVATAR_PART_FIELDS = {'slot', 'id', 'name', 'text_id', 'style', 'sub', 'model', 'texture', 'from_model', 'from_texture', 'hue'}
 

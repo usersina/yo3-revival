@@ -1,8 +1,9 @@
 # Avatar items
 
-Player customization items the game never had: men's hair and duel disks work today, other categories need the tables
-below extended the same way. The client binary is the spec; everything here was read from `yo3.exe` (addresses are the
-preferred image base's) and checked live under Wine (2026-11-28, scratch server, headless client `:79`).
+Player customization items the game never had: men's and women's hair (front), clothes and duel disks work today; hair
+back, eyes, mouth and the facial accessories need more than a table copy ([which categories need what](#which-categories-need-what)).
+The client binary is the spec; everything here was read from `yo3.exe` (addresses are the preferred image base's) and
+checked live under Wine (2026-11-28, scratch server, headless clients `:79` and `:80`).
 
 **Contents**
 
@@ -11,6 +12,8 @@ preferred image base's) and checked live under Wine (2026-11-28, scratch server,
 - [The tables a new item touches](#the-tables-a-new-item-touches)
 - [Adding an item](#adding-an-item)
 - [Duel disks](#duel-disks)
+- [Room per category](#room-per-category)
+- [Character sets](#character-sets)
 - [Which categories need what](#which-categories-need-what)
 - [Motion sets, female items, the file lookup](#motion-sets-female-items-the-file-lookup)
 - [Does a new mesh need Blender?](#does-a-new-mesh-need-blender)
@@ -22,14 +25,20 @@ preferred image base's) and checked live under Wine (2026-11-28, scratch server,
 | --- | --- | --- | --- |
 | "Azure Spiky Hair" (men's hair) | 50 | kind 1, category 1, sub 1 (every player owns it), style 21 | `mh900.mdl` (a copy of `mh030`'s mesh naming the new texture), `mh9000.png` (`mh0300.png` with its hue turned 180 degrees) |
 | "Amber Duel Disk" | 51 | kind 1, category 8, sub 0 (on sale for 100 BP), style 108 | `dd900.mdl` (a copy of `dd001`), `dd9000.png` (`dd0010.png`, hue +180) |
+| The "Dartz" set: hair, clothes, duel disk | 56-58 | kind 1, categories 1, 6, 8, sub 0 | recolours of `mh040`, `mb012`, `dd004` ([character sets](#character-sets)) |
 
-Both are in `engine/added/avatar-items.json`. Live: each shows by name in Avatar Settings' list (Hair Style (Front), Duel
+Both of the first two are in `engine/added/avatar-items.json`. Live: each shows by name in Avatar Settings' list (Hair Style (Front), Duel
 Disk), can be picked and shows on the 3D avatar (the hair with a light Hair Colour, since the colour multiplies the
 texture: the default black hides the recolour), Confirm saves it (`avatar1` slot 1 holds id 50), it is still worn after a
 restart of server and client, the duel's player portrait shows the azure hair, and an NPC duel loads with both worn (no
 stall). The shop (Purchase Avatar Items, third tab) lists "Amber Duel Disk" first at 100 BP and its preview avatar wears the new
-hair and disk (it is `sub` 0; the existing code sells the catalogue's sub 0 rows). Not seen: the 3D cut-in with the new
-hair (the NPC duel's first turn went to Seto Kaiba in every run), buying the disk, a female avatar.
+hair and disk (it is `sub` 0; the existing code sells the catalogue's sub 0 rows); buying it works (the Purchase dialog shows 100 BP
+and 5900 BP after, then "You have acquired Amber Duel Disk").
+
+The second round (2026-11-28, headless client `:80`, a scratch server with test items): a new **men's hair** in style 64 (past the
+game's window), a new **women's hair** in 128, a new **men's coat** in style 109 and a new **women's outfit** in 173 are listed by
+name, worn on the 3D avatar, saved and still worn after a relog; a female avatar's duel **cut-in** (the go-second NPC duel, a
+summon) shows the new women's hair, the new outfit and the disk. See [room per category](#room-per-category).
 
 ## The categories
 
@@ -38,7 +47,7 @@ hair (the NPC duel's first turn went to Seto Kaiba in every run), buying the dis
 
 | `a` | Settings list | Male ids | Style window (code) | Style records |
 | --- | --- | --- | --- | --- |
-| 1 | Hair Style (Front) | 0-31 | men's 0-32, women's 33-63 (`0x468B00`) | `0x78C360` + `(colour + 4 * style) * 8` (men's) |
+| 1 | Hair Style (Front) | 0-31 | men's 0-32, women's 33-63 (`0x468B00`) | men's `0x78C360` + `(back + 4 * style) * 8`, women's `0x78C580` + `(back + 3 * style) * 8` (`back` is the hair back style: men's 0-3, women's 4-6) |
 | 2 | Facial Accessory 1 | 32-47 | own checks (`0x4DBBC0`, `0x4DBC00`) | accessories' tables |
 | 3 | (unlabelled: Default, Small; probably a colour-only slot) | 48-49 | none: style -1 | none |
 | 4 | Eyes | 64-79 | men's 0-8, women's 9-16 (`0x468B40`) | face tables |
@@ -58,7 +67,7 @@ kind. Sub 2 is the default part, 1 a part every player owns, 0 a part to buy (th
    client's bound `0x4FA`. The launcher writes a copy with the new rows; the connection DLL's open hook serves it for the
    game's open of that name (the same `createAndOpenFile` `0x5505E0` redirect as the card files and the text tables, so
    an archive-held name can be replaced: the "archives win" rule is about the resource manager's own lookups).
-2. **The name text**: the row's `b`, a UI text id. `26900-26999` are free in all seven languages
+2. **The name text**: the row's `b`, a UI text id. `26700-26999` are free in all seven languages (26367-26999 are unused in every table)
    (`yo3_data::added::AVATAR_TEXTS`); `text_files` adds them.
 3. **The id's style** (`0x78D2E8`, `{category, style}`, 8 bytes per id below `0x4FA`): `0x427AA0` reads the style, the
    reader `0x4DBDE0` and the writer `0x46C750` check it against the category's window. A free id holds `{0, -1}`.
@@ -77,8 +86,8 @@ kind. Sub 2 is the default part, 1 a part every player owns, 0 a part to buy (th
 7. **Ownership**: the 4096-bit `pbin` blob; sub 1 and 2 rows are every player's (`World::free_items`, computed from the
    catalogue the server extends: `GameData::add_avatar_items`), sub 0 rows are sold in the shop. Nothing on the wire
    changed: `avatar1` carries the id in its category's slot, `pbin` the ownership bit.
-8. **Category-specific**: the disk table has to be copied and its reader's bound raised (below); other categories'
-   windows and tables are in [Which categories need what](#which-categories-need-what).
+8. **Category-specific**: the disk table has to be copied and its reader's bound raised ([duel disks](#duel-disks)); hair and clothes
+   have their tables copied (the sites below) and their windows replaced ([room per category](#room-per-category)).
 
 The DLL's guards: every site's bytes are compared first and the game is left alone when any differs; an id whose
 `0x78D2E8` entry is not `{0, -1}`, or a style some id already maps to, is skipped and logged; a missing file skips the
@@ -89,12 +98,12 @@ opens under `/avatar/` once an item is in, which is what showed the missing-text
 
 1. A line in `engine/added/avatar-items.json` (`yo3_data::added::AddedAvatarItem`): `id` (a free catalogue row: `kind == 0` in the
    game's catalogue and an unused `0x78D2E8` entry; the server refuses a row that is not free at start, the DLL logs a skip),
-   `name`, `text_id` (26900-26999, unique), `category` (1 or 8), `kind` (1 men's; 2 women's for disks), `style`, `sub`,
+   `name`, `text_id` (26700-26999, unique), `category` (1 hair front, 6 clothes, 8 duel disk), `kind` (1 men's, 2 women's), `style`, `sub`,
    `model` and `texture` (new file stems of at most 16 letters, digits, `-` and `_`), `from_model` and `from_texture` (the
    game's part to copy), `hue` (-180 to 180).
-   - Men's hair: style 21 is the only men's hair style no game item uses (the leftover `mh087`): one new hair per server
-     until the tables are extended.
-   - Disks: style 108 to 127.
+   - Hair front: men's style 21 (the one style of the game's own window no item uses, the leftover `mh087`) or 64-127, women's 128-191.
+   - Clothes: men's 109-172, women's 173-236.
+   - Disks: style 108 to 127 (either sex's catalogue row: the style is shared).
 2. `python3 tools/engine/added-cards.py` writes `engine/added-cards.json` (the server serves it to launchers; `--check`
    in CI).
 3. Restart the server; the launcher builds the files into its `added-cards/<hash>/avatar/` folder (hash includes the item
@@ -123,22 +132,76 @@ Tests: `yo3-data` `added::tests::avatar_*` (checks, catalogue rows, recolour, fi
   meshes unless a recolour reads as one; the Dark Signer, Duel Academia and 5D's disks need modelling. Textures are
   unlit: shading is painted in (see below).
 
+## Room per category
+
+Every figure below is what the connection DLL's tables and the checks take today (`avatar-items-logic.h`, `yo3_data::added`'s
+`NEW_*` ranges). The model and texture tables hold 256 new files each (one model and one texture per item), the text ids 300 names
+(26700-26999) and the catalogue 323 free rows (shared by every category and both sexes), so about 250 new items per server.
+
+| Category | New items | How |
+| --- | --- | --- |
+| Hair front, men's (1) | 65: style 21 and 64-127 | Both of the game's hair tables copied into DLL arrays of 192 styles (men's `back + 4 * style` from `0x78C360`: `0x4DE2B0`, `0x4DF686`, `0x4E37AB`; women's `back + 3 * style` from `0x78C580`: `0x4DE2BE`, `0x4DF694`, `0x4E37C6`), the three reads of each repointed, all or none |
+| Hair front, women's (1) | 64: styles 128-191 | The same tables |
+| Clothes, men's (6) | 64: styles 109-172 | `0x78CC20` copied to 237 rows (`0x4DDFC4`, `0x4DDFCB`, `0x4DF2F9`, `0x4E37F2` and the texture half `0x4DF3C8`) |
+| Clothes, women's (6) | 64: styles 173-236 | The same table |
+| Duel disks (8) | 20: styles 108-127 | The disk table copied to 128 rows; the reader's bound is an 8-bit immediate (`cmp ebx,0x34`), so 127 is the most it holds |
+
+**The style windows.** The avatar's reader `0x4DBDE0` (a saved avatar arriving) and writer `0x46C750` (Confirm) test each part's style
+with five small functions (clothes `0x468AE0`, hair front `0x468B00`, hair back `0x468B20`, eyes `0x468B40`, mouth `0x468B60`: the style in
+`eax`, the sex on the stack, a range for men and one for women). A style outside them makes the reader reject the whole avatar, and the
+client resets it to the default one and saves that. The DLL jumps the clothes' and hair front's first five bytes to a naked stub that
+calls `yo3_avi_window`: the game's own range or the sex's new range. **The setters have the same windows inline** (a vtable slot each:
+hair `0x4DF630`, its front half `0x4DF760`, clothes `0x4DF2C0`): the client applies a *loaded* avatar through them, so a new women's
+hair stayed bald after a relog until their compares' jumps were made unconditional (`jbe` to `jmp`, `ja` to two nops; the reader's and
+writer's windows stay the checks). Picking in Avatar Settings goes through the by-id setter `0x4DF100`, which writes the style fields
+without a check, which is why a new disk or hair worked in a session before it survived a relog.
+
+Live (see [what works](#what-works)): style 64 (men's hair), 109 (men's coat), 128 (women's hair), 173 (women's outfit). A capacity run
+(a scratch server with 212 test items: 64 men's hairs, 64 men's coats, 32 women's hairs, 32 women's outfits, 20 disks, all of them
+accepted by the DLL, none skipped) listed them all in Avatar Settings (the lists scroll), wore the last men's hair (style 127) and the last
+coat (172), saved, relogged with both still worn, and the men's duel cut-in showed them. The ends of the women's ranges (191, 236) are
+checked by the DLL's arithmetic test only.
+
+## Character sets
+
+`engine/added/avatar-items.json` may carry `character_sets`: one entry for a character's look, which gives both **player items** and a
+figure an **NPC** wears whole.
+
+```json
+{"name": "dartz", "title": "Dartz", "kind": 1, "face": "mf041",
+ "parts": [{"slot": "hair",    "id": 56, "from_model": "mh040", "from_texture": "mh0400", "hue": 160},
+           {"slot": "clothes", "id": 57, "from_model": "mb012", "from_texture": "mb0120", "hue": -40},
+           {"slot": "disk",    "id": 58, "from_model": "dd004", "from_texture": "dd0040", "hue": -120}]}
+```
+
+- `tools/engine/added-cards.py` expands each part into an avatar item ("Dartz Hair", "Dartz Clothes", "Dartz Duel Disk": the name is
+  `title` and the slot, or `name`; `sub` 0 by default, 1 every player owns it; the next free text from 26700 and the next free style of the
+  category and sex; model and texture stems from the part and the id, `mh1056`/`mh10560`) and writes them into `avatar_items`, plus the set
+  itself (`name`, `title`, `kind`, `items`: the ids, `face`, `skin`, `eyes`) as `character_sets`. A part may give `style`, `text_id`,
+  `model` and `texture` itself. `id` is a free catalogue row (the server refuses a taken one at start; 323 are free).
+- A player finds the pieces in Avatar Settings (hair front, clothes, duel disk) and, with `sub` 0, in the shop.
+- An NPC's figure names the set: `"figure": "avatar:set=dartz,scale=0.95"`. `yo3_data::added::expand_sets` writes the entry out as the
+  face (`face`, else `mf001`, a women's set `ff000`), the hair and clothes as `MODEL+TEXTURE` of the new items, `skin=` and `eyes=`, and
+  other entries stay (a figure can add a part or override the scale). `npc_files` serves the items' files (made as the player's are)
+  beside the game's for the build, so a figure's hair is the same file the player wears. The disk is not part of a figure: an NPC body keeps
+  its donor's (see [duel disks](#duel-disks)). `figure.rs` itself is unchanged.
+- The set's Dartz is recolours (hue turns of the game's `mh040`, `mb012` and `dd004`); a made-for-the-purpose mesh would replace a part's
+  `from_model`/`from_texture` the way `figure::OWN` parts do. Tests: `a_character_set_is_checked_and_written_out_as_a_figure`,
+  `a_figure_wears_a_character_set_in_the_new_items_own_files` (needs the game), `tools/engine/test_added_cards.py`'s `AvatarSets`.
+
 ## Which categories need what
 
-| Category | New style room today | To get more |
+| Category | State | What it would take |
 | --- | --- | --- |
-| Men's hair (1) | 1 style (21) | Relocate the record table (3 reads: `0x4DE2B0`, `0x4DF686`, `0x4E37AB`, base `0x78C360`), raise the window (`0x468B00`, and any other copy: grep `0x20` compares) |
-| Women's hair (1, 33-63) | none: all 31 styles used | The same, for the table the women's reads (`0x78C580`'s sites) |
-| Clothes (6) | none: styles 0-108 all used | Relocate `0x78CC20` (5 reads: `0x4DDFC7`, `0x4DDFCE`, `0x4DF2FC`, `0x4E37F5`, texture `0x4DF3CB`), widen the two windows (`0x468AE0` and the reader `0x4DF2C0`), copy the model/texture tables as now |
-| Hair back (7) | none | Window `0x468B20` (men's 0-3, women's 4-6) and its table |
-| Eyes (4), mouth (5) | none | Windows `0x468B40`, `0x468B60`, face tables |
-| Facial accessories (2, 9) | none | Their own checks (`0x4DBBC0`, `0x4DBC00`) |
-| Duel disks (8) | 20 styles | Raise `LAST` and the table copy |
+| Hair front, clothes, disks (1, 6, 8) | Done: [room per category](#room-per-category) | |
+| Hair back (7) | Not done | Its window `0x468B20` is a stub like the others and its table `0x78C858` (7 rows: men's 0-3, women's 4-6) copies the same way (`0x4DF9AE`, `0x4DF9B5`, `0x4E359C`, and the `0x78C85C` reads of `0x4DC294`/`0x4DC2AC`/`0x4DC2C7`), but **the front hair's rows are one per (front, back) pair** (`back + 4 * style`: style 0's four rows are four different models, `mh060a/b/c`-style variants) with the stride in the code (`lea ebp,[ecx+eax*4]`, women's `lea; add`). A new back style needs a wider stride at six sites, which for women's `ecx+eax*2+eax` is not a one-byte patch (a code cave), and a row for every front hair (the front's default-back row copied) |
+| Eyes (4), mouth (5) | Not done | Windows `0x468B40`, `0x468B60` and inline ones in the setters (the mouth setter `0x4DF5C0`: `param < 3` / `param - 3 < 2`); the eye texture is chosen by index arithmetic (`lea eax,[ebp+0x78]`, `0x4DFAFB`: the style plus `0x78` into the texture table) so a style is a slot of the (copied) texture table, not a record |
+| Facial accessories (2, 9) | Not done | Two rule functions with exceptions and a swap between the slots (`0x4DBBC0`: men's 14-36 minus 27, 28, 34, women's 41-50 minus 44, 48; `0x4DBC00`), the styles' tables at `0x78C780` (111 rows) and `0x78CAF8` (37), the setter `0x4DFBB0` and `0x78D130` (the by-style file index), each read at several sites |
+| Duel disks beyond 127 | Not done | The reader's `cmp ebx,0x34` is an 8-bit immediate: past 127 needs a code cave |
 
-Each is the same recipe as the disk: copy the table, patch its reads (each guarded), raise the bound or window. The window
-functions are two or three compares of immediates; the reader of the avatar (`0x4DBDE0`) rejects the whole avatar when one
-part fails, which makes the client reset it to the defaults and save them (seen once: an avatar whose hair style the DLL
-no longer supplied came back as the default avatar and was saved).
+Each is the same recipe as the disk: copy the table, patch its reads (each guarded), replace the window (and the setter's inline one). The
+reader of the avatar (`0x4DBDE0`) rejects the whole avatar when one part fails, which makes the client reset it to the defaults and save
+them (seen once: an avatar whose hair style the DLL no longer supplied came back as the default avatar and was saved).
 
 ## Motion sets, female items, the file lookup
 
@@ -184,17 +247,14 @@ format work is done.
 
 ## Risks and the next steps
 
-- **One hair style per server today.** The men's hair table has one free style. A set of character items (Dartz's coat,
-  hair and disk as player items) needs the table relocation per category first: clothes (the coat) is the least work
-  after disks (one relocated table, two windows), and nothing is free there.
-- **Every window and bound is a code immediate**; missing one makes the reader reject the avatar and the client resets it.
-  Extend one category at a time with a live Avatar Settings and a duel check each, and keep the DLL's guards (all sites
-  or none).
-- **Colours.** Hair is tinted by Hair Colour (a multiply); a recoloured hair only shows on a light tint. A new hair
-  should be painted for a white tint, or given an accent texture.
-- **Item ids.** 323 free catalogue rows below `0x4FA` (and 4096 pbin bits): ample for a few hundred items; shared by both
-  sexes and all categories.
+- **Every window and bound is a code immediate or a stub**; missing one makes the reader reject the avatar and the client resets it. Extend
+  one category at a time with a live Avatar Settings, a relog and a duel check each, and keep the DLL's guards (all sites or none).
+- **Colours.** Hair is tinted by Hair Colour (a multiply): a recoloured hair only shows on a light tint (the women's default orange shows a
+  hue-turned `fh001` as orange). A new hair should be painted for a white tint, or given an accent texture. A gender switch in Avatar Settings
+  keeps the men's hair back style (0), which no women's hair row has: pick the back hair again (the game's own quirk).
+- **Item ids.** 323 free catalogue rows below `0x4FA` (and 4096 pbin bits), 300 name texts and 256 model/texture slots: about 250 new items
+  per server, shared by both sexes and all categories.
 - **A model naming a missing texture stalls the loading screen** (see 6): the launcher test above and the DLL's open log
   guard it. A converter must write the texture name it ships.
-- Next, in order: (1) the table relocation for clothes and the hair window; (2) the glTF converter; (3) a `dd` disk on a
-  custom NPC body; (4) the avatar items of a character as one JSON entry (hair, clothes, disk, accessories, name).
+- Next, in order: (1) the glTF converter; (2) a `dd` disk on a custom NPC body; (3) hair back and the accessories (the table above);
+  (4) made-for-the-purpose meshes for the sets (a Dartz coat).

@@ -116,9 +116,9 @@ fn male() -> u8 {
     1
 }
 
-/// The UI text ids of the new avatar items' names (`AddedAvatarItem::text_id`): 26900-26999 are free in every language
-/// (the game's item names run 26000-26600).
-pub const AVATAR_TEXTS: std::ops::Range<u32> = 26900..27000;
+/// The UI text ids of the new avatar items' names (`AddedAvatarItem::text_id`): 26700-26999 are free in every language
+/// (the game's item names run 26000-26600, its next text is 27000+ and 26367-26999 are unused in all seven tables).
+pub const AVATAR_TEXTS: std::ops::Range<u32> = 26700..27000;
 /// The catalogue ids the client's tables cover (`0x427AA0`: below 0x4FA); a new item takes a free one (kind 0).
 pub const AVATAR_IDS: u16 = 0x4FA;
 /// The only men's hair style no game item uses (the leftover `mh087`): the connection DLL's first new hair takes it.
