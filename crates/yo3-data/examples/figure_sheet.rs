@@ -1,5 +1,5 @@
 //! Renders composed figures to a contact sheet: `cargo run -p yo3-data --example figure_sheet -- OUT.png [--set 46]
-//! [--head] [--cols N] [--donor 5] SPEC...` where a SPEC is `avatar:...` or `mannequin`, or `--npcs FILE` for every
+//! [--head] [--cols N] [--donor 5] SPEC...` where a SPEC is `avatar:...`, `mannequin` or `donor` (the donor body as the game has it, with `--donor N`), or `--npcs FILE` for every
 //! character of `engine/added/npcs.json`. Needs the game's files (YO3_GAME_DIR). A tool for looking, not shipped.
 use yo3_data::{Ypk, default_game_dir, doll, figure, mdl::Model, render};
 
@@ -32,7 +32,9 @@ fn main() {
     let mut sheet = vec![0u8; sw * sh * 4];
     for (i, (name, spec, body)) in specs.iter().enumerate() {
         let d = read(&format!("data/model/np{body:03}.mdl")).expect("donor");
-        let (built, textures) = if spec == "mannequin" {
+        let (built, textures) = if spec == "donor" {
+            (d.clone(), vec![])
+        } else if spec == "mannequin" {
             (doll::mannequin(&d).unwrap(), vec![("mannequin.png".to_string(), doll::shading_png())])
         } else {
             figure::compose(&d, &read, &figure::parse_figure(spec).unwrap_or_else(|e| panic!("{name}: {e}"))).unwrap_or_else(|e| panic!("{name}: {e}"))
@@ -40,7 +42,7 @@ fn main() {
         let model = Model::parse(&built).unwrap();
         let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
         let view = if head {
-            render::View { set, centre: [0.0, 143.0], height: 56.0, width_px: cw, height_px: ch }
+            render::View { set, centre: [0.0, 152.0], height: 56.0, width_px: cw, height_px: ch }
         } else {
             render::View { set, centre: [0.0, 88.0], height: 190.0, width_px: cw, height_px: ch }
         };

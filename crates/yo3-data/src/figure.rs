@@ -9,7 +9,7 @@
 //! the figure that much of the donor's height (about 172 units, feet at y 0) and `width=1.15` stretches it across and
 //! through its width (x and z) on top of that: a build, kept to what the picker's fixed camera can show ([`MAX_SCALE`]).
 
-use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Material, MeshPart, Model, Name, Top};
+use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Material, MaterialRef, MeshPart, Model, Name, Top};
 use std::collections::{HashMap, HashSet};
 
 /// The prefix of a figure that is made of avatar parts.
@@ -23,11 +23,13 @@ const KEEP_DONOR: [&[u8]; 1] = [b"hands"];
 /// inverse bind matrices differ by under 0.1 units).
 const RENAME: [(&[u8], &[u8]); 1] = [(b"face", b"neck_face")];
 
-/// One part of a figure: `data/avatar/{model}.mdl` and the texture that replaces its material's.
+/// One part of a figure: `data/avatar/{model}.mdl`, the texture that replaces its material's, and a colour its main
+/// texture is turned towards (hair, clothes: [`tint`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
     pub model: String,
     pub texture: Option<String>,
+    pub tint: Option<[u8; 3]>,
 }
 
 /// A figure: its parts and which of the avatar master's animation files (`mmaster_a`, `_b`, `_e`: the same 53 sets as an
@@ -36,6 +38,10 @@ pub struct Part {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Figure {
     pub parts: Vec<Part>,
+    /// The skin tone (0-2: the digit that ends the face and body skin textures `mf0010`...), the parts' own when absent.
+    pub skin: Option<u8>,
+    /// The eyes' texture (`me0100`, `fe0200`) in place of the face's own.
+    pub eyes: Option<String>,
     pub motion: Option<char>,
     /// The height as a multiple of the donor's, 1 when absent.
     pub scale: f32,
@@ -60,8 +66,17 @@ pub fn parse(figure: &str) -> Result<Vec<Part>, String> {
 pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let list = figure.strip_prefix(PREFIX).ok_or_else(|| format!("{figure:?} is not an avatar figure"))?;
     let name_ok = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    let (mut parts, mut motion, mut scale, mut width) = (vec![], Some('a'), 1.0f32, 1.0f32);
+    let (mut parts, mut motion, mut scale, mut width, mut skin, mut eyes) = (vec![], Some('a'), 1.0f32, 1.0f32, None, None);
     for item in list.split(',') {
+        if let Some(v) = item.strip_prefix("skin=") {
+            skin = Some(v.parse::<u8>().ok().filter(|s| *s <= 2).ok_or_else(|| format!("skin={v:?} (0 to 2)"))?);
+            continue;
+        }
+        if let Some(v) = item.strip_prefix("eyes=") {
+            if !name_ok(v) || !(v.starts_with("me") || v.starts_with("fe")) { return Err(format!("eyes={v:?} (a texture me0000, fe0100...)")) }
+            eyes = Some(v.to_string());
+            continue;
+        }
         if let Some(v) = item.strip_prefix("scale=") {
             scale = v.parse().ok().filter(|s| (MIN_SCALE..=MAX_SCALE).contains(s)).ok_or_else(|| format!("scale={v:?} ({MIN_SCALE} to {MAX_SCALE})"))?;
             continue;
@@ -74,14 +89,18 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
             motion = match m { "none" => None, "a" | "b" => m.chars().next(), _ => return Err(format!("motion={m:?} (a, b or none)")) };
             continue;
         }
+        let (item, tint) = match item.split_once('~') {
+            Some((i, t)) => (i, Some(parse_colour(t).ok_or_else(|| format!("the tint {t:?} is not six hex digits"))?)),
+            None => (item, None),
+        };
         let (model, texture) = match item.split_once('+') { Some((m, t)) => (m, Some(t)), None => (item, None) };
         if !name_ok(model) || texture.is_some_and(|t| !name_ok(t)) {
             return Err(format!("the part {item:?} is not a file name of data/avatar"));
         }
-        parts.push(Part { model: model.into(), texture: texture.map(Into::into) });
+        parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, motion, scale, width })
+    Ok(Figure { parts, skin, eyes, motion, scale, width })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -110,6 +129,21 @@ fn strip(frame: &mut Frame) {
         if let FrameItem::Child(c) = item { strip(c) }
     }
     frame.items.retain(|i| !matches!(i, FrameItem::Child(c) if !c.items.iter().any(|j| !matches!(j, FrameItem::Matrix(_) | FrameItem::Identity))));
+}
+
+/// Points every mesh's named materials at the part's renamed ones.
+fn rename_materials(frame: &mut Frame, model: &str) {
+    for item in &mut frame.items {
+        match item {
+            FrameItem::Mesh(m) => for p in &mut m.parts {
+                if let MeshPart::Materials { materials, .. } = p {
+                    for r in materials { if let MaterialRef::Named(n) = r && n.to_ascii_lowercase() != b"lambert1" { n.extend(format!("_{model}").bytes()) } }
+                }
+            },
+            FrameItem::Child(c) => rename_materials(c, model),
+            _ => {}
+        }
+    }
 }
 
 fn weights_of(frame: &mut Frame, f: &mut impl FnMut(&mut crate::mdl::Weights)) {
@@ -154,7 +188,10 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
     strip(root);
 
-    let mut have: HashSet<Vec<u8>> = model.items.iter().filter_map(|i| if let Top::Material(n, _) = i { Some(n.to_ascii_lowercase()) } else { None }).collect();
+    // Each part's materials are renamed with its model's name (`bodyMaterial_mb001`: the game picks a material's kind by
+    // its name's prefix, which stays): the parts and some donors all call theirs `bodyMaterial`, and a material is found
+    // by name, so a shared name would put the donor's own skin on a part.
+    let mut have: HashSet<Vec<u8>> = HashSet::new();
     let mut new_materials: Vec<Top> = vec![];
     let mut grafted: Vec<Frame> = vec![];
     let mut textures: Vec<(String, Vec<u8>)> = vec![];
@@ -166,31 +203,51 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
         for item in &pm.items {
             let Top::Material(name, material) = item else { continue };
             let lower = name.to_ascii_lowercase();
-            if lower == b"lambert1" || have.contains(&lower) { continue }
+            if lower == b"lambert1" { continue }
+            let mut renamed = name.clone();
+            renamed.extend(format!("_{}", part.model).bytes());
+            let lower = renamed.to_ascii_lowercase();
+            if have.contains(&lower) { continue }
             let mut material: Material = material.clone();
-            // The part's own texture, or the one its material names; the override is for the part's main material
-            // (not its eyes).
+            // The part's own texture for its material (the one the part's name begins), the figure's skin tone and
+            // eyes, or the one the material names.
             let named = material.textures.first().map(|t| String::from_utf8_lossy(t).rsplit(['\\', '/']).next().unwrap_or("").to_string());
-            let file = match (&part.texture, lower.as_slice()) { (Some(t), l) if l != b"eyematerial" => Some(format!("{t}.png")), _ => named };
+            let mut file = named.clone();
+            if let (Some(t), Some(n)) = (&part.texture, &named) && n.get(..2) == t.get(..2) { file = Some(format!("{t}.png")) }
+            if let (Some(n), Some(skin)) = (&file, figure.skin) && (n.starts_with("mf") || n.starts_with("ff")) && n.len() == 10 {
+                let skinned = format!("{}{skin}.png", &n[..5]);
+                if read(&format!("data/avatar/{skinned}")).is_some() { file = Some(skinned) }
+            }
+            if let (Some(n), Some(eyes)) = (&file, &figure.eyes) && (n.starts_with("me") || n.starts_with("fe")) { file = Some(format!("{eyes}.png")) }
             if let Some(file) = file {
-                let bytes = read(&format!("data/avatar/{file}")).ok_or_else(|| format!("the game has no data/avatar/{file}"))?;
+                let mut bytes = read(&format!("data/avatar/{file}")).ok_or_else(|| format!("the game has no data/avatar/{file}"))?;
+                let mut file = file;
+                if let Some(rgb) = part.tint && file.get(..2) == part.model.get(..2) {
+                    bytes = tint(&bytes, rgb).map_err(|e| format!("{file}: {e}"))?;
+                    file = format!("{}-{:02x}{:02x}{:02x}.png", file.trim_end_matches(".png"), rgb[0], rgb[1], rgb[2]);
+                }
                 material.textures = vec![format!(".\\\\{file}").into_bytes()];
                 if !textures.iter().any(|(n, _)| *n == file) { textures.push((file, bytes)) }
             }
             have.insert(lower);
-            new_materials.push(Top::Material(name.clone(), material));
+            new_materials.push(Top::Material(renamed, material));
         }
         // What of the part is worn: a part whose own frame holds the mesh (hair) whole, else each of its frames with
         // meshes in them (the janken hands stay the donor's).
         for item in &pm.items {
             let Top::Frame(f) = item else { continue };
             if f.name == b"body_sk" { continue }
+            let mut worn: Vec<Frame> = vec![];
             if f.items.iter().any(|i| matches!(i, FrameItem::Mesh(_))) {
-                grafted.push(f.clone());
+                worn.push(f.clone());
             } else {
                 for c in &f.items {
-                    if let FrameItem::Child(c) = c && has_mesh(c) && !KEEP_DONOR.contains(&c.name.as_slice()) { grafted.push(c.clone()) }
+                    if let FrameItem::Child(c) = c && has_mesh(c) && !KEEP_DONOR.contains(&c.name.as_slice()) { worn.push(c.clone()) }
                 }
+            }
+            for mut frame in worn {
+                rename_materials(&mut frame, &part.model);
+                grafted.push(frame);
             }
         }
         part_skeletons.push(skeleton(&pm));
@@ -208,14 +265,22 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     // Every weighted joint must be a frame: the donor lacks some a part carries (collar, skirt), so those frames come
     // from the part's skeleton, at rest under their parent (a joint with no animation key keeps its own matrix, so it
     // follows the body).
+    let mut names = HashSet::new();
+    for item in &model.items { if let Top::Frame(f) = item { frame_names(f, &mut names) } }
+    // A part may weight a joint no skeleton here has (a glove's `R_hand_rim`): it moves with the joint its name extends
+    // (`R_hand`), the nearest one the model has.
+    let known = |n: &[u8], skels: &[Skeleton], names: &HashSet<Name>| names.contains(n) || skels.iter().any(|s| s.contains_key(n));
     let mut wanted: Vec<Name> = vec![];
     for item in &mut model.items {
         if let Top::Frame(f) = item && f.name != b"body_sk" {
-            weights_of(f, &mut |w| if !wanted.contains(&w.joint) { wanted.push(w.joint.clone()) });
+            weights_of(f, &mut |w| {
+                while !known(&w.joint, &part_skeletons, &names) {
+                    match w.joint.iter().rposition(|&b| b == b'_') { Some(at) if at > 0 => w.joint.truncate(at), _ => break }
+                }
+                if !wanted.contains(&w.joint) { wanted.push(w.joint.clone()) }
+            });
         }
     }
-    let mut names = HashSet::new();
-    for item in &model.items { if let Top::Frame(f) = item { frame_names(f, &mut names) } }
     let skel_at = model.items.iter().position(|i| matches!(i, Top::Frame(f) if f.name == b"body_sk")).ok_or("the donor has no skeleton")?;
     fn ensure(name: &[u8], skels: &[Skeleton], names: &mut HashSet<Name>, root: &mut Frame, added: &mut Vec<Name>) -> Result<(), String> {
         if names.contains(name) { return Ok(()) }
@@ -311,4 +376,71 @@ pub fn resize(model: &mut Model, k: [f32; 3]) {
             _ => {}
         }
     }
+}
+
+/// `RRGGBB`.
+fn parse_colour(hex: &str) -> Option<[u8; 3]> {
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) { return None }
+    let v = u32::from_str_radix(hex, 16).ok()?;
+    Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
+}
+
+fn hsv(c: [f32; 3]) -> [f32; 3] {
+    let (max, min) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
+    let d = max - min;
+    let h = if d == 0.0 { 0.0 } else if max == c[0] { ((c[1] - c[2]) / d).rem_euclid(6.0) } else if max == c[1] { (c[2] - c[0]) / d + 2.0 } else { (c[0] - c[1]) / d + 4.0 };
+    [h * 60.0, if max == 0.0 { 0.0 } else { d / max }, max]
+}
+
+fn rgb(h: f32, s: f32, v: f32) -> [f32; 3] {
+    let (c, h) = (v * s, h.rem_euclid(360.0) / 60.0);
+    let x = c * (1.0 - (h.rem_euclid(2.0) - 1.0).abs());
+    let (r, g, b) = match h as u32 { 0 => (c, x, 0.0), 1 => (x, c, 0.0), 2 => (0.0, c, x), 3 => (0.0, x, c), 4 => (x, 0.0, c), _ => (c, 0.0, x) };
+    [r + v - c, g + v - c, b + v - c]
+}
+
+/// A texture's colours turned towards `target`: the hue of its saturated pixels (a hair texture is one orange; a coat's
+/// is its own few colours) is rotated to the target's, its saturation and lightness scaled to it, and white and grey
+/// pixels (a shirt, a highlight) stay. How the client shows the hair and clothes colours of a player's avatar is not
+/// known (the textures of a style are all the one colour); this is ours.
+pub fn tint(png: &[u8], target: [u8; 3]) -> Result<Vec<u8>, String> {
+    let mut decoder = png::Decoder::new(png);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).map_err(|e| e.to_string())?;
+    let channels = match info.color_type { png::ColorType::Rgb => 3, png::ColorType::Rgba => 4, c => return Err(format!("a {c:?} texture")) };
+    let pixels = &mut buf[..info.width as usize * info.height as usize * channels];
+    // The texture's own colour: the saturated pixels' mean hue (as a vector), saturation and lightness.
+    let (mut hx, mut hy, mut ss, mut vv, mut n) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    for p in pixels.chunks(channels) {
+        if channels == 4 && p[3] < 128 { continue }
+        let [h, s, v] = hsv([p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0]);
+        if s < 0.25 || v < 0.15 { continue }
+        let w = s * v;
+        hx += w * h.to_radians().cos(); hy += w * h.to_radians().sin();
+        ss += w * s; vv += w * v; n += w;
+    }
+    let to = hsv(target.map(|c| c as f32 / 255.0));
+    let (dh, ks, kv) = if n > 0.0 {
+        let (ref_h, ref_s, ref_v) = (hy.atan2(hx).to_degrees(), ss / n, vv / n);
+        (if to[1] < 0.08 { 0.0 } else { to[0] - ref_h }, (to[1] / ref_s).clamp(0.0, 4.0), (to[2] / ref_v).clamp(0.05, 4.0))
+    } else {
+        (0.0, 1.0, (to[2] / 0.5).clamp(0.05, 4.0))
+    };
+    for p in pixels.chunks_mut(channels) {
+        let [h, s, v] = hsv([p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0]);
+        let tinted = (s * 3.0).min(1.0).max(if n > 0.0 { 0.0 } else { 1.0 });
+        let (s2, v2) = ((s * ks).clamp(0.0, 1.0), (v * (1.0 + (kv - 1.0) * tinted)).clamp(0.0, 1.0));
+        let out = rgb(h + dh * tinted, s2, v2);
+        for i in 0..3 { p[i] = (out[i] * 255.0).round().clamp(0.0, 255.0) as u8 }
+    }
+    let mut out = vec![];
+    {
+        let mut encoder = png::Encoder::new(&mut out, info.width, info.height);
+        encoder.set_color(info.color_type);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.write_header().and_then(|mut w| w.write_image_data(pixels)).map_err(|e| e.to_string())?;
+    }
+    Ok(out)
 }

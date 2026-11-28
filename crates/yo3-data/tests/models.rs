@@ -77,7 +77,7 @@ fn an_avatar_figure_wears_catalogue_parts_on_the_donors_skeleton_and_keeps_its_5
 fn an_avatar_figure_is_written_as_a_list_of_parts() {
     use yo3_data::figure::{Part, parse};
     assert_eq!(parse("avatar:mh001+mh0100,mf001").unwrap(), vec![
-        Part { model: "mh001".into(), texture: Some("mh0100".into()) }, Part { model: "mf001".into(), texture: None }]);
+        Part { model: "mh001".into(), texture: Some("mh0100".into()), tint: None }, Part { model: "mf001".into(), texture: None, tint: None }]);
     assert!(parse("mannequin").is_err() && parse("avatar:").is_err() && parse("avatar:../x").is_err());
 }
 
@@ -157,4 +157,54 @@ fn a_composed_figure_renders_a_front_view_with_its_head_above_its_shoulders() {
     assert!(covered(15) > 5, "a head near the top");
     assert!(covered(60) > covered(15), "wider at the shoulders than the head");
     assert_eq!(covered(0), 0, "headroom above it");
+}
+
+#[test]
+fn a_figure_can_name_a_hair_colour_a_skin_tone_and_the_eyes() {
+    use yo3_data::figure::{self, Part, parse_figure};
+    let f = parse_figure("avatar:mh060~202028,mf001,mb001~a01818,skin=2,eyes=me0300").unwrap();
+    assert_eq!(f.parts[0], Part { model: "mh060".into(), texture: None, tint: Some([0x20, 0x20, 0x28]) });
+    assert_eq!((f.skin, f.eyes.as_deref(), f.parts[2].tint), (Some(2), Some("me0300"), Some([0xa0, 0x18, 0x18])));
+    for bad in ["mh060~12345", "mh060~gggggg", "skin=3", "eyes=mh0100", "eyes=../x"] {
+        assert!(parse_figure(&format!("avatar:{bad}")).is_err() && parse_figure(&format!("avatar:mh001,{bad}")).is_err(), "{bad}");
+    }
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let (built, textures) = figure::compose(&donor, &read, &parse_figure("avatar:mh060~202028,mf001,mb001,skin=2,eyes=me0300").unwrap()).unwrap();
+    let names: Vec<&str> = textures.iter().map(|(n, _)| n.as_str()).collect();
+    assert!(names.contains(&"mh0600-202028.png") && names.contains(&"mf0002.png") && names.contains(&"me0300.png"), "{names:?}");
+    assert!(!names.contains(&"mh0600.png") && !names.contains(&"mf0000.png"), "{names:?}");
+    assert!(Model::parse(&built).is_ok());
+    // The tint turns the orange hair dark and leaves the picture's size alone.
+    let (_, orange) = figure::compose(&donor, &read, &parse_figure("avatar:mh060,mf001,mb001").unwrap()).unwrap();
+    let (a, b) = (&orange.iter().find(|(n, _)| n == "mh0600.png").unwrap().1, &textures.iter().find(|(n, _)| n == "mh0600-202028.png").unwrap().1);
+    let dim = |p: &[u8]| (u32::from_be_bytes(p[16..20].try_into().unwrap()), u32::from_be_bytes(p[20..24].try_into().unwrap()));
+    assert_eq!(dim(a), dim(b));
+    assert_ne!(a, b);
+}
+
+#[test]
+fn a_part_weighting_a_joint_no_skeleton_has_moves_with_the_joint_its_name_extends() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    // mb031's glove weights `R_hand_rim`, which no skeleton has.
+    let (built, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001,mf001,mb031").unwrap()).unwrap();
+    assert!(Model::parse(&built).is_ok());
+}
+
+#[test]
+fn female_parts_compose_on_a_female_donor_body() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    for body in [3, 19, 23] {
+        let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+        let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure("avatar:fh041,ff000,fb200,fa200,motion=a").unwrap()).unwrap();
+        let model = Model::parse(&built).unwrap();
+        assert_eq!(model.items.iter().filter(|i| matches!(i, Top::Animation(_))).count(), 53, "np{body:03}");
+        assert!(textures.iter().any(|(n, _)| n == "fb2000.png"), "np{body:03}: {:?}", textures.iter().map(|t| &t.0).collect::<Vec<_>>());
+    }
 }
