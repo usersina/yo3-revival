@@ -165,6 +165,21 @@ tasks:
   models:parts:
     desc: "Rebuild our own parts (Dartz's hair and cape) from their Blender scripts: rig, scripts, conversion (tools/models/build-parts.sh)"
     cmds: ['tools/models/build-parts.sh {{.CLI_ARGS}}']
+  models:starter:
+    desc: "The designer's Blender starter file from your game files: rig, reference body, picker camera frame, part collections (logs/models/starter; docs/custom-npcs.md)"
+    cmds: ['python3 tools/models/starter.py {{.CLI_ARGS}}']
+  models:export:
+    desc: "A part from the starter .blend into a .glb: task models:export -- FILE.blend --collection hair --out hair.glb"
+    cmds: ['python3 tools/models/export.py {{.CLI_ARGS}}']
+  models:check:
+    desc: "Check a .glb against the game's rules (bones, weights, textures, polygons, fit, winding, UVs, motion): task models:check -- PART.glb [--scale 1.0] [--item]"
+    cmds: ['python3 tools/models/part_check.py {{.CLI_ARGS}}']
+  models:preview:
+    desc: "One sheet of a .glb on a figure without the game running (picker camera, turnaround, cut-in poses, portrait): task models:preview -- PART.glb --npc Dartz"
+    cmds: ['python3 tools/models/preview.py {{.CLI_ARGS}}']
+  models:install:
+    desc: "Convert a .glb into assets/parts and point an NPC's figure or a player item at it: task models:install -- PART.glb --npc NAME | --item hair --item-name NAME"
+    cmds: ['python3 tools/models/install.py {{.CLI_ARGS}}']
   vm:
     desc: "The Windows VMs: task vm -- list | shot win7 FILE | click win7 X Y | run win7 -- ver (tools/vm/vm.py --help)"
     cmds: ['python3 tools/vm/vm.py {{.CLI_ARGS}}']

@@ -16,6 +16,8 @@ This guide covers adding one, the art it can have, and authoring a 3D body; the 
 - [Art](#art)
 - [Bodies](#bodies)
 - [Authoring a 3D body](#authoring-a-3d-body)
+- [A model from Blender](#a-model-from-blender)
+- [The designer's tools](#the-designers-tools)
 - [Checking it](#checking-it)
 
 ## How it works
@@ -516,6 +518,70 @@ has (a new joint: the converter would write it, nothing would key it); use more 
 with joints and meshes of its own that the arc animations key (an own disk may rename its frame, but the arcs' joints and
 their keys are the master's: `disc_arc_01`-`03`, `disc_arc_exp`, `disk_arc_piv`); several textures per glb are written as
 `NAME_k.png`.
+
+## The designer's tools
+
+The loop from Blender to the game, without the game running until the last step. Needs: **Blender 4.2 or newer** on the PATH
+(tested on 5.3), **Python 3.10+** with Pillow (`pip install pillow`, for the sheet), the **Rust toolchain** (the preview
+renders with `yo3-data`'s own software renderer: `cargo run -p yo3-data --example part_preview`) and **the game installed**
+(its folder from `--game-dir`, `$YO3_GAME_DIR` or the Wine default: the rig, the reference body and every figure are built
+from the player's own files, so none of them is in git; they go to `logs/models/`).
+
+| Step | Command | What it does |
+| --- | --- | --- |
+| 1 Start | `task models:starter` | `logs/models/starter/yo3-starter-np005.blend` and the rig `logs/models/rig/rig-np005.glb`: the 100-joint armature; `REF_body` and `REF_face` (the game's `mb001` and `mf001` in the bind pose, locked, wire, for scale), `REF_head`, `REF_ground`, height marks (neck 153, crown 171, height 172); **`REF_picker_camera`**, the scene's camera at 1024x768 with the real picker's position, target and 24.6 degree field of view (Numpad 0: the passepartout is the frame; the head must fit); collections `hair`, `outfit`, `cape`, `accessory`, `disk`; materials `hair_main`, `body_main`, `body_cape`, `accessory_main`, `ddisk_main` each with a 256x256 image wired into Base Color; a `README_YO3` text and `export_part.py` |
+| 2 Export | `task models:export -- FILE.blend --collection hair --out hair.glb` | the rig and the collection's meshes as a `.glb` (skinning, PNG images, +Y up, no REF_*); in Blender, Text > `export_part.py` > Run Script does it beside the file. It stops with a plain message for a mesh with no Armature modifier, vertex groups, UVs or image material |
+| 3 Check | `task models:check -- hair.glb [--scale 1.1] [--kind hair] [--item] [--standalone]` | one PASS, WARN or FAIL line per rule, each with how to fix it (below); exit 1 on a FAIL |
+| 4 Look | `task models:preview -- hair.glb --npc Dartz` | the sheet below, in about eight seconds |
+| 5 Install | `task models:install -- hair.glb --npc Dartz` / `--item hair --item-name "..."` | the part into `assets/parts`, the figure or item pointing at it, `added-cards.json` made again |
+
+**The check** (`tools/models/part_check.py`; the converter's own refusals stay): *structure* (a skinned mesh, REF_* skipped);
+*bones* (every weighted vertex group is a bone of the rig and has not moved; Blender's exporter calls a vertex whose groups
+match no bone `neutral_bone`, which the check explains); *weights* (at most 4 a vertex, sums within 5%, none missing); *textures*
+(PNG, a power of two up to 256, one per material); *materials* (the game picks the kind by the name's prefix `hair`, `body`,
+`accessory`, `ddisk`, `flesh`, `eye`, `glass`; more than two materials warn); *polygons* (the format's 21,845 triangles a mesh is a
+FAIL; above the largest of the game's own parts of that kind warns: hair 276-3,113, clothes 4,982-7,843, accessories 32-1,520,
+disks 941-1,287, faces 598-1,042, measured on the retail files); *fit* (every vertex through the picker's camera at `--scale`,
+the camera scaled out with a figure above 1.0 as `figure::scale_cameras` does: hair or an accessory cut off at the top FAILs,
+within 2% of the edge warns; a figure taller than 250 units or lower than -30 FAILs as out of scale); *winding* (a closed
+mesh with a positive game-axes volume, or a shell with under 30% of its faces away from its middle, is inside out: the game
+culls back faces); *uvs* (outside 0-1 warns: the game's addressing past the edge is untested); *under* (a part is worn on a donor
+that brings `under`; `--standalone` insists on one of the five classification joints); *motion* (each weighted joint's keys, counted
+in the game's files: the donor's 53 sets or the avatar master's, and the joints that no set keys, which stay rigid); *item*
+(`--item`: hair must be light and neutral because the client multiplies it by the player's Hair Colour; accessories' textures
+are 8x8 to 32x32 in the game). The fit's 4:3 view is an assumption (the client's camera takes the render target's size, 1024x768
+when there is none); the real picker framing was confirmed live for Dartz only.
+
+**The preview** (`tools/models/preview.py`): converts the file to a scratch part named `pv_STEM` (so one of ours with the same
+name is not shown instead), puts it on a figure and renders: the picker (set 46 through its own camera, the scaled one for a tall
+figure), a front, left and back turnaround (`--tpose` for the T-pose), cut-in poses (`--sets draw_00c,summon_00c,...` by name or
+number of the donor's 53 sets, at `--at 0.5` of their length through their own cameras, with disk and cards), the portrait and the
+five duel faces the launcher makes, `anim_NAME.gif` per `--anim` set (default `summon_00c`, `attack_00d`; `--no-anim`) and the
+check's WARN and FAIL lines. Output `logs/models/preview/STEM/` (`sheet.png`, `check.txt`, `img/`, the GIFs; `--out DIR`). The figure
+is `--npc NAME` (its current figure, the part swapped for the one of its kind, or added: `--slot hair|outfit|cape|accessory|disk`
+says which, `--mode add` keeps the old), `--figure avatar:...` (with `--donor N`) or a plain man on np005; `--scale` and `--tint
+RRGGBB` apply to it. `--item` adds the item rules. Set names are listed by `part_preview` when one is wrong.
+
+**The install** (`tools/models/install.py`): `--npc NAME` writes `assets/parts/PARTNAME.mdl` and its PNGs (`--name`, else the
+file's name), changes that character's `figure` line in `engine/added/npcs.json` and runs `tools/engine/added-cards.py`;
+installing the same name again only refreshes the files. `--item hair|clothes|disk --item-name "..."` converts the part with the
+head joint written as `face` (the game's own hair and glasses weight it so; a disk gets its `duel_disc_NAME` frame) and adds an
+`avatar_items` entry with `from_model: "own:PARTNAME"` (`yo3_data::added` then builds the item's files from our own part instead
+of a game part's): the next free id, the **highest** free style of the category and sex (character sets take the lowest, so theirs
+never move), the text after the last, `--sub 1` for every player, `--kind 2` women's. Hair, clothes and disks only (the categories
+the DLL's tables take: [avatar items](avatar-items.md#which-categories-need-what)).
+
+**Live check**: the parts are compiled into `yo3-data`, so rebuild, then use a scratch server:
+
+```bash
+env -u YO3_VERSION cargo build --release -p yo3-server -p yo3-launcher -p yo3-engine && env -u YO3_VERSION tools/mod/build.sh
+task dev:server                          # ports free of a live server; prints the client exports (eval them)
+export YO3_INSTANCE=c                    # the private display :79 and prefix, never the user's :77
+tools/client/vclient.sh xvfb && tools/client/vclient.sh prefix
+tools/client/vclient.sh start && tools/client/vclient.sh login 0
+# an NPC: Kaiba Corporation (765,275), click through the greeting to the list, pick the character, `vclient.sh shot picker`
+# an item: Avatar Settings, the category's list; `task dev:server:stop` afterwards
+```
 
 ## Checking it
 
