@@ -224,6 +224,26 @@ fn last_key_frame(set: &Animation) -> u16 {
     last
 }
 
+/// A joint that moves part of the face: the eyes and pupils, the lips, brows, eyelids and jaw.
+fn is_face_detail(name: &[u8]) -> bool {
+    [&b"L_eye"[..], b"R_eye", b"L_pupil", b"R_pupil", b"lip_", b"mayu", b"mabuta", b"ago", b"matuge", b"mejiri", b"mouth"].iter().any(|p| name.starts_with(p))
+}
+
+fn has_face_detail(f: &Frame) -> bool {
+    is_face_detail(&f.name) || f.items.iter().any(|i| matches!(i, FrameItem::Child(c) if has_face_detail(c)))
+}
+
+/// Takes the face's detail joints out of the donor's head joint, whole branches (the GX donors hang the mouth under `twist`),
+/// and returns their names: the GX bodies lay their faces out in another way than the avatar parts do (their lips and eyes sit
+/// elsewhere on the head, in frames with turns of their own), so a part's face weighted to the donor's joints came out with the
+/// eyes buried and the mouth in the wrong place; the parts' own face joints, and the avatar master's keys for them, replace them.
+fn remove_face_detail(face: &mut Frame, removed: &mut HashSet<Name>) {
+    face.items.retain(|i| match i {
+        FrameItem::Child(c) if has_face_detail(c) => { frame_names(c, removed); false }
+        _ => true,
+    });
+}
+
 /// Whether `name` has `part` in it.
 fn has_in(name: &[u8], part: &[u8]) -> bool { name.windows(part.len()).any(|w| w == part) }
 
@@ -347,6 +367,13 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     // The donor's head and body go; what is left of its mesh frames (hands, disk, cards) stays.
     let mut donor_joints = HashSet::new();
     for item in &model.items { if let Top::Frame(f) = item && f.is_skeleton() { frame_names(f, &mut donor_joints) } }
+    // A donor whose head joint is `face` (the GX bodies, the twins) has a face layout of its own: the parts bring theirs.
+    let mut retargeted: HashSet<Name> = HashSet::new();
+    if donor_joints.contains(b"face".as_slice()) && !donor_joints.contains(b"neck_face".as_slice()) {
+        for item in &mut model.items {
+            if let Top::Frame(f) = item && f.is_skeleton() && let Some(face) = find_mut(f, b"face") { remove_face_detail(face, &mut retargeted) }
+        }
+    }
     let mesh_frame = model.items.iter().position(|i| matches!(i, Top::Frame(f) if !f.is_skeleton() && has_mesh(f)))
         .ok_or("the donor has no mesh frame")?;
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
@@ -445,7 +472,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
         weights_of(&mut frame, &mut |w| {
             // The GX bodies bind their right-side joints mirrored (a left side copied across): a part's inverse bind matrix
             // for such a joint would flip the mesh about it, so the part wears the donor's, as our own parts do.
-            if let Some(b) = bind.get(&w.joint) && !w.joint.ends_with(b"_exp") && rotation_differs(&w.matrix, b) { w.matrix = *b }
+            if let Some(b) = bind.get(&w.joint) && !w.joint.ends_with(b"_exp") && !retargeted.contains(&w.joint) && rotation_differs(&w.matrix, b) { w.matrix = *b }
             if let Some((_, to)) = RENAME.iter().find(|(from, to)| *from == w.joint.as_slice() && !donor_joints.contains(*from) && donor_joints.contains(*to)) { w.joint = to.to_vec() }
         });
         root.items.push(FrameItem::Child(frame));
@@ -501,6 +528,12 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     // The added joints move as the avatar master's do: the master's file for this motion holds the same 53 sets as the
     // donor, one for one, each with a track for every joint.
     added.extend(disk_frames);
+    // The donor's keys for the face joints replaced by the parts' (the master's go in their place below).
+    if !retargeted.is_empty() {
+        for item in &mut model.items {
+            if let Top::Animation(a) = item { a.items.retain(|i| !matches!(i, AnimationItem::Joint(j, _) if retargeted.contains(j))) }
+        }
+    }
     // The donor's keys for the disk pieces taken out that no frame of the new disk answers to go with them.
     let gone: Vec<&Name> = donor_disk.iter().chain(loose_disk.iter()).filter(|n| !names.contains(*n)).collect();
     if !gone.is_empty() {

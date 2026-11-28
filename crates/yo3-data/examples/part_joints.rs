@@ -20,7 +20,7 @@ fn main() {
                 println!("mesh {} ({} corners): {}", String::from_utf8_lossy(&m.name), m.positions.len() / 12, joints.join(" "));
             }
         });
-        let mut names: Vec<_> = rest.iter().filter(|(n, _)| n.starts_with(b"lip") || n.starts_with(b"mayu") || n.starts_with(b"brow") || n.starts_with(b"eye") || n.starts_with(b"mabuta") || n.starts_with(b"ha_") || n.starts_with(b"cheek") || n.starts_with(b"jaw")).collect();
+        let mut names: Vec<_> = rest.iter().filter(|(n, _)| n.starts_with(b"lip") || n.starts_with(b"L_eye") || n.starts_with(b"L_pupil") || n.starts_with(b"matuge") || n.starts_with(b"mejiri") || n.as_slice() == b"face" || n.as_slice() == b"neck_face" || n.starts_with(b"mayu") || n.starts_with(b"brow") || n.starts_with(b"eye") || n.starts_with(b"mabuta") || n.starts_with(b"ha_") || n.starts_with(b"cheek") || n.starts_with(b"jaw")).collect();
         names.sort_by(|a, b| a.0.cmp(b.0));
         for (n, p) in names { println!("  joint {:20} {:.2?}", String::from_utf8_lossy(n), p) }
         let _ = Top::End;

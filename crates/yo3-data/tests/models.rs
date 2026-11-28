@@ -735,3 +735,58 @@ fn an_own_skirt_and_collar_bring_their_joints_and_swing_in_the_cut_ins() {
         assert!(swinging > 25, "the {label} swings in {swinging} of 53 sets");
     }
 }
+
+#[test]
+fn a_gx_donors_face_is_the_parts_not_the_donors_own_layout() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    for body in [9, 10, 12, 16, 20] {
+        let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+        let (before, _) = joints_of_named(&donor, b"face");
+        assert!(before.contains(b"L_eye".as_slice()), "np{body:03} has eyes of its own");
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001,mf001,mb001").unwrap()).unwrap();
+        let mut model = Model::parse(&built).unwrap();
+        let (parents, weighted) = joints_of_named_model(&mut model);
+        assert!(!parents.contains_key(b"twist".as_slice()), "np{body:03}: the donor's mouth branch is gone");
+        // The lips hang from the part's mouth joint, under the head joint the donor calls `face`.
+        assert_eq!(parents[b"lip_end_L_s".as_slice()].as_deref(), Some(b"mouth".as_slice()), "np{body:03}");
+        assert_eq!(parents[b"mouth".as_slice()].as_deref(), Some(b"face".as_slice()), "np{body:03}");
+        assert!(weighted.iter().all(|w| parents.contains_key(w)), "np{body:03}: no weight names a missing frame");
+        let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+        for j in [b"L_pupil".as_slice(), b"lip_end_L_s", b"mabuta_upper", b"mayu_inner"] {
+            assert!(sets.iter().all(|s| s.items.iter().any(|i| matches!(i, AnimationItem::Joint(n, _) if n == j))), "np{body:03}: every set keys {}", String::from_utf8_lossy(j));
+        }
+    }
+}
+
+/// The names under the joint `root` of a donor's skeleton.
+fn joints_of_named(donor: &[u8], root: &[u8]) -> (std::collections::HashSet<Vec<u8>>, ()) {
+    let model = Model::parse(donor).unwrap();
+    fn find<'a>(f: &'a yo3_data::mdl::Frame, name: &[u8]) -> Option<&'a yo3_data::mdl::Frame> {
+        if f.name == name { return Some(f) }
+        f.items.iter().find_map(|i| if let FrameItem::Child(c) = i { find(c, name) } else { None })
+    }
+    fn names(f: &yo3_data::mdl::Frame, out: &mut std::collections::HashSet<Vec<u8>>) {
+        out.insert(f.name.clone());
+        for i in &f.items { if let FrameItem::Child(c) = i { names(c, out) } }
+    }
+    let mut out = std::collections::HashSet::new();
+    for item in &model.items { if let Top::Frame(f) = item && f.is_skeleton() && let Some(j) = find(f, root) { names(j, &mut out) } }
+    (out, ())
+}
+
+/// Every skeleton joint's parent (whatever the skeleton's name) and the weighted joints of a built model.
+fn joints_of_named_model(model: &mut Model) -> (Parents, std::collections::HashSet<Vec<u8>>) {
+    let mut parents: Parents = Parents::new();
+    fn walk(f: &yo3_data::mdl::Frame, parent: Option<&Vec<u8>>, out: &mut Parents) {
+        out.insert(f.name.clone(), parent.cloned());
+        for i in &f.items { if let FrameItem::Child(c) = i { walk(c, Some(&f.name), out) } }
+    }
+    for item in &model.items { if let Top::Frame(f) = item && f.is_skeleton() { walk(f, None, &mut parents) } }
+    let mut weighted = std::collections::HashSet::new();
+    model.each_frame(&mut |fr| for i in &fr.items {
+        if let FrameItem::Mesh(m) = i { for p in &m.parts { if let MeshPart::Weights(w) = p { weighted.insert(w.joint.clone()); } } }
+    });
+    (parents, weighted)
+}
