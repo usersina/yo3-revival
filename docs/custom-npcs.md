@@ -125,7 +125,7 @@ build, 2 is a stand-in whose outfit or face the parts do not have. The last colu
 
 | Slot | Name | Donor | Parts (`~` a colour) | Scale | Width | Skin | Match | A custom mesh would add |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 25 | Dartz | np005 | `mh081~b8b0cc`, `mf041`, `mb012` | 1.04 | 0.95 |  | 3 | his long coat and Orichalcos pendant, a bare cape; long hair past the shoulder |
+| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012` | 1.0 | 0.95 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
 | 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 0.99 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
 | 27 | Valon | np005 | `mh040~c8a060`, `mf010`, `mb049` | 0.97 | 1.05 | 1 | 3 | his Dark God's armour, the head band |
 | 28 | Alister | np005 | `mh041~202838`, `mf002`, `mb050` | 1.0 | 1 |  | 2 | his coat and goatee, a face of his own |
@@ -372,11 +372,83 @@ mannequin); `tools/re/yo3mdl.py` reads and writes the same format in Python, to 
 
 **A new figure in the launcher**: add it to `doll.rs` (its parts, its picture) and a name for `figure` in
 `yo3_data::added::npc_files`; `tests/models.rs` builds it on the donor and checks its 53 animations survive and every
-corner is weighted. **A model from Blender** (a later step): export glTF and convert its meshes, UVs and per-joint
-weights into the mesh above, on the donor's joint names and inverse bind matrices.
+corner is weighted. **A model from Blender**: [below](#a-model-from-blender).
 
 **Still to settle in the game**: a body with fewer than 53 animations in a duel (does the cut-in end?), textures larger
 than 256 or not a power of two, a mesh with no visibility track (shown by default?).
+
+## A model from Blender
+
+A designer delivers a `.glb`; `tools/models/gltf-to-mdl.py` turns it into a part file the figure spec names. Proven end to
+end with Dartz's long turquoise hair (2026-11-28): modelled by script in Blender 5.3 on the reference rig, converted,
+worn by `avatar:own:dartz_hair,mf041,mb012,...`, seen live in the picker, the talk, the janken face and the duel's cut-ins (the hair follows the head and the chest in the draw and summon; at scale 1.04 its crown touches the picker's top edge, so Dartz stands at 1.0).
+
+**1. The reference rig.** `blender --background --python tools/models/export-rig.py -- --out DIR [--donor 5]` reads the
+player's own game files and writes `rig-np005.blend` and `rig-np005.glb` into DIR: one armature of the donor's 75 joints
+(bones named as the game's joints, parented as its frames, each bone's head at the joint's bind position, which is the
+inverse of its inverse bind matrix), a wireframe `REF_head` the size of the avatar head and a `REF_ground` plane. It is
+**generated, not committed**: the skeleton is Konami's data. Give the designer the two files (or the command). Bones are
+oriented along their children, whatever the game's joint orientation is: only the heads matter.
+
+**2. Axes.** The game is y-up with the figure facing -z and +x its left; the glTF exporter's y-up has it facing +z with +x
+still its left; Blender (z-up, the front view looking along +y) has it facing -y, +x its left. So:
+
+| Space | Figure faces | Up | +x | Conversion from the game's (x, y, z) |
+| --- | --- | --- | --- | --- |
+| the game | -z | y | its left | (x, y, z) |
+| glTF | +z | y | its left | (x, y, -z): one mirror |
+| Blender | -y | z | its left | (x, z, y): swap y and z, no signs |
+
+Model in Blender's front view with the figure's left at +x and everything follows. The mirror reverses handedness, so a
+glTF triangle counter-clockwise seen from outside keeps its corner order and becomes the game's clockwise-from-outside
+(a closed mesh's signed volume is negative, as the loader wants); the converter does nothing more.
+
+**3. What to model.** One or more meshes, **parented to the armature** (Armature modifier), in the rig's bind pose:
+- **vertex groups named for the donor's joints** (`neck_face` the head, `neck`, `upper_02` the chest, `upper_01`, `under`
+  the hips, `L_arm_01`/`L_arm_02`/`L_hand`, `R_...`, `L_leg_01`/`03`, `L_foot_01`..., the cape's `mant_` joints when the
+  donor lacks them are not available yet, below). Each vertex needs weights summing to 1 (the converter keeps the four
+  largest and normalises). A rigid piece is one group at 1.
+- a UV map (`UVMap`), v from the top as glTF writes it;
+- one material whose name starts with the game's kind (`hair...`, `body...`, `accessory...`: the loader picks the kind by
+  the prefix) and a **Principled BSDF whose Base Color is an image**: PNG, a power of two up to 256 each way. **The game's
+  lighting is off for NPCs**, so paint the shading into the image (Dartz's: three tones, strand lines, one highlight band,
+  darker tips). Alpha below 0.5 is cut out;
+- faces: the game culls back faces, so a single-sided shell like the hair needs its normals outward; at most 65,535
+  triangle corners per mesh (unshared: three per triangle), so about 21,000 triangles.
+- Do not rename or move the rig's bones; keep everything else (REF objects) out of the export (they are named `REF_*` and
+  skipped, as is any mesh without a skin).
+
+**4. Export.** glTF 2.0, `.glb`, +Y up, **Skinning on**, **Selected objects only** (the armature and your meshes),
+images as PNG (Auto), no animation needed. `export_scene.gltf(export_format='GLB', export_yup=True, export_skins=True,
+use_selection=True, export_image_format='AUTO')`.
+
+**5. Convert.** `python3 tools/models/gltf-to-mdl.py dartz-hair.glb crates/yo3-data/assets/parts --name dartz_hair` writes
+`dartz_hair.mdl` (a part file in the format of `data/avatar/*.mdl`: a frame holding the meshes, their weights by joint
+name, the material) and `dartz_hair.png`, and reads back with `tools/re/yo3mdl.py`. Add the pair to `OWN_PARTS` in
+`crates/yo3-data/src/figure.rs`. The file is ours (the designer's mesh and texture): it is committed. Tests:
+`tools/models/test_gltf_to_mdl.py` (a skinned box built by hand: axes, winding, weights, texture limits) and
+`yo3-data` `models.rs`.
+
+**6. Wear it.** `avatar:own:dartz_hair,mf041,mb012,scale=1.04,width=0.95` in the character's `figure`: `own:NAME` is a part
+like the game's (`mh081`...), and the figure builder gives it the donor's own inverse bind matrices for the joints it
+weights (the stand-ins the converter wrote are translations; the donor's bind orientations are not Blender's), renames
+its material with the part's name and names its texture beside the model.
+
+**Why a part file, not a runtime glTF read.** The converter's output is exactly the game's own part format, so
+`figure::compose`'s whole path (grafting, materials, joints the donor lacks, scale, portraits, the renderer) works on it
+unchanged, the launcher needs no glTF reader, and the delivery is reviewable as a small binary plus a PNG. A designer
+changing a mesh reruns one command. The alternative, reading `.glb` in the launcher, would add a parser and a dependency to
+the shipped program for no gain.
+
+**Hair that follows the head.** Dartz's hair weights the crown to `neck_face` and blends the hanging part to `upper_02`;
+in the cut-ins' animations (the draw, the summon) it moved with the head and the chest. It is stiff: the game's own
+hair swings on keyframed `hair_root`/`hair01`... joints of each donor, which our mesh doesn't use (a designer may weight to
+them: they are in the rig, with the donor's keys for set 0-52).
+
+**Not done yet**: a cape on the `mant_` joints (the donor has none: `figure::compose` adds them from a part's skeleton, so a
+cape part needs a skeleton frame like the avatar parts', which the converter does not write yet); one weight set per
+mesh is assumed (a mesh may name any joints of the rig, but a joint not in the donor is an error in the game's loader's
+terms); several textures per glb are written as `NAME_k.png`; no animation tracks (the donor's are used).
 
 ## Checking it
 
