@@ -274,7 +274,8 @@ fn an_own_part_made_in_blender_is_worn_on_the_donors_joints_with_the_donors_inve
 
 /// Every weighted joint of a built model is a frame, each frame's parent as the skeleton says, and its animation sets all key
 /// the named joints: the checks a part with joints of its own must pass.
-fn joints_of(model: &mut Model) -> (std::collections::HashMap<Vec<u8>, Option<Vec<u8>>>, std::collections::HashSet<Vec<u8>>) {
+type Parents = std::collections::HashMap<Vec<u8>, Option<Vec<u8>>>;
+fn joints_of(model: &mut Model) -> (Parents, std::collections::HashSet<Vec<u8>>) {
     use std::collections::{HashMap, HashSet};
     let mut parents: HashMap<Vec<u8>, Option<Vec<u8>>> = HashMap::new();
     fn walk(f: &yo3_data::mdl::Frame, parent: Option<&Vec<u8>>, out: &mut HashMap<Vec<u8>, Option<Vec<u8>>>) {

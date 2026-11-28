@@ -117,8 +117,9 @@ Tests: `yo3-data` `added::tests::avatar_*` (checks, catalogue rows, recolour, fi
 - **Inside NPC bodies** the disk is part of the body model (`np005`: under `duel_disk_DA_sk` on `L_arm_02`, riding
   `disc_root`; cards `opt01`/`opt07` skinned to `R_hand`, see [client internals](client-internals.md#3d-models-mdl)). A
   custom NPC takes the donor's disk and cards (`yo3_data::figure`). A different disk on an NPC body is the same
-  composition with a `dd` part's meshes in place of the donor's: not built (untested), `dd001` and `mmaster` both carry `duel_disk_DA_sk` and
-  `disc_root`, the names the NPC bodies' disks use.
+  composition with a `dd` part's meshes in place of the donor's: built (`disk=dd004+dd0043` in a figure, 2026-11-28; see
+  [custom NPCs](custom-npcs.md#a-body-of-avatar-parts)): `dd001` and `mmaster` both carry `duel_disk_DA_sk` and
+  `disc_root`, the names the NPC bodies' disks use, with the same bind pose; seen live on Dartz (a black arc disk).
 - **Other disks** (Dartz's Orichalcos disk, Paradox's, a Dark Signer's, Duel Academia, the 5D's D-Wheel-less disks) are new
   meshes unless a recolour reads as one; the Dark Signer, Duel Academia and 5D's disks need modelling. Textures are
   unlit: shading is painted in (see below).
@@ -196,5 +197,5 @@ format work is done.
   sexes and all categories.
 - **A model naming a missing texture stalls the loading screen** (see 6): the launcher test above and the DLL's open log
   guard it. A converter must write the texture name it ships.
-- Next, in order: (1) the table relocation for clothes and the hair window; (2) the glTF converter; (3) a `dd` disk on a
-  custom NPC body; (4) the avatar items of a character as one JSON entry (hair, clothes, disk, accessories, name).
+- Next, in order: (1) the table relocation for clothes and the hair window; (2) the glTF converter (done: `tools/models/gltf-to-mdl.py`); (3) a `dd` disk on a
+  custom NPC body (done: `disk=` in a figure); (4) the avatar items of a character as one JSON entry (hair, clothes, disk, accessories, name).
