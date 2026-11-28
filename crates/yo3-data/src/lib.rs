@@ -432,7 +432,7 @@ impl GameData {
         added::check_avatar_items(&added.avatar_items)?;
         for item in &added.avatar_items {
             let entry = self.catalogue.get_mut(usize::from(item.id)).filter(|e| e.kind == 0).ok_or_else(|| format!("avatar item {}: the catalogue's row is not free", item.id))?;
-            *entry = CatalogueEntry { id: item.id, sub: item.sub, kind: 1, a: item.category as u16, b: item.text_id as u16 };
+            *entry = CatalogueEntry { id: item.id, sub: item.sub, kind: item.kind, a: item.category as u16, b: item.text_id as u16 };
             self.texts.insert(item.text_id, item.name.clone());
         }
         Ok(())

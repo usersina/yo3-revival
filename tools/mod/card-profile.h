@@ -225,6 +225,7 @@ static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(v
             return card_open_original(self, file);
         }
     }
+    if (path && avi_items_added && strstr(path, "/avatar/")) { static unsigned seen; if (seen++ < 24) card_profile_log("[YO3 MOD] avatar item file asked: %s", path); }
     if (path && strstr(path, "model/np02")) { static unsigned seen; if (seen++ < 8) card_profile_log("[YO3 MOD] custom NPC asked: %s", path); }
     /* A custom NPC's body, skins, portrait and faces (slots 25 on). */
     if (card_added_folder[0] && yo3_added_npc_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
