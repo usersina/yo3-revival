@@ -569,3 +569,88 @@ fn a_portrait_has_an_outline_hanging_arms_and_the_figures_own_eyes_in_every_face
     assert!(pictures.iter().all(|(w, h, _)| (*w, *h) == (128, 128)));
     assert!((1..5).all(|k| pictures[k].2 != pictures[0].2));
 }
+
+/// The largest angle (radians) of a stored rotation key against the first key of its track.
+fn key_angle(a: &[u8], b: &[u8]) -> f32 {
+    let q = |k: &[u8]| (0..4).map(|i| f32::from_le_bytes(k[2 + 4 * i..6 + 4 * i].try_into().unwrap())).collect::<Vec<f32>>();
+    let dot: f32 = q(a).iter().zip(q(b)).map(|(x, y)| x * y).sum();
+    2.0 * dot.abs().min(1.0).acos()
+}
+
+#[test]
+fn a_capes_swing_is_baked_into_every_set_and_the_pickers_loops() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let moving = |spec: &str| {
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(spec).unwrap()).unwrap();
+        let model = Model::parse(&built).unwrap();
+        let mut report = vec![];
+        for (n, item) in model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).enumerate() {
+            let mut widest = 0.0f32;
+            for i in &item.items {
+                let AnimationItem::Joint(name, tracks) = i else { continue };
+                if !name.starts_with(b"mantL_0") { continue }
+                let Some((_, keys)) = tracks.iter().find(|t| t.0 == 0) else { continue };
+                for k in keys { widest = widest.max(key_angle(&keys[0], k)) }
+                if n == 46 {
+                    // The picker's idle loops: the last key is the first.
+                    assert!(key_angle(&keys[0], keys.last().unwrap()) < 0.05, "set 46 {}", String::from_utf8_lossy(name));
+                }
+            }
+            report.push(widest);
+        }
+        report
+    };
+    let base = "avatar:own:dartz_cape,mf041,mb012";
+    let none = moving(&format!("{base},motion=none"));
+    let filled = moving(base);
+    let all = moving(&format!("{base},motion=bake"));
+    let count = |v: &[f32]| v.iter().filter(|a| **a > 0.02).count();
+    eprintln!("sets whose cape moves: none {}, fill {}, bake {}; widest swing {:.2} rad", count(&none), count(&filled), count(&all), all.iter().cloned().fold(0.0, f32::max));
+    assert_eq!(count(&none), 0);
+    assert!(count(&filled) > 30, "the cape moves in most sets: {}", count(&filled));
+    assert!(count(&all) > 30);
+    assert!(all.iter().all(|a| *a <= 1.0), "no swing past the clamp: {all:?}");
+}
+
+#[test]
+fn a_duel_disk_replaces_the_donors_own_on_every_game_body() {
+    use yo3_data::{figure, mdl::AnimationItem};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    // dd004 is an arc disk (np005's own kind), dd007 a prefixed one with a field hand of cards, dd010 prefixed with arcs.
+    for part in ["dd004+dd0043", "dd007", "dd010"] {
+        let f = figure::parse_figure(&format!("avatar:mh001,mf001,mb001,disk={part}")).unwrap();
+        for body in 0..25 {
+            let donor = read(&format!("data/model/np{body:03}.mdl")).unwrap();
+            let (built, textures) = figure::compose(&donor, &read, &f).unwrap_or_else(|e| panic!("np{body:03} {part}: {e}"));
+            let mut model = Model::parse(&built).unwrap();
+            assert_eq!(model.encode(), built);
+            let (frames, weighted, meshes) = frames_and_weights(&mut model);
+            let who = format!("np{body:03} {part}");
+            assert!(weighted.iter().all(|w| frames.contains(w)), "{who}: a weight names no frame");
+            assert!(textures.iter().any(|(n, _)| n.starts_with(&part[..5])), "{who}: the disk's texture");
+            // One hand of disk-drawn cards, the disk part's: the donor's own (loose beside its disk in np010, np012, np014...) is gone.
+            for card in [b"opt09_tefuda_DD".as_slice(), b"opt10_tefuda_DD"] {
+                assert_eq!(meshes.iter().filter(|m| m.starts_with(card)).count(), 1, "{who}: {}", String::from_utf8_lossy(card));
+            }
+            assert!(!meshes.iter().any(|m| m == b"polySurfaceShape14"), "{who}: a donor disk piece is left");
+            // Every frame of the disk's hands of cards is keyed (hidden or shown) in each of the 53 sets, and no key names a frame that is gone.
+            let sets: Vec<_> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).collect();
+            assert_eq!(sets.len(), 53, "{who}");
+            for name in frames.iter().filter(|n| n.windows(9).any(|w| w == b"tefuda_DD" || w == b"tefuda_FD")) {
+                let keyed = sets.iter().filter(|a| a.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == name))).count();
+                assert_eq!(keyed, 53, "{who}: {}", String::from_utf8_lossy(name));
+            }
+            for a in &sets {
+                for i in &a.items {
+                    if let AnimationItem::Joint(j, _) = i && (j.windows(6).any(|w| w == b"tefuda") && !frames.contains(j)) {
+                        panic!("{who}: a key for the frame {} that is gone", String::from_utf8_lossy(j));
+                    }
+                }
+            }
+        }
+    }
+}

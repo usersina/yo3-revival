@@ -67,6 +67,10 @@ pub struct Figure {
     /// The eyes' texture (`me0100`, `fe0200`) in place of the face's own.
     pub eyes: Option<String>,
     pub motion: Option<char>,
+    /// Which sets take baked follow-through keys for the cape, skirt, collar and hair joints the figure adds ([`crate::bake`]):
+    /// `Fill` (the default with `motion=a` or `b`) where the master's keys leave a joint still, `All` (`motion=bake`) everywhere,
+    /// `Off` (`motion=none`).
+    pub swing: crate::bake::Swing,
     /// A duel disk (`disk=dd004+dd0040`: a `dd` part of the game's or `own:NAME`) worn in place of the donor's own: its
     /// meshes take the donor's disk frame's place, on the joints they share (`disc_root`, `disc_arc_01`...).
     pub disk: Option<Part>,
@@ -96,6 +100,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let list = figure.strip_prefix(PREFIX).ok_or_else(|| format!("{figure:?} is not an avatar figure"))?;
     let name_ok = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
     let (mut parts, mut motion, mut scale, mut width, mut skin, mut eyes, mut disk) = (vec![], Some('a'), 1.0f32, 1.0f32, None, None, None);
+    let mut swing = crate::bake::Swing::Fill;
     for item in list.split(',') {
         if let Some(v) = item.strip_prefix("skin=") {
             skin = Some(v.parse::<u8>().ok().filter(|s| *s <= 2).ok_or_else(|| format!("skin={v:?} (0 to 2)"))?);
@@ -124,7 +129,12 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
             continue;
         }
         if let Some(m) = item.strip_prefix("motion=") {
-            motion = match m { "none" => None, "a" | "b" => m.chars().next(), _ => return Err(format!("motion={m:?} (a, b or none)")) };
+            (motion, swing) = match m {
+                "none" => (None, crate::bake::Swing::Off),
+                "a" | "b" => (m.chars().next(), crate::bake::Swing::Fill),
+                "bake" => (Some('a'), crate::bake::Swing::All),
+                _ => return Err(format!("motion={m:?} (a, b, bake or none)")),
+            };
             continue;
         }
         let (item, tint) = match item.split_once('~') {
@@ -138,7 +148,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, skin, eyes, motion, disk, scale, width })
+    Ok(Figure { parts, skin, eyes, motion, swing, disk, scale, width })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -189,8 +199,38 @@ fn find_disk(frame: &Frame) -> Option<&Frame> {
     frame.items.iter().find_map(|i| if let FrameItem::Child(c) = i { find_disk(c) } else { None })
 }
 
-/// Takes the donor's disk frames (with everything in them) out of `frame`, returning their names, the first the disk's own.
-fn remove_disk(frame: &mut Frame, names: &mut Vec<Name>) {
+/// The last frame any key of the set is at.
+fn last_key_frame(set: &Animation) -> u16 {
+    let mut last = 1;
+    for item in &set.items {
+        if let AnimationItem::Joint(_, tracks) = item { for (_, keys) in tracks { if let Some(k) = keys.last() { last = last.max(u16::from_le_bytes([k[0], k[1]])) } } }
+    }
+    last
+}
+
+/// Whether `name` has `part` in it.
+fn has_in(name: &[u8], part: &[u8]) -> bool { name.windows(part.len()).any(|w| w == part) }
+
+/// Whether a frame is a piece of the duel disk the donor keeps outside its disk frame: the hand of disk-drawn cards
+/// (`opt09_tefuda_DD`, `opt10_tefuda_DD`) and the field one (`opt08_tefuda_FD`) that the disk part brings its own of, and a
+/// frame whose meshes are skinned to the disk's joints alone (np019's `polySurface1`).
+fn is_loose_disk_piece(f: &Frame) -> bool {
+    let n = f.name.as_slice();
+    if has_in(n, b"tefuda_DD") || has_in(n, b"tefuda_FD") { return has_mesh(f) }
+    let mut joints = vec![];
+    let mut own = false;
+    for i in &f.items {
+        if let FrameItem::Mesh(m) = i {
+            own = true;
+            for p in &m.parts { if let MeshPart::Weights(w) = p { joints.push(w.joint.clone()) } }
+        }
+    }
+    own && !joints.is_empty() && joints.iter().all(|j| j.starts_with(b"disc_") || j.starts_with(b"disk_")) && !f.items.iter().any(|i| matches!(i, FrameItem::Child(_)))
+}
+
+/// Takes the donor's disk frames (with everything in them) out of `frame`, returning their names, the first the disk's own,
+/// and the loose pieces' names in `loose` ([`is_loose_disk_piece`]).
+fn remove_disk(frame: &mut Frame, names: &mut Vec<Name>, loose: &mut Vec<Name>) {
     let mut kept = vec![];
     for item in std::mem::take(&mut frame.items) {
         match item {
@@ -200,7 +240,8 @@ fn remove_disk(frame: &mut Frame, names: &mut Vec<Name>) {
                 names.push(c.name.clone());
                 names.extend(all.into_iter().filter(|n| *n != c.name));
             }
-            FrameItem::Child(mut c) => { remove_disk(&mut c, names); kept.push(FrameItem::Child(c)) }
+            FrameItem::Child(c) if is_loose_disk_piece(&c) => loose.push(c.name.clone()),
+            FrameItem::Child(mut c) => { remove_disk(&mut c, names, loose); kept.push(FrameItem::Child(c)) }
             other => kept.push(other),
         }
     }
@@ -295,8 +336,9 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
     strip(root);
     let mut donor_disk: Vec<Name> = vec![];
+    let mut loose_disk: Vec<Name> = vec![];
     if figure.disk.is_some() {
-        remove_disk(root, &mut donor_disk);
+        remove_disk(root, &mut donor_disk, &mut loose_disk);
         if donor_disk.is_empty() { return Err("the donor's duel disk is not a frame this can replace".into()) }
     }
     let donor_disk_root = donor_disk.first().cloned().unwrap_or_default();
@@ -443,6 +485,13 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     // The added joints move as the avatar master's do: the master's file for this motion holds the same 53 sets as the
     // donor, one for one, each with a track for every joint.
     added.extend(disk_frames);
+    // The donor's keys for the disk pieces taken out that no frame of the new disk answers to go with them.
+    let gone: Vec<&Name> = donor_disk.iter().chain(loose_disk.iter()).filter(|n| !names.contains(*n)).collect();
+    if !gone.is_empty() {
+        for item in &mut model.items {
+            if let Top::Animation(a) = item { a.items.retain(|i| !matches!(i, AnimationItem::Joint(j, _) if gone.contains(&j))) }
+        }
+    }
     if let Some(letter) = figure.motion && !added.is_empty() {
         let path = format!("data/avatar/mmaster_{letter}.mdl");
         let master = Model::parse(&read(&path).ok_or_else(|| format!("the game has no {path}"))?).map_err(|e| format!("{path}: {e}"))?;
@@ -452,14 +501,28 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             let Top::Animation(set) = item else { continue };
             let from = lent.get(index).ok_or_else(|| format!("{path} has fewer sets than the donor"))?;
             for lend in &from.items {
-                if let AnimationItem::Joint(joint, tracks) = lend && added.contains(joint)
-                    && !set.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == joint)) {
-                    set.items.push(AnimationItem::Joint(joint.clone(), tracks.clone()));
+                let AnimationItem::Joint(joint, tracks) = lend else { continue };
+                // The master's key for `opt09_tefuda_DD` also moves a disk part's `duel_disc_DA_obj_opt09_tefuda_DD`.
+                for name in added.iter().filter(|a| *a == joint || (a.len() > joint.len() && a.ends_with(joint) && a[a.len() - joint.len() - 1] == b'_' && joint.starts_with(b"opt"))) {
+                    if !set.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == name)) {
+                        set.items.push(AnimationItem::Joint(name.clone(), tracks.clone()));
+                    }
+                }
+            }
+            // The field hand of cards (`opt08_tefuda_FD`) is never shown and the master has no key for it: hidden, as the donors do.
+            let last = last_key_frame(set);
+            for name in added.iter().filter(|a| has_in(a, b"tefuda_FD")) {
+                if !set.items.iter().any(|i| matches!(i, AnimationItem::Joint(j, _) if j == name)) {
+                    let key = |f: u16| { let mut k = f.to_le_bytes().to_vec(); k.push(0); k };
+                    set.items.push(AnimationItem::Joint(name.clone(), vec![(9, vec![key(1), key(last)])]));
                 }
             }
             index += 1;
         }
     }
+    // Follow-through for the cape, skirt, collar and hair joints the parts brought: from the body's own motion in each set,
+    // where the master's keys leave them still (or everywhere).
+    crate::bake::swing(&mut model, &added, figure.swing);
     if figure.scale != 1.0 || figure.width != 1.0 {
         let (s, w) = (figure.scale, figure.scale * figure.width);
         resize(&mut model, [w, s, w]);
