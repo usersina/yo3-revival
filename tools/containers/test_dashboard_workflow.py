@@ -83,6 +83,10 @@ class DashboardWorkflow(unittest.TestCase):
         browser=steps[names.index('Dashboard browser and real API contracts')]
         self.assertEqual(browser['env']['YO3_DASHBOARD_RELEASE'],'1')
         self.assertIn('YO3_DASHBOARD_RELEASE',(ROOT/'dashboard/playwright.config.ts').read_text())
+        # its API server (an example) is built in a step of its own first: inside Playwright's wait it outlasted 120 s
+        build=names.index("The browser tests' API server, built before they start")
+        self.assertLess(build,names.index('Dashboard browser and real API contracts'))
+        self.assertIn('--release -p yo3-server --example dashboard_dev',steps[build]['run'])
 
     def test_release_cleanup_reads_host_state_and_probes_before_deleting(self):
         steps=workflow('release.yml')['jobs']['cleanup']['steps']

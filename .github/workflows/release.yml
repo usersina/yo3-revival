@@ -133,6 +133,11 @@ jobs:
           npm run typecheck
           npm test
           npm run build
+      - name: The browser tests' API server, built before they start
+        # An example, which neither the bundles nor the tests build: compiled inside Playwright's server wait it outlasted
+        # its 120 s (the v0.1.28 run). Here it has its own step, timed in the log.
+        timeout-minutes: 20
+        run: cargo build --release -p yo3-server --example dashboard_dev
       - name: Dashboard browser and real API contracts
         working-directory: dashboard
         env:
