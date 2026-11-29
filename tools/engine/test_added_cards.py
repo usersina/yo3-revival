@@ -17,7 +17,6 @@ SPEC.loader.exec_module(added)
 HAVE = os.path.exists(os.path.join(added.ENGINE, 'vendor', 'BabelCDB', 'cards.cdb')) and os.path.isdir(os.path.join(added.game_dir(), 'package'))
 
 
-@unittest.skipUnless(HAVE, 'needs engine/fetch.sh and the game')
 def waiting_anime_card(test):
     """`anime:PASSCODE` of a card of the anime-only batches not added yet (the batches add them one by one); the test is
     skipped once every batch is in."""
@@ -75,6 +74,7 @@ class AvatarSets(unittest.TestCase):
             added.expand_avatar({'character_sets': [self.set(), self.set()]})
 
 
+@unittest.skipUnless(HAVE, 'needs engine/fetch.sh and the game')
 class AddedCards(unittest.TestCase):
     def test_the_committed_file_is_current(self):
         self.assertEqual(added.main(['--check']), 0)

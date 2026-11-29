@@ -13,15 +13,15 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.28 (2026-11-29)
 
-- **The 34 new opponents have faces and bodies of their own.** Each is dressed from the game's own avatar wardrobe for
-  their look and height: Dartz tall with long turquoise hair, Weevil small in his vest, Hassleberry broad in his army
-  vest, Nightshroud in his hooded cloak, Blair in her red top and twin tails, and the women as women. Their portrait
-  in Kaiba Corporation and the faces beside their life points show them, and a different face for each mood.
-
-## v0.1.28 (2026-11-28)
-
+- **The 34 new opponents have bodies and faces of their own.** Each is dressed for their look and height from the
+  game's wardrobe and from pieces made for them: Dartz tall with long turquoise hair, a cape and his own duel disk;
+  Bastion and Hassleberry in Ra Yellow; Misty and the Dark Signers with Dark Signer eyes; Noah and Weevil as children;
+  Trudge in his Security uniform. Capes and long hair swing in the duel's cut-ins, and their portraits in Kaiba
+  Corporation and the faces beside their life points show them, a different face for each mood.
+- **New avatar items.** Azure Spiky Hair for everyone, and in the shop the Amber Duel Disk and Dartz's hair, clothes
+  and duel disk.
 - **Opponents play toward their bosses.** The computer now knows its own deck: which monsters it plays toward and
   which cards bring them out, so it keeps Fusion materials, sets up its Field Spells and Special Summons its bosses
   more often (a third more bosses in our test duels). Its slowest thinking is also quicker.
