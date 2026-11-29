@@ -374,8 +374,9 @@ What makes it read like the game's own characters, found by comparing it with th
   game paints two hard-edged skin tones, lit (248,202,167) and shade (195,150,117), in shapes an artist placed where the
   cut-in camera sees them (under the jaw, down the neck, the arms' undersides), and near-black line work. The first doll
   was 95% one pale tone in the cut-ins and read as a paper cutout. Now one key light from the front, the viewer's left and
-  above is baked with its shadows and cut hard into those two tones, with dark-brown lines in the deep creases (smoothed
-  ambient occlusion).
+  above is baked with its shadows and cut hard into two tones with the same contrast, in a mannequin's white-grey (lit
+  238,238,234; shade 186,188,194), with dark-grey lines in the deep creases (smoothed ambient occlusion). In the game's skin
+  tones it looked like a bald, naked person, which the owner found creepy (2026-11-29).
 - **The arms on the skeleton.** MakeHuman's arms hung 3.5 units below and 4 in front of the game's arm joints, so the
   elbow joint sat on the arm's top surface (each bend pinched it) and the hands missed the cards in hand. The build moves
   each slice of the arm onto np005's arm line (139.8 high, 1.5 deep).
@@ -394,7 +395,7 @@ task models:convert -- logs/models/doll/doll.glb --name doll
 The launcher's folder of added files is keyed on the own parts' bytes as well as the figure lines
 (`figure::own_parts_fingerprint`), so a release that changes the doll reaches players whose figures' lines did not
 change. Live (2026-11-29, scratch server, headless client): Dartz in the picker with Pegasus's pose (a fist on the chest,
-a fist at the side) in the game's two skin tones, and in a duel's cut-ins the scissors raised and pointed, the shade
+a fist at the side) in white-grey with hard shade, and in a duel's cut-ins the scissors raised and pointed, the shade
 under the jaw and down the neck, and the card held at the fingertips.
 
 ### Baked follow-through

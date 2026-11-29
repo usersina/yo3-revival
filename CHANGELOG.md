@@ -17,7 +17,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **The new opponents stand on one clean doll for now.** The 34 characters' outfits pieced together from the game's
   wardrobe looked uneven beside the game's own opponents, so until characters of our own are ready every one of them is
-  a mannequin painted in the game's own style (the same two skin tones and hard shading as your avatar), at their own
+  a white-grey mannequin painted in the game's own style (hard two-tone shading, as your avatar has), at their own
   height and build. Its hands are its own, at the game's size: a fist, scissors and an open hand that match the arms,
   with the drawn card held in the fingers.
 

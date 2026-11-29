@@ -22,8 +22,8 @@ The steps, as they were made with Blender's MCP and checked against the preview 
 5. Its own janken hands (fist, scissors, open) posed with MPFB's finger bones, cut straight at the wrist, scaled to the
    game's hands (15 long, 10 across) and made plainer (about 420 triangles), each rigid on its hand joint.
 6. Painted as the client shows it, lighting off, so the shading is the paint: one key light from the front, the viewer's
-   left and above, baked with its shadows and cut hard into the default avatar's two skin tones (lit 248,202,167; shade
-   195,150,117, from mf0000.png), with dark-brown lines where the creases are deep (ambient occlusion); each gesture's
+   left and above, baked with its shadows and cut hard into two white-grey tones (lit 238,238,234; shade 186,188,194,
+   the default avatar's skin contrast), with dark-grey lines where the creases are deep (ambient occlusion); each gesture's
    hands baked from their own shape into their own picture (doll_goo/choki/par.png).
 """
 import os, sys, math
@@ -50,9 +50,10 @@ GESTURES = {'goo': ('opt11_goo_L', 'opt12_goo_R'), 'choki': ('opt13_choki_L', 'o
 FIST = {1: (40, 40, 30), 2: (70, 95, 70), 3: (70, 95, 70), 4: (70, 95, 70), 5: (70, 95, 70)}
 CURLS = {'goo': FIST, 'choki': {**FIST, 2: (0, 0, 0), 3: (0, 0, 0)}}  # checked in Blender: a closed fist, the thumb across
 CHEST_HALF, CHEST_Z = 11.0, (105.0, 146.0)  # the chest's middle (game units), weighted to the spine only
-# The default avatar's skin (mf0000.png, and the player's cut-in): lit and shade, hard-edged, and its near-black line work,
-# here a dark brown for a mannequin's creases. The client draws with lighting off: all the shading is this paint.
-LIT, SHADE, LINE = (248, 202, 167), (195, 150, 117), (96, 64, 48)
+# A mannequin's white-grey, painted as the game paints skin: two hard-edged tones and line work, with the default avatar's
+# contrast between them (mf0000.png's lit 248,202,167 against shade 195,150,117, about 1.27 in brightness). The client
+# draws with lighting off: all the shading is this paint. Skin tones made the doll look like a bald, naked person.
+LIT, SHADE, LINE = (238, 238, 234), (186, 188, 194), (104, 106, 114)
 # Where the game's arms and hands are (game units, Blender axes: height z, depth y): np005's sleeve and its janken hands
 # are centred at 139.8 high and 1.5 deep, about the joints' line (141.3, 2.1). MakeHuman's arm hung 3.5 lower and 4 in
 # front, so the elbow joint sat on its top surface (every bend pinched it) and the hands missed the cards placed for them.
