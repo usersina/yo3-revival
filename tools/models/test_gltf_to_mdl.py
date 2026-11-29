@@ -12,8 +12,9 @@ def png(w, h):
     chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
 
-def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='neck_face', also=()):
-    """A unit-ish box (glTF axes, front +z) of 12 counter-clockwise triangles, the lower half on joint `under`, the upper on `neck_face`."""
+def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='neck_face', also=(), at=(0, 0, 0), scale=1.0):
+    """A unit-ish box (glTF axes, front +z) of 12 counter-clockwise triangles, the lower half on joint `under`, the upper on `neck_face`
+    (or `top`); `at` and `scale` place it (a sleeve's end at the wrist, say)."""
     c = [(x, y, z) for z in (-1, 1) for y in (0, 2) for x in (-1, 1)]       # index = x + 2y + 4z bits
     quads = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]   # outward by the right-hand rule, checked below
     # orient each quad outward
@@ -27,7 +28,7 @@ def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='nec
         if sum(cr[i] * mid[i] for i in range(3)) < 0: q = q[::-1]
         tris += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
     if flip: tris = [(a, c_, b_) for a, b_, c_ in tris]
-    pos = b''.join(struct.pack('<3f', *p) for p in c)
+    pos = b''.join(struct.pack('<3f', *(at[i] + scale * p[i] for i in range(3))) for p in c)
     uv = b''.join(struct.pack('<2f', (p[0] + 1) / 2, (p[1]) / 2) for p in c)
     joints = b''.join(struct.pack('<4H', 0 if p[1] == 0 else 1, 1 if p[1] == 0 else 0, 0, 0) for p in c)
     wts = b''.join(struct.pack('<4f', 0.75, 0.25, 0, 0) if not bad_weights else struct.pack('<4f', 0.5, 0.2, 0, 0) for p in c)

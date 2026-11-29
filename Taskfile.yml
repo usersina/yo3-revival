@@ -177,6 +177,12 @@ tasks:
   models:preview:
     desc: "One sheet of a .glb on a figure without the game running (picker camera, turnaround, cut-in poses, portrait): task models:preview -- PART.glb --npc Dartz"
     cmds: ['python3 tools/models/preview.py {{.CLI_ARGS}}']
+  models:character:
+    desc: "A whole character from its Blender file (the source of truth): check, export, check each piece, install, preview; changes nothing in the design: task models:character -- FILE.blend [--dry-run] (docs/designer-guide.md, The character file)"
+    cmds: ['python3 tools/models/character.py {{.CLI_ARGS}}']
+  models:helpers:
+    desc: "Optional fixes for a model made elsewhere, run by choice and saved in its file: task models:helpers -- FILE.blend wire,wrists,arms,face,hands (tools/models/helpers.blender.py)"
+    cmds: ['blender --background {{index (splitList \" \" .CLI_ARGS) 0}} --python tools/models/helpers.blender.py -- --do {{index (splitList \" \" .CLI_ARGS) 1}} --save']
   models:install:
     desc: "Convert a .glb into assets/parts and point an NPC's figure or a player item at it: task models:install -- PART.glb --npc NAME | --item hair --item-name NAME"
     cmds: ['python3 tools/models/install.py {{.CLI_ARGS}}']

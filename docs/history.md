@@ -69,6 +69,25 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-29 — The character file: Blender as the source of truth
+
+Dartz's new model (a CC BY 4.0 Sketchfab mesh the owner reworked in Blender) went into the game and broke in four ways, each
+traced to a rule the game keeps and the model did not:
+
+- **Two pairs of hands.** The game's bodies have no hands: six janken meshes (`opt11_goo_L`...) are shown and hidden at
+  the wrists, and the cards are placed for them. The model's own hands showed beside them.
+- **Arms stretched into tubes.** The shoulder's top was weighted a quarter to the neck and had no `shoulder`/
+  `shoulder_exp` weight, so a raised arm left it behind; the cuff on `L_hand` from mid-forearm twisted with each gesture.
+- **Eyes dragged into slits.** The painted face was weighted to the eye and lid joints, which the animations turn and blink.
+- **Hands out of the cuff's rim.** The forearm sagged 4 units below the game's arm line (139.8 high, 1.5 deep).
+
+Rather than fix them silently at export, the owner chose Blender as the source of truth: a character is one file with fixed
+collections, names and properties (`tools/models/charspec.py`, [the character file](designer-guide.md#the-character-file)),
+checked inside Blender and by `task models:character`, which changes nothing in the design. Each fault is a rule with a fix,
+and `tools/models/helpers.blender.py` holds opt-in steps for a model made elsewhere. A first automatic version (cut, cap,
+re-weight and doll hands at export) was dropped: its caps painted noise and skin inside the cuffs, odd defaults the
+designer could not see in Blender.
+
 ## 2026-11-29 — Release CI back on the home runner, built once and tested once
 
 The v0.1.28 release run was cancelled at its two-hour limit, still in its debug tests, on GitHub's 4-vCPU runner (v0.1.27's

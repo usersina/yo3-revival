@@ -260,9 +260,126 @@ class Install(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=bad): install.parse(bad)
 
 
+class BodyRules(unittest.TestCase):
+    """The faults of a mesh made outside the starter (Dartz, 2026-11-29), each a box where the fault would be."""
+    def level(self, rule, **box):
+        return {r['level'] for r in rows(pc.check_glb(fx.box_glb(**box), 'box.glb', RIG), rule)}
+
+    def test_a_painted_face_on_the_eye_joints_warns_and_one_on_the_head_passes(self):
+        self.assertEqual(self.level('face', material='fleshFace', top='L_eye'), {'WARN'})
+        self.assertEqual(self.level('face', material='fleshFace', top='mabuta_upper'), {'WARN'})
+        self.assertEqual(self.level('face', material='fleshFace', top='neck_face'), {'PASS'})
+
+    def test_an_outfit_with_hands_fails_and_one_cut_at_the_wrist_passes(self):
+        # the box spans x at-1 .. at+1 (scale 1): its far end is the sleeve's (or the fingers') end
+        self.assertEqual(self.level('hands', material='bodyCoat', top='L_arm_02', at=(73, 139, 0)), {'FAIL'})
+        self.assertEqual(self.level('hands', material='bodyCoat', top='L_arm_02', at=(-73, 139, 0)), {'FAIL'})
+        self.assertEqual(self.level('hands', material='bodyCoat', top='L_arm_02', at=(67, 139, 0)), {'WARN'})
+        self.assertEqual(self.level('hands', material='bodyCoat', top='L_arm_02', at=(62, 139, 0)), {'PASS'})
+        # below the arm (a coat's hem swinging wide) is not a hand
+        self.assertEqual(self.level('hands', material='bodyCoat', top='L_leg_01', at=(80, 40, 0)), {'PASS'})
+        self.assertEqual(self.level('hands', material='hairBox', at=(80, 139, 0)), set())
+
+    def test_an_arm_held_by_the_neck_warns(self):
+        self.assertEqual(self.level('arms', material='bodyCoat', top='neck', at=(20, 140, 0)), {'WARN'})
+        self.assertEqual(self.level('arms', material='bodyCoat', top='L_arm_01', at=(20, 140, 0)), set())
+        self.assertEqual(self.level('arms', material='bodyCoat', top='neck', at=(5, 140, 0)), set())   # the collar
+
+
+class CharacterFile(unittest.TestCase):
+    """tools/models/charspec.py, the character file's rules, on summaries as charfile.blender.py writes them."""
+    spec = load('charspec_t', 'charspec.py')
+
+    def mesh(self, name, collection, **kw):
+        d = dict(name=name, type='MESH', collection=collection, props={}, materials=[kw.pop('material', 'body_main')], groups=['under'],
+                 armature=True, uv=True, base_image=True, emission_image=False, box=[[0, 0, 0], [1, 1, 1]], reach=60.0,
+                 open_cuffs=0, arm_on_neck=0, arm_joints=True, shoulder_joints=True)
+        d.update(kw); return d
+
+    def hands(self):
+        out = []
+        for name, side in self.spec.HANDS.items():
+            x = 70 if side == 'L' else -70
+            out.append(self.mesh(name, 'hands', groups=[side + '_hand'], box=[[x - 5, 137, -3], [x + 5, 143, 3]]))
+        return out
+
+    def summary(self, objects=None, scene=None, images=()):
+        return dict(scene=scene if scene is not None else dict(yo3_npc='Dartz', yo3_prefix='dz', yo3_donor=5),
+                    images=[dict(name=n, size=[256, 256]) for n in images],
+                    objects=objects if objects is not None else [self.mesh('coat', 'outfit')] + self.hands())
+
+    def levels(self, s, rule=None):
+        return {(r[0], r[1]) for r in self.spec.validate(s) if rule is None or r[1] == rule}
+
+    def test_a_file_that_follows_the_rules_passes(self):
+        rows = self.spec.validate(self.summary())
+        self.assertFalse([r for r in rows if r[0] != 'PASS'], self.spec.render(rows))
+
+    def test_the_file_must_say_which_character_it_is(self):
+        self.assertIn(('FAIL', 'scene'), self.levels(self.summary(scene={})))
+        self.assertIn(('FAIL', 'scene'), self.levels(self.summary(scene=dict(yo3_npc='Dartz', yo3_prefix='Bad-Name', yo3_donor=5))))
+        self.assertIn(('FAIL', 'scene'), self.levels(self.summary(scene=dict(yo3_npc='Dartz', yo3_prefix='dz', yo3_donor=5, yo3_scale=2.0))))
+
+    def test_an_outfit_with_hands_an_open_sleeve_or_arms_on_the_neck_fails(self):
+        for bad, rule in ((dict(reach=74.0), 'wrists'), (dict(open_cuffs=12), 'wrists'), (dict(arm_on_neck=40), 'arms')):
+            s = self.summary([self.mesh('coat', 'outfit', **bad)] + self.hands())
+            self.assertIn(('FAIL', rule), self.levels(s), bad)
+        s = self.summary([self.mesh('coat', 'outfit', shoulder_joints=False)] + self.hands())
+        self.assertIn(('WARN', 'arms'), self.levels(s))
+
+    def test_a_body_needs_the_six_hands_by_the_games_names_rigid_at_the_wrists(self):
+        self.assertIn(('FAIL', 'hands'), self.levels(self.summary([self.mesh('coat', 'outfit')])))
+        hands = self.hands(); hands[0]['name'] = 'fist_L'
+        self.assertIn(('FAIL', 'hands'), self.levels(self.summary([self.mesh('coat', 'outfit')] + hands)))
+        hands = self.hands(); hands[0]['groups'] = ['L_hand', 'L_arm_02']
+        self.assertIn(('FAIL', 'hands'), self.levels(self.summary([self.mesh('coat', 'outfit')] + hands)))
+        hands = self.hands(); hands[1]['box'] = [[60, 137, -3], [70, 143, 3]]            # a right hand on the left
+        self.assertIn(('FAIL', 'hands'), self.levels(self.summary([self.mesh('coat', 'outfit')] + hands)))
+
+    def test_a_painted_face_moves_with_the_head_and_a_rigged_one_says_so(self):
+        face = lambda **kw: self.mesh('head', 'face', material='flesh_main', **kw)
+        base = [self.mesh('coat', 'outfit')] + self.hands()
+        self.assertIn(('FAIL', 'face'), self.levels(self.summary(base + [face(groups=['neck_face', 'L_eye'])])))
+        self.assertIn(('PASS', 'face'), self.levels(self.summary(base + [face(groups=['neck_face', 'L_eye'], props={'yo3_face': 'rigged'})])))
+        pics = ['dartz_face_smile.png', 'face_angry', 'face_shocked', 'face_closed']
+        self.assertIn(('PASS', 'face'), self.levels(self.summary(base + [face(groups=['neck_face'])], images=pics)))
+        self.assertIn(('WARN', 'face'), self.levels(self.summary(base + [face(groups=['neck_face'])], images=pics[:2])))
+
+    def test_a_look_on_emission_or_a_wrong_material_or_a_stray_mesh_fails_with_its_fix(self):
+        rows = self.spec.validate(self.summary([self.mesh('coat', 'outfit', base_image=False, emission_image=True)] + self.hands()))
+        self.assertTrue(any(r[0] == 'FAIL' and 'helpers.blender.py --do wire' in (r[3] or '') for r in rows), rows)
+        self.assertIn(('FAIL', 'outfit'), self.levels(self.summary([self.mesh('coat', 'outfit', material='hair_main')] + self.hands())))
+        self.assertIn(('FAIL', 'collections'), self.levels(self.summary([self.mesh('coat', 'outfit'), self.mesh('cube', 'Collection')] + self.hands())))
+
+    def test_an_arm_off_the_games_arm_line_fails_and_one_on_it_passes(self):
+        on = {'40': [139.8, 1.5], '64': [140.3, 1.0]}
+        sag = {'40': [139.0, 1.5], '64': [136.2, -0.2]}                        # Dartz's forearm, 2026-11-29
+        self.assertIn(('PASS', 'arm line'), self.levels(self.summary([self.mesh('coat', 'outfit', arm_slices=on)] + self.hands())))
+        self.assertIn(('FAIL', 'arm line'), self.levels(self.summary([self.mesh('coat', 'outfit', arm_slices=sag)] + self.hands())))
+        # the measurement: a slice's centre is the middle of its extent, each side apart, above the arm's underside
+        ring = [(x, 140 + dy, 1.5 + dz) for x in (40, 64, -64) for dy, dz in ((5, 0), (-5, 0), (0, 4), (0, -4), (3, 3), (-3, -3))]
+        ring += [(64, 90, 0)] * 3                                                # a coat's hem below the arm is not the arm
+        got = self.spec.arm_slices(ring)
+        self.assertEqual(sorted(got), [-64.0, 40.0, 64.0])
+        self.assertEqual(got[64.0], (140.0, 1.5))
+
+    def test_an_opening_is_a_sleeves_end_only_out_at_the_wrist(self):
+        pos = {0: (64.9, 140, 0), 1: (64.9, 141, 1), 2: (64.9, 142, 0), 10: (58.7, 140, 0), 11: (58.8, 141, 1), 12: (58.5, 142, 0)}
+        ends = self.spec.open_ends([(0, 1), (1, 2), (2, 0), (10, 11), (11, 12), (12, 10)], pos.__getitem__)
+        self.assertEqual([sorted(l) for l in ends], [[(0, 1), (1, 2), (2, 0)]])
+
+    def test_the_hands_skin_comes_from_the_faces_two_tones_and_keeps_the_dolls_levels(self):
+        counts = {(237, 205, 168): 900, (188, 151, 117): 300, (0, 0, 0): 5000, (90, 160, 200): 800}
+        lit, shade = self.spec.skin_tones(counts)
+        self.assertEqual((lit, shade), ((237, 205, 168), (188, 151, 117)))
+        ramp = self.spec.skin_ramp(lit, shade)
+        self.assertEqual(ramp[self.spec.DOLL['lit']], lit); self.assertEqual(ramp[self.spec.DOLL['shade']], shade)
+        with self.assertRaises(ValueError): self.spec.skin_tones({(10, 20, 30): 4})
+
+
 class Scripts(unittest.TestCase):
     def test_the_blender_scripts_compile_and_say_what_they_are(self):
-        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py'):
+        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py'):
             compile(open(os.path.join(HERE, f), encoding='utf-8').read(), f, 'exec')
         self.assertIn('REF_picker_camera', open(os.path.join(HERE, 'make-starter.py')).read())
 

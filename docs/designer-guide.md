@@ -10,6 +10,7 @@ developer references it links to hold the details.
   - [What you are making](#what-you-are-making)
   - [How the game builds a character](#how-the-game-builds-a-character)
   - [Setting up](#setting-up)
+  - [The character file](#the-character-file)
   - [The loop: from Blender to the game](#the-loop-from-blender-to-the-game)
   - [Modelling rules](#modelling-rules)
   - [Recipes by kind of piece](#recipes-by-kind-of-piece)
@@ -80,9 +81,159 @@ You need:
 
 Everything generated from the game's files lands in `logs/models/`, which git ignores. Never commit it.
 
+## The character file
+
+A character is **one Blender file**, and that file is the source of truth. It holds every piece the game asks for, each in
+its place and named as the rules below say, and it says which character it is. One command makes the character from it:
+
+```bash
+task models:character -- dartz.blend
+```
+
+That command **never changes your design**. It checks the file, exports each piece as it is, checks each piece again,
+installs them and renders the preview sheet. A file that breaks a rule stops it, with the fix to make in Blender. Run
+the same check inside Blender at any time: Text editor, `yo3_check.py`, Run Script. Its lines are the command's.
+
+Follow every rule here and a character works whatever the model: sculpted, bought, converted or built by script. Each
+rule exists because breaking it broke a character in the game.
+
+### Start from the starter
+
+`task models:starter` writes `logs/models/starter/yo3-starter-np005.blend`. Save it under the character's name and
+model in it. Never move, rename or apply transforms to `rig`; never delete the `REF_*` objects (they are never
+exported). A model made elsewhere is appended or imported into a copy of the starter.
+
+### Say which character it is
+
+Scene > Custom Properties:
+
+| Property | Required | What it is |
+| --- | --- | --- |
+| `yo3_npc` | yes | The character's name in `engine/added/npcs.json`: `Dartz` |
+| `yo3_prefix` | yes | The pieces' names: `dz` makes `own:dz_hair`, `own:dz_outfit`... Lowercase letters, digits and `_`, at most 9 |
+| `yo3_donor` | yes | The game body it stands on: the starter sets it. [Which donor](#which-donor) |
+| `yo3_scale` | no | Height against the donor, 0.6 to 1.3. Absent: the character keeps its current height |
+| `yo3_width` | no | Build, 0.7 to 1.4. Absent: kept |
+
+### One collection per kind of piece
+
+The game puts a character together from separate pieces it knows by kind, so each piece goes in the collection of its
+kind. Nothing else may sit in a part collection; references are named `REF_*`.
+
+| Collection | Holds | Becomes | Material names start |
+| --- | --- | --- | --- |
+| `face` | the head's skin: one mesh | `own:PREFIX_face` | `flesh` or `eye` |
+| `hair` | the hair | `own:PREFIX_hair` | `hair` |
+| `outfit` | the body and its clothes, **without hands** | `own:PREFIX_outfit` | `body` |
+| `cape` | a cape (optional) | `own:PREFIX_cape` | `body` |
+| `accessory` | jewellery, glasses, ornaments (optional, any number) | `own:PREFIX_acc` | `accessory` or `glass` |
+| `disk` | the duel disk (optional) | `own:PREFIX_disk` | `ddisk` |
+| `hands` | **the six janken hands**, below | `own:PREFIX_hands` | `body` or `flesh` |
+
+Every mesh: an Armature modifier on `rig`, vertex groups named for its bones (at most 4 a vertex, summing to 1), a UV
+map, and its picture in an **Image Texture wired to Principled BSDF > Base Color**. That is the one picture the exporter
+writes: a look wired to Emission (common in unlit review scenes) exports as nothing.
+
+### The body ends at the wrists
+
+The game's bodies have no hands. **Its hands are six separate meshes** the animations show and hide frame by frame (a
+fist, scissors, an open hand, each side), and the cards in hand are placed for them. A body with hands of its own shows
+two pairs.
+
+- End both sleeves at the wrist: `REF_wrist_L` and `REF_wrist_R`, x = ±64.5. Nothing of the outfit above the hips may
+  reach further (the check allows 0.75 units).
+- **Close each sleeve's end.** Model the cuff's end face, or its inside, in the cloth's colours. An open end shows the
+  sleeve's hollow inside around the hand. A wide cuff is fine; the hand comes out of its middle.
+- **Keep the arms on the game's arm line**: every slice of the arm, from the shoulder out to the cuff, centred 139.8 high and
+  1.5 deep, as `REF_body`'s and the janken hands are. The check measures each 4-unit slice and fails one more than 1.5
+  off. A forearm that sagged 4 units brought the cuff round the hand off-centre, the hand poking out of its rim.
+
+### The body is weighted as the game weights its own
+
+The game moves an arm by its shoulder, upper arm and forearm joints, and keeps the shoulder's shape with a joint of its
+own (`shoulder_exp`). Weights automatic tools give, or a model brings from elsewhere, put the shoulder's top on the neck
+and the cuff on the hand: a raised arm then stretched into a tube and the cuff twisted with every gesture.
+
+| Region (the left side; the right mirrors it on `R_`) | Joints |
+| --- | --- |
+| Chest's middle (\|x\| under 11) | `upper_01`, `upper_02` only: never an arm or shoulder joint |
+| Shoulder, from the neck out to about 18 units | blends `upper_02` → `L_shoulder` + `L_shoulder_exp` → `L_arm_01` (the game's T-shirt: at 10 units mostly `L_shoulder`, at 13 mostly `L_shoulder_exp`, from 19 on `L_arm_01`). Under the arm the chest's side stays on `upper_02` |
+| Upper arm, to the elbow (37.5) | `L_arm_01`, blending into `L_arm_02` over the elbow's 4 units each side |
+| Forearm and cuff, to the wrist | `L_arm_02` alone. **Nothing on `L_hand`** |
+| Above the shoulders (collar, neck) | `neck`, `neck_face`. **No `neck` or head weight past 16 units out** |
+| Hips, legs, feet | `under`, `L_leg_01` (thigh), `L_leg_03` (shin), `L_foot_01` |
+| A coat's tails, a robe | the skirt chains: [recipes](#recipes-by-kind-of-piece) |
+
+### The six janken hands
+
+In the `hands` collection, six meshes named exactly as the game names them:
+
+| Mesh | Shape | Side |
+| --- | --- | --- |
+| `opt11_goo_L`, `opt12_goo_R` | fist | left, right |
+| `opt13_choki_L`, `opt14_choki_R` | scissors (two fingers in a V) | left, right |
+| `opt15_par_L`, `opt16_par_R` | open hand: straight, fingers together and flat | left, right |
+
+- Model each over the game's own: `REF_opt11_goo_L`... in the starter, at the wrist. Same place, same size (about 15 long
+  and 10 across), same pose: the cards are placed for those shapes.
+- Each is rigid: one vertex group, `L_hand` (or `R_hand`), weight 1 everywhere.
+- Paint them in the face's skin, with the face's two tones. About 300 to 450 triangles each.
+
+### The face
+
+The game turns the eyes and blinks the lids in its cut-ins. **A face with its eyes and mouth painted on the skin** (the
+anime look) must move with the head alone, all on `neck_face`; weighted to the eye or lid joints, the painted eyes are
+dragged into slits. Its expressions come from pictures:
+
+- Pack up to four expression pictures in the file, painted on the face's UVs at its size, as images named `face_smile`,
+  `face_angry`, `face_shocked` and `face_closed` (a prefix before `face_` is allowed). The command writes them beside
+  the face. A missing one shows the neutral face in its duel faces.
+- A face whose eyes and lids are **modelled as pieces of their own**, as the game's are, may use the face joints
+  ([Faces that move](#faces-that-move)): mark it with the object property `yo3_face` = `rigged`.
+
+### Textures
+
+The game draws characters **without lighting**: paint the shading in (two hard tones, lines), on Base Color, PNG, a
+power of two, 256 (512 for a piece drawn large, 1024 at most). [Modelling rules](#modelling-rules) has the rest.
+
+### Testing it
+
+1. Run `yo3_check.py` inside Blender until it shows no FAIL.
+2. `task models:character -- FILE.blend --dry-run`: the same check, then each piece exported and checked (fit in the picker,
+   polygons, textures, motion), nothing installed.
+3. `task models:character -- FILE.blend`: installed, and the preview sheet with the draw, summon, attack and damage cut-ins
+   as GIFs in `logs/models/preview/`. Look at the arms raised, the cuffs, the hands with their cards, the eyes in every frame.
+4. A developer checks it live in the game ([below](#the-loop-from-blender-to-the-game)).
+
+### Helpers for a model made elsewhere
+
+A model brought in from elsewhere usually breaks several rules at once. `yo3_helpers.py` in the starter (or
+`tools/models/helpers.blender.py` headless) has one step for each, to run **by choice**. Each changes your file; look at the
+result, keep it or undo it, and save. They are a start, not a finish: the check and your eye decide.
+
+| Step | What it does |
+| --- | --- |
+| `wire` | puts a material's Emission picture on Base Color |
+| `armline` | moves each slice of the arms onto the arm line, faded in over the shoulder; the disk and cape move with it |
+| `wrists` | cuts the outfit's arms with a straight plane at the wrists, deletes what is beyond and closes each sleeve's end in one colour of its cloth (repaint it as you like) |
+| `arms` | weights the shoulders and arms by the table above, replacing what the model had there |
+| `face` | puts the whole face on `neck_face` |
+| `hands` | puts six game-shaped hands (the doll's, ours) in the `hands` collection, painted in the face's two skin tones: reshape and repaint them for the character |
+
+```bash
+blender --background dartz.blend --python tools/models/helpers.blender.py -- --do wire,armline,wrists,arms,face,hands --save
+```
+
+### Before you start a character
+
+- The model and every picture must be **yours, or under a licence that allows this use**, with its attribution written
+  down. Never the game's: the `REF_*` objects are references only.
+- Tell the developer the character's name and donor; they give you the starter or you make it from the game.
+
 ## The loop: from Blender to the game
 
-Five commands. Only the last step touches the game itself.
+A whole character is [one command](#the-character-file). These five are the same steps one piece at a time, for a player
+item or a single piece. Only the last step touches the game itself.
 
 | Step | Command | What it does |
 | --- | --- | --- |
@@ -99,9 +250,12 @@ Five commands. Only the last step touches the game itself.
 - `REF_body` and `REF_face`: the game's own body and face in the bind pose, locked, for scale (the donor's own, for a donor other than 5);
 - height marks: neck 153, crown 171, full height 172;
 - `REF_picker_camera`: the picker's real camera. Press Numpad 0: what fits the frame fits the game;
-- the collections `hair`, `outfit`, `cape`, `accessory` and `disk`;
+- the collections `face`, `hair`, `outfit`, `cape`, `accessory`, `disk` and `hands`;
+- `REF_opt11_goo_L` to `REF_opt16_par_R` (the game's six janken hands) and `REF_wrist_L`/`R` (where the hands begin);
+- the scene properties `yo3_npc`, `yo3_prefix` and `yo3_donor` ([the character file](#the-character-file));
 - materials wired to 256×256 images;
-- a `README_YO3` text, and an `export_part.py` script you can run from Blender's Text editor instead of step 2.
+- a `README_YO3` text, `yo3_check.py` (the character file's check), `yo3_helpers.py` ([helpers](#helpers-for-a-model-made-elsewhere))
+  and an `export_part.py` script you can run from Blender's Text editor instead of step 2.
 
 **The check** (step 3) tests:
 
@@ -223,8 +377,8 @@ weighting.
 | **Cape** | top edge `mant_root`; the middle down `mantC_1`, `mantC_2`; each side down `mantL_01`–`03` and `mantR_01`–`03` | Two-sided cloth. Swing is baked in every cut-in, and the baked links are pushed out of simple capsules on the legs, hips, torso and arms, so the cape clears the body in motion; the cloth between the links is not collided, so keep the model clear of the body at rest | `dartz-cape.blender.py` |
 | **Long robe, skirt** | the six skirt anchors `skirt_L1_01`/`02`, `skirt_L2…`, `skirt_L3_01` and the right side's, by angle round the body, then down each chain by height | Swings below the hips and is pushed out of the legs and hips when it swings in. The legs inside stay visible if the trousers are lighter than the robe | `robe-skirt.blender.py` |
 | **High collar** | from `neck` at the base to `eri_L` (figure's left) and `eri_R` at the top | The rig has no left rim joint | `high-collar.blender.py` |
-| **Outfit (body clothes)** | the body joints above | Replaces the game's clothes part. One mesh: jacket, trousers and boots together, like the game's `mb…` parts | — |
-| **Face** | `neck_face` for the skull; the eyes, lids, brows, lips and chin on the face-detail joints ([the table](#faces-that-move)) | A whole head with its eyes and mouth painted. Name the part `NAME_face`. Deliver up to four more textures for the duel faces: `NAME_face_smile`, `_angry`, `_shocked`, `_closed` | `sample-face.blender.py` |
+| **Outfit (body clothes)** | [the body's table](#the-body-is-weighted-as-the-game-weights-its-own) | One mesh: jacket, trousers and boots together, like the game's `mb…` parts. **No hands**: the sleeves end closed at the wrists | — |
+| **Face** | Eyes and mouth painted on: all on `neck_face` ([the face](#the-face)). Eyes and lids modelled as pieces: the face-detail joints ([the table](#faces-that-move)), marked `yo3_face` = `rigged` | A whole head. Up to four more pictures for the duel faces, packed as `face_smile`, `face_angry`, `face_shocked`, `face_closed` | `sample-face.blender.py` (a rigged one) |
 | **Accessory, glasses** | `neck_face` (masks, glasses, hair ornaments) or a body joint | Small. A player item's accessory texture is 8×8 to 32×32. Name the material `accessory…` or `glass…`. A figure wears any number of them (`own:NAME`, or the game's `ma…`, `fa…`, `gl…`) | `sample-glasses.blender.py` |
 | **Duel disk** | the disk joints `disc_root` and the arc joints | The converter gives it a `duel_disc_NAME` frame. The arcs keep the game's motion: a disk can't add moving parts of its own | — |
 
@@ -349,6 +503,9 @@ the game's own parts go on either kind.) That donor's own face layout is replace
 `lip_`, `mayu` or eye joints. Facts measured on the game's files (2026-11-28).
 
 ## Faces that move
+
+This is for a face whose eyes and lids are **modelled as pieces of their own** (`yo3_face` = `rigged`). A face with its
+eyes painted on the skin moves with the head alone ([the face](#the-face)): these joints drag paint into slits.
 
 A face of your own isn't a still mask. The game animates the head's **face-detail joints** in its 53 cut-in sets, and a face
 weighted to them moves with no work from you: the eyes turn, the lids blink, the lips speak. The rig (`task models:rig`, and the starter
@@ -493,7 +650,14 @@ Tell us before planning around any of these:
 
 ## Delivery checklist
 
-For each piece:
+For a character:
+
+1. [ ] One `.blend` made from the starter, following [the character file](#the-character-file): `yo3_check.py` shows no FAIL.
+2. [ ] `task models:character -- FILE.blend --dry-run` shows no FAIL; each WARN explained or accepted.
+3. [ ] The preview sheet and the four cut-in GIFs looked at: arms raised, cuffs closed, the hands holding the cards, the eyes whole in every frame.
+4. [ ] The model's origin and licence, with its attribution.
+
+For each piece made alone (a player item):
 
 1. [ ] A `.blend` made from the starter file, and its exported `.glb`.
 2. [ ] `task models:check` shows no FAIL. Each WARN is explained or accepted.

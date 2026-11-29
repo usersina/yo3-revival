@@ -24,7 +24,7 @@ The rules (docs/custom-npcs.md, "Checking a part"):
 `--donor N` (0-24, default 5) checks against that body's rig (`logs/models/rig/rig-npNNN.glb`, made by `task models:rig -- --donor N`),
 its picker camera and its animation sets' names. `--kind` is guessed from the materials and joints. `--game-dir` (or $YO3_GAME_DIR) lets the motion rule count the keys the
 game has; without the game it says what it could not check."""
-import difflib, json, math, os, struct, sys
+import difflib, json, math, os, re, struct, sys
 import modelkit as mk
 
 # The picker's camera for np005 (animation set 46: position, target, field of view 0.715 x 0.6) and its view's shape: the
@@ -262,6 +262,7 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
 
     # kind and polygons ---------------------------------------------------------------------------------------------
     guess = mk.part_kind([m['material'] for m in meshes], list(weighted))
+    if all(JANKEN.match(m['name']) for m in meshes): guess = 'hands'    # the six janken hands: their own part
     kind = kind or guess
     if kind is None:
         R.add('WARN', 'materials', 'cannot tell what kind of part this is (no hair, body, accessory, ddisk material name)', 'name the material starting with `hair`, `body`, `accessory` or `ddisk`')
@@ -379,6 +380,7 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
     if still:
         R.add('WARN', 'motion', '%d joint%s no keys of its own in any animation set, so %s rigid on %s parent: %s' % (len(still), ' has' if len(still) == 1 else 's have', 'it stays' if len(still) == 1 else 'they stay', 'its' if len(still) == 1 else 'their', ', '.join(j for j, _, _ in still)),
               'fine for cloth the game never animates (part of a cape); weight those vertices to a joint that moves if the piece should follow the body')
+    body_rules(R, meshes, kind)
     animation_rules(R, g, rig, new, info)
     if motion is None and weighted:
         miss = sorted(j for j in weighted if (j in mk.MASTER_ONLY or j.startswith(mk.MASTER_ONLY_PREFIX)) and j not in new)
@@ -387,6 +389,56 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
     if item:
         item_rules(R, meshes, kind, weighted)
     return R
+
+
+# The faults a mesh made outside the starter brings (Dartz, 2026-11-29: a Sketchfab model, weighted by transfer), each seen
+# live: docs/designer-guide.md, "The character file". Game axes: x out along the left arm, y up.
+JANKEN = re.compile(r'^opt1[1-6]_(goo|choki|par)_[LR]$')   # the game's janken hands (gltf-to-mdl.py JANKEN)
+FACE_DETAIL = ('L_eye', 'R_eye', 'mabuta_upper', 'mabuta_lower', 'mayu_inner', 'mayu_outer', 'ago', 'matuge', 'mejiri')
+WRIST_X = 64.5        # the game's wrist joint; its janken hands reach about 15 past it
+HAND_PAST = 2.0       # an outfit vertex this far past the wrist is a hand or a glove
+FINGERS_PAST = 7.0    # this far, fingers: the figure would show two hands
+ARM_REGION = (16.0, 126.0)   # |x| past this and above this height is the shoulder's top and the arm
+
+
+def body_rules(R, meshes, kind):
+    """Rules for a face and an outfit that keep them whole when the animations move them."""
+    def weighted_to(m, names):
+        """Indices of `m`'s vertices with a weight on a joint in `names`."""
+        if m['joints'] is None or m['weights'] is None: return []
+        return [i for i, (jv, wv) in enumerate(zip(m['joints'], m['weights'])) if any(wv[k] > 0.01 and m['skin'][jv[k]] in names for k in range(4))]
+    if kind == 'face':
+        moving = sum(len(weighted_to(m, FACE_DETAIL)) for m in meshes)
+        if moving:
+            R.add('WARN', 'face', '%d vertices of the face follow the eye, lid, brow or jaw joints: the animations turn the eyes in 33 sets and blink '
+                  'in 7, and on eyes painted on the skin that drags the paint into slits (live 2026-11-29)' % moving,
+                  'with the eyes painted on, put the whole face on `neck_face` (the `face` helper, tools/models/helpers.blender.py; the expression textures give '
+                  'the expressions). Keep the weights only for eyes and lids modelled as pieces of their own, as the game\'s faces are')
+        else:
+            R.add('PASS', 'face', 'the face moves with the head (expressions from its textures)')
+    if kind not in ('outfit', 'cape'): return
+    reach = [abs(p[0]) - WRIST_X for m in meshes for p in m['pos'] if p[1] > ARM_REGION[1]]
+    far = max(reach) if reach else 0.0
+    if far > FINGERS_PAST:
+        R.add('FAIL', 'hands', 'the outfit reaches %.0f units past the wrist (x = +-%.1f): it has hands, and the game\'s own hand meshes '
+              '(fist, scissors, open) show beside them in every cut-in' % (far, WRIST_X),
+              'end the sleeves at the wrist, closed (or the `wrists` helper, tools/models/helpers.blender.py), and model the six janken '
+              'hands in the `hands` collection (docs/designer-guide.md, "The character file")')
+    elif far > HAND_PAST:
+        R.add('WARN', 'hands', 'the sleeves reach %.1f units past the wrist (x = +-%.1f): the janken hands come out of the cuff there' % (far, WRIST_X),
+              'fine for a wide cuff; a narrow one hides the hand\'s base: end it at the wrist')
+    else:
+        R.add('PASS', 'hands', 'the sleeves end at the wrist; the game\'s janken hands are the hands')
+    held = 0
+    for m in meshes:
+        for i in weighted_to(m, ('neck', 'neck_face', 'face')):
+            x, y, _ = m['pos'][i]
+            if abs(x) > ARM_REGION[0] and y > ARM_REGION[1]: held += 1
+    if held:
+        R.add('WARN', 'arms', '%d vertices of the shoulders\' top or the arms follow the neck or head: a raised arm leaves them behind and '
+              'stretches the sleeve into a tube (live 2026-11-29)' % held,
+              'weight the shoulders and arms as the game does (the `arms` helper, tools/models/helpers.blender.py: shoulder and shoulder_exp to 18 units out, '
+              'arm_01 to the elbow, arm_02 to the wrist)')
 
 
 def animation_rules(R, g, rig, new, info):
