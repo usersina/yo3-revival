@@ -101,7 +101,7 @@ fn main() {
         // The picker and the talk play set 46 through its own camera (the model's keys are already scaled for a tall figure),
         // with the hand and disk it shows there.
         let cam = render::set_camera(&model, 46, None).expect("the donor's set 46 has no camera keys");
-        let s = render::Shot { set: Some(46), frame: None, lens: render::Lens::Perspective(cam), width_px: 400, height_px: 300, outline: 0.0, props: true, cull: false };
+        let s = render::Shot { set: Some(46), frame: None, lens: render::Lens::Perspective(cam), width_px: 400, height_px: 300, outline: 0.0, props: true, client: false };
         let img = render::shot(&model, &tex, &s, 2, grey);
         save("picker.png", format!("picker camera (set 46) fov {:.1} deg, 4:3", cam.fov.to_degrees()), img, 400, 300);
     }
@@ -109,7 +109,7 @@ fn main() {
         let s = fig.scale;
         let set = if tpose { None } else { Some(46) };
         for (file, label, yaw) in [("turn_front.png", "front", 0.0f32), ("turn_left.png", "left side", std::f32::consts::FRAC_PI_2), ("turn_back.png", "back", std::f32::consts::PI)] {
-            let shot = render::Shot { set, frame: None, lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw }, width_px: 180, height_px: 360, outline: 0.0, props: true, cull: false };
+            let shot = render::Shot { set, frame: None, lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw }, width_px: 180, height_px: 360, outline: 0.0, props: true, client: false };
             save(file, label.to_string(), render::shot(&model, &tex, &shot, 2, grey), 180, 360);
         }
     }
@@ -118,7 +118,7 @@ fn main() {
             let set = set_of(&name);
             let frame = (render::set_frames(&model, set) as f32 * at).max(1.0);
             let Some(cam) = render::set_camera(&model, set, Some(frame)) else { continue };
-            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, cull: false };
+            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, client: false };
             save(&format!("set_{name}.png"), format!("{name} frame {frame:.0}"), render::shot(&model, &tex, &s, 2, dusk), size.0, size.1);
         }
     }
@@ -129,7 +129,7 @@ fn main() {
         for name in list(&sets) {
             let set = set_of(&name);
             let frame = (render::set_frames(&model, set) as f32 * at).max(1.0);
-            let shot = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw: yaw_degrees.to_radians() }, width_px: 240, height_px: 360, outline: 0.0, props: true, cull: false };
+            let shot = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw: yaw_degrees.to_radians() }, width_px: 240, height_px: 360, outline: 0.0, props: true, client: false };
             save(&format!("body_{name}.png"), format!("{name} frame {frame:.0}"), render::shot(&model, &tex, &shot, 2, grey), 240, 360);
         }
     }
@@ -140,7 +140,7 @@ fn main() {
             for k in 0..anim_frames {
                 let frame = 1.0 + (frames - 1.0) * k as f32 / (anim_frames - 1).max(1) as f32;
                 let Some(cam) = render::set_camera(&model, set, Some(frame)) else { break };
-                let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, cull: false };
+                let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, client: false };
                 save(&format!("anim_{name}_{k:02}.png"), format!("{name} {k}"), render::shot(&model, &tex, &s, 2, dusk), size.0, size.1);
             }
         }
@@ -153,8 +153,9 @@ fn main() {
             let (set, frame) = shot.split_once(':').expect("--shots SET:FRAME,...");
             let (set, frame): (usize, f32) = (set.parse().unwrap(), frame.parse().unwrap());
             let Some(cam) = render::set_camera(&model, set, Some(frame)) else { panic!("set {set} has no camera") };
-            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, cull: true };
-            save(&format!("match_{k}.png"), format!("set {set} frame {frame}"), render::shot(&model, &tex, &s, 2, flat), size.0, size.1);
+            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, client: true };
+            // 4x4 samples a pixel: a fine pattern in a picture averages out as the client's mipmaps average it
+            save(&format!("match_{k}.png"), format!("set {set} frame {frame}"), render::shot(&model, &tex, &s, 4, flat), size.0, size.1);
         }
     }
     if wants("portrait") {

@@ -120,7 +120,15 @@ def expressions(summary):
 
 
 def validate(summary):
-    """The rows of the file's rules: (level, rule, text, fix)."""
+    """The rows of the file's rules: (level, rule, text, fix). A rule broken by one of the game's own meshes (object property
+    yo3_game: a file started from a game body) is a WARN: the game shows it so, and such a mesh is never installed."""
+    rows = _validate(summary)
+    game = {o['name'] for o in summary.get('objects', []) if o.get('props', {}).get('yo3_game')}
+    return [('WARN', r[1], r[2] + " (the game's own mesh: so in the game too)", r[3]) if r[0] == 'FAIL' and any(r[2].startswith(n + ':') or r[2].startswith(n + ' ') for n in game) else r
+            for r in rows]
+
+
+def _validate(summary):
     rows = []
     add = lambda level, rule, text, fix=None: rows.append((level, rule, text, fix))
     st = settings(summary)
@@ -236,7 +244,7 @@ def validate(summary):
             side = HANDS.get(o['name'])
             if not side: continue
             joints = set(o.get('groups', []))
-            if joints != {side + '_hand'}:
+            if not (side + '_hand' in joints and joints <= {side + '_hand', side + '_hand_exp'}):     # the game's own hands use _exp too
                 bad = True
                 add('FAIL', 'hands', '%s: weighted to %s; a janken hand is rigid on %s_hand' % (o['name'], ', '.join(sorted(joints)) or 'nothing', side),
                     'one vertex group, %s_hand, weight 1 everywhere' % side)

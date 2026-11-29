@@ -4,7 +4,12 @@ character"): the scene properties, and the pieces to start from, either the doll
     blender --background CHARACTER.blend --python tools/models/newchar.blender.py -- --npc NAME --prefix P --donor N
             [--scale S] [--width W] [--from OLD.blend] --save
 
-Without `--from`: the doll (crates/yo3-data/assets/parts/doll.mdl, ours): its body in `outfit` and its six janken hands in
+With `--game N` (a body 0-24, `--game-dir DIR`): that character of the game's own, every mesh in the collection of its kind
+(head joints: `face`, one mesh, rigged; hair joints: `hair`; the janken frames: `hands`; the disk: `disk`; the rest: `outfit`),
+its cards as references (`REF_` and the frame's name, shown and hidden as the sets do), the materials named for their kind.
+Each such mesh carries the object property `yo3_game` (Konami's: the file can be previewed and compared, and the export
+installs nothing until every one is replaced by your own).
+Without `--from` or `--game`: the doll (crates/yo3-data/assets/parts/doll.mdl, ours): its body in `outfit` and its six janken hands in
 `hands`, a figure that passes every rule and moves as the game moves it, to model over and replace piece by piece.
 With `--from OLD.blend` (a file on the same rig): the meshes of its part collections, with their materials and pictures, the
 face's expression pictures (images named face_smile...), moved onto this file's `rig`; the old file's own rig is dropped."""
@@ -12,7 +17,7 @@ import os, sys
 import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import charspec, partimport
+import charspec, partimport, gameimport
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def arg(name, default=None):
@@ -55,7 +60,10 @@ def main():
     for k in ('scale', 'width'):
         if arg('--' + k): sc['yo3_' + k] = float(arg('--' + k))
     rig = bpy.data.objects['rig']
-    if arg('--from'):
+    if arg('--game') is not None:
+        kinds = gameimport.bring_game(int(arg('--game')), arg('--game-dir', os.path.expanduser('~/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3')), rig)
+        print('new: the game\'s np%03d: %s' % (int(arg('--game')), '; '.join('%s %s' % (k, ', '.join(v)) for k, v in sorted(kinds.items()))))
+    elif arg('--from'):
         names = bring(os.path.abspath(arg('--from')), rig)
         print('new: from %s: %s' % (arg('--from'), ', '.join(sorted(names))))
     else:
@@ -64,6 +72,8 @@ def main():
         for m in {s.material for o in hands for s in o.material_slots if s.material}:
             if not m.name.startswith(charspec.MATERIAL['hands']): m.name = 'body_' + m.name   # the game's kind by its prefix
         print('new: the doll: %s in outfit, %d janken hands in hands' % (', '.join(o.name for o in body), len(hands)))
+    props = gameimport.bring_props(int(arg('--donor', 5)), arg('--game-dir', gameimport.GAME_DIR), rig)
+    print('new: the body\'s disk and cards as references (shown in the game views as the game shows them): %d' % len(props))
     if '--save' in argv:
         bpy.ops.wm.save_mainfile()
         print('saved', bpy.data.filepath)

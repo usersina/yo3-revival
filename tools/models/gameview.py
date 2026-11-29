@@ -3,6 +3,7 @@
     task models:open -- FILE.blend                    (Blender with the YO3 panel and the game view; docs/designer-guide.md)
     blender FILE.blend --python tools/models/gameview.py
     blender --background FILE.blend --python tools/models/gameview.py -- --shots OUT_DIR --list 46@0,summon_00c@0.5 [--size 480x360]
+    blender --background FILE.blend --python tools/models/gameview.py -- --save      (the game view's look and loader into the file)
 
 What the game does to a figure, done here the same way (figure.rs, render.rs):
   * the look: no lighting, each picture as it is (Workbench, flat, texture colour, the Standard view transform), the image wired
@@ -120,20 +121,23 @@ def play_set(label):
     cam, tgt = bpy.data.objects.get('REF_cutin_camera'), bpy.data.objects.get('REF_cutin_target')
     if cam:
         play(cam, by('camera').get('%s camera' % label)); play(tgt, by('target').get('%s target' % label)); play(cam.data, by('lens').get('%s lens' % label))
-    # what the set shows and hides: first every object back to shown, then this set's keys on the objects of those names
+    # what the set shows and hides: first every object back to shown, then this set's keys on the objects of those names (a
+    # frame of several meshes is several objects: NAME, NAME.001...)
     shows = by('show:')
+    named = {}
+    for ob in bpy.data.objects: named.setdefault(ob.name.split('.')[0], []).append(ob)
     for a in shows.values():
         name = a['yo3_motion'][5:]
-        for ob in (bpy.data.objects.get(name), bpy.data.objects.get('REF_' + name)):
-            if ob is not None: play(ob, None); ob.hide_viewport = ob.hide_render = False
+        for ob in named.get(name, []) + named.get('REF_' + name, []):
+            play(ob, None); ob.hide_viewport = ob.hide_render = False
     if label:
         for a in shows.values():
             name = a['yo3_motion'][5:]
             if a.name != '%s %s' % (label, name): continue
-            own, ref = bpy.data.objects.get(name), bpy.data.objects.get('REF_' + name)
-            if own is not None: play(own, a)
-            if ref is not None:
-                if own is None: play(ref, a)
+            own, refs = named.get(name, []), named.get('REF_' + name, [])
+            for ob in own: play(ob, a)
+            for ref in refs:
+                if not own and not replaced(ref): play(ref, a)
                 else: ref.hide_viewport = ref.hide_render = True        # the file's own hand stands in for the reference one
     frames = dict(sets()).get(label, 1)
     sc = bpy.context.scene
@@ -142,8 +146,20 @@ def play_set(label):
 
 
 # --- the views
+def own_disk():
+    col = bpy.data.collections.get('disk')
+    return bool(col and any(o.type == 'MESH' for o in col.all_objects))
+
+def replaced(ob):
+    """A reference prop the file has its own of (the body's disk under a disk of the file's)."""
+    return ob.get('yo3_prop') == 'disk' and own_disk()
+
 def reference(visible):
     for ob in bpy.data.objects:
+        if ob.get('yo3_prop'):                      # the body's disk and cards: shown as the game shows them
+            if replaced(ob): ob.hide_viewport = ob.hide_render = True
+            elif not (ob.animation_data and ob.animation_data.action): ob.hide_viewport = ob.hide_render = False
+            continue
         if ob.name.startswith('REF_') and ob.type == 'MESH':
             if not (ob.animation_data and ob.animation_data.action): ob.hide_viewport = ob.hide_render = not visible
             elif not visible and bpy.data.objects.get(ob.name[4:]) is not None: ob.hide_viewport = ob.hide_render = True
@@ -404,10 +420,21 @@ def main():
     register()
     sc = bpy.context.scene
     camera_space(); look(sc)
+    # the body's disk and cards, as the game puts them in the figure's hands (a file made before they came with it)
+    rig = bpy.data.objects.get('rig')
+    if rig is not None and not any(o.get('yo3_prop') for o in bpy.data.objects):
+        try:
+            import gameimport
+            n = gameimport.bring_props(int(sc.get('yo3_donor', 5)), gameimport.GAME_DIR, rig)
+            print('YO3: the body\'s disk and cards added as references: %d' % len(n))
+        except Exception as e:
+            print('YO3: the body\'s disk and cards could not be added (%s): set YO3_GAME_DIR' % e)
     # a loader in the file, so the panel comes back each time it is opened (with Python scripts allowed: Preferences > Save &
     # Load > Auto Run Python Scripts; else Text editor > yo3_game_view.py > Run Script, or `task models:open`)
     t = bpy.data.texts.get('yo3_game_view.py') or bpy.data.texts.new('yo3_game_view.py')
     t.clear(); t.write(LOADER % HERE); t.use_module = True; t.use_fake_user = True
+    if '--save' in argv:
+        bpy.ops.wm.save_mainfile(); print('saved', bpy.data.filepath)
     if not bpy.app.background: print('YO3: the game view is on (3D view > sidebar > YO3)')
 
 

@@ -225,7 +225,58 @@ fn invert(m: &M) -> M {
 }
 
 /// A decoded texture.
-struct Texture { w: usize, h: usize, rgba: Vec<u8> }
+struct Texture { w: usize, h: usize, rgba: Vec<u8>, mips: Vec<Texture> }
+
+impl Texture {
+    /// The picture with its mipmaps: each half the size of the one before (2x2 texels averaged), down to one texel.
+    fn with_mips(mut self) -> Texture {
+        let mut level = Texture { w: self.w, h: self.h, rgba: self.rgba.clone(), mips: vec![] };
+        while level.w > 1 || level.h > 1 {
+            let (w, h) = ((level.w / 2).max(1), (level.h / 2).max(1));
+            let mut rgba = vec![0u8; w * h * 4];
+            for y in 0..h {
+                for x in 0..w {
+                    for k in 0..4 {
+                        let at = |i: usize, j: usize| level.rgba[((j.min(level.h - 1)) * level.w + i.min(level.w - 1)) * 4 + k] as u32;
+                        rgba[(y * w + x) * 4 + k] = ((at(2 * x, 2 * y) + at(2 * x + 1, 2 * y) + at(2 * x, 2 * y + 1) + at(2 * x + 1, 2 * y + 1) + 2) / 4) as u8;
+                    }
+                }
+            }
+            level = Texture { w, h, rgba, mips: vec![] };
+            self.mips.push(Texture { w, h, rgba: level.rgba.clone(), mips: vec![] });
+        }
+        self
+    }
+
+    /// The picture at (u, v) as the client's filtering reads it for a triangle whose texels are `lod` mip levels finer than
+    /// the screen's pixels (0: a texel a pixel): the two nearest levels, each filtered, blended.
+    fn filtered(&self, u: f32, v: f32, lod: f32) -> [u8; 4] {
+        let lod = lod.clamp(0.0, self.mips.len() as f32);
+        let level = |i: usize| if i == 0 { self } else { &self.mips[i - 1] };
+        let (lo, t) = (lod.floor() as usize, lod - lod.floor());
+        let a = level(lo).bilinear(u, v);
+        if t < 1e-3 || lo >= self.mips.len() { return a }
+        let b = level(lo + 1).bilinear(u, v);
+        std::array::from_fn(|k| (a[k] as f32 * (1.0 - t) + b[k] as f32 * t).round() as u8)
+    }
+
+    /// The picture at (u, v) as a filtering client reads it: the four nearest texels blended by distance, wrapping round.
+    fn bilinear(&self, u: f32, v: f32) -> [u8; 4] {
+        let (x, y) = ((u - u.floor()) * self.w as f32 - 0.5, (v - v.floor()) * self.h as f32 - 0.5);
+        let (x0, y0) = (x.floor(), y.floor());
+        let (fx, fy) = (x - x0, y - y0);
+        let at = |i: f32, j: f32| {
+            let (i, j) = (i.rem_euclid(self.w as f32) as usize, j.rem_euclid(self.h as f32) as usize);
+            &self.rgba[(j * self.w + i) * 4..][..4]
+        };
+        let (a, b, c, d) = (at(x0, y0), at(x0 + 1.0, y0), at(x0, y0 + 1.0), at(x0 + 1.0, y0 + 1.0));
+        std::array::from_fn(|k| {
+            let top = a[k] as f32 * (1.0 - fx) + b[k] as f32 * fx;
+            let bottom = c[k] as f32 * (1.0 - fx) + d[k] as f32 * fx;
+            (top * (1.0 - fy) + bottom * fy).round() as u8
+        })
+    }
+}
 
 fn decode(png: &[u8]) -> Option<Texture> {
     let mut decoder = png::Decoder::new(png);
@@ -241,7 +292,7 @@ fn decode(png: &[u8]) -> Option<Texture> {
         png::ColorType::Grayscale => buf[..w * h].iter().flat_map(|&g| [g, g, g, 255]).collect(),
         png::ColorType::Indexed => return None,
     };
-    Some(Texture { w, h, rgba })
+    Some(Texture { w, h, rgba, mips: vec![] }.with_mips())
 }
 
 /// What to draw and how: the animation set to pose by (46 is the picker's standing pose; `None` the T-pose), the
@@ -289,10 +340,10 @@ fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View
     let (w, h) = (view.width_px, view.height_px);
     let scale = h as f32 / view.height;
     let project = |p: [f32; 3]| ((p[0] - view.centre[0]) * scale + w as f32 / 2.0, (view.centre[1] - p[1]) * scale + h as f32 / 2.0, p[2], 1.0);
-    layers_with(model, textures, view.set, None, (w, h), (false, false), &project)
+    layers_with(model, textures, view.set, None, (w, h), (false, false, 1.0), &project)
 }
 
-fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: Option<usize>, frame: Option<f32>, size: (usize, usize), (props, cull): (bool, bool), project: Projection) -> Layers {
+fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: Option<usize>, frame: Option<f32>, size: (usize, usize), (props, client, factor): (bool, bool, f32), project: Projection) -> Layers {
     let world = joints(model, set, frame);
     let materials: HashMap<Vec<u8>, &crate::mdl::Material> = model.items.iter().filter_map(|i| if let Top::Material(n, m) = i { Some((n.to_ascii_lowercase(), m)) } else { None }).collect();
     let mut cache: HashMap<String, Option<Texture>> = HashMap::new();
@@ -350,7 +401,17 @@ fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: O
                 let area = (s[1].0 - s[0].0) * (s[2].1 - s[0].1) - (s[2].0 - s[0].0) * (s[1].1 - s[0].1);
                 if area.abs() < 1e-6 { continue }
                 // A face seen from behind (its corners the other way round on the picture than from outside) is dropped.
-                if cull && area > 0.0 { continue }
+                if client && area > 0.0 { continue }
+                // the mip level: how many texels of the picture fall on one pixel of the final picture
+                let lod = match tex {
+                    Some(tx) if client => {
+                        let (a, b, c) = (tri[0].1, tri[1].1, tri[2].1);
+                        let texels = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])).abs() / 2.0 * (tx.w * tx.h) as f32;
+                        let pixels = area.abs() / 2.0 / (factor * factor);
+                        if texels > 0.0 && pixels > 0.0 { 0.5 * (texels / pixels).log2() } else { 0.0 }
+                    }
+                    _ => 0.0,
+                };
                 let (x0, x1) = (s.iter().map(|p| p.0).fold(f32::INFINITY, f32::min).floor().max(0.0) as usize, (s.iter().map(|p| p.0).fold(f32::NEG_INFINITY, f32::max).ceil().min(w as f32 - 1.0)).max(0.0) as usize);
                 let (y0, y1) = (s.iter().map(|p| p.1).fold(f32::INFINITY, f32::min).floor().max(0.0) as usize, (s.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max).ceil().min(h as f32 - 1.0)).max(0.0) as usize);
                 for y in y0..=y1 {
@@ -370,9 +431,12 @@ fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: O
                             Some(tx) => {
                                 let u = l0 * tri[0].1[0] + l1 * tri[1].1[0] + l2 * tri[2].1[0];
                                 let v = l0 * tri[0].1[1] + l1 * tri[1].1[1] + l2 * tri[2].1[1];
-                                let tx_x = ((u - u.floor()) * tx.w as f32) as usize % tx.w;
-                                let tx_y = ((v - v.floor()) * tx.h as f32) as usize % tx.h;
-                                let p = &tx.rgba[(tx_y * tx.w + tx_x) * 4..][..4];
+                                let p = if client { tx.filtered(u, v, lod) } else {
+                                    let tx_x = ((u - u.floor()) * tx.w as f32) as usize % tx.w;
+                                    let tx_y = ((v - v.floor()) * tx.h as f32) as usize % tx.h;
+                                    let p = &tx.rgba[(tx_y * tx.w + tx_x) * 4..][..4];
+                                    [p[0], p[1], p[2], p[3]]
+                                };
                                 if p[3] < 128 { continue }
                                 [p[0], p[1], p[2]]
                             }
@@ -522,8 +586,9 @@ pub enum Lens {
 }
 
 /// One picture: the pose (`set` at `frame`, `None` the first key; `set` `None` the bind pose), the lens, the size, the outline
-/// width in pixels, whether the duel's props (disk, cards, janken hands) are drawn and whether back faces are dropped as the
-/// client drops them (its default culling: a face is drawn from outside only, docs/client-internals.md).
+/// width in pixels, whether the duel's props (disk, cards, janken hands) are drawn and whether it is drawn as the client draws:
+/// back faces dropped (its default culling: a face is drawn from outside only, docs/client-internals.md) and the pictures
+/// filtered (bilinear) rather than read texel by texel.
 #[derive(Clone, Copy, Debug)]
 pub struct Shot {
     pub set: Option<usize>,
@@ -533,7 +598,7 @@ pub struct Shot {
     pub height_px: usize,
     pub outline: f32,
     pub props: bool,
-    pub cull: bool,
+    pub client: bool,
 }
 
 /// The camera animation set `set` has at `frame` (`None`: its first keys): position and target keys as stored, the field of
@@ -577,7 +642,7 @@ pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Sh
                 let (x, z) = (p[0] * c + p[2] * s, -p[0] * s + p[2] * c);
                 ((x - centre[0]) * scale + bw as f32 / 2.0, (centre[1] - p[1]) * scale + bh as f32 / 2.0, z, 1.0)
             };
-            layers_with(model, textures, shot.set, shot.frame, (bw, bh), (shot.props, shot.cull), &project)
+            layers_with(model, textures, shot.set, shot.frame, (bw, bh), (shot.props, shot.client, factor as f32), &project)
         }
         Lens::Perspective(cam) => {
             let (f, r, u) = look_at(&cam);
@@ -589,7 +654,7 @@ pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Sh
                 if z < 1.0 { return (f32::NAN, f32::NAN, f32::NAN, 0.0) }
                 (bw as f32 / 2.0 + dot(r) / z * focal, bh as f32 / 2.0 - dot(u) / z * focal, z, 1.0 / z)
             };
-            layers_with(model, textures, shot.set, shot.frame, (bw, bh), (shot.props, shot.cull), &project)
+            layers_with(model, textures, shot.set, shot.frame, (bw, bh), (shot.props, shot.client, factor as f32), &project)
         }
     };
     downsample(layers, (bw, bh), shot.outline, (shot.width_px, shot.height_px), factor, background)
@@ -598,6 +663,25 @@ pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Sh
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_filtered_picture_blends_the_texels_between_their_centres() {
+        let t = Texture { w: 2, h: 1, rgba: vec![0, 0, 0, 255, 200, 100, 50, 255], mips: vec![] };
+        assert_eq!(t.bilinear(0.25, 0.5), [0, 0, 0, 255], "a texel's centre is the texel");
+        assert_eq!(t.bilinear(0.5, 0.5), [100, 50, 25, 255], "halfway between the two centres is half of each");
+        assert_eq!(t.bilinear(0.0, 0.5), [100, 50, 25, 255], "the edge wraps round to the other side, as the client's sampler does");
+    }
+    #[test]
+    fn a_picture_seen_small_reads_its_averaged_mip_level() {
+        // one-texel stripes, black and white: seen a texel a pixel they stay stripes, seen four to a pixel they are grey,
+        // as the client's mipmaps make them (a stripe pattern came out flat grey in the game)
+        let rgba = (0..16).flat_map(|i| if i % 2 == 0 { [0, 0, 0, 255] } else { [255, 255, 255, 255] }).collect();
+        let t = Texture { w: 4, h: 4, rgba, mips: vec![] }.with_mips();
+        assert_eq!(t.mips.len(), 2);
+        assert_eq!(t.filtered(0.125, 0.125, 0.0)[0], 0);
+        assert!((t.filtered(0.125, 0.125, 1.0)[0] as i32 - 128).abs() <= 1);
+    }
+
 
     fn key(frame: u16, v: &[f32]) -> Vec<u8> {
         let mut k = frame.to_le_bytes().to_vec();

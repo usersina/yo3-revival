@@ -342,6 +342,27 @@ class CharacterFile(unittest.TestCase):
         rows = self.spec.validate(self.summary())
         self.assertFalse([r for r in rows if r[0] != 'PASS'], self.spec.render(rows))
 
+    def test_the_games_own_hands_on_the_hand_and_its_exp_joint_pass(self):
+        hands = [dict(h, groups=h['groups'] + [h['groups'][0] + '_exp']) for h in self.hands()]
+        self.assertEqual(self.levels(self.summary([self.mesh('coat', 'outfit')] + hands), 'hands'), {('PASS', 'hands')})
+        bad = [dict(h, groups=['L_arm_02']) if h['name'] == 'opt11_goo_L' else h for h in self.hands()]
+        self.assertIn(('FAIL', 'hands'), self.levels(self.summary([self.mesh('coat', 'outfit')] + bad), 'hands'))
+
+    def test_a_rule_the_games_own_mesh_breaks_is_a_warning_and_said_so(self):
+        # a file started from a game body (task models:new -- --game N): the game shows it so, and it is never installed
+        coat = self.mesh('body', 'outfit', open_cuffs=4, props={'yo3_game': 'np005'})
+        rows = [r for r in self.spec.validate(self.summary([coat] + self.hands())) if r[1] == 'wrists']
+        self.assertEqual([r[0] for r in rows], ['WARN'])
+        self.assertIn("the game's own mesh", rows[0][2])
+        rows = [r for r in self.spec.validate(self.summary([dict(coat, props={})] + self.hands())) if r[1] == 'wrists']
+        self.assertEqual([r[0] for r in rows], ['FAIL'])
+
+    def test_a_width_other_than_one_is_warned_as_not_previewed_exactly(self):
+        s = self.summary(scene=dict(yo3_npc='Dartz', yo3_prefix='dz', yo3_donor=5, yo3_width=0.95))
+        self.assertIn(('WARN', 'scene'), self.levels(s, 'scene'))
+        s = self.summary(scene=dict(yo3_npc='Dartz', yo3_prefix='dz', yo3_donor=5, yo3_width=1.0))
+        self.assertNotIn(('WARN', 'scene'), self.levels(s, 'scene'))
+
     def test_the_file_must_say_which_character_it_is(self):
         self.assertIn(('FAIL', 'scene'), self.levels(self.summary(scene={})))
         self.assertIn(('FAIL', 'scene'), self.levels(self.summary(scene=dict(yo3_npc='Dartz', yo3_prefix='Bad-Name', yo3_donor=5))))

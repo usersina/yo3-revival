@@ -16,7 +16,7 @@ fn built(ypk: &Ypk, spec: &str) -> (Model, Vec<(String, Vec<u8>)>) {
 }
 
 fn shot(lens: render::Lens, set: Option<usize>, frame: Option<f32>) -> render::Shot {
-    render::Shot { set, frame, lens, width_px: 90, height_px: 180, outline: 0.0, props: false, cull: false }
+    render::Shot { set, frame, lens, width_px: 90, height_px: 180, outline: 0.0, props: false, client: false }
 }
 
 const SPEC: &str = "avatar:mh001+mh0100,mf001,mb001+mb0010";
@@ -92,17 +92,18 @@ fn the_perspective_picker_view_puts_the_head_in_the_frame_and_a_pose_between_key
 
 #[test]
 fn culling_drops_only_the_faces_seen_from_behind_as_the_client_does() {
-    // The client draws a face from outside only (its default culling). Dropping the back faces keeps the figure as it is
+    // The client draws a face from outside only (its default culling), its pictures filtered. Drawn so, the figure is as it is
     // seen but for the insides glimpsed past an edge (the hair's, a sleeve's: 6% here); with the winding read the wrong way
     // round the far side shows through instead and most of it changes (62%).
     let Some(ypk) = game() else { return };
     let (model, textures) = built(&ypk, SPEC);
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone());
     let cam = render::set_camera(&model, 46, None).unwrap();
-    let at = |cull| render::shot(&model, &tex, &render::Shot { width_px: 200, height_px: 150, cull, ..shot(render::Lens::Perspective(cam), Some(46), None) }, 1, |_, _| [0, 0, 0, 0]);
+    let at = |cull| render::shot(&model, &tex, &render::Shot { width_px: 200, height_px: 150, client: cull, ..shot(render::Lens::Perspective(cam), Some(46), None) }, 1, |_, _| [0, 0, 0, 0]);
     let (all, front) = (at(false), at(true));
     let covered = all.chunks(4).filter(|p| p[3] != 0).count();
-    let changed = all.chunks(4).zip(front.chunks(4)).filter(|(a, b)| a != b).count();
+    // a clear change (filtering moves colours a little everywhere; a face drawn from the wrong side changes them outright)
+    let changed = all.chunks(4).zip(front.chunks(4)).filter(|(a, b)| a.iter().zip(b.iter()).any(|(x, y)| x.abs_diff(*y) > 60)).count();
     assert!(covered > 2000, "the figure is in the picture: {covered}");
     assert!(changed * 6 < covered, "culling changes little of what is seen: {changed} of {covered} pixels");
 }

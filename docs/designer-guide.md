@@ -140,7 +140,25 @@ One command makes the character's file, ready to model in:
 ```bash
 task models:new -- --npc Rafael                      # starts from the doll
 task models:new -- --npc Dartz --from old/dartz.blend   # starts from an earlier model of yours
+task models:new -- --npc Alister --game 5 --out logs/models/try/pegasus.blend   # starts from the game's own Pegasus
 ```
+
+Any of the three opens straight into the [game view](#the-game-view-work-in-blender-see-the-game) and already looks in
+Blender exactly as it will in the game: `task models:match` proves each (the doll as Sartorius, the game's Pegasus as Alister
+and body 3 as Ishizu Ishtar: every shot within 1.2%, 2026-11-29).
+
+**Starting from one of the game's 25 characters** (`--game N`, the body's number) is the quickest way to see how a real
+character is built and to start your own from it: every mesh lands in the collection of its kind (the head's meshes joined
+into one rigged `face`, the hair in `hair`, the body in `outfit`, the six janken hands in `hands`, the disk in `disk`), the
+materials named for their kind, and it plays, paints, checks and compares like any character file. Those meshes are
+Konami's: each carries the object property `yo3_game`, a rule one of them breaks is only a warning ("the game's own mesh"),
+and **the export installs nothing until every one is replaced by your own** (`task models:character` names the ones left).
+`--game` sets the file's body: the character's `body` in engine/added/npcs.json must be the same for the export and the
+comparison. `--out` writes the file anywhere (a scratch place to try things) instead of `logs/models/characters/NAME/`.
+
+Every file also carries **the body's duel disk and cards** as references (`REF_*`, `yo3_prop`): the game puts them in every
+figure's hands, so the game view shows them, switching as the sets do; the disk (with the cards it holds) steps aside when the
+file has a disk of its own, as the game takes it away. `task models:open` adds them to a file made before they came with it.
 
 It writes `logs/models/characters/NAME/NAME.blend`, a copy of the starter for the character's body with everything in
 place:

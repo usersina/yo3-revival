@@ -181,7 +181,7 @@ tasks:
     desc: "One of the game's own 25 characters in Blender to study, textured and weighted, with the game's animations: task models:game -- --body 5 | --npc NAME (logs/models/game/npNNN.blend, local only)"
     cmds: ['python3 tools/models/game-model.py {{.CLI_ARGS}}']
   models:new:
-    desc: "Start a character's Blender file, ready to model in: the starter with the doll (or --from OLD.blend), its scene properties, the game's animations: task models:new -- --npc NAME [--prefix P] [--from OLD.blend] (logs/models/characters/NAME/)"
+    desc: "Start a character's Blender file in the game view: from the doll, --from OLD.blend, or --game N (one of the game's 25 characters, sorted into parts; Konami's meshes are never installed), with the body's disk and cards and the game's animations: task models:new -- --npc NAME [--prefix P] [--from OLD.blend | --game N] [--out FILE.blend] (logs/models/characters/NAME/)"
     cmds: ['python3 tools/models/new-character.py {{.CLI_ARGS}}']
   models:open:
     desc: "Open a character's .blend in Blender with the game view: as the game shows it (look, size, picker, cut-ins, faces, 2D face painting), and Check, Compare with game, Export to game in 3D view > sidebar > YO3: task models:open -- FILE.blend (docs/designer-guide.md, The game view)"

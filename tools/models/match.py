@@ -7,11 +7,12 @@
 
 1. Blender renders each shot through the set's own camera at the game's size (`46@0` the picker; `NAME@F` a set at frame F,
    or at that fraction of its length under 1).
-2. The file's parts are exported as `task models:character` exports them (`--dry-run`: checked, nothing installed), converted
+2. The file's parts are exported as `task models:character` exports them (`--no-rules`: whatever the rules say, nothing installed), converted
    under scratch names and worn on the character's figure (engine/added/npcs.json, with the file's height and width).
 3. The launcher's renderer draws the same sets at the same frames (`part_preview --views match`).
 4. Each pair is compared where either shows the figure: the share of those pixels that differ visibly (any channel by more
-   than 48 of 255 from every pixel within one of it in the other picture: edge smoothing differs by half a pixel). Writes DIR/match.png (Blender | game | difference, a row per shot) and prints `match sheet: PATH` and a
+   than 48 of 255 from every pixel within one of it in the other picture, in a patch of at least 2x2 such pixels: edge
+   smoothing and hairline strokes land half a pixel apart in the two renderers, which nobody sees). Writes DIR/match.png (Blender | game | difference, a row per shot) and prints `match sheet: PATH` and a
    line per shot. Exit status 1 when a shot differs on more than `--max` percent (default 2.0).
 DIR: logs/models/match/NPC. Needs Blender, the game's files, the Rust toolchain and Pillow."""
 import json, os, shutil, subprocess, sys
@@ -46,6 +47,11 @@ def compare(a, b, bg):
         return best
     d = np.maximum(nearest(A, B), nearest(B, A))
     bad = (d > 48) & figure
+    # and is part of a 2x2 patch that differs: a hairline ink stroke lands on the next pixel in one renderer and not the
+    # other, which nobody sees; a hand, a piece or a colour that differs covers patches
+    block = lambda m: m & np.roll(m, 1, 0) & np.roll(m, 1, 1) & np.roll(np.roll(m, 1, 0), 1, 1)
+    b = block(bad)
+    bad = b | np.roll(b, -1, 0) | np.roll(b, -1, 1) | np.roll(np.roll(b, -1, 0), -1, 1)
     share = 100.0 * bad.sum() / max(figure.sum(), 1)
     heat = np.zeros(A.shape, np.uint8); heat[..., :] = 30
     heat[figure] = (A[figure] // 3).astype(np.uint8)
@@ -70,7 +76,7 @@ def main(argv):
     if os.path.isdir(work): shutil.rmtree(work)
     shutil.move(tmp, work)
     # 2. the parts, exported as the game gets them
-    code, out = run([sys.executable, os.path.join(HERE, 'character.py'), blend, '--dry-run'])
+    code, out = run([sys.executable, os.path.join(HERE, 'character.py'), blend, '--no-rules'])
     if code: print(out[-2500:], file=sys.stderr); return 1
     exported = os.path.join(mk.WORK, 'character', who['name'].replace(' ', '_'))
     parts = os.path.join(work, 'parts'); os.makedirs(parts)
@@ -79,7 +85,7 @@ def main(argv):
         glb = os.path.join(exported, spec.part_name(doc['prefix'], kind) + '.glb')
         if not os.path.isfile(glb): continue
         name = 'mx_' + spec.SUFFIX[kind]
-        args = [sys.executable, os.path.join(HERE, 'gltf-to-mdl.py'), glb, parts, '--name', name]
+        args = [sys.executable, os.path.join(HERE, 'gltf-to-mdl.py'), glb, parts, '--name', name, '--no-rig-check']   # the rules check the rig
         if kind == 'disk': args += ['--frame', ('duel_disc_' + name)[:30]]
         code, out = run(args)
         if code: print(out[-1500:], file=sys.stderr); return 1

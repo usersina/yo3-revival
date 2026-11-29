@@ -3,7 +3,7 @@
 character it is, what each part is and how each moves (docs/designer-guide.md, "The character file"; the rules are
 tools/models/charspec.py, and the starter's `yo3_check.py` checks them inside Blender).
 
-    python3 tools/models/character.py FILE.blend [--npc NAME] [--prefix P] [--dry-run] [--no-preview]
+    python3 tools/models/character.py FILE.blend [--npc NAME] [--prefix P] [--dry-run] [--no-preview] [--no-match] [--no-rules]
     task models:character -- FILE.blend
 
 Steps, none of which changes the design:
@@ -19,7 +19,9 @@ Steps, none of which changes the design:
 6. **Match** (`match.py`): the picker and four cut-ins rendered by Blender's game view and by the launcher's renderer, compared:
    the game shows what the file showed in Blender (`logs/models/match/NPC/match.png`). `--no-match` skips it.
 
-Then rebuild and look at it live (docs/custom-npcs.md, "Live check"). `--dry-run` stops after step 3."""
+Then rebuild and look at it live (docs/custom-npcs.md, "Live check"). `--dry-run` stops after step 3; `--no-rules` exports the
+parts as they are whatever the rules say, installing nothing (what `task models:match` compares). A file holding the game's
+own meshes (`task models:new -- --game N`) installs nothing until they are replaced."""
 import json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -65,7 +67,8 @@ def main(argv):
         if opt(argv, '--' + k): summary['scene']['yo3_' + k] = opt(argv, '--' + k)
     rows = spec.validate(summary)
     print(spec.render(rows))
-    if any(r[0] == 'FAIL' for r in rows): print('the file breaks a rule: nothing done. Fix the FAIL lines above.', file=sys.stderr); return 1
+    loose = '--no-rules' in argv          # task models:match: the parts exported as they are, to compare looks, whatever the rules say
+    if any(r[0] == 'FAIL' for r in rows) and not loose: print('the file breaks a rule: nothing done. Fix the FAIL lines above.', file=sys.stderr); return 1
     st = spec.settings(summary)
     who, _ = mk.npc(st['npc'])
     if int(who.get('body', 5)) != st['donor']:
@@ -99,8 +102,14 @@ def main(argv):
         for l in lines:
             if l.startswith(('FAIL', 'WARN')) or l.startswith('      fix'): print('   ', l)
         failed |= any(l.startswith('FAIL') for l in lines)
-    if failed: print('a part failed its check: nothing installed.', file=sys.stderr); return 1
-    if '--dry-run' in argv: say('dry run: nothing installed'); return 0
+    if failed and not loose: print('a part failed its check: nothing installed.', file=sys.stderr); return 1
+    if '--dry-run' in argv or loose: say('dry run: nothing installed'); return 0
+    # the game's own meshes (a file started with `task models:new -- --game N`) are Konami's: never installed into the repository
+    konami = sorted(o['name'] for o in summary['objects'] if o.get('props', {}).get('yo3_game') and o['collection'] in spec.COLLECTIONS)
+    if konami:
+        print('these pieces are the game\'s own (object property yo3_game): replace each with your own before installing: %s. '
+              'Preview, Check and Compare with game work as they are (`--dry-run`, task models:match).' % ', '.join(konami), file=sys.stderr)
+        return 1
 
     # 4. install
     install = mk.load('install', 'install.py')

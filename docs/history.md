@@ -85,6 +85,18 @@ used by the comparison). What is left is a width other than 1.0: the game widens
 widened posed figure is a few pixels off at a far limb; the check warns and the guide says to model the build in the mesh.
 At width 1.0 every shot matches within 0.4%. Dartz's working file is back to the designer's version the owner preferred.
 
+## 2026-11-29 — Start a character file from anything: the doll, a model of yours, or the game's own
+
+To see quickly how a character looks and start one, `task models:new` now starts a character file from any of the game's 25
+characters as well as the doll or an earlier model, each opening in the game view and matching the game. Starting from the
+game's Pegasus showed where the tools had assumed our own models: his face mesh is partly weighted to the neck (sorted by
+where most weight sits now), his janken hands use `L_hand_exp` (the hands rule accepts it), and his own sleeves sit 2.2 off
+the arm line measured on the avatar body (a rule the game's own mesh breaks is a warning). The comparison then found the
+rest: the doll's file had no disk or cards while the game puts the body's in its hands (every file carries them as
+references now, the disk's own cards going with the disk as the game takes them away), and the launcher's renderer read
+pictures texel by texel where the client filters them with mipmaps (its comparison mode now filters too). A file holding the
+game's meshes installs nothing: they are Konami's.
+
 ## 2026-11-29 — The character file: Blender as the source of truth
 
 Dartz's new model (a CC BY 4.0 Sketchfab mesh the owner reworked in Blender) went into the game and broke in four ways, each
