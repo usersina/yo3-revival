@@ -26,16 +26,12 @@ class DashboardWorkflow(unittest.TestCase):
         self.assertEqual(release['concurrency'],ui['concurrency'])
         self.assertEqual(ui['concurrency']['queue'],'max')
         self.assertEqual(ui['concurrency']['cancel-in-progress'],'false')
-        # The home VM runner is off until next month (2026-11-26): every job runs on GitHub's pinned Ubuntu, and keeps
-        # its home line commented out to switch back.
         for name in ['release.yml','containers.yml','dashboard.yml']:
-            text=(ROOT/'.github/workflows'/name).read_text()
             for job in workflow(name)['jobs'].values():
-                if 'runs-on' in job:self.assertIn(job['runs-on'],[['self-hosted','home'],'ubuntu-26.04'])
+                if 'runs-on' in job:self.assertEqual(job['runs-on'],['self-hosted','home'])
                 for step in job.get('steps',[]):
                     if step.get('uses','').startswith('actions/checkout@'):
                         self.assertEqual(step.get('with',{}).get('persist-credentials'),'false')
-            self.assertEqual(text.count('# runs-on: [self-hosted, home]'),text.count('runs-on: ubuntu-26.04'))
 
     def test_eligibility_and_both_image_gates_precede_deployment_and_safe_cleanup(self):
         job=workflow('dashboard.yml')['jobs']['deliver']
@@ -69,6 +65,24 @@ class DashboardWorkflow(unittest.TestCase):
         self.assertIn('rhysd/actionlint/releases/download/v1.7.12/',lint['run'])
         self.assertIn('sha256sum -c',lint['run'])
         self.assertIn('GITHUB_PATH',lint['run'])
+
+    def test_release_tests_run_once_in_the_release_build_against_the_shipped_engine(self):
+        # One optimized build for the bundles and every test, and one test run (2026-11-29: a debug run, a second debug run
+        # against the shipped engine and a separate release smoke run took the v0.1.28 job past two hours).
+        job=workflow('release.yml')['jobs']['release']
+        steps=job['steps'];names=[s.get('name','') for s in steps]
+        runs=[s.get('run','') for s in steps]
+        tests=[r for r in runs if 'nextest run' in r or 'test-shipped.sh' in r]
+        self.assertEqual(len(tests),1,tests)
+        self.assertIn('test-shipped.sh',tests[0])
+        self.assertIn('--workspace --release',tests[0])
+        self.assertIn('YO3_SMOKE=all',tests[0])
+        bundles=next(i for i,r in enumerate(runs) if 'tools/release/release.sh' in r)
+        self.assertLess(bundles,runs.index(tests[0]),'the tests use the bundles\' engine and build')
+        self.assertEqual(job['env']['YO3_VERSION'],job['env']['VERSION'],'the tests and bundles share one build')
+        browser=steps[names.index('Dashboard browser and real API contracts')]
+        self.assertEqual(browser['env']['YO3_DASHBOARD_RELEASE'],'1')
+        self.assertIn('YO3_DASHBOARD_RELEASE',(ROOT/'dashboard/playwright.config.ts').read_text())
 
     def test_release_cleanup_reads_host_state_and_probes_before_deleting(self):
         steps=workflow('release.yml')['jobs']['cleanup']['steps']

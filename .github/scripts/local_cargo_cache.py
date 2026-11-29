@@ -24,16 +24,21 @@ def workspace_packages(repo: Path) -> set[str]:
 
 
 def prune(cache: Path, packages: set[str]) -> int:
-    """Removes every earlier build of this repository's own crates (Cargo's `<profile>/build/<package>/<hash>`, for the host
-    and the Windows target): a new commit rebuilds them anyway, and kept they piled up (223 builds of yo3-server, 33 of
-    37 GiB, until the disk filled mid-run). Third-party crates, the part worth keeping, stay. Bytes removed."""
+    """Removes the earlier builds of this repository's own crates (Cargo's `<profile>/build/<package>/<hash>`, for the host
+    and the Windows target), keeping each one's newest: kept all, they piled up (223 builds of yo3-server, 33 of 37 GiB,
+    until the disk filled mid-run). The newest is the next run's to reuse: yo3-engine's holds the rules engine's C/C++ core
+    and Lua, a few minutes of compiling that a commit which leaves them alone need not repeat (removed with the rest, every
+    release built them again, until 2026-11-29). Third-party crates, the part worth keeping, stay. Bytes removed."""
     removed = 0
     for build in list(cache.glob('*/build')) + list(cache.glob('*/*/build')):
         for package in packages:
             folder = build / package
-            if folder.is_dir() and not folder.is_symlink():
-                removed += int(subprocess.check_output(['du', '-sk', '--', str(folder)], text=True).split()[0]) * 1024
-                shutil.rmtree(folder)
+            if not folder.is_dir() or folder.is_symlink():
+                continue
+            hashes = sorted((d for d in folder.iterdir() if d.is_dir() and not d.is_symlink()), key=lambda d: d.stat().st_mtime)
+            for old in hashes[:-1]:
+                removed += int(subprocess.check_output(['du', '-sk', '--', str(old)], text=True).split()[0]) * 1024
+                shutil.rmtree(old)
     return removed
 
 

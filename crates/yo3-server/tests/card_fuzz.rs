@@ -9,6 +9,10 @@
 //!
 //! Which cards: `YO3_FUZZ_ROWS=5206-5300` (rows of engine/added/cards.tsv), or `YO3_FUZZ_CARDS=11173,5180` (the ids the
 //! client knows), else every 15th added card. `YO3_FUZZ_DUELS=n` duels per card and mode (3). `task check:fuzz`.
+//!
+//! The every-15th cards are split into [`SHARDS`] tests that run side by side (one serial test of them took 15 minutes,
+//! the release CI's longest, until 2026-11-29), each reporting its own cards (`card-fuzz-N.json`); cards chosen by
+//! `YO3_FUZZ_ROWS` or `YO3_FUZZ_CARDS` play in the first shard alone, reported in `card-fuzz.json`.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -51,8 +55,31 @@ fn script(dir: &Path, code: u64) -> String {
         .unwrap_or_default()
 }
 
+/// How many tests share the every-15th cards.
+const SHARDS: usize = 8;
+
+macro_rules! shards {
+    ($($name:ident = $n:expr),*) => { $(#[test] fn $name() { fuzz($n) })* };
+}
+shards!(every_chosen_card_plays_and_its_effects_are_reported_0 = 0, every_chosen_card_plays_and_its_effects_are_reported_1 = 1,
+    every_chosen_card_plays_and_its_effects_are_reported_2 = 2, every_chosen_card_plays_and_its_effects_are_reported_3 = 3,
+    every_chosen_card_plays_and_its_effects_are_reported_4 = 4, every_chosen_card_plays_and_its_effects_are_reported_5 = 5,
+    every_chosen_card_plays_and_its_effects_are_reported_6 = 6, every_chosen_card_plays_and_its_effects_are_reported_7 = 7);
+
 #[test]
-fn every_chosen_card_plays_and_its_effects_are_reported() {
+fn the_shards_cover_every_fifteenth_card_once() {
+    let cards: Vec<usize> = (0..1000).collect();
+    let mut seen: Vec<usize> = (0..SHARDS).flat_map(|shard| cards.iter().copied().filter(move |&i| default_choice(i, shard))).collect();
+    seen.sort();
+    assert_eq!(seen, cards.iter().copied().filter(|i| i.is_multiple_of(15)).collect::<Vec<_>>());
+}
+
+/// Whether the `i`th non-token added card is shard `shard`'s by default: every 15th card, dealt round the shards.
+fn default_choice(i: usize, shard: usize) -> bool {
+    i.is_multiple_of(15) && (i / 15) % SHARDS == shard
+}
+
+fn fuzz(shard: usize) {
     let Some(dir) = engine_dir() else { return };
     let added = yo3_data::added::Added::load(&dir).expect("engine/added-cards.json");
     let anime_map: Json = serde_json::from_str(&std::fs::read_to_string(dir.join("anime-cards.json")).unwrap()).unwrap();
@@ -75,9 +102,16 @@ fn every_chosen_card_plays_and_its_effects_are_reported() {
         Some(a.trim().parse::<u16>().ok()?..=b.trim().parse::<u16>().ok()?)
     });
     let ids: Vec<u16> = std::env::var("YO3_FUZZ_CARDS").ok().map(|v| v.split(',').filter_map(|c| c.trim().parse().ok()).collect()).unwrap_or_default();
+    let chosen = rows.is_some() || !ids.is_empty();
+    if chosen && shard != 0 {
+        return;
+    }
     let cards: Vec<_> = added.cards.iter().filter(|c| !c.token).enumerate()
-        .filter(|(i, c)| if let Some(r) = &rows { r.contains(&c.row) } else if !ids.is_empty() { ids.contains(&c.cid) } else { i % 15 == 0 })
+        .filter(|(i, c)| if let Some(r) = &rows { r.contains(&c.row) } else if !ids.is_empty() { ids.contains(&c.cid) } else { default_choice(*i, shard) })
         .map(|(_, c)| c).collect();
+    if cards.is_empty() && !chosen {
+        return;
+    }
     assert!(!cards.is_empty(), "no card chosen");
     let duels = env_u64("YO3_FUZZ_DUELS", 3);
     // The cards a player can hold, by name: the game's (when it is installed) and the added ones.
@@ -157,7 +191,7 @@ fn every_chosen_card_plays_and_its_effects_are_reported() {
             r["activated"], r["never_activated"], r["unmet"]);
     }
     eprintln!("{} card-modes fuzzed, {} flagged for a scenario test", report.len(), flagged.len());
-    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("card-fuzz.json");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join(if chosen { "card-fuzz.json".to_string() } else { format!("card-fuzz-{shard}.json") });
     std::fs::write(&out, serde_json::to_string_pretty(&json!({"cards": report})).unwrap()).unwrap();
     assert!(failures.is_empty(), "{} duel(s) failed:\n{}", failures.len(), failures.join("\n\n"));
 }

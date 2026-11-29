@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-11-29 — Release CI back on the home runner, built once and tested once](#2026-11-29--release-ci-back-on-the-home-runner-built-once-and-tested-once)
 - [2026-11-20 · Staff MFA and a restore rehearsal on the hosted server](#2026-11-20--staff-mfa-and-a-restore-rehearsal-on-the-hosted-server)
 - [2026-11-21 — Special Packs, event titles and normal ways to the missing cards and recipes (#18, #19)](#2026-11-21--special-packs-event-titles-and-normal-ways-to-the-missing-cards-and-recipes-18-19)
 - [2026-11-27 — The anime's missing cards, anime-only batches 1-34 (#75)](#2026-11-27--the-animes-missing-cards-anime-only-batches-1-34-75)
@@ -67,6 +68,21 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-11-29 — Release CI back on the home runner, built once and tested once
+
+The v0.1.28 release run was cancelled at its two-hour limit, still in its debug tests, on GitHub's 4-vCPU runner (v0.1.27's
+had taken about 1h55: debug tests 58 min, a second, debug run against the shipped engine 22, bundles 12, a release smoke
+run 9, browser contracts 9). Every job is back on `[self-hosted, home]`, and the release job builds once in release
+(bundles first) and runs the workspace's tests once against the bundle's engine with every added card's smoke test
+(`test-shipped.sh --workspace --release`, `YO3_SMOKE=all`); the browser contracts use the same build. Measured where the
+time went: an engine start with the anime versions on took 0.86 s, a quadratic scan in `Cards::open_with` (now an index:
+0.1 s), and each scenario with cards on the field started a second engine (now its own answers): the ~2,300 scenario
+tests were 76% of the run. The per-card fuzz and the added cards' smoke test are eight tests each. The runner's Cargo
+cache keeps each of our crates' newest build (the engine's C/C++ core with it). On the development machine the whole
+suite in release went from 39.8 minutes (16,070 CPU-seconds) to 8.7 (4,694), every test passing both times. Not yet run
+on the runner itself. sccache was considered and left out: the runner keeps its target directory, and our crates miss
+any cache. `Cargo.toml` optimises `yo3-engine` and `serde_json` in dev builds too (local debug runs).
 
 ## 2026-11-20 · Staff MFA and a restore rehearsal on the hosted server
 

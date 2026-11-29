@@ -46,15 +46,31 @@ fn every_added_card_loads_its_script() {
     }
 }
 
-/// Tier 2: the chosen cards (`YO3_SMOKE`, the module's comment) start on the field and play two turns each way.
-#[test]
-fn the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error() {
+/// How many tests share tier 2's cards: with `YO3_SMOKE=all` (the release CI) one serial test was the run's longest.
+const SHARDS: usize = 8;
+
+macro_rules! shards {
+    ($($name:ident = $n:expr),*) => { $(#[test] fn $name() { smoke($n) })* };
+}
+// Tier 2: the chosen cards (`YO3_SMOKE`, the module's comment) start on the field and play two turns each way, dealt
+// round SHARDS tests that run side by side.
+shards!(the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_0 = 0,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_1 = 1,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_2 = 2,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_3 = 3,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_4 = 4,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_5 = 5,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_6 = 6,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_7 = 7);
+
+fn smoke(shard: usize) {
     let Some(dir) = engine_dir() else { return };
     let added = yo3_data::added::Added::load(&dir).expect("engine/added-cards.json");
     let cards: Vec<&AddedCard> = added.cards.iter().filter(|c| !c.token).collect();
     let chosen = chosen(&dir, &cards);
-    let cards: Vec<&AddedCard> = cards.into_iter().filter(|c| chosen.contains(&c.row)).collect();
-    eprintln!("smoke: {} added card(s) play two turns", cards.len());
+    let cards: Vec<&AddedCard> = cards.into_iter().filter(|c| chosen.contains(&c.row)).enumerate()
+        .filter(|(i, _)| i % SHARDS == shard).map(|(_, c)| c).collect();
+    eprintln!("smoke: {} added card(s) play two turns (shard {shard} of {SHARDS})", cards.len());
     let mut failures = vec![];
     // Each card as printed (anime cards off), and each printed card again with anime cards on, when it may play its anime
     // version (engine/anime-cards.json); an anime-only card only ever plays with them on.

@@ -318,6 +318,15 @@ impl Cards {
         // the added card's, and that card's passcodes name nothing the client has.
         let owner: HashMap<u32, u32> = added_cards.iter().map(|&(cid, code, _)| (cid, code)).collect();
         cid_of.retain(|id, cid| owner.get(cid).is_none_or(|&code| *id == code || alias.get(id) == Some(&code)));
+        // The official artworks that alias each passcode, once: scanned for every added card, every row cost the anime
+        // engine's start 0.6 s (thousands of added cards by tens of thousands of rows), paid by each of the ~2,300 scenario
+        // tests (2026-11-29).
+        let mut aliased: HashMap<u32, Vec<u32>> = HashMap::new();
+        for (&id, &of) in &alias {
+            if of != 0 {
+                aliased.entry(of).or_default().push(id);
+            }
+        }
         for (cid, code, anime_only) in added_cards {
             if anime_only && !anime {
                 continue;
@@ -326,7 +335,8 @@ impl Cards {
                 return Err(format!("{}: card {cid} plays {code}, which the card data lacks", added.display()));
             }
             passcode_of.insert(cid, code);
-            for id in rows.keys().copied().filter(|id| *id == code || alias.get(id) == Some(&code)).collect::<Vec<_>>() {
+            cid_of.insert(code, cid);
+            for &id in aliased.get(&code).into_iter().flatten() {
                 cid_of.insert(id, cid);
             }
         }

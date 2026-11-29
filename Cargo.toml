@@ -70,6 +70,16 @@ yo3-tunnel = { path = "crates/yo3-tunnel" }
 [profile.dev.package.yo3-data]
 opt-level = 2
 
+# The rules engine program the tests start for every duel (its EDOPro core and Lua are optimised by its build script
+# whatever the profile; its own code, the duel bot's look-ahead and the JSON messages each step, are not): unoptimised it
+# ran the engine-heavy tests about six times slower (the v0.1.27 release CI: anime_only_02 519 s with a debug engine
+# program, 83 s with the bundle's).
+[profile.dev.package.yo3-engine]
+opt-level = 3
+
+[profile.dev.package.serde_json]
+opt-level = 3
+
 [workspace.lints.rust]
 # Native Windows integration requires FFI. Keep unsafe operations explicit inside unsafe functions too.
 unsafe_op_in_unsafe_fn = "deny"

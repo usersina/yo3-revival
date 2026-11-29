@@ -33,10 +33,9 @@ curl, and 32-bit MinGW GCC/binutils (`i686-w64-mingw32-gcc`, `i686-w64-mingw32-d
 The GUI also needs pkg-config and X11/Wayland/xkbcommon development libraries; on Debian/Ubuntu these are
 `pkg-config libx11-dev libwayland-dev libxkbcommon-dev`.
 X11 startup also needs `libxcursor1 libx11-xcb1 libxi6 libxkbcommon-x11-0` at runtime.
-The self-hosted release runner has them installed as one-time prerequisites; jobs do not have sudo access. Since 2026-11-26 the jobs run on GitHub's `ubuntu-26.04` runners instead (the home VM is off until next month;
-each workflow keeps its `[self-hosted, home]` line commented out): the release job installs these with apt, frees the
-runner's unused toolchains and builds on `/mnt`, and caches with `Swatinem/rust-cache` (the home VM's
-`local_cargo_cache.py` step is commented out). To switch back, swap the two `runs-on` lines and the cache steps.
+The self-hosted release runner has them installed as one-time prerequisites; jobs do not have sudo access. Every
+workflow job runs on it (`[self-hosted, home]`; from 2026-11-26 to 2026-11-29 they ran on GitHub's `ubuntu-26.04`
+runners while the home VM was off). How the release job is laid out for speed: [Release CI](#release-ci).
 
 The root `Cargo.toml` owns the shared crate version, edition, license, Rust baseline, dependency versions and lint
 settings. Every crate inherits them; crate-specific features such as Iced's renderer and Windows APIs stay in that
@@ -114,6 +113,39 @@ no game, and the release builds it names (the Linux server, and the Windows `yo3
 ```bash
 YO3_WINEPREFIX=/tmp/wine-direct YO3_GAME_DIR="$HOME/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3" task check:mod
 ```
+
+### Release CI
+
+The release job (`.github/workflows/release.yml`) on the home runner builds once and tests once (2026-11-29):
+
+- **One optimized build.** `tools/release/release.sh` builds the bundles in release, and the tests run in release too,
+  with the same `YO3_VERSION` in the job's environment, so they reuse that build instead of making a second, debug one.
+  The browser contracts start their API server from it as well (`YO3_DASHBOARD_RELEASE=1` in
+  `dashboard/playwright.config.ts`). Only Clippy's check build is a debug one.
+- **One test run, against the engine the bundles ship.** `tools/engine/test-shipped.sh BUNDLE --workspace --release`
+  runs every crate's tests with the extracted Desktop bundle's rules engine and card scripts, with `YO3_SMOKE=all` (every
+  added card's smoke test). It replaces a debug test run, a second debug run of the server's and engine's tests
+  against the shipped engine, and a separate release smoke run.
+- **No long pole.** The per-card fuzz and the added cards' smoke test each run as eight tests side by side
+  (`tests/card_fuzz.rs`, `tests/added_cards_smoke.rs`); each was one serial test, the fuzz alone 15 minutes.
+- **A cheap engine start.** The ~2,300 scenario tests start an engine each: with the anime versions on its start took
+  0.86 s (`Cards::open_with` scanned every card row for each added card) and a scenario with cards on the field started a
+  second engine to ask their types. Now 0.1 s, and one engine.
+- **Warm Cargo output.** `local_cargo_cache.py` keeps the target directory on the runner and each of our crates' newest
+  build, so a commit that leaves the rules engine's C/C++ core alone does not compile it again.
+
+Measured on the development machine (12 threads, 2026-11-29), the whole workspace suite in release: 39.8 minutes and
+16,070 CPU-seconds before the engine-start fix and the shards, 8.7 minutes and 4,694 CPU-seconds after (with the build);
+every test passed both times. The home runner has 6 vCPUs.
+
+Why it was slow, measured on the v0.1.27 run (GitHub's 4-vCPU runner): debug tests 58 min, the shipped-engine rerun
+22 min, bundles 12 min, the release smoke run 9 min and the browser contracts 9 min, about 1h55 in all; the v0.1.28
+run passed its two-hour limit in its debug tests. The engine program's own code unoptimised was the biggest cost
+(`anime_only_02`: 519 s against a debug engine program, 83 s against the bundle's), which also slowed local debug runs:
+`Cargo.toml` now optimises `yo3-engine` and `serde_json` in the dev profile. sccache (as in
+[this write-up](https://rolandsdev.blog/posts/faster-rust-ci-sccache-and-cargo-llvm-cov/)) is not used: it pays off when
+jobs start from an empty target directory, and the home runner keeps its own; our crates, which a commit changes,
+miss any cache.
 
 A new Python test goes in `tools/<area>/test_*.py` (unittest, standard library) and is registered in
 `tools/check.py`: in `PY` if it needs nothing outside the repository, else in `OTHER` with what it needs.

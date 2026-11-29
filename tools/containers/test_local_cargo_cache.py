@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Actual checkout cleanup and Cargo rebuilds, plus bounded, repository-owned cache eviction."""
-import importlib.util
+import os, importlib.util
 from pathlib import Path
 import subprocess
 import shutil
@@ -70,12 +70,15 @@ class LocalCargoCache(unittest.TestCase):
         (self.repo / 'crates/yo3-thing').mkdir(parents=True)
         (self.repo / 'crates/yo3-thing/Cargo.toml').write_text('[package]\nname = "yo3-thing"\nversion = "0.0.0"\n')
         cache.prepare(self.repo, self.home)
-        for folder in ['debug/build/yo3-thing/0123', 'release/build/yo3-thing/4567', 'x86_64-pc-windows-gnu/release/build/yo3-thing/89ab',
-                       'debug/build/serde/cdef', 'debug/deps']:
+        for n, folder in enumerate(['debug/build/yo3-thing/0123', 'debug/build/yo3-thing/0124', 'release/build/yo3-thing/4567',
+                                    'x86_64-pc-windows-gnu/release/build/yo3-thing/89ab', 'debug/build/serde/cdef', 'debug/deps']):
             (self.saved / folder).mkdir(parents=True)
             (self.saved / folder / 'artifact').write_text('x' * 4096)
+            os.utime(self.saved / folder, (1_000_000 + n, 1_000_000 + n))
         self.assertIn('reused', cache.prepare(self.repo, self.home))
-        self.assertFalse(any((self.saved / p).exists() for p in ['debug/build/yo3-thing', 'release/build/yo3-thing', 'x86_64-pc-windows-gnu/release/build/yo3-thing']))
+        self.assertFalse((self.saved / 'debug/build/yo3-thing/0123').exists(), 'an earlier build of our own crate goes')
+        for kept in ['debug/build/yo3-thing/0124', 'release/build/yo3-thing/4567', 'x86_64-pc-windows-gnu/release/build/yo3-thing/89ab']:
+            self.assertTrue((self.saved / kept / 'artifact').exists(), f'the newest build stays for the next run: {kept}')
         self.assertTrue((self.saved / 'debug/build/serde/cdef/artifact').exists(), 'a dependency stays')
         self.assertTrue((self.saved / 'debug/deps/artifact').exists())
 
@@ -103,16 +106,10 @@ class LocalCargoCache(unittest.TestCase):
         flow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
         steps = flow['jobs']['release']['steps']
         names = [s.get('name') for s in steps]
-        if flow['jobs']['release']['runs-on'] == 'ubuntu-26.04':
-            # GitHub's runner while the home VM is off (2026-11-26): rust-cache, the local cache's step kept commented out.
-            text = (ROOT / '.github/workflows/release.yml').read_text()
-            self.assertIn('#   run: python3 .github/scripts/local_cargo_cache.py', text)
-            self.assertTrue(any(s.get('uses', '').startswith('Swatinem/rust-cache@') for s in steps))
-        else:
-            self.assertFalse(any(s.get('uses', '').startswith('Swatinem/rust-cache@') for s in steps))
-            step = steps[names.index('Reuse the runner’s local Cargo output')]
-            self.assertIn('local_cargo_cache.py', step['run'])
-            self.assertLess(names.index(step['name']), names.index('Lints'))
+        self.assertFalse(any(s.get('uses', '').startswith('Swatinem/rust-cache@') for s in steps))
+        step = steps[names.index('Reuse the runner’s local Cargo output')]
+        self.assertIn('local_cargo_cache.py', step['run'])
+        self.assertLess(names.index(step['name']), names.index('Lints'))
         self.assertIn('python3 tools/check.py py', '\n'.join(s.get('run', '') for s in steps))
         checks_spec = importlib.util.spec_from_file_location('checks', ROOT / 'tools/check.py')
         checks = importlib.util.module_from_spec(checks_spec)

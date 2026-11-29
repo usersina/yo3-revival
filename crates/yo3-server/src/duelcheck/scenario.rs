@@ -103,9 +103,10 @@ pub fn card(name: &str) -> u16 {
     }
 }
 
-/// The engine's card type of a Konami id (a throwaway engine's card data), for where a spawned card is kept first.
-fn engine_type(engine: &mut Option<Engine>, cid: u16) -> Option<u64> {
-    engine.as_mut()?.cards(&[(cid, "")]).ok()?.first()?["data"]["type"].as_u64()
+/// The engine's card type of a Konami id (its card data, asked before the duel starts), for where a spawned card is
+/// kept first. The scenario's own engine answers: a second engine for it cost each scenario test an engine start.
+fn engine_type(engine: &mut Engine, cid: u16) -> Option<u64> {
+    engine.cards(&[(cid, "")]).ok()?.first()?["data"]["type"].as_u64()
 }
 
 /// A duel between the planned side (engine team 0, which goes first) and a passive opponent.
@@ -184,11 +185,10 @@ impl Scenario {
         let mut owned: [(Vec<u16>, Vec<u16>); 2] = [(decks[0].0.to_vec(), decks[0].1.to_vec()), (decks[1].0.to_vec(), decks[1].1.to_vec())];
         if !field.is_empty() {
             // By the versions this duel plays: the anime Five-Headed Dragon is a Ritual Monster, in the Main Deck.
-            let mut types = Engine::start_rules(dir, anime, revival).ok();
-            let mut extra_of = |cid: u16| -> bool { engine_type(&mut types, cid).is_some_and(|t| t & (0x40 | 0x2000 | 0x80_0000) != 0) };
             for s in &field {
+                let extra = engine_type(&mut engine, s.cid).is_some_and(|t| t & (0x40 | 0x2000 | 0x80_0000) != 0);
                 let deck = &mut owned[s.team as usize & 1];
-                if extra_of(s.cid) { deck.1.push(s.cid) } else { deck.0.insert(0, s.cid) }
+                if extra { deck.1.push(s.cid) } else { deck.0.insert(0, s.cid) }
             }
             engine.spawn_at_start(field);
         }

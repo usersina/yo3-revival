@@ -20,8 +20,7 @@ jobs:
   prepare:
     name: Changelog
     if: github.ref == 'refs/heads/main'
-    # runs-on: [self-hosted, home]  # the home VM runner, off until next month (2026-11-26)
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, home]
     outputs:
       version: ${{ steps.changelog.outputs.version }}
       release: ${{ steps.changelog.outputs.release }}
@@ -47,18 +46,20 @@ jobs:
     name: Verify code and prepare ${{ needs.prepare.outputs.version }}
     needs: prepare
     if: needs.prepare.outputs.release == 'true'
-    # runs-on: [self-hosted, home]  # the home VM runner, off until next month (2026-11-26)
-    runs-on: ubuntu-26.04
-    # The debug tests alone take about 36 minutes since v0.1.26 (the added and anime cards' scenarios), with the build
-    # and the release-build smoke test on top: an hour cut the v0.1.26 run off in its tests.
-    timeout-minutes: 120
+    runs-on: [self-hosted, home]
+    # One optimized build serves the bundles and every test, and the tests run once, against the engine the bundles ship
+    # (until 2026-11-29: a debug test run of ~58 minutes on GitHub's 4-vCPU runners, then a second, debug run against the
+    # shipped engine, ~22; the v0.1.28 run passed two hours in its debug tests: docs/development.md, "Release CI").
+    timeout-minutes: 90
     permissions:
       contents: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      # The release build's version for every Cargo command (yo3-tunnel's build script reads it), so the tests reuse the
+      # bundles' build instead of rebuilding the crates that embed it.
+      YO3_VERSION: ${{ needs.prepare.outputs.version }}
       CARGO_INCREMENTAL: "0"
-      # Debug builds with line tables only (backtraces keep files and lines): each of the ~200 test binaries links the whole
-      # server, and with full debug info they filled the runner's disk in the v0.1.26 run ("No space left on device").
+      # Clippy's check build with line tables only: it is the only debug build left in the job.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
@@ -73,23 +74,11 @@ jobs:
           rustup default stable
           rustup component add clippy
           rustup target add x86_64-pc-windows-gnu
-          # On the home VM the OS dependencies are installed once (jobs have no sudo); a GitHub runner installs them.
-          sudo apt-get update -q
-          sudo apt-get install -yq mingw-w64 pkg-config libxkbcommon-dev libwayland-dev libx11-dev xvfb xauth \
-            libxcursor1 libx11-xcb1 libxi6 libxkbcommon-x11-0
+          # OS dependencies are installed once on the home VM; jobs have no sudo.
           x86_64-w64-mingw32-gcc --version
           i686-w64-mingw32-gcc --version
-      - name: Room for the build (a GitHub runner)
-        run: |
-          # The build takes well over the runner's free root disk: drop the toolchains it never uses and build on /mnt.
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          sudo mkdir -p /mnt/yo3-target && sudo chown "$USER" /mnt/yo3-target
-          ln -s /mnt/yo3-target target
-          df -h / /mnt
-      # The home VM's own Cargo output (back with the home runner):
-      # - name: Reuse the runner’s local Cargo output
-      #   run: python3 .github/scripts/local_cargo_cache.py
-      - uses: Swatinem/rust-cache@v2
+      - name: Reuse the runner’s local Cargo output
+        run: python3 .github/scripts/local_cargo_cache.py
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
@@ -117,13 +106,14 @@ jobs:
           python3 tools/check.py py
       - name: Documentation links and images
         run: python3 tools/check.py docs
-      - name: Tests
-        run: cargo nextest run --workspace
-      - name: Every added card's smoke test, in the release build (the debug run plays a tenth a day)
-        # The release engine program first: nextest builds only the server's tests, and a fresh runner has none.
+      - name: Bundles (the release build every later step reuses)
+        run: tools/release/release.sh
+      - name: Tests, once, in the release build, against the rules engine the bundles ship (only the card scripts it can load)
         run: |
-          cargo build --release -p yo3-engine
-          YO3_SMOKE=all cargo nextest run --release -p yo3-server --test added_cards_smoke
+          rm -rf dist/engine-check && mkdir -p dist/engine-check
+          tar -xzf "dist/yo3-revival-desktop-$VERSION-linux-x86_64.tar.gz" -C dist/engine-check
+          # every added card's smoke test too (a debug or local run plays a tenth a day)
+          YO3_SMOKE=all tools/engine/test-shipped.sh dist/engine-check/yo3-revival-desktop --workspace --release
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -145,18 +135,11 @@ jobs:
           npm run build
       - name: Dashboard browser and real API contracts
         working-directory: dashboard
+        env:
+          YO3_DASHBOARD_RELEASE: "1"  # its API server from the release build the tests made, not a new debug build
         run: |
           npx playwright install chromium --only-shell
           npm run test:e2e -- --workers 3
-      - name: Bundles
-        if: needs.prepare.outputs.release == 'true'
-        run: YO3_VERSION="$VERSION" tools/release/release.sh
-      - name: The bundled rules engine passes every server and engine test (only the card scripts it can load ship)
-        if: needs.prepare.outputs.release == 'true'
-        run: |
-          rm -rf dist/engine-check && mkdir -p dist/engine-check
-          tar -xzf "dist/yo3-revival-desktop-$VERSION-linux-x86_64.tar.gz" -C dist/engine-check
-          tools/engine/test-shipped.sh dist/engine-check/yo3-revival-desktop
       - name: Packaged Desktop updater opens before activation
         if: needs.prepare.outputs.release == 'true'
         timeout-minutes: 8
@@ -258,8 +241,7 @@ jobs:
     name: Update the hosted server
     needs: [prepare, release, containers]
     if: github.ref == 'refs/heads/main' && needs.prepare.outputs.release == 'true'
-    # runs-on: [self-hosted, home]  # the home VM runner, off until next month (2026-11-26)
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, home]
     timeout-minutes: 20
     permissions:
       contents: read
@@ -285,8 +267,7 @@ jobs:
     name: Retain the newest two releases and images
     needs: [prepare, release, containers, deploy]
     if: github.ref == 'refs/heads/main' && needs.prepare.outputs.release == 'true'
-    # runs-on: [self-hosted, home]  # the home VM runner, off until next month (2026-11-26)
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, home]
     timeout-minutes: 20
     permissions:
       contents: write
