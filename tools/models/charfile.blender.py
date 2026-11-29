@@ -63,6 +63,7 @@ def summary():
             head = ('neck', 'neck_face', 'face')
             d['arm_on_neck'] = sum(1 for v, p in zip(o.data.vertices, pts) if abs(p[0]) > charspec.ARM_REGION_X and p[1] > charspec.ARM_FROM_Y
                                    and any(names[g.group] in head and g.weight > 0.01 for g in v.groups))
+            d['nose_ahead'] = charspec.nose_ahead(pts) if col == 'face' else None
             d['arm_slices'] = {str(k): v for k, v in charspec.arm_slices(pts).items()} if col == 'outfit' else {}
             d['arm_joints'] = any(n.endswith(('_arm_01', '_arm_02')) for n in d['groups'])
             d['shoulder_joints'] = any(n.endswith(('_shoulder', '_shoulder_exp')) for n in d['groups'])

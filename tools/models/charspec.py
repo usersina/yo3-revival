@@ -49,6 +49,15 @@ ARM_LINE = (139.8, 1.5)
 ARM_SLICES = (24.0, 64.0, 4.0)       # the arm is measured in slices from here out to the wrist, this wide
 ARM_LINE_OFF = 1.5                   # a slice whose centre is further off the line than this fails
 HELPERS = 'tools/models/helpers.blender.py'
+NOSE_AHEAD = 1.3                     # the nose tip ahead of the eye line under which a face reads flat in profile (the game's: 1.6, 2.0)
+
+
+def nose_ahead(points):
+    """How far a face's nose tip stands ahead of its eye line (x, up, depth with the face towards smaller depth): the front-most point at the eyes'
+    height (157-159) less the front-most point of the face (above the chin, 147)."""
+    eyes = [p[2] for p in points if 157 <= p[1] <= 159]
+    face = [p[2] for p in points if p[1] > 147]
+    return (min(eyes) - min(face)) if eyes and face else None
 
 
 def open_ends(edges, at, wide=HAND_BASE):
@@ -163,6 +172,10 @@ def validate(summary):
                 'a painted face moves with the head alone: weight it all to neck_face (%s --do face); a face with eyes and lids modelled '
                 'as pieces says so with the object property yo3_face = "rigged"' % HELPERS)
         else:
+            ahead = o.get('nose_ahead')
+            if ahead is not None and ahead < NOSE_AHEAD:
+                add('WARN', 'face', '%s: the nose stands %.1f ahead of the eyes, so the face reads flat in profile (the game\'s: 1.6 to 2.0)' % (o['name'], ahead),
+                    'push the nose tip and bridge forward (depth only: the front view and the paint stay as they are); see "How to build a face"')
             have = expressions(summary)
             lack = [] if rigged else [e for e in EXPRESSIONS if e not in have]   # a rigged face poses the ones it has no picture for
             add('WARN' if lack else 'PASS', 'face', '%s: %s%s' % (o['name'], 'rigged (its eyes and lids move)' if rigged else 'painted, moves with the head',

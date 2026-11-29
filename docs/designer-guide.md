@@ -10,7 +10,7 @@ developer references it links to hold the details.
   - [What you are making](#what-you-are-making)
   - [How the game builds a character](#how-the-game-builds-a-character)
   - [Setting up](#setting-up)
-  - [The character file](#the-character-file): start a character, the rules, see it move, study the game's own, make it
+  - [The character file](#the-character-file): start a character, the rules, how to build a face, see it move, study the game's own, make it
   - [The loop: from Blender to the game](#the-loop-from-blender-to-the-game)
   - [Modelling rules](#modelling-rules)
   - [Recipes by kind of piece](#recipes-by-kind-of-piece)
@@ -242,6 +242,30 @@ What to look for in motion, because the check can't see it:
   skirt chains;
 - cape, hair and skirt clear the body;
 - the face whole in every close cut-in.
+
+### How to build a face
+
+The game's faces are simple but **sculpted**: few polygons in flat, angular planes, with the anime look painted on top.
+Measured on Yami Yugi's and Pegasus's own heads (`task models:game`):
+
+| | Yami Yugi | Pegasus | What to aim for |
+| --- | --- | --- | --- |
+| Triangles (face mesh) | 858 | 774 | 600 to 1,000: planes, not a smooth sculpt |
+| Nose tip, ahead of the eyes | 2.0 | 1.6 | 1.5 to 2: a sharp wedge (the check warns under 1.3) |
+| Front to back (nose to the back of the head) | 17.7 | 17.3 | about 17 |
+| Ears, a jaw that turns a corner under them | yes | yes | yes |
+| Eyes | openings in the face, a separate `eyes` mesh behind | same | painted on (`neck_face` only) or openings with eye pieces (`yo3_face = rigged`) |
+
+- **Model the big planes, paint the rest.** Nose wedge, brow, cheekbone, jaw corner, chin, ears: modelled, angular. Lips, eyelids,
+  wrinkles, cheek folds: not modelled at all (a realistic sculpt reads as clay under anime paint).
+- **The profile carries the depth.** A nose that stands out, a chin forward, a jaw corner, an ear, and a skin plane from the nose
+  back to the ear. In profile the game's characters show that plane with an ink line along the jaw; long hair must hang
+  *behind* it, not over it.
+- **Paint flat**: one skin tone, one hard shade (under the jaw, down one side), ink lines along the jaw and nose, the nose a thin
+  line, the mouth a short stroke.
+- **Fix depth freely, width and height carefully.** Pushing a painted face's nose forward or its cheeks back moves vertices
+  along the line the front camera looks down: the front and the paint stay exactly as they are. Narrowing or lengthening
+  moves the painted features and shade planes too: do that with the paint, not under it.
 
 ### Study the game's own characters
 

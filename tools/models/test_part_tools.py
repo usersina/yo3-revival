@@ -363,6 +363,16 @@ class CharacterFile(unittest.TestCase):
         self.assertEqual(sorted(got), [-64.0, 40.0, 64.0])
         self.assertEqual(got[64.0], (140.0, 1.5))
 
+    def test_a_flat_nose_warns_and_the_nose_is_measured_ahead_of_the_eyes(self):
+        base = [self.mesh('coat', 'outfit')] + self.hands()
+        face = lambda ahead: self.mesh('head', 'face', material='flesh_main', groups=['neck_face'], nose_ahead=ahead)
+        pics = ['face_smile', 'face_angry', 'face_shocked', 'face_closed']
+        self.assertIn(('WARN', 'face'), self.levels(self.summary(base + [face(1.0)], images=pics)))     # Dartz's, 2026-11-29
+        self.assertNotIn(('WARN', 'face'), self.levels(self.summary(base + [face(1.8)], images=pics)))
+        # the eye line's front at 158 is -10; the nose tip at 154 is -12 (smaller depth: towards the camera)
+        pts = [(0, 158, -10.0), (3, 158, -9.0), (0, 154, -12.0), (0, 150, -9.5), (0, 140, -20.0)]
+        self.assertAlmostEqual(self.spec.nose_ahead(pts), 2.0)
+
     def test_an_opening_is_a_sleeves_end_only_out_at_the_wrist(self):
         # a wide sleeve's end at the wrist; the same deep in the sleeve; a bare wrist's ring, which the hand's base covers
         pos = {0: (64.9, 132, 0), 1: (64.9, 140, 8), 2: (64.9, 148, 0), 10: (58.7, 132, 0), 11: (58.8, 140, 8), 12: (58.5, 148, 0),
