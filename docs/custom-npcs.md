@@ -386,6 +386,11 @@ What makes it read like the game's own characters, found by comparing it with th
   reduced to about 420 triangles (the game's 300-450), each weighted whole to `L_hand`/`R_hand` under a `hands` frame with
   the game's names (`gltf-to-mdl.py` files meshes named `opt11_goo_L`... there). Each gesture is painted from its own
   shape, in its own picture. Hands of the game's own looked pasted on (another paint, Pegasus's frilly cuff at the wrist).
+- **The shirt.** For fun, it wears the shirt of the model on our "Artwork not found" card picture: a blue T-shirt printed
+  KAIBA KORPORATION / MISSING ART DEPARTMENT, in the same two-tone paint. `tools/models/doll-shirt.py` draws the print
+  (Pillow, the Noto Sans fonts) at the build's start. The bake first records each texel's place on the body (position and
+  normal, through an emission of the geometry's own), then paints the T-shirt's region (to the hips, short sleeves, a
+  round neck) and lays the print on the chest's front. The body's picture is 1024 so that the small line stays legible.
 
 ```text
 blender --background --python tools/models/doll.blender.py -- --out logs/models/doll

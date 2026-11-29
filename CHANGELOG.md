@@ -19,7 +19,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   wardrobe looked uneven beside the game's own opponents, so until characters of our own are ready every one of them is
   a white-grey mannequin painted in the game's own style (hard two-tone shading, as your avatar has), at their own
   height and build. Its hands are its own, at the game's size: a fist, scissors and an open hand that match the arms,
-  with the drawn card held in the fingers.
+  with the drawn card held in the fingers. It wears the shirt of our "Artwork not found" card's model: Kaiba
+  Korporation, Missing Art Department.
 
 ## v0.1.28 (2026-11-29)
 

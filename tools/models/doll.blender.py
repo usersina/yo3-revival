@@ -25,6 +25,9 @@ The steps, as they were made with Blender's MCP and checked against the preview 
    left and above, baked with its shadows and cut hard into two white-grey tones (lit 238,238,234; shade 186,188,194,
    the default avatar's skin contrast), with dark-grey lines where the creases are deep (ambient occlusion); each gesture's
    hands baked from their own shape into their own picture (doll_goo/choki/par.png).
+7. Dressed, in the same paint, in the "Artwork not found" card's shirt: a blue T-shirt printed KAIBA KORPORATION /
+   MISSING ART DEPARTMENT (tools/models/doll-shirt.py, run first: Pillow and the Noto Sans fonts), each texel's place on
+   the body baked first (position and normal), the print laid on the chest's front.
 """
 import os, sys, math
 import bpy
@@ -35,7 +38,7 @@ def arg(name, default):
     return argv[argv.index(name) + 1] if name in argv else default
 STARTER = arg('--starter', os.path.join(ROOT, 'logs', 'models', 'starter', 'yo3-starter-np005.blend'))
 OUT = arg('--out', os.path.join(ROOT, 'logs', 'models', 'doll'))
-SIZE = int(arg('--size', '512'))
+SIZE = int(arg('--size', '1024'))  # 1024: the shirt's small print stays legible (the game takes it on an NPC's parts)
 MACROS = dict(gender=0.62, cupsize=0.0, muscle=0.55, proportions=0.7)
 TARGETS = {'legs/measure-upperleg-height-incr': 0.31, 'legs/measure-lowerleg-height-incr': 0.74,
            'torso/measure-shoulder-dist-decr': 1.0, 'arms/measure-lowerarm-length-incr': 0.56,
@@ -66,6 +69,14 @@ HAND_TRIANGLES = 420
 # The key light the paint is baked from: front, from the viewer's left and above, so the shade shows in the cut-ins
 # (under the jaw, down the neck, the arms' undersides), as the default avatar's does; no fill (it flattened the paint).
 KEY_FROM = (-0.55, -1.0, 1.3)
+# The shirt of the "Artwork not found" card's model: a blue T-shirt (short sleeves, to the hips) printed KAIBA
+# KORPORATION / MISSING ART DEPARTMENT (tools/models/doll-shirt.py makes the print). Blender axes, game units.
+SHIRT = (40, 70, 200), (28, 48, 150), (16, 24, 70)   # lit, shade, line
+PRINT = (246, 246, 246), (192, 196, 210)              # lit, shade
+SHIRT_HEM, SHIRT_SLEEVE, SHIRT_TOP = 101.0, 26.0, 147.5  # the hem's height, the sleeves' reach |x|, over the shoulders
+NECK = (8.0, 6.0, 3.0)  # the neck opening: half its width, its depth in front and at the back, from SHIRT_TOP down
+PRINT_AT = (0.0, 137.0, 21.0)  # the print's centre x, its top, its width (its height from the picture)
+PRINT_FILE = os.path.join(OUT, 'doll-shirt.png')  # made by tools/models/doll-shirt.py at the build's start
 SHADE_BELOW = 0.5   # irradiance against the brightest, under which a texel is shade
 LINE_BELOW = 0.5    # ambient occlusion under which a texel is a crease line
 BODY = {'under', 'upper_01', 'upper_02', 'neck', 'neck_face'}
@@ -327,7 +338,66 @@ def cel_material(name, size):
     return mat, img, tex, bsdf
 
 
-def bake_cel(objs, mat, img, tex, bsdf, file):
+def bake_where(objs, mat, img, tex, bsdf):
+    """Each texel's world position and normal ((size, size, 3) arrays), baked through an emission of the geometry's own:
+    where on the body a texel is, for painting the shirt."""
+    import numpy as np
+    sc = bpy.context.scene
+    size = img.size[0]
+    nt = mat.node_tree
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    em = nt.nodes.new('ShaderNodeEmission')
+    scale = nt.nodes.new('ShaderNodeVectorMath')
+    scale.operation = 'MULTIPLY_ADD'
+    nt.links.new(scale.outputs[0], em.inputs['Color'])
+    nt.links.new(em.outputs['Emission'], out.inputs['Surface'])
+    probe = bpy.data.images.new(img.name + '_where', size, size, alpha=False, float_buffer=True)
+    tex.image = probe
+    got = []
+    for socket, mul, add in (('Position', 1 / 200, 0.5), ('Normal', 0.5, 0.5)):
+        nt.links.new(geo.outputs[socket], scale.inputs[0])
+        scale.inputs[1].default_value = (mul, mul, mul)
+        scale.inputs[2].default_value = (add, add, add)
+        bpy.ops.object.bake(type='EMIT')
+        px = np.array(probe.pixels[:]).reshape(size, size, 4)[..., :3]
+        got.append((px - add) / mul)
+    for n in (geo, em, scale):
+        nt.nodes.remove(n)
+    nt.links.new(bsdf.outputs[0], out.inputs['Surface'])
+    tex.image = img
+    bpy.data.images.remove(probe)
+    return got
+
+
+def shirt_masks(pos, nrm):
+    """(shirt, print alpha) per texel from its position and normal: the T-shirt's region and its print on the chest."""
+    import numpy as np
+    x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
+    ax = np.abs(x)
+    front = y < 0
+    depth = np.where(front, NECK[1], NECK[2])
+    opening = (x / NECK[0]) ** 2 + ((SHIRT_TOP - z) / depth) ** 2 < 1
+    shirt = (z > SHIRT_HEM) & (z < SHIRT_TOP + 2) & (ax < SHIRT_SLEEVE) & ~opening
+    shirt &= ~((ax < 6.5) & (z > SHIRT_TOP - 1))  # the neck itself stays bare
+    print_alpha = np.zeros(x.shape)
+    if os.path.exists(PRINT_FILE):
+        pic = bpy.data.images.load(PRINT_FILE)
+        pw, ph = pic.size
+        a = np.array(pic.pixels[:]).reshape(ph, pw, pic.channels)[..., 0][::-1]  # Blender's rows go bottom up
+        bpy.data.images.remove(pic)
+        cx, top, width = PRINT_AT
+        height = width * ph / pw
+        u = (x - (cx - width / 2)) / width
+        v = (top - z) / height
+        on = shirt & (nrm[..., 1] < -0.3) & (u >= 0) & (u < 1) & (v >= 0) & (v < 1)
+        iu = np.clip((u * pw).astype(int), 0, pw - 1)
+        iv = np.clip((v * ph).astype(int), 0, ph - 1)
+        print_alpha = np.where(on, a[iv, iu], 0.0)
+    return shirt, print_alpha
+
+
+def bake_cel(objs, mat, img, tex, bsdf, file, shirt=False):
     """Bakes `objs` (sharing `mat`) alone in the scene: the key light's irradiance with its shadows, then the creases'
     ambient occlusion, and paints `img` in the game's cel: lit or shade by the light, a line where the crease is deep."""
     import numpy as np
@@ -350,6 +420,7 @@ def bake_cel(objs, mat, img, tex, bsdf, file):
     k = 2
     pad = np.pad(ao, k, mode='edge')
     ao = sum(pad[k + dy:k + dy + size, k + dx:k + dx + size] for dy in range(-k, k + 1) for dx in range(-k, k + 1)) / (2 * k + 1) ** 2
+    where = bake_where(objs, mat, img, tex, bsdf) if shirt else None
     for o in hidden:
         o.hide_render = False
     used = light > 1e-4
@@ -358,9 +429,18 @@ def bake_cel(objs, mat, img, tex, bsdf, file):
         return np.clip((x - edge) / band + 0.5, 0, 1)[..., None]
     lit, shade, line = (np.array(t) / 255 for t in (LIT, SHADE, LINE))
     a = step(light / top, SHADE_BELOW, 0.04)
-    col = shade * (1 - a) + lit * a
     l = step(ao, LINE_BELOW, 0.06)
+    col = shade * (1 - a) + lit * a
     col = line * (1 - l) + col * l
+    if shirt:
+        on, ink = shirt_masks(*where)
+        s_lit, s_shade, s_line = (np.array(t) / 255 for t in SHIRT)
+        p_lit, p_shade = (np.array(t) / 255 for t in PRINT)
+        cloth = s_shade * (1 - a) + s_lit * a
+        ink = ink[..., None]
+        cloth = cloth * (1 - ink) + (p_shade * (1 - a) + p_lit * a) * ink
+        cloth = s_line * (1 - l) + cloth * l
+        col = np.where(on[..., None], cloth, col)
     out = np.ones((size, size, 4))
     out[..., :3] = col
     img.pixels[:] = out.ravel()
@@ -375,7 +455,7 @@ def paint(human):
     mat, img, tex, bsdf = cel_material('body_doll', SIZE)
     human.data.materials.clear()
     human.data.materials.append(mat)
-    bake_cel([human], mat, img, tex, bsdf, 'doll.png')
+    bake_cel([human], mat, img, tex, bsdf, 'doll.png', shirt=True)
 
 
 def shrink_hand(hand, sign):
@@ -448,6 +528,8 @@ def make_hands(body, copies, rig):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    import subprocess
+    subprocess.run(['python3', os.path.join(ROOT, 'tools', 'models', 'doll-shirt.py'), '--out', PRINT_FILE], check=True)
     bpy.ops.wm.open_mainfile(filepath=STARTER)
     for o in bpy.data.objects:
         if o.name.startswith('REF_') and o.type == 'MESH':
