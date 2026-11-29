@@ -69,6 +69,22 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-29 — The game view: Blender shows what the game shows, and proves it
+
+The face work on Dartz kept going round: scratch scripts reshaped and repainted the face, the game's renderer judged it, and
+what the owner liked was lost on the way. The owner asked for one flow instead: open the .blend and see the character exactly
+as the game shows it, edit everything there, and one export that makes the game match.
+
+`tools/models/gameview.py` (`task models:open`) gives the file the game's look, size and cameras, Model, Picker and Cut-in
+views, the duel faces, 2D painting of the face pictures beside the model, and a YO3 panel with Check, Compare with game and
+Export to game. `tools/models/match.py` (`task models:match`, and the last step of `task models:character`) renders the same
+shots in Blender and with the launcher's renderer and compares them within a pixel. Its first runs on Dartz found three
+differences, each fixed: the janken hands all showing in Blender (the switching reset them), the starter's reference hand
+showing through Dartz's own, and back faces (the client culls them, the launcher's renderer did not; `render::Shot::cull`,
+used by the comparison). What is left is a width other than 1.0: the game widens the skeleton before posing it, so Blender's
+widened posed figure is a few pixels off at a far limb; the check warns and the guide says to model the build in the mesh.
+At width 1.0 every shot matches within 0.4%. Dartz's working file is back to the designer's version the owner preferred.
+
 ## 2026-11-29 — The character file: Blender as the source of truth
 
 Dartz's new model (a CC BY 4.0 Sketchfab mesh the owner reworked in Blender) went into the game and broke in four ways, each

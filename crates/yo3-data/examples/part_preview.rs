@@ -4,12 +4,15 @@
 //! cargo run -p yo3-data --example part_preview -- OUT_DIR --spec avatar:... [--donor 5] [--parts-dir DIR]
 //!     [--added engine/added-cards.json] [--views picker,turn,sets,body,portrait,anim] [--yaw 150] [--sets draw_00c,summon_00c,...]
 //!     [--at 0.5] [--anim summon_00c,attack_00d] [--anim-frames 12] [--tpose] [--size 320x240]
+//!     [--views match --shots 46:0,3:54 --bg 56,56,69]
 //! ```
 //!
 //! It writes PNGs into OUT_DIR and prints one `FILE<TAB>LABEL` line per picture: `picker.png` (animation set 46 through its own
 //! camera, the scaled one for a tall figure, at 4:3), `turn_front|left|back.png` (orthographic, full height), `set_NAME.png`
 //! (a cut-in set at a fraction of its length through its own camera, props drawn), `portrait.png` and `face0-4.png` (what
-//! the launcher renders for the picker's info panel and the duel's faces), `anim_NAME_NN.png` (frames of a set). `--spec` is
+//! the launcher renders for the picker's info panel and the duel's faces), `anim_NAME_NN.png` (frames of a set), `match_N.png`
+//! (`--shots SET:FRAME,...`, by set number and frame exactly, at `--size` on the flat `--bg`: what `tools/models/match.py`
+//! compares with Blender's game view). `--spec` is
 //! a figure as `npcs.json` writes it (`set=NAME` entries need `--added`); `--parts-dir DIR` holds converted own parts
 //! (`own:NAME` is read from `DIR/NAME.mdl` and its textures when `assets/parts` lacks it, so a part not yet shipped is
 //! shown). Needs the game's files (YO3_GAME_DIR). A tool for looking, not shipped.
@@ -27,6 +30,7 @@ fn main() {
     let mut sets = "draw_00c,summon_00c,attack_00d,damage_00b".to_string();
     let mut yaw_degrees = 150.0f32;
     let (mut at, mut anim, mut anim_frames, mut tpose, mut size) = (0.5f32, String::new(), 12usize, false, (320usize, 240usize));
+    let (mut shots, mut bg) = (String::new(), [56u8, 56, 69]);
     while let Some(a) = args.next() {
         let mut next = || args.next().unwrap_or_else(|| panic!("{a} needs a value"));
         match a.as_str() {
@@ -41,6 +45,8 @@ fn main() {
             "--anim-frames" => anim_frames = next().parse().unwrap(),
             "--tpose" => tpose = true,
             "--yaw" => yaw_degrees = next().parse().unwrap(),
+            "--shots" => shots = next(),
+            "--bg" => { let v: Vec<u8> = next().split(',').map(|c| c.parse().unwrap()).collect(); bg = [v[0], v[1], v[2]] }
             "--size" => { let v = next(); let (w, h) = v.split_once('x').expect("--size WxH"); size = (w.parse().unwrap(), h.parse().unwrap()) }
             other => panic!("unknown option {other}"),
         }
@@ -95,7 +101,7 @@ fn main() {
         // The picker and the talk play set 46 through its own camera (the model's keys are already scaled for a tall figure),
         // with the hand and disk it shows there.
         let cam = render::set_camera(&model, 46, None).expect("the donor's set 46 has no camera keys");
-        let s = render::Shot { set: Some(46), frame: None, lens: render::Lens::Perspective(cam), width_px: 400, height_px: 300, outline: 0.0, props: true };
+        let s = render::Shot { set: Some(46), frame: None, lens: render::Lens::Perspective(cam), width_px: 400, height_px: 300, outline: 0.0, props: true, cull: false };
         let img = render::shot(&model, &tex, &s, 2, grey);
         save("picker.png", format!("picker camera (set 46) fov {:.1} deg, 4:3", cam.fov.to_degrees()), img, 400, 300);
     }
@@ -103,7 +109,7 @@ fn main() {
         let s = fig.scale;
         let set = if tpose { None } else { Some(46) };
         for (file, label, yaw) in [("turn_front.png", "front", 0.0f32), ("turn_left.png", "left side", std::f32::consts::FRAC_PI_2), ("turn_back.png", "back", std::f32::consts::PI)] {
-            let shot = render::Shot { set, frame: None, lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw }, width_px: 180, height_px: 360, outline: 0.0, props: true };
+            let shot = render::Shot { set, frame: None, lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw }, width_px: 180, height_px: 360, outline: 0.0, props: true, cull: false };
             save(file, label.to_string(), render::shot(&model, &tex, &shot, 2, grey), 180, 360);
         }
     }
@@ -112,7 +118,7 @@ fn main() {
             let set = set_of(&name);
             let frame = (render::set_frames(&model, set) as f32 * at).max(1.0);
             let Some(cam) = render::set_camera(&model, set, Some(frame)) else { continue };
-            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true };
+            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, cull: false };
             save(&format!("set_{name}.png"), format!("{name} frame {frame:.0}"), render::shot(&model, &tex, &s, 2, dusk), size.0, size.1);
         }
     }
@@ -123,7 +129,7 @@ fn main() {
         for name in list(&sets) {
             let set = set_of(&name);
             let frame = (render::set_frames(&model, set) as f32 * at).max(1.0);
-            let shot = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw: yaw_degrees.to_radians() }, width_px: 240, height_px: 360, outline: 0.0, props: true };
+            let shot = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Orthographic { centre: [0.0, 88.0 * s.max(1.0)], height: 190.0 * s.max(1.0), yaw: yaw_degrees.to_radians() }, width_px: 240, height_px: 360, outline: 0.0, props: true, cull: false };
             save(&format!("body_{name}.png"), format!("{name} frame {frame:.0}"), render::shot(&model, &tex, &shot, 2, grey), 240, 360);
         }
     }
@@ -134,9 +140,21 @@ fn main() {
             for k in 0..anim_frames {
                 let frame = 1.0 + (frames - 1.0) * k as f32 / (anim_frames - 1).max(1) as f32;
                 let Some(cam) = render::set_camera(&model, set, Some(frame)) else { break };
-                let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true };
+                let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, cull: false };
                 save(&format!("anim_{name}_{k:02}.png"), format!("{name} {k}"), render::shot(&model, &tex, &s, 2, dusk), size.0, size.1);
             }
+        }
+    }
+    if wants("match") {
+        // Exactly the shots Blender's game view rendered (tools/models/gameview.py): each set at its frame through its own
+        // camera, the props drawn, on one flat colour.
+        let flat = move |_: f32, _: f32| [bg[0], bg[1], bg[2], 255];
+        for (k, shot) in shots.split(',').filter(|s| !s.is_empty()).enumerate() {
+            let (set, frame) = shot.split_once(':').expect("--shots SET:FRAME,...");
+            let (set, frame): (usize, f32) = (set.parse().unwrap(), frame.parse().unwrap());
+            let Some(cam) = render::set_camera(&model, set, Some(frame)) else { panic!("set {set} has no camera") };
+            let s = render::Shot { set: Some(set), frame: Some(frame), lens: render::Lens::Perspective(cam), width_px: size.0, height_px: size.1, outline: 0.0, props: true, cull: true };
+            save(&format!("match_{k}.png"), format!("set {set} frame {frame}"), render::shot(&model, &tex, &s, 2, flat), size.0, size.1);
         }
     }
     if wants("portrait") {

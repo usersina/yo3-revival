@@ -16,6 +16,8 @@ Steps, none of which changes the design:
 4. **Install** each as `own:PREFIX_KIND` (the accessory `PREFIX_acc`) into `crates/yo3-data/assets/parts` and the figure
    (`install.py`); the hands are worn as `hands=own:PREFIX_hands`, and the scene's `yo3_scale` and `yo3_width` go into the figure.
 5. **Preview** (`preview.py`): the sheet and the draw, summon, attack and damage cut-ins as GIFs (`logs/models/preview/`).
+6. **Match** (`match.py`): the picker and four cut-ins rendered by Blender's game view and by the launcher's renderer, compared:
+   the game shows what the file showed in Blender (`logs/models/match/NPC/match.png`). `--no-match` skips it.
 
 Then rebuild and look at it live (docs/custom-npcs.md, "Live check"). `--dry-run` stops after step 3."""
 import json, os, shutil, subprocess, sys
@@ -129,6 +131,12 @@ def main(argv):
         for l in out.splitlines():
             if l.startswith(('sheet:', 'gif:')): say(l)
         if code: print(out[-1500:], file=sys.stderr); return 1
+    # 6. the match: the game shows what Blender showed
+    if '--no-match' not in argv:
+        code, out = run([sys.executable, os.path.join(HERE, 'match.py'), blend])
+        for l in out.splitlines():
+            if l.startswith(('match', 'the game differs')): say(l) if not l.startswith('match sheet') else print(l)
+        if code: print('the game does not match Blender yet: see the match sheet', file=sys.stderr); return 1
     say('next: rebuild (task build:dev) and check it live (docs/custom-npcs.md, "Live check")')
     return 0
 

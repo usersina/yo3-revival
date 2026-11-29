@@ -222,6 +222,33 @@ class Preview(unittest.TestCase):
             self.assertEqual(Image.open(made[0]).n_frames, 3)
 
 
+class Match(unittest.TestCase):
+    """match.compare: what counts as the game showing something other than Blender."""
+    BG = (56, 56, 69)
+
+    def pictures(self):
+        from PIL import Image, ImageDraw
+        a = Image.new('RGB', (60, 40), self.BG); ImageDraw.Draw(a).rectangle([20, 8, 40, 32], fill=(200, 180, 150))
+        return a
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL') and importlib.util.find_spec('numpy'), 'Pillow and numpy')
+    def test_the_same_picture_or_one_a_pixel_off_matches(self):
+        import match
+        from PIL import ImageChops
+        a = self.pictures()
+        self.assertEqual(match.compare(a, a, self.BG)[0], 0.0)
+        self.assertEqual(match.compare(a, ImageChops.offset(a, 1, 0), self.BG)[0], 0.0)   # edge smoothing: half a pixel either way
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL') and importlib.util.find_spec('numpy'), 'Pillow and numpy')
+    def test_a_missing_piece_or_another_colour_does_not(self):
+        import match
+        from PIL import ImageDraw
+        a = self.pictures(); b = a.copy(); ImageDraw.Draw(b).rectangle([24, 12, 32, 20], fill=(40, 120, 200))
+        self.assertGreater(match.compare(a, b, self.BG)[0], 10.0)
+        c = a.copy(); ImageDraw.Draw(c).rectangle([20, 8, 40, 20], fill=self.BG)
+        self.assertGreater(match.compare(a, c, self.BG)[0], 30.0)
+
+
 class Install(unittest.TestCase):
     TEXT = '{\n "npcs": [\n  {\n   "slot": 25,\n   "name": "A",\n   "figure": "avatar:mh001,mf001",\n   "levels": []\n  },\n  {\n   "slot": 26,\n   "name": "B",\n   "figure": "avatar:mh002,mf001",\n   "levels": []\n  }\n ]\n}\n'
 

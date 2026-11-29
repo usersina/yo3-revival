@@ -289,10 +289,10 @@ fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View
     let (w, h) = (view.width_px, view.height_px);
     let scale = h as f32 / view.height;
     let project = |p: [f32; 3]| ((p[0] - view.centre[0]) * scale + w as f32 / 2.0, (view.centre[1] - p[1]) * scale + h as f32 / 2.0, p[2], 1.0);
-    layers_with(model, textures, view.set, None, (w, h), false, &project)
+    layers_with(model, textures, view.set, None, (w, h), (false, false), &project)
 }
 
-fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: Option<usize>, frame: Option<f32>, size: (usize, usize), props: bool, project: Projection) -> Layers {
+fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: Option<usize>, frame: Option<f32>, size: (usize, usize), (props, cull): (bool, bool), project: Projection) -> Layers {
     let world = joints(model, set, frame);
     let materials: HashMap<Vec<u8>, &crate::mdl::Material> = model.items.iter().filter_map(|i| if let Top::Material(n, m) = i { Some((n.to_ascii_lowercase(), m)) } else { None }).collect();
     let mut cache: HashMap<String, Option<Texture>> = HashMap::new();
@@ -349,6 +349,8 @@ fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: O
                 let s: Vec<(f32, f32)> = sc.iter().map(|c| (c.0, c.1)).collect();
                 let area = (s[1].0 - s[0].0) * (s[2].1 - s[0].1) - (s[2].0 - s[0].0) * (s[1].1 - s[0].1);
                 if area.abs() < 1e-6 { continue }
+                // A face seen from behind (its corners the other way round on the picture than from outside) is dropped.
+                if cull && area > 0.0 { continue }
                 let (x0, x1) = (s.iter().map(|p| p.0).fold(f32::INFINITY, f32::min).floor().max(0.0) as usize, (s.iter().map(|p| p.0).fold(f32::NEG_INFINITY, f32::max).ceil().min(w as f32 - 1.0)).max(0.0) as usize);
                 let (y0, y1) = (s.iter().map(|p| p.1).fold(f32::INFINITY, f32::min).floor().max(0.0) as usize, (s.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max).ceil().min(h as f32 - 1.0)).max(0.0) as usize);
                 for y in y0..=y1 {
@@ -520,7 +522,8 @@ pub enum Lens {
 }
 
 /// One picture: the pose (`set` at `frame`, `None` the first key; `set` `None` the bind pose), the lens, the size, the outline
-/// width in pixels and whether the duel's props (disk, cards, janken hands) are drawn.
+/// width in pixels, whether the duel's props (disk, cards, janken hands) are drawn and whether back faces are dropped as the
+/// client drops them (its default culling: a face is drawn from outside only, docs/client-internals.md).
 #[derive(Clone, Copy, Debug)]
 pub struct Shot {
     pub set: Option<usize>,
@@ -530,6 +533,7 @@ pub struct Shot {
     pub height_px: usize,
     pub outline: f32,
     pub props: bool,
+    pub cull: bool,
 }
 
 /// The camera animation set `set` has at `frame` (`None`: its first keys): position and target keys as stored, the field of
@@ -573,7 +577,7 @@ pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Sh
                 let (x, z) = (p[0] * c + p[2] * s, -p[0] * s + p[2] * c);
                 ((x - centre[0]) * scale + bw as f32 / 2.0, (centre[1] - p[1]) * scale + bh as f32 / 2.0, z, 1.0)
             };
-            layers_with(model, textures, shot.set, shot.frame, (bw, bh), shot.props, &project)
+            layers_with(model, textures, shot.set, shot.frame, (bw, bh), (shot.props, shot.cull), &project)
         }
         Lens::Perspective(cam) => {
             let (f, r, u) = look_at(&cam);
@@ -585,7 +589,7 @@ pub fn shot(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, shot: &Sh
                 if z < 1.0 { return (f32::NAN, f32::NAN, f32::NAN, 0.0) }
                 (bw as f32 / 2.0 + dot(r) / z * focal, bh as f32 / 2.0 - dot(u) / z * focal, z, 1.0 / z)
             };
-            layers_with(model, textures, shot.set, shot.frame, (bw, bh), shot.props, &project)
+            layers_with(model, textures, shot.set, shot.frame, (bw, bh), (shot.props, shot.cull), &project)
         }
     };
     downsample(layers, (bw, bh), shot.outline, (shot.width_px, shot.height_px), factor, background)

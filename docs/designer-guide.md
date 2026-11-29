@@ -97,6 +97,42 @@ the same check inside Blender at any time: Text editor, `yo3_check.py`, Run Scri
 Follow every rule here and a character works whatever the model: sculpted, bought, converted or built by script. Each
 rule exists because breaking it broke a character in the game.
 
+### The game view: work in Blender, see the game
+
+All the work happens in Blender, looking at the character exactly as the game will show it. Open the file with:
+
+```bash
+task models:open -- logs/models/characters/Dartz/dartz.blend
+```
+
+The **YO3** tab in the 3D view's sidebar (N) has everything:
+
+| In the panel | What it shows or does |
+| --- | --- |
+| **Model** | the bind pose at the rig's own size, with the references (`REF_*`): for modelling |
+| **Picker** | animation set 46 through its own camera, at the character's height and build: what the NPC picker and the talk show |
+| **Cut-in**, Set, Frame | any of the 53 sets at any frame through its cut-in camera; Space plays it, with the hands switching as in the game |
+| **Face** | neutral, smile, angry, shocked, closed: the duel faces, on the model |
+| **Paint face** (brush) | the chosen face picture flat in an image editor beside the 3D view, with the mesh's UV lines over it, in paint mode. Paint in 2D or on the model; every stroke shows on the model as the game draws it |
+| **Check** | the character file's rules (the same as the export's) |
+| **Compare with game** | proof: the picker and four cut-ins rendered here and by the launcher's renderer from the exported parts, side by side with the difference (image `YO3 match`) |
+| **Export to game** | saves (painted pictures included) and runs `task models:character`: check, export, install, preview and the comparison |
+
+What the game view does is what the game does: no lighting, each picture as painted (the one wired to Base Color, filtered
+as the client filters it), back faces dropped, the figure `yo3_scale` tall and `yo3_scale × yo3_width` across, and the
+picker's and cut-ins' cameras taken out as far for a figure taller than 1.0. In the game views Blender's helpers (bones,
+cameras, empties) are hidden: the 3D view shows the game's frame and nothing else. Nothing in the panel changes the design.
+
+**The comparison is the guarantee.** `task models:match -- FILE.blend` (and every export) renders the same shots both ways
+and fails when more than 2% of the figure differs. Dartz's file matches to within 0.4% (edge smoothing) at width 1.0. One
+thing can't be previewed exactly: a `yo3_width` other than 1.0 (the game widens the skeleton before posing it, Blender the
+posed figure), which moves a disk or a cuff by a few pixels in some poses. The check warns about it: model the build in the
+mesh and keep the width at 1.0.
+
+The file keeps a loader for the panel (`yo3_game_view.py`): with Python scripts allowed (Preferences > Save & Load > Auto
+Run Python Scripts) the panel comes back when the file opens; otherwise `task models:open`, or Text editor >
+`yo3_game_view.py` > Run Script.
+
 ### Start a character
 
 One command makes the character's file, ready to model in:
@@ -302,11 +338,11 @@ silhouette together, or model the face with its features as pieces, the way the 
 
 ### Testing it
 
-1. Run `yo3_check.py` inside Blender until it shows no FAIL, then play the sets you care about with `yo3_motion.py`.
-2. `task models:character -- FILE.blend --dry-run`: the same check, then each piece exported and checked (fit in the picker,
-   polygons, textures, motion), nothing installed.
-3. `task models:character -- FILE.blend`: installed, and the preview sheet with the draw, summon, attack and damage cut-ins
-   as GIFs in `logs/models/preview/`. Look at the arms raised, the cuffs, the hands with their cards, the eyes in every frame.
+1. In the [game view](#the-game-view-work-in-blender-see-the-game): Check until it shows no FAIL, then look at the Picker
+   and the Cut-in sets you care about, with each face.
+2. Compare with game (`task models:match -- FILE.blend`): the same shots by the game's renderer, and the difference.
+3. Export to game (`task models:character -- FILE.blend`): installed, the preview sheet and GIFs in `logs/models/preview/`,
+   and the comparison again. `--dry-run` stops before installing.
 4. A developer checks it live in the game ([below](#the-loop-from-blender-to-the-game)).
 
 ### Helpers for a model made elsewhere

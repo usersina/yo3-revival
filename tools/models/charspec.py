@@ -137,6 +137,10 @@ def validate(summary):
         v = st[k]
         if v is not None and not (isinstance(v, (int, float)) and lo <= v <= hi):
             add('FAIL', 'scene', 'yo3_%s %r: a number from %g to %g' % (k, v, lo, hi), 'fix the property, or remove it to keep the figure\'s')
+    if isinstance(st['width'], (int, float)) and abs(st['width'] - 1.0) > 1e-6:
+        add('WARN', 'scene', 'yo3_width %g: the game widens the skeleton before it poses it, so Blender\'s game view (which widens '
+            'the posed figure) is off by a few pixels where a limb bends far from the body (a disk, a cuff)' % st['width'],
+            'model the build in the mesh and set yo3_width to 1.0: then the game view is exact (task models:match proves it)')
 
     objs = [o for o in summary.get('objects', []) if o['type'] == 'MESH' and not o['name'].startswith('REF_')]
     by = {c: [o for o in objs if o['collection'] == c] for c in COLLECTIONS}
