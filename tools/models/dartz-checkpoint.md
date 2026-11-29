@@ -4,7 +4,7 @@ Approved visual checkpoint before the next facial proportion revision (2026-11-2
 
 The project keeps generated models and textures outside git. The complete packed Blender files, static renders, maps, attribution and audit remain in the ignored local review archive. Git records the original build/paint scripts and this checkpoint locator.
 
-Local review directory: `logs/models/dartz-shoulder-edge-refinement/`.
+Local review directory: `logs/models/archive/dartz-history/dartz-shoulder-edge-refinement/`.
 
 Checkpoint files (SHA-256):
 
@@ -17,11 +17,11 @@ Approved state: source-mesh face with centred heterochromatic eyes, rebuilt fore
 
 Verification: static front/quarter/rear/underside renders, geometry/UV/normal/weight/transform hashes, unchanged unrelated image hashes, texture-region scope, archive integrity, and Python syntax compilation. No game, duel, animation, posed integration or installation tests were run: the user has deferred those until design approval. Rust sources and unrelated work in progress are outside this checkpoint.
 
-These art iteration scripts expect their source mesh, atlas metadata and intermediate Blender files under `logs/models/`; the packed checkpoint Blender files are independently editable. The supplied mesh is credited in the archive’s `ATTRIBUTION.txt`. No third-party or game binary assets are included in this commit.
+These art iteration scripts expect their source mesh, atlas metadata and intermediate Blender files under `logs/models/archive/dartz-history/` (moved there on 2026-11-29); the packed checkpoint Blender files are independently editable. The supplied mesh is credited in the archive’s `ATTRIBUTION.txt`. No third-party or game binary assets are included in this commit.
 
 ## Approved face and eye checkpoint (2026-11-29)
 
-Checkpoint before the final lower outer eye-corner and brow adjustment. Local directory: `logs/models/dartz-eye-edge-finish/`.
+Checkpoint before the final lower outer eye-corner and brow adjustment. Local directory: `logs/models/archive/dartz-history/dartz-eye-edge-finish/`.
 
 Both heterochromatic eyes are applied to the complete model: the approved tapered opening and measured broad iris/pupil arcs, original layered pigments and small catchlights, shaped upper lids, fading lower rims, short corner accents, and a slightly wider outer edge with the obsolete baked crease removed. Face proportions and the lowered forehead jewellery are included. Hair, clothing, blue sash, necklace and Duel Disk retain the approved appearance.
 
@@ -37,3 +37,11 @@ Checkpoint files (SHA-256):
 - `full-model-review.json`: `cdc7630ec893137a6d99e2fb38fd830279fa5f949fff4d4bdfeeb1a47bbb75fa`
 
 Verification: saved-model geometry, normals, UVs, weights, transforms and active packed texture hashes; texture scope masks; unchanged prior archives; complete-model front/quarter camera bounds; review-copy equivalence; archive integrity; and Python syntax. Static design only: game, duel, animation, posed integration and installation checks remain deferred at the user’s request. Unrelated Rust work and its test state are outside this art checkpoint.
+
+## The working file (2026-11-29)
+
+Dartz is now one character file, `logs/models/characters/Dartz/dartz.blend` (`task models:new`, docs/designer-guide.md, "The
+character file"): the design below, fitted to the game (hands, arms, wrists, face on the head joint), with the face's lower half
+measured onto the anime's proportions (a longer chin into a V, a narrower mouth, the nose forward in profile, flat eye areas)
+and the jaw's shade repainted as a clean V on all five faces. The earlier iterations are archived in
+`logs/models/archive/dartz-history/`; work only in the character file.
