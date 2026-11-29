@@ -4,6 +4,27 @@ This guide is for the artist who makes the game's 3D characters and wearable ite
 you can make, the tools, the rules your files must follow, and what to deliver. You don't need to read code. The
 developer references it links to hold the details.
 
+**Start here**
+
+1. **Set up once** ([Setting up](#setting-up)): Blender, Python with Pillow, Rust, Task, the game installed, this
+   repository on `main` with `engine/fetch.sh` run once.
+2. **Look at a real character first.** The game's own Pegasus, sorted into a character file, in the game view:
+
+   ```bash
+   task models:new -- --npc Alister --game 5 --out logs/models/try/pegasus.blend
+   task models:open -- logs/models/try/pegasus.blend
+   ```
+
+   Switch between Picker and Cut-in, play the sets, flip the faces, press Paint face to see how a face picture is laid out.
+   It is a sandbox: the game's meshes in it are never installed.
+3. **Start your character:** `task models:new -- --npc NAME` (from the doll; or `--from your.blend`, or `--game N` to build
+   over a game body). It opens with every rule passing ([Start a character](#start-a-character)).
+4. **Work only in Blender, in the YO3 panel** ([The game view](#the-game-view-work-in-blender-see-the-game)): model each
+   piece in its collection, paint the face with Paint face, look at it in Picker and Cut-in, press Check until no FAIL.
+5. **Compare with game, then Export to game**, and send what the [delivery checklist](#delivery-checklist) asks for.
+
+The rest of this guide is the detail behind those steps.
+
 **Contents**
 
 - [Designer's guide: 3D characters and avatar items](#designers-guide-3d-characters-and-avatar-items)
@@ -811,10 +832,14 @@ Tell us before planning around any of these:
 
 For a character:
 
-1. [ ] One `.blend` made from the starter, following [the character file](#the-character-file): `yo3_check.py` shows no FAIL.
-2. [ ] `task models:character -- FILE.blend --dry-run` shows no FAIL; each WARN explained or accepted.
-3. [ ] Played in Blender (`yo3_motion.py`) through the cut-in camera, and the preview sheet and its four GIFs looked at: arms raised, cuffs closed, the hands out of the cuffs' middle, the coat's panels, the eyes whole in every frame.
-4. [ ] The model's origin and licence, with its attribution.
+1. [ ] One `.blend` started with `task models:new`, following [the character file](#the-character-file): Check in the YO3
+   panel shows no FAIL; each WARN explained or accepted.
+2. [ ] Looked at in the [game view](#the-game-view-work-in-blender-see-the-game): the Picker, and the draw, summon, attack and
+   damage sets played through their cut-in camera with each of the five faces: arms raised, cuffs closed, the hands out of
+   the cuffs' middle, the coat's panels, the eyes whole in every frame.
+3. [ ] Compare with game passes (`task models:match`): attach its sheet, `logs/models/match/NAME/match.png`.
+4. [ ] No mesh of the game's left in it (`task models:character` names any `yo3_game` piece); width 1.0 unless agreed.
+5. [ ] The model's origin and licence, with its attribution.
 
 For each piece made alone (a player item):
 
