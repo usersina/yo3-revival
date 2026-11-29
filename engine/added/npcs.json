@@ -1314,7 +1314,7 @@
    "help": "A cold and calculating Duelist who commands an army of machines from his flying fortress.\n\nAlister fights with tanks and cannons, and he waits for the moment his fortress, Air Fortress Ziggurat, can arrive.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh041~202838,mf002,mb050,scale=1.0",
+   "figure": "avatar:mh041~b02020,mf002,mb050,scale=1.0",
    "cutin_bg": 3,
    "levels": [
     {
@@ -1768,7 +1768,7 @@
    "help": "The brilliant young mind who built a whole virtual world, and rules over it as its master.\n\nNoah plays with a bold mix of monsters and traps, and his greatest card is Shinato, King of a Higher Plane.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh080~1a2038,mf001,mb005,scale=0.78,head=1.3,width=0.95",
+   "figure": "avatar:mh080~3aa0a0,mf001,mb005,scale=0.78,head=1.3,width=0.95",
    "cutin_bg": 4,
    "levels": [
     {
@@ -2646,7 +2646,7 @@
    "help": "The insect master who won fame in Duelist Kingdom, and has never lost his love for bugs.\n\nWeevil swarms the field with insects and parasites, and he is not shy of playing dirty to win.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh060~181818,mf000,mb043,scale=0.8,head=1.25,width=1.05",
+   "figure": "avatar:mh060~2a6a70,mf000,mb043,gl006,scale=0.8,head=1.25,width=1.05",
    "cutin_bg": 6,
    "levels": [
     {
@@ -3524,7 +3524,7 @@
    "help": "The young heir to the Schroeder Corporation, who has trained since childhood to be a master Duelist.\n\nZigfried calls on the Valkyries, the Fairy maidens who serve the Goddesses of fate, and waits for the moment to bring their power to bear.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh080~f0e0a0,mf001,mb052,scale=1.06,width=0.95",
+   "figure": "avatar:mh080~e070a0,mf001,mb052,scale=1.06,width=0.95",
    "cutin_bg": 8,
    "levels": [
     {
@@ -4402,7 +4402,7 @@
    "help": "The sea's own Duelist, a champion of the ocean who fights with his Fish and the power of the Umi.\n\nMako Tsunami is cheerful and tough, and he drags his opponents right to the bottom of the sea.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh053~181820,mf030,mb201,skin=2,scale=1.0,width=1.25",
+   "figure": "avatar:mh053~181820,mf030,mb201,ma009,skin=2,scale=1.0,width=1.25",
    "cutin_bg": 10,
    "levels": [
     {
@@ -5848,7 +5848,7 @@
    "help": "A scholar of Obelisk Blue who treats the Duel as a science, with every move calculated before it is played.\n\nHe pairs the Magnet Warriors, who unite into Valkyrion the Magna Warrior, with the Water and Fire formulas of his experiments.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh040~282830,mf000,mb080,scale=0.97",
+   "figure": "avatar:mh040~282830,mf000,mb008+mb0081,disk=dd004+dd0046,scale=0.97",
    "cutin_bg": 4,
    "levels": [
     {
@@ -6801,7 +6801,7 @@
    "help": "A cadet in Ra Yellow who speaks like a soldier and calls everyone sir, a fearless Dino Duelist.\n\nHis dinosaurs charge in a pack and grow with Jurassic World until the mighty Ultimate Tyranno stomps across the field.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh033~383020,mf020,mb056,skin=2,scale=0.98,width=1.25",
+   "figure": "avatar:mh033~383020,mf020,mb008+mb0081,disk=dd004+dd0046,skin=2,scale=0.98,width=1.25",
    "cutin_bg": 5,
    "levels": [
     {
@@ -8145,7 +8145,7 @@
    "help": "A teacher of chemistry who is also an alchemist: he turns lead into gold, and a lost Duelist into a victory.\n\nHis Alchemic monsters change shape and Attribute turn by turn, and the end of every experiment is a surprise.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh061~604030,mf000,mb032,gl003,scale=0.95,width=1.2",
+   "figure": "avatar:mh061~604030,mf000,mb032,gl003,disk=dd004+dd0044,scale=0.95,width=1.2",
    "cutin_bg": 6,
    "levels": [
     {
@@ -10028,7 +10028,7 @@
    "help": "The Chief Director of the Public Security Maintenance Bureau, who rules Neo Domino City from the shadows.\n\nHe bears the Earthbound Immortals, gods of the Nazca lines, and believes the world must be remade by those who rule it.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh081~d0d0d8,mf002,mb015,scale=1.0,width=1.1",
+   "figure": "avatar:mh081~d0d0d8,mf062,mb015,scale=1.0,width=1.1",
    "cutin_bg": 5,
    "levels": [
     {
@@ -10525,7 +10525,7 @@
    "help": "A man from a ruined future who gave everything to stop the world's end.\n\nHis Meklord Emperors, machines of cold calculation, answer only to a despair he cannot put down.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh062~403830,mf000,mb057,scale=0.98",
+   "figure": "avatar:mh062~403830,mf000,mb057,gl302,scale=0.98",
    "cutin_bg": 7,
    "levels": [
     {
@@ -11038,7 +11038,7 @@
    "help": "Aporia's companion from a ruined future, a man who followed his friend across time to stop the world's end.\n\nHe commands the Meklord Army and the Emperors, and fights for the friend who carries it all.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh063~909098,mf001,mb053,scale=1.0",
+   "figure": "avatar:mh063~909098,mf001,mb053,gl302,scale=1.0",
    "cutin_bg": 4,
    "levels": [
     {
@@ -11484,7 +11484,7 @@
    "help": "A calm scholar from a ruined future who once went by the name Bruno, and who now guides his friends from behind the scenes.\n\nHis T.G. monsters work as a precise team, Synchro Summoning in perfect order, as cold and ordered as he is.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh060~50382a,mf000,mb009,gl009,scale=0.97",
+   "figure": "avatar:mh060~2a4a90,mf000,mb009,scale=0.97",
    "cutin_bg": 6,
    "levels": [
     {
@@ -11991,7 +11991,7 @@
    "help": "A quiet woman whose stare turns people to stone, and who carries a sorrow she shows to nobody.\n\nHer Reptilianne monsters wait coiled in the dark, and her sad stories end with a Duelist caught in their gaze.",
    "series": 2,
    "body": 3,
-   "figure": "avatar:fh001~f0e090,ff000,fb031,scale=1.0",
+   "figure": "avatar:fh001~181818,ff060,fb035,scale=1.0",
    "cutin_bg": 2,
    "levels": [
     {
@@ -12508,7 +12508,7 @@
    "help": "Rex Goodwin's younger brother, a gentle man who spins webs of fate behind his brother's throne.\n\nHis spiders hang in silence, and the Bound Deity sleeps beneath his tower.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh063~c8c8d0,mf000,mb026,scale=0.98",
+   "figure": "avatar:mh063~c8c8d0,mf060,mb026,scale=0.98",
    "cutin_bg": 8,
    "levels": [
     {
@@ -13578,7 +13578,7 @@
    "help": "A brutal bodyguard who serves Rex Goodwin without question.\n\nHe summons Earthbound Immortal Chacu Challhua, the submarine god that dives through the ground and rips its prey apart.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh084~181818,mf002,mb002,gl001,scale=1.08,width=1.2",
+   "figure": "avatar:mh084~181818,mf062,mb002,scale=1.08,width=1.2",
    "cutin_bg": 10,
    "levels": [
     {

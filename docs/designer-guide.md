@@ -400,6 +400,13 @@ avatar:PART,PART,…,OPTION=…,…
 or one of yours (`own:dartz_hair`). A figure wears one hair, one face and one outfit, and **any number of accessories and
 glasses** (`gl002,ma205,own:sample_glasses`). A face of yours is the part named `face` or ending `_face` (`own:dartz_face`).
 
+**Finding the game's parts by name.** `python3 tools/re/avatar-catalogue.py` lists every avatar item of the game with the
+name players see in Avatar Settings and its files (`--grep "dark signer"`, `--category 6` for clothes, `--tsv`). For example
+"Security Uniform" is `mb028`, "Academy: Yellow" is `mb008+mb0081`, "Dark Signer" eyes are `mf060` (with a mouth: `mf061`,
+`mf062`), the women's "Dark Signer" outfit is `fb035`, "Yliaster" is `gl302`, "Vampire" is `fb201`, "Western" is `mb031`,
+"Anubis" is `mh207`, and the GX disks are `dd004+dd0044` (red) to `dd0046` (yellow). Several characters already wear these;
+check the list before modelling something the game has.
+
 | Option | Meaning |
 | --- | --- |
 | `scale=1.12` | Height, as a multiple of 172 units: 0.6 to 1.3. The cameras follow above 1 |
