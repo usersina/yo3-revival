@@ -18,11 +18,14 @@ The steps, as they were made with Blender's MCP and checked against the preview 
 4. Scaled to the game's 171 units, feet at 0, reduced to 9,000 triangles (the format takes 21,845 a mesh); the arms moved
    onto the game's arm line (np005's arms and hands are centred 139.8 high, 1.5 deep: MakeHuman's hung 3.5 lower and 4 in
    front, so the elbow joint sat on the arm's top surface and the hands missed the cards placed for them); skinned with
-   Blender's automatic weights to the game body's own joints only, the chest's middle to the spine only.
-5. Its own janken hands (fist, scissors, open) posed with MPFB's finger bones, cut straight at the wrist, scaled to the
+   Blender's automatic weights to the game body's own joints only, the chest's middle to the spine only; the arm's move
+   fades in over the whole shoulder and upper chest, and the shoulders are weighted as the game weights its own T-shirt
+   (mb001: the shoulder and its `_exp` joint to 18 units out, the arm's joint past it, the chest's side on the spine).
+5. Its own janken hands (fist, scissors, open) posed with MPFB's finger bones as the game's own hands lie (the hand along
+   the arm, the open hand's fingers straight, together and flat: the props are placed for those shapes), cut straight at the wrist, scaled to the
    game's hands (15 long, 10 across) and made plainer (about 420 triangles), each rigid on its hand joint.
 6. Painted as the client shows it, lighting off, so the shading is the paint: one key light from the front, the viewer's
-   left and above, baked with its shadows and cut hard into two white-grey tones (lit 238,238,234; shade 186,188,194,
+   left and above, baked with its shadows with the arms lowered 45 degrees (the creases in the T-pose) and cut hard into two white-grey tones (lit 238,238,234; shade 186,188,194,
    the default avatar's skin contrast), with dark-grey lines where the creases are deep (ambient occlusion); each gesture's
    hands baked from their own shape into their own picture (doll_goo/choki/par.png).
 7. Dressed, in the same paint, in the "Artwork not found" card's shirt: a blue T-shirt printed KAIBA KORPORATION /
@@ -51,7 +54,12 @@ HAND_FROM = 65.0  # the hands are cut from here out, overlapping the forearm's e
 # MakeHuman's hand turns toward the palm for it (degrees; finger 1 the thumb). The open hand is the T-pose's own.
 GESTURES = {'goo': ('opt11_goo_L', 'opt12_goo_R'), 'choki': ('opt13_choki_L', 'opt14_choki_R'), 'par': ('opt15_par_L', 'opt16_par_R')}
 FIST = {1: (40, 40, 30), 2: (70, 95, 70), 3: (70, 95, 70), 4: (70, 95, 70), 5: (70, 95, 70)}
-CURLS = {'goo': FIST, 'choki': {**FIST, 2: (0, 0, 0), 3: (0, 0, 0)}}  # checked in Blender: a closed fist, the thumb across
+# The open hand as the game holds its own: straight, the fingers together and flat (MakeHuman's rest droops them about 30
+# degrees and spreads them, and a card the game places at its open hand's fingers floated above ours, live 2026-11-29).
+PAR = {1: (-18, 0, 0), 2: (-26, -12, -6), 3: (-26, -12, -6), 4: (-26, -12, -6), 5: (-26, -12, -6)}
+CURLS = {'goo': FIST, 'choki': {**FIST, 2: PAR[2], 3: PAR[3]}, 'par': PAR}  # checked in Blender: a closed fist, the thumb across
+# Each finger's first joint turned about its own Z (degrees): the fingers together (the open hand) or the scissors' V
+SPREAD = {'par': {2: -6, 3: -2, 4: 2, 5: 6}, 'choki': {2: 5, 3: -5}}
 CHEST_HALF, CHEST_Z = 11.0, (105.0, 146.0)  # the chest's middle (game units), weighted to the spine only
 # A mannequin's white-grey, painted as the game paints skin: two hard-edged tones and line work, with the default avatar's
 # contrast between them (mf0000.png's lit 248,202,167 against shade 195,150,117, about 1.27 in brightness). The client
@@ -61,7 +69,9 @@ LIT, SHADE, LINE = (238, 238, 234), (186, 188, 194), (104, 106, 114)
 # are centred at 139.8 high and 1.5 deep, about the joints' line (141.3, 2.1). MakeHuman's arm hung 3.5 lower and 4 in
 # front, so the elbow joint sat on its top surface (every bend pinched it) and the hands missed the cards placed for them.
 ARM_LINE = (139.8, 1.5)
-ARM_FROM = (13.0, 20.0)  # |x| over which the arm is moved in, from the torso's side to the arm proper
+ARM_FROM = (4.0, 22.0)  # |x| over which the arm's move fades in: the whole shoulder takes it, gradually
+ARM_FADE = (112.0, 136.0)  # and the height over which it does: a narrow band (13-20 out, 122-130 up) left a step on the
+                           # shoulder's top and a dent down the chest's side when the arm swung (live 2026-11-29)
 # The game's hands: the open hand 15.2 long, 9.7 across the fingers, 4.9 thick; about 300-450 triangles, plain shapes
 # that still read at a cut-in's size. MakeHuman's were 19.3 x 13.4 x 7.3 and 900 triangles of thin fingers.
 HAND_SCALE = (0.8, 0.74, 0.8)  # along the arm, across the fingers (depth), thickness (height)
@@ -77,6 +87,7 @@ SHIRT_HEM, SHIRT_SLEEVE, SHIRT_TOP = 101.0, 26.0, 147.5  # the hem's height, the
 NECK = (8.0, 6.0, 3.0)  # the neck opening: half its width, its depth in front and at the back, from SHIRT_TOP down
 PRINT_AT = (0.0, 137.0, 21.0)  # the print's centre x, its top, its width (its height from the picture)
 PRINT_FILE = os.path.join(OUT, 'doll-shirt.png')  # made by tools/models/doll-shirt.py at the build's start
+ARMS_DOWN = 45.0  # degrees the arms are lowered from the T-pose for the light's bake (an A-pose: clear of the chest)
 SHADE_BELOW = 0.5   # irradiance against the brightest, under which a texel is shade
 LINE_BELOW = 0.5    # ambient occlusion under which a texel is a crease line
 BODY = {'under', 'upper_01', 'upper_02', 'neck', 'neck_face'}
@@ -139,23 +150,34 @@ def t_pose(rig):
     for side, sign in (('L', 1), ('R', -1)):
         align([f'{n}.{side}' for n in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')], Vector((sign, 0, 0)))
         align([f'{n}.{side}' for n in ('upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02')], Vector((0, 0, -1)))
+        # the hand itself along the arm, as the game's hands lie: the wrist to the middle finger's knuckle along x. Aligning
+        # the wrist bone alone left the hand yawed about 15 degrees and tipped down, off the cards placed for the game's.
+        pb = rig.pose.bones[f'wrist.{side}']
+        bpy.context.view_layer.update()
+        cur = (rig.pose.bones[f'finger3-1.{side}'].head - pb.head).normalized()
+        m = pb.matrix.copy()
+        head = m.to_translation()
+        pb.matrix = Matrix.Translation(head) @ cur.rotation_difference(Vector((sign, 0, 0))).to_matrix().to_4x4() @ Matrix.Translation(-head) @ m
+        bpy.context.view_layer.update()
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
 
-def curl_fingers(rig, curls):
+def curl_fingers(rig, curls, spread=None):
     """Sets MakeHuman's fingers: each joint of `curls` bent by its angle about the bone's own X axis (MPFB's rig rolls its
     finger bones so that X is the knuckle's hinge, the same on both sides), the others at rest."""
     for b in rig.pose.bones:
         if b.name.startswith('finger'):
             b.rotation_mode = 'XYZ'
             b.rotation_euler = (0, 0, 0)
+    spread = spread or {}
     for finger, angles in curls.items():
         for joint, angle in enumerate(angles, start=1):
             for side in 'LR':
                 bone = rig.pose.bones.get(f'finger{finger}-{joint}.{side}')
                 if bone is not None:
-                    bone.rotation_euler = (math.radians(angle), 0, 0)
+                    turn = spread.get(finger, 0) if joint == 1 else 0
+                    bone.rotation_euler = (math.radians(angle), 0, math.radians(turn if side == 'L' else -turn))
     bpy.context.view_layer.update()
 
 
@@ -165,7 +187,7 @@ def gesture_copies(human, rig):
     bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
     out = {}
     for name, curls in CURLS.items():
-        curl_fingers(rig, curls)
+        curl_fingers(rig, curls, SPREAD.get(name))
         copy = human.copy()
         copy.data = human.data.copy()
         bpy.context.scene.collection.objects.link(copy)
@@ -245,7 +267,9 @@ def onto_arm_line(human, others=()):
         return t * t * (3 - 2 * t)
     slices = {}
     for x0 in range(int(ARM_FROM[1]), int(HAND_FROM) + 1, 3):
-        pts = [v.co for v in human.data.vertices if abs(abs(v.co.x) - x0) < 1.2 and v.co.z > 125]
+        pts = [v.co for v in human.data.vertices if abs(abs(v.co.x) - x0) < 2.0 and v.co.z > 125]
+        if len(pts) < 6:  # the reduced mesh is sparse in places: a slice too thin to measure is left out
+            continue
         zs, ys = [p.z for p in pts], [p.y for p in pts]
         slices[x0] = (ARM_LINE[0] - (min(zs) + max(zs)) / 2, ARM_LINE[1] - (min(ys) + max(ys)) / 2)
     xs = sorted(slices)
@@ -258,12 +282,83 @@ def onto_arm_line(human, others=()):
         return slices[xs[-1]]
     for obj in (human, *others):
         for v in obj.data.vertices:
-            w = smooth(abs(v.co.x), *ARM_FROM) * smooth(v.co.z, 122.0, 130.0)
+            w = smooth(abs(v.co.x), *ARM_FROM) * smooth(v.co.z, *ARM_FADE)
             if w > 0:
                 dz, dy = move(abs(v.co.x))
                 v.co.z += w * dz
                 v.co.y += w * dy
         obj.data.update()
+
+
+# How the game weights a shoulder: its own T-shirt outfit (mb001, the default avatar's), per 3 units out from the middle,
+# the mean weight on each joint along the top of the shoulder and under it (`_exp` is `L_shoulder_exp`, a joint the
+# animations move to keep the shoulder's shape). The arm's joint takes over only from about 18 units out, and under the
+# arm the chest's side stays on the spine. Automatic weights gave the arm's joint the shoulder from 12 and weight down the
+# chest's side, so a swung arm pinched its root to a wedge and dented the side (live 2026-11-29).
+SHOULDER = {  # |x| (a bin's middle): (top, under)
+    7.5: ({'upper_02': 0.90, 'shoulder': 0.10}, {'upper_02': 0.80, 'shoulder': 0.20}),
+    10.5: ({'shoulder': 0.57, '_exp': 0.27, 'upper_02': 0.16}, {'upper_02': 0.84, 'shoulder': 0.16}),
+    13.5: ({'_exp': 0.58, 'shoulder': 0.42}, {'upper_02': 0.50, 'shoulder': 0.44, 'upper_01': 0.06}),
+    16.5: ({'_exp': 0.57, 'shoulder': 0.39, 'arm_01': 0.04}, {'arm_01': 0.54, 'shoulder': 0.28, '_exp': 0.18}),
+    19.5: ({'arm_01': 0.92, '_exp': 0.08}, {'arm_01': 0.92, '_exp': 0.08}),
+    22.5: ({'arm_01': 1.0}, {'arm_01': 1.0}),
+}
+SHOULDER_TOP = 150.0  # above the shoulders (the neck, the ears) the automatic weights stay
+SHOULDER_FROM = 126.0  # below this the body is the chest's side and belly: no arm or shoulder weight at all
+
+
+def shoulders(human):
+    """The shoulders weighted as the game weights its own ([`SHOULDER`]): between the table's rows by |x|, between its top
+    and under rows by height about the arm's line; below [`SHOULDER_FROM`] the arm and shoulder joints let go."""
+    def smooth(x, a, b):
+        t = min(max((x - a) / (b - a), 0.0), 1.0)
+        return t * t * (3 - 2 * t)
+    xs = sorted(SHOULDER)
+    def row(ax, k):
+        ax = min(max(ax, xs[0]), xs[-1])
+        for a, b in zip(xs, xs[1:]):
+            if a <= ax <= b:
+                t = (ax - a) / (b - a)
+                ra, rb = SHOULDER[a][k], SHOULDER[b][k]
+                return {j: ra.get(j, 0.0) * (1 - t) + rb.get(j, 0.0) * t for j in set(ra) | set(rb)}
+    for side in 'LR':
+        sign = 1 if side == 'L' else -1
+        names = {'upper_02': 'upper_02', 'upper_01': 'upper_01', 'shoulder': f'{side}_shoulder', '_exp': f'{side}_shoulder_exp', 'arm_01': f'{side}_arm_01'}
+        index = {n: (human.vertex_groups.get(n) or human.vertex_groups.new(name=n)).index for n in names.values()}
+        limb = {g.index for g in human.vertex_groups if g.name.startswith(side + '_') and g.name[2:] in ('shoulder', 'shoulder_exp', 'arm_01', 'arm_02', 'hand')}
+        for v in human.data.vertices:
+            ax = v.co.x * sign
+            if ax <= 0:
+                continue
+            if v.co.z < SHOULDER_FROM:
+                own = {g.group: g.weight for g in v.groups}
+                if not any(g in limb for g in own):
+                    continue
+                kept = {g: w for g, w in own.items() if g not in limb}
+                total = sum(kept.values())
+                if total <= 0:
+                    continue
+                for g in [g for g in own if g in limb]:
+                    human.vertex_groups[g].remove([v.index])
+                for g, w in kept.items():
+                    human.vertex_groups[g].add([v.index], w / total, 'REPLACE')
+                continue
+            if not (xs[0] - 1.5 <= ax <= xs[-1]) or v.co.z > SHOULDER_TOP:
+                continue
+            t = smooth(v.co.z, ARM_LINE[0] - 4.0, ARM_LINE[0] + 1.0)  # 0 under the arm, 1 on top
+            top, under = row(ax, 0), row(ax, 1)
+            want = {names[j]: top.get(j, 0.0) * t + under.get(j, 0.0) * (1 - t) for j in set(top) | set(under)}
+            blend = smooth(ax, xs[0] - 1.5, xs[0] + 1.5)  # from the neck's own weights into the table's
+            own = {human.vertex_groups[g.group].name: g.weight for g in v.groups}
+            mixed = {n: own.get(n, 0.0) * (1 - blend) + want.get(n, 0.0) * blend for n in set(own) | set(want)}
+            total = sum(mixed.values())
+            for n, w in mixed.items():
+                g = human.vertex_groups[n]
+                if w / total < 0.01:
+                    if n in own:
+                        g.remove([v.index])
+                else:
+                    g.add([v.index], w / total, 'REPLACE')
 
 
 def skin(human, rig):
@@ -292,6 +387,7 @@ def skin(human, rig):
                 human.vertex_groups[g].remove([v.index])
             for g, w in kept:
                 human.vertex_groups[g].add([v.index], w / total, 'REPLACE')
+    shoulders(human)
     col = bpy.data.collections.get('outfit')
     for c in list(human.users_collection):
         c.objects.unlink(human)
@@ -397,6 +493,24 @@ def shirt_masks(pos, nrm):
     return shirt, print_alpha
 
 
+def arms_down(on):
+    """Lowers the rig's arms for the light's bake ([`ARMS_DOWN`]), or puts them back. Baked in the T-pose, the arms'
+    undersides were shade, and a cut-in that swings an arm forward turned that shade to the camera: a dark wedge at the
+    shoulder (live 2026-11-29). The game's characters are painted standing, the arms down."""
+    from mathutils import Matrix, Vector
+    rig = bpy.data.objects['rig']
+    for side, sign in (('L', 1), ('R', -1)):
+        pb = rig.pose.bones[f'{side}_arm_01']
+        if not on:
+            pb.matrix_basis.identity()
+            continue
+        bpy.context.view_layer.update()
+        m = pb.matrix.copy()
+        head = m.to_translation()
+        pb.matrix = Matrix.Translation(head) @ Matrix.Rotation(math.radians(ARMS_DOWN * sign), 4, Vector((0, 1, 0))) @ Matrix.Translation(-head) @ m
+    bpy.context.view_layer.update()
+
+
 def bake_cel(objs, mat, img, tex, bsdf, file, shirt=False):
     """Bakes `objs` (sharing `mat`) alone in the scene: the key light's irradiance with its shadows, then the creases'
     ambient occlusion, and paints `img` in the game's cel: lit or shade by the light, a line where the crease is deep."""
@@ -412,15 +526,17 @@ def bake_cel(objs, mat, img, tex, bsdf, file, shirt=False):
     bake = sc.render.bake
     bake.margin = 4
     bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = True, False, False
+    where = bake_where(objs, mat, img, tex, bsdf) if shirt else None  # in the T-pose: the shirt is cut by place
+    bpy.ops.object.bake(type='AO')  # the creases in the T-pose: lowered, the arm touching the chest read as one
+    ao = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3].mean(axis=2)
+    arms_down(True)
     bpy.ops.object.bake(type='DIFFUSE')
     light = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3].mean(axis=2)
-    bpy.ops.object.bake(type='AO')
-    ao = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3].mean(axis=2)
+    arms_down(False)
     # the occlusion is noisy: averaged over a 5x5 neighbourhood, a crease stays and the specks along the arms go
     k = 2
     pad = np.pad(ao, k, mode='edge')
     ao = sum(pad[k + dy:k + dy + size, k + dx:k + dx + size] for dy in range(-k, k + 1) for dx in range(-k, k + 1)) / (2 * k + 1) ** 2
-    where = bake_where(objs, mat, img, tex, bsdf) if shirt else None
     for o in hidden:
         o.hide_render = False
     used = light > 1e-4
@@ -487,10 +603,6 @@ def make_hands(body, copies, rig):
     """The six janken hands, each rigid on its hand joint, at the game's size and each gesture painted from its own shape
     (a fist's knuckles face the light the open hand's backs did not); then the body's own hands go."""
     sources = dict(copies)
-    par = body.copy()
-    par.data = body.data.copy()
-    bpy.context.scene.collection.objects.link(par)
-    sources['par'] = par
     col = body.users_collection[0]
     pictures = {g: cel_material(f'hand_{g}', 256) for g in GESTURES}
     made = []

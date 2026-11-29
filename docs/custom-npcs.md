@@ -379,13 +379,27 @@ What makes it read like the game's own characters, found by comparing it with th
   tones it looked like a bald, naked person, which the owner found creepy (2026-11-29).
 - **The arms on the skeleton.** MakeHuman's arms hung 3.5 units below and 4 in front of the game's arm joints, so the
   elbow joint sat on the arm's top surface (each bend pinched it) and the hands missed the cards in hand. The build moves
-  each slice of the arm onto np005's arm line (139.8 high, 1.5 deep).
+  each slice of the arm onto np005's arm line (139.8 high, 1.5 deep), the move fading in over the whole shoulder and
+  upper chest: blended over a narrow band at the armpit, it left a step on the shoulder's top and a dent down the side
+  that a swung arm showed. The shoulders are weighted as the game weights its own T-shirt (`mb001`): along the top the
+  shoulder joint and `L_shoulder_exp` (a joint the animations move to keep the shoulder's shape) out to about 18 units,
+  the arm's joint past that, and under the arm the chest's side on the spine. Automatic weights gave the arm's joint the
+  shoulder from 12 units out and weight down the side, so the sleeve twisted at the armpit when the arm was raised.
 - **Hands at the game's size and plainness.** The janken hands (`hands=own:doll`) are the doll's own: the fist and the
   scissors posed with MPFB's finger bones (each joint bent about its own X axis, the thumb across the fingers), the open
   hand the T-pose's, cut straight at the wrist, scaled to the game's (15 long, 10 across against MakeHuman's 19 by 13),
   reduced to about 420 triangles (the game's 300-450), each weighted whole to `L_hand`/`R_hand` under a `hands` frame with
   the game's names (`gltf-to-mdl.py` files meshes named `opt11_goo_L`... there). Each gesture is painted from its own
   shape, in its own picture. Hands of the game's own looked pasted on (another paint, Pegasus's frilly cuff at the wrist).
+- **Hands shaped as the game's.** The cards in hand (`opt01`/`opt07_tefuda`) are the donor's, placed for its own hands'
+  shapes, so ours must lie where the game's do. Overlaid on np005's hands (2026-11-29) MakeHuman's open hand drooped its
+  fingers about 30 degrees, spread them and yawed 15 degrees off the arm, and every card the game puts at its fingers
+  floated above ours. The build now turns the hand along the arm (the wrist to the middle knuckle on the arm's line) and
+  holds the open hand straight, the fingers together and flat, the scissors' two fingers likewise; the fist matched.
+- **Light baked standing, not in the T-pose.** Baked in the T-pose, the arms' undersides were shade, and a cut-in that
+  swings an arm forward turned that shade to the camera, a dark wedge at the shoulder. The light is baked with the arms
+  lowered 45 degrees (an A-pose, clear of the chest: lowered further, the arm pressed on the chest read as a crease), the
+  creases in the T-pose.
 - **The shirt.** For fun, it wears the shirt of the model on our "Artwork not found" card picture: a blue T-shirt printed
   KAIBA KORPORATION / MISSING ART DEPARTMENT, in the same two-tone paint. `tools/models/doll-shirt.py` draws the print
   (Pillow, the Noto Sans fonts) at the build's start. The bake first records each texel's place on the body (position and
