@@ -168,6 +168,9 @@ does this step.
 
 - **The game draws characters without lighting.** All the shading you want seen must be **painted into the texture**:
   cel tones, line strokes, highlights. A plain colour looks flat in the game.
+  The default avatar's skin is two hard tones, lit (248,202,167) and shade (195,150,117), with the shade placed where the
+  cut-in camera sees it (under the jaw, down the neck, the arms' undersides): a realistic model with a soft, mostly lit
+  bake read as a flat cutout until it was painted that way ([the doll](custom-npcs.md#the-doll)).
 - PNG, a power of two each way, **256×256 is the size to use**, one per material. 512 and 1024 are accepted (see below) and warn.
 - Accessories in the game are tiny: 8×8 to 32×32.
 - **Bigger than 256.** The game loads 512×512 and 1024×1024 textures on an NPC's parts (checked live, 2026-11-28, on a face

@@ -15,14 +15,16 @@ The steps, as they were made with Blender's MCP and checked against the preview 
    hips, narrower shoulders and hips, longer forearms), weights solved by least squares on the joints' positions.
 3. MPFB's rig poses it from its A-pose into the game's T-pose (arms along x, legs straight down); the pose, the shape and
    the targets are frozen into the mesh, MakeHuman's helper geometry (eyes, teeth, clothes helpers) removed.
-4. Scaled to the game's 171 units, feet at 0, reduced to 9,000 triangles (the format takes 21,845 a mesh), skinned with
-   Blender's automatic weights to the game body's own joints only (hips, spine, neck, head, shoulders, arms, hands, legs,
-   feet). Its hands are cut on a plane just past the donor's wrist joint: the donor's own hand meshes (fist, open, scissors,
-   switched by the animations, with the cards in hand placed for them) overlap the forearm's end. Cut where the doll's own
-   hand weights fell (live 2026-11-29) the game's fist floated beside a ragged wrist, and a deeper chest swallowed the hand
-   the picker's pose rests on it: hence the clean cut and the slimmer torso.
-5. Lit by a soft key, fill and rim, the lighting baked to a brightness map, then painted in the donor's three skin tones
-   (lit 255,230,206; shade 219,184,159; dark 189,158,135), a cel look as the game's.
+4. Scaled to the game's 171 units, feet at 0, reduced to 9,000 triangles (the format takes 21,845 a mesh); the arms moved
+   onto the game's arm line (np005's arms and hands are centred 139.8 high, 1.5 deep: MakeHuman's hung 3.5 lower and 4 in
+   front, so the elbow joint sat on the arm's top surface and the hands missed the cards placed for them); skinned with
+   Blender's automatic weights to the game body's own joints only, the chest's middle to the spine only.
+5. Its own janken hands (fist, scissors, open) posed with MPFB's finger bones, cut straight at the wrist, scaled to the
+   game's hands (15 long, 10 across) and made plainer (about 420 triangles), each rigid on its hand joint.
+6. Painted as the client shows it, lighting off, so the shading is the paint: one key light from the front, the viewer's
+   left and above, baked with its shadows and cut hard into the default avatar's two skin tones (lit 248,202,167; shade
+   195,150,117, from mf0000.png), with dark-brown lines where the creases are deep (ambient occlusion); each gesture's
+   hands baked from their own shape into their own picture (doll_goo/choki/par.png).
 """
 import os, sys, math
 import bpy
@@ -48,7 +50,23 @@ GESTURES = {'goo': ('opt11_goo_L', 'opt12_goo_R'), 'choki': ('opt13_choki_L', 'o
 FIST = {1: (40, 40, 30), 2: (70, 95, 70), 3: (70, 95, 70), 4: (70, 95, 70), 5: (70, 95, 70)}
 CURLS = {'goo': FIST, 'choki': {**FIST, 2: (0, 0, 0), 3: (0, 0, 0)}}  # checked in Blender: a closed fist, the thumb across
 CHEST_HALF, CHEST_Z = 11.0, (105.0, 146.0)  # the chest's middle (game units), weighted to the spine only
-TONES = [(189, 158, 135), (219, 184, 159), (255, 230, 206)]  # dark, shade, lit: the donor's skin
+# The default avatar's skin (mf0000.png, and the player's cut-in): lit and shade, hard-edged, and its near-black line work,
+# here a dark brown for a mannequin's creases. The client draws with lighting off: all the shading is this paint.
+LIT, SHADE, LINE = (248, 202, 167), (195, 150, 117), (96, 64, 48)
+# Where the game's arms and hands are (game units, Blender axes: height z, depth y): np005's sleeve and its janken hands
+# are centred at 139.8 high and 1.5 deep, about the joints' line (141.3, 2.1). MakeHuman's arm hung 3.5 lower and 4 in
+# front, so the elbow joint sat on its top surface (every bend pinched it) and the hands missed the cards placed for them.
+ARM_LINE = (139.8, 1.5)
+ARM_FROM = (13.0, 20.0)  # |x| over which the arm is moved in, from the torso's side to the arm proper
+# The game's hands: the open hand 15.2 long, 9.7 across the fingers, 4.9 thick; about 300-450 triangles, plain shapes
+# that still read at a cut-in's size. MakeHuman's were 19.3 x 13.4 x 7.3 and 900 triangles of thin fingers.
+HAND_SCALE = (0.8, 0.74, 0.8)  # along the arm, across the fingers (depth), thickness (height)
+HAND_TRIANGLES = 420
+# The key light the paint is baked from: front, from the viewer's left and above, so the shade shows in the cut-ins
+# (under the jaw, down the neck, the arms' undersides), as the default avatar's does; no fill (it flattened the paint).
+KEY_FROM = (-0.55, -1.0, 1.3)
+SHADE_BELOW = 0.5   # irradiance against the brightest, under which a texel is shade
+LINE_BELOW = 0.5    # ambient occlusion under which a texel is a crease line
 BODY = {'under', 'upper_01', 'upper_02', 'neck', 'neck_face'}
 for s in 'LR':
     BODY |= {f'{s}_shoulder', f'{s}_arm_01', f'{s}_arm_02', f'{s}_hand', f'{s}_leg_01', f'{s}_leg_03', f'{s}_foot_01', f'{s}_foot_02'}
@@ -207,6 +225,35 @@ def to_game_scale(human, others=()):
         bpy.ops.object.modifier_apply(modifier='decimate')
 
 
+def onto_arm_line(human, others=()):
+    """Moves the arms and hands onto the game's arm line ([`ARM_LINE`]): each slice of the arm by what its centre lacks,
+    measured on the body (the same move for the gesture copies), blended in from the torso's side."""
+    def smooth(x, a, b):
+        t = min(max((x - a) / (b - a), 0.0), 1.0)
+        return t * t * (3 - 2 * t)
+    slices = {}
+    for x0 in range(int(ARM_FROM[1]), int(HAND_FROM) + 1, 3):
+        pts = [v.co for v in human.data.vertices if abs(abs(v.co.x) - x0) < 1.2 and v.co.z > 125]
+        zs, ys = [p.z for p in pts], [p.y for p in pts]
+        slices[x0] = (ARM_LINE[0] - (min(zs) + max(zs)) / 2, ARM_LINE[1] - (min(ys) + max(ys)) / 2)
+    xs = sorted(slices)
+    def move(ax):
+        ax = min(max(ax, xs[0]), xs[-1])
+        for a, b in zip(xs, xs[1:]):
+            if a <= ax <= b:
+                t = (ax - a) / (b - a)
+                return tuple(slices[a][k] * (1 - t) + slices[b][k] * t for k in range(2))
+        return slices[xs[-1]]
+    for obj in (human, *others):
+        for v in obj.data.vertices:
+            w = smooth(abs(v.co.x), *ARM_FROM) * smooth(v.co.z, 122.0, 130.0)
+            if w > 0:
+                dz, dy = move(abs(v.co.x))
+                v.co.z += w * dz
+                v.co.y += w * dy
+        obj.data.update()
+
+
 def skin(human, rig):
     saved = {b.name: b.use_deform for b in rig.data.bones}
     for b in rig.data.bones:
@@ -240,80 +287,131 @@ def skin(human, rig):
     human.name = human.data.name = 'doll'
 
 
-def paint(human):
-    import numpy as np
+def cel_lights():
+    """The one key light and a dim world the paint is baked from (and Cycles set up for baking)."""
+    from mathutils import Vector
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
-    sc.cycles.samples = 64
+    sc.cycles.samples = 128
     sc.cycles.seed = 0
-    img = bpy.data.images.new('doll', SIZE, SIZE, alpha=False)
-    mat = bpy.data.materials.new('body_doll')
+    light = bpy.data.lights.new('yo3_key', 'SUN')
+    light.energy = 3.0
+    light.angle = math.radians(4)
+    o = bpy.data.objects.new('yo3_key', light)
+    sc.collection.objects.link(o)
+    o.rotation_euler = Vector(KEY_FROM).to_track_quat('Z', 'Y').to_euler()
+    world = sc.world or bpy.data.worlds.new('World')
+    sc.world = world
+    world.light_settings.distance = 4.0  # the creases' occlusion reaches 4 units
+    bg = next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND')
+    bg.inputs['Color'].default_value = (1, 1, 1, 1)
+    bg.inputs['Strength'].default_value = 0.0
+
+
+def cel_material(name, size):
+    """A material whose picture the bake writes, white underneath (the bake measures light, not colour)."""
+    img = bpy.data.images.new(name, size, size, alpha=False)
+    mat = bpy.data.materials.new(name)
     mat.use_fake_user = True
     if bpy.app.version < (5, 0, 0):
         mat.use_nodes = True
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    bsdf.inputs['Base Color'].default_value = (0.8, 0.8, 0.8, 1)
-    bsdf.inputs['Roughness'].default_value = 0.55
+    bsdf.inputs['Base Color'].default_value = (1, 1, 1, 1)
+    bsdf.inputs['Roughness'].default_value = 1.0
     tex = nt.nodes.new('ShaderNodeTexImage')
     tex.image = img
     nt.nodes.active = tex
-    human.data.materials.clear()
-    human.data.materials.append(mat)
-    for name, energy, rot in (('yo3_key', 1.6, (55, 0, -30)), ('yo3_fill', 0.6, (70, 0, 40)), ('yo3_rim', 0.9, (-60, 0, 180))):
-        light = bpy.data.lights.new(name, 'SUN')
-        light.energy = energy
-        light.angle = math.radians(25)
-        o = bpy.data.objects.new(name, light)
-        sc.collection.objects.link(o)
-        o.rotation_euler = [math.radians(a) for a in rot]
-    world = sc.world or bpy.data.worlds.new('World')
-    sc.world = world
-    bg = next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND')
-    bg.inputs['Strength'].default_value = 0.22
-    bake = sc.render.bake
-    bake.use_pass_direct = bake.use_pass_indirect = bake.use_pass_diffuse = True
-    bake.use_pass_emit = bake.use_pass_transmission = bake.use_pass_glossy = False
-    bake.margin = 6
-    # only the body casts light and shadow: the gesture copies stand where its hands are and would smudge the bake
-    hidden = [o for o in sc.objects if o.type == 'MESH' and o is not human and not o.hide_render]
+    return mat, img, tex, bsdf
+
+
+def bake_cel(objs, mat, img, tex, bsdf, file):
+    """Bakes `objs` (sharing `mat`) alone in the scene: the key light's irradiance with its shadows, then the creases'
+    ambient occlusion, and paints `img` in the game's cel: lit or shade by the light, a line where the crease is deep."""
+    import numpy as np
+    sc = bpy.context.scene
+    size = img.size[0]
+    hidden = [o for o in sc.objects if o.type == 'MESH' and o not in objs and not o.hide_render]
     for o in hidden:
         o.hide_render = True
-    select_only(human)
-    bpy.ops.object.bake(type='COMBINED')
+    for o in sc.objects:
+        o.select_set(o in objs)
+    bpy.context.view_layer.objects.active = objs[0]
+    bake = sc.render.bake
+    bake.margin = 4
+    bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = True, False, False
+    bpy.ops.object.bake(type='DIFFUSE')
+    light = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3].mean(axis=2)
+    bpy.ops.object.bake(type='AO')
+    ao = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3].mean(axis=2)
+    # the occlusion is noisy: averaged over a 5x5 neighbourhood, a crease stays and the specks along the arms go
+    k = 2
+    pad = np.pad(ao, k, mode='edge')
+    ao = sum(pad[k + dy:k + dy + size, k + dx:k + dx + size] for dy in range(-k, k + 1) for dx in range(-k, k + 1)) / (2 * k + 1) ** 2
     for o in hidden:
         o.hide_render = False
-    px = np.array(img.pixels[:]).reshape(SIZE, SIZE, 4)
-    lum = px[..., :3].mean(axis=2)
-    vals = np.sort(lum[lum > 0.01])
-    t_dark, t_shade = vals[int(len(vals) * 0.10)], vals[int(len(vals) * 0.42)]
-    dark, shade, lit = (np.array(t) / 255 for t in TONES)
-    def step(x, a, b):
-        t = np.clip((x - a) / (b - a), 0, 1)
-        return (t * t * (3 - 2 * t))[..., None]
-    band = 0.015
-    col = dark * (1 - step(lum, t_dark - band, t_dark + band)) + shade * step(lum, t_dark - band, t_dark + band)
-    a = step(lum, t_shade - band, t_shade + band)
-    col = col * (1 - a) + lit * a
-    out = np.ones((SIZE, SIZE, 4))
+    used = light > 1e-4
+    top = np.percentile(light[used], 99) if used.any() else 1.0
+    def step(x, edge, band):  # a hard edge, a pixel's width of blend so it doesn't stair-step
+        return np.clip((x - edge) / band + 0.5, 0, 1)[..., None]
+    lit, shade, line = (np.array(t) / 255 for t in (LIT, SHADE, LINE))
+    a = step(light / top, SHADE_BELOW, 0.04)
+    col = shade * (1 - a) + lit * a
+    l = step(ao, LINE_BELOW, 0.06)
+    col = line * (1 - l) + col * l
+    out = np.ones((size, size, 4))
     out[..., :3] = col
     img.pixels[:] = out.ravel()
-    img.filepath_raw = os.path.join(OUT, 'doll.png')
+    img.filepath_raw = os.path.join(OUT, file)
     img.file_format = 'PNG'
     img.save()
-    nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+
+
+def paint(human):
+    cel_lights()
+    mat, img, tex, bsdf = cel_material('body_doll', SIZE)
+    human.data.materials.clear()
+    human.data.materials.append(mat)
+    bake_cel([human], mat, img, tex, bsdf, 'doll.png')
+
+
+def shrink_hand(hand, sign):
+    """The hand at the game's size ([`HAND_SCALE`]) about its wrist, the cut ring left where it is, then plainer
+    ([`HAND_TRIANGLES`])."""
+    ring = [v.co for v in hand.data.vertices if abs(v.co.x * sign - HAND_FROM) < 0.6]
+    cy = sum(p.y for p in ring) / len(ring)
+    cz = sum(p.z for p in ring) / len(ring)
+    fx, fy, fz = HAND_SCALE
+    for v in hand.data.vertices:
+        d = v.co.x * sign - HAND_FROM
+        t = min(max(d / 3.0, 0.0), 1.0)
+        t = t * t * (3 - 2 * t)
+        v.co.x = sign * (HAND_FROM + d * (1 - (1 - fx) * t))
+        v.co.y = cy + (v.co.y - cy) * (1 - (1 - fy) * t)
+        v.co.z = cz + (v.co.z - cz) * (1 - (1 - fz) * t)
+    hand.data.update()
+    tris = sum(len(p.vertices) - 2 for p in hand.data.polygons)
+    if tris > HAND_TRIANGLES:
+        mod = hand.modifiers.new('decimate', 'DECIMATE')
+        mod.decimate_type = 'COLLAPSE'
+        mod.ratio = HAND_TRIANGLES / tris
+        mod.use_collapse_triangulate = True
+        select_only(hand)
+        bpy.ops.object.modifier_apply(modifier='decimate')
 
 
 def make_hands(body, copies, rig):
-    """The six janken hands, each rigid on its hand joint, painted with the body's material; then the body's own hands go."""
+    """The six janken hands, each rigid on its hand joint, at the game's size and each gesture painted from its own shape
+    (a fist's knuckles face the light the open hand's backs did not); then the body's own hands go."""
     sources = dict(copies)
     par = body.copy()
     par.data = body.data.copy()
     bpy.context.scene.collection.objects.link(par)
     sources['par'] = par
-    mat = body.data.materials[0]
     col = body.users_collection[0]
+    pictures = {g: cel_material(f'hand_{g}', 256) for g in GESTURES}
     made = []
     for gesture, names in GESTURES.items():
         for side, name in zip('LR', names):
@@ -327,10 +425,11 @@ def make_hands(body, copies, rig):
                 hand.vertex_groups.remove(vg)
             for mod in list(hand.modifiers):
                 hand.modifiers.remove(mod)
+            shrink_hand(hand, sign)
             group = hand.vertex_groups.new(name=f'{side}_hand')
             group.add([v.index for v in hand.data.vertices], 1.0, 'REPLACE')
             hand.data.materials.clear()
-            hand.data.materials.append(mat)
+            hand.data.materials.append(pictures[gesture][0])
             hand.parent = rig
             hand.matrix_parent_inverse = rig.matrix_world.inverted()
             mod = hand.modifiers.new('Armature', 'ARMATURE')
@@ -339,6 +438,8 @@ def make_hands(body, copies, rig):
             made.append(hand)
     for src in sources.values():
         bpy.data.objects.remove(src, do_unlink=True)
+    for gesture, names in GESTURES.items():
+        bake_cel([o for o in made if o.name in names], *pictures[gesture], f'doll_{gesture}.png')
     cut(body, WRIST_CUT, keep_above=False)
     cut(body, -WRIST_CUT, keep_above=True)
     return made
@@ -355,6 +456,7 @@ def main():
     copies = gesture_copies(human, rig_mh)
     freeze(human, rig_mh)
     to_game_scale(human, copies.values())
+    onto_arm_line(human, copies.values())
     rig = bpy.data.objects['rig']
     skin(human, rig)
     paint(human)

@@ -362,18 +362,29 @@ run -p yo3-data --example figure_sheet`.
 
 ### The doll
 
-Every character stands, for now, on **the doll** (`own:doll`, `crates/yo3-data/assets/parts/doll.mdl` and `.png`): a
-realistic, sexless mannequin of our own in place of the mixed game parts, which looked uneven next to the game's own
-NPCs. `tools/models/doll.blender.py` builds it reproducibly in Blender with MakeHuman's MPFB extension (CC0 human
-models; the script's docstring has the steps): a neutral human (no bust, no genitals) fitted to the game skeleton's
-joints with MakeHuman's own measurement targets, posed into the game's T-pose, reduced to 9,000 triangles, skinned to the
-game body's joints (the chest's middle to the spine only, or the picker's hand on the chest sank into it) and painted by
-a baked light in the donor's three skin tones. Its janken hands are its own: the fist and the scissors posed with MPFB's
-finger bones (each joint bent about its own X axis, the thumb across the fingers), the open hand the T-pose's, each cut
-straight at the wrist and weighted whole to `L_hand`/`R_hand`, under a `hands` frame with the game's names
-(`gltf-to-mdl.py` files meshes named `opt11_goo_L`... there), so the figures use `hands=own:doll`. Hands of the game's
-own looked pasted on (darker, another paint, Pegasus's frilly cuff showing from the wrist) and a cut doll hand left the
-game's fist floating beside a ragged wrist.
+Every character stands, for now, on **the doll** (`own:doll`, `crates/yo3-data/assets/parts/doll.mdl` and its pictures
+`doll.png`, `doll_1.png` to `doll_3.png`): a sexless mannequin of our own in place of the mixed game parts, which looked
+uneven next to the game's own NPCs. `tools/models/doll.blender.py` builds it reproducibly in Blender with MakeHuman's MPFB
+extension (CC0 human models; the script's docstring has the steps).
+
+What makes it read like the game's own characters, found by comparing it with the default avatar (`mb001`, `mf000`,
+`mh000`) in the same cut-ins (2026-11-29):
+
+- **The paint is the shading.** The client draws with lighting off, so a realistic mesh shows no form of its own. The
+  game paints two hard-edged skin tones, lit (248,202,167) and shade (195,150,117), in shapes an artist placed where the
+  cut-in camera sees them (under the jaw, down the neck, the arms' undersides), and near-black line work. The first doll
+  was 95% one pale tone in the cut-ins and read as a paper cutout. Now one key light from the front, the viewer's left and
+  above is baked with its shadows and cut hard into those two tones, with dark-brown lines in the deep creases (smoothed
+  ambient occlusion).
+- **The arms on the skeleton.** MakeHuman's arms hung 3.5 units below and 4 in front of the game's arm joints, so the
+  elbow joint sat on the arm's top surface (each bend pinched it) and the hands missed the cards in hand. The build moves
+  each slice of the arm onto np005's arm line (139.8 high, 1.5 deep).
+- **Hands at the game's size and plainness.** The janken hands (`hands=own:doll`) are the doll's own: the fist and the
+  scissors posed with MPFB's finger bones (each joint bent about its own X axis, the thumb across the fingers), the open
+  hand the T-pose's, cut straight at the wrist, scaled to the game's (15 long, 10 across against MakeHuman's 19 by 13),
+  reduced to about 420 triangles (the game's 300-450), each weighted whole to `L_hand`/`R_hand` under a `hands` frame with
+  the game's names (`gltf-to-mdl.py` files meshes named `opt11_goo_L`... there). Each gesture is painted from its own
+  shape, in its own picture. Hands of the game's own looked pasted on (another paint, Pegasus's frilly cuff at the wrist).
 
 ```text
 blender --background --python tools/models/doll.blender.py -- --out logs/models/doll
@@ -383,8 +394,8 @@ task models:convert -- logs/models/doll/doll.glb --name doll
 The launcher's folder of added files is keyed on the own parts' bytes as well as the figure lines
 (`figure::own_parts_fingerprint`), so a release that changes the doll reaches players whose figures' lines did not
 change. Live (2026-11-29, scratch server, headless client): Dartz in the picker with Pegasus's pose (a fist on the chest,
-a fist at the side), and in a duel the scissors in the intro, the drawn card at the fingertips and the open hand
-throwing a Spell.
+a fist at the side) in the game's two skin tones, and in a duel's cut-ins the scissors raised and pointed, the shade
+under the jaw and down the neck, and the card held at the fingertips.
 
 ### Baked follow-through
 
