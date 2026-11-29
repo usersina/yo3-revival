@@ -43,8 +43,8 @@ every set) is written as an animation of that name, holding rotation (and positi
 Blender timeline is frame N of the game's) for each new bone, and for the cape, skirt, collar and hair joints the rig has
 (`mant*`, `skirt*`, `eri_*`, `hair*`); other rig bones' tracks are left out, as the donor's own keys move them.
 
-Checking against the rig: with `--rig rig-np005.glb` (or $YO3_RIG, or logs/designer-pack/blender/rig-np005.glb when it
-exists) every weighted joint must be a bone of that rig, in its place, or the conversion stops naming the bone and the
+Checking against the rig: with `--rig rig-np005.glb` (or $YO3_RIG, or logs/models/rig/rig-np005.glb, which `task models:rig`
+writes, when it exists) every weighted joint must be a bone of that rig, in its place, or the conversion stops naming the bone and the
 nearest bone names; `--no-rig-check` skips it. The rig is made by tools/models/export-rig.py from your game files."""
 import json, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -458,11 +458,11 @@ def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None
     return yo3mdl.encode(animation_tops(anims)[:1] + tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes, rename)), (10, frame)] + animation_tops(anims)[1:] + [(0xff, None)]), out_textures
 
 def find_rig(argv):
-    """The rig .glb to check against: --rig, $YO3_RIG, or the designer pack's, else None."""
+    """The rig .glb to check against: --rig, $YO3_RIG, or the generated logs/models/rig/rig-np005.glb, else None."""
     if '--no-rig-check' in argv: return None
     path = argv[argv.index('--rig') + 1] if '--rig' in argv else os.environ.get('YO3_RIG')
     if path is None:
-        for cand in (os.path.join(HERE, '..', '..', 'logs', 'designer-pack', 'blender', 'rig-np005.glb'),):
+        for cand in (os.path.join(HERE, '..', '..', 'logs', 'models', 'rig', 'rig-np005.glb'),):
             if os.path.exists(cand): path = cand
     if path is None:
         print('note: no rig to check the bone names against (--rig rig-np005.glb, made by tools/models/export-rig.py)', file=sys.stderr)

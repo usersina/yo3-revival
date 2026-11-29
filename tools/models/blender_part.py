@@ -115,7 +115,9 @@ def build(rig_path, name, verts, faces, weights, material, pixels, outward, out_
     mod = obj.modifiers.new('Armature', 'ARMATURE'); mod.object = rig
     img = bpy.data.images.new(name, size, size, alpha=True); img.pixels = pixels; img.pack()
     img.file_format = 'PNG'
-    mat = bpy.data.materials.new(material); mat.use_nodes = True
+    mat = bpy.data.materials.new(material)
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True  # always on from Blender 5 (the property goes in 6)
     nt = mat.node_tree; bsdf = nt.nodes['Principled BSDF']
     tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = img; tex.interpolation = 'Closest'
     nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])

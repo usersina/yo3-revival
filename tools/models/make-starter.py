@@ -208,7 +208,9 @@ def main():
                 px += [min(1.0, tint[0] - g + grid), min(1.0, tint[1] - g + grid), min(1.0, tint[2] - g + grid), 1.0]
         img.pixels = px
         img.pack(); img.file_format = 'PNG'; img.use_fake_user = True
-        mat = bpy.data.materials.new(mname); mat.use_nodes = True; mat.use_fake_user = True
+        mat = bpy.data.materials.new(mname); mat.use_fake_user = True
+        if bpy.app.version < (5, 0, 0):
+            mat.use_nodes = True  # always on from Blender 5 (the property goes in 6)
         nt = mat.node_tree
         tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = img; tex.interpolation = 'Closest'
         nt.links.new(tex.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])

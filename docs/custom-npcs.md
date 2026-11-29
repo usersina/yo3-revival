@@ -572,8 +572,8 @@ back with `tools/re/yo3mdl.py`. Two more things are in it:
   (a frame per joint, no rotation, the translation from its parent's bind position). `figure::compose` adds a joint the
   donor lacks from it, under its parent, and gives it the avatar master's keys (`motion=a`, the default: the master's 53
   sets are the donor's in order, with every joint keyed); a joint the donor has is the donor's, with the donor's keys.
-- **the bone check**: every weighted joint must be a bone of the rig, or a [new bone of yours](#bones-and-animation-of-your-own) (`--rig FILE`, `$YO3_RIG`, or the designer pack's
-  `logs/designer-pack/blender/rig-np005.glb` when it exists; `--no-rig-check` skips it) and within 0.75 units of its place,
+- **the bone check**: every weighted joint must be a bone of the rig, or a [new bone of yours](#bones-and-animation-of-your-own) (`--rig FILE`, `$YO3_RIG`, or the generated
+  `logs/models/rig/rig-np005.glb` (`task models:rig`) when it exists; `--no-rig-check` skips it) and within 0.75 units of its place,
   or the conversion stops: `a vertex group named 'hair_L2' is not a joint of the rig; did you mean 'hair_L12' or ...`. Bones
   must not be moved or renamed.
 

@@ -41,11 +41,10 @@ def rig_stem(donor=5):
 
 
 def find_rig(arg=None, donor=5):
-    """The rig .glb: `--rig`, $YO3_RIG, logs/models/rig/rig-npNNN.glb of the donor (`task models:rig`, np005 by default), the
-    older designer pack's (np005); else None."""
+    """The rig .glb: `--rig`, $YO3_RIG, logs/models/rig/rig-npNNN.glb of the donor (`task models:rig`, np005 by default); else
+    None. (An older rig handed out by hand, such as a designer pack's, is not looked for: it may predate joints the tools now
+    expect, and the starter needs the .blend made beside the generated .glb.)"""
     cands = [arg, os.environ.get('YO3_RIG') if int(donor) == 5 else None, os.path.join(WORK, 'rig', rig_stem(donor) + '.glb')]
-    if int(donor) == 5:
-        cands.append(os.path.join(ROOT, 'logs', 'designer-pack', 'blender', 'rig-np005.glb'))
     for cand in cands:
         if cand and os.path.isfile(cand):
             return cand

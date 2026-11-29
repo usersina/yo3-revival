@@ -23,7 +23,7 @@ def problems(bpy, objs, rig):
             out.append('%s: no vertex groups (Weights > Assign Automatic from Bones)' % ob.name)
         if not ob.data.uv_layers:
             out.append('%s: no UV map (Mesh > UV Unwrap)' % ob.name)
-        imgs = [n.image for m in ob.data.materials if m and m.use_nodes for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
+        imgs = [n.image for m in ob.data.materials if m and m.node_tree for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
         if not imgs:
             out.append('%s: no material with an Image Texture into Base Color (the starter has hair_main, body_main... to copy)' % ob.name)
     return out
