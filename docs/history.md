@@ -94,6 +94,12 @@ camera and the janken hands' visibility keys. Two traps on the way: Blender does
 focal length is keyed instead), and the preview had ignored the visibility keys, drawing all three hand shapes at once in
 the cut-ins and none in the picker, which made a fist that the game showed look missing.
 
+Last, one file per character to work in: `task models:new` copies the starter, fills in the character's properties and
+puts the doll in (body and hands, read back from the committed `doll.mdl`), or brings an earlier model in with `--from`.
+Two rules were loosened by the doll, which works in the game: a bare forearm may overlap the hand's base by 2 units, and
+only an open end wider than the hand (7 units) must be closed. Dartz's file was made from the owner's model (modelled in
+Blender with a Sketchfab model as a reference) after the helpers, and passes every rule.
+
 ## 2026-11-29 — Release CI back on the home runner, built once and tested once
 
 The v0.1.28 release run was cancelled at its two-hour limit, still in its debug tests, on GitHub's 4-vCPU runner (v0.1.27's

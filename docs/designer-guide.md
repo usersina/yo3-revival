@@ -10,7 +10,7 @@ developer references it links to hold the details.
   - [What you are making](#what-you-are-making)
   - [How the game builds a character](#how-the-game-builds-a-character)
   - [Setting up](#setting-up)
-  - [The character file](#the-character-file)
+  - [The character file](#the-character-file): start a character, the rules, see it move, make it
   - [The loop: from Blender to the game](#the-loop-from-blender-to-the-game)
   - [Modelling rules](#modelling-rules)
   - [Recipes by kind of piece](#recipes-by-kind-of-piece)
@@ -97,11 +97,34 @@ the same check inside Blender at any time: Text editor, `yo3_check.py`, Run Scri
 Follow every rule here and a character works whatever the model: sculpted, bought, converted or built by script. Each
 rule exists because breaking it broke a character in the game.
 
-### Start from the starter
+### Start a character
 
-`task models:starter` writes `logs/models/starter/yo3-starter-np005.blend`. Save it under the character's name and
-model in it. Never move, rename or apply transforms to `rig`; never delete the `REF_*` objects (they are never
-exported). A model made elsewhere is appended or imported into a copy of the starter.
+One command makes the character's file, ready to model in:
+
+```bash
+task models:new -- --npc Rafael                      # starts from the doll
+task models:new -- --npc Dartz --from old/dartz.blend   # starts from an earlier model of yours
+```
+
+It writes `logs/models/characters/NAME/NAME.blend`, a copy of the starter for the character's body with everything in
+place:
+
+- the scene properties filled in from the character's entry (name, prefix, body, height, build);
+- **the doll** in `outfit` and its six janken hands in `hands` (or, with `--from`, your earlier model's pieces, materials,
+  pictures and expression pictures, moved onto this file's rig). It passes every rule from the start;
+- the game's 53 animations, cut-in cameras and the hands' visibility ([see it move](#see-it-move));
+- the game's body, face and six hands as references (`REF_*`; the hands follow the hand bones as the rig moves);
+- the 3D views set as the game draws: flat, textured, no lighting;
+- the texts `yo3_check.py` (the rules), `yo3_motion.py` (plays a set) and `yo3_helpers.py`.
+
+**Work in that file**, and only there: replace the doll piece by piece (model the outfit over its body, the hands over its
+hands), paint, play the sets, run the check. Never move, rename or apply transforms to `rig`, never delete the `REF_*`
+objects (they are never exported). When it's ready, `task models:character -- logs/models/characters/NAME/NAME.blend`
+puts it in the game.
+
+The file holds the game's skeleton and reference meshes, made from your game install, so it stays out of git (`logs/` is
+ignored): **keep your own backups** of it. What goes into the repository is what `task models:character` makes from it.
+`task models:new` refuses to replace an existing file (`--force` does).
 
 ### Say which character it is
 
@@ -141,9 +164,10 @@ fist, scissors, an open hand, each side), and the cards in hand are placed for t
 two pairs.
 
 - End both sleeves at the wrist: `REF_wrist_L` and `REF_wrist_R`, x = ±64.5. Nothing of the outfit above the hips may
-  reach further (the check allows 0.75 units).
-- **Close each sleeve's end.** Model the cuff's end face, or its inside, in the cloth's colours. An open end shows the
-  sleeve's hollow inside around the hand. A wide cuff is fine; the hand comes out of its middle.
+  reach more than 2 units further (a bare forearm may overlap the hand's base, which begins at 63.8: the doll's ends at 66).
+- **Close each sleeve's end** when it is wider than the hand's base (7 units either way): model the cuff's end face, or
+  its inside, in the cloth's colours. An open wide end shows the sleeve's hollow inside around the hand. A bare wrist's
+  ring is covered by the hand. A wide cuff is fine; the hand comes out of its middle.
 - **Keep the arms on the game's arm line**: every slice of the arm, from the shoulder out to the cuff, centred 139.8 high and
   1.5 deep, as `REF_body`'s and the janken hands are. The check measures each 4-unit slice and fails one more than 1.5
   off. A forearm that sagged 4 units brought the cuff round the hand off-centre, the hand poking out of its rim.

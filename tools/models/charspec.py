@@ -37,6 +37,9 @@ SCENE = {
 # weights. A face without it is painted, and moves with the head alone.
 RIGGED_FACE = 'yo3_face'
 WRIST_X = 64.5                       # the game's wrist joint (REF_wrist_L/R): an outfit ends here
+WRIST_OVERLAP = 2.0                  # how far past it an arm may reach: the janken hands begin at 63.8 and cover a bare
+                                     # forearm's end (the doll's ends at 66)
+HAND_BASE = 7.0                      # an open end narrower than this each way is covered by the hand's base (about 5 by 4)
 ARM_FROM_Y = 126.0                   # above this the outfit's far ends are arms (below, a coat's hem)
 ARM_REGION_X = 16.0                  # past this the shoulder's top and the arm
 HAND_REACH = (58.0, 85.0)            # where a janken hand lies, |x|
@@ -48,10 +51,11 @@ ARM_LINE_OFF = 1.5                   # a slice whose centre is further off the l
 HELPERS = 'tools/models/helpers.blender.py'
 
 
-def open_ends(edges, at):
+def open_ends(edges, at, wide=HAND_BASE):
     """The open loops at the sleeves' ends: `edges` are the mesh's open edges (vertex pairs), `at(i)` a vertex's game position.
     A loop (a connected run of open edges) is a sleeve's end when one of its vertices is out at the wrist, above the arm's
-    underside; an opening deeper in the sleeve, behind a closed end, is not. Returns the loops as lists of edges."""
+    underside, and it is wider than `wide` up or across (a bare wrist's ring is covered by the hand's base); an opening deeper
+    in the sleeve, behind a closed end, is not. Returns the loops as lists of edges."""
     adj = {}
     for a, b in edges:
         adj.setdefault(a, []).append((a, b)); adj.setdefault(b, []).append((a, b))
@@ -65,7 +69,8 @@ def open_ends(edges, at):
             seen.add(x); loop.append(x)
             for v in x: todo += [y for y in adj[v] if y not in seen]
         verts = {v for x in loop for v in x}
-        if any(abs(at(v)[0]) > WRIST_X - 1 and at(v)[1] > ARM_FROM_Y for v in verts): loops.append(loop)
+        span = lambda k: max(at(v)[k] for v in verts) - min(at(v)[k] for v in verts)
+        if any(abs(at(v)[0]) > WRIST_X - 1 and at(v)[1] > ARM_FROM_Y for v in verts) and max(span(1), span(2)) > wide: loops.append(loop)
     return loops
 
 
@@ -167,7 +172,7 @@ def validate(summary):
     # the outfit: ends closed at the wrists, arms weighted as the game's
     for o in by['outfit'] + by['cape']:
         far = o.get('reach', 0.0) - WRIST_X
-        if far > 0.75:
+        if far > WRIST_OVERLAP:
             add('FAIL', 'wrists', '%s reaches %.1f units past the wrist (x = +-%g): the game\'s hands are separate meshes and would show '
                 'beside or inside it' % (o['name'], far, WRIST_X),
                 'end the sleeves at REF_wrist_L/R and close them (%s --do wrists cuts and caps them)' % HELPERS)

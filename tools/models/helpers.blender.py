@@ -261,77 +261,19 @@ def skin_from_face():
 
 def make_hands():
     """The doll's six janken hands into the `hands` collection, painted in the face's skin tones."""
-    import struct, numpy as np
-    import yo3mdl
-    parts = os.path.join(ROOT, 'crates', 'yo3-data', 'assets', 'parts')
-    model = yo3mdl.parse(open(os.path.join(parts, 'doll.mdl'), 'rb').read())
-    textures = {v[0]: v[1]['textures'][0].decode().rsplit('\\', 1)[-1] for t, v in model if t == 2 and v[1]['textures']}
+    import numpy as np
+    import partimport
     lit, shade = skin_from_face()
     ramp = np.array(charspec.skin_ramp(lit, shade), dtype=np.float32) / 255
-    rig = bpy.data.objects['rig']
-    col = bpy.data.collections.get('hands') or bpy.data.collections.new('hands')
-    if col.name not in bpy.context.scene.collection.children: bpy.context.scene.collection.children.link(col)
+    def recolour(px):
+        grey = (px[:, :3].max(1) - px[:, :3].min(1)) < 16 / 255
+        level = np.clip((px[:, 0] * 255 + 0.5).astype(int), 0, 255)
+        px[grey, :3] = ramp[level[grey]]
+        return px
+    col = partimport.collection('hands')
     for o in list(col.objects): bpy.data.objects.remove(o)
-    images, made = {}, []
-    def image(file):
-        if file not in images:
-            im = bpy.data.images.load(os.path.join(parts, file), check_existing=False)
-            px = np.array(im.pixels[:], dtype=np.float32).reshape(-1, 4)
-            grey = (px[:, :3].max(1) - px[:, :3].min(1)) < 16 / 255
-            level = np.clip((px[:, 0] * 255 + 0.5).astype(int), 0, 255)
-            px[grey, :3] = ramp[level[grey]]
-            im.pixels[:] = px.ravel()
-            im.name = 'hands_' + file[:-4]; im.pack()
-            images[file] = im
-        return images[file]
-    materials = {}
-    def material(tex):
-        """One material a picture (the fist's, the scissors', the open hand's), shared by the left and right hand."""
-        if tex not in materials:
-            mat = bpy.data.materials.new('body_hands_' + tex[:-4] if tex else 'body_hands')
-            if bpy.app.version < (5, 0, 0): mat.use_nodes = True
-            bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-            if tex:
-                node = mat.node_tree.nodes.new('ShaderNodeTexImage'); node.image = image(tex); node.interpolation = 'Closest'
-                mat.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Base Color'])
-            materials[tex] = mat
-        return materials[tex]
-    def walk(nd, under):
-        here = nd['name'].decode() if nd['name'].decode() in charspec.HANDS else under
-        for t, v in nd['items']:
-            if t == 10: walk(v, here)
-            elif t == 0x14 and here: made.append((here, v))
-    for t, v in model:
-        if t == 10: walk(v, None)
-    for name, me in made:
-        pos = struct.unpack('<%df' % (len(me['pos']) // 4), me['pos'])
-        uvs = next((struct.unpack('<%df' % (len(d) // 4), d) for st, d in me['sub'] if st == 0x16), None)
-        mats = next((d['mats'] for st, d in me['sub'] if st in (0x18, 0x1a)), [])
-        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
-        at = 0
-        for size in me['face_sizes']:
-            vs = [bm.verts.new((pos[(at + k) * 3], pos[(at + k) * 3 + 2], pos[(at + k) * 3 + 1])) for k in range(size)]
-            try:
-                f = bm.faces.new(vs)
-                if uvs:
-                    for k, l in enumerate(f.loops): l[uvl].uv = (uvs[(at + k) * 2], 1 - uvs[(at + k) * 2 + 1])
-            except ValueError:
-                pass
-            at += size
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-        bm.normal_update()
-        mid = sum((v.co for v in bm.verts), Vector()) / max(len(bm.verts), 1)
-        if sum(1 for f in bm.faces if f.normal.dot(f.calc_center_median() - mid) > 0) < len(bm.faces) / 2:
-            for f in bm.faces: f.normal_flip()
-        mesh = bpy.data.meshes.new(name); bm.to_mesh(mesh); bm.free()
-        tex = textures.get(mats[0][1]) if mats else None
-        mesh.materials.append(material(tex))
-        obj = bpy.data.objects.new(name, mesh)
-        col.objects.link(obj)
-        obj.parent = rig
-        obj.modifiers.new('rig', 'ARMATURE').object = rig
-        g = obj.vertex_groups.new(name=charspec.HANDS[name] + '_hand')
-        g.add([v.index for v in mesh.vertices], 1.0, 'REPLACE')
+    made = partimport.import_part('doll', 'hands', bpy.data.objects['rig'], keep=lambda frame: frame in charspec.HANDS, recolour=recolour)
+    for m in {s.material for o in made for s in o.material_slots if s.material}: m.name = 'body_hands_' + m.name
     return len(made), lit, shade
 
 

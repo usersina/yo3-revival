@@ -321,7 +321,7 @@ class CharacterFile(unittest.TestCase):
         self.assertIn(('FAIL', 'scene'), self.levels(self.summary(scene=dict(yo3_npc='Dartz', yo3_prefix='dz', yo3_donor=5, yo3_scale=2.0))))
 
     def test_an_outfit_with_hands_an_open_sleeve_or_arms_on_the_neck_fails(self):
-        for bad, rule in ((dict(reach=74.0), 'wrists'), (dict(open_cuffs=12), 'wrists'), (dict(arm_on_neck=40), 'arms')):
+        for bad, rule in ((dict(reach=67.0), 'wrists'), (dict(open_cuffs=12), 'wrists'), (dict(arm_on_neck=40), 'arms')):
             s = self.summary([self.mesh('coat', 'outfit', **bad)] + self.hands())
             self.assertIn(('FAIL', rule), self.levels(s), bad)
         s = self.summary([self.mesh('coat', 'outfit', shoulder_joints=False)] + self.hands())
@@ -364,8 +364,10 @@ class CharacterFile(unittest.TestCase):
         self.assertEqual(got[64.0], (140.0, 1.5))
 
     def test_an_opening_is_a_sleeves_end_only_out_at_the_wrist(self):
-        pos = {0: (64.9, 140, 0), 1: (64.9, 141, 1), 2: (64.9, 142, 0), 10: (58.7, 140, 0), 11: (58.8, 141, 1), 12: (58.5, 142, 0)}
-        ends = self.spec.open_ends([(0, 1), (1, 2), (2, 0), (10, 11), (11, 12), (12, 10)], pos.__getitem__)
+        # a wide sleeve's end at the wrist; the same deep in the sleeve; a bare wrist's ring, which the hand's base covers
+        pos = {0: (64.9, 132, 0), 1: (64.9, 140, 8), 2: (64.9, 148, 0), 10: (58.7, 132, 0), 11: (58.8, 140, 8), 12: (58.5, 148, 0),
+               20: (-65.5, 138, 0), 21: (-65.5, 140, 3), 22: (-65.5, 142, 0)}
+        ends = self.spec.open_ends([(0, 1), (1, 2), (2, 0), (10, 11), (11, 12), (12, 10), (20, 21), (21, 22), (22, 20)], pos.__getitem__)
         self.assertEqual([sorted(l) for l in ends], [[(0, 1), (1, 2), (2, 0)]])
 
     def test_the_hands_skin_comes_from_the_faces_two_tones_and_keeps_the_dolls_levels(self):
@@ -388,7 +390,7 @@ class Motion(unittest.TestCase):
 
 class Scripts(unittest.TestCase):
     def test_the_blender_scripts_compile_and_say_what_they_are(self):
-        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py', 'motion.blender.py', 'motion.py'):
+        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py', 'motion.blender.py', 'motion.py', 'partimport.py', 'newchar.blender.py', 'new-character.py'):
             compile(open(os.path.join(HERE, f), encoding='utf-8').read(), f, 'exec')
         self.assertIn('REF_picker_camera', open(os.path.join(HERE, 'make-starter.py')).read())
 

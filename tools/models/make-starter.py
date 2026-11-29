@@ -217,6 +217,11 @@ def main():
     for hname, meshes in sorted(donor_hands(ex, o['game-dir'], donor).items()):
         obj = reference_mesh(bpy, bmesh, ex, o['game-dir'], None, 'REF_' + hname, (0.95, 0.8, 0.7, 1), meshes)
         ref.objects.link(obj)
+        # carried by its hand bone, so it moves with the rig in the game's animations (yo3_motion.py); a bone parent hangs
+        # from the bone's tail, so the inverse of that at rest keeps the mesh where it is
+        bone = rig.data.bones[hname[-1] + '_hand']
+        obj.parent, obj.parent_type, obj.parent_bone = rig, 'BONE', bone.name
+        obj.matrix_parent_inverse = (rig.matrix_world @ bone.matrix_local @ mathutils.Matrix.Translation((0, bone.length, 0))).inverted()
     # where the game's hands begin: an outfit's sleeves end there
     for side, sign in (('L', 1), ('R', -1)):
         e = bpy.data.objects.new('REF_wrist_' + side, None)
@@ -248,6 +253,13 @@ def main():
     scene.render.fps = 30; scene.render.fps_base = 1.0; scene.frame_start = 1      # the game's rate; Blender frame N is game frame N
     scene.unit_settings.system = 'NONE'
     scene.render.engine = 'BLENDER_WORKBENCH'
+    # the 3D views show it as the game draws it: no lighting, the painted pictures as they are
+    scene.display.shading.light = 'FLAT'; scene.display.shading.color_type = 'TEXTURE'
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'VIEW_3D':
+                    space.shading.type = 'SOLID'; space.shading.light = 'FLAT'; space.shading.color_type = 'TEXTURE'
 
     # material slots with painted-texture images: the name's prefix is the game's material kind
     for mname, tint in (('hair_main', (0.95, 0.95, 0.95)), ('body_main', (0.8, 0.8, 0.85)), ('body_cape', (0.6, 0.5, 0.8)),

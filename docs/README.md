@@ -23,7 +23,7 @@
 - [Adding cards](added-cards.md): adding cards the game never had (Shooting Quasar Dragon first), one or a batch: what fits, testing, pictures, how they reach the game.
 - [Custom NPCs](custom-npcs.md): characters the game never had as Kaiba Corporation opponents (Dartz first): their decks for both card modes, lines, art, and their bodies (a game NPC's or our mannequin), with authoring a 3D body.
 - [Avatar items](avatar-items.md): player items the game never had (every Avatar Settings category, men's and women's, and character sets): the item tables, the connection DLL's extension, adding an item, room per category, motion sets, Blender's role.
-- [Designer's guide](designer-guide.md): for the 3D artist: how a character is built, the Blender-to-game loop (starter, export, check, preview, install), modelling rules, recipes per piece, items, portraits, delivery checklist.
+- [Designer's guide](designer-guide.md): for the 3D artist: how a character is built, **the character file** (one Blender file per character: `task models:new` starts it from the doll, the rules and their check inside Blender, the game's animations to play in Blender, `task models:character` makes it), the per-piece loop, modelling rules, recipes per piece, items, portraits, delivery checklist.
 - [Problem report file](report-format.md): what Report a problem's ZIP holds (format 4): the report, the PC, the logs and Singleplayer's duel recordings.
 - [Log format](logs.md): yo3-log/1, the one JSON Lines schema of every log, and reading them with `tools/logs/yo3log.py` or lnav.
 - [Anime cards left out](anime-left-out.md): the Duel Monsters, GX and 5D's anime cards not in the game yet (Riding Duels, placeholder scripts, cards ProjectIgnis lacks), each with why and what it would take.

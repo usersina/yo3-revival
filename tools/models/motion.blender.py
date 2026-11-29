@@ -169,6 +169,10 @@ for a in [a for a in bpy.data.actions if str(a.get("yo3_motion", "")).startswith
         if label and a.name == f"{label} {name}": play(ob, a)
         elif ob.animation_data and ob.animation_data.action and str(ob.animation_data.action.get("yo3_motion", "")).startswith("show:") and not (label and ob.animation_data.action.name.startswith(label + " ")):
             play(ob, None); ob.hide_viewport = ob.hide_render = False
+# the game's body and face for scale are in the bind pose only: hidden while a set plays
+for n in ("REF_body", "REF_face", "REF_head"):
+    ob = bpy.data.objects.get(n)
+    if ob: ob.hide_viewport = ob.hide_render = bool(label)
 sc = bpy.context.scene
 sc.frame_start, sc.frame_end = 0, max(frames - 1, 0)
 sc.frame_set(0)
