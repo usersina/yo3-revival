@@ -177,6 +177,9 @@ tasks:
   models:preview:
     desc: "One sheet of a .glb on a figure without the game running (picker camera, turnaround, cut-in poses, portrait): task models:preview -- PART.glb --npc Dartz"
     cmds: ['python3 tools/models/preview.py {{.CLI_ARGS}}']
+  models:game:
+    desc: "One of the game's own 25 characters in Blender to study, textured and weighted, with the game's animations: task models:game -- --body 5 | --npc NAME (logs/models/game/npNNN.blend, local only)"
+    cmds: ['python3 tools/models/game-model.py {{.CLI_ARGS}}']
   models:new:
     desc: "Start a character's Blender file, ready to model in: the starter with the doll (or --from OLD.blend), its scene properties, the game's animations: task models:new -- --npc NAME [--prefix P] [--from OLD.blend] (logs/models/characters/NAME/)"
     cmds: ['python3 tools/models/new-character.py {{.CLI_ARGS}}']

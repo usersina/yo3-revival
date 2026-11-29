@@ -10,7 +10,7 @@ developer references it links to hold the details.
   - [What you are making](#what-you-are-making)
   - [How the game builds a character](#how-the-game-builds-a-character)
   - [Setting up](#setting-up)
-  - [The character file](#the-character-file): start a character, the rules, see it move, make it
+  - [The character file](#the-character-file): start a character, the rules, see it move, study the game's own, make it
   - [The loop: from Blender to the game](#the-loop-from-blender-to-the-game)
   - [Modelling rules](#modelling-rules)
   - [Recipes by kind of piece](#recipes-by-kind-of-piece)
@@ -242,6 +242,34 @@ What to look for in motion, because the check can't see it:
   skirt chains;
 - cape, hair and skirt clear the body;
 - the face whole in every close cut-in.
+
+### Study the game's own characters
+
+The game's 25 characters are the best guide to what works in this game: same skeleton, same cameras, same lighting (none).
+Open any of them in Blender, textured and weighted as the game has them, moving with the game's animations:
+
+```bash
+task models:game -- --body 5        # Pegasus (Dartz's body); --body 0 Yami Yugi, ... 0 to 24; or --npc NAME for a character's body
+```
+
+It writes `logs/models/game/npNNN.blend` from your game install. It holds Konami's meshes and pictures, so **it stays on your
+machine**: never commit or share it, and copy nothing out of it into your own pieces. Study it, then make your own. In the
+collection `game`, each piece is named as the game names it. Play a set with `yo3_motion.py` (any body's set names work:
+`summon_00`). What to look at:
+
+- **The head is several meshes**: `face` (the skin and painted features), `eyes`, `kuchi` (the mouth), `ha_upper`/`ha_lower`
+  (teeth) and `hair`. The game's face joints move the eyes and mouth pieces, not painted skin: that is why a face of
+  yours whose eyes are painted on must stay on `neck_face` alone.
+- **The paint**: open the `face` and `hair` materials' pictures. The skin is one flat tone with a single hard shade (under
+  the jaw, down one side), the nose a thin line, the mouth a short stroke. The hair carries black ink outlines, dark strokes
+  and hard highlight bands. None of it is lighting: it is all in the picture.
+- **The proportions**: compare its head with yours from the front and the side (Numpad 1 and 3): eye height, the lower
+  face's length, the jaw's taper, how wide the face is at the cheekbones.
+- **The hands and props**: the six janken hands and the cards show and hide as the game shows them while a set plays.
+
+Don't reshape a painted face to fix its proportions: moving vertices under the paint drags the painted features and shade
+planes with them (a narrowed cheek turned a shade plane into a dark band). Fix the proportions in the picture and the
+silhouette together, or model the face with its features as pieces, the way the game's are.
 
 ### Testing it
 

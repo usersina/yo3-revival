@@ -100,6 +100,14 @@ Two rules were loosened by the doll, which works in the game: a bare forearm may
 only an open end wider than the hand (7 units) must be closed. Dartz's file was made from the owner's model (modelled in
 Blender with a Sketchfab model as a reference) after the helpers, and passes every rule.
 
+Then the game's own characters in Blender (`task models:game`), after a designer, and then this session, made Dartz's face
+worse by reshaping its geometry under the paint: on a painted face the features and shade planes are in the picture, and
+moving the vertices drags them (a narrowed cheek showed a shade plane as a dark band). Rendered beside Yami Yugi and
+Pegasus on the same renderer, the game's faces showed what to follow instead: a head split into face, eyes, mouth and
+teeth meshes, one flat skin tone with a single hard shade, a thin nose line, ink-lined hair. The face was put back as it
+was. Importing Pegasus also found a motion bug: joints the composed figure's meshes are not weighted to took their stored
+frames' inverse as their bind, and his sleeves on `L_hand_exp` stretched.
+
 ## 2026-11-29 — Release CI back on the home runner, built once and tested once
 
 The v0.1.28 release run was cancelled at its two-hour limit, still in its debug tests, on GitHub's 4-vCPU runner (v0.1.27's

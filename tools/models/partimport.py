@@ -26,17 +26,35 @@ def collection(name):
 
 
 def import_part(name, into, rig, keep=lambda frame: True, recolour=None, parts=PARTS):
-    """The meshes of part `name` whose frame `keep` accepts, as objects in collection `into` on `rig`. `recolour(pixels)` (a
-    numpy array of RGBA rows, 0-1) repaints each picture as it is loaded. Returns the objects."""
-    import numpy as np
+    """The meshes of our own part `name` whose janken frame `keep` accepts (None: not a hand), as objects in collection `into`
+    on `rig`. `recolour(pixels)` (a numpy array of RGBA rows, 0-1) repaints each picture as it is loaded. Returns the objects."""
     import yo3mdl
     model = yo3mdl.parse(open(os.path.join(parts, name + '.mdl'), 'rb').read())
-    textures = {v[0]: v[1]['textures'][0].decode().rsplit('\\', 1)[-1] for t, v in model if t == 2 and v[1]['textures']}
+    def picture(file):
+        path = os.path.join(parts, file)
+        return open(path, 'rb').read() if os.path.isfile(path) else None
+    return import_model(model, picture, into, rig, keep=lambda hand, frame, mesh: keep(hand), recolour=recolour,
+                        name_of=lambda hand, frame, mesh: hand or name)
+
+
+def import_model(model, picture, into, rig, keep=lambda hand, frame, mesh: True, recolour=None, name_of=None):
+    """The meshes of a parsed model (tools/re/yo3mdl.py), as objects in collection `into` on `rig`: `picture(file)` gives a
+    texture's PNG bytes by its file name (None: none), `keep(hand, frame, mesh)` and `name_of(hand, frame, mesh)` choose and
+    name each mesh by the janken-hand frame it is under (or None), its own frame's name and its mesh's name."""
+    import numpy as np, tempfile
+    name_of = name_of or (lambda hand, frame, mesh: hand or frame)
+    tmp = tempfile.mkdtemp(prefix='yo3-pictures-')
+    def texture_of(mat):
+        return mat['textures'][0].decode().rsplit('\\', 1)[-1] if mat['textures'] else None
+    textures = {v[0]: texture_of(v[1]) for t, v in model if t == 2}
     images, materials = {}, {}
 
     def image(file):
         if file not in images:
-            im = bpy.data.images.load(os.path.join(parts, file), check_existing=False)
+            data = picture(file)
+            if data is None: images[file] = None; return None
+            path = os.path.join(tmp, file); open(path, 'wb').write(data)
+            im = bpy.data.images.load(path, check_existing=False)
             if recolour is not None:
                 px = np.array(im.pixels[:], dtype=np.float32).reshape(-1, 4)
                 im.pixels[:] = recolour(px).ravel()
@@ -44,35 +62,42 @@ def import_part(name, into, rig, keep=lambda frame: True, recolour=None, parts=P
             images[file] = im
         return images[file]
 
-    def material(ref):
-        if ref not in materials:
+    def material(ref, inline=None):
+        key = (ref, id(inline))
+        if key not in materials:
             mat = bpy.data.materials.new(ref.decode())
             if bpy.app.version < (5, 0, 0): mat.use_nodes = True
             bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-            tex = textures.get(ref)
-            if tex and os.path.isfile(os.path.join(parts, tex)):
-                node = mat.node_tree.nodes.new('ShaderNodeTexImage'); node.image = image(tex); node.interpolation = 'Closest'
+            tex = texture_of(inline) if inline else textures.get(ref)
+            im = image(tex) if tex else None
+            if im is not None:
+                node = mat.node_tree.nodes.new('ShaderNodeTexImage'); node.image = im; node.interpolation = 'Closest'
                 mat.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Base Color'])
-            materials[ref] = mat
-        return materials[ref]
+                if im.depth == 32 or im.channels == 4:
+                    mat.node_tree.links.new(node.outputs['Alpha'], bsdf.inputs['Alpha'])
+            materials[key] = mat
+        return materials[key]
 
     found = []
     def walk(nd, hand):
-        here = nd['name'].decode() if nd['name'].decode() in charspec.HANDS else hand
+        frame = nd['name'].decode()
+        here = frame if frame in charspec.HANDS else hand
         for t, v in nd['items']:
             if t == 10: walk(v, here)
-            elif t == 0x14: found.append((here, v))
+            elif t == 0x14: found.append((here, frame, v))
     for t, v in model:
         if t == 10: walk(v, None)
 
     col = collection(into)
     made = []
-    for hand, me in found:
-        if not keep(hand): continue
+    for hand, frame, me in found:
+        mesh_name = me['name'].decode()
+        if not keep(hand, frame, mesh_name): continue
+        name = name_of(hand, frame, mesh_name)
         pos = struct.unpack('<%df' % (len(me['pos']) // 4), me['pos'])
         uvs = next((struct.unpack('<%df' % (len(d) // 4), d) for st, d in me['sub'] if st == 0x16), None)
         mlist = next((d for st, d in me['sub'] if st in (0x18, 0x1a)), None)
-        refs = [m[1] for m in mlist['mats']] if mlist else []
+        refs = [(m[1], m[2] if m[0] == 'def' else None) for m in mlist['mats']] if mlist else []
         per_face = mlist['idx'] if mlist and mlist.get('idx') else None
         weights = [d for st, d in me['sub'] if st == 0x46]
         corner = {}
@@ -102,9 +127,9 @@ def import_part(name, into, rig, keep=lambda frame: True, recolour=None, parts=P
         mid = sum((v.co for v in bm.verts), Vector()) / max(len(bm.verts), 1)
         if sum(1 for f in bm.faces if f.normal.dot(f.calc_center_median() - mid) > 0) < len(bm.faces) / 2:
             for f in bm.faces: f.normal_flip()
-        mesh = bpy.data.meshes.new(hand or name); bm.to_mesh(mesh); bm.free()
-        for ref in refs: mesh.materials.append(material(ref))
-        obj = bpy.data.objects.new(hand or name, mesh)
+        mesh = bpy.data.meshes.new(name); bm.to_mesh(mesh); bm.free()
+        for ref, inline in refs: mesh.materials.append(material(ref, inline))
+        obj = bpy.data.objects.new(name, mesh)
         for j in joints: obj.vertex_groups.new(name=j)
         col.objects.link(obj)
         obj.parent = rig

@@ -36,8 +36,11 @@ fn main() {
     let d = read(&format!("data/model/np{donor:03}.mdl")).expect("the donor body (is the game installed? YO3_GAME_DIR)");
     let (built, _) = figure::compose(&d, &read, &fig).unwrap_or_else(|e| panic!("{e}"));
     let model = Model::parse(&built).unwrap();
+    // the inverse bind matrices: the figure's, and the donor's own for the joints only its body is weighted to (L_hand_exp...)
+    let mut inverse = render::inverse_binds(&model);
+    for (joint, m) in render::inverse_binds(&Model::parse(&d).unwrap()) { inverse.entry(joint).or_insert(m); }
 
-    let mut joints: Vec<Vec<u8>> = render::skin_matrices(&model, None, None).into_keys().collect();
+    let mut joints: Vec<Vec<u8>> = render::skin_matrices_with(&model, None, None, &inverse).into_keys().collect();
     joints.sort();
     let fps = model.items.iter().find_map(|i| if let Top::Fps(f) = i { Some(*f) } else { None }).unwrap_or(30);
     let names: Vec<String> = model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(String::from_utf8_lossy(&a.name).to_string()) } else { None }).collect();
@@ -51,7 +54,7 @@ fn main() {
         let first = offset;
         for f in 0..=frames {
             let at = Some(f as f32);
-            let m = render::skin_matrices(&model, Some(i), at);
+            let m = render::skin_matrices_with(&model, Some(i), at, &inverse);
             for j in &joints {
                 for x in m.get(j).copied().unwrap_or([1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.]) { bin.write_all(&x.to_le_bytes()).unwrap() }
                 offset += 16;

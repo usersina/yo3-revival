@@ -148,7 +148,11 @@ SET = "summon_00c"
 import bpy, json
 rig = bpy.data.objects["rig"]
 sets = json.loads(rig.get("yo3_motion_sets", "[]"))
+# a set by its name, its number, or its name on any body: the bodies end their sets' names in their own letter (summon_00a
+# on Yami Yugi's, summon_00c on Pegasus's), so "summon_00" and "summon_00c" find either
+stem = lambda n: n.rstrip("abcdefghijklmnopqrstuvwxyz") if n[-1:].isalpha() and n[-2:-1].isdigit() else n
 label = next((l for l, n in sets if SET and (l.split(" ", 1)[1] == SET or l.split(" ", 1)[0] == ("%02d" % int(SET) if SET.isdigit() else ""))), None)
+label = label or next((l for l, n in sets if SET and stem(l.split(" ", 1)[1]) == stem(SET)), None)
 frames = dict(sets).get(label, 1)
 def play(owner, action):
     ad = owner.animation_data or owner.animation_data_create()

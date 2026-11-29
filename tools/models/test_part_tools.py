@@ -390,7 +390,7 @@ class Motion(unittest.TestCase):
 
 class Scripts(unittest.TestCase):
     def test_the_blender_scripts_compile_and_say_what_they_are(self):
-        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py', 'motion.blender.py', 'motion.py', 'partimport.py', 'newchar.blender.py', 'new-character.py'):
+        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py', 'motion.blender.py', 'motion.py', 'partimport.py', 'newchar.blender.py', 'new-character.py', 'gamemodel.blender.py', 'game-model.py'):
             compile(open(os.path.join(HERE, f), encoding='utf-8').read(), f, 'exec')
         self.assertIn('REF_picker_camera', open(os.path.join(HERE, 'make-starter.py')).read())
 

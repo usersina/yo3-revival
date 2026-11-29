@@ -133,8 +133,23 @@ pub fn hidden(model: &Model, set: Option<usize>, frame: Option<f32>) -> HashSet<
 /// inverse bind matrix (the first mesh weighted to it has it; otherwise the bind pose's inverse) times its world matrix, as
 /// the skinning here applies it to a bind-pose point (row vectors, the game's axes). What a joint does to what it carries.
 pub fn skin_matrices(model: &Model, set: Option<usize>, frame: Option<f32>) -> HashMap<Vec<u8>, [f32; 16]> {
+    skin_matrices_with(model, set, frame, &inverse_binds(model))
+}
+
+/// [`skin_matrices`] with the inverse bind matrices given (`inverse`: by joint), for a joint no mesh of `model` is weighted to:
+/// its stored frames are not its bind pose, so their inverse (the fallback) drags a mesh another model weights to it (the
+/// donor's own body on `L_hand_exp`, which a composed figure drops).
+pub fn skin_matrices_with(model: &Model, set: Option<usize>, frame: Option<f32>, inverse: &HashMap<Vec<u8>, [f32; 16]>) -> HashMap<Vec<u8>, [f32; 16]> {
     let world = joints(model, set, frame);
     let bind = joints(model, None, None);
+    world.iter().map(|(name, w)| {
+        let inv = inverse.get(name).copied().or_else(|| bind.get(name).map(invert)).unwrap_or(IDENT);
+        (name.clone(), mul(&inv, w))
+    }).collect()
+}
+
+/// Each joint's inverse bind matrix, from the first mesh of `model` weighted to it.
+pub fn inverse_binds(model: &Model) -> HashMap<Vec<u8>, [f32; 16]> {
     let mut inverse: HashMap<Vec<u8>, M> = HashMap::new();
     fn walk(f: &Frame, out: &mut HashMap<Vec<u8>, M>) {
         for item in &f.items {
@@ -148,10 +163,49 @@ pub fn skin_matrices(model: &Model, set: Option<usize>, frame: Option<f32>) -> H
         }
     }
     for item in &model.items { if let Top::Frame(f) = item { walk(f, &mut inverse) } }
-    world.iter().map(|(name, w)| {
-        let inv = inverse.get(name).copied().or_else(|| bind.get(name).map(invert)).unwrap_or(IDENT);
-        (name.clone(), mul(&inv, w))
-    }).collect()
+    inverse
+}
+
+/// Each mesh of `model` (by its name, in the order met) with every corner's position skinned into the bind pose (`joints(model,
+/// None, None)`, each weight's own inverse bind matrix, as the renderer draws a T-pose): where the game shows the mesh at rest.
+/// A mesh's stored positions are its bind pose only when its inverse bind matrices are its joints' rest; the game's own models
+/// do not all keep to that, so a tool that rebuilds them on the rest skeleton (Blender) takes these.
+pub fn bind_positions(model: &Model) -> Vec<(Vec<u8>, Vec<[f32; 3]>)> {
+    let world = joints(model, None, None);
+    let mut out = vec![];
+    fn walk(f: &Frame, world: &HashMap<Vec<u8>, M>, out: &mut Vec<(Vec<u8>, Vec<[f32; 3]>)>) {
+        for item in &f.items {
+            match item {
+                FrameItem::Mesh(mesh) => {
+                    let n = mesh.positions.len() / 12;
+                    let raw: Vec<[f32; 3]> = (0..n).map(|i| [f32_at(&mesh.positions, i * 12), f32_at(&mesh.positions, i * 12 + 4), f32_at(&mesh.positions, i * 12 + 8)]).collect();
+                    let (mut sum, mut total) = (vec![[0.0f32; 3]; n], vec![0.0f32; n]);
+                    for part in &mesh.parts {
+                        let MeshPart::Weights(wt) = part else { continue };
+                        let Some(joint) = world.get(&wt.joint) else { continue };
+                        let m = mul(&floats(&wt.matrix), joint);
+                        let mut k = 0;
+                        for &(start, len) in &wt.ids {
+                            for c in start..start + len as u16 {
+                                let weight = f32::from_le_bytes(wt.values[k]);
+                                k += 1;
+                                let c = c as usize;
+                                if c >= n { continue }
+                                let p = point(raw[c], &m);
+                                for a in 0..3 { sum[c][a] += p[a] * weight }
+                                total[c] += weight;
+                            }
+                        }
+                    }
+                    out.push((mesh.name.clone(), (0..n).map(|c| if total[c] > 0.0 { [sum[c][0] / total[c], sum[c][1] / total[c], sum[c][2] / total[c]] } else { raw[c] }).collect()));
+                }
+                FrameItem::Child(c) => walk(c, world, out),
+                _ => {}
+            }
+        }
+    }
+    for item in &model.items { if let Top::Frame(f) = item && !f.is_skeleton() { walk(f, &world, &mut out) } }
+    out
 }
 
 /// The inverse of an affine matrix (row vectors, translation in the last row).
@@ -561,6 +615,22 @@ mod tests {
         assert_eq!(at(Some(12.0)), vec!["opt11_goo_L", "opt15_par_L"]);
         assert_eq!(at(Some(20.0)), vec!["opt15_par_L"]);
         assert!(hidden(&model, None, Some(12.0)).is_empty());                 // the bind pose hides nothing
+    }
+
+    #[test]
+    fn a_joint_no_mesh_is_weighted_to_takes_the_inverse_bind_it_is_given_not_its_frames() {
+        // one joint, `L_hand_exp`, whose stored frame (a translation of 5) is not its bind pose (a translation of 2)
+        let mut frame = [0u8; 64];
+        let m: M = [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 5., 0., 0., 1.];
+        for (i, v) in m.iter().enumerate() { frame[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes()) }
+        let skel = Frame { name: b"under".to_vec(), items: vec![FrameItem::Child(Frame { name: b"L_hand_exp".to_vec(), items: vec![FrameItem::Matrix(frame)] })] };
+        let model = Model { items: vec![Top::Frame(skel)] };
+        assert!(inverse_binds(&model).is_empty());
+        let fallback = skin_matrices(&model, None, None)[b"L_hand_exp".as_slice()];
+        assert!((fallback[12]).abs() < 1e-6, "the frame's own inverse: no move at rest");
+        let bind: M = [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., -2., 0., 0., 1.];
+        let given = skin_matrices_with(&model, None, None, &HashMap::from([(b"L_hand_exp".to_vec(), bind)]))[b"L_hand_exp".as_slice()];
+        assert!((given[12] - 3.0).abs() < 1e-6, "bound at 2, the frame at 5: a mesh there moves by 3");
     }
 
     #[test]
