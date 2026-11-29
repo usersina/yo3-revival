@@ -77,7 +77,7 @@ You need:
 - **Task** ([taskfile.dev](https://taskfile.dev); on some systems the command is `go-task`): it runs the commands below.
 - **The game installed.** Its folder comes from `--game-dir`, `$YO3_GAME_DIR`, or the Wine default
   `~/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3`.
-- **The repository**, branch `feat/npc-3d` until this work is merged into `main`. Run `engine/fetch.sh` once.
+- **The repository**, branch `main`. Run `engine/fetch.sh` once.
 
 Everything generated from the game's files lands in `logs/models/`, which git ignores. Never commit it.
 
