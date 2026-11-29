@@ -82,7 +82,10 @@ tests were 76% of the run. The per-card fuzz and the added cards' smoke test are
 cache keeps each of our crates' newest build (the engine's C/C++ core with it). On the development machine the whole
 suite in release went from 39.8 minutes (16,070 CPU-seconds) to 8.7 (4,694), every test passing both times. Not yet run
 on the runner itself. sccache was considered and left out: the runner keeps its target directory, and our crates miss
-any cache. `Cargo.toml` optimises `yo3-engine` and `serde_json` in dev builds too (local debug runs).
+any cache. `Cargo.toml` optimises `yo3-engine` and `serde_json` in dev builds too (local debug runs). Then the test build
+after the bundles' still recompiled 58 crates (in a fresh target directory): dev-dependency features (`tokio`'s
+`test-util`, `getrandom`'s `std` and `regex-syntax`'s Unicode through `proptest`) changed shared dependencies.
+Declared in every build, 24 (our crates' test builds and test-only dependencies), the test build 6m47 to 5m37.
 
 ## 2026-11-20 · Staff MFA and a restore rehearsal on the hosted server
 

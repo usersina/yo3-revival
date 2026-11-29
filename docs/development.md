@@ -131,6 +131,11 @@ The release job (`.github/workflows/release.yml`) on the home runner builds once
 - **A cheap engine start.** The ~2,300 scenario tests start an engine each: with the anime versions on its start took
   0.86 s (`Cards::open_with` scanned every card row for each added card) and a scenario with cards on the field started a
   second engine to ask their types. Now 0.1 s, and one engine.
+- **No dependency built twice.** Features only tests asked for (`tokio`'s `test-util`, `getrandom`'s `std` and
+  `regex-syntax`'s Unicode tables through `proptest`) are on in every build (`Cargo.toml`), so the bundles' build and
+  the tests' agree. As test-only features they made the test build recompile 58 crates after the bundles'
+  (`tokio`, `hyper`, `axum`, `reqwest`, the `iced` stack and our own); now 24, our crates' test builds and the
+  test-only dependencies. Cargo's `resolver.feature-unification = "workspace"` does not cover dev-dependencies.
 - **Warm Cargo output.** `local_cargo_cache.py` keeps the target directory on the runner and each of our crates' newest
   build, so a commit that leaves the rules engine's C/C++ core alone does not compile it again.
 

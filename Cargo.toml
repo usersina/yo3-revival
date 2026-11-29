@@ -21,7 +21,12 @@ chrono = "0.4.45"
 clap = { version = "4.6.7", features = ["derive"] }
 dunce = "1.0.5"
 flate2 = "1.1.11"
-getrandom = "0.4.3"
+# Features below that only tests asked for (tokio's test-util for the paused-clock tests, getrandom's std through
+# proptest's rand) are on in every build: as dev-dependency features they changed the release build's tokio and getrandom,
+# so the release CI compiled every crate above them twice, ours included (2026-11-29). regex-syntax likewise: proptest's
+# std turns its Unicode tables on, which tracing-subscriber's filters otherwise build without (yo3-server declares it).
+getrandom = { version = "0.4.3", features = ["std", "sys_rng"] }
+regex-syntax = "0.8.11"
 iced = { version = "0.14.0", default-features = false }
 if-addrs = "0.15.0"
 hyper = { version = "1.12.0", default-features = false, features = ["server", "http1"] }
@@ -44,7 +49,7 @@ tar = "0.4.46"
 thiserror = "2.0.21"
 socket2 = { version = "0.6.5", features = ["all"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["io"] }
-tokio = { version = "1.54.1", features = ["full"] }
+tokio = { version = "1.54.1", features = ["full", "test-util"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 tower = { version = "0.5.3", features = ["util"] }
 utoipa = { version = "6.0.0", features = ["chrono"] }

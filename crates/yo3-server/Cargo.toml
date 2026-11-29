@@ -30,6 +30,9 @@ serde_json.workspace = true
 serde.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
+# Not used directly: the release build then has the regex-syntax features the tests' proptest turns on, so it is
+# compiled once for both (Cargo.toml, "Features below that only tests asked for").
+regex-syntax.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
 tracing.workspace = true
@@ -42,4 +45,3 @@ yo3-tunnel.workspace = true
 [dev-dependencies]
 tower.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["test-util"] }

@@ -5866,6 +5866,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "rcgen",
+ "regex-syntax",
  "ring",
  "rusqlite",
  "serde",
