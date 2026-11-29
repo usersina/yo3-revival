@@ -13,6 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **The new opponents stand on one clean doll for now.** The 34 characters' outfits pieced together from the game's
+  wardrobe looked uneven beside the game's own opponents, so until characters of our own are ready every one of them is
+  a smooth, realistic mannequin in the game's skin tones, at their own height and build. Its hands are its own: a fist,
+  scissors and an open hand that match the arms, with the drawn card held in the fingers.
+
 ## v0.1.28 (2026-11-29)
 
 - **The 34 new opponents have bodies and faces of their own.** Each is dressed for their look and height from the

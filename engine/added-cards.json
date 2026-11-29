@@ -18451,7 +18451,7 @@
    "help": "The ancient king of Atlantis and leader of the Doma organisation, who has lived ten thousand years.\n\nWith The Seal of Orichalcos he seals the souls of the Duelists he defeats, to awaken the Great Leviathan.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:own:dartz_hair,own:dartz_cape,mf041,mb012,disk=dd004+dd0043,scale=1.12,width=0.95",
+   "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0043,scale=1.12,width=0.95",
    "levels": [
     {
      "title": "The Seal of Orichalcos",
@@ -18881,7 +18881,7 @@
    "help": "One of the Three Dark Gods' own, a silent Duelist who commands the Guardians of the gods.\n\nHe fights with a strong sense of honour, and tests his challengers with the full might of his Guardian monsters.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh031~e0c870,mf002,mb014,scale=1.06,width=1.1",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.06,width=1.1",
    "cutin_bg": 1,
    "levels": [
     {
@@ -19320,7 +19320,7 @@
    "help": "A street-wise brawler from the rough side of town, who has fought for everything he owns.\n\nValon duels in Armor monsters and equips them up for the fight, and he is never shy of a scrap.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh040~c8a060,mf010,mb049,skin=1,scale=0.97,width=1.05",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.97,width=1.05",
    "cutin_bg": 2,
    "levels": [
     {
@@ -19759,7 +19759,7 @@
    "help": "A cold and calculating Duelist who commands an army of machines from his flying fortress.\n\nAlister fights with tanks and cannons, and he waits for the moment his fortress, Air Fortress Ziggurat, can arrive.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh041~b02020,mf002,mb050,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 3,
    "levels": [
     {
@@ -20213,7 +20213,7 @@
    "help": "The brilliant young mind who built a whole virtual world, and rules over it as its master.\n\nNoah plays with a bold mix of monsters and traps, and his greatest card is Shinato, King of a Higher Plane.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh080~3aa0a0,mf001,mb005,scale=0.78,head=1.3,width=0.95",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.78,head=1.3,width=0.95",
    "cutin_bg": 4,
    "levels": [
     {
@@ -20652,7 +20652,7 @@
    "help": "The keeper of the Millennium Necklace, who sees the future and the secrets of ancient Egypt.\n\nIshizu duels with the cards of the ancients, and guards the power of the Forbidden One.",
    "series": 0,
    "body": 3,
-   "figure": "avatar:fh001~181820,ff010,fb102,skin=2,scale=0.97",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.97",
    "cutin_bg": 5,
    "levels": [
     {
@@ -21091,7 +21091,7 @@
    "help": "The insect master who won fame in Duelist Kingdom, and has never lost his love for bugs.\n\nWeevil swarms the field with insects and parasites, and he is not shy of playing dirty to win.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh060~2a6a70,mf000,mb043,gl006,scale=0.8,head=1.25,width=1.05",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.8,head=1.25,width=1.05",
    "cutin_bg": 6,
    "levels": [
     {
@@ -21530,7 +21530,7 @@
    "help": "A loud and fiery Duelist from Duelist Kingdom, and the self-proclaimed king of the dinosaurs.\n\nRex Raptor charges into every duel with his giant beasts, and he fights with raw instinct.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh030~c04820,mf020,mb004,scale=0.9",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.9",
    "cutin_bg": 7,
    "levels": [
     {
@@ -21969,7 +21969,7 @@
    "help": "The young heir to the Schroeder Corporation, who has trained since childhood to be a master Duelist.\n\nZigfried calls on the Valkyries, the Fairy maidens who serve the Goddesses of fate, and waits for the moment to bring their power to bear.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh080~e070a0,mf001,mb052,scale=1.06,width=0.95",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.06,width=0.95",
    "cutin_bg": 8,
    "levels": [
     {
@@ -22408,7 +22408,7 @@
    "help": "The loyal guardian of the Ishtar family, who stands before his master's tomb with his Trap cards.\n\nOdion is calm and patient, and he lures his challengers into the traps of the Embodiment of Apophis.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mf002,mb200,skin=2,scale=1.1,width=1.15",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.1,width=1.15",
    "cutin_bg": 9,
    "levels": [
     {
@@ -22847,7 +22847,7 @@
    "help": "The sea's own Duelist, a champion of the ocean who fights with his Fish and the power of the Umi.\n\nMako Tsunami is cheerful and tough, and he drags his opponents right to the bottom of the sea.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh053~181820,mf030,mb201,ma009,skin=2,scale=1.0,width=1.25",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.25",
    "cutin_bg": 10,
    "levels": [
     {
@@ -23286,7 +23286,7 @@
    "help": "A Duel Spirit who has watched over one Duelist since the long-ago day she was torn from him, and who carries a love that has turned to pain.\n\nShe protects what she loves with Yubel and her terrible forms: no harm may reach her, and the monster that dares attack her is struck down in turn.",
    "series": 1,
    "body": 3,
-   "figure": "avatar:fh001~e8a0c0,ff061,fb007,gl004,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 3,
    "levels": [
     {
@@ -23734,7 +23734,7 @@
    "help": "The Duelist who reads the future in the cards, a Spiritual Magician who calls himself Sartorius, the Light of Destiny.\n\nHis Arcana Force monsters follow the fate of a coin toss: the same card can be a blessing or a curse.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh080~e8e0f0,mf041,mb054,scale=1.03",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.03",
    "cutin_bg": 7,
    "levels": [
     {
@@ -24293,7 +24293,7 @@
    "help": "A scholar of Obelisk Blue who treats the Duel as a science, with every move calculated before it is played.\n\nHe pairs the Magnet Warriors, who unite into Valkyrion the Magna Warrior, with the Water and Fire formulas of his experiments.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh040~282830,mf000,mb008+mb0081,disk=dd004+dd0046,scale=0.97",
+   "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0046,scale=0.97",
    "cutin_bg": 4,
    "levels": [
     {
@@ -24798,7 +24798,7 @@
    "help": "A masked Duelist who cloaks the stage in darkness, said to be a friend who vanished and came back changed.\n\nHis Red-Eyes dragons rise from the dark to Darkness Dragon, and the shadow hangs on everything he plays.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh100,mf001,mb007,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 9,
    "levels": [
     {
@@ -25246,7 +25246,7 @@
    "help": "A cadet in Ra Yellow who speaks like a soldier and calls everyone sir, a fearless Dino Duelist.\n\nHis dinosaurs charge in a pack and grow with Jurassic World until the mighty Ultimate Tyranno stomps across the field.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh033~383020,mf020,mb008+mb0081,disk=dd004+dd0046,skin=2,scale=0.98,width=1.25",
+   "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0046,scale=0.98,width=1.25",
    "cutin_bg": 5,
    "levels": [
     {
@@ -25694,7 +25694,7 @@
    "help": "A hotheaded Duelist from the Pro Leagues, as fiery as the volcanoes his monsters burst out of.\n\nHis Volcanic monsters and Burning cards set the field alight, and he never plays a card without a plan to burn the opponent down.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh085,mf011,mb011,scale=1.0,width=1.1",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.1",
    "cutin_bg": 1,
    "levels": [
     {
@@ -26142,7 +26142,7 @@
    "help": "A vampire of the night who feeds on the souls of those who wander into her castle.\n\nHer Vampires bite for more than damage, and the Zombies of her court rise as often as they fall.",
    "series": 1,
    "body": 3,
-   "figure": "avatar:fh001~181420,ff050,fb201,skin=1,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 8,
    "levels": [
     {
@@ -26590,7 +26590,7 @@
    "help": "A teacher of chemistry who is also an alchemist: he turns lead into gold, and a lost Duelist into a victory.\n\nHis Alchemic monsters change shape and Attribute turn by turn, and the end of every experiment is a surprise.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh061~604030,mf000,mb032,gl003,disk=dd004+dd0044,scale=0.95,width=1.2",
+   "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0044,scale=0.95,width=1.2",
    "cutin_bg": 6,
    "levels": [
     {
@@ -27038,7 +27038,7 @@
    "help": "A rugged explorer and fossil hunter from the Australian outback, who tames crocodiles with one hand and digs up ancient monsters with the other.\n\nHe brings the Fossil Fusion's ancient creatures back to life and sends them to battle.",
    "series": 1,
    "body": 5,
-   "figure": "avatar:mh203,mf010,mb031,ma005,skin=2,scale=1.0,width=1.15",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.15",
    "cutin_bg": 10,
    "levels": [
     {
@@ -27532,7 +27532,7 @@
    "help": "A bright, bold girl of Slifer Red who loves a Duel nearly as much as love itself.\n\nHer Maidens catch every attack and steal the opponent's monsters, and a Mystic Dragon sleeps in her deck.",
    "series": 1,
    "body": 3,
-   "figure": "avatar:fh300~e08850,ff010,fb008,scale=0.82",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.82",
    "cutin_bg": 3,
    "levels": [
     {
@@ -27980,7 +27980,7 @@
    "help": "The last guardian of a ruined future, who has watched over humanity since the days of the Timelords.\n\nHe calls the Timelords out of time itself to judge whether the world is worth saving, and what a Duelist's bonds are worth.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh080~d8d8f0,mf001,mb090,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 3,
    "levels": [
     {
@@ -28473,7 +28473,7 @@
    "help": "The Chief Director of the Public Security Maintenance Bureau, who rules Neo Domino City from the shadows.\n\nHe bears the Earthbound Immortals, gods of the Nazca lines, and believes the world must be remade by those who rule it.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh081~d0d0d8,mf062,mb015,scale=1.0,width=1.1",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.1",
    "cutin_bg": 5,
    "levels": [
     {
@@ -28970,7 +28970,7 @@
    "help": "A man from a ruined future who gave everything to stop the world's end.\n\nHis Meklord Emperors, machines of cold calculation, answer only to a despair he cannot put down.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh062~403830,mf000,mb057,gl302,scale=0.98",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.98",
    "cutin_bg": 7,
    "levels": [
     {
@@ -29483,7 +29483,7 @@
    "help": "Aporia's companion from a ruined future, a man who followed his friend across time to stop the world's end.\n\nHe commands the Meklord Army and the Emperors, and fights for the friend who carries it all.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh063~909098,mf001,mb053,gl302,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 4,
    "levels": [
     {
@@ -29929,7 +29929,7 @@
    "help": "A calm scholar from a ruined future who once went by the name Bruno, and who now guides his friends from behind the scenes.\n\nHis T.G. monsters work as a precise team, Synchro Summoning in perfect order, as cold and ordered as he is.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh060~2a4a90,mf000,mb009,scale=0.97",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.97",
    "cutin_bg": 6,
    "levels": [
     {
@@ -30436,7 +30436,7 @@
    "help": "A quiet woman whose stare turns people to stone, and who carries a sorrow she shows to nobody.\n\nHer Reptilianne monsters wait coiled in the dark, and her sad stories end with a Duelist caught in their gaze.",
    "series": 2,
    "body": 3,
-   "figure": "avatar:fh001~181818,ff060,fb035,scale=1.0",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 2,
    "levels": [
     {
@@ -30953,7 +30953,7 @@
    "help": "Rex Goodwin's younger brother, a gentle man who spins webs of fate behind his brother's throne.\n\nHis spiders hang in silence, and the Bound Deity sleeps beneath his tower.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh063~c8c8d0,mf060,mb026,scale=0.98",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.98",
    "cutin_bg": 8,
    "levels": [
     {
@@ -31476,7 +31476,7 @@
    "help": "A proud young noblewoman who became a Duelist to avenge her parents.\n\nHer Fleur-de-lis deck blooms with Synchro Summons, as elegant and sharp as the thorns that guard it.",
    "series": 2,
    "body": 3,
-   "figure": "avatar:fh301~e8d070,ff010,fb035,scale=0.9",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.9",
    "cutin_bg": 9,
    "levels": [
     {
@@ -32023,7 +32023,7 @@
    "help": "A brutal bodyguard who serves Rex Goodwin without question.\n\nHe summons Earthbound Immortal Chacu Challhua, the submarine god that dives through the ground and rips its prey apart.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh084~181818,mf062,mb002,scale=1.08,width=1.2",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.08,width=1.2",
    "cutin_bg": 10,
    "levels": [
     {
@@ -32492,7 +32492,7 @@
    "help": "A Security officer of the Public Security Maintenance Bureau, famous for his loud voice and lack of results.\n\nHe plants his Gate Blockers across the field and holds the line for Sector Security.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh060~181818,mf000,mb028,scale=0.92,width=1.3",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.92,width=1.3",
    "cutin_bg": 1,
    "levels": [
     {
@@ -32972,7 +32972,7 @@
    "help": "The ancient judge of the dead, woken from the Pyramid of Light.\n\nHe commands the great Sphinxes of the pyramid, and weighs the soul of any Duelist who dares to enter it.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh207,mf002,mb007,skin=2,scale=0.98,width=1.1",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.98,width=1.1",
    "cutin_bg": 2,
    "levels": [
     {
@@ -33411,7 +33411,7 @@
    "help": "A bitter, quiet Duelist who goes by the name Diva.\n\nHis Cubic monsters begin as seeds and stack into ever larger kings and emperors, until a single dark lord ends the duel.",
    "series": 0,
    "body": 5,
-   "figure": "avatar:mh082~181020,mf002,mb025,eyes=me0300,scale=0.98",
+   "figure": "avatar:own:doll,hands=own:doll,scale=0.98",
    "cutin_bg": 9,
    "levels": [
     {
@@ -33850,7 +33850,7 @@
    "help": "A man from a future he refuses to describe, bent on rewriting history.\n\nHe summons the Malefic Dragons from beyond time itself, and will erase any Duelist who stands in his way.",
    "series": 2,
    "body": 5,
-   "figure": "avatar:mh053~2a2a3a,mf002,mb204,scale=1.02",
+   "figure": "avatar:own:doll,hands=own:doll,scale=1.02",
    "cutin_bg": 4,
    "levels": [
     {

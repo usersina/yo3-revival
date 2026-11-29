@@ -413,6 +413,7 @@ check the list before modelling something the game has.
 | `width=0.95` | Build (width and depth): 0.7 to 1.4 |
 | `head=1.3` | The head against the body, 0.8 to 1.6. With `scale=0.78,head=1.3` an adult body reads as a child (Noah, Weevil) |
 | `disk=dd004+dd0043` | The duel disk: a game disk part with its texture, or `own:NAME` |
+| `hands=own:doll` | The janken hands (fist, scissors, open): a part's six `opt1N_goo/choki/par_L/R` meshes in place of the donor's, which carry the donor's cuffs. `hands=mb101` takes a game part's bare hands. Every character now stands on [the doll](custom-npcs.md#the-doll) with its own hands |
 | `skin=0\|1\|2` | Skin tone: default, pale, tan |
 | `eyes=me0300` | The eyes' texture |
 | `faces=pose` | An own face's duel faces pose its joints even where it has expression textures |

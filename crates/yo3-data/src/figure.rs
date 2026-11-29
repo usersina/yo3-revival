@@ -28,6 +28,22 @@ pub fn own_part_names() -> Vec<String> {
     OWN_PARTS.iter().map(|(n, _, _)| n.to_string()).collect()
 }
 
+/// A fingerprint of every own part's files, part of [`crate::added::Added::hash`]: a launcher rewrites its figures when a
+/// release changes a part (the doll's mesh) though no figure's spec changed.
+pub fn own_parts_fingerprint() -> u64 {
+    static FINGERPRINT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *FINGERPRINT.get_or_init(|| {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut eat = |bytes: &[u8]| for &b in bytes { h = (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3) };
+        for (name, mdl, textures) in OWN_PARTS {
+            eat(name.as_bytes());
+            eat(mdl);
+            for (t, png) in *textures { eat(t.as_bytes()); eat(png) }
+        }
+        h
+    })
+}
+
 /// A file of an own part by the path [`compose`] asks for: `data/avatar/own:NAME.mdl` or its texture.
 pub(crate) fn own_part(path: &str) -> Option<Vec<u8>> {
     let file = path.strip_prefix("data/avatar/own:")?;
@@ -85,6 +101,14 @@ pub struct Figure {
     /// `faces=pose`: an own face's duel faces pose its face joints even where the part brings expression textures
     /// ([`own_expression`]).
     pub pose_faces: bool,
+    /// `hands=own`: the figure's parts bring their own hands (a whole body such as the doll), so the donor's janken hands go:
+    /// its fist, open hand and scissors (`opt11_goo_LShape`...), which the animations switch between, sit at the donor's
+    /// wrists and would float beside or sink into a body of other proportions. The cards in hand stay.
+    pub own_hands: bool,
+    /// `hands=mb101`: the janken hands of that part (a game part or `own:NAME`), with its texture, in place of the donor's.
+    /// Every body's hands are one shape painted by its own texture, the donor's with its sleeve's cuff (Pegasus' white
+    /// frills): a bare body (the doll) wears bare hands, the T-shirt's (`mb101`). Only the part's `hands` frame is worn.
+    pub hands: Option<Part>,
 }
 
 /// The tallest a figure can stand. The picker, the talk and the cut-ins take their camera from keys of the model's animation
@@ -112,7 +136,18 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let mut swing = crate::bake::Swing::Fill;
     let mut head = 1.0f32;
     let mut pose_faces = false;
+    let mut own_hands = false;
+    let mut hands = None;
     for item in list.split(',') {
+        if let Some(v) = item.strip_prefix("hands=") {
+            if v == "own" { own_hands = true; continue }
+            let (model, texture) = match v.split_once('+') { Some((m, t)) => (m, Some(t)), None => (v, None) };
+            if !name_ok(model.strip_prefix(OWN).unwrap_or(model)) || texture.is_some_and(|t| !name_ok(t)) {
+                return Err(format!("hands={v:?} (own, or a part whose hands to wear: mb101, optionally +mb1010)"));
+            }
+            hands = Some(Part { model: model.into(), texture: texture.map(Into::into), tint: None });
+            continue;
+        }
         if let Some(v) = item.strip_prefix("faces=") {
             if v != "pose" { return Err(format!("faces={v:?} (pose)")) }
             pose_faces = true;
@@ -168,7 +203,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width, pose_faces })
+    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width, pose_faces, own_hands, hands })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -314,6 +349,22 @@ fn strip(frame: &mut Frame) {
     frame.items.retain(|i| !matches!(i, FrameItem::Child(c) if !c.items.iter().any(|j| !matches!(j, FrameItem::Matrix(_) | FrameItem::Identity))));
 }
 
+/// Removes the donor's janken hands (`opt11_goo_LShape`, `opt13_choki_LShape`, `opt15_par_LShape` and the right's): a figure
+/// whose parts bring their own hands (`hands=own`).
+fn strip_janken_hands(frame: &mut Frame) {
+    let janken = |n: &[u8]| n.starts_with(b"opt") && [&b"_goo_"[..], b"_choki_", b"_par_"].iter().any(|k| n.windows(k.len()).any(|w| w == *k));
+    // The meshes, and the frames that held them (`opt11_goo_L`): the hands worn instead bring frames of those names, which
+    // the animations show and hide by name, so the donor's must not stay beside them.
+    frame.items.retain(|i| match i {
+        FrameItem::Mesh(m) => !janken(&m.name),
+        FrameItem::Child(c) => !(janken(&c.name) && !c.items.iter().any(|j| matches!(j, FrameItem::Child(_)))),
+        _ => true,
+    });
+    for item in &mut frame.items {
+        if let FrameItem::Child(c) = item { strip_janken_hands(c) }
+    }
+}
+
 /// Points every mesh's named materials at the part's renamed ones.
 fn rename_materials(frame: &mut Frame, model: &str) {
     for item in &mut frame.items {
@@ -363,7 +414,7 @@ pub type Built = (Vec<u8>, Vec<(String, Vec<u8>)>);
 /// The figure `parts` wear on `donor` (a game NPC body's `.mdl`): the model, and the textures it names (file name, PNG)
 /// read from `data/avatar/`. `read` gives a game file by its path (`data/avatar/mh001.mdl`).
 pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<Built, String> {
-    let parts: Vec<&Part> = figure.parts.iter().chain(figure.disk.iter()).collect();
+    let parts: Vec<&Part> = figure.parts.iter().chain(figure.disk.iter()).chain(figure.hands.iter()).collect();
     let own_or_game = |path: &str| own_part(path).or_else(|| read(path));
     let read = &own_or_game;
     let mut model = Model::parse(donor)?;
@@ -387,6 +438,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
         .ok_or("the donor has no mesh frame")?;
     let Top::Frame(root) = &mut model.items[mesh_frame] else { unreachable!() };
     strip(root);
+    if figure.own_hands || figure.hands.is_some() { strip_janken_hands(root) }
     let mut donor_disk: Vec<Name> = vec![];
     let mut loose_disk: Vec<Name> = vec![];
     if figure.disk.is_some() {
@@ -408,6 +460,7 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     let mut part_actions: Vec<crate::rigs::Action> = vec![];
     for part in &parts {
         let is_disk = figure.disk.as_ref().is_some_and(|d| std::ptr::eq(d, *part));
+        let is_hands = figure.hands.as_ref().is_some_and(|h| std::ptr::eq(h, *part));
         let path = format!("data/avatar/{}.mdl", part.model);
         let data = read(&path).ok_or_else(|| format!("the game has no {path}"))?;
         let pm = Model::parse(&data).map_err(|e| format!("{path}: {e}"))?;
@@ -454,6 +507,9 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             if is_disk {
                 // A disk part's disk is its `duel_disc...` frame, whole, wherever it sits (`dd001`: under `model`).
                 if let Some(d) = find_disk(f) { worn.push(d.clone()) }
+            } else if is_hands {
+                // Only the part's janken hands (its `hands` frame), wherever it sits.
+                for name in KEEP_DONOR { if let Some(h) = find_in(f, name) { worn.push(h.clone()) } }
             } else if f.items.iter().any(|i| matches!(i, FrameItem::Mesh(_))) {
                 worn.push(f.clone());
             } else {

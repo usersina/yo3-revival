@@ -1007,3 +1007,39 @@ fn glasses_show_in_the_picker_render_and_the_portrait() {
         assert_eq!(faces.len(), 5);
     }
 }
+
+#[test]
+fn a_figures_own_janken_hands_replace_the_donors_six_under_their_names() {
+    use yo3_data::figure;
+    assert!(figure::parse_figure("avatar:own:doll,hands=own:doll").unwrap().hands.is_some());
+    assert!(figure::parse_figure("avatar:own:doll,hands=own").unwrap().own_hands);
+    assert!(figure::parse_figure("avatar:own:doll,hands=../x").is_err());
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let janken = ["opt11_goo_LShape", "opt12_goo_RShape", "opt13_choki_LShape", "opt14_choki_RShape", "opt15_par_LShape", "opt16_par_RShape"];
+    // Per hand mesh: its corners' count and the joints it is weighted to.
+    let hands = |figure_line: &str| {
+        let (built, _) = figure::compose(&donor, &read, &figure::parse_figure(figure_line).unwrap()).unwrap();
+        let mut out: Vec<(String, usize, std::collections::BTreeSet<String>)> = vec![];
+        Model::parse(&built).unwrap().each_frame(&mut |f| for item in &f.items {
+            if let FrameItem::Mesh(m) = item && janken.iter().any(|j| j.as_bytes() == m.name.as_slice()) {
+                let joints = m.parts.iter().filter_map(|p| if let MeshPart::Weights(w) = p { Some(String::from_utf8_lossy(&w.joint).into_owned()) } else { None }).collect();
+                out.push((String::from_utf8_lossy(&m.name).into_owned(), m.positions.len() / 12, joints));
+            }
+        });
+        out.sort();
+        out
+    };
+    let game_hands = hands("avatar:own:doll");
+    let doll_hands = hands("avatar:own:doll,hands=own:doll");
+    // Each of the six once (the animations show and hide them by name), the doll's in place of the donor's.
+    assert_eq!(doll_hands.iter().map(|h| h.0.as_str()).collect::<Vec<_>>(), { let mut j = janken.map(|s| s.to_string()).to_vec(); j.sort(); j });
+    assert_eq!(game_hands.len(), 6);
+    for (doll, game) in doll_hands.iter().zip(&game_hands) {
+        assert_ne!(doll.1, game.1, "{} is the doll's own mesh", doll.0);
+        let side = if doll.0.contains("_L") { "L_hand" } else { "R_hand" };
+        assert!(doll.2.iter().all(|j| j.starts_with(side)), "{} moves with {side}: {:?}", doll.0, doll.2);
+    }
+    assert!(hands("avatar:own:doll,hands=own").is_empty(), "hands=own keeps none of the donor's");
+}

@@ -341,6 +341,9 @@ def animation_tops(anims):
 
 EXPRESSIONS = ('smile', 'angry', 'shocked', 'closed')    # yo3_data::figure::EXPRESSIONS: the duel faces 1 to 4 after the neutral one
 
+import re
+JANKEN = re.compile(r'^opt1[1-6]_(goo|choki|par)_[LR]$')
+
 def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None):
     """The part's .mdl bytes and its textures [(file name, PNG bytes)]. `rig` is `rig_joints()` of the rig to check the
     weighted joints against, or None. `rename` {joint: name} writes a joint under another name (a player item's hair and
@@ -408,6 +411,7 @@ def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None
     items, tops = [], []
     seen_materials = {}
     out_textures = []
+    texture_files = {}
     for mi, (mn, P, T, J, W, tris, joints, mname, tex) in enumerate(meshes):
         # one corner per triangle vertex: its position (game axes), UV and joint weights
         corners = []
@@ -429,8 +433,12 @@ def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None
         subs = [(0x16, uv_b)]
         tfile = None
         if tex is not None:
-            tfile = (name if len(meshes) == 1 else '%s_%d' % (name, mi)) + '.png'
-            out_textures.append((tfile, tex))
+            # one file per material: meshes sharing a material (a body and its hands) share its picture
+            tfile = texture_files.get(mname)
+            if tfile is None:
+                tfile = (name if len(texture_files) == 0 else '%s_%d' % (name, len(texture_files))) + '.png'
+                texture_files[mname] = tfile
+                out_textures.append((tfile, tex))
         if mname not in seen_materials:
             seen_materials[mname] = True
             tops.append((2, (mname.encode(), dict(face=b'\xff\xff\xff\xff', power=struct.pack('<f', 0), specular=b'\0\0\0', emissive=b'\0\0\0',
@@ -453,7 +461,22 @@ def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None
             ibm = struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], p[2], 1)
             subs.append((0x46, dict(name=rename.get(jn, jn).encode(), n=len(lst), idruns=idruns, vals=vals, vruns=vruns, mat=ibm)))
         items.append((0x14, dict(name=mn.encode(), pos=pos_b, face_ctl=runs, face_sizes=[3] * faces, sub=subs)))
-    frame = dict(name=frame_name.encode(), items=[(0xc, None)] + items)
+    # Meshes named as the game's janken hands (`opt11_goo_L`, `opt13_choki_L`, `opt15_par_L`, `opt12_goo_R`...) go into a
+    # `hands` frame, each in a frame of that name with its mesh named `NAMEShape`, as the game's bodies hold theirs: the
+    # animations show and hide those frames by name, and a figure wears them with `hands=own:NAME`. The rest then sits in
+    # a child frame of its own (`body`), so the part's frame holds no mesh directly and the hands are worn only on request.
+    hand_items = [it for it in items if JANKEN.match(it[1]['name'].decode())]
+    if hand_items:
+        body_items = [it for it in items if it not in hand_items]
+        hands = []
+        for it in hand_items:
+            node = it[1]['name'].decode()
+            it[1]['name'] = (node + 'Shape').encode()
+            hands.append((10, dict(name=node.encode(), items=[(0xc, None), it])))
+        children = ([(10, dict(name=b'body', items=[(0xc, None)] + body_items))] if body_items else []) + [(10, dict(name=b'hands', items=[(0xc, None)] + hands))]
+        frame = dict(name=frame_name.encode(), items=[(0xc, None)] + children)
+    else:
+        frame = dict(name=frame_name.encode(), items=[(0xc, None)] + items)
     out_textures += [('%s_%s.png' % (name, k), png) for k, png in sorted((expressions or {}).items(), key=lambda kv: EXPRESSIONS.index(kv[0]))]
     return yo3mdl.encode(animation_tops(anims)[:1] + tops + [(10, skeleton(nodes, pos, parent_of, node_named, weighted, joint_nodes, rename)), (10, frame)] + animation_tops(anims)[1:] + [(0xff, None)]), out_textures
 

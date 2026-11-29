@@ -316,6 +316,7 @@ are the same tables, one category at a time).
 | `motion=a` `b` `bake` `none` | which keys the joints a figure adds (cape, skirt, collar, hair) take: the master's file `a` or `b` with the baked follow-through filling the sets where the master holds a joint still (default `a`), `bake` for the baked keys in every set, `none` for no keys at all |
 | `disk=dd004+dd0043` | a duel disk in place of the donor's own: a `dd` part of the game's (or `own:NAME`) with an optional texture (`dd0043` is the black one). The donor's disk frame (`duel_disc_DA_obj`, its numbered twin, `duel_disc1`, `disk`) goes, the part's `duel_disc...` frame takes its place under the donor's name, its children take the donor's names where the donor keyed them (the cards' visibility) and the avatar master's keys otherwise (the arcs); the joints `disc_root`, `disc_arc_01`... are shared, with the same bind. Tested on all 25 donors with three kinds of disk part (`dd004` arc, `dd007` with a field hand of cards, `dd010` prefixed arcs): the donors' own disk goes whatever its shape, including the GX donors' arc disks (np009-np016), np014's `ddisk`, np017/np022/np024's `disk` frames and np018's single mesh. The donors' loose disk pieces go too (np010, np012, np014 and np016 keep their `opt09_tefuda_DD`/`opt10_tefuda_DD` hands of cards beside the disk frame, np019 a mesh weighted to `disc_root`: `is_loose_disk_piece`), so the part's own are the only ones, and a part frame the donor does not name (`duel_disc_DA_obj_opt09_tefuda_DD`) takes the master's key of its plain name. The field hand `opt08_tefuda_FD`, which the master does not key, is hidden by a key. Live: see [Motion and donors](#motion-and-donors) |
 | `PART~RRGGBB` | the part's main texture turned towards that colour, the way the client does hair: Avatar Settings' Hair Colour sends an RGB (`HairColorChange` `0x42B6E0`, to `AvatarViewer` `0x4DEB20`, which hands it to the avatar's scene node) that multiplies the texture, and every hair texture is one orange picture. `tint` in `figure.rs` takes each saturated pixel as the colour scaled by its lightness against the picture's own (shadows darker, strokes of light lifted towards white), which keeps the style's cel shading and, unlike a plain multiply of the orange, reaches blondes, whites and blues; white and grey pixels stay. Good for hair; on a multicoloured body texture it is unreliable (a dark purple cloak came out green), so clothes use the game's own variants |
+| `hands=own:doll` `hands=mb101` `hands=own` | the janken hands: the donor's six (`opt11_goo_L` to `opt16_par_R`: fist, scissors and open, which the animations show and hide by frame name, with the donor's cuffs painted on) go, and a part's `hands` frame takes their place, PART being a game part or `own:NAME`, with an optional texture (`hands=mb101` the bare hands of a game outfit). `hands=own` drops the donor's and keeps none (a part that brings its hands in its own meshes). The cards in hand stay the donor's, placed for hands of the game's size |
 | `skin=N` | the skin tone, 0 to 2 (the digit that ends `mf0000`, `ff0000`...: 0 the default, 1 pale, 2 tan) on every part that names a skin texture |
 | `eyes=me0300` | the eyes' texture (`me0000`-`me0300`, `me0601`: dark, pale, white, brown, green; `fe0000`, `fe0100`, `fe0600` for women) |
 
@@ -358,6 +359,32 @@ way, where the held card still meets the disk. Tools: `tools/models/figure-sheet
 rendered with `yo3_data::render` in the picker's pose; `--npcs engine/added/npcs.json` is the whole roster; `--window
 X,Y,H` a close-up), `cargo run -p yo3-data --example figure_portraits` (the portrait and five faces of each), and `cargo
 run -p yo3-data --example figure_sheet`.
+
+### The doll
+
+Every character stands, for now, on **the doll** (`own:doll`, `crates/yo3-data/assets/parts/doll.mdl` and `.png`): a
+realistic, sexless mannequin of our own in place of the mixed game parts, which looked uneven next to the game's own
+NPCs. `tools/models/doll.blender.py` builds it reproducibly in Blender with MakeHuman's MPFB extension (CC0 human
+models; the script's docstring has the steps): a neutral human (no bust, no genitals) fitted to the game skeleton's
+joints with MakeHuman's own measurement targets, posed into the game's T-pose, reduced to 9,000 triangles, skinned to the
+game body's joints (the chest's middle to the spine only, or the picker's hand on the chest sank into it) and painted by
+a baked light in the donor's three skin tones. Its janken hands are its own: the fist and the scissors posed with MPFB's
+finger bones (each joint bent about its own X axis, the thumb across the fingers), the open hand the T-pose's, each cut
+straight at the wrist and weighted whole to `L_hand`/`R_hand`, under a `hands` frame with the game's names
+(`gltf-to-mdl.py` files meshes named `opt11_goo_L`... there), so the figures use `hands=own:doll`. Hands of the game's
+own looked pasted on (darker, another paint, Pegasus's frilly cuff showing from the wrist) and a cut doll hand left the
+game's fist floating beside a ragged wrist.
+
+```text
+blender --background --python tools/models/doll.blender.py -- --out logs/models/doll
+task models:convert -- logs/models/doll/doll.glb --name doll
+```
+
+The launcher's folder of added files is keyed on the own parts' bytes as well as the figure lines
+(`figure::own_parts_fingerprint`), so a release that changes the doll reaches players whose figures' lines did not
+change. Live (2026-11-29, scratch server, headless client): Dartz in the picker with Pegasus's pose (a fist on the chest,
+a fist at the side), and in a duel the scissors in the intro, the drawn card at the fingertips and the open hand
+throwing a Spell.
 
 ### Baked follow-through
 

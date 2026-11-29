@@ -12,7 +12,7 @@ def png(w, h):
     chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
 
-def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='neck_face'):
+def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='neck_face', also=()):
     """A unit-ish box (glTF axes, front +z) of 12 counter-clockwise triangles, the lower half on joint `under`, the upper on `neck_face`."""
     c = [(x, y, z) for z in (-1, 1) for y in (0, 2) for x in (-1, 1)]       # index = x + 2y + 4z bits
     quads = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]   # outward by the right-hand rule, checked below
@@ -37,11 +37,11 @@ def box_glb(size=16, material='hairBox', bad_weights=False, flip=False, top='nec
     offs, bin_ = [], b''
     for b in blobs:
         offs.append(len(bin_)); bin_ += b + b'\0' * (-len(b) % 4)
-    j = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0, 3]}],
+    j = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0, 3] + [4 + k for k in range(len(also))]}],
          'nodes': [{'name': 'rig', 'children': [1], 'translation': [0, 0, 0]},
                    {'name': 'under', 'children': [2], 'translation': [0, 100, 0]},
                    {'name': top, 'translation': [0, 50, 0]},
-                   {'name': 'boxnode', 'mesh': 0, 'skin': 0}],
+                   {'name': 'boxnode', 'mesh': 0, 'skin': 0}] + [{'name': n, 'mesh': 0, 'skin': 0} for n in also],  # more nodes of the box
          'skins': [{'joints': [2, 1]}],        # joint 0 = neck_face, 1 = under
          'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'TEXCOORD_0': 1, 'JOINTS_0': 2, 'WEIGHTS_0': 3}, 'indices': 4, 'material': 0}]}],
          'materials': [{'name': material, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}}}],
@@ -142,6 +142,21 @@ class Convert(unittest.TestCase):
         mdl, _ = g2m.convert(box_glb(), 'box_part', frame_name='duel_disc_box')
         top = yo3mdl.parse(mdl)
         self.assertEqual([v['name'] for t, v in top if t == 10 and v['name'] != b'body_sk'], [b'duel_disc_box'])
+
+    def test_meshes_named_as_the_games_janken_hands_go_in_a_hands_frame_under_their_names(self):
+        # The animations show and hide `opt11_goo_L`... by frame name; a figure wears a part's `hands` frame (hands=own:NAME).
+        mdl, _ = g2m.convert(box_glb(also=('opt11_goo_L', 'opt16_par_R')), 'doll')
+        top = yo3mdl.parse(mdl)
+        part = next(v for t, v in top if t == 10 and v['name'] == b'doll')
+        children = {v['name']: v for t, v in part['items'] if t == 10}
+        self.assertEqual(set(children), {b'body', b'hands'})
+        self.assertFalse(any(t == 0x14 for t, _ in part['items']), 'the part frame holds no mesh itself')
+        hands = {v['name']: [m['name'] for t2, m in v['items'] if t2 == 0x14] for t, v in children[b'hands']['items'] if t == 10}
+        self.assertEqual(hands, {b'opt11_goo_L': [b'opt11_goo_LShape'], b'opt16_par_R': [b'opt16_par_RShape']})
+        self.assertEqual([m['name'] for t, m in children[b'body']['items'] if t == 0x14], [b'boxnode'])
+        # Without such meshes the part is as before: its meshes in its own frame.
+        plain = next(v for t, v in yo3mdl.parse(g2m.convert(box_glb(), 'doll')[0]) if t == 10 and v['name'] == b'doll')
+        self.assertTrue(any(t == 0x14 for t, _ in plain['items']))
 
     def test_weights_that_do_not_sum_to_one_are_normalised(self):
         mdl, _ = g2m.convert(box_glb(bad_weights=True), 'box_part')

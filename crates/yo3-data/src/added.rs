@@ -475,11 +475,22 @@ impl Added {
     /// A short name for this list (FNV-1a of its JSON), for a launcher's folder of extended files.
     pub fn hash(&self) -> String {
         // With the files' format: a launcher writes new kinds of files (the Anime Collection pack) into a new folder.
-        let text = format!("{FILES_FORMAT}{}", serde_json::to_string(self).unwrap_or_default());
-        let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-        format!("{hash:016x}")
+        // And with our own parts' files when a figure or an item uses one: a changed part is a new folder too.
+        let json = serde_json::to_string(self).unwrap_or_default();
+        let parts = json.contains(crate::figure::OWN).then(crate::figure::own_parts_fingerprint);
+        hash_of(&json, parts)
     }
+}
 
+/// [`Added::hash`] of a list's JSON and, when it uses our own parts, their fingerprint.
+fn hash_of(json: &str, own_parts: Option<u64>) -> String {
+    let parts = own_parts.map(|p| format!("{p:016x} ")).unwrap_or_default();
+    let text = format!("{FILES_FORMAT}{parts}{json}");
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    format!("{hash:016x}")
+}
+
+impl Added {
     /// The file the server serves the launcher with anime cards on or off (`anime`): off, its anime-only cards are banned.
     pub fn render_for(&self, anime: bool) -> String {
         let banned = !anime && self.cards.iter().any(|c| c.anime_only && !c.token);
@@ -1205,6 +1216,15 @@ mod tests {
         let added = Added { first_row: 3, cards: vec![quasar(3)], ..Default::default() };
         assert_eq!(Added::parse(&added.render()).unwrap(), added);
         assert_eq!(added.hash(), Added::parse(&added.render()).unwrap().hash());
+        // A list whose figures use our own parts is keyed on their files too: a release that changes the doll's mesh
+        // gets a new folder though no figure's spec changed. Without own parts the key is the list alone.
+        let json = serde_json::to_string(&added).unwrap();
+        assert_eq!(added.hash(), hash_of(&json, None));
+        assert_ne!(hash_of(&json, Some(1)), hash_of(&json, Some(2)));
+        let mut doll = added.clone();
+        doll.npcs.push(AddedNpc { figure: Some("avatar:own:doll,hands=own:doll".into()), ..serde_json::from_str(r#"{"slot":25,"name":"N","help":"","series":0,"body":5,"levels":[]}"#).unwrap() });
+        let json = serde_json::to_string(&doll).unwrap();
+        assert_eq!(doll.hash(), hash_of(&json, Some(crate::figure::own_parts_fingerprint())));
         let mut skipped = added.clone();
         skipped.cards[0].row = 4;
         assert!(Added::parse(&skipped.render()).is_err());
