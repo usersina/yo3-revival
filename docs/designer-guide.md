@@ -263,6 +263,11 @@ Measured on Yami Yugi's and Pegasus's own heads (`task models:game`):
   *behind* it, not over it.
 - **Paint flat**: one skin tone, one hard shade (under the jaw, down one side), ink lines along the jaw and nose, the nose a thin
   line, the mouth a short stroke.
+- **Put every hard paint edge on a mesh edge, and shape it in the mesh.** The game paints in flat tones, so its hard edges
+  (the shade under the jaw, a nose's shaded side) sit on edge loops of the mesh, and the mesh decides their shape. Dartz's
+  jaw shade showed notched corners because the edge loop between the face's front and the polygons under the jaw zig-zagged;
+  moving that loop's vertices onto one smooth line fixed it with no repainting (2026-11-29). When an edge of the paint looks
+  wrong, look at the loop under it before touching the picture.
 - **Fix depth freely, width and height carefully.** Pushing a painted face's nose forward or its cheeks back moves vertices
   along the line the front camera looks down: the front and the paint stay exactly as they are. Narrowing or lengthening
   moves the painted features and shade planes too: do that with the paint, not under it.
