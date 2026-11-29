@@ -7,7 +7,7 @@
 //! the camera looks along +z, so the nearest surface has the smallest z and +x is the picture's right.
 
 use crate::mdl::{AnimationItem, Frame, FrameItem, MaterialRef, MeshPart, Model, Top};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 type M = [f32; 16];
 type Tracks = Vec<(u8, Vec<Vec<u8>>)>;
@@ -105,6 +105,69 @@ fn joints(model: &Model, set: Option<usize>, frame: Option<f32>) -> HashMap<Vec<
         if let Top::Frame(f) = item && f.is_skeleton() { walk(f, &IDENT, &tracks, &mut out) }
     }
     out
+}
+
+/// The frames animation `set` hides at `frame` (`None`: its first keys; `set` `None`: nothing hidden): its visibility tracks
+/// (kind 9, a key's byte after its frame, 0 hidden), each holding from its key to the next, the first key before it. The
+/// game shows and hides the janken hands (`opt11_goo_L`...), the cards in hand and the disk's pieces this way, one hand
+/// shape at a time.
+pub fn hidden(model: &Model, set: Option<usize>, frame: Option<f32>) -> HashSet<Vec<u8>> {
+    let Some(anim) = set.and_then(|s| model.items.iter().filter_map(|i| if let Top::Animation(a) = i { Some(a) } else { None }).nth(s)) else {
+        return HashSet::new();
+    };
+    let at = |k: &Vec<u8>| u16::from_le_bytes([k[0], k[1]]) as f32;
+    let mut out = HashSet::new();
+    for item in &anim.items {
+        let AnimationItem::Joint(name, tracks) = item else { continue };
+        let Some((_, keys)) = tracks.iter().find(|t| t.0 == 9) else { continue };
+        let key = match frame {
+            None => keys.first(),
+            Some(f) => keys.iter().rev().find(|k| at(k) <= f).or_else(|| keys.first()),
+        };
+        if key.is_some_and(|k| k.get(2) == Some(&0)) { out.insert(name.clone()); }
+    }
+    out
+}
+
+/// Each joint's skinning matrix in the pose of `set` at `frame` (`None`: the first key; `set` `None`: the bind pose): its
+/// inverse bind matrix (the first mesh weighted to it has it; otherwise the bind pose's inverse) times its world matrix, as
+/// the skinning here applies it to a bind-pose point (row vectors, the game's axes). What a joint does to what it carries.
+pub fn skin_matrices(model: &Model, set: Option<usize>, frame: Option<f32>) -> HashMap<Vec<u8>, [f32; 16]> {
+    let world = joints(model, set, frame);
+    let bind = joints(model, None, None);
+    let mut inverse: HashMap<Vec<u8>, M> = HashMap::new();
+    fn walk(f: &Frame, out: &mut HashMap<Vec<u8>, M>) {
+        for item in &f.items {
+            match item {
+                FrameItem::Mesh(m) => for p in &m.parts {
+                    if let MeshPart::Weights(w) = p { out.entry(w.joint.clone()).or_insert_with(|| floats(&w.matrix)); }
+                },
+                FrameItem::Child(c) => walk(c, out),
+                _ => {}
+            }
+        }
+    }
+    for item in &model.items { if let Top::Frame(f) = item { walk(f, &mut inverse) } }
+    world.iter().map(|(name, w)| {
+        let inv = inverse.get(name).copied().or_else(|| bind.get(name).map(invert)).unwrap_or(IDENT);
+        (name.clone(), mul(&inv, w))
+    }).collect()
+}
+
+/// The inverse of an affine matrix (row vectors, translation in the last row).
+fn invert(m: &M) -> M {
+    let a = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]];
+    let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+        + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    if det.abs() < 1e-12 { return IDENT }
+    let c = |r: usize, k: usize| {
+        let (r1, r2, k1, k2) = ((r + 1) % 3, (r + 2) % 3, (k + 1) % 3, (k + 2) % 3);
+        (a[r1][k1] * a[r2][k2] - a[r1][k2] * a[r2][k1]) / det
+    };
+    let mut o = IDENT;
+    for r in 0..3 { for k in 0..3 { o[r * 4 + k] = c(k, r) } }
+    for k in 0..3 { o[12 + k] = -(m[12] * o[k] + m[13] * o[4 + k] + m[14] * o[8 + k]) }
+    o
 }
 
 /// A decoded texture.
@@ -268,17 +331,19 @@ fn layers_with(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, set: O
             corner += size;
         }
     };
-    fn each(frame: &Frame, props: bool, f: &mut impl FnMut(&crate::mdl::Mesh)) {
+    // what the set hides at this frame (the janken hands but one, the cards out of play) is not drawn
+    let hide = hidden(model, set, frame);
+    fn each(frame: &Frame, props: bool, hide: &HashSet<Vec<u8>>, f: &mut impl FnMut(&crate::mdl::Mesh)) {
         for item in &frame.items {
             match item {
                 FrameItem::Mesh(m) if props || (!m.name.starts_with(b"opt") && !is_prop(m)) => f(m),
-                FrameItem::Child(c) => each(c, props, f),
+                FrameItem::Child(c) if !hide.contains(&c.name) => each(c, props, hide, f),
                 _ => {}
             }
         }
     }
     for item in &model.items {
-        if let Top::Frame(f) = item && !f.is_skeleton() { each(f, props, &mut draw) }
+        if let Top::Frame(f) = item && !f.is_skeleton() && !hide.contains(&f.name) { each(f, props, &hide, &mut draw) }
     }
     Layers { colour: pixels, depth, id: ids }
 }
@@ -480,6 +545,30 @@ mod tests {
         let mut k = frame.to_le_bytes().to_vec();
         for x in v { k.extend(x.to_le_bytes()) }
         k
+    }
+
+    #[test]
+    fn a_frame_is_hidden_from_a_key_of_zero_until_its_next_key() {
+        let vis = |frame: u16, on: u8| { let mut k = frame.to_le_bytes().to_vec(); k.push(on); k };
+        let set = crate::mdl::Animation { name: b"summon_00c".to_vec(), items: vec![
+            AnimationItem::Joint(b"opt11_goo_L".to_vec(), vec![(9, vec![vis(0, 1), vis(10, 0), vis(20, 1)])]),
+            AnimationItem::Joint(b"opt15_par_L".to_vec(), vec![(9, vec![vis(5, 0)])]),
+        ] };
+        let model = Model { items: vec![Top::Animation(set)] };
+        let at = |f: Option<f32>| { let mut v: Vec<String> = hidden(&model, Some(0), f).into_iter().map(|n| String::from_utf8(n).unwrap()).collect(); v.sort(); v };
+        assert_eq!(at(None), vec!["opt15_par_L"]);                            // the first keys: goo shown, par hidden
+        assert_eq!(at(Some(0.0)), vec!["opt15_par_L"]);                       // before a track's first key, that key holds
+        assert_eq!(at(Some(12.0)), vec!["opt11_goo_L", "opt15_par_L"]);
+        assert_eq!(at(Some(20.0)), vec!["opt15_par_L"]);
+        assert!(hidden(&model, None, Some(12.0)).is_empty());                 // the bind pose hides nothing
+    }
+
+    #[test]
+    fn an_affine_matrix_times_its_inverse_is_the_identity() {
+        let (c, s) = (0.6f32, 0.8f32);
+        let m: M = [c * 2.0, s * 2.0, 0., 0., -s, c, 0., 0., 0., 0., 1.5, 0., 3., -7., 11., 1.];
+        let p = mul(&m, &invert(&m));
+        for (i, v) in p.iter().enumerate() { assert!((v - IDENT[i]).abs() < 1e-5, "{i}: {v}") }
     }
 
     #[test]

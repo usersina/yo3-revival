@@ -377,9 +377,18 @@ class CharacterFile(unittest.TestCase):
         with self.assertRaises(ValueError): self.spec.skin_tones({(10, 20, 30): 4})
 
 
+class Motion(unittest.TestCase):
+    motion = load('motion_t', 'motion.py')
+
+    def test_a_characters_motion_is_its_figure_at_the_rigs_size(self):
+        self.assertEqual(self.motion.standard('avatar:own:dz_outfit,own:dz_hair,disk=own:dz_disk,hands=own:dz_hands,scale=1.12,width=0.95,head=1.1'),
+                         'avatar:own:dz_outfit,own:dz_hair,disk=own:dz_disk,hands=own:dz_hands')
+        self.assertIn('own:dartz_cape', self.motion.DEFAULT)       # the starter's figure moves every chain the rig has
+
+
 class Scripts(unittest.TestCase):
     def test_the_blender_scripts_compile_and_say_what_they_are(self):
-        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py'):
+        for f in ('make-starter.py', 'export-part.py', 'export-rig.py', 'starter.py', 'part_check.py', 'helpers.blender.py', 'charfile.blender.py', 'charspec.py', 'character.py', 'motion.blender.py', 'motion.py'):
             compile(open(os.path.join(HERE, f), encoding='utf-8').read(), f, 'exec')
         self.assertIn('REF_picker_camera', open(os.path.join(HERE, 'make-starter.py')).read())
 

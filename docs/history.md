@@ -88,6 +88,12 @@ and `tools/models/helpers.blender.py` holds opt-in steps for a model made elsewh
 re-weight and doll hands at export) was dropped: its caps painted noise and skin inside the cuffs, odd defaults the
 designer could not see in Blender.
 
+Then the motion: so a designer sees every pose before exporting, the starter carries the game's 53 animation sets as Blender
+actions, written by the preview's own code (`render::skin_matrices`) rather than a second decoder, with each set's cut-in
+camera and the janken hands' visibility keys. Two traps on the way: Blender does not animate a camera's `angle_y` (the
+focal length is keyed instead), and the preview had ignored the visibility keys, drawing all three hand shapes at once in
+the cut-ins and none in the picker, which made a fist that the game showed look missing.
+
 ## 2026-11-29 — Release CI back on the home runner, built once and tested once
 
 The v0.1.28 release run was cancelled at its two-hour limit, still in its debug tests, on GitHub's 4-vCPU runner (v0.1.27's

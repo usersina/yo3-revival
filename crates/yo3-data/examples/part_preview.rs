@@ -92,9 +92,10 @@ fn main() {
     let dusk = |_: f32, y: f32| [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y) as u8, (110.0 - 30.0 * y) as u8, 255];
 
     if wants("picker") {
-        // The picker and the talk play set 46 through its own camera; the model's keys are already scaled for a tall figure.
+        // The picker and the talk play set 46 through its own camera (the model's keys are already scaled for a tall figure),
+        // with the hand and disk it shows there.
         let cam = render::set_camera(&model, 46, None).expect("the donor's set 46 has no camera keys");
-        let s = render::Shot { set: Some(46), frame: None, lens: render::Lens::Perspective(cam), width_px: 400, height_px: 300, outline: 0.0, props: false };
+        let s = render::Shot { set: Some(46), frame: None, lens: render::Lens::Perspective(cam), width_px: 400, height_px: 300, outline: 0.0, props: true };
         let img = render::shot(&model, &tex, &s, 2, grey);
         save("picker.png", format!("picker camera (set 46) fov {:.1} deg, 4:3", cam.fov.to_degrees()), img, 400, 300);
     }

@@ -180,6 +180,9 @@ tasks:
   models:character:
     desc: "A whole character from its Blender file (the source of truth): check, export, check each piece, install, preview; changes nothing in the design: task models:character -- FILE.blend [--dry-run] (docs/designer-guide.md, The character file)"
     cmds: ['python3 tools/models/character.py {{.CLI_ARGS}}']
+  models:motion:
+    desc: "The game's 53 animations, cut-in cameras and janken hands into a character file, to see it move in Blender: task models:motion -- FILE.blend [--npc NAME] (tools/models/motion.py)"
+    cmds: ['python3 tools/models/motion.py {{.CLI_ARGS}}']
   models:helpers:
     desc: "Optional fixes for a model made elsewhere, run by choice and saved in its file: task models:helpers -- FILE.blend wire,wrists,arms,face,hands (tools/models/helpers.blender.py)"
     cmds: ['blender --background {{index (splitList \" \" .CLI_ARGS) 0}} --python tools/models/helpers.blender.py -- --do {{index (splitList \" \" .CLI_ARGS) 1}} --save']

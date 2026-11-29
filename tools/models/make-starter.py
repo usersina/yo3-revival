@@ -66,7 +66,8 @@ The figure is 172 units tall, feet at z=0 (Blender), facing -y, its left at +x. 
 9. A face with its eyes and mouth painted on moves with the head only (all on neck_face); pack its expression pictures in
    the file as images named face_smile, face_angry, face_shocked, face_closed (same UVs and size). A face with eyes and lids
    modelled as pieces says so: object property yo3_face = "rigged".
-10. Make it: task models:character -- THIS.blend   (check, export, install, preview; it never changes the design). A model
+10. See it move: Text editor > yo3_motion.py, SET = "summon_00c" (or any set), Run Script, Numpad 0 for the cut-in camera.
+11. Make it: task models:character -- THIS.blend   (check, export, install, preview; it never changes the design). A model
    made elsewhere: yo3_helpers.py has optional steps (wire, wrists, arms, face, hands) to run, look at and keep.
 The REF_* objects are references only and are never exported.
 """

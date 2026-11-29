@@ -196,9 +196,32 @@ dragged into slits. Its expressions come from pictures:
 The game draws characters **without lighting**: paint the shading in (two hard tones, lines), on Base Color, PNG, a
 power of two, 256 (512 for a piece drawn large, 1024 at most). [Modelling rules](#modelling-rules) has the rest.
 
+### See it move
+
+The starter carries the game's motion, made from your own game files: **every one of the donor's 53 animation sets as an
+action on `rig`** (the draws, summons, attacks, damage reactions, the picker's standing loop), **each set's cut-in camera**,
+and **which janken hand the game shows in each frame**. It is the same motion the game plays, swinging cape, skirt and hair
+included, posed to within a thousandth of a unit of the game's own skinning.
+
+- Text editor, `yo3_motion.py`: set `SET` to a set's name or number (`summon_00c`, `attack_00d`, `damage_00b`, `46` for the
+  picker) and Run Script. The rig plays it from frame 0, and only the hand shape the game shows at each frame is visible.
+- Look through `REF_cutin_camera` (Numpad 0): the frame is the cut-in's. Scrub the timeline.
+- `SET = ""` puts the rig back in its bind pose for modelling.
+- A file made before this, or one for a character with a cape or long hair of its own:
+  `task models:motion -- FILE.blend --npc NAME` adds the character's own motion (its figure at the rig's size).
+
+What to look for in motion, because the check can't see it:
+
+- arms raised and crossed: the shoulder keeps its shape, the sleeve doesn't twist or stretch;
+- the hands come out of the middle of the cuffs, in every set;
+- the coat's front and back panels: a panel weighted to the thighs stretches in a wide stance. Hang it from `under` and the
+  skirt chains;
+- cape, hair and skirt clear the body;
+- the face whole in every close cut-in.
+
 ### Testing it
 
-1. Run `yo3_check.py` inside Blender until it shows no FAIL.
+1. Run `yo3_check.py` inside Blender until it shows no FAIL, then play the sets you care about with `yo3_motion.py`.
 2. `task models:character -- FILE.blend --dry-run`: the same check, then each piece exported and checked (fit in the picker,
    polygons, textures, motion), nothing installed.
 3. `task models:character -- FILE.blend`: installed, and the preview sheet with the draw, summon, attack and damage cut-ins
@@ -253,8 +276,9 @@ item or a single piece. Only the last step touches the game itself.
 - the collections `face`, `hair`, `outfit`, `cape`, `accessory`, `disk` and `hands`;
 - `REF_opt11_goo_L` to `REF_opt16_par_R` (the game's six janken hands) and `REF_wrist_L`/`R` (where the hands begin);
 - the scene properties `yo3_npc`, `yo3_prefix` and `yo3_donor` ([the character file](#the-character-file));
+- the game's motion: the 53 animation sets as actions, `REF_cutin_camera`, the hands' visibility ([see it move](#see-it-move));
 - materials wired to 256×256 images;
-- a `README_YO3` text, `yo3_check.py` (the character file's check), `yo3_helpers.py` ([helpers](#helpers-for-a-model-made-elsewhere))
+- a `README_YO3` text, `yo3_check.py` (the character file's check), `yo3_motion.py` (plays a set), `yo3_helpers.py` ([helpers](#helpers-for-a-model-made-elsewhere))
   and an `export_part.py` script you can run from Blender's Text editor instead of step 2.
 
 **The check** (step 3) tests:
@@ -654,7 +678,7 @@ For a character:
 
 1. [ ] One `.blend` made from the starter, following [the character file](#the-character-file): `yo3_check.py` shows no FAIL.
 2. [ ] `task models:character -- FILE.blend --dry-run` shows no FAIL; each WARN explained or accepted.
-3. [ ] The preview sheet and the four cut-in GIFs looked at: arms raised, cuffs closed, the hands holding the cards, the eyes whole in every frame.
+3. [ ] Played in Blender (`yo3_motion.py`) through the cut-in camera, and the preview sheet and its four GIFs looked at: arms raised, cuffs closed, the hands out of the cuffs' middle, the coat's panels, the eyes whole in every frame.
 4. [ ] The model's origin and licence, with its attribution.
 
 For each piece made alone (a player item):
