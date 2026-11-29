@@ -13,22 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.28 (2026-11-29)
 
-- **The new opponents stand on one clean doll for now.** The 34 characters' outfits pieced together from the game's
-  wardrobe looked uneven beside the game's own opponents, so until characters of our own are ready every one of them is
-  a white-grey mannequin painted in the game's own style (hard two-tone shading, as your avatar has), at their own
+- **The 34 new opponents stand on one clean doll for now.** Until characters of our own are ready, every one of them
+  is a white-grey mannequin painted in the game's own style (hard two-tone shading, as your avatar has), at their own
   height and build. Its hands are its own, at the game's size: a fist, scissors and an open hand that match the arms,
   with the drawn card held in the fingers. It wears the shirt of our "Artwork not found" card's model: Kaiba
   Korporation, Missing Art Department.
-
-## v0.1.28 (2026-11-29)
-
-- **The 34 new opponents have bodies and faces of their own.** Each is dressed for their look and height from the
-  game's wardrobe and from pieces made for them: Dartz tall with long turquoise hair, a cape and his own duel disk;
-  Bastion and Hassleberry in Ra Yellow; Misty and the Dark Signers with Dark Signer eyes; Noah and Weevil as children;
-  Trudge in his Security uniform. Capes and long hair swing in the duel's cut-ins, and their portraits in Kaiba
-  Corporation and the faces beside their life points show them, a different face for each mood.
 - **New avatar items.** Azure Spiky Hair for everyone, and in the shop the Amber Duel Disk and Dartz's hair, clothes
   and duel disk.
 - **Opponents play toward their bosses.** The computer now knows its own deck: which monsters it plays toward and
