@@ -1,25 +1,374 @@
-// The Tag Duel Hall's team screen (#97). This script is the whole timeline of a movie made on the player's machine
-// from the game's own kaiba_main.swf (yo3_data::swf::with_timeline): the game's definitions, exports and classes stay,
-// this replaces its root timeline. So the screen is built from Kaiba Corporation's own parts (its character list and
-// tabs, its info panel, its buttons), placed here by their export names. The hall tile (tools/mod/flash/tag-hall)
-// loads it as `yo3_tag_team.swf` beside the game's movies (the connection DLL serves the launcher's copy).
+// The Tag Duel Hall's team screen (#97, the owner's sketch). This script is the whole timeline of a movie made on the
+// player's machine from the game's own kaiba_main.swf (yo3_data::swf::with_timeline): its definitions, exports and
+// classes stay, so Kaiba Corporation's character list is ours to place. The stage is the duel's versus screen
+// (duel_janken.swf, loaded beside it: its background, portrait frames and name and deck plates), your team on the left
+// in cyan, the opponents on the right in pink, as it sets the two duelists. The hall tile opens it (yo3_tag_team.swf).
+//
+// The roster comes from the server through the connection DLL (YO3TagRoster: the lines of crates/yo3-server/src/tag.rs);
+// outside the game (tools/mod/preview-flash.sh) the preview's own lines below stand in.
 var screen = this;
 var GD = _global.gfx.io.GameDelegate;
+var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|Black Magic Ritual\n122|0|2|0|Yami Yugi|The Pharaoh's Deck\n"
+    + "123|1|0|0|Seto Kaiba|Kaiba Corporation\n124|1|1|0|Seto Kaiba|Blue-Eyes Rampage\n125|1|2|0|Seto Kaiba|Ultimate Dragon\n"
+    + "126|2|0|0|Joey Wheeler|Red-Eyes Gamble\n127|2|1|0|Joey Wheeler|Flame Swordsman\n128|2|2|0|Joey Wheeler|The Gambler\n"
+    + "129|3|0|0|Mai Valentine|Harpie Ladies\n130|3|1|0|Mai Valentine|Amazoness\n131|3|2|0|Mai Valentine|Cyber Harpie\n"
+    + "213|31|0|0|Weevil Underwood|Insect Swarm\n214|31|1|0|Weevil Underwood|Insect Queen's Hive\n215|31|2|0|Weevil Underwood|Parasite Paracide\n"
+    + "216|32|0|0|Rex Raptor|Dinosaur Kingdom\n217|32|1|0|Rex Raptor|Jurassic Rage\n218|32|2|0|Rex Raptor|Black Tyranno\n"
+    + "180|20|0|2|Jack Atlas|King of Turbo Duels\n181|20|1|2|Jack Atlas|Red Dragon Archfiend\n182|20|2|2|Jack Atlas|Scarlight\n"
+    + "150|10|0|1|Jaden Yuki|Elemental HERO\n151|10|1|1|Jaden Yuki|Neos\n152|10|2|1|Jaden Yuki|Evil HERO\n"
+    + "pair|31|32\npair|3|2\nyou|TestPlayer1\n";
 
-// The game's parts, placed (first pass: the pipeline).
-var info = screen.attachMovie("LeftMonitor", "info", 10, {_x: 0, _y: 47});
-var picker = screen.attachMovie("RightMonitor", "picker", 11, {_x: 262, _y: 47});
-var back = screen.attachMovie("ExitButton", "back", 12, {_x: 250, _y: 2});
-var duel = screen.attachMovie("Button", "duel", 13, {_x: 820, _y: 520});
-
-screen.onEnterFrame = function () {
-    picker.setNpcType = function (type) {
-        this.npcType = type;
-        this.btnTagGroup.setSelectedButton(this["btnTag" + type]);
-        this.setNpcList("Yami Yugi", 1, 120, 3, "Seto Kaiba", 2, 123, 3, "Joey Wheeler", 1, 126, 1, "Dartz", 3, 197, 3);
-    };
-    picker.npcType = -1;
-    picker.setNpcType(0);
-    GD.call("setHelpText", ["team screen: info " + typeof info + " picker " + typeof picker + " back " + typeof back + " duel " + typeof duel]);
-    delete screen.onEnterFrame;
+// The roster: each character (slot) with its name, series and three decks (NPC ids and titles); the anime pairs.
+var chars = {};
+var order = [];
+var pairs = [];
+var youName = "You";
+var saved = undefined;
+function setRoster(text) {
+    chars = {};
+    order = [];
+    pairs = [];
+    var lines = text.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var f = lines[i].split("|");
+        if (f[0] == "pair") {
+            pairs.push([Number(f[1]), Number(f[2])]);
+        } else if (f[0] == "you") {
+            youName = f[1];
+        } else if (f[0] == "choice") {
+            saved = [Number(f[1]), Number(f[2]), Number(f[3])];
+        } else if (f.length >= 6) {
+            var slot = Number(f[1]);
+            if (chars[slot] == undefined) {
+                chars[slot] = {slot: slot, name: f[4], series: Number(f[3]), ids: [], titles: []};
+                order.push(slot);
+            }
+            chars[slot].ids[Number(f[2])] = Number(f[0]);
+            chars[slot].titles[Number(f[2])] = f[5];
+        }
+    }
+}
+// A saved team (the roster's `choice` line: NPC ids) fills the seats.
+function seatOf(id) {
+    for (var i = 0; i < order.length; i++) {
+        var c = chars[order[i]];
+        for (var l = 0; l < 3; l++) {
+            if (c.ids[l] == id) {
+                return {slot: c.slot, level: l};
+            }
+        }
+    }
+    return {slot: EMPTY, level: 0};
+}
+function applySaved() {
+    if (saved != undefined) {
+        seats[1][0] = seatOf(saved[0]);
+        seats[1][1] = seatOf(saved[1]);
+        seats[0][1] = seatOf(saved[2]);
+    }
+}
+screen.yo3Roster = function (text) {
+    setRoster(text);
+    applySaved();
+    drawAll();
 };
+
+// The map stays under the screen: a clear blocker takes the clicks that land on no part of it.
+var blocker = screen.createEmptyMovieClip("blocker", 0);
+blocker.beginFill(0, 0);
+blocker.moveTo(0, 0);
+blocker.lineTo(1024, 0);
+blocker.lineTo(1024, 768);
+blocker.lineTo(0, 768);
+blocker.endFill();
+blocker.onRelease = function () {
+    if (picking != undefined) {
+        closePicker();
+    }
+};
+blocker.useHandCursor = false;
+_root.yo3TeamOpen = true;
+GD.call("YO3TagShown", [true]);
+screen.yo3Saved = function (text) {
+    GD.call("setHelpText", [text]);
+    GD.call("YO3TagShown", [false]);
+    _root.yo3TeamOpen = false;
+    screen.unloadMovie();
+};
+
+// The stage: the versus screen at its first frame, without its own timer, hands, frames and plates.
+var stage = screen.createEmptyMovieClip("stage", 1);
+stage.loadMovie("duel_janken.swf");
+// Its own portrait frames (playerFlame0 cyan, playerFlame1 pink) are copied for the four seats, then hidden.
+var hide = ["timeCounter", "yourHand", "myHand", "playerFlame0", "playerFlame1", "playerName0", "playerName1", "deckName0", "deckName1"];
+
+// The seats: [side 0 yours | 1 theirs][0 | 1]. Yours: you (your deck: the game's Select Deck) and your partner. A seat
+// is a character (slot) and its deck (level), YOU, or EMPTY until chosen.
+var YOU = -1;
+var EMPTY = -2;
+var seats = [[{slot: YOU, level: 0}, {slot: EMPTY, level: 0}], [{slot: EMPTY, level: 0}, {slot: EMPTY, level: 0}]];
+var picking = undefined;
+var FRAME = 126;
+function seatX(side) {
+    return side == 0 ? 20 : 1024 - 20 - 250;
+}
+// Low on the screen, clear of the chrome bar and its timer disc at the top (the owner's choice: the chat window over
+// the bottom can be folded away); the lower seat's plates end just above the bottom bar (y 680).
+function seatY(index) {
+    return 230 + index * 230;
+}
+
+// A seat's portrait: Kaiba Corporation's picture (512 square, the bust in the lower two thirds), as its own screen loads
+// them, in a clip above the frame, masked to the frame's inside (the mask is on the clip, which loading leaves alone).
+function portrait(name, depth, x, y, slot) {
+    var face = stage.createEmptyMovieClip(name + "face", depth);
+    face._x = x;
+    face._y = y;
+    var pic = face.createEmptyMovieClip("pic", 1);
+    if (slot >= 0) {
+        pic.loadMovie("../npc/npcsel" + (slot < 10 ? "00" : (slot < 100 ? "0" : "")) + slot + ".png");
+        pic._x = -FRAME * 0.22;
+        pic._y = -FRAME * 0.02;
+        pic._xscale = 100 * FRAME * 1.45 / 512;
+        pic._yscale = pic._xscale;
+    }
+    var mask = stage.createEmptyMovieClip(name + "mask", depth + 1);
+    mask.beginFill(0, 100);
+    mask.moveTo(x + 4, y + 4);
+    mask.lineTo(x + FRAME - 4, y + 4);
+    mask.lineTo(x + FRAME - 4, y + FRAME - 4);
+    mask.lineTo(x + 4, y + FRAME - 4);
+    mask.endFill();
+    face.setMask(mask);
+    return face;
+}
+
+function setPlate(plate, text) {
+    for (var k in plate) {
+        if (typeof plate[k] == "object" && plate[k].text != undefined) {
+            plate[k].text = text;
+        }
+    }
+}
+
+function drawSeat(side, index) {
+    var seat = seats[side][index];
+    var name = "seat" + side + index;
+    var x = seatX(side);
+    var y = seatY(index);
+    var frameX = side == 0 ? x : x + 250 - FRAME;
+    var face = portrait(name, 1300 + side * 20 + index * 4, frameX, y, seat.slot);
+    var frame = stage["playerFlame" + side].duplicateMovieClip(name + "frame", 1100 + side * 10 + index * 4);
+    var plate = seatsLayer.attachMovie("PlayerName" + side, name + "name", 201 + side * 10 + index * 4);
+    var deck = seatsLayer.attachMovie("DeckName" + side, name + "deck", 202 + side * 10 + index * 4);
+    frame._x = frameX;
+    frame._y = y;
+    frame._visible = true;
+    plate._x = x;
+    plate._y = y + FRAME + 6;
+    deck._x = x;
+    deck._y = y + FRAME + 44;
+    var c = seat.slot >= 0 ? chars[seat.slot] : undefined;
+    var label = c ? c.name : (side == 1 ? "Choose opponent" : "Choose partner");
+    var title = c ? c.titles[seat.level] : "";
+    if (seat.slot == YOU) {
+        label = youName;
+        title = "Your deck at Select Deck";
+    }
+    setPlate(plate, label);
+    setPlate(deck, title);
+    deck.onRelease = function () {
+        if (seat.slot < 0) {
+            openPicker(side, index);
+            return;
+        }
+        seat.level = (seat.level + 1) % 3;
+        GD.call("playSE", ["SE_CURSOR"]);
+        drawSeat(side, index);
+    };
+    face.onRelease = plate.onRelease = function () {
+        openPicker(side, index);
+    };
+    // The seat being picked for is bright while the picker is open; the others a little dimmed.
+    var lit = picking == undefined || (picking[0] == side && picking[1] == index);
+    frame._alpha = lit ? 100 : 60;
+}
+
+// The seats' layer: a clip of the loaded versus screen (its exports attach only inside it), made once it has loaded.
+var seatsLayer;
+function drawAll() {
+    if (seatsLayer == undefined) {
+        return;
+    }
+    for (var s = 0; s < 2; s++) {
+        for (var i = 0; i < 2; i++) {
+            drawSeat(s, i);
+        }
+    }
+}
+
+// The picker: Kaiba Corporation's list and tabs, fed with the roster instead of the game's calls.
+var picker = screen.attachMovie("RightMonitor", "picker", 50, {_x: 312, _y: 60});
+// Only its list and tabs: its hexagon panel (to the right of the list) is Kaiba Corporation's model stand.
+var pickerMask = screen.createEmptyMovieClip("pickerMask", 51);
+pickerMask.beginFill(0, 100);
+pickerMask.moveTo(312, 60);
+pickerMask.lineTo(712, 60);
+pickerMask.lineTo(712, 560);
+pickerMask.lineTo(312, 560);
+pickerMask.endFill();
+picker.setMask(pickerMask);
+// The list's heading (an unnamed text field: Kaiba Corporation's "Select an opponent.") says whose seat is being picked.
+function setHeading(text) {
+    for (var k in picker) {
+        var t = picker[k];
+        if (t instanceof TextField && t._y < 40) {
+            t.text = text;
+        }
+    }
+}
+var SEAT_NAMES = [["You", "Your partner"], ["1st opponent", "2nd opponent"]];
+function showSeries(series) {
+    var args = [];
+    picker.slots = [];
+    for (var i = 0; i < order.length; i++) {
+        var c = chars[order[i]];
+        if (c.series == series) {
+            args.push(c.name, 3, c.ids[0], 3);
+            picker.slots.push(c.slot);
+        }
+    }
+    picker.npcType = series;
+    picker.btnTagGroup.setSelectedButton(picker["btnTag" + series]);
+    picker.setNpcList.apply(picker, args);
+    if (picking != undefined) {
+        setHeading(SEAT_NAMES[picking[0]][picking[1]]);
+    }
+}
+
+// The picker comes up from below for a seat, as Kaiba Corporation's slides in (SelectMonitor: 0.4 s), and goes back
+// down once a character is picked, or on a click outside it.
+var PICKER_Y = 60;
+var HIDDEN_Y = 600;
+picker._y = HIDDEN_Y;
+picker._visible = false;
+pickerMask._visible = false;
+function slide(to, then) {
+    var from = picker._y;
+    var frames = 0;
+    picker.onEnterFrame = function () {
+        frames++;
+        var k = Math.min(1, frames / 12);
+        var e = 1 - (1 - k) * (1 - k) * (1 - k);
+        this._y = from + (to - from) * e;
+        pickerMask._y = this._y - PICKER_Y;
+        if (k >= 1) {
+            delete this.onEnterFrame;
+            if (then) {
+                then();
+            }
+        }
+    };
+}
+function openPicker(side, index) {
+    if (seats[side][index].slot == YOU) {
+        return;
+    }
+    picking = [side, index];
+    GD.call("playSE", ["SE_FOCUS"]);
+    var c = chars[seats[side][index].slot];
+    showSeries(c ? c.series : 0);
+    picker._visible = true;
+    vs._visible = false;
+    drawAll();
+    slide(PICKER_Y);
+}
+function closePicker() {
+    picking = undefined;
+    drawAll();
+    slide(HIDDEN_Y, function () {
+        picker._visible = false;
+        vs._visible = true;
+    });
+}
+function pick(index) {
+    var slot = picker.slots[index];
+    if (slot == undefined) {
+        return;
+    }
+    seats[picking[0]][picking[1]] = {slot: slot, level: 0};
+    GD.call("playSE", ["SE_CURSOR"]);
+    closePicker();
+}
+
+var ticks = 0;
+screen.onEnterFrame = function () {
+    ticks++;
+    if (ticks == 2) {
+        setRoster(PREVIEW);
+        GD.call("YO3TagRoster", []);
+    }
+    if (ticks == 3 && PREVIEW_OPEN) {
+        openPicker(1, 0);
+    }
+    var loaded = stage._totalframes > 1 && stage.getBytesLoaded() >= stage.getBytesTotal();
+    if (loaded) {
+        stage.stop();
+        for (var h = 0; h < hide.length; h++) {
+            stage[hide[h]]._visible = false;
+        }
+        if (seatsLayer == undefined) {
+            seatsLayer = stage.createEmptyMovieClip("yo3Seats", 1000);
+            drawAll();
+        }
+    }
+    if (ticks == 4) {
+        picker.setNpcType = function (type) {
+            showSeries(type);
+        };
+        picker.itemClick_npcList = function (event) {
+            pick(event.index);
+        };
+        picker.itemDoubleClick_npcList = function (event) {
+        };
+    }
+    if (ticks > 40 && seatsLayer != undefined) {
+        delete screen.onEnterFrame;
+    }
+};
+
+// VS between the teams while no picker is open: the game's font, large.
+var vs = screen.createEmptyMovieClip("vs", 40);
+vs.createTextField("t", 1, 362, 380, 300, 80);
+vs.t.embedFonts = true;
+vs.t.selectable = false;
+vs.t.html = true;
+vs.t.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"64\" color=\"#FFFFFF\"><b>VS</b></font></p>";
+
+// The preview (tools/mod/preview-flash.sh) opens the picker when its page's address asks (?open=1, a flashvar).
+var PREVIEW_OPEN = screen.open == "1";
+
+// Back (Kaiba Corporation's arrow) and Duel (its button).
+// Right of the map's emblem, which another of the game's movies draws over the top left corner.
+var back = screen.attachMovie("ExitButton", "back", 60, {_x: 76, _y: 6});
+back.addEventListener("click", function () {
+    GD.call("playSE", ["SE_CANCEL"]);
+    GD.call("YO3TagShown", [false]);
+    _root.yo3TeamOpen = false;
+    screen.unloadMovie();
+});
+var duel = screen.attachMovie("Button", "duel", 61, {_x: 432, _y: 630});
+duel.label = "Duel";
+duel._xscale = 140;
+duel._yscale = 140;
+duel.addEventListener("click", function () {
+    var a = seats[1][0];
+    var b = seats[1][1];
+    var p = seats[0][1];
+    if (a.slot < 0 || b.slot < 0 || p.slot < 0) {
+        GD.call("playSE", ["SE_CANCEL"]);
+        GD.call("setHelpText", ["Choose both opponents and your partner first."]);
+        return;
+    }
+    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level]]);
+});

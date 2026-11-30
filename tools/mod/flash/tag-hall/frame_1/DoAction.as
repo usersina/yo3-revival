@@ -173,7 +173,7 @@ glow._visible = false;
 // The map's own hover and click, as sisetuStart wires the other tiles: the help line, the sounds and the other tiles
 // greyed. Nothing while the map is locked (the startup steps, another screen opening).
 function usable() {
-    return _root.sisetuEnable != false && map.enabled != false;
+    return _root.sisetuEnable != false && map.enabled != false && _root.yo3TeamOpen != true;
 }
 // The game's movies here get no mouse events on a clip of their own (live: onRollOver never ran, inside bg_menu or
 // over it), so the hall follows the pointer itself each frame (hitTest on its hexagon) and takes the click from a Mouse

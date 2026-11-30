@@ -485,7 +485,9 @@ impl Added {
 /// [`Added::hash`] of a list's JSON and, when it uses our own parts, their fingerprint.
 fn hash_of(json: &str, own_parts: Option<u64>) -> String {
     let parts = own_parts.map(|p| format!("{p:016x} ")).unwrap_or_default();
-    let text = format!("{FILES_FORMAT}{parts}{json}");
+    // Our screens' scripts too (#97): a changed script is a new folder, so the launcher remakes the screens.
+    let screens = TAG_TEAM_SCRIPT.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
+    let text = format!("{FILES_FORMAT}{parts}{screens:016x} {json}");
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
     format!("{hash:016x}")
 }

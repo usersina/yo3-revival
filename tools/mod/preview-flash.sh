@@ -37,7 +37,9 @@ cat > "$WORK/index.html" <<'HTML'
   player.style.height = "768px";
   document.getElementById("p").appendChild(player);
   // Relative paths resolve beside the game's movies, as in the game (data/gfx/).
-  player.load({ url: "data/gfx/" + screen + ".swf", base: "data/gfx/" });
+  // The page's other parameters become the movie's flashvars (?open=1: the team screen's picker open).
+  const vars = Object.fromEntries(new URLSearchParams(location.search));
+  player.load({ url: "data/gfx/" + screen + ".swf", base: "data/gfx/", parameters: vars });
 </script>
 </body>
 </html>
@@ -50,4 +52,6 @@ python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WORK" >/dev/null 2
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.1; done
-node "$ROOT/tools/mod/preview-shot.mjs" "http://127.0.0.1:$PORT/?s=$SCREEN" "$ROOT/logs/preview/$SCREEN.png" "${2:-8}"
+# PREVIEW_VARS: flashvars for the movie, as a query (open=1).
+OUT="$ROOT/logs/preview/$SCREEN${PREVIEW_VARS:+-${PREVIEW_VARS//[=&]/-}}.png"
+node "$ROOT/tools/mod/preview-shot.mjs" "http://127.0.0.1:$PORT/?s=$SCREEN${PREVIEW_VARS:+&$PREVIEW_VARS}" "$OUT" "${2:-8}"

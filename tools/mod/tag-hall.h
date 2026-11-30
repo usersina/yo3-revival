@@ -34,10 +34,15 @@ static const char *tag_hall_file(void) {
     return tag_hall_path;
 }
 
+/* The info window's movie (infowin: the map's left panel, notices and card text), which the team screen hides as the
+ * game's own screens do: the one the game hands setCardText. */
+static void *tag_info_movie;
+
 /* After an invoke (duel-numbers.h's hook): the map's sisetuStart loads the hall into the map, once per map movie. */
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
+    if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     if(!method || strcmp(method,"sisetuStart")) return;
     double v;
     if(gfx_number(movie,"_root.yo3Hall._x",&v) || !gfx_number(movie,"_root.bg_menu.btn4._x",&v)) return;
@@ -50,23 +55,82 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     starter_log("[YO3 MOD] tag hall: on the map\r\n");
 }
 
-/* YO3TagHall(): FxDelegateArgs +0x14 the movie. The screen comes next; for now the hall says so. */
+/* YO3TagHall(): FxDelegateArgs +0x14 the movie: the hall opens its team screen (its movie's yo3Opened). */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_pressed(BYTE *params) {
     void *movie=*(void **)(params+0x14);
     if(!movie) return;
-    GfxValue text=gfx_text("Tag Duel Hall: the team screen comes next.");
+    GfxValue text=gfx_text("");
     gfx_invoke(movie,"_root.yo3Hall.yo3Opened",&text,1);
     starter_log("[YO3 MOD] tag hall: pressed\r\n");
+}
+
+/* A GET on the server's Tag Duel Hall routes through the launcher's relay (/session/<cookie>/web/tag/...): the reply's
+ * body in `body`, its length, or -1. */
+static int tag_hall_get(const char *route, char *body, int size) {
+    static char reply[65536];
+    char request[512];
+    int n=snprintf(request,sizeof request,"GET /session/%s/web/tag/%s HTTP/1.0\r\nConnection: close\r\n\r\n",cookie_hex,route);
+    int got=n>0 && n<(int)sizeof request ? helper_request(request,n,reply,sizeof reply,5000) : 0;
+    if(got<12 || memcmp(reply+9,"200",3)) return -1;
+    const char *at=strstr(reply,"\r\n\r\n");
+    if(!at) return -1;
+    at+=4;
+    int len=(int)(got-(at-reply));
+    if(len>=size) len=size-1;
+    memcpy(body,at,len); body[len]=0;
+    return len;
+}
+
+/* YO3TagRoster(): the team screen asks for the roster (crates/yo3-server/src/tag.rs) and gets it as yo3Roster(text). */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_roster(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    static char body[60000];
+    if(!movie || tag_hall_get("roster",body,sizeof body)<0) { starter_log("[YO3 MOD] tag hall: no roster\r\n"); return; }
+    GfxValue text=gfx_text(body);
+    gfx_invoke(movie,"_root.yo3Team.yo3Roster",&text,1);
+}
+
+/* YO3TagDuel(leader, its partner, your partner): the seats saved on the server (/web/tag/choose), which makes the next
+ * NPC duel against that leader a tag duel. */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!movie || !args || count<3) return;
+    for(unsigned i=0;i<3;++i) if((args[i].type & 0x8f)!=3) return;
+    char route[96], body[64];
+    snprintf(route,sizeof route,"choose?l=%u&o=%u&p=%u",(unsigned)args[0].v.number,(unsigned)args[1].v.number,(unsigned)args[2].v.number);
+    int ok=tag_hall_get(route,body,sizeof body)>=0;
+    GfxValue text=gfx_text(ok?"Your team is saved: duel the leader at Kaiba Corporation.":"Your team could not be saved.");
+    gfx_invoke(movie,"_root.yo3Team.yo3Saved",&text,1);
+    starter_log(ok?"[YO3 MOD] tag hall: team saved\r\n":"[YO3 MOD] tag hall: team not saved\r\n");
+}
+
+/* YO3TagShown(shown): the team screen opened (true) or closed: the info window hides while it is open. */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *params) {
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!args || count<1 || !tag_info_movie) return;
+    int shown=(args[0].type & 0x8f)==2 ? args[0].v.flag : 0;
+    gfx_set(tag_info_movie,"_root._visible",gfx_bool(!shown));
+}
+
+/* Registers `callback` under `name` on FxDelegate's processor (a GString, released as rental-return.h does). */
+static void tag_hall_register(void *processor,const char *name,void *callback) {
+    void *gname=NULL;
+    ((void (__attribute__((thiscall)) *)(void **,const char *))game_address(0x5c8c90))(&gname,name);
+    ((void (__attribute__((thiscall)) *)(void *,void **,void *))(*(DWORD **)processor)[1])(processor,&gname,callback);
+    BYTE *node=(BYTE *)((uintptr_t)gname & ~(uintptr_t)3);
+    if(node && InterlockedExchangeAdd((LONG *)(node+4),-1)==1) ((void (__attribute__((stdcall)) *)(void *))game_address(0x5bbc90))(node);
 }
 
 static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(void *handler,void *processor) {
     tag_hall_accept_original(handler,processor);
     if(!processor) return;
-    void *name=NULL; /* a GString, released as rental-return.h does */
-    ((void (__attribute__((thiscall)) *)(void **,const char *))game_address(0x5c8c90))(&name,"YO3TagHall");
-    ((void (__attribute__((thiscall)) *)(void *,void **,void *))(*(DWORD **)processor)[1])(processor,&name,(void *)tag_hall_pressed);
-    BYTE *node=(BYTE *)((uintptr_t)name & ~(uintptr_t)3);
-    if(node && InterlockedExchangeAdd((LONG *)(node+4),-1)==1) ((void (__attribute__((stdcall)) *)(void *))game_address(0x5bbc90))(node);
+    tag_hall_register(processor,"YO3TagHall",(void *)tag_hall_pressed);
+    tag_hall_register(processor,"YO3TagRoster",(void *)tag_hall_roster);
+    tag_hall_register(processor,"YO3TagDuel",(void *)tag_hall_duel);
+    tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);
 }
 
 static int tag_hall_install(void) {
