@@ -3697,3 +3697,33 @@ fn a_cards_several_effects_are_asked_by_their_texts() {
     assert!(words.iter().any(|w| w.contains("Six Samurai")) && words.iter().any(|w| w.contains("500 ATK")), "each label its effect's text: {words:?}");
     assert_eq!(t.dialog_result(1).map(|p| match p { Prompt::Answer(a) => a, _ => json!(null) }), Some(json!({ "type": 1, "action": 5, "index": 1 })));
 }
+
+#[test]
+fn the_real_numbering_gives_each_sides_cards_their_own_parity() {
+    // The client reads a card's owner from its uid's parity (hover frame 0x50AC20, `(uid ^ side) & 1`; Konami's logs:
+    // even the first player's): every card of the client's side gets an even uid, every card of the opponent's an odd
+    // one, in the card table and the Extra Decks, whichever side goes first. Most tests here number cards in order
+    // (`Translator::new_in_order`); this one, and the duel check's every self-played duel, use the server's numbering.
+    // The client's place in the turn order: 0 first, 1 second.
+    for order in [0, 1] {
+        for against_player in [false, true] {
+            let decks: [&[u16]; 2] = [&[1; 40], &[2; 41]];
+            let (mut t, mut out) = if against_player {
+                Translator::against_player(order, decks, HashMap::new())
+            } else {
+                Translator::new(order, decks, HashMap::new())
+            };
+            out.extend(t.extra_decks([&[3; 15], &[4; 7]]));
+            let mut seen = std::collections::HashSet::new();
+            let table: Vec<(u32, u32)> = out.iter()
+                .filter(|m| m.get("duelRequestName") == Some(&Value::U32(0x11)) && m.get("id") == Some(&Value::U32(1000)))
+                .map(|m| (m.get("param1").and_then(Value::as_u32).unwrap() & 0xFF_FFFF, m.get("param4").and_then(Value::as_u32).unwrap() & 1))
+                .collect();
+            assert_eq!(table.len(), 40 + 41 + 15 + 7);
+            for (uid, side) in table {
+                assert!(seen.insert(uid), "uid {uid} twice");
+                assert_eq!(uid & 1, side, "uid {uid} on side {side} (order {order}, against a player {against_player})");
+            }
+        }
+    }
+}

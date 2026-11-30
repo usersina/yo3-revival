@@ -273,6 +273,12 @@ impl ClientModel {
                 if row != 0 && uid < STAGED {
                     self.rows.insert(uid, row as u16);
                 }
+                // The client reads a card's owner from its uid's parity (the hover frame 0x50AC20, `uid ^ side`): even
+                // its own, odd the opponent's. A card enters the table on its owner's side (#99).
+                if uid < STAGED && !self.table.contains_key(&uid) && uid & 1 != place & 1 {
+                    self.problem(format!("uid {uid} enters the card table on player {}'s side: its parity says the other's, \
+                        so the client frames it as the wrong player's", place & 1));
+                }
                 self.table.insert(uid, place);
                 self.note(format!("1000 {{uid {uid}, row {row}, place {place:#x}}}"));
             }
