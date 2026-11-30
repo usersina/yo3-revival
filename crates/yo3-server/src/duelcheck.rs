@@ -343,6 +343,14 @@ impl ClientModel {
                 self.note(format!("0x12 {{{p1}}}"));
                 self.hand_shuffle((p1 & 1) as usize);
             }
+            // The pop's case 0x3FF: the engine's count for the Extra Deck, Deck or Graveyard, which DeckReset then shows.
+            cmd::PILE_COUNT => {
+                let (player, zone) = ((p1 & 1) as usize, p2);
+                self.note(format!("1023 {{{p1}, {p2:#x}, {p3}}}"));
+                if (zone::EXTRA..=zone::GRAVE).contains(&zone) {
+                    self.counts[player][(zone - zone::EXTRA) as usize] = p3 as i64;
+                }
+            }
             cmd::DECK_RESET => {
                 let (player, zone) = ((p1 & 1) as usize, p2);
                 if (zone::EXTRA..=zone::REMOVED).contains(&zone) {
@@ -1020,6 +1028,8 @@ pub mod selfplay {
         /// The duel bot answers for each engine team with this style (an NPC's, `crate::npc::style`; null the default)
         /// instead of the random player: the custom NPCs' self-play ([`play_bots`]).
         pub bots: Option<[Json; 2]>,
+        /// Tag duels (#97): each engine team's partner's (main, extra) as CARD_Prop rows.
+        pub partners: Option<[(Vec<u16>, Vec<u16>); 2]>,
     }
 
     /// The cards the reviewed anime map approves, by what a deck keeps them in (Konami ids), for self-play with the
@@ -1156,6 +1166,32 @@ pub mod selfplay {
             lp: None,
             focus: None,
             bots: None,
+            partners: None,
+        };
+        play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
+    }
+
+    /// [`play`] as a tag duel (#97): `partners` are each engine team's partner's (main, extra), swapping in at that
+    /// team's turns after its first.
+    pub fn play_tag(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], partners: [(Vec<u16>, Vec<u16>); 2], client_team: usize,
+        hidden: bool) -> Result<Played, String> {
+        let others = [(&partners[0].0[..], &partners[0].1[..]), (&partners[1].0[..], &partners[1].1[..])];
+        let (mut cards, tokens) = plain_cards(dir, &decks);
+        cards.extend(plain_cards(dir, &others).0);
+        let mut tuners = tuners(dir, &decks, false)?;
+        tuners.extend(self::tuners(dir, &others, false)?);
+        let data = CardData {
+            cards,
+            tokens,
+            names: HashMap::new(),
+            tuners,
+            anime: false,
+            revival: crate::engine::Revival::Official,
+            expect: HashMap::new(),
+            lp: None,
+            focus: None,
+            bots: None,
+            partners: Some(partners),
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
     }
@@ -1175,6 +1211,7 @@ pub mod selfplay {
             lp: None,
             focus: None,
             bots: None,
+            partners: None,
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
     }
@@ -1286,6 +1323,7 @@ pub mod selfplay {
             lp,
             focus: None,
             bots: None,
+            partners: None,
         })
     }
 
@@ -1297,7 +1335,7 @@ pub mod selfplay {
         } else {
             let (cards, tokens) = plain_cards(dir, &decks);
             CardData { cards, tokens, names: HashMap::new(), tuners: tuners(dir, &decks, false)?, anime: false,
-                revival: crate::engine::Revival::Official, expect: HashMap::new(), lp: None, focus: None, bots: None }
+                revival: crate::engine::Revival::Official, expect: HashMap::new(), lp: None, focus: None, bots: None, partners: None }
         };
         data.focus = Some(card);
         play_with(dir, seed, decks, &data, [&[card], &[]], (seed % 2) as usize, false)
@@ -1399,6 +1437,17 @@ pub mod selfplay {
         for m in &known {
             model.know(int(m, "param1") & 0xFF_FFFF, int(m, "param2") as u16);
         }
+        // Tag duels: the partners' cards wait off the table, the same uids in both translators.
+        if let Some(p) = &data.partners {
+            let (pm, pt) = (&p[client_team], &p[1 - client_team]);
+            let sides = [(&pm.0[..], &pm.1[..]), (&pt.0[..], &pt.1[..])];
+            t.partners(sides);
+            full.partners(sides);
+            for (uid, row) in full.partner_rows() {
+                model.know(uid, row);
+            }
+            t.tag_faces([("Leader".into(), "Partner".into(), 0x10000 | 3), ("Rival".into(), "Rival's partner".into(), 0x10000 | 4)]);
+        }
         let deck = |(main, extra): (&[u16], &[u16])| Deck { id: 0, name: String::new(), main: main.to_vec(), extra: extra.to_vec(), side: vec![] };
         let mut opening = vec![setup(first, &deck(mine), &deck(theirs))];
         opening.extend(table);
@@ -1406,6 +1455,7 @@ pub mod selfplay {
         let lp = data.lp.unwrap_or(if seed.is_multiple_of(4) { 2000 } else { 8000 });
         opening.extend(t.opening(lp));
         opening.extend(piles());
+        opening.extend(t.tag_opening());
         model.apply_all(&opening);
 
         let mut engine = Engine::start_rules(dir, data.anime, data.revival).map_err(|e| format!("engine: {e}"))?;
@@ -1436,6 +1486,13 @@ pub mod selfplay {
         };
         let slow = slow_answer();
         let mut asked = std::time::Instant::now();
+        if let Some(p) = &data.partners {
+            let mut decks = [p[0].0.clone(), p[1].0.clone()];
+            for d in &mut decks {
+                shuffle(&mut rng, d);
+            }
+            engine.tag_partners([(ids(&decks[0]), ids(&p[0].1)), (ids(&decks[1]), ids(&p[1].1))]);
+        }
         let mut answer = engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &data.names, &skills);
         let mut played = Played::default();
         let mut links = super::promises::Links::default();

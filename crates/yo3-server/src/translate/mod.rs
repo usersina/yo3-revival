@@ -290,6 +290,12 @@ impl Side {
     }
 }
 
+/// Tag duels' marker (#97), an engine command no stock dispatcher handles: the connection DLL's scene hook
+/// (`tools/mod/tag-duel.h`) reads {side, face (0 the side's own, 0x10000 | an NPC's face number), the active name's text
+/// slot + 1, the waiting name's text slot + 1 | (the partner's face number + 1) << 16}: the side's portrait and name bar
+/// show who plays, the strip under it who waits.
+pub const TAG_FACE: u32 = 0x5F2;
+
 /// What to do with an engine prompt.
 #[derive(Debug, PartialEq)]
 pub enum Prompt {

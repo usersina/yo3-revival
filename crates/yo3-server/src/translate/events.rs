@@ -448,6 +448,11 @@ impl Translator {
         self.tag_faces = [Some(a), Some(b)];
     }
 
+    /// Tag duels: the partners' cards off the table, (uid, row), for the duel check's model of the hidden ones.
+    pub fn partner_rows(&self) -> Vec<(u32, u16)> {
+        self.bench.iter().flatten().flat_map(|(deck, extra)| deck.iter().chain(extra)).map(|c| (c.uid, c.row)).collect()
+    }
+
     /// Whether engine team `team`'s partner plays now (its prompts are the partner's, not the client's).
     pub fn partner_playing(&self, team: u64) -> bool {
         self.partner_turn[self.side(team) as usize]
@@ -530,7 +535,7 @@ impl Translator {
         let ((name, shown), waiting) = if self.partner_turn[side] { ((partner, face), leader) } else { ((leader, 0), partner) };
         let active = self.text(&mut out, &name) - TEXT_IDS + 1;
         let waits = self.text(&mut out, &waiting) - TEXT_IDS + 1;
-        out.push(command(cmd::TAG_FACE, [side as u32, shown, active, waits | ((face & 0xFFFF) + 1) << 16]));
+        out.push(command(TAG_FACE, [side as u32, shown, active, waits | ((face & 0xFFFF) + 1) << 16]));
         out
     }
 

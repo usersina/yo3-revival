@@ -6,7 +6,7 @@ pub enum Coverage { State, Interaction, Presentation, Unsupported, Unknown }
 /// sent, Unknown for any other (the duel check fails on it). The server's own markers aren't client commands: the
 /// native checkpoint and the clocks' settle marker (#11), both answered by the connection DLL.
 pub fn native(id: u32) -> Coverage {
-    if id == super::native::CHECKPOINT || id == crate::clock::SETTLE {
+    if id == super::native::CHECKPOINT || id == crate::clock::SETTLE || id == crate::translate::TAG_FACE {
         return Coverage::Presentation;
     }
     match crate::client_commands::command(id).map(|c| c.usage) {
@@ -16,13 +16,13 @@ pub fn native(id: u32) -> Coverage {
 }
 pub fn engine(id: u64) -> Coverage {
     match id {
-        33 | 35 | 36 | 40 | 41 | 50 | 53 | 55 | 64 | 90..=94 | 96 | 97 | 100..=102 | 110..=114 => Coverage::State,
+        33 | 35 | 36 | 40 | 41 | 161 | 50 | 53 | 55 | 64 | 90..=94 | 96 | 97 | 100..=102 | 110..=114 => Coverage::State,
         10..=16 | 18..=26 | 31 | 132 | 140..=143 => Coverage::Interaction,
         // Movement/queries carry SET and completed summon state; these messages add no further inventory changes.
         1..=5 | 30 | 32 | 37 | 38 | 54 | 56 | 60..=63 | 65 | 70..=76 | 80 | 81 | 83 | 120..=123 | 130 | 131 | 133
             | 160 | 163..=165 => Coverage::Presentation,
         // Includes deck reveals/reversal, disabled zones, tag/reload and new message types: not silently ignored.
-        6..=8 | 34 | 39 | 42 | 161 | 162 | 170 | 180 | 190 => Coverage::Unsupported,
+        6..=8 | 34 | 39 | 42 | 162 | 170 | 180 | 190 => Coverage::Unsupported,
         _ => Coverage::Unknown,
     }
 }

@@ -178,9 +178,6 @@ pub mod cmd {
         /// A pile's count {player, zone 0xC extra deck | 0xD deck | 0xE graveyard, count} (the pop's case 0x3FF, 0x522A50):
         /// the engine's per-zone count DeckReset then shows (Konami's openings set the piles with it). Tag duels' swaps.
         PILE_COUNT = 1023,
-        /// Tag duels (Revival, read by the connection DLL's scene hook, `tools/mod/tag-duel.h`): {side, face (0 the side's
-        /// own, 0x10000 | an NPC's face number), name text slot + 1, 0}: the side's portrait and name bar show who plays.
-        TAG_FACE = 0x5F2,
         /// Card Swap between a match's duels (DuelManager 0x50FC00 takes it to 0x50FDF0), instead of the next janken's
         /// 1500.
         SWAP_BETWEEN_DUELS = 1504,
