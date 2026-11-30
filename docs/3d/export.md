@@ -30,6 +30,12 @@ A file started from one of the game's bodies (`task models:new -- --game N`) mar
 game's own"). Preview, Check and Compare with game work as they are. When a piece has been made the character's own, the owner
 removes the mark (Object Properties > Custom Properties); Dartz's face lost it once it was reshaped and repainted (2026-11-30).
 
+## Reference files
+
+A file whose scene has the property `yo3_reference` (the doll's own, `logs/models/characters/Doll/doll.blend`) is for looking and
+checking: the game view, Check, Compare with game and the export's checks all work, but `task models:character` installs nothing
+from it. The doll's part is made by `tools/models/doll.blender.py` and `doll-shirt-fit.blender.py`.
+
 ## What changes in the repository
 
 | Changed | By |

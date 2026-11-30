@@ -104,6 +104,10 @@ def main(argv):
         failed |= any(l.startswith('FAIL') for l in lines)
     if failed and not loose: print('a part failed its check: nothing installed.', file=sys.stderr); return 1
     if '--dry-run' in argv or loose: say('dry run: nothing installed'); return 0
+    # a reference file (the doll's own: scene property yo3_reference) is for looking and checking, never installed as a character
+    if summary['scene'].get('yo3_reference'):
+        print('this file is a reference (yo3_reference: %s): checked and exported, nothing installed' % summary['scene']['yo3_reference'], file=sys.stderr)
+        return 0
     # the game's own meshes (a file started with `task models:new -- --game N`) are Konami's: never installed into the repository
     konami = sorted(o['name'] for o in summary['objects'] if o.get('props', {}).get('yo3_game') and o['collection'] in spec.COLLECTIONS)
     if konami:
