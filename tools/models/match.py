@@ -6,7 +6,7 @@
     task models:match -- FILE.blend
 
 1. Blender renders each shot through the set's own camera at the game's size (`46@0` the picker; `NAME@F` a set at frame F,
-   or at that fraction of its length under 1).
+   or at that fraction of its length under 1; `layers` adds shots of each set the file's own motion layers change).
 2. The file's parts are exported as `task models:character` exports them (`--no-rules`: whatever the rules say, nothing installed), converted
    under scratch names and worn on the character's figure (engine/added/npcs.json, with the file's height and width).
 3. The launcher's renderer draws the same sets at the same frames (`part_preview --views match`).
@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 import modelkit as mk
 import charspec as spec
 
-SHOTS = '46@0,draw_00c@0.5,summon_00c@0.5,attack_00d@0.5,damage_00b@0.5'
+SHOTS = '46@0,draw_00c@0.5,summon_00c@0.5,attack_00d@0.5,damage_00b@0.5,layers'     # layers: the sets the file's own motion changes (gameview.layered_shots)
 
 
 def run(args, **kw):

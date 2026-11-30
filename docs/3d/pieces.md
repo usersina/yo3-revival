@@ -20,6 +20,39 @@ Every worked example is a Blender script in `tools/models/` that builds the piec
 The shared helper `blender_part.py` builds a mesh from game coordinates, weights chains and paints a picture. `build-parts.sh`
 (`task models:parts`) rebuilds the committed examples.
 
+## Motion of your own
+
+Any set's motion can be changed in Blender: an arm raised higher in a summon, a tilt of the head in the idle, the hips forward in an
+attack, a nod in every set. **Every action of yours is a layer on top of the game's motion**: the game's keys stay as they are and
+your change goes on them, in Blender as in the game.
+
+1. Open the file (`task models:open -- FILE.blend`), choose **Picker** or **Cut-in** and the set, and go to the frame.
+2. In the panel's *Motion* box: **Edit this set** (an action named for the set, `summon_00c`) or **Edit every set** (the loop `all`).
+   The rig goes into Pose mode, its bones drawn as thin sticks over the figure.
+3. Select a bone, turn it (R) or move it (G, the hips `under`), and key it (I). What you see is what you keyed: Blender keeps the game's
+   action under yours and stores in yours only the change from the game's pose (Combine blending).
+4. **Done** puts the game view back. **Compare with game** now also shoots each set you changed (`layers` in its shots) and proves the
+   game shows the same.
+
+How the layers add up, in Blender and in the game:
+
+| Where | Your keys |
+| --- | --- |
+| The donor's own bones (arms, legs, head, hips) | on top of the game's keys in that set |
+| Cape, skirt, collar and hair joints | on top of their swing; the swing itself is baked from the body's motion with your layers on it |
+| Your own new bones (wings, a tail) | from their rest pose: the motion is yours alone |
+| A set with both `all` and its own action | `all` (as a loop) first, the set's action on top |
+
+- Rotation and location keys; **scale keys are ignored**. Key each bone in its own rotation (quaternion: the starter's bones are).
+- **One action per set.** `summon_00c` and `summon_*` both for the same set: the game view plays the most specific, the game takes
+  each bone from the last; keep one.
+- **The swing in Blender follows your layers after an export**: the cape and hair in Blender's sets come from the figure installed for
+  the character. After changing the body's motion, Export to game, then make the motion again (`task models:motion -- FILE.blend --npc
+  NAME`) and the cape swings in Blender as in the game. Until then Compare with game may show the cape differing in the sets you changed.
+- **What travels**: only your actions. The game's motion in the file (its actions `NN name`) is never exported; the player's launcher
+  builds it from their own game files and puts your change on it (`yo3_data::rigs::layer`).
+- A player item keeps no animation.
+
 ## Bones and animation of your own
 
 A piece can bring bones the game doesn't have, and move them: wings, a tail, a mechanical arm, a disk's moving piece, a hanging
@@ -35,16 +68,15 @@ One action per animation set you want to change, named for the set:
 
 - the set's name without its last letter, `summon_00`, or with it, `summon_00c`, or its **number** 0 to 52 (`3`);
 - or a prefix with a `*`: `summon_*` is every summon set (3 to 14), `attack_*` the attacks;
-- or `all`: a **loop** that plays over every set (the picker's idle included), repeated to the set's length. A named action replaces
-  `all` for the joints it keys, in its own set.
+- or `all`: a **loop** that plays over every set (the picker's idle included), repeated to the set's length, its first key at the
+  set's frame 1. A named action goes on top of `all` in its own set.
 
-Key in **bone-local rotation** (any mode); location keys of a new bone work too; **scale keys are ignored**. Keys on the donor's own
-bones (arms, head) are left out, as the game's keys move those; keys on the cape, skirt, collar and hair joints replace the game's
-and the baked swing in that set. Export with Animation on, actions mode.
+Key in **bone-local rotation** (any mode); location keys of a new bone work too; **scale keys are ignored**. A new bone's keys are its
+motion from its rest pose; keys on the donor's own bones and on the cape, skirt, collar and hair joints are layers on the game's
+([motion of your own](#motion-of-your-own)). Export with Animation on, actions mode (the export does).
 
-The game's own motion lives in the character file as actions named `NN name` (`46 posture_00a`, marked `yo3_motion`); they travel
-with an export and the part check lists them as warnings it ignores ("not the name or number of one of the 53 sets", "move the rig
-bones … left out"). That is expected.
+The game's own motion lives in the character file as actions named `NN name` (`46 posture_00a`, marked `yo3_motion`); the export
+leaves it out.
 
 **Which set is which.** The 53 sets, by number, with np005's length in frames (the picker and the talk play 46; the others are the
 cut-ins):
@@ -67,16 +99,15 @@ for a moment.)
 **Make the `all` loop fit the idle.** The idle is 91 frames, 90 between its first and last key, and it loops: a loop of **30
 frames** (keys at 1 to 31, the last pose the first) repeats three times and closes; 18, 45 and 90 do too. The check warns otherwise.
 
-**3. Check and look.** `task models:check -- wings.glb` lists each action (its set, frames, joints) and warns for a misnamed set, keys
-between frames, a loop that doesn't fit the idle, and keys on bones the game moves. `task models:preview -- wings.glb --npc Dartz
+**3. Check and look.** `task models:check -- wings.glb` lists each action (its set, frames, joints) and the layers on the donor's own
+bones, and warns for a misnamed set, keys between frames and a loop that doesn't fit the idle. `task models:preview -- wings.glb --npc Dartz
 --slot accessory --mode add --anim summon_00c,posture_00a` shows the picker, the poses and GIFs.
 
 **A worked example: `tools/models/angel-wings.blender.py`** (`task models:parts` builds it into `own:angel_wings`): four new bones,
 `wing_L_01`/`wing_R_01` from `upper_02` and `_02` from them, a fan of rigid feathers on each; an `all` 30-frame flap and a
-`summon_00c` that opens the wings. The helpers `add_bones` and `action` in `blender_part.py` do steps 1 and 2.
+`summon_00c` that opens the wings on top of the flap. The helpers `add_bones` and `action` in `blender_part.py` do steps 1 and 2.
 
 **Name the material `body…`, not `accessory…`, for wings and other pieces that sit behind the body**: live, wings with an
 `accessory…` material showed over the chest in the cut-ins.
 
-**Limits.** Keys are rotation (and location) of your own bones and of the cape, skirt, collar and hair joints. A player item keeps no
-animation. The disk's arcs stay the game's. A bone's motion is the same whoever wears the part.
+**Limits.** Keys are rotation and location. A player item keeps no animation. A bone's motion is the same whoever wears the part.

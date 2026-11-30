@@ -6,11 +6,11 @@
 
 Tell the developer before planning around any of these:
 
-- **Animating the donor's own bones.** The arms, head and legs move as the game's 53 sets say. Your actions move your new bones and
-  the cape, skirt, collar and hair joints.
 - **Moving the face joints.** Their pivots are the game's; a face whose eyes sit elsewhere turns them about an off-centre pivot
   ([faces](faces.md#faces-that-move)).
-- **Scale keys, and animation on a player item.**
+- **Scale keys, and animation on a player item.** Your motion is rotation and location keys, layered on the game's
+  ([motion of your own](pieces.md#motion-of-your-own)).
+- **New animation sets.** The game plays its 53 sets by number; a layer changes them, it can't add a 54th.
 - **Cloth between the links.** Collisions keep each baked link out of the body's capsules; the cloth between two links, and anything
   that isn't a link, can still pass through.
 - **Disks with moving parts of their own that the disk's arcs key.** A new bone on a disk part can move with your action; the arcs'
@@ -31,7 +31,7 @@ Accepted, because the game does the same or the cost of a fix is worse:
 | Background between hanging hair locks and the cheek, neck or shoulder | Hair design: separate locks. The head itself is closed ([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)) |
 | Spiky hair cut off at the top of the picker | Height doesn't help above `scale` 1.0; only the hair's own height ([the limit](heads-and-hair.md#the-pickers-height-limit)) |
 | The part check warns about UVs past 0–1 on a face started from a game head | The game's own face uses them |
-| The part check lists the file's motion actions as warnings | The game's own motion travels with the export and is ignored |
+| After a change to the body's motion, the cape and hair swing in Blender as before until the next export and `task models:motion` | Blender's swing is made from the figure installed for the character; the game bakes it from the changed motion ([pieces](pieces.md#motion-of-your-own)) |
 | A rigged face runs above the game's triangle budget | Eyeballs, mouth piece and a skull cap; keep it near (Dartz 1,558) |
 
 ## Tried and dropped
@@ -57,4 +57,5 @@ So nobody has to try them again:
 | Date, commit | Bug | Fix |
 | --- | --- | --- |
 | 2026-11-30, `366ae23` | Blender's motion threw a face weighted to `L_eye` 17 units off the head on body 5 (Pegasus's body weights only `R_eye`), while the game drew it right | `render::rig_inverse_binds`: a joint neither the figure nor the donor weights is bound where the rig has it (an `L_` joint at the mirror of its `R_` twin, a face joint where the avatar faces bind it). Test in `crates/yo3-data/tests/models.rs` |
+| 2026-11-30, motion layers | A rig that had never played an action exported none (Blender's glTF exporter skips a rig without animation data), and every export sampled the game's 53 sets into the glTF for nothing | `export-part.py` gives the rig animation data and exports the file's own actions only (the exporter's action filter); a new bone's actions in a fresh file now reach the game. Test `test_gameview_blender.py` `Layers` |
 | 2026-11-30, `28249d7` | Saving in the Picker or Cut-in view wrote the view into the file: the export made Dartz twice as tall, left out the janken hands the view hid, and a smile shown dropped the neutral picture | `gameview.designed()` and save handlers: every save, the check and the export read the design. Test `tools/models/test_gameview_blender.py` |

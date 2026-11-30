@@ -144,6 +144,7 @@ def make_actions(folder):
 SWITCH = '''# The game's motion (docs/3d/game-view.md, "See it move"): set SET to an animation set's name or number and
 # Text > Run Script. The rig plays it, the hands show as the game shows them, and REF_cutin_camera (Numpad 0) is its cut-in
 # camera. SET = "" puts the rig back in its bind pose for modelling. The sets: see the rig's yo3_motion_sets property.
+# This plays the game's motion alone; the YO3 panel's Cut-in plays it with your own motion layered on it.
 SET = "summon_00c"
 import bpy, json
 rig = bpy.data.objects["rig"]
@@ -160,6 +161,10 @@ def play(owner, action):
     if action is not None and hasattr(ad, "action_slot") and action.slots:
         ad.action_slot = next((s for s in action.slots if s.target_id_type == owner.id_type), action.slots[0])
 by = lambda kind: {a.name: a for a in bpy.data.actions if str(a.get("yo3_motion", "")).startswith(kind)}
+# the game's motion alone: the game view's layers (its NLA tracks and your action on top) off; the YO3 panel plays them
+ad = rig.animation_data or rig.animation_data_create()
+for t in [t for t in ad.nla_tracks if t.name in ("YO3 game", "YO3 all")]: ad.nla_tracks.remove(t)
+ad.action_blend_type = "REPLACE"
 play(rig, by("rig").get(label))
 if not label:
     for pb in rig.pose.bones: pb.matrix_basis.identity()

@@ -295,7 +295,7 @@ impl Model {
                     loop {
                         items.push(match r.u8()? {
                             0 => break,
-                            0x29 => { let joint = r.name()?; AnimationItem::Joint(joint, read_tracks(&mut r, 0x2A, |k| [18, 14, 14, 0, 0, 0, 0, 0, 0, 3].get(k as usize).copied().filter(|&s| s > 0))?) }
+                            0x29 => { let joint = r.name()?; AnimationItem::Joint(joint, read_tracks(&mut r, 0x2A, |k| [18, 14, 14, 14, 0, 0, 0, 0, 0, 3].get(k as usize).copied().filter(|&s| s > 0))?) }
                             0x32 => AnimationItem::Camera(read_tracks(&mut r, 0x33, |k| [14, 14, 6].get(k as usize).copied())?),
                             t => return Err(r.bad("animation", t)),
                         });

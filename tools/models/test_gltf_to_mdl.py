@@ -257,12 +257,29 @@ class Convert(unittest.TestCase):
         self.assertEqual([f for f, *_ in z], [0, 1, 2, 3])
         self.assertEqual([round(x, 4) for x in z[-1][1:]], [round(s2, 4), 0.0, 0.0, round(-s2, 4)])
 
-    def test_a_still_action_a_rig_bone_and_a_swinging_rig_bone(self):
+    def test_an_action_on_a_donor_bone_is_written_as_a_layer_and_the_games_own_motion_is_left_out(self):
         rig = {'under': (0.0, 100.0, 0.0), 'neck_face': (0.0, 150.0, 0.0)}
         s2 = 0.5 ** 0.5
-        # the donor's own bones (neck_face) are moved by its keys: an action on them is left out; a still action writes nothing
-        data = with_animation(box_glb(), 'all', 'neck_face', [0.0, 0.1], [(0, 0, 0, 1), (s2, 0, 0, s2)])
-        self.assertFalse([t for t, _ in yo3mdl.parse(g2m.convert(data, 'x', rig)[0]) if t == 0x28])
+        # the head turned (a layer on the game's motion), the hips moved 3 forward (glTF +z, the game's -z): the part carries the
+        # turn like a new bone's and the change of position alone as track kind 3, beside the absolute one
+        data = with_animation(box_glb(), 'summon_00c', 'neck_face', [1 / 30, 3 / 30], [(0, 0, 0, 1), (s2, 0, 0, s2)])
+        data = with_animation(data, 'all', 'under', [1 / 30, 2 / 30], [(0, 100, 0), (0, 100, 3)], path='translation')
+        # the game's own motion travels in a character file's export as `NN name`: never written into a part
+        data = with_animation(data, '03 summon_00c', 'neck_face', [0.0, 0.1], [(0, 0, 0, 1), (0, s2, 0, s2)])
+        top = yo3mdl.parse(g2m.convert(data, 'x', rig)[0])
+        sets = {v['name']: {jn: dict(tracks) for _, jn, tracks in v['items']} for t, v in top if t == 0x28}
+        self.assertEqual(set(sets), {b'summon_00c', b'all'})
+        head = sets[b'summon_00c'][b'neck_face']
+        self.assertEqual([round(x, 4) for x in struct.unpack('<H4f', head[0][-1])[1:]], [round(s2, 4), round(s2, 4), 0.0, 0.0])
+        hips = sets[b'all'][b'under']
+        self.assertEqual(set(hips), {2, 3})
+        self.assertEqual([round(x, 4) for x in struct.unpack('<H3f', hips[3][-1])[1:]], [0.0, 0.0, -3.0])
+        self.assertEqual(round(struct.unpack('<H3f', hips[2][-1])[3], 4), -3.0)
+        # the check names the layer
+        self.assertEqual(g2m.part_animations(g2m.Glb(data), rig)[2], ['neck_face', 'under'])
+
+    def test_a_still_action_and_a_swinging_rig_bone(self):
+        s2 = 0.5 ** 0.5
         data = with_animation(box_glb(top='wing_01'), 'all', 'wing_01', [0.0, 0.1], [(0, 0, 0, 1), (0, 0, 0, 1)])
         self.assertFalse([t for t, _ in yo3mdl.parse(g2m.convert(data, 'x', {'under': (0.0, 100.0, 0.0)})[0]) if t == 0x28])
         # a rig's cape joint is animated: `mantL_01` under `under` stands for the rig's swinging joints

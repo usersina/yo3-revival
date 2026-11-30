@@ -2,8 +2,9 @@
 
 [Back to the guide](README.md)
 
-You don't make a whole game model. The game's models carry a skeleton and **53 animations** the game plays by number, and making
-those is out of scope. A character is assembled from pieces on one of the game's bodies.
+You don't make a whole game model. The game's models carry a skeleton and **53 animations** the game plays by number; you don't
+make those, but you can change them with [motion of your own](pieces.md#motion-of-your-own), layered on the game's. A character is
+assembled from pieces on one of the game's bodies.
 
 ## Donors and parts
 

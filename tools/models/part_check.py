@@ -447,14 +447,14 @@ def animation_rules(R, g, rig, new, info):
     conv = mk.converter()
     if not g.j.get('animations') and not new: return
     try:
-        anims, notes, ignored = conv.part_animations(g, rig)
+        anims, notes, layers = conv.part_animations(g, rig)
     except (ValueError, KeyError, IndexError, struct.error) as e:
         R.add('WARN', 'animation', 'could not read the file\'s animations (%s)' % e, 'export with Animation on (Actions), the armature selected with the meshes'); return
     if not anims:
         if new:
             R.add('PASS', 'animation', '%d new bone%s, no animation: rigid on %s parent (add an action named `all`, or for a set, to move %s)' % (len(new), '' if len(new) == 1 else 's', 'its' if len(new) == 1 else 'their', 'it' if len(new) == 1 else 'them'))
-        elif g.j.get('animations') and not ignored:
-            R.add('WARN', 'animation', 'the file has actions but they move no new bone and no cape, skirt, collar or hair joint', 'key the new bones you added (the pose, not the rest pose), or a rig bone `mant*`, `skirt*`, `eri_*`, `hair*`')
+        elif g.j.get('animations'):
+            R.add('WARN', 'animation', 'the file has actions but none moves a bone (the game\'s own motion, `NN name`, is left out)', 'key the bones in their pose, not the rest pose, in an action named for a set or `all`')
     names = [n for n, _ in info['sets']] if info else None
     lengths = dict(info['sets']) if info else {}
     for n in notes: R.add('WARN', 'animation', n, 'set the scene to 30 fps (Output properties > Frame Rate) before keying: one Blender frame is one game frame')
@@ -489,9 +489,9 @@ def animation_rules(R, g, rig, new, info):
                   'name it for a set (`summon_00c`, `attack_00d`...) or its number 0-52, or `all`; `part_preview` lists the names')
         else:
             R.add('PASS', 'animation', '%s%s: frames %s, %d joint%s: %s' % (name, where, span, len(joints), '' if len(joints) == 1 else 's', ', '.join(sorted(joints))))
-    if ignored:
-        R.add('WARN', 'animation', 'actions move the rig bone%s %s: the donor\'s own keys move those, so these tracks are left out' % ('' if len(ignored) == 1 else 's', ', '.join(ignored[:8]) + ('...' if len(ignored) > 8 else '')),
-              'key only your new bones (and the rig\'s cape, skirt, collar and hair joints); delete the other bones\' keys from the action')
+    if layers:
+        R.add('PASS', 'animation', 'a layer on the game\'s motion for the donor\'s bone%s %s: the change goes on top of the game\'s keys in the sets it is for'
+              % ('' if len(layers) == 1 else 's', ', '.join(layers[:8]) + ('...' if len(layers) > 8 else '')))
 
 
 def item_rules(R, meshes, kind, weighted):

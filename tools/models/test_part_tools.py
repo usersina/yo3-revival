@@ -67,11 +67,11 @@ class Check(unittest.TestCase):
         self.assertTrue(any(r['level'] == 'WARN' and 'not a multiple' in r['text'] for r in anim), text)
         self.assertFalse(rep.failed, rep.render())
 
-    def test_an_action_on_a_donor_bone_is_reported_as_left_out(self):
+    def test_an_action_on_a_donor_bone_is_reported_as_a_layer_on_the_games_motion(self):
         s2 = 0.5 ** 0.5
         data = fx.with_animation(fx.box_glb(), 'all', 'neck_face', [0.0, 0.1], [(0, 0, 0, 1), (s2, 0, 0, s2)])
         rep = pc.check_glb(data, 'box.glb', RIG)
-        self.assertTrue(any(r['level'] == 'WARN' and 'neck_face' in r['text'] for r in rows(rep, 'animation')), rep.render())
+        self.assertTrue(any(r['level'] == 'PASS' and 'layer' in r['text'] and 'neck_face' in r['text'] for r in rows(rep, 'animation')), rep.render())
 
     def test_a_moved_bone_fails(self):
         rep = pc.check_glb(fx.box_glb(), 'box.glb', {'under': (0, 100, 0), 'neck_face': (0, 160, 0)})

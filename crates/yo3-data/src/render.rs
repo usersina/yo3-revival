@@ -20,7 +20,8 @@ fn floats(b: &[u8]) -> M {
     m
 }
 
-fn mul(a: &M, b: &M) -> M {
+/// The product of two row-vector matrices (`a` applied first).
+pub fn mul(a: &M, b: &M) -> M {
     let mut o = [0.0; 16];
     for r in 0..4 { for c in 0..4 { o[r * 4 + c] = (0..4).map(|k| a[r * 4 + k] * b[k * 4 + c]).sum() } }
     o
@@ -55,6 +56,15 @@ fn local(tracks: &[(u8, Vec<Vec<u8>>)], rest: &M) -> M {
         None => { m[12..15].copy_from_slice(&rest[12..15]) }
     }
     m
+}
+
+/// A joint's local matrix from its `tracks` at `frame`, read as the renderer reads it (`rest` when it has no keys).
+pub(crate) fn local_at(tracks: &[(u8, Vec<Vec<u8>>)], rest: &M, frame: f32) -> M { local(&sampled(&tracks.to_vec(), Some(frame)), rest) }
+
+/// Every skeleton joint's inverse bind matrix as [`skin_matrices_with`] takes it: `inverse`'s, else the inverse of the joint's
+/// rest place.
+pub fn complete_inverse_binds(model: &Model, inverse: &HashMap<Vec<u8>, M>) -> HashMap<Vec<u8>, M> {
+    joints(model, None, None).into_iter().map(|(name, w)| { let m = inverse.get(&name).copied().unwrap_or_else(|| invert(&w)); (name, m) }).collect()
 }
 
 /// The key of `keys` (stored as the file has them: a u16 frame, then 3 floats, 4 for a rotation, 1 for a field of view) at
@@ -238,7 +248,7 @@ pub fn bind_positions(model: &Model) -> Vec<(Vec<u8>, Vec<[f32; 3]>)> {
 }
 
 /// The inverse of an affine matrix (row vectors, translation in the last row).
-fn invert(m: &M) -> M {
+pub fn invert(m: &M) -> M {
     let a = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]];
     let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
         + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);

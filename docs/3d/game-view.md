@@ -11,6 +11,7 @@ The code is `tools/models/gameview.py`.
 | **Model** | the bind pose at the rig's own size, with the references (`REF_*`): for modelling |
 | **Picker** | animation set 46 through its own camera, at the character's height and build: what the NPC picker and the talk show |
 | **Cut-in**, Set, Frame | any of the 53 sets at any frame through its cut-in camera; Space plays it, with the hands switching as in the game |
+| **Motion**: Edit this set, Edit every set, Done | pose the rig on top of the game's motion in the set shown (or in every set: the loop `all`) and key it: your own motion, a layer on the game's ([motion of your own](pieces.md#motion-of-your-own)) |
 | **Face** | neutral, smile, angry, shocked, closed: the duel faces, on the model (a picture each; a rigged face with no picture for one is posed in the duel faces, not here) |
 | **Paint face** (brush) | the chosen face picture flat in an image editor beside the 3D view, with the mesh's UV lines over it, in paint mode. Every stroke shows on the model as the game draws it |
 | **Check** | the character file's rules (the same as the export's) |
@@ -23,8 +24,8 @@ far for a figure taller than 1.0. In the game views Blender's helpers (bones, ca
 
 ## Nothing in the panel changes the design
 
-The views only change view settings: the rig's object scale, the cameras' parent, which action plays, which hands show, which
-face picture the material shows. **Save in any view**: every save writes the file as designed (the Model view's size, the bind
+The views only change view settings: the rig's object scale, the cameras' parent, which actions play (the set's, under your layers
+for it), which hands show, which face picture the material shows. **Save in any view**: every save writes the file as designed (the Model view's size, the bind
 pose, the neutral face picture, every janken hand on) and gives you back the view you were in. Check and the export read the
 design the same way, even from a file saved in a game view before this existed.
 
@@ -38,10 +39,11 @@ shown on the face dropped the neutral picture from the file. Any script of yours
 
 The file carries the game's motion, made from your own game files: **every one of the donor's 53 animation sets as an action on
 `rig`**, **each set's cut-in camera**, and **which janken hand the game shows in each frame**. It is the same motion the game plays,
-cape, skirt and hair swing included.
+cape, skirt and hair swing included. The Picker and Cut-in views play it with **your own motion layered on it**: your action for the
+set and your loop `all` ([motion of your own](pieces.md#motion-of-your-own)).
 
 - In the panel: Cut-in, pick the Set, scrub or play.
-- Or Text editor, `yo3_motion.py`: set `SET` to a set's name or number (`summon_00c`, `attack_00d`, `damage_00b`, `46` for the
+- Or Text editor, `yo3_motion.py` (the game's motion alone, without your layers): set `SET` to a set's name or number (`summon_00c`, `attack_00d`, `damage_00b`, `46` for the
   picker) and Run Script; `SET = ""` puts the rig back in its bind pose.
 - Look through `REF_cutin_camera` (Numpad 0): the frame is the cut-in's.
 

@@ -78,7 +78,7 @@ fn scale(a: V, k: f32) -> V { [a[0] * k, a[1] * k, a[2] * k] }
 fn unit(a: V) -> V { let l = len(a); if l < 1e-6 { [0.0, -1.0, 0.0] } else { [a[0] / l, a[1] / l, a[2] / l] } }
 
 /// The row-vector rotation matrix of a stored key (the stored quaternion is the inverse of the rotation: its conjugate is applied).
-fn key_matrix(q: [f32; 4]) -> M {
+pub(crate) fn key_matrix(q: [f32; 4]) -> M {
     let (w, x, y, z) = (q[0], -q[1], -q[2], -q[3]);
     [1. - 2. * (y * y + z * z), 2. * (x * y + z * w), 2. * (x * z - y * w), 0.,
         2. * (x * y - z * w), 1. - 2. * (x * x + z * z), 2. * (y * z + x * w), 0.,
@@ -87,7 +87,7 @@ fn key_matrix(q: [f32; 4]) -> M {
 }
 
 /// The stored key (w x y z) of a rotation matrix's upper 3x3 (rows normalised first), the inverse of [`key_matrix`].
-fn matrix_key(m: &M) -> [f32; 4] {
+pub(crate) fn matrix_key(m: &M) -> [f32; 4] {
     // The column-vector matrix is the row one transposed.
     let r = |i: usize, j: usize| m[j * 4 + i];
     let (r00, r11, r22) = (r(0, 0), r(1, 1), r(2, 2));

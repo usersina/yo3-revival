@@ -122,13 +122,16 @@ class designed:
         if rig is not None:
             basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
             act, slot = (ad.action, getattr(ad, 'action_slot', None)) if ad else (None, None)
+            nla, blend = (ad.use_nla, ad.action_blend_type) if ad else (None, None)
             def back():
+                if ad is not None: ad.use_nla, ad.action_blend_type = nla, blend
                 if act is not None:
                     ad.action = act
                     if slot is not None: ad.action_slot = slot
                 for pb in rig.pose.bones: pb.matrix_basis = basis[pb.name]
             self.back.append(back)
-            if ad is not None: ad.action = None
+            # no set and no layer playing: the game's motion and the file's layers (NLA tracks, the action edited) all off
+            if ad is not None: ad.action = None; ad.use_nla = False; ad.action_blend_type = 'REPLACE'
             for pb in rig.pose.bones: pb.matrix_basis.identity()
         for m in bpy.data.materials:
             node, name = base_image_node(m), m.get('yo3_neutral')
@@ -188,11 +191,84 @@ def play(owner, action):
     if action is not None and hasattr(ad, 'action_slot') and action.slots:
         ad.action_slot = next((s for s in action.slots if s.target_id_type == owner.id_type), action.slots[0])
 
+# --- the file's own motion: layers on the game's (yo3_data::rigs::layer)
+# Every action of the file on the rig that is not the game's motion is a layer, named for the set it is for (`summon_00c`, its number,
+# `summon_*`) or `all` (a loop over every set). Each goes on top of the motion under it with Blender's Combine blending: the game's
+# action is an NLA strip, `all` a strip above it repeated over the set, the set's own layer the action on top, where keys go. The
+# figure builder applies the same layers the same way in the game.
+ALL = 'all'
+GAME_TRACK, LOOP_TRACK = 'YO3 game', 'YO3 all'
+
+def stem(name):
+    """A set's name without its last letter (rigs::stem): `summon_00c` -> `summon_00`."""
+    return name[:-1] if len(name) > 1 and name[-1].isalpha() and (name[-2].isdigit() or name[-2] == '_') else name
+
+def is_for(name, set_name, index):
+    """Whether an action called `name` is for the set `set_name` at `index` (rigs::is_for)."""
+    n, s = name.lower(), set_name.lower()
+    if n.endswith('*'): return len(n) > 1 and stem(s).startswith(n[:-1])
+    return stem(n) == stem(s) or (n.isdigit() and int(n) == index)
+
+def action_curves(a):
+    if hasattr(a, 'layers'): return [fc for l in a.layers for st in l.strips for cb in getattr(st, 'channelbags', []) for fc in cb.fcurves]
+    return list(getattr(a, 'fcurves', []))
+
+def layers():
+    """The file's own actions on the rig: not the game's motion, keying pose bones."""
+    return [a for a in bpy.data.actions if not a.get('yo3_motion') and any(fc.data_path.startswith('pose.bones') for fc in action_curves(a))]
+
+def loop_layer():
+    return next((a for a in bpy.data.actions if a.name.lower() == ALL and not a.get('yo3_motion')), None)
+
+def set_layer(label):
+    """The layer for the set `label` ('03 summon_00c'): by its name, its stem, its number, then a prefix (the most specific)."""
+    if not label: return None
+    idx, name = label.split(' ', 1)
+    mine = [a for a in bpy.data.actions if not a.get('yo3_motion') and a.name.lower() != ALL and is_for(a.name, name, int(idx))]
+    rank = lambda a: (a.name.lower() != name.lower(), stem(a.name.lower()) != stem(name.lower()), not a.name.isdigit())
+    return min(mine, key=rank, default=None)
+
+def slot_for(owner, action):
+    if hasattr(action, 'slots'):
+        return next((s for s in action.slots if s.target_id_type == owner.id_type), None) or action.slots.new(id_type=owner.id_type, name=owner.name)
+    return None
+
+def play_layers(rig, label, frames):
+    """The rig's motion in set `label`: the game's action, the loop and the set's layer over it (None: nothing playing)."""
+    ad = rig.animation_data or rig.animation_data_create()
+    for t in [t for t in ad.nla_tracks if t.name in (GAME_TRACK, LOOP_TRACK)]: ad.nla_tracks.remove(t)
+    ad.action = None; ad.action_blend_type = 'REPLACE'
+    if not label: return
+    game = next((a for a in bpy.data.actions if a.get('yo3_motion') == 'rig' and a.name == label), None)
+    track = None
+    def strip(name, start, action, blend):
+        nonlocal track
+        track = ad.nla_tracks.new(prev=track) if track else ad.nla_tracks.new()
+        track.name = name
+        st = track.strips.new(name, int(start), action)
+        if hasattr(st, 'action_slot'): st.action_slot = slot_for(rig, action)
+        st.blend_type = blend; st.extrapolation = 'HOLD'
+        return st
+    if game is not None: strip(GAME_TRACK, 0, game, 'REPLACE')
+    loop = loop_layer()
+    editing_loop = bpy.context.scene.get('yo3_edit') == ALL
+    if loop is not None and not editing_loop:
+        f0, f1 = (int(round(x)) for x in loop.frame_range)
+        st = strip(LOOP_TRACK, 1, loop, 'COMBINE')       # a loop's first key plays at the set's frame 1 (rigs::looped)
+        if f1 > f0: st.action_frame_start, st.action_frame_end = f0, f1; st.repeat = max(1.0, (frames - 1) / (f1 - f0) + 1)
+    own = loop if editing_loop else set_layer(label)
+    if own is not None:
+        ad.action = own
+        slot = slot_for(rig, own)
+        if slot is not None: ad.action_slot = slot
+        ad.action_blend_type = 'COMBINE'; ad.action_extrapolation = 'HOLD'; ad.action_influence = 1.0
+    ad.use_nla = True
+
 def play_set(label):
-    """The rig, the cut-in camera and the hands as the set plays them (label None: the bind pose)."""
+    """The rig, the cut-in camera and the hands as the set plays them, the file's layers on the rig's (label None: the bind pose)."""
     rig = bpy.data.objects['rig']
     by = lambda kind: {a.name: a for a in bpy.data.actions if str(a.get('yo3_motion', '')).startswith(kind)}
-    play(rig, by('rig').get(label))
+    play_layers(rig, label, dict(sets()).get(label, 1))
     if not label:
         for pb in rig.pose.bones: pb.matrix_basis.identity()
     cam, tgt = bpy.data.objects.get('REF_cutin_camera'), bpy.data.objects.get('REF_cutin_target')
@@ -311,6 +387,7 @@ def render_shots(out, shots, width, height):
     sc = bpy.context.scene
     os.makedirs(out, exist_ok=True)
     made = []
+    shots = layered_shots(shots)
     for k, shot in enumerate(shots):
         name, _, at = shot.partition('@')
         at = float(at) if at else 0.0
@@ -326,6 +403,23 @@ def render_shots(out, shots, width, height):
                 width=float(sc.get('yo3_width') or 1.0), background=[round(c * 255) for c in BACKGROUND], size=[width, height])
     with open(os.path.join(out, 'shots.json'), 'w') as fh: json.dump(dict(head, shots=made), fh, indent=1)
     return made
+
+
+def layered_shots(shots):
+    """`shots` with `layers` replaced by shots of the sets the file's layers change: a third and the middle of each set with a layer
+    of its own, and with a loop (`all`) a third of the picker's idle and the middle of the first summon. (Not the summons' last
+    quarter: the summoned card fills the frame there, its face in the game and the reference card's back in Blender.)"""
+    if 'layers' not in shots: return shots
+    out = [s for s in shots if s != 'layers']
+    for l, n in sets():
+        if set_layer(l) is not None: out += ['%s@0.3' % l.split(' ', 1)[1], '%s@0.5' % l.split(' ', 1)[1]]
+    if loop_layer() is not None: out += ['%d@0.33' % PICKER_SET, 'summon_00@0.5']
+    seen, kept = set(), []
+    for s in out:
+        name, _, at = s.partition('@')
+        k = (set_label(name) or name, at)
+        if k not in seen: seen.add(k); kept.append(s)
+    return kept
 
 
 # --- the panel
@@ -397,6 +491,69 @@ class YO3_OT_match(bpy.types.Operator):
         _launch('match', [sys_python(), os.path.join(HERE, 'match.py'), bpy.data.filepath], context.scene)
         return {'FINISHED'}
 
+def _current_label(sc):
+    return set_label(PICKER_SET if sc.yo3_view == 'PICKER' else (sc.yo3_set or 'summon_00c'))
+
+def _pose_overlays(on):
+    """Bones shown over the game view while posing a layer (the game view hides Blender's helpers): thin sticks drawn in front of
+    the figure, so they don't hide it; Done puts the rig's own display back."""
+    for scr in bpy.data.screens:
+        for a in scr.areas:
+            for sp in a.spaces:
+                if sp.type == 'VIEW_3D': sp.overlay.show_overlays = on
+    rig = bpy.data.objects.get('rig')
+    if rig is None: return
+    if on and 'yo3_display' not in rig:
+        rig['yo3_display'] = '%s %d' % (rig.data.display_type, int(rig.show_in_front))
+        rig.data.display_type = 'STICK'; rig.show_in_front = True
+    elif not on and 'yo3_display' in rig:
+        kind, front = str(rig['yo3_display']).split()
+        rig.data.display_type, rig.show_in_front = kind, front == '1'
+        del rig['yo3_display']
+
+class YO3_OT_layer(bpy.types.Operator):
+    bl_idname = 'yo3.layer'; bl_label = 'Edit motion'
+    bl_description = ("Pose the rig on top of the game's motion in this set (or in every set, the loop `all`): select bones, turn them "
+                      'and key them (I). Your keys are a layer: the game plays the game\'s motion with your change on it')
+    target: bpy.props.EnumProperty(items=[('SET', 'This set', 'a layer for the set shown'), ('ALL', 'Every set', 'the loop `all`, over every set')])
+    def execute(self, context):
+        sc = context.scene
+        if sc.yo3_view == 'MODEL': self.report({'ERROR'}, 'pick the Picker or a Cut-in first: a layer goes on a set'); return {'CANCELLED'}
+        label = _current_label(sc)
+        if label is None: self.report({'ERROR'}, 'this file has no game motion yet: task models:motion -- FILE.blend --npc NAME'); return {'CANCELLED'}
+        rig = bpy.data.objects['rig']
+        if self.target == 'ALL':
+            sc['yo3_edit'] = ALL
+            act = loop_layer() or bpy.data.actions.new(ALL)
+        else:
+            sc['yo3_edit'] = ''
+            act = set_layer(label) or bpy.data.actions.new(label.split(' ', 1)[1])
+        act.use_fake_user = True
+        slot_for(rig, act)
+        for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
+        f = sc.frame_current
+        play_layers(rig, label, dict(sets()).get(label, 1)); sc.frame_set(f)
+        if context.object and context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
+        for o in context.view_layer.objects: o.select_set(o == rig)
+        context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode='POSE')
+        _pose_overlays(True)
+        sc.yo3_status = 'layer %s: pose bones and key them (I) on top of the game\'s motion; Done when finished' % act.name
+        return {'FINISHED'}
+
+class YO3_OT_layer_done(bpy.types.Operator):
+    bl_idname = 'yo3.layer_done'; bl_label = 'Done'; bl_description = 'Back to the game view as the game shows it (bones hidden)'
+    def execute(self, context):
+        sc = context.scene
+        if context.object and context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
+        sc['yo3_edit'] = ''
+        _pose_overlays(False)
+        if sc.yo3_view == 'MODEL': viewports(False)
+        f = sc.frame_current
+        view(sc, sc.yo3_view, sc.yo3_set or None, 0); sc.frame_set(f)
+        sc.yo3_status = ''
+        return {'FINISHED'}
+
 def save_file():
     """Painted pictures into the file (a packed picture painted on is not saved by Save alone), then the file."""
     for im in bpy.data.images:
@@ -451,6 +608,16 @@ class YO3_PT_game(bpy.types.Panel):
             L.prop(sc, 'yo3_set', text='Set')
             L.prop(sc, 'frame_current', text='Frame')
             L.label(text='Space plays it; Numpad 0 looks through the camera')
+        if sc.yo3_view != 'MODEL':
+            label = _current_label(sc)
+            own = loop_layer() if sc.get('yo3_edit') == ALL else set_layer(label)
+            box = L.box()
+            box.label(text='Motion: %s' % ('the game\'s + your layer `%s`' % own.name if own else 'the game\'s'), icon='ARMATURE_DATA')
+            if loop_layer() is not None and sc.get('yo3_edit') != ALL: box.label(text='and your loop `all` on every set')
+            row = box.row(align=True)
+            row.operator('yo3.layer', text='Edit this set').target = 'SET'
+            row.operator('yo3.layer', text='Edit every set').target = 'ALL'
+            if context.object and context.object.mode == 'POSE': box.operator('yo3.layer_done', icon='CHECKMARK')
         row = L.row(align=True); row.prop(sc, 'yo3_expression', text='Face'); row.operator('yo3.paint', text='', icon='BRUSH_DATA')
         col = L.column(align=True)
         col.operator('yo3.check', icon='CHECKMARK')
@@ -458,7 +625,7 @@ class YO3_PT_game(bpy.types.Panel):
         col.operator('yo3.export', icon='EXPORT')
         if sc.yo3_status: L.label(text=sc.yo3_status)
 
-CLASSES = (YO3_OT_check, YO3_OT_export, YO3_OT_match, YO3_OT_paint, YO3_PT_game)
+CLASSES = (YO3_OT_check, YO3_OT_export, YO3_OT_match, YO3_OT_paint, YO3_OT_layer, YO3_OT_layer_done, YO3_PT_game)
 
 def register():
     unregister()

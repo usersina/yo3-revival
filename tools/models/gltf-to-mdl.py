@@ -40,8 +40,10 @@ tail from `under`), may be weighted: its frame goes in the part's skeleton and t
 bones still may not be moved or renamed. The glTF's animations become the part's own keys (docs/3d/pieces.md, "Bones and
 animation of your own"): an action named for a game animation set (its name `summon_00c`, or its number `3`) or `all` (a loop for
 every set) is written as an animation of that name, holding rotation (and position) keys per frame at 30 a second (frame N of the
-Blender timeline is frame N of the game's) for each new bone, and for the cape, skirt, collar and hair joints the rig has
-(`mant*`, `skirt*`, `eri_*`, `hair*`); other rig bones' tracks are left out, as the donor's own keys move them.
+Blender timeline is frame N of the game's) for every joint it keys. Each is a layer the figure builder puts on the motion under
+it (`yo3_data::rigs::layer`): on a new bone its motion from rest, on the donor's own bones and the cape, skirt, collar and hair
+joints a change on the game's keys (docs/3d/pieces.md, "Motion of your own"). The game's own motion in a character file (actions
+`NN name`) is never written.
 
 Checking against the rig: with `--rig rig-np005.glb` (or $YO3_RIG, or logs/models/rig/rig-np005.glb, which `task models:rig`
 writes, when it exists) every weighted joint must be a bone of that rig, in its place, or the conversion stops naming the bone and the
@@ -237,12 +239,18 @@ def new_bones(weighted, rig, rig_pos, positions, nodes, parent_of, node_named, j
             raise ValueError('the bone %r is where the rig\'s %r is: a renamed rig bone? (do not rename bones: only weights matter; a new bone needs a name and a place of its own)' % (jn, near[0]))
     return new
 
+import re
+GAME_MOTION = re.compile(r'^\d\d ')    # the game's own motion in a character file (`03 summon_00c`, motion.blender.py): never written
+
 def animations(g, nodes, parent_of, node_named, pos, emit):
     """The part's own animations: {action name: {joint: [(kind, [(frame, floats)])]}} from the glTF's animations, for the joints
     named in `emit`. Rotation keys are the stored form the game reads (w, then x, y, z of the inverse, in the game's axes) as
     the turn of the bone from its bind pose in the world's axes at bind, relative to its parent; position keys the joint's local
-    offset in the game's axes. One key per frame at 30 a second (Blender frame N = game frame N); a joint whose action never
-    leaves its bind pose has no track. Returns (animations, notes): notes name the sampling rates that do not fit."""
+    offset in the game's axes, and beside them the change of position alone in the world's axes (track kind 3,
+    `yo3_data::rigs::POSITION_CHANGE`: on a joint of the donor's own the action is a layer on the game's keys, and the figure
+    adds that change to the joint's position). One key per frame at 30 a second (Blender frame N = game frame N); a joint whose
+    action never leaves its bind pose has no track. The game's own motion in the file (actions `NN name`) is left out: it is
+    made from the player's game files. Returns (animations, notes): notes name the sampling rates that do not fit."""
     j = g.j
     wrot = {}
     def world_rot(i):
@@ -253,6 +261,7 @@ def animations(g, nodes, parent_of, node_named, pos, emit):
     out, notes = {}, []
     for ai, anim in enumerate(j.get('animations', [])):
         name = anim.get('name') or 'animation%d' % ai
+        if GAME_MOTION.match(name): continue
         chans = {}
         for ch in anim['channels']:
             node, path = ch['target'].get('node'), ch['target']['path']
@@ -284,7 +293,7 @@ def animations(g, nodes, parent_of, node_named, pos, emit):
                 u = (t - times[k - 1]) / ((times[k] - times[k - 1]) or 1.0)
                 if path == 'rotation': return q_slerp(tuple(vals[k - 1]), tuple(vals[k]), u)
                 return tuple(a + (b - a) * u for a, b in zip(vals[k - 1], vals[k]))
-            rot_keys, pos_keys, last, moved_r, moved_p = [], [], None, False, False
+            rot_keys, pos_keys, change_keys, last, moved_r, moved_p = [], [], [], None, False, False
             for f in range(f0, f1 + 1):
                 t = f / FPS
                 if 'rotation' in c:
@@ -301,29 +310,31 @@ def animations(g, nodes, parent_of, node_named, pos, emit):
                     here = pos[node]; up = pos[p] if p is not None else (0.0, 0.0, 0.0)
                     rest = (here[0] - up[0], here[1] - up[1], -(here[2] - up[2]))        # the part's own frame offset, game axes
                     pos_keys.append((f, (rest[0] + dv[0], rest[1] + dv[1], rest[2] - dv[2])))
+                    change_keys.append((f, (dv[0], dv[1], -dv[2])))
                     moved_p = moved_p or max(abs(x) for x in dv) > 1e-3
             tracks = []
             if rot_keys and moved_r: tracks.append((0, rot_keys))
-            if pos_keys and moved_p: tracks.append((2, pos_keys))
+            if pos_keys and moved_p:
+                tracks.append((2, pos_keys))
+                tracks.append((3, change_keys))
             if tracks: joints[jn] = tracks
         if joints: out[name] = joints
     return out, notes
 
-def part_animations(g, rig):
-    """(animations, notes, ignored) of a glb read against a rig (`rig_joints()`, or None): `animations()` for the joints that are
-    new bones or the rig's swinging ones, and `ignored`, the other joints some action moves (the donor's keys move those)."""
+def part_animations(g, rig=None):
+    """(animations, notes, layers) of a glb: `animations()` for every joint, and `layers`, the joints keyed that are the donor's
+    own (in `rig`, `rig_joints()`, and not a cape, skirt, collar or hair joint): on those an action is a layer on the game's
+    motion (`yo3_data::rigs::layer`). Without a rig, no joint is named a layer."""
     j = g.j; nodes = j['nodes']
     parent_of = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
     node_named = {n.get('name'): i for i, n in enumerate(nodes)}
     joint_nodes = {k for sk in j.get('skins', []) for k in sk['joints']}
     pos = world_positions(j)
     names = {nodes[k].get('name', '') for k in joint_nodes}
-    emit = {n for n in names if (rig is not None and n not in rig) or is_swinging_name(n)}
     if not j.get('animations'): return {}, [], []
-    mine, notes = animations(g, nodes, parent_of, node_named, pos, emit)
-    every, _ = animations(g, nodes, parent_of, node_named, pos, names)
-    ignored = sorted({jn for a in every.values() for jn in a} - {jn for a in mine.values() for jn in a} - emit)
-    return mine, notes, ignored
+    mine, notes = animations(g, nodes, parent_of, node_named, pos, names)
+    layers = sorted({jn for a in mine.values() for jn in a if rig is not None and jn in rig and not is_swinging_name(jn)})
+    return mine, notes, layers
 
 def animation_tops(anims):
     """The yo3mdl animation items (`0x28`) for `animations()`'s result, and the frame rate item that goes before them."""
@@ -404,8 +415,8 @@ def convert(data, name, rig=None, rename=None, frame_name=None, expressions=None
         positions = {n: (pos[node_named[n]][0], pos[node_named[n]][1], -pos[node_named[n]][2]) for n in weighted if n in node_named}
         new = new_bones(weighted, rig, rig, positions, nodes, parent_of, node_named, joint_nodes)
         check_joints(weighted - new, rig, positions)
-    # The part's own animations: for the new bones and the rig's cape, skirt, collar and hair joints.
-    emit = {n.get('name') for k, n in enumerate(nodes) if k in joint_nodes and ((rig is not None and n.get('name') not in rig) or is_swinging_name(n.get('name', '')))}
+    # The part's own animations: the new bones', the cape, skirt, collar and hair joints', and the layers on the donor's own joints.
+    emit = {n.get('name') for k, n in enumerate(nodes) if k in joint_nodes}
     anims, notes = animations(g, nodes, parent_of, node_named, pos, emit) if j.get('animations') and emit else ({}, [])
     for note in notes: print('note: ' + note, file=sys.stderr)
     items, tops = [], []

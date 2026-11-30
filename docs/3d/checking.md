@@ -34,7 +34,7 @@ rule, each with its fix. What Dartz's export showed, and what each means:
 | `textures … 512x512 / 1024x1024` | WARN | Bigger than needed ([painting](painting.md#the-game-draws-without-lighting)) |
 | `motion … joints have no keys … stay rigid` | WARN | Joints no set moves (the pupils; a hair rim); fine where nothing should move |
 | `face … vertices follow the eye, lid, brow or jaw joints` | WARN | Expected for a rigged face; wrong for a painted one ([faces](faces.md#two-kinds-of-face)) |
-| `animation action 'NN name' is not the name … of the 53 sets`, `… move the rig bones … left out` | WARN | The game's own motion travelling with the export; ignored ([pieces](pieces.md#bones-and-animation-of-your-own)) |
+| `animation a layer on the game's motion for the donor's bones …` | PASS | Your motion on the arms, head or hips: a change on the game's keys ([motion of your own](pieces.md#motion-of-your-own)) |
 | `materials N materials` | WARN | Each material is a mesh and a picture the game loads |
 
 ## Compare with game
@@ -42,8 +42,12 @@ rule, each with its fix. What Dartz's export showed, and what each means:
 `task models:match -- FILE.blend` (and every export, and the panel's button) renders the picker and four cut-ins (draw, summon,
 attack, damage) in Blender's game view and with the launcher's renderer from the exported pieces, side by side with the difference
 (pink: differs), into `logs/models/match/NPC/match.png`. It fails above 2% of the figure. `--shots 46@0,summon_00c@0.5,43@102`
-picks shots (a set's name or number, at a frame or a fraction of its length). Nothing is installed (the pieces are converted under
-scratch names).
+picks shots (a set's name or number, at a frame or a fraction of its length; `layers` adds a third and the middle of each set your
+own motion changes, which the default shots include). Nothing is installed (the pieces are converted under scratch names).
+
+- **Your own motion** ([layers](pieces.md#motion-of-your-own)) is compared too. Proved 2026-11-30 on the doll as Sartorius: the right
+  arm raised 70 degrees and the hips 4 forward in `summon_00c`, a nod in every set, matched within 0.02 to 0.25% (the card on the disk
+  aside: the game shows the summoned card's face, Blender the reference card's back).
 
 - At `yo3_width` 1.0 Dartz matches within 0.00 to 0.21% over ten shots, the face included.
 - At his 0.95 the disk and cuffs differ by a few pixels in some poses (up to about 10% of the figure in the picker): that is the

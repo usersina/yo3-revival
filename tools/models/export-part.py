@@ -28,6 +28,30 @@ def as_designed(rig):
         return
     with designed(): yield
 
+@contextmanager
+def own_actions_only():
+    """The file's own actions exported, never the game's motion in it (actions marked `yo3_motion`: the 53 sets, their cameras
+    and the hands' showing): it is made from the player's game files, no part carries it, and sampling it was most of an export's
+    time. Through the glTF exporter's action filter (the scene's `gltf_action_filter`, which its UI fills)."""
+    import bpy
+    S = bpy.types.Scene
+    try:
+        import io_scene_gltf2
+        made = not hasattr(S, 'gltf_action_filter')
+        if made:
+            S.gltf_action_filter = bpy.props.CollectionProperty(type=io_scene_gltf2.GLTF2_filter_action)
+            S.gltf_action_filter_active = bpy.props.IntProperty()
+    except (ImportError, AttributeError):
+        yield; return
+    items = bpy.data.scenes[0].gltf_action_filter
+    items.clear()
+    for a in bpy.data.actions:
+        it = items.add(); it.action = a; it.keep = not a.get('yo3_motion')
+    try: yield
+    finally:
+        items.clear()
+        if made: del S.gltf_action_filter; del S.gltf_action_filter_active
+
 KINDS = ('hair', 'outfit', 'cape', 'accessory', 'disk')
 
 
@@ -59,7 +83,9 @@ def export(collections, out):
     bad = problems(bpy, objs, rig)
     if bad: sys.exit('not exported:\n  ' + '\n  '.join(bad))
     if bpy.context.object and bpy.context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
-    with as_designed(rig):          # first: a piece the view hid can't be selected, and an unselected piece isn't written
+    # the exporter takes a rig's actions only when it has animation data: a file whose rig never played one exported none
+    if rig.animation_data is None: rig.animation_data_create()
+    with as_designed(rig), own_actions_only():          # first: a piece the view hid can't be selected, and an unselected piece isn't written
         for ob in bpy.data.objects: ob.select_set(False)
         for ob in objs + [rig]:
             ob.hide_set(False); ob.select_set(True)

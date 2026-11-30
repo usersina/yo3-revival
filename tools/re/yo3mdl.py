@@ -169,7 +169,7 @@ def write_node(w, nd):
     w.u8(0)
 
 def parse_keys(r, cam=False):
-    ktype = r.u8(); n = r.u16(); sz = {0: 18, 1: 14, 2: 14, 9: 3}.get(ktype)
+    ktype = r.u8(); n = r.u16(); sz = {0: 18, 1: 14, 2: 14, 3: 14, 9: 3}.get(ktype)   # 3: our own parts' position change (yo3_data::rigs)
     assert sz, 'key type %d' % ktype
     return (ktype, [r.raw(sz) for _ in range(n)])
 

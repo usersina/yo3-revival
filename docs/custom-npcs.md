@@ -694,30 +694,40 @@ bones as **children of rig bones** (or of earlier new ones), weight meshes to th
   `posture_00a` or `posture_00b`), its number among the donor's 53 (0 to 52), or a stem prefix ending in `*` (`summon_*`, `summon_0*`).
   `all` is the loop. Frame N of the Blender timeline is frame N of the game (Blender 5.3's exporter writes a key at frame N as N/30
   seconds; the scene must be at 30 fps: the check warns for keys between frames).
-- **Which joints.** Tracks are written for new bones and for the rig's swinging joints (`mant*`, `skirt*`, `eri_*`, `hair*`, not
-  `...root`): the others are the donor's, which its keys move, and a track on them is listed by the check as left out. One rotation key a
-  frame (`rotate = bind-relative turn in the world's axes at bind`: for bone `j` with parent `p`, rest rotations `L0` and `Rb`
-  (the parent's world rest rotation) and a sampled local rotation `L(t)`, the key is `Rb (L(t) L0^-1) Rb^-1`, mirrored for the game's -z
-  and stored inverted as the game's keys are), and a position key a frame when the bone's location moves (the part's own offset plus the
-  parent-axes delta, in the game's axes). A joint that no action moves gets no track. Scale keys are not read.
-- **In the figure.** `rigs::apply` (called from `figure::compose` after the master's keys are lent and before the baked follow-through) writes into
-  each set, for joints that the figure added or that are swinging and exist: the tracks of an action named for the set (later parts
-  override earlier ones), else those of `all`, **looped**: one key a frame from 1 to the set's last keyed frame at the action's phase
-  `first + (frame - 1) mod (last - first)`, so a 30-frame loop (keys 1 to 31) repeats and closes in the picker's 91-frame idle (90 is a multiple
-  of 30, 18, 45). The donor's other keys and the baked swing are untouched; `bake::swing_skipping` leaves the joints a part keyed (per set)
-  alone. `motion=none` does not stop a part's keys. A player item drops the animations (`install.py`: `drop_animations`).
+- **Which joints.** Tracks are written for every joint an action keys, except in the game's own motion (actions `NN name`, which the
+  export leaves out anyway). One rotation key a frame (`rotate = bind-relative turn in the world's axes at bind`: for bone `j` with
+  parent `p`, rest rotations `L0` and `Rb` (the parent's world rest rotation) and a sampled local rotation `L(t)`, the key is
+  `Rb (L(t) L0^-1) Rb^-1`, mirrored for the game's -z and stored inverted as the game's keys are), and, when the bone's location moves,
+  a position key a frame (the part's own offset plus the delta, in the game's axes) and beside it the delta alone in the world's
+  axes (track kind 3, `rigs::POSITION_CHANGE`, our own part files only). A joint that no action moves gets no track. Scale keys are
+  not read.
+- **In the figure: layers.** `rigs::layer` (called from `figure::compose`) puts every action on top of the motion under it, as
+  Blender's Combine blending does in the game view: first on the donor's own joints, after the master's keys are lent and before the
+  baked follow-through (which then swings from the changed body); then on the swinging joints and the parts' new bones, after it (on
+  top of their swing, or from rest). In each set a joint takes `all`, **looped** (one key a frame at the action's phase
+  `first + (frame - 1) mod (last - first)`, so a 30-frame loop with keys 1 to 31 repeats and closes in the picker's 91-frame idle; 90
+  is a multiple of 30, 18, 45), then the action named for the set on top (of several parts' copies of one action, the last). A layer
+  key `d` (the turn above) and position change `v` turn the game's local matrix `L` (row vectors) into `B^-1 d B L` with `v B(parent)`
+  added to its position, `B` the joint's inverse bind as the designer's rig binds it (`render::rig_inverse_binds`, completed by
+  `render::complete_inverse_binds`): exactly Blender's `S' = S'(parent) S(parent)^-1 T(v) S d` for skinning matrices `S`, proved on a
+  joint bound turned (`a_layer_on_a_game_joint_moves_it_as_blender_combines_it_over_the_game_keys`). Every frame of the set gets a key;
+  the figure gets only the game's kinds of track. `figure::compose_with` leaves the layers out (`Layers::None`, `Layers::Body`) for
+  `examples/figure_motion.rs`, which gives Blender the motion under them. `motion=none` does not stop a part's keys. A player item
+  drops the animations (`install.py`: `drop_animations`).
 - **Tools.** The check's *bones* line accepts them and lists them; its *animation* rule lists each action (the set, the frames, the joints),
-  warns for a name that is none of the 53 sets (with the nearest), keys between frames, a loop that does not divide the idle's 90 frames, and rig
-  bones with keys; *motion* leaves new bones to it. `blender_part.add_bones` and `blender_part.action` build bones and actions from a
-  script; `export-part.py` exports with `export_animations=True, export_animation_mode='ACTIONS'`.
+  warns for a name that is none of the 53 sets (with the nearest), keys between frames and a loop that does not divide the idle's 90 frames,
+  and names the layers on the donor's own bones; *motion* leaves new bones to it. `blender_part.add_bones` and `blender_part.action` build bones and actions from a
+  script; `export-part.py` exports with `export_animations=True, export_animation_mode='ACTIONS'`, the rig given animation data (the exporter
+  skips a rig without it) and the game's motion filtered out.
 
 Worked example: `tools/models/angel-wings.blender.py` (`own:angel_wings`, committed, 25 KB): two wings of six rigid feathers on `_01`
 and six on `_02` each, bones `wing_L_01`, `wing_L_02` (and `R`) from `upper_02`; an `all` flap of 30 frames and a `summon_00c` that
-opens them. Tests: `test_gltf_to_mdl.py` (a new bone accepted, hung from nothing / badly named / renamed refused, an action's keys in the
-game's axes and at 30 a second, a still or donor-bone action leaves nothing), `test_part_tools.py` (the check's lines, the set names by
+opens them on top of the flap (since 2026-11-30: layers stack; it replaced the flap before). Tests: `test_gltf_to_mdl.py` (a new bone
+accepted, hung from nothing / badly named / renamed refused, an action's keys in the game's axes and at 30 a second, a still action
+leaves nothing, a donor-bone action written as a layer and the game's own motion never), `test_part_tools.py` (the check's lines, the set names by
 stem and `*`, a loop that does not fit the idle, `drop_animations`), `rigs.rs` unit tests and `models.rs`
 `an_own_part_with_new_bones_and_actions_flaps_in_every_set_and_spreads_in_the_summon` (frames, parents, the flap in all 53 sets,
-the summon's own 108 keys, the idle's loop closing). Looked at: the preview sheet and GIFs on np005, np003, np009 and np016. Live (2026-11-28, scratch server on 27443/28080, headless client `:79`, Dartz wearing the cape, the robe skirt and `own:angel_wings`, going second): the picker, the talk and the janken face show the wings behind his shoulders, and in "I set a monster." the wings spread behind him. The first wings had an `accessory...` material and showed over his chest in the cut-ins (the game draws that kind over what is in front of it); with `body...` they sit behind him as in the preview. Collisions were seen only in the renderer's pictures (`part_preview --views body`, with and without `YO3_NO_COLLISION=1`: `summon_30c` and `f_invoke_10b`), not live.
+the summon's keys to its end, the idle's loop closing). Looked at: the preview sheet and GIFs on np005, np003, np009 and np016. Live (2026-11-28, scratch server on 27443/28080, headless client `:79`, Dartz wearing the cape, the robe skirt and `own:angel_wings`, going second): the picker, the talk and the janken face show the wings behind his shoulders, and in "I set a monster." the wings spread behind him. The first wings had an `accessory...` material and showed over his chest in the cut-ins (the game draws that kind over what is in front of it); with `body...` they sit behind him as in the preview. Collisions were seen only in the renderer's pictures (`part_preview --views body`, with and without `YO3_NO_COLLISION=1`: `summon_30c` and `f_invoke_10b`), not live.
 
 ### Which rig: any donor
 

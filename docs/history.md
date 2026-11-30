@@ -69,6 +69,26 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-30 — Motion of your own: layers on the game's, in Blender and in the game
+
+The owner asked what rigging would take. The client turned out to need little: it plays per-joint keys by set number and
+looks up only five joint names. What was missing was ours: the converter dropped every key on the donor's own bones, so a
+designer could animate wings and capes but not an arm. Copying the game's keys into a part would have put Konami's motion in
+the repository, so an action of the designer's is a **layer**: in Blender it plays above the set's game action with Combine
+blending, keys going into it as the change from the game's pose; the part carries only that change; and the figure builder
+(`rigs::layer`) puts it on the donor's keys on the player's machine, the same way: a turn in the joint's own axes at bind
+after its keys, a position change in its parent's. A unit test holds the builder to Blender's sum on a joint bound turned
+(as the GX bodies bind theirs), with `all` and a set's own action stacked. One rule now for every bone: on the body, on top
+of the game's keys; on cape and hair joints, on top of the swing, which is baked from the changed body; on new bones, from
+rest (so the example wings now open on top of their flap). Blender's motion export gives the game's motion under the layers.
+
+The first Compare with game on a test layer (the doll's right arm raised in a summon) showed Blender right and the game
+unchanged: Blender's glTF exporter writes no action for a rig without animation data, which a fresh file's rig is. The export
+now creates it and exports the file's own actions only (the game's 53 sets had been sampled into every export for nothing).
+Then the doll as Sartorius with the arm raised 70 degrees and the hips 4 forward in `summon_00c` and a nod in every set
+matched within 0.02 to 0.25%; the comparison's shots include each layered set by default. The panel's Edit this set / Edit
+every set / Done pose the rig over the game view with its bones as sticks in front.
+
 ## 2026-11-29 — The game view: Blender shows what the game shows, and proves it
 
 The face work on Dartz kept going round: scratch scripts reshaped and repainted the face, the game's renderer judged it, and

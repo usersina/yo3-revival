@@ -34,7 +34,7 @@ faces. Anything made for a character can also become an item players wear.
 | [Faces](faces.md) | How the game's faces are built (planes, eye openings, eyeballs, the mouth slit), painted and rigged faces, the face joints, expressions, eyes, mouth, ears, and the method that made Dartz's face |
 | [Heads and hair](heads-and-hair.md) | Closing the head under the hair as the game does, the see-through test, hair that swings, the picker's height limit, pieces worn on the head |
 | [Painting](painting.md) | Unlit paint, skin tones, picture sizes, the face's swatch layout, Paint face, expression pictures, keeping pictures in the file |
-| [Pieces and motion of your own](pieces.md) | Recipes by kind of piece (hair, cape, robe, collar, outfit, face, accessory, disk), new bones and their animation |
+| [Pieces and motion of your own](pieces.md) | Recipes by kind of piece (hair, cape, robe, collar, outfit, face, accessory, disk), your own motion layered on the game's, new bones and their animation |
 | [Donors, figures, items](donors-and-figures.md) | Which donor, the figure line's options, player items and character sets, portraits and duel faces |
 | [Checking](checking.md) | Every layer of proof: Check, the part checks, Compare with game, the see-through test, multi-angle sheets, against the game's own, live |
 | [Export and delivery](export.md) | `task models:character`, what it installs and changes, the game-mesh mark, the live check, commits, the delivery checklist |
@@ -50,7 +50,7 @@ painted costs both again.
 | Layer | What it is | In this project |
 | --- | --- | --- |
 | **Mesh** (the shape) | The surface: a few hundred flat triangles per piece, like a paper sculpture | Low-poly planes, as the game's own ([faces](faces.md#how-the-games-faces-are-built)) |
-| **Rig** (how it moves) | The game's fixed skeleton and its 53 animations; *weighting* says which joints carry each point | You never move the skeleton; you weight to it ([game model](game-model.md)) |
+| **Rig** (how it moves) | The game's fixed skeleton and its 53 animations; *weighting* says which joints carry each point | You never move the skeleton; you weight to it ([game model](game-model.md)), and change its motion with layers of your own ([motion](pieces.md#motion-of-your-own)) |
 | **Paint** (the colour) | One small picture per material wrapped on by the UV map | No lighting in the game: all shading is painted ([painting](painting.md)) |
 
 ## Principles learned the hard way
@@ -77,6 +77,7 @@ painted costs both again.
 | Bind pose, inverse bind | The skeleton at rest; a part stores, per joint, the matrix that undoes the joint's rest place |
 | Face joints | The eye, pupil, lid, brow, lip and jaw joints the game animates in its cut-ins |
 | Game view | The YO3 panel in Blender: the file seen exactly as the game shows it |
+| Layer | An action of yours on the rig, named for a set or `all`: a change put on top of the game's motion, in Blender and in the game |
 | Compare with game | `task models:match`: Blender's game view and the launcher's renderer side by side |
 | See-through test | The game's camera shots on magenta, counting magenta enclosed by the figure ([checking](checking.md#the-see-through-test)) |
 | `yo3_game` | The mark on a piece taken from the game's own files; the export installs nothing while one carries it |

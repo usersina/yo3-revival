@@ -70,6 +70,65 @@ print('RESULT ' + json.dumps(res))
 '''
 
 
+LAYERS = r'''
+import bpy, json, math, os, sys
+from mathutils import Quaternion
+sys.path.insert(0, %(here)r)
+import gameview
+out = %(out)r
+res = {}
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene; sc.render.fps = 30
+arm = bpy.data.armatures.new('rig'); rig = bpy.data.objects.new('rig', arm); sc.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
+up = arm.edit_bones.new('upper_02'); up.head = (0, 0, 120); up.tail = (0, 0, 140)
+ra = arm.edit_bones.new('R_arm_01'); ra.head = (-20, 0, 140); ra.tail = (-45, 0, 140); ra.parent = up
+bpy.ops.object.mode_set(mode='OBJECT')
+for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
+col = bpy.data.collections.new('outfit'); sc.collection.children.link(col)
+me = bpy.data.meshes.new('body'); me.from_pydata([(-20, 0, 135), (-45, 0, 135), (-45, 0, 145)], [], [(0, 1, 2)]); me.uv_layers.new()
+body = bpy.data.objects.new('body', me); col.objects.link(body); body.parent = rig
+body.modifiers.new('rig', 'ARMATURE').object = rig
+body.vertex_groups.new(name='R_arm_01').add([0, 1, 2], 1.0, 'REPLACE')
+m = bpy.data.materials.new('bodyX'); m.use_nodes = True; me.materials.append(m)
+tex = m.node_tree.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.new('b.png', 4, 4); tex.image.pack()
+m.node_tree.links.new(tex.outputs['Color'], next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'])
+def keyed(name, bone, frames):
+    a = bpy.data.actions.new(name); a.use_fake_user = True
+    slot = a.slots.new(id_type='OBJECT', name='rig'); cb = a.layers.new('L').strips.new(type='KEYFRAME').channelbag(slot, ensure=True)
+    for i in range(4):
+        fc = cb.fcurves.new('pose.bones["%%s"].rotation_quaternion' %% bone, index=i)
+        for f, q in frames: fc.keyframe_points.insert(f, q[i])
+    return a
+qz = lambda deg: tuple(Quaternion((0, 0, 1), math.radians(deg)))
+# the game's motion of a set: the arm turning 30 degrees about z over 20 frames
+game = keyed('03 summon_00c', 'R_arm_01', [(0, qz(0)), (20, qz(30))]); game['yo3_motion'] = 'rig'
+rig['yo3_motion_sets'] = json.dumps([['03 summon_00c', 21]])
+# the file's layer for it: 20 degrees more about the bone's x
+layer = keyed('summon_00c', 'R_arm_01', [(0, tuple(Quaternion((1, 0, 0), math.radians(20)))), (20, tuple(Quaternion((1, 0, 0), math.radians(20))))])
+gameview.register()
+gameview.play_set('03 summon_00c'); sc.frame_set(10)
+pb = rig.pose.bones['R_arm_01']
+want = Quaternion(qz(15)) @ Quaternion((1, 0, 0), math.radians(20))
+res['played'] = [list(pb.matrix_basis.to_quaternion()), list(want)]
+res['tracks'] = [(t.name, [st.blend_type for st in t.strips]) for t in rig.animation_data.nla_tracks]
+res['active'] = [rig.animation_data.action.name, rig.animation_data.action_blend_type]
+# posing and keying goes into the layer as a change: the pose shown is the pose keyed
+target = Quaternion(qz(15)) @ Quaternion((0, 1, 0), math.radians(40))
+pb.rotation_quaternion = target
+pb.keyframe_insert('rotation_quaternion', frame=10)
+sc.frame_set(0); sc.frame_set(10)
+stored = Quaternion([next(fc for fc in gameview.action_curves(layer) if fc.array_index == i).evaluate(10) for i in range(4)])
+res['keyed'] = [list(pb.matrix_basis.to_quaternion()), list(target), list(stored), list(Quaternion((0, 1, 0), math.radians(40)))]
+with gameview.designed():
+    res['designed'] = [list(pb.matrix_basis.to_quaternion()), rig.animation_data.use_nla, rig.animation_data.action is None]
+res['after'] = [rig.animation_data.use_nla, rig.animation_data.action.name]
+res['shots'] = gameview.layered_shots(['46@0', 'layers'])
+path = os.path.join(out, 'layers.blend'); bpy.ops.wm.save_as_mainfile(filepath=path)
+print('RESULT ' + json.dumps(res))
+'''
+
+
 def glb_json(path):
     with open(path, 'rb') as f: data = f.read()
     n = struct.unpack('<I', data[12:16])[0]
@@ -135,6 +194,56 @@ class GameView(unittest.TestCase):
                         os.path.join(HERE, 'charfile.blender.py'), '--', '--json', js], capture_output=True, text=True, timeout=300)
         with open(js) as f: face = next(o for o in json.load(f)['objects'] if o['name'] == 'face')
         self.close([face['box'][0][0], face['box'][1][0], face['box'][1][1]], [-5, 5, 160])
+
+
+@unittest.skipUnless(shutil.which('blender'), 'needs Blender')
+class Layers(unittest.TestCase):
+    """The file's own motion: each action a layer on the game's (Combine), played in the game view, keyed as a change, off in the
+    design, and exported alone."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix='yo3-layers-')
+        script = os.path.join(cls.tmp, 'make.py')
+        with open(script, 'w') as f: f.write(LAYERS % {'here': HERE, 'out': cls.tmp})
+        r = subprocess.run(['blender', '--background', '--factory-startup', '--python-exit-code', '1', '--python', script],
+                           capture_output=True, text=True, timeout=300)
+        line = next((l for l in r.stdout.splitlines() if l.startswith('RESULT ')), None)
+        if line is None: raise AssertionError((r.stdout + r.stderr)[-3000:])
+        cls.res = json.loads(line[7:])
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def same_turn(self, a, b):
+        self.assertAlmostEqual(abs(sum(x * y for x, y in zip(a, b))), 1.0, places=4, msg='%s vs %s' % (a, b))
+
+    def test_the_set_plays_the_games_motion_with_the_layer_on_top(self):
+        played, want = self.res['played']
+        self.same_turn(played, want)
+        self.assertEqual(self.res['tracks'], [['YO3 game', ['REPLACE']]])
+        self.assertEqual(self.res['active'], ['summon_00c', 'COMBINE'])
+
+    def test_a_pose_keyed_goes_into_the_layer_as_the_change_from_the_games_motion(self):
+        shown, target, stored, change = self.res['keyed']
+        self.same_turn(shown, target)
+        self.same_turn(stored, change)
+
+    def test_the_design_has_no_motion_and_the_layer_comes_back(self):
+        basis, nla, none = self.res['designed']
+        self.same_turn(basis, [1, 0, 0, 0])
+        self.assertEqual((nla, none), (False, True))
+        self.assertEqual(self.res['after'], [True, 'summon_00c'])
+
+    def test_the_match_shoots_the_layered_set(self):
+        self.assertEqual(self.res['shots'], ['46@0', 'summon_00c@0.3', 'summon_00c@0.5'])
+
+    def test_the_export_carries_the_layer_and_never_the_games_motion(self):
+        out = os.path.join(self.tmp, 'outfit.glb')
+        r = subprocess.run(['blender', '--background', '--factory-startup', os.path.join(self.tmp, 'layers.blend'), '--python',
+                            os.path.join(HERE, 'export-part.py'), '--', '--collection', 'outfit', '--out', out], capture_output=True, text=True, timeout=300)
+        self.assertTrue(os.path.isfile(out), (r.stdout + r.stderr)[-2000:])
+        self.assertEqual([a['name'] for a in glb_json(out).get('animations', [])], ['summon_00c'])
 
 
 if __name__ == '__main__':

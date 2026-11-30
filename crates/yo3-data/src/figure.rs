@@ -414,6 +414,24 @@ pub type Built = (Vec<u8>, Vec<(String, Vec<u8>)>);
 /// The figure `parts` wear on `donor` (a game NPC body's `.mdl`): the model, and the textures it names (file name, PNG)
 /// read from `data/avatar/`. `read` gives a game file by its path (`data/avatar/mh001.mdl`).
 pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<Built, String> {
+    compose_with(donor, read, figure, Layers::All)
+}
+
+/// Which of the parts' own actions ([`crate::rigs::layer`]) [`compose_with`] applies. Blender plays the layers itself over the
+/// motion under them (`examples/figure_motion.rs`), so it asks for the figure without them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layers {
+    /// None: the game's motion, and the follow-through baked from it.
+    None,
+    /// The layers on the donor's own joints, and the follow-through baked from that motion; not those on the cape, skirt,
+    /// collar and hair joints or the parts' new bones.
+    Body,
+    /// Every layer: the figure the game shows.
+    All,
+}
+
+/// [`compose`], applying the parts' layers as `layers` says.
+pub fn compose_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, layers: Layers) -> Result<Built, String> {
     let parts: Vec<&Part> = figure.parts.iter().chain(figure.disk.iter()).chain(figure.hands.iter()).collect();
     let own_or_game = |path: &str| own_part(path).or_else(|| read(path));
     let read = &own_or_game;
@@ -636,15 +654,21 @@ pub fn compose(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
             index += 1;
         }
     }
-    // The parts' own keys (a designer's new bones, animated in Blender: `rigs`) for the joints they added and for the swinging joints
-    // the model has; the baked follow-through leaves those alone.
-    let own_keys = {
-        let allowed = |j: &[u8]| added.iter().any(|a| a == j) || (crate::bake::is_swinging(j) && names.contains(j));
-        crate::rigs::apply(&mut model, &part_actions, &allowed)
-    };
-    // Follow-through for the cape, skirt, collar and hair joints the parts brought: from the body's own motion in each set,
-    // where the master's keys leave them still (or everywhere).
-    crate::bake::swing_skipping(&mut model, &added, figure.swing, &own_keys);
+    // The parts' own actions (`rigs`: keyed in Blender), each a layer on the motion under it, as Blender's Combine blending
+    // stacks them: first on the donor's own joints (an arm, the head, the hips), on top of the donor's keys; then the
+    // follow-through of the cape, skirt, collar and hair joints the parts brought, baked from that motion where the master's keys
+    // leave them still (or everywhere); then on those joints and the parts' new bones (wings, a tail), on top of their keys or
+    // their rest. Skinned as the designer's rig binds them.
+    let body = |j: &[u8]| names.contains(j) && !added.iter().any(|a| a == j) && !crate::bake::is_swinging(j);
+    let rest = |j: &[u8]| names.contains(j) && !body(j);
+    let inverse = if layers != Layers::None && part_actions.iter().any(|a| !a.joints.is_empty()) {
+        let faces: Vec<Model> = ["data/avatar/mf001.mdl", "data/avatar/ff000.mdl"].iter().filter_map(|n| read(n)).filter_map(|b| Model::parse(&b).ok()).collect();
+        let rig = crate::render::rig_inverse_binds(&model, &Model::parse(donor)?, &faces);
+        Some(crate::render::complete_inverse_binds(&model, &rig))
+    } else { None };
+    if let Some(inverse) = &inverse { crate::rigs::layer(&mut model, &part_actions, &body, inverse); }
+    crate::bake::swing(&mut model, &added, figure.swing);
+    if layers == Layers::All && let Some(inverse) = &inverse { crate::rigs::layer(&mut model, &part_actions, &rest, inverse); }
     if figure.head != 1.0 { scale_head(&mut model, &bind, figure.head) }
     if figure.scale != 1.0 || figure.width != 1.0 {
         let (s, w) = (figure.scale, figure.scale * figure.width);

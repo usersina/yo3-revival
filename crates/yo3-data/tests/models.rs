@@ -863,20 +863,21 @@ fn an_own_part_with_new_bones_and_actions_flaps_in_every_set_and_spreads_in_the_
     for (i, s) in sets.iter().enumerate() {
         for j in wings {
             let keys = rot(s, j).unwrap_or_else(|| panic!("set {i} ({}) keys {}", String::from_utf8_lossy(&s.name), String::from_utf8_lossy(j)));
+            // one key a frame, from 0 to the set's end
+            assert_eq!(frame(&keys[0]), 0);
             if s.name == b"summon_00c" {
-                assert_eq!(keys.len(), 108, "the summon set takes its own action, one key a frame to the set's end");
+                assert_eq!(keys.len(), 109, "the summon set: the loop with its own action on top");
             } else {
-                // `all`: a 30-frame loop repeated over the set's length, one key a frame: frame 31 is frame 1 again
-                assert!(keys.len() > 30 && (w(&keys[0]) - w(&keys[30])).abs() < 1e-4, "set {i}: the flap loops every 30 frames");
-                assert_eq!(frame(&keys[0]), 1);
+                // `all`: a 30-frame loop repeated over the set's length: frame 31 is frame 1 again
+                assert!(keys.len() > 31 && (w(&keys[1]) - w(&keys[31])).abs() < 1e-4, "set {i}: the flap loops every 30 frames");
             }
         }
     }
-    // The picker's idle (set 46, 91 frames) takes three whole flaps and loops: its last key is its first
+    // The picker's idle (set 46, frames 1 to 91) takes three whole flaps and loops: its last key is its first
     let idle = sets[46];
     let keys = rot(idle, b"wing_L_01").unwrap();
-    assert_eq!(keys.len(), 91);
-    assert!((w(&keys[0]) - w(&keys[90])).abs() < 1e-4);
+    assert_eq!(keys.len(), 92);
+    assert!((w(&keys[1]) - w(&keys[91])).abs() < 1e-4);
     // The summon spreads the wings wider than the flap ever does
     let spread = |keys: &Vec<Vec<u8>>| keys.iter().map(|k| 1.0 - w(k)).fold(0.0f32, f32::max);
     assert!(spread(&rot(sets[3], b"wing_L_02").unwrap()) > spread(&rot(idle, b"wing_L_02").unwrap()), "the summon opens the wings further than the idle flap");
