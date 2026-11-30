@@ -90,7 +90,10 @@ blocker.useHandCursor = false;
 _root.yo3TeamOpen = true;
 GD.call("YO3TagShown", [true]);
 screen.yo3Saved = function (text) {
-    GD.call("setHelpText", [text]);
+    if (text != "") {
+        GD.call("setHelpText", [text]);
+        return;
+    }
     GD.call("YO3TagShown", [false]);
     _root.yo3TeamOpen = false;
     screen.unloadMovie();
@@ -124,6 +127,13 @@ function portrait(name, depth, x, y, slot) {
     var face = stage.createEmptyMovieClip(name + "face", depth);
     face._x = x;
     face._y = y;
+    // An invisible fill the frame's size: an empty seat has no picture, and a clip without one takes no clicks.
+    face.beginFill(0, 0);
+    face.moveTo(0, 0);
+    face.lineTo(FRAME, 0);
+    face.lineTo(FRAME, FRAME);
+    face.lineTo(0, FRAME);
+    face.endFill();
     var pic = face.createEmptyMovieClip("pic", 1);
     if (slot >= 0) {
         pic.loadMovie("../npc/npcsel" + (slot < 10 ? "00" : (slot < 100 ? "0" : "")) + slot + ".png");
@@ -370,5 +380,6 @@ duel.addEventListener("click", function () {
         GD.call("setHelpText", ["Choose both opponents and your partner first."]);
         return;
     }
-    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level]]);
+    // The seats saved, then Kaiba Corporation opens with the leader picked (tools/mod/tag-hall.h).
+    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series]);
 });

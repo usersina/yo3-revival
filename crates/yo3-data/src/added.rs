@@ -486,7 +486,7 @@ impl Added {
 fn hash_of(json: &str, own_parts: Option<u64>) -> String {
     let parts = own_parts.map(|p| format!("{p:016x} ")).unwrap_or_default();
     // Our screens' scripts too (#97): a changed script is a new folder, so the launcher remakes the screens.
-    let screens = TAG_TEAM_SCRIPT.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
+    let screens = TAG_TEAM_SCRIPT.iter().chain(KAIBA_TAG_SCRIPT).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
     let text = format!("{FILES_FORMAT}{parts}{screens:016x} {json}");
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
     format!("{hash:016x}")
@@ -665,13 +665,18 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
 /// The Tag Duel Hall's team screen's script (#97): our compiled ActionScript only (tools/mod/make-flash.py).
 pub const TAG_TEAM_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/tag-team.swf");
 
-/// Revival's screens made from the game's own movies (crate::swf): the Tag Duel Hall's team screen is Kaiba
-/// Corporation's movie (`data/gfx/kaiba_main.swf`) with our script as its timeline, served by the connection DLL as
-/// `data/gfx/yo3_tag_team.swf`. Nothing without the game's movie.
+/// Kaiba Corporation's start of the Hall's tag duel (#97): our script only, added after the game's own.
+pub const KAIBA_TAG_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/kaiba-tag.swf");
+
+/// Revival's screens made from the game's own movies (crate::swf), served by the connection DLL: the Tag Duel Hall's
+/// team screen (`data/gfx/yo3_tag_team.swf`: Kaiba Corporation's movie with our script as its timeline) and Kaiba
+/// Corporation itself with the hall's start added (`data/gfx/yo3_kaiba_main.swf`, served for the game's
+/// `kaiba_main.swf`). Nothing without the game's movie.
 pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let Some(kaiba) = read("data/gfx/kaiba_main.swf") else { return Ok(vec![]) };
-    let made = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
-    Ok(vec![("data/gfx/yo3_tag_team.swf".to_string(), made)])
+    let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
+    let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
+    Ok(vec![("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)])
 }
 
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the

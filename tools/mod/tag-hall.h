@@ -34,6 +34,10 @@ static const char *tag_hall_file(void) {
     return tag_hall_path;
 }
 
+/* The tag duel the hall's Duel asked for: its leader (an NPC id) and series, picked when Kaiba Corporation opens its
+ * character list. */
+static unsigned tag_pending_leader, tag_pending_series;
+
 /* The info window's movie (infowin: the map's left panel, notices and card text), which the team screen hides as the
  * game's own screens do: the one the game hands setCardText. */
 static void *tag_info_movie;
@@ -43,6 +47,13 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
+    /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
+    if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
+        GfxValue pick[2]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series)};
+        gfx_invoke(movie,"_root.yo3TagPick",pick,2);
+        starter_log("[YO3 MOD] tag hall: Kaiba Corporation picks the leader\r\n");
+        tag_pending_leader=0;
+    }
     if(!method || strcmp(method,"sisetuStart")) return;
     double v;
     if(gfx_number(movie,"_root.yo3Hall._x",&v) || !gfx_number(movie,"_root.bg_menu.btn4._x",&v)) return;
@@ -101,9 +112,14 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
     char route[96], body[64];
     snprintf(route,sizeof route,"choose?l=%u&o=%u&p=%u",(unsigned)args[0].v.number,(unsigned)args[1].v.number,(unsigned)args[2].v.number);
     int ok=tag_hall_get(route,body,sizeof body)>=0;
-    GfxValue text=gfx_text(ok?"Your team is saved: duel the leader at Kaiba Corporation.":"Your team could not be saved.");
+    GfxValue text=gfx_text(ok?"":"Your team could not be saved.");
     gfx_invoke(movie,"_root.yo3Team.yo3Saved",&text,1);
     starter_log(ok?"[YO3 MOD] tag hall: team saved\r\n":"[YO3 MOD] tag hall: team not saved\r\n");
+    if(!ok) return;
+    /* To Kaiba Corporation, as its tile does (main.swf's goCpuDuel), where the leader is picked when its list opens. */
+    tag_pending_leader=(unsigned)args[0].v.number;
+    tag_pending_series=count>=4 && (args[3].type & 0x8f)==3 ? (unsigned)args[3].v.number : 0;
+    gfx_invoke(movie,"_root.goCpuDuel",NULL,0);
 }
 
 /* YO3TagShown(shown): the team screen opened (true) or closed: the info window hides while it is open. */

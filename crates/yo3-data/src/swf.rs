@@ -112,6 +112,20 @@ pub fn with_timeline(game: &[u8], ours: &[u8]) -> Result<Vec<u8>, String> {
     Ok(write(&movie))
 }
 
+/// The game movie `game` with `ours`'s first-frame scripts added after the game's own first-frame scripts: everything
+/// else of the game's movie stays (its timeline, labels, placements), so it plays as before plus our script.
+pub fn with_script(game: &[u8], ours: &[u8]) -> Result<Vec<u8>, String> {
+    let mut movie = parse(game)?;
+    let ours = parse(ours)?;
+    let frame: Vec<Tag> = ours.tags.iter().take_while(|t| t.code != SHOW_FRAME).filter(|t| t.code == DO_ACTION).cloned().collect();
+    if frame.is_empty() {
+        return Err("our movie has no script in its first frame".into());
+    }
+    let first_frame_end = movie.tags.iter().position(|t| t.code == SHOW_FRAME).ok_or("the game's movie has no frame")?;
+    movie.tags.splice(first_frame_end..first_frame_end, frame);
+    Ok(write(&movie))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +159,17 @@ mod tests {
         assert_eq!(codes, [39, 56, 59, 12, 1, 0]);
         assert_eq!(made.tags[3].body, [9, 9], "our script");
         assert_eq!(&made.header[made.header.len() - 2..], &1u16.to_le_bytes(), "one frame");
+    }
+
+    #[test]
+    fn our_script_follows_the_game_movies_first_frame_scripts() {
+        let game = movie(&[(39, &[1]), (12, &[5]), (26, &[4]), (1, &[]), (12, &[6]), (1, &[]), (0, &[])], 2);
+        let ours = movie(&[(12, &[9]), (1, &[]), (0, &[])], 1);
+        let made = parse(&with_script(&game, &ours).unwrap()).unwrap();
+        let codes: Vec<u16> = made.tags.iter().map(|t| t.code).collect();
+        assert_eq!(codes, [39, 12, 26, 12, 1, 12, 1, 0]);
+        assert_eq!(made.tags[3].body, [9], "ours, last in the first frame");
+        assert_eq!(&made.header[made.header.len() - 2..], &2u16.to_le_bytes(), "its frames as they were");
     }
 
     #[test]

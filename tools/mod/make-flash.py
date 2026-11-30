@@ -7,6 +7,8 @@ flash-movies.h:
   tag-hall     the Tag Duel Hall's tile on the map (#97, tools/mod/tag-hall.h), carried by the DLL
   tag-team     the Hall's team screen's script (#97): yo3-data puts it on the game's kaiba_main.swf on the player's
                machine (yo3_data::swf::with_timeline), so only our script is in the repo
+  kaiba-tag    Kaiba Corporation's start of the Hall's tag duel (#97): yo3-data adds it after the game's own script
+               in a copy of kaiba_main.swf (yo3_data::swf::with_script)
 
 Usage:
   make-flash.py            compile every movie (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -28,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FLASH = os.path.join(HERE, "flash")
 HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
-MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None)]
+MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None)]
 
 
 def tag(code, body):
