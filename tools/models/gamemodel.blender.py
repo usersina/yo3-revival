@@ -1,6 +1,6 @@
 """The game's own model of one of its 25 characters, imported into a copy of that body's starter so it can be studied in Blender:
 every mesh with its game texture and skin weights on the file's `rig`, named as the game names it. tools/models/game-model.py
-runs it (`task models:game`); docs/designer-guide.md, "Study the game's own characters".
+runs it (`task models:game`); docs/3d/setup.md, "Study the game's own characters".
 
     blender --background npNNN.blend --python tools/models/gamemodel.blender.py -- --body N [--game-dir DIR] --save
 

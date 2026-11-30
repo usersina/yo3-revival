@@ -25,6 +25,7 @@ The [docs index](docs/README.md) says what each document is for. The ones you wi
 [docs/protocol.md](docs/protocol.md) (every request/reply pair with its client evidence),
 [docs/client-internals.md](docs/client-internals.md) (client addresses, data formats, crash history) and
 [docs/launcher.md](docs/launcher.md) (Desktop play and hosting), [docs/scripts.md](docs/scripts.md) (terminal setup), [docs/added-cards.md](docs/added-cards.md) (adding cards the game never had),
+[docs/3d/](docs/3d/README.md) (3D characters: the character file, faces, hair, checking, export; Dartz as the example),
 [docs/guide.md](docs/guide.md) (command-line reference) and [docs/development.md](docs/development.md) (source builds,
 checks and releases). Keep the root README short; link to those guides for detail.
 

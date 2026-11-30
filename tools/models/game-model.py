@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Opens one of the game's own 25 characters in Blender, to study how the game builds and paints its characters: the body's
 starter (its rig, the game's 53 animations with their cut-in cameras, yo3_motion.py) with the game's whole model of that
-character in it, every mesh textured and weighted as the game has it (docs/designer-guide.md, "Study the game's own characters").
+character in it, every mesh textured and weighted as the game has it (docs/3d/setup.md, "Study the game's own characters").
 
     python3 tools/models/game-model.py --body 5            (Pegasus)
     python3 tools/models/game-model.py --npc Dartz          (the body a custom character stands on)

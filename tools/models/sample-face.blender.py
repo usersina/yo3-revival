@@ -8,7 +8,7 @@ per expression (neutral, smile, angry, shocked, closed: the game's lighting is o
 and exports `sample-face.glb` with the neutral picture, and `sample_face_smile.png`, `_angry`, `_shocked`, `_closed` beside it.
 
 The face moves: its eyes, eyelids, brows, lips and chin are weighted to the face-detail joints the game keys in its 53 cut-in
-animations (docs/designer-guide.md, "Faces that move"). The eyes' region is on `L_eye`/`R_eye` (the eyeballs turn a little in
+animations (docs/3d/faces.md, "Faces that move"). The eyes' region is on `L_eye`/`R_eye` (the eyeballs turn a little in
 27 of the sets), the band above each eye on `mabuta_upper` and the one below on `mabuta_lower` (the blink: the upper lid is a
 joint at the middle of the head, so turning it sweeps the lid's vertices down), the brows on `mayu_inner` (by the nose) and
 `mayu_outer` (the temple), the mouth on the lip joints (`lip_up_cent_s`, `lip_up_mid_L_s`, `lip_end_L_s`... by height and by

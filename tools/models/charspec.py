@@ -3,7 +3,7 @@
 truth and the tool changes nothing in the design: it checks the file against these rules, and any FAIL stops it with what to
 fix in Blender (by hand, or with one of tools/models/helpers.blender.py's steps, which the designer runs and saves). This module
 is the one list of rules, used by the check inside Blender (the starter's `yo3_check.py`) and by tools/models/character.py;
-docs/designer-guide.md, "The character file", says the same in words.
+docs/3d/character-file.md, "The character file", says the same in words.
 
 It reads a summary of the file (tools/models/charfile.blender.py writes it) and gives rows (level, rule, text, fix), as
 part_check does for a .glb. Positions are in game units: x out along the figure's left arm, y up, z forward.
@@ -170,7 +170,7 @@ def _validate(summary):
             mats = [m for m in o.get('materials', []) if m]
             wrong = [m for m in mats if not m.lower().replace('alpha_', '').startswith(MATERIAL[c])]
             if wrong: bad.append('material %s: in %s a name starts %s' % (', '.join(wrong), c, ' or '.join(MATERIAL[c])))
-            if bad: add('FAIL', c, '%s: %s' % (o['name'], '; '.join(bad)), '; '.join(fix) or 'docs/designer-guide.md, "The character file"')
+            if bad: add('FAIL', c, '%s: %s' % (o['name'], '; '.join(bad)), '; '.join(fix) or 'docs/3d/character-file.md, "The character file"')
 
     # the face
     if len(by['face']) > 1:

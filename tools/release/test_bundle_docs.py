@@ -19,6 +19,11 @@ class BundleDocs(unittest.TestCase):
         self.assertIn("/blob/main/docs/roadmap.md)", docs.rewrite("[r](docs/roadmap.md)", False, "v0.1.16-52-g6beeb62"))
         self.assertEqual(docs.rewrite("[r](docs/roadmap.md)", True, "v1.0.0"), "[r](docs/roadmap.md)", "not a sibling link")
 
+    def test_links_into_the_3d_guide_go_to_the_releases_tag(self):
+        out = docs.rewrite("[3D](3d/README.md) and [faces](3d/faces.md#faces-that-move)", True, "v0.2.0")
+        self.assertIn("](https://github.com/usersina/yo3-revival/blob/v0.2.0/docs/3d/README.md)", out)
+        self.assertIn("](https://github.com/usersina/yo3-revival/blob/v0.2.0/docs/3d/faces.md#faces-that-move)", out)
+
     def test_the_bundle_has_no_developer_document_and_no_link_left_to_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             docs.copy(tmp, "v0.1.23")

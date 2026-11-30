@@ -730,7 +730,7 @@ is the donor's own set 46 first keys, and `REF_body`/`REF_face` are its own mesh
 more than the head and the props; the head: those weighted to the head joints and hair). `modelkit.find_rig(arg, donor)`, `part_check
 --donor N` (its rig, camera and the set names and motion of its own file), `preview --donor N` (default the NPC's body) and `install
 --donor N` follow. Rigs have 93 to 143 bones; per donor facts and the stances are in the
-[designer's guide](designer-guide.md#which-donor). Tested live and in the sheets on np003 (a woman), np009 and np016 (GX): the starters
+[3D guide](3d/donors-and-figures.md#which-donor). Tested live and in the sheets on np003 (a woman), np009 and np016 (GX): the starters
 open with each body in the picker camera, the wings' check passes on each and the figure builds and animates there.
 
 **What a designer cannot do yet**: animate the donor's own bones (the donor's keys move them); scale keys; use more than one texture size above 256; a disk

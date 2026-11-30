@@ -392,7 +392,7 @@ def check_glb(data, name='part', rig=None, kind=None, scale=1.0, game=None, item
 
 
 # The faults a mesh made outside the starter brings (Dartz, 2026-11-29: a Sketchfab model, weighted by transfer), each seen
-# live: docs/designer-guide.md, "The character file". Game axes: x out along the left arm, y up.
+# live: docs/3d/character-file.md, "The character file". Game axes: x out along the left arm, y up.
 JANKEN = re.compile(r'^opt1[1-6]_(goo|choki|par)_[LR]$')   # the game's janken hands (gltf-to-mdl.py JANKEN)
 FACE_DETAIL = ('L_eye', 'R_eye', 'mabuta_upper', 'mabuta_lower', 'mayu_inner', 'mayu_outer', 'ago', 'matuge', 'mejiri')
 WRIST_X = 64.5        # the game's wrist joint; its janken hands reach about 15 past it
@@ -423,7 +423,7 @@ def body_rules(R, meshes, kind):
         R.add('FAIL', 'hands', 'the outfit reaches %.0f units past the wrist (x = +-%.1f): it has hands, and the game\'s own hand meshes '
               '(fist, scissors, open) show beside them in every cut-in' % (far, WRIST_X),
               'end the sleeves at the wrist, closed (or the `wrists` helper, tools/models/helpers.blender.py), and model the six janken '
-              'hands in the `hands` collection (docs/designer-guide.md, "The character file")')
+              'hands in the `hands` collection (docs/3d/character-file.md, "The character file")')
     elif far > HAND_PAST:
         R.add('WARN', 'hands', 'the sleeves reach %.1f units past the wrist (x = +-%.1f): the janken hands come out of the cuff there' % (far, WRIST_X),
               'fine for a wide cuff; a narrow one hides the hand\'s base: end it at the wrist')
@@ -442,7 +442,7 @@ def body_rules(R, meshes, kind):
 
 
 def animation_rules(R, g, rig, new, info):
-    """The part's own animations (docs/designer-guide.md, "Bones and animation of your own"): the actions of the file, by the
+    """The part's own animations (docs/3d/pieces.md, "Bones and animation of your own"): the actions of the file, by the
     set they are for, and what each moves. `new` are the weighted new bones, `info` the donor's (`donor_info`) or None."""
     conv = mk.converter()
     if not g.j.get('animations') and not new: return

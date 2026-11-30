@@ -1,4 +1,4 @@
-"""Fills a copy of the starter as a character file (tools/models/new-character.py runs it; docs/designer-guide.md, "Start a
+"""Fills a copy of the starter as a character file (tools/models/new-character.py runs it; docs/3d/setup.md, "Start a
 character"): the scene properties, and the pieces to start from, either the doll or an earlier model.
 
     blender --background CHARACTER.blend --python tools/models/newchar.blender.py -- --npc NAME --prefix P --donor N

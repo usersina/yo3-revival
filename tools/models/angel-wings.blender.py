@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pair of feathered wings: the worked example of bones and animation of a designer's own (docs/designer-guide.md).
+"""A pair of feathered wings: the worked example of bones and animation of a designer's own (docs/3d/pieces.md).
 
     blender --background --python tools/models/angel-wings.blender.py -- --rig rig-np005.blend --out DIR
 

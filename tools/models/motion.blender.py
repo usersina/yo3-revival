@@ -141,7 +141,7 @@ def make_actions(folder):
     return made
 
 
-SWITCH = '''# The game's motion (docs/designer-guide.md, "See it move"): set SET to an animation set's name or number and
+SWITCH = '''# The game's motion (docs/3d/game-view.md, "See it move"): set SET to an animation set's name or number and
 # Text > Run Script. The rig plays it, the hands show as the game shows them, and REF_cutin_camera (Numpad 0) is its cut-in
 # camera. SET = "" puts the rig back in its bind pose for modelling. The sets: see the rig's yo3_motion_sets property.
 SET = "summon_00c"

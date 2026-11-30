@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A whole character from its Blender file into the game's data, in one command. The file is the source of truth: it says which
-character it is, what each part is and how each moves (docs/designer-guide.md, "The character file"; the rules are
+character it is, what each part is and how each moves (docs/3d/character-file.md, "The character file"; the rules are
 tools/models/charspec.py, and the starter's `yo3_check.py` checks them inside Blender).
 
     python3 tools/models/character.py FILE.blend [--npc NAME] [--prefix P] [--dry-run] [--no-preview] [--no-match] [--no-rules]

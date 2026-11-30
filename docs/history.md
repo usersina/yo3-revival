@@ -110,7 +110,7 @@ traced to a rule the game keeps and the model did not:
 - **Hands out of the cuff's rim.** The forearm sagged 4 units below the game's arm line (139.8 high, 1.5 deep).
 
 Rather than fix them silently at export, the owner chose Blender as the source of truth: a character is one file with fixed
-collections, names and properties (`tools/models/charspec.py`, [the character file](designer-guide.md#the-character-file)),
+collections, names and properties (`tools/models/charspec.py`, [the character file](3d/character-file.md)),
 checked inside Blender and by `task models:character`, which changes nothing in the design. Each fault is a rule with a fix,
 and `tools/models/helpers.blender.py` holds opt-in steps for a model made elsewhere. A first automatic version (cut, cap,
 re-weight and doll hands at export) was dropped: its caps painted noise and skin inside the cuffs, odd defaults the

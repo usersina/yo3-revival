@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts the game's motion into a character file (a .blend on the rig): each of the donor's 53 animation sets as an action on
 `rig`, the cut-in camera keyed to each, and which janken hand the game shows frame by frame. Then the model is seen moving in
-Blender as the game moves it (the text `yo3_motion.py` switches sets). docs/designer-guide.md, "See it move".
+Blender as the game moves it (the text `yo3_motion.py` switches sets). docs/3d/game-view.md, "See it move".
 
     python3 tools/models/motion.py FILE.blend [--npc NAME] [--donor N] [--out NEW.blend]
     task models:motion -- FILE.blend --npc Dartz

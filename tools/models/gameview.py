@@ -1,6 +1,6 @@
 """The game view inside Blender: a character file seen exactly as the game shows it, and the buttons that make it.
 
-    task models:open -- FILE.blend                    (Blender with the YO3 panel and the game view; docs/designer-guide.md)
+    task models:open -- FILE.blend                    (Blender with the YO3 panel and the game view; docs/3d/game-view.md)
     blender FILE.blend --python tools/models/gameview.py
     blender --background FILE.blend --python tools/models/gameview.py -- --shots OUT_DIR --list 46@0,summon_00c@0.5 [--size 480x360]
     blender --background FILE.blend --python tools/models/gameview.py -- --save      (the game view's look and loader into the file)
@@ -483,7 +483,7 @@ def unregister():
             if getattr(h, '__name__', None) == f.__name__: getattr(bpy.app.handlers, event).remove(h)
 
 
-LOADER = '''# The YO3 game view (docs/designer-guide.md, "The game view"): 3D view > sidebar > YO3. Registered when the file opens
+LOADER = '''# The YO3 game view (docs/3d/game-view.md, "The game view"): 3D view > sidebar > YO3. Registered when the file opens
 # with Python scripts allowed, or by Text > Run Script. It runs the repository's tools/models/gameview.py.
 import os, sys
 TOOLS = os.environ.get("YO3_MODELS_TOOLS", %r)

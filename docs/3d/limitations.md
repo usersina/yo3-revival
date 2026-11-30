@@ -1,0 +1,60 @@
+# Limits, quirks and decisions
+
+[Back to the guide](README.md)
+
+## What isn't possible yet
+
+Tell the developer before planning around any of these:
+
+- **Animating the donor's own bones.** The arms, head and legs move as the game's 53 sets say. Your actions move your new bones and
+  the cape, skirt, collar and hair joints.
+- **Moving the face joints.** Their pivots are the game's; a face whose eyes sit elsewhere turns them about an off-centre pivot
+  ([faces](faces.md#faces-that-move)).
+- **Scale keys, and animation on a player item.**
+- **Cloth between the links.** Collisions keep each baked link out of the body's capsules; the cloth between two links, and anything
+  that isn't a link, can still pass through.
+- **Disks with moving parts of their own that the disk's arcs key.** A new bone on a disk part can move with your action; the arcs'
+  own bones keep the game's keys.
+- **Textures above 1024.** 512 and 1024 work but add nothing at the game's resolution.
+- **Per-pair items.** A front hair can't have its own version for each back hair, and an eyes item and a mouth item worn together
+  show the mouth item's face.
+
+## Quirks to know
+
+Accepted, because the game does the same or the cost of a fix is worse:
+
+| Quirk | Why it stays |
+| --- | --- |
+| A `yo3_width` other than 1.0 moves a disk or a cuff by a few pixels in Blender's view | The game widens the skeleton before posing it, Blender the posed figure. The check warns; model the build in the mesh and keep 1.0. Dartz is still at 0.95 (to decide) |
+| From the side, an eye's inner corner shows a dark wedge | The game's Pegasus shows the same: it is the dark planes inside the lid. Bringing the eyeballs forward pushed them through the skin |
+| Eyes slide a little in the cut-ins | The eye joints turn them about the game's pivots; Dartz's right eye slides 1.1 units at most, Pegasus's own 1.0 |
+| Background between hanging hair locks and the cheek, neck or shoulder | Hair design: separate locks. The head itself is closed ([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)) |
+| Spiky hair cut off at the top of the picker | Height doesn't help above `scale` 1.0; only the hair's own height ([the limit](heads-and-hair.md#the-pickers-height-limit)) |
+| The part check warns about UVs past 0–1 on a face started from a game head | The game's own face uses them |
+| The part check lists the file's motion actions as warnings | The game's own motion travels with the export and is ignored |
+| A rigged face runs above the game's triangle budget | Eyeballs, mouth piece and a skull cap; keep it near (Dartz 1,558) |
+
+## Tried and dropped
+
+So nobody has to try them again:
+
+| Approach | What happened |
+| --- | --- |
+| Hand-built heads (rings of vertices, triangulated fills, procedural scripts) | Rough, quirky at angles, "bulky but famished"; many rounds never got there. A game head reshaped to the character did in one |
+| A human base mesh (MPFB/MakeHuman) fitted to the designer's face | Realistic topology under anime paint looked like cheap CG, not like the game |
+| Image-to-3D generators | Kept off by the owner's choice |
+| The designer's 3D model as the head | It has no skull under its hair, and its pieces overlap the face's edges; it was the reference for proportions instead |
+| Remapping each face triangle to one flat colour | Lost the ink lines, which come from triangles straddling a swatch's edge; the colours were repainted in place instead |
+| Recolouring the game's iris | Its drawn iris sits low in the opening; Dartz's irises were drawn new, up under the lid |
+| Bringing the eyeballs forward to hide the inner-corner wedge | Parts poked through the skin beside the nose; the wedge is the game's own |
+| An inner hair curtain behind the locks | Changed nothing (the gaps are in front of it) and needs two layers to be seen from inside |
+| A skull the size of a head under the hair | Closed the head seen from inside, not the gaps seen from the cameras; inflating it to the hair did |
+| Building Blender's motion from the exported pieces (`--parts-dir`) | Worked, but the root cause was a missing bind; fixed in the library instead |
+| Trimming Dartz's top hair spikes for the picker | The owner kept them, to judge in the game |
+
+## Tool bugs found and fixed
+
+| Date, commit | Bug | Fix |
+| --- | --- | --- |
+| 2026-11-30, `366ae23` | Blender's motion threw a face weighted to `L_eye` 17 units off the head on body 5 (Pegasus's body weights only `R_eye`), while the game drew it right | `render::rig_inverse_binds`: a joint neither the figure nor the donor weights is bound where the rig has it (an `L_` joint at the mirror of its `R_` twin, a face joint where the avatar faces bind it). Test in `crates/yo3-data/tests/models.rs` |
+| 2026-11-30, `28249d7` | Saving in the Picker or Cut-in view wrote the view into the file: the export made Dartz twice as tall, left out the janken hands the view hid, and a smile shown dropped the neutral picture | `gameview.designed()` and save handlers: every save, the check and the export read the design. Test `tools/models/test_gameview_blender.py` |

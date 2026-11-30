@@ -6,7 +6,7 @@ never runs them: it only checks the file (tools/models/charspec.py) and names th
     (inside Blender: the starter's `yo3_helpers.py` text, with its STEPS line set, Text > Run Script; then save)
 
 `--save` writes FILE.blend in place (Blender keeps the old one as FILE.blend1), `--out` a new file; inside Blender nothing is
-saved until you save. The steps, each from a fault seen live (docs/designer-guide.md, "The character file"):
+saved until you save. The steps, each from a fault seen live (docs/3d/character-file.md, "The character file"):
 
 * **wire**: a material whose look is on Emission (an unlit review set-up) gets that picture on Principled BSDF > Base Color,
   the one the exporter writes.

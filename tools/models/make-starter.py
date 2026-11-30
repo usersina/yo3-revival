@@ -17,7 +17,7 @@ In the file (Blender 4.2+; the game's axes are Blender's (x, z, y): the figure f
                      camera at 1024x768: press Numpad 0 and the passepartout is the frame the game shows. The head must fit;
                      a figure above scale 1.0 has the camera taken out with it, a smaller one does not (limits 0.6-1.3).
   * collections `face`, `hair`, `outfit`, `cape`, `accessory`, `disk`, `hands`: put each mesh in the one of its kind
-                     (docs/designer-guide.md, "The character file"); export-part.py exports one collection (or each non-empty
+                     (docs/3d/character-file.md, "The character file"); export-part.py exports one collection (or each non-empty
                      one) with the rig into a .glb, `task models:character` the whole file.
   * `REF_opt11_goo_L` ... `REF_opt16_par_R`  the donor's own six janken hands (fist, scissors, open; left, right): the cards in
                      hand are placed for them, so hands of your own are modelled over them, named without `REF_`.
@@ -59,7 +59,7 @@ The figure is 172 units tall, feet at z=0 (Blender), facing -y, its left at +x. 
    task models:install -- hair.glb --npc Dartz   (or --item hair --item-name "...")
 7. Bones and animation of your own: add bones as CHILDREN of rig bones (wings, a tail: new names, not the game's), weight
    meshes to them, and keyframe them in actions named for the game's animation set (`summon_00c`, or its number `3`) or
-   `all` (a loop for every set). Scene frame rate 30; Blender frame N is game frame N. docs/designer-guide.md, "Bones and animation of your own".
+   `all` (a loop for every set). Scene frame rate 30; Blender frame N is game frame N. docs/3d/pieces.md, "Bones and animation of your own".
 8. The game's hands are separate meshes: end the outfit's sleeves at REF_wrist_L/R, closed. The hands go in `hands`: six
    meshes named as the game's, over REF_opt1N_*: opt11_goo_L opt12_goo_R (fists), opt13_choki_L opt14_choki_R (scissors),
    opt15_par_L opt16_par_R (open), each rigid on L_hand / R_hand, painted like the face's skin.
@@ -283,14 +283,14 @@ def main():
 
     t = bpy.data.texts.new('README_YO3'); t.write(README % dict(donor=donor, donorflag='' if donor == 5 else ' --donor %d' % donor)); t.use_fake_user = True
     chk = bpy.data.texts.new('yo3_check.py')
-    chk.write('# The character file\'s check (docs/designer-guide.md, "The character file"): Text > Run Script.\n'
+    chk.write('# The character file\'s check (docs/3d/character-file.md, "The character file"): Text > Run Script.\n'
               '# It runs the repository\'s own rules; set YO3_MODELS_TOOLS to tools/models if the repository moved.\n'
               'import os, runpy\n'
               'TOOLS = os.environ.get("YO3_MODELS_TOOLS", %r)\n'
               'runpy.run_path(os.path.join(TOOLS, "charfile.blender.py"), run_name="__main__")\n' % HERE)
     chk.use_fake_user = True
     hlp = bpy.data.texts.new('yo3_helpers.py')
-    hlp.write('# Optional helpers for a model made elsewhere (docs/designer-guide.md, "The character file", "Helpers"). Each step\n'
+    hlp.write('# Optional helpers for a model made elsewhere (docs/3d/character-file.md, "The character file", "Helpers"). Each step\n'
               '# changes this file the way the game needs; look at the result, keep it or undo (Ctrl+Z), then save. The pipeline\n'
               '# never runs them. Steps: wire, wrists, arms, face, hands. Set STEPS, then Text > Run Script.\n'
               'STEPS = "wire"\n'

@@ -1,0 +1,112 @@
+# Checking
+
+[Back to the guide](README.md)
+
+Each layer catches what the others can't. Run them in this order; don't call a look done from one angle.
+
+| Layer | Catches | How |
+| --- | --- | --- |
+| [Check](#check) | broken rules: collections, names, weights, wrists, arm line, hands, the face's kind | the panel's Check; the export runs it |
+| [The part checks](#the-part-checks) | per exported piece: budgets, pictures, UVs, motion, the picker's frame | `task models:check -- PIECE.glb`; the export runs them |
+| [Compare with game](#compare-with-game) | Blender showing something the game won't (a tool bug, a view leak) | `task models:match -- FILE.blend` |
+| [The see-through test](#the-see-through-test) | holes: the scene behind showing through the head or between pieces | the game's shots on magenta, holes counted |
+| [Sheets from every angle](#sheets-from-every-angle) | shapes, gaps, floating pieces seen from the side or below | headless renders |
+| [Against the game's own](#against-the-games-own) | whether a quirk is ours or the game's | the same shots and numbers on the Pegasus sandbox |
+| [Live](#live-in-the-game) | the real client | a dev server and the headless client |
+
+## Check
+
+The character file's rules (`tools/models/charspec.py`, run by `charfile.blender.py`): the panel's Check, the text `yo3_check.py`, or
+`blender --background FILE.blend --python tools/models/charfile.blender.py`. It reads the design whatever view the file is in
+(before 2026-11-30, a Check in the Picker view measured the rig at the game's height and failed the sleeves). Fix every FAIL; read
+every WARN. A file whose `yo3_width` isn't 1.0 always warns ([why](limitations.md#quirks-to-know)).
+
+## The part checks
+
+`task models:check -- PIECE.glb [--donor N] [--scale 1.12] [--item]` (`tools/models/part_check.py`): one PASS, WARN or FAIL line per
+rule, each with its fix. What Dartz's export showed, and what each means:
+
+| Line | Level | Meaning |
+| --- | --- | --- |
+| `fit … cut off at the top of the picker` | FAIL | More than 5% above the picker's frame in the standing pose ([the limit](heads-and-hair.md#the-pickers-height-limit)) |
+| `polygons N triangles; the game's biggest … has M` | WARN | Above the game's own budget for the kind. A rigged face with a skull cap runs higher; keep it near |
+| `uvs … outside 0-1` | WARN | A game head's tiled UVs (Pegasus's own face does it); fine for a face started from one |
+| `textures … 512x512 / 1024x1024` | WARN | Bigger than needed ([painting](painting.md#the-game-draws-without-lighting)) |
+| `motion … joints have no keys … stay rigid` | WARN | Joints no set moves (the pupils; a hair rim); fine where nothing should move |
+| `face … vertices follow the eye, lid, brow or jaw joints` | WARN | Expected for a rigged face; wrong for a painted one ([faces](faces.md#two-kinds-of-face)) |
+| `animation action 'NN name' is not the name … of the 53 sets`, `… move the rig bones … left out` | WARN | The game's own motion travelling with the export; ignored ([pieces](pieces.md#bones-and-animation-of-your-own)) |
+| `materials N materials` | WARN | Each material is a mesh and a picture the game loads |
+
+## Compare with game
+
+`task models:match -- FILE.blend` (and every export, and the panel's button) renders the picker and four cut-ins (draw, summon,
+attack, damage) in Blender's game view and with the launcher's renderer from the exported pieces, side by side with the difference
+(pink: differs), into `logs/models/match/NPC/match.png`. It fails above 2% of the figure. `--shots 46@0,summon_00c@0.5,43@102`
+picks shots (a set's name or number, at a frame or a fraction of its length). Nothing is installed (the pieces are converted under
+scratch names).
+
+- At `yo3_width` 1.0 Dartz matches within 0.00 to 0.21% over ten shots, the face included.
+- At his 0.95 the disk and cuffs differ by a few pixels in some poses (up to about 10% of the figure in the picker): that is the
+  known width difference, not a fault. Look at the sheet: the face must show no pink.
+- **A difference in the face is a tool bug until proven otherwise.** Two were found this way: the left eye thrown off by the
+  motion, and the view saved into the file ([fixed](limitations.md#tool-bugs-found-and-fixed)). When Blender shows something the
+  game doesn't, the game (the launcher's renderer) is right.
+
+## The see-through test
+
+Hair with gaps, an open head, a hollow sleeve: the scene behind shows through in the cut-ins. To find it, render **the game's own
+camera shots on magenta** and count the magenta the figure encloses (open background always reaches the frame's edge; a hole
+doesn't):
+
+```python
+# blender --background FILE.blend --python THIS.py -- OUT_DIR
+import sys; sys.path.insert(0, 'tools/models'); import gameview
+gameview.BACKGROUND = (1.0, 0.0, 1.0)
+out = sys.argv[sys.argv.index('--') + 1]
+gameview.render_shots(out, ['46@0', 'attack_00d@0.5', 'summon_00c@0.4', 'damage_00b@0.5', 'draw_00c@0.5',
+                            'turncall_00_b@0.5', 'f_invoke_00b@0.5', 'h_invoke_00c@0.5'], 1024, 768)
+```
+
+Then, per picture `blender_N.png`: flood-fill the magenta from the frame's edge; whatever magenta is left is enclosed by the figure.
+Mark each enclosed area and look at it; for the big ones, cast the camera's ray through the hole's middle pixel in the posed scene
+(`scene.ray_cast`) and see what it passes. A ray that passes far outside the head (Dartz's remaining ones: 7.5 to 14 units from the
+head's middle) is background between pieces; one through the head is a hole to close
+([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)). The game's Pegasus shows none in his head.
+
+A faster first look from inside: rays from the head's middle in every direction (a few thousand), counting those that meet nothing.
+A closed head lets them out only through the neck. It doesn't see the hollow between hair and skull, so finish with the shots.
+
+## Sheets from every angle
+
+Render the piece headless from the front, 35°, the side, from above and below, in the game's look (`gameview.look(scene)`, the rig at
+its own size in its bind pose) and put them in one sheet. Add the reference (the designer's model, the game's original) as a second
+row, or the reference in another colour on top. Useful extras:
+
+- a bright background (magenta) to show gaps;
+- the hair hidden, to see the head;
+- the parts coloured by kind (eyeball green, lid wall red) to see what a dark area really is;
+- close-ups of an eye or the mouth at the angles a cut-in uses.
+
+## Against the game's own
+
+Before fixing a quirk, run the same test on the [Pegasus sandbox](setup.md#study-the-games-own-characters): the same shots, the same
+close-ups, the same numbers. If the original shows it (the dark inner corner of an eye from the side), it is how the game draws;
+leave it. Numbers worth comparing: how far each eye slides off the head over the 53 sets (Dartz's right eye 1.1, Pegasus's 1.0),
+holes per shot, triangles, the nose's lead.
+
+## Live in the game
+
+Rebuild, then a dev server and the headless client ([the designer's tools](../custom-npcs.md#the-designers-tools), "Live check"):
+
+```bash
+env -u YO3_VERSION cargo build --release -p yo3-server -p yo3-launcher -p yo3-engine && env -u YO3_VERSION tools/mod/build.sh
+task dev:server
+```
+
+## The tools' own tests
+
+- `tools/models/test_gameview_blender.py` (needs Blender; `tools/check.py` lists it under OTHER): a save in any view writes the
+  design, the export and the check read it.
+- `crates/yo3-data/tests/models.rs` (needs the game; part of `cargo nextest run --workspace`): among others, the motion binds a face
+  joint the donor lacks where the rig has it.
+- `tools/models/test_part_tools.py`, `test_blender_part.py`, `test_gltf_to_mdl.py` (hermetic, in CI).

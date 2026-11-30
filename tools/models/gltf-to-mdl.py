@@ -37,7 +37,7 @@ the .glb (or `--expressions DIR`) and writes them beside the part. Without them 
 
 Bones of your own: a bone that is not in the rig, a descendant of rig bones through new ones only (wings from `upper_02`, a
 tail from `under`), may be weighted: its frame goes in the part's skeleton and the figure builder adds it under its parent. Rig
-bones still may not be moved or renamed. The glTF's animations become the part's own keys (docs/designer-guide.md, "Bones and
+bones still may not be moved or renamed. The glTF's animations become the part's own keys (docs/3d/pieces.md, "Bones and
 animation of your own"): an action named for a game animation set (its name `summon_00c`, or its number `3`) or `all` (a loop for
 every set) is written as an animation of that name, holding rotation (and position) keys per frame at 30 a second (frame N of the
 Blender timeline is frame N of the game's) for each new bone, and for the cape, skirt, collar and hair joints the rig has
@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 're'))
 import yo3mdl
 
 # The biggest texture side the converter takes on a part: 1024, proven live (2026-11-28: 512 and 1024 faces in the picker, the
-# talk, the janken face and the duel's cut-ins, docs/designer-guide.md, "Textures"). The game's own parts are 256 or less.
+# talk, the janken face and the duel's cut-ins, docs/3d/painting.md, "Textures"). The game's own parts are 256 or less.
 MAX_TEXTURE = 1024
 
 COMPONENT = {5120: ('b', 1), 5121: ('B', 1), 5122: ('h', 2), 5123: ('H', 2), 5125: ('I', 4), 5126: ('f', 4)}
@@ -161,7 +161,7 @@ def check_joints(used, rig, positions):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Bones of our own and the part's own animations (docs/designer-guide.md, "Bones and animation of your own")
+# Bones of our own and the part's own animations (docs/3d/pieces.md, "Bones and animation of your own")
 
 FPS = 30                    # the game's animation rate: Blender frame N is game frame N, the scene at 30 fps
 IDENTITY = (0.0, 0.0, 0.0, 1.0)

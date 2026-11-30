@@ -184,13 +184,13 @@ tasks:
     desc: "Start a character's Blender file in the game view: from the doll, --from OLD.blend, or --game N (one of the game's 25 characters, sorted into parts; Konami's meshes are never installed), with the body's disk and cards and the game's animations: task models:new -- --npc NAME [--prefix P] [--from OLD.blend | --game N] [--out FILE.blend] (logs/models/characters/NAME/)"
     cmds: ['python3 tools/models/new-character.py {{.CLI_ARGS}}']
   models:open:
-    desc: "Open a character's .blend in Blender with the game view: as the game shows it (look, size, picker, cut-ins, faces, 2D face painting), and Check, Compare with game, Export to game in 3D view > sidebar > YO3: task models:open -- FILE.blend (docs/designer-guide.md, The game view)"
+    desc: "Open a character's .blend in Blender with the game view: as the game shows it (look, size, picker, cut-ins, faces, 2D face painting), and Check, Compare with game, Export to game in 3D view > sidebar > YO3: task models:open -- FILE.blend (docs/3d/README.md, The game view)"
     cmds: ['blender {{.CLI_ARGS}} --python tools/models/gameview.py']
   models:match:
     desc: "Prove the game shows what Blender shows: the same shots by Blender's game view and the launcher's renderer, side by side with the difference: task models:match -- FILE.blend [--shots 46@0,summon_00c@0.5] (logs/models/match/NPC/match.png)"
     cmds: ['python3 tools/models/match.py {{.CLI_ARGS}}']
   models:character:
-    desc: "A whole character from its Blender file (the source of truth): check, export, check each piece, install, preview, the match with Blender; changes nothing in the design: task models:character -- FILE.blend [--dry-run] (docs/designer-guide.md, The character file)"
+    desc: "A whole character from its Blender file (the source of truth): check, export, check each piece, install, preview, the match with Blender; changes nothing in the design: task models:character -- FILE.blend [--dry-run] (docs/3d/README.md, The character file)"
     cmds: ['python3 tools/models/character.py {{.CLI_ARGS}}']
   models:motion:
     desc: "The game's 53 animations, cut-in cameras and janken hands into a character file, to see it move in Blender: task models:motion -- FILE.blend [--npc NAME] (tools/models/motion.py)"

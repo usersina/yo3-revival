@@ -6,7 +6,7 @@ pose, the picker's camera frame, the part collections and material slots (tools/
 
 `--donor N` (0-24, default 5) makes the file for another of the game's 25 bodies: its own skeleton (bind positions, face and
 hair joints), the master's cape, skirt and collar joints it lacks, its picker camera and its own body and head as the
-reference (docs/designer-guide.md, "Which donor"). The files are `rig-npNNN` and `yo3-starter-npNNN.blend`.
+reference (docs/3d/donors-and-figures.md, "Which donor"). The files are `rig-npNNN` and `yo3-starter-npNNN.blend`.
 
 The game's motion goes in too (tools/models/motion.py: the 53 animation sets as actions, the cut-in camera, the janken hands'
 visibility; `--no-motion` leaves it out). Writes logs/models/starter/yo3-starter-npNNN.blend (ignored by git: it holds Konami's skeleton and meshes) and the rig beside it

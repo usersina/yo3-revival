@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Starts a character's Blender file: the one file you model, paint and test it in, and make it from
-(docs/designer-guide.md, "Start a character").
+(docs/3d/setup.md, "Start a character").
 
     python3 tools/models/new-character.py --npc NAME [--prefix P] [--from OLD.blend | --game N] [--out FILE.blend] [--force]
     task models:new -- --npc Dartz --prefix dz

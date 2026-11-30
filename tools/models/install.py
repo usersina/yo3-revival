@@ -106,7 +106,7 @@ def regenerate():
 
 def drop_animations(mdl):
     """(the part without the animations its actions became, whether it had any): a player item's file is the game's own kind of
-    part, which carries none (the keys are for an NPC figure: docs/designer-guide.md, "Bones and animation of your own")."""
+    part, which carries none (the keys are for an NPC figure: docs/3d/pieces.md, "Bones and animation of your own")."""
     import yo3mdl
     top = yo3mdl.parse(mdl)
     kept = [(t, v) for t, v in top if t not in (0x28, 1)]

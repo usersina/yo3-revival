@@ -1,5 +1,7 @@
 # Dartz design checkpoint
 
+Earlier checkpoints, kept as locators for the archive. How Dartz is made now, and his current state: docs/3d/dartz.md.
+
 Approved visual checkpoint before the next facial proportion revision (2026-11-29).
 
 The project keeps generated models and textures outside git. The complete packed Blender files, static renders, maps, attribution and audit remain in the ignored local review archive. Git records the original build/paint scripts and this checkpoint locator.
@@ -40,7 +42,7 @@ Verification: saved-model geometry, normals, UVs, weights, transforms and active
 
 ## The working file (2026-11-29)
 
-Dartz is now one character file, `logs/models/characters/Dartz/dartz.blend` (`task models:new`, docs/designer-guide.md, "The
+Dartz is now one character file, `logs/models/characters/Dartz/dartz.blend` (`task models:new`, docs/3d/character-file.md, "The
 character file"): the design below, fitted to the game (hands, arms, wrists, face on the head joint), with the face's lower half
 measured onto the anime's proportions (a longer chin into a V, a narrower mouth, the nose forward in profile, flat eye areas)
 and the jaw's shade repainted as a clean V on all five faces. The earlier iterations are archived in
