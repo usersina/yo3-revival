@@ -487,6 +487,17 @@ never a reason to refuse the game).
   tab and adds TRADE (live, 2026-11-22).
 - A player already in a room, picking one, or who leaves or switches rooms later is left alone: it acts once per login.
 
+### The chat's word filter is off
+
+The game stars out every word of four lists compiled into it (the counts at `0x792550`, the wide-string tables at
+`0x7FAC90`) wherever it appears in a line, even inside another word: `0x434A10` (cdecl, the line as a wide string;
+returns whether it starred anything) runs on what a player sends (ChatWindow's send `0x439D20`, before the `0x2134`
+request `0x4F3E00`) and on the lines it shows (`0x437DF0` and four more callers). "Blue-Eyes White Dragon" went out as
+"Blue-Eyes White ****on" (the lists hold "DRAG"). `data/taboo/taboo_*.txt` in the archives is the same kind of list,
+but nothing in the executable names it. `tools/mod/chat-filter.h` makes the function's first instruction
+`xor eax,eax; ret` (after checking its opcodes), so nothing is starred; moderation stays the server's (mute, report).
+Live 2026-11-30: `!dev place blue-eyes white dragon` reached the server whole.
+
 ### What else runs in the game (#68)
 
 Evidence for a player whose shop disconnected them (#65): the game's own connection was aborted on their PC (Windows
