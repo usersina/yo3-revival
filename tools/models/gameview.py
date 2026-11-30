@@ -22,6 +22,7 @@ settings only (the rig's object scale, the cameras' parent, which action plays, 
 """
 import json, os, re, subprocess, sys
 import bpy
+from bpy.app.handlers import persistent
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -102,6 +103,82 @@ def game_size(sc, on):
     if rig: rig.scale = (w, w, s) if on else (1.0, 1.0, 1.0)
     k = s if on and s > 1.0 else 1.0
     camera_space().scale = (k, k, k)
+
+
+# --- the design, whatever the view shows
+class designed:
+    """While the block runs, the file as designed whatever the game view shows: the rig at its own size in its bind pose with no
+    set playing, the cameras' space unscaled, each face showing its neutral picture and the panel on Model; the view comes back
+    after. Every save, the check and the export work on this: a save in the Picker view had written the view's height into the
+    file, and the export then made Dartz twice as tall (a smile shown would have been exported as his neutral face)."""
+    def __enter__(self):
+        self.back = []
+        sc = bpy.context.scene
+        rig, sp = bpy.data.objects.get('rig'), bpy.data.objects.get(SPACE)
+        for ob in (rig, sp):
+            if ob is not None and tuple(ob.scale) != (1.0, 1.0, 1.0):
+                self.back.append(lambda ob=ob, s=tuple(ob.scale): setattr(ob, 'scale', s)); ob.scale = (1.0, 1.0, 1.0)
+        ad = rig.animation_data if rig is not None else None
+        if rig is not None:
+            basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+            act, slot = (ad.action, getattr(ad, 'action_slot', None)) if ad else (None, None)
+            def back():
+                if act is not None:
+                    ad.action = act
+                    if slot is not None: ad.action_slot = slot
+                for pb in rig.pose.bones: pb.matrix_basis = basis[pb.name]
+            self.back.append(back)
+            if ad is not None: ad.action = None
+            for pb in rig.pose.bones: pb.matrix_basis.identity()
+        for m in bpy.data.materials:
+            node, name = base_image_node(m), m.get('yo3_neutral')
+            neutral = bpy.data.images.get(name) if name else None
+            if node is not None and neutral is not None and node.image != neutral:
+                if node.image is not None: node.image.use_fake_user = True    # the expression shown stays in the file
+                self.back.append(lambda node=node, im=node.image: setattr(node, 'image', im)); node.image = neutral
+        # the pieces a set shows and hides (its janken hands): all there, with no set's keys on them. A hand the Picker view had
+        # hidden could not be selected, so the export left it out and the game drew an empty cuff
+        pieces = {}
+        for ob in bpy.data.objects:
+            if not ob.name.startswith('REF_'): pieces.setdefault(ob.name.split('.')[0], []).append(ob)
+        done = set()
+        for a in bpy.data.actions:
+            kind = str(a.get('yo3_motion', ''))
+            for ob in pieces.get(kind[5:], []) if kind.startswith('show:') else []:
+                if ob.name in done: continue
+                done.add(ob.name)
+                oad = ob.animation_data
+                was = (oad.action if oad else None, getattr(oad, 'action_slot', None) if oad else None, ob.hide_viewport, ob.hide_render)
+                def back(ob=ob, oad=oad, was=was):
+                    if was[0] is not None:
+                        oad.action = was[0]
+                        if was[1] is not None: oad.action_slot = was[1]
+                    ob.hide_viewport, ob.hide_render = was[2], was[3]
+                self.back.append(back)
+                if oad is not None: oad.action = None
+                ob.hide_viewport = ob.hide_render = False
+        for k in ('yo3_view', 'yo3_expression'):   # the panel's own choices, set without their update (which would redo the view)
+            if sc.get(k, 0) != 0:
+                self.back.append(lambda k=k, v=sc[k]: sc.__setitem__(k, v)); sc[k] = 0
+        bpy.context.view_layer.update()
+        return self
+
+    def __exit__(self, *exc):
+        for f in reversed(self.back): f()
+        bpy.context.view_layer.update()
+        return False
+
+_saving = []
+
+@persistent
+def yo3_save_pre(*_):
+    _saving.append(designed().__enter__())
+
+@persistent
+def yo3_save_post(*_):
+    while _saving: _saving.pop().__exit__(None, None, None)
+
+SAVE_HANDLERS = (('save_pre', yo3_save_pre), ('save_post', yo3_save_post), ('save_post_fail', yo3_save_post))
 
 
 # --- motion
@@ -221,6 +298,8 @@ def expression(name):
     if 'yo3_neutral' not in m: m['yo3_neutral'] = node.image.name if node.image else ''
     im = bpy.data.images.get(m['yo3_neutral']) if name == 'neutral' else face_picture(name)
     if im is None: return False
+    # the picture taken off keeps a user, or Blender leaves it out of the next save (the neutral face lost to a smile shown)
+    if node.image is not None: node.image.use_fake_user = True
     node.image = im; m.node_tree.nodes.active = node
     return True
 
@@ -391,12 +470,17 @@ def register():
     S.yo3_expression = bpy.props.EnumProperty(name='Face', items=[(e, e.capitalize(), '') for e in EXPRESSIONS], default='neutral', update=_expression)
     S.yo3_status = bpy.props.StringProperty(name='Status', default='')
     for c in CLASSES: bpy.utils.register_class(c)
+    for event, f in SAVE_HANDLERS:      # every save writes the file as designed, whatever the view shows
+        if hasattr(bpy.app.handlers, event): getattr(bpy.app.handlers, event).append(f)
 
 def unregister():
     for c in reversed(CLASSES):
         if getattr(c, 'is_registered', False): bpy.utils.unregister_class(c)
     for k in ('yo3_view', 'yo3_set', 'yo3_expression', 'yo3_status'):
         if hasattr(bpy.types.Scene, k): delattr(bpy.types.Scene, k)
+    for event, f in SAVE_HANDLERS:      # by name: an earlier load's of this module too (the loader reloads it)
+        for h in list(getattr(bpy.app.handlers, event, [])):
+            if getattr(h, '__name__', None) == f.__name__: getattr(bpy.app.handlers, event).remove(h)
 
 
 LOADER = '''# The YO3 game view (docs/designer-guide.md, "The game view"): 3D view > sidebar > YO3. Registered when the file opens

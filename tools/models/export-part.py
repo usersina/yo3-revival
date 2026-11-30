@@ -10,6 +10,23 @@ Stops with a plain message when a mesh is not weighted to the rig (no Armature m
 material with an image, so a mistake shows here and not as a missing part in the game. `--collection` may be given more than
 once to export several collections into one file."""
 import os, sys
+from contextlib import contextmanager
+
+
+@contextmanager
+def as_designed(rig):
+    """The file as designed while the part is written (gameview.designed: the rig at its own size in its bind pose, each face's
+    neutral picture), whatever view it was saved in: one saved in the Picker view made Dartz twice as tall in the game. Run from
+    a file's own text without the repository's tools, at least the view's height comes off the rig."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from gameview import designed
+    except ImportError:
+        s = tuple(rig.scale); rig.scale = (1.0, 1.0, 1.0)
+        try: yield
+        finally: rig.scale = s
+        return
+    with designed(): yield
 
 KINDS = ('hair', 'outfit', 'cape', 'accessory', 'disk')
 
@@ -42,12 +59,13 @@ def export(collections, out):
     bad = problems(bpy, objs, rig)
     if bad: sys.exit('not exported:\n  ' + '\n  '.join(bad))
     if bpy.context.object and bpy.context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
-    for ob in bpy.data.objects: ob.select_set(False)
-    for ob in objs + [rig]:
-        ob.hide_set(False); ob.select_set(True)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_skins=True, use_selection=True,
-                              export_image_format='AUTO', export_apply=False, export_animations=True, export_animation_mode='ACTIONS')
+    with as_designed(rig):          # first: a piece the view hid can't be selected, and an unselected piece isn't written
+        for ob in bpy.data.objects: ob.select_set(False)
+        for ob in objs + [rig]:
+            ob.hide_set(False); ob.select_set(True)
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_skins=True, use_selection=True,
+                                  export_image_format='AUTO', export_apply=False, export_animations=True, export_animation_mode='ACTIONS')
     print('wrote', out, '(%d meshes: %s)' % (len(objs), ', '.join(o.name for o in objs)))
 
 

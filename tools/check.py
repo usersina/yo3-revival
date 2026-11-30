@@ -72,6 +72,7 @@ OTHER = {
     'tools/containers/test_dashboard_runtime.py': 'a built dashboard image (YO3_TEST_DASHBOARD); containers.yml',
     'tools/containers/test_certificates.py': 'a built dashboard image',
     'tools/containers/test_stack.py': 'built images and the game files',
+    'tools/models/test_gameview_blender.py': 'Blender on the PATH; run on a development machine',
 }
 
 ACTIONLINT_IGNORE = r'^unexpected key "queue" for "concurrency" section\.'

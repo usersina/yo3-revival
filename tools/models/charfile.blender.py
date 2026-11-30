@@ -91,7 +91,9 @@ def main():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     if '-h' in a or '--help' in a:
         print(__doc__); return 0
-    s = summary()
+    import gameview
+    with gameview.designed():       # the design, not the view: a rig at the Picker's height failed the sleeves' rules
+        s = summary()
     if '--json' in a:
         with open(a[a.index('--json') + 1], 'w') as f: json.dump(s, f, indent=1)
     if '--images' in a:

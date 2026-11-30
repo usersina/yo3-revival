@@ -143,6 +143,9 @@ What the game view does is what the game does: no lighting, each picture as pain
 as the client filters it), back faces dropped, the figure `yo3_scale` tall and `yo3_scale × yo3_width` across, and the
 picker's and cut-ins' cameras taken out as far for a figure taller than 1.0. In the game views Blender's helpers (bones,
 cameras, empties) are hidden: the 3D view shows the game's frame and nothing else. Nothing in the panel changes the design.
+Save in any view: the file is written as designed (the Model view's size, bind pose, neutral face and every janken hand), and
+the view you were in stays on screen. Check and the export read the design the same way, even from a file saved in a game
+view before this (one saved in the Picker view had made Dartz twice as tall in the game, 2026-11-30).
 
 **The comparison is the guarantee.** `task models:match -- FILE.blend` (and every export) renders the same shots both ways
 and fails when more than 2% of the figure differs. Dartz's file matches to within 0.4% (edge smoothing) at width 1.0. One
