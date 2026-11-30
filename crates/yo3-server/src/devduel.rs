@@ -21,16 +21,26 @@ pub const INFINITE_LP: u64 = 19_999_998;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place { Hand = 1, DeckTop, DeckBottom, Extra, Grave, Banished, BanishedDown, Monster, SpellTrap, Field }
 
+/// `place` and `move` without a zone: the first free one (one digit: at most `BASE - 1`).
+pub const ANY_ZONE: u64 = BASE - 1;
+
 /// A monster's or Spell/Trap's position (the core's POS_* bits).
 pub const FACEUP_ATTACK: u64 = 1;
 pub const FACEUP_DEFENSE: u64 = 4;
 pub const FACEDOWN_DEFENSE: u64 = 8;
 pub const FACEDOWN: u64 = 0xA;
 
+/// How `summon` summons (skills.lua `YO3Dev.NORMAL` and on).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode { Normal, Set, Special, Free, Flip }
+
 /// One command, for the player's side (`opp`: the opponent's).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Place { cid: u16, opp: bool, place: Place, position: u64, zone: u64 },
+    Summon { cid: u16, opp: bool, mode: Mode, position: u64 },
+    Move { cid: u16, opp: bool, place: Place, position: u64, zone: u64 },
+    Clear { opp: bool },
     Lp { opp: bool, value: u64 },
     Draw { opp: bool, count: u64 },
     Mill { opp: bool, count: u64 },
@@ -53,6 +63,10 @@ impl Command {
             Command::Lp { opp, value } => [Token::Number(2), side(opp)].into_iter().chain(digits(value.min(MAX_LP), 4)).collect(),
             Command::Draw { opp, count } => vec![Token::Number(3), side(opp), Token::Number(count.min(BASE - 1))],
             Command::Mill { opp, count } => vec![Token::Number(4), side(opp), Token::Number(count.min(BASE - 1))],
+            Command::Summon { cid, opp, mode, position } => vec![Token::Number(5), Token::Card(cid), side(opp), Token::Number(mode as u64), Token::Number(position)],
+            Command::Move { cid, opp, place, position, zone } => vec![Token::Number(6), Token::Card(cid), side(opp),
+                Token::Number(place as u64), Token::Number(position), Token::Number(zone)],
+            Command::Clear { opp } => vec![Token::Number(7), side(opp)],
         }
     }
 }
@@ -66,6 +80,7 @@ pub struct Runner {
     feeding: Option<VecDeque<Token>>,
     /// The power's last question was answered: the core's echo of the answer (a declared number or card) is not shown.
     echo: bool,
+    used: bool,
 }
 
 impl Runner {
@@ -74,7 +89,13 @@ impl Runner {
     }
 
     pub fn push(&mut self, commands: Vec<Command>) {
+        self.used |= !commands.is_empty();
         self.queue.extend(commands);
+    }
+
+    /// Whether any command was given in this duel (it then counts for nothing unless `debug-duels-count` is on).
+    pub fn used(&self) -> bool {
+        self.used
     }
 
     /// A command runs now: the cards arriving from no place are the ones it makes (`Translator::creating`).
@@ -203,29 +224,36 @@ pub fn parse(text: &str, names: &HashMap<u16, String>) -> Result<Vec<Command>, S
         "draw" => Ok(vec![Command::Draw { opp, count: count(1)? }]),
         "mill" => Ok(vec![Command::Mill { opp, count: count(1)? }]),
         "place" | "add" => place(rest, names),
+        "summon" => summon(rest, names),
+        "move" => move_card(rest, names),
+        "clear" => Ok(vec![Command::Clear { opp }]),
         _ => Err(usage()),
     }
 }
 
-/// `place CARD [hand|deck|top|bottom|extra|grave|banished|banished-down|monster|atk|def|set|spell|trap|field] [opp] [N]`:
-/// the card's name may be several words; the place word (default the hand) and the rest follow it.
-fn place(rest: &[&str], names: &HashMap<u16, String>) -> Result<Vec<Command>, String> {
-    const PLACES: [&str; 18] = ["hand", "deck", "top", "bottom", "extra", "grave", "graveyard", "gy", "banished", "banished-down",
-        "monster", "atk", "def", "set", "spell", "trap", "st", "field"];
-    // The longest run of words that is a card's whole name (Monster Reborn, not the place word "monster"); else up to the
-    // first place word.
+const PLACES: [&str; 18] = ["hand", "deck", "top", "bottom", "extra", "grave", "graveyard", "gy", "banished", "banished-down",
+    "monster", "atk", "def", "set", "spell", "trap", "st", "field"];
+const MODES: [&str; 5] = ["normal", "set", "special", "free", "flip"];
+
+/// The card a command names first and the words after it: the longest run of words that is a card's whole name
+/// (Monster Reborn, not the place word "monster"), else the words up to the first of `keywords` or "opp".
+fn named<'a>(rest: &'a [&'a str], names: &HashMap<u16, String>, keywords: &[&str], usage: &str) -> Result<(u16, &'a [&'a str]), String> {
     let exact = |n: usize| { let name = rest[..n].join(" "); names.values().any(|v| same(&name, v)) };
     let split = (1..=rest.len()).rev().find(|&n| exact(n)).unwrap_or_else(|| {
-        rest.iter().position(|w| PLACES.contains(&w.to_lowercase().as_str()) || w.eq_ignore_ascii_case("opp")).unwrap_or(rest.len())
+        rest.iter().position(|w| keywords.contains(&w.to_lowercase().as_str()) || w.eq_ignore_ascii_case("opp")).unwrap_or(rest.len())
     });
     let (name, after) = rest.split_at(split);
-    let name = name.join(" ");
     if name.is_empty() {
-        return Err("Usage: !dev place CARD [hand|deck|bottom|extra|grave|banished|atk|def|set|spell|field] [opp] [zone 1-5]".into());
+        return Err(usage.into());
     }
-    let cid = card(&name, names)?;
+    Ok((card(&name.join(" "), names)?, after))
+}
+
+/// Where a `place` or `move` puts its card, from the words after the name: a place word (default the hand), `opp`, a
+/// zone 1-5; `spell set` is a Spell or Trap Set face-down.
+fn target(after: &[&str]) -> Result<(bool, Place, u64, u64), String> {
     let opp = after.iter().any(|w| w.eq_ignore_ascii_case("opp"));
-    let zone = after.iter().filter_map(|w| w.parse::<u64>().ok()).next().map_or(Ok(255), |z| {
+    let zone = after.iter().filter_map(|w| w.parse::<u64>().ok()).next().map_or(Ok(ANY_ZONE), |z| {
         (1..=5).contains(&z).then_some(z - 1).ok_or_else(|| format!("zone {z}: 1 to 5, left to right"))
     })?;
     let word = after.iter().map(|w| w.to_lowercase()).find(|w| PLACES.contains(&w.as_str())).unwrap_or_else(|| "hand".into());
@@ -243,9 +271,38 @@ fn place(rest: &[&str], names: &HashMap<u16, String>) -> Result<Vec<Command>, St
         "spell" | "trap" | "st" => (Place::SpellTrap, FACEUP_ATTACK),
         _ => (Place::Field, FACEUP_ATTACK),
     };
-    // A Spell or Trap Set face-down: `place CARD spell set`.
     let position = if place == Place::SpellTrap && after.iter().any(|w| w.eq_ignore_ascii_case("set")) { FACEDOWN } else { position };
+    Ok((opp, place, position, zone))
+}
+
+/// `place CARD [PLACE] [opp] [zone]`: a new card of that name.
+fn place(rest: &[&str], names: &HashMap<u16, String>) -> Result<Vec<Command>, String> {
+    let (cid, after) = named(rest, names, &PLACES, "Usage: !dev place CARD [hand|deck|bottom|extra|grave|banished|atk|def|set|spell|field] [opp] [zone 1-5]")?;
+    let (opp, place, position, zone) = target(after)?;
     Ok(vec![Command::Place { cid, opp, place, position, zone }])
+}
+
+/// `move CARD PLACE [opp] [zone]`: the side's card of that name already in the duel (the field's first).
+fn move_card(rest: &[&str], names: &HashMap<u16, String>) -> Result<Vec<Command>, String> {
+    let (cid, after) = named(rest, names, &PLACES, "Usage: !dev move CARD hand|deck|bottom|extra|grave|banished|atk|def|set|spell|field [opp] [zone 1-5]")?;
+    let (opp, place, position, zone) = target(after)?;
+    Ok(vec![Command::Move { cid, opp, place, position, zone }])
+}
+
+/// `summon CARD [normal|set|special|free|flip] [def] [opp]`: special by default.
+fn summon(rest: &[&str], names: &HashMap<u16, String>) -> Result<Vec<Command>, String> {
+    let (cid, after) = named(rest, names, &[&MODES[..], &["def", "atk"]].concat(), "Usage: !dev summon CARD [normal|set|special|free|flip] [def] [opp]")?;
+    let opp = after.iter().any(|w| w.eq_ignore_ascii_case("opp"));
+    let word = after.iter().map(|w| w.to_lowercase()).find(|w| MODES.contains(&w.as_str())).unwrap_or_else(|| "special".into());
+    let mode = match word.as_str() {
+        "normal" => Mode::Normal,
+        "set" => Mode::Set,
+        "free" => Mode::Free,
+        "flip" => Mode::Flip,
+        _ => Mode::Special,
+    };
+    let position = if after.iter().any(|w| w.eq_ignore_ascii_case("def")) { FACEUP_DEFENSE } else { FACEUP_ATTACK };
+    Ok(vec![Command::Summon { cid, opp, mode, position }])
 }
 
 /// `query` is `name`, ignoring case, each `*` any one character: the game's chat stars the words it filters out of what
@@ -282,18 +339,56 @@ pub fn card(name: &str, names: &HashMap<u16, String>) -> Result<u16, String> {
     }
 }
 
+/// The board as `--duel-field` takes it (team 0 the player, whose engine team is `team`): hands, zones (face, position),
+/// Graveyards and banished cards, from the engine's state (`Engine::state`), and the LP. Chat lines of at most 100
+/// characters; the whole line for the log.
+pub fn field_lines(state: &Json, team: usize) -> (Vec<String>, String) {
+    let mut items = vec![];
+    for (who, t) in [(0, team), (1, 1 - team)] {
+        let cards = |key: &str| state[t][key].as_array().cloned().unwrap_or_default().into_iter().filter(|c| !c.is_null());
+        let cid = |c: &Json| c["cid"].as_u64().unwrap_or(0);
+        let position = |c: &Json| c["position"].as_u64().unwrap_or(0);
+        for c in cards("hand") { items.push(format!("{who}:hand:{}", cid(&c))) }
+        for c in cards("mzone") {
+            let place = if position(&c) & 0xA != 0 { "mzone-set" } else if position(&c) & FACEUP_DEFENSE != 0 { "mzone-def" } else { "mzone" };
+            items.push(format!("{who}:{place}:{}", cid(&c)));
+        }
+        for c in cards("szone") { items.push(format!("{who}:{}:{}", if position(&c) & 0xA != 0 { "szone-set" } else { "szone" }, cid(&c))) }
+        for c in cards("grave") { items.push(format!("{who}:grave:{}", cid(&c))) }
+        for c in cards("removed") { items.push(format!("{who}:banished:{}", cid(&c))) }
+    }
+    let lp = |t: usize| match state[t]["lp"].as_u64().unwrap_or(0) {
+        INFINITE_LP => "inf".to_string(),
+        n => n.to_string(),
+    };
+    let whole = format!("--duel-field {}", items.join(","));
+    let mut lines = vec![format!("LP {} (you) / {} (opponent). The board, for --duel-field (0 you, 1 the opponent):", lp(team), lp(1 - team))];
+    let mut line = String::new();
+    for item in &items {
+        if line.len() + item.len() + 1 > 100 {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() { line.push(',') }
+        line.push_str(item);
+    }
+    if !line.is_empty() { lines.push(line) }
+    (lines, whole)
+}
+
 pub fn usage() -> String {
-    "Debug commands: !dev place CARD [hand|deck|bottom|extra|grave|banished|atk|def|set|spell|field] [opp] [zone 1-5]; \
-     !dev lp N|inf [opp]; !dev draw [N] [opp]; !dev mill [N] [opp]. They run at your next Main or Battle Phase choice."
-        .into()
+    "Debug commands: place, summon, move, clear, lp, draw, mill, field (!dev help says how). They run at your next Main \
+     or Battle Phase choice.".into()
 }
 
 pub fn help() -> Vec<String> {
     vec![
         "Debug commands (admins, with the server's debug-duels on; in an NPC duel):".into(),
         "!dev place CARD [hand|deck|bottom|extra|grave|banished|banished-down|atk|def|set|spell [set]|field] [opp] [zone 1-5]".into(),
-        "!dev lp N|inf [opp]   !dev draw [N] [opp]   !dev mill [N] [opp]".into(),
-        "Any card by name, mine unless opp. They run at your next Main or Battle Phase choice.".into(),
+        "!dev summon CARD [normal|set|special|free|flip] [def] [opp]: free ignores its conditions".into(),
+        "!dev move CARD PLACE [opp] [zone 1-5]   !dev clear [opp]: the field to the Graveyard".into(),
+        "!dev lp N|inf [opp]   !dev draw [N] [opp]   !dev mill [N] [opp]   !dev field: the board as a --duel-field line".into(),
+        "Any card by name, mine unless opp. They run at your next Main or Battle Phase choice; the game takes no chat line \
+         while a chain resolves.".into(),
     ]
 }
 
@@ -310,13 +405,13 @@ mod tests {
     fn a_line_becomes_commands_and_a_mistake_says_why() {
         let n = names();
         assert_eq!(parse("place blue-eyes white dragon set opp 3", &n), Ok(vec![Command::Place { cid: 4007, opp: true, place: Place::Monster, position: FACEDOWN_DEFENSE, zone: 2 }]));
-        assert_eq!(parse("place Monster Reborn", &n), Ok(vec![Command::Place { cid: 4380, opp: false, place: Place::Hand, position: FACEUP_ATTACK, zone: 255 }]));
-        assert_eq!(parse("place monster reborn spell set", &n), Ok(vec![Command::Place { cid: 4380, opp: false, place: Place::SpellTrap, position: FACEDOWN, zone: 255 }]));
-        assert_eq!(parse("place dark magician gy", &n).unwrap(), vec![Command::Place { cid: 4041, opp: false, place: Place::Grave, position: FACEUP_ATTACK, zone: 255 }]);
+        assert_eq!(parse("place Monster Reborn", &n), Ok(vec![Command::Place { cid: 4380, opp: false, place: Place::Hand, position: FACEUP_ATTACK, zone: ANY_ZONE }]));
+        assert_eq!(parse("place monster reborn spell set", &n), Ok(vec![Command::Place { cid: 4380, opp: false, place: Place::SpellTrap, position: FACEDOWN, zone: ANY_ZONE }]));
+        assert_eq!(parse("place dark magician gy", &n).unwrap(), vec![Command::Place { cid: 4041, opp: false, place: Place::Grave, position: FACEUP_ATTACK, zone: ANY_ZONE }]);
         assert!(parse("place magician", &n).unwrap_err().contains("2 cards match"));
         // the game's chat stars filtered words in what a player sends
-        assert_eq!(parse("place blue-eyes white ****on grave", &n).unwrap(), vec![Command::Place { cid: 4007, opp: false, place: Place::Grave, position: FACEUP_ATTACK, zone: 255 }]);
-        assert_eq!(parse("place 4007", &n).unwrap(), vec![Command::Place { cid: 4007, opp: false, place: Place::Hand, position: FACEUP_ATTACK, zone: 255 }]);
+        assert_eq!(parse("place blue-eyes white ****on grave", &n).unwrap(), vec![Command::Place { cid: 4007, opp: false, place: Place::Grave, position: FACEUP_ATTACK, zone: ANY_ZONE }]);
+        assert_eq!(parse("place 4007", &n).unwrap(), vec![Command::Place { cid: 4007, opp: false, place: Place::Hand, position: FACEUP_ATTACK, zone: ANY_ZONE }]);
         assert!(parse("place nothing at all", &n).unwrap_err().contains("No card"));
         assert_eq!(parse("lp inf", &n), Ok(vec![Command::Lp { opp: false, value: INFINITE_LP }]));
         assert_eq!(parse("lp 1,234 opp", &n), Ok(vec![Command::Lp { opp: true, value: 1234 }]));
@@ -324,6 +419,24 @@ mod tests {
         assert_eq!(parse("mill 5 opp", &n), Ok(vec![Command::Mill { opp: true, count: 5 }]));
         assert!(parse("mill 500", &n).is_err());
         assert!(parse("teleport", &n).unwrap_err().starts_with("Debug commands"));
+        assert_eq!(parse("summon dark magician girl free def opp", &n), Ok(vec![Command::Summon { cid: 5000, opp: true, mode: Mode::Free, position: FACEUP_DEFENSE }]));
+        assert_eq!(parse("summon blue-eyes white dragon", &n), Ok(vec![Command::Summon { cid: 4007, opp: false, mode: Mode::Special, position: FACEUP_ATTACK }]));
+        assert_eq!(parse("move monster reborn gy opp", &n), Ok(vec![Command::Move { cid: 4380, opp: true, place: Place::Grave, position: FACEUP_ATTACK, zone: ANY_ZONE }]));
+        assert_eq!(parse("clear opp", &n), Ok(vec![Command::Clear { opp: true }]));
+    }
+
+    #[test]
+    fn the_board_reads_as_a_duel_field_line() {
+        let state = json!([
+            {"lp": 1234, "hand": [{"cid": 4007}], "mzone": [null, {"cid": 4041, "position": 8}, {"cid": 5000, "position": 4}],
+             "szone": [{"cid": 4380, "position": 10}], "grave": [{"cid": 4064}], "removed": []},
+            {"lp": INFINITE_LP, "hand": [], "mzone": [{"cid": 4028, "position": 1}], "szone": [], "grave": [], "removed": [{"cid": 4064}]},
+        ]);
+        let (lines, whole) = field_lines(&state, 1);
+        assert_eq!(whole, "--duel-field 0:mzone:4028,0:banished:4064,1:hand:4007,1:mzone-set:4041,1:mzone-def:5000,1:szone-set:4380,1:grave:4064");
+        assert!(lines[0].starts_with("LP inf (you) / 1234 (opponent)"), "{lines:?}");
+        assert!(lines.iter().all(|l| l.len() <= 110));
+        assert!(crate::engine::Spawn::parse_list(whole.trim_start_matches("--duel-field ")).is_ok());
     }
 
     #[test]

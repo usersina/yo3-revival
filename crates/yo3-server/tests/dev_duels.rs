@@ -2,7 +2,7 @@
 //! real core, at a Main Phase choice; both seats' client views are checked after every step (the duel check's model),
 //! so a card made from nothing arrives in the client's hand, Graveyard or zones as the engine has it.
 use serde_json::Value as Json;
-use yo3_server::devduel::{self, Command, Place, Runner};
+use yo3_server::devduel::{self, Command, Mode, Place, Runner};
 use yo3_server::duelcheck::scenario::{Scenario, card, engine_dir};
 
 fn clean(s: &Scenario) {
@@ -11,10 +11,15 @@ fn clean(s: &Scenario) {
 
 /// A duel where team 0 has the power, at team 0's first Main Phase choice.
 fn start() -> Option<Scenario> {
+    start_knowing(&["Blue-Eyes White Dragon", "Gaia The Fierce Knight", "Summoned Skull", "Mystic Plasma Zone"])
+}
+
+/// `start`, the client's card table knowing `known` (the cards the commands make).
+fn start_knowing(known: &[&str]) -> Option<Scenario> {
     let dir = engine_dir()?;
     let kuriboh = card("Kuriboh");
     let decks = [(&[kuriboh; 40][..], &[][..]), (&[kuriboh; 40][..], &[][..])];
-    let known = ["Blue-Eyes White Dragon", "Gaia The Fierce Knight", "Summoned Skull", "Mystic Plasma Zone"].map(card);
+    let known: Vec<u16> = known.iter().map(|n| card(n)).collect();
     let mut s = Scenario::start_dev(&dir, 7, 8000, decks, &known).unwrap();
     while !(s.prompt()["type"] == 11 && s.prompt()["player"] == 0) {
         s.pass().unwrap();
@@ -27,20 +32,23 @@ fn run(s: &mut Scenario, commands: Vec<Command>) {
     let mut runner = Runner::new(0);
     runner.push(commands);
     assert!(runner.can_run_at(s.prompt()), "the power among the choices: {}", s.prompt());
-    while let Some(answer) = runner.answer(&s.prompt().clone()) {
+    // The server's answers while they come; the rest (a chain chance after a summon) as a player passes them, to the
+    // player's next choice.
+    loop {
+        let prompt = s.prompt().clone();
         s.creating(runner.running());
-        s.respond(answer).unwrap();
+        match runner.answer(&prompt) {
+            Some(answer) => s.respond(answer).unwrap(),
+            None if runner.running() || prompt["type"] == 16 => s.pass().unwrap(),
+            None => break,
+        }
     }
     s.creating(false);
-    // past the chain chances after the moves, to the player's choice
-    while s.prompt()["type"] == 16 {
-        s.pass().unwrap();
-    }
     assert_eq!((s.prompt()["type"].clone(), s.prompt()["player"].clone()), (Json::from(11), Json::from(0)), "{}", s.context());
 }
 
 fn put(name: &str, opp: bool, place: Place, position: u64) -> Command {
-    Command::Place { cid: card(name), opp, place, position, zone: 255 }
+    Command::Place { cid: card(name), opp, place, position, zone: devduel::ANY_ZONE }
 }
 
 #[test]
@@ -72,4 +80,67 @@ fn lp_draws_and_mills_on_either_side() {
     assert_eq!(hand(&s, 0), mine + 2, "{}", s.context());
     assert_eq!(s.count(1, "grave", card("Kuriboh")), 3, "{}", s.context());
     if deck > 0 { assert_eq!(s.state()[1]["deck"].as_array().map_or(0, Vec::len), deck - 3) }
+}
+
+fn summon(name: &str, opp: bool, mode: Mode) -> Command {
+    Command::Summon { cid: card(name), opp, mode, position: devduel::FACEUP_ATTACK }
+}
+
+/// Summons from nothing: a Synchro Monster Special Summoned properly, a Normal Summon (the card goes to the hand first),
+/// and a monster that can't be Special Summoned, refused until `free`.
+#[test]
+fn summons_special_normal_and_ignoring_conditions() {
+    let Some(mut s) = start_knowing(&["Stardust Dragon", "Gene-Warped Warwolf", "Yata-Garasu"]) else { return };
+    run(&mut s, vec![summon("Stardust Dragon", false, Mode::Special), summon("Gene-Warped Warwolf", false, Mode::Normal),
+        summon("Yata-Garasu", false, Mode::Special)]);
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", card("Stardust Dragon")), 1, "{}", s.context());
+    assert_eq!(s.count(0, "mzone", card("Gene-Warped Warwolf")), 1, "{}", s.context());
+    assert_eq!(s.count(0, "mzone", card("Yata-Garasu")), 0, "it can't be Special Summoned: {}", s.context());
+    run(&mut s, vec![summon("Yata-Garasu", false, Mode::Free)]);
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", card("Yata-Garasu")), 1, "free ignores that: {}", s.context());
+}
+
+/// A Set monster flipped face-up, cards moved between places on either side, and a side's field cleared.
+#[test]
+fn flips_moves_and_clears() {
+    let Some(mut s) = start_knowing(&["Gene-Warped Warwolf", "Summoned Skull", "Mystic Plasma Zone"]) else { return };
+    run(&mut s, vec![put("Gene-Warped Warwolf", false, Place::Monster, devduel::FACEDOWN_DEFENSE),
+        put("Summoned Skull", true, Place::Monster, devduel::FACEUP_ATTACK), put("Mystic Plasma Zone", true, Place::Field, devduel::FACEUP_ATTACK)]);
+    run(&mut s, vec![summon("Gene-Warped Warwolf", false, Mode::Flip)]);
+    clean(&s);
+    assert_eq!(s.position_of(0, card("Gene-Warped Warwolf")), Some(devduel::FACEUP_ATTACK), "{}", s.context());
+    run(&mut s, vec![Command::Move { cid: card("Gene-Warped Warwolf"), opp: false, place: Place::Grave, position: devduel::FACEUP_ATTACK, zone: devduel::ANY_ZONE },
+        Command::Move { cid: card("Summoned Skull"), opp: true, place: Place::Hand, position: devduel::FACEUP_ATTACK, zone: devduel::ANY_ZONE }]);
+    clean(&s);
+    assert_eq!(s.count(0, "grave", card("Gene-Warped Warwolf")), 1, "{}", s.context());
+    assert_eq!(s.count(1, "hand", card("Summoned Skull")), 1, "{}", s.context());
+    run(&mut s, vec![Command::Clear { opp: true }]);
+    clean(&s);
+    assert_eq!(s.count(1, "grave", card("Mystic Plasma Zone")), 1, "{}", s.context());
+}
+
+/// A monster placed beside one already there takes the next free zone (live: after Stardust Dragon's summon, a placed
+/// Giant Orc never arrived).
+#[test]
+fn a_placed_monster_takes_the_next_free_zone() {
+    let Some(mut s) = start_knowing(&["Stardust Dragon", "Giant Orc"]) else { return };
+    run(&mut s, vec![summon("Stardust Dragon", false, Mode::Special)]);
+    run(&mut s, vec![put("Giant Orc", false, Place::Monster, devduel::FACEUP_ATTACK)]);
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", card("Giant Orc")), 1, "{}", s.context());
+}
+
+/// A duel where debug commands were used counts for nothing unless the host's `debug-duels-count` says so: no record
+/// (`Hub::finish_duel_unless`, as a duel between linked accounts), and the player is told why.
+#[test]
+fn a_debug_duel_counts_for_nothing() {
+    use yo3_server::front::{DEBUG_DUEL, Ended, Hub};
+    let mut hub = Hub::default();
+    let ended = Ended { player_id: 1001, opponent: 125, npc: true, duel_id: 1, match_type: 1, result: 1, replay: None, stats: None, start_lp: 8000 };
+    hub.finish_duel_unless(&ended, Some(DEBUG_DUEL));
+    assert_eq!(hub.record_result(1001, 125, 1), [1, 0, 0], "only this call's win: the debug duel added none");
+    hub.finish_duel(&ended);
+    assert_eq!(hub.record_result(1001, 125, 1), [3, 0, 0], "a plain duel counts");
 }

@@ -710,6 +710,8 @@ pub fn information(settings: &crate::settings::Settings, engine_problem: bool, n
 pub const MAINTENANCE_CANCELLED: &str = "Maintenance is cancelled: the wrench clears when you next log in.";
 
 /// What a linked pair is told after a duel (#64).
+/// What a debug duel's player is told after it, when the host's `debug-duels-count` is off (#104).
+pub const DEBUG_DUEL: &str = "This duel doesn't count: debug commands were used, so it pays no BP and adds no record or title.";
 pub const LINKED_DUEL: &str = "This duel doesn't count: your accounts play from the same PC or network, so it pays no BP and adds no record or title.";
 /// What a linked pair is told when one asks the other to trade or rent (#64).
 pub const LINKED_TRADE: &str = "You can't trade or rent with an account that plays from the same PC or network.";
@@ -1213,9 +1215,16 @@ impl Hub {
     /// A duel's end for one player: counts the result, saves the duel's log and pushes the `0x2009` that makes the
     /// client download it. Returns the log's file name (none without a log directory).
     pub fn finish_duel(&mut self, ended: &Ended) -> Option<String> {
+        self.finish_duel_unless(ended, None)
+    }
+
+    /// `finish_duel`, counting nothing when `uncounted` says why (a debug duel, #104): no record, BP, title, recipe or
+    /// score; the player is told the reason.
+    pub fn finish_duel_unless(&mut self, ended: &Ended, uncounted: Option<&str>) -> Option<String> {
         // Fair play (#64): a duel between linked accounts (one device or address) is played, but pays no BP and counts
         // no record, title or rating.
-        let linked = !ended.npc && self.linked(ended.player_id, ended.opponent);
+        let reason = if !ended.npc && self.linked(ended.player_id, ended.opponent) { Some(LINKED_DUEL) } else { uncounted };
+        let linked = reason.is_some();
         let record = if linked { self.records.get(&(ended.player_id, ended.opponent)).copied().unwrap_or_default() } else { self.record_result(ended.player_id, ended.opponent, ended.result) };
         let stats = ended.stats.clone().unwrap_or_default();
         if !linked { self.award_titles(ended.player_id, Some((&stats, ended.result, ended.start_lp))); }
@@ -1271,8 +1280,8 @@ impl Hub {
             over = over.with(&format!("score_{}", ended.player_id), Value::U32(score));
         }
         self.push(ended.player_id, &over);
-        if linked {
-            self.push(ended.player_id, &chat_note("Server", LINKED_DUEL));
+        if let Some(reason) = reason {
+            self.push(ended.player_id, &chat_note("Server", reason));
         } else if !ended.npc {
             self.ask_to_rate(ended.player_id, ended.opponent);
         }
@@ -3046,6 +3055,11 @@ impl Hub {
     }
 
     /// An online player's name and front connection (an NPC's lines go there, crate::banter).
+    /// The player_id of the online player called `name` (ignoring case).
+    pub fn online_player_named(&self, name: &str) -> Option<u32> {
+        self.online.values().find(|o| o.name.eq_ignore_ascii_case(name.trim())).map(|o| o.player_id)
+    }
+
     pub fn front_of(&self, player_id: u32) -> Option<(String, Outbox)> {
         self.online.values().find(|o| o.player_id == player_id).map(|o| (o.name.clone(), o.outbox.clone()))
     }

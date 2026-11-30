@@ -118,6 +118,7 @@ fn operation(command: &Admin) -> anyhow::Result<Option<Op>> {
         Admin::ProblemReport { id, .. } => Op::ProblemReport { id: id.clone() },
         Admin::Stop { .. } => return Ok(None),
         Admin::Kick { who, .. } => Op::Kick { who: who.clone() },
+        Admin::Dev { who, command } => Op::Dev { who: who.clone(), line: command.join(" ") },
         Admin::Ban { who, reason, days, .. } => Op::Ban { who: who.clone(), reason: reason.clone(), days: *days },
         Admin::Restrict { who, reason, days, .. } => Op::Restrict { who: who.clone(), reason: reason.clone(), days: *days },
         Admin::Lift { who, .. } => Op::Lift { who: who.clone() },
@@ -260,7 +261,7 @@ fn call_request(a: &Args, op: &Op, game_dir: &std::path::Path, request_id: &str)
     match live::running(&a.data_dir) {
         Some(server) => api::call_as_request(&server, op, &a.by, request_id),
         None => {
-            if matches!(op, Op::Shutdown { .. } | Op::Kick { .. }) { anyhow::bail!("no server is running on {}", a.data_dir.display()) }
+            if matches!(op, Op::Shutdown { .. } | Op::Kick { .. } | Op::Dev { .. }) { anyhow::bail!("no server is running on {}", a.data_dir.display()) }
             let _lock = if op.changes() { Some(yo3_server::store::lock(&a.data_dir)?) } else { None };
             yo3_server::store::initialize(&a.data_dir)?;
             if op.changes() { yo3_server::store::interrupt_effects(&a.data_dir)?; }

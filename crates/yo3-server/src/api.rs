@@ -122,6 +122,9 @@ pub enum Op {
     /// Moderation (#26). WHO is a User ID or one of its players' names.
     /// Disconnects the account's game: it shows its own disconnect dialog.
     Kick { who: String },
+    /// A debug duel's command (#104, `devduel`) for WHO's NPC duel, as `!dev LINE` in their chat: the running server's
+    /// `debug-duels` must be on and the duel started with it.
+    Dev { who: String, line: String },
     /// Sign-in refused (for `days`, or until lifted), every device signed out, the game disconnected.
     Ban { who: String, #[serde(default)] reason: String, #[serde(default)] days: Option<u32> },
     /// Sign-in refused (for `days`, or until lifted); a game already signed in plays on until it logs in again.
@@ -233,7 +236,7 @@ impl Op {
             Op::ImportDeck { player, name, .. } => format!("{} ({name})", player.clone().unwrap_or_else(|| "the first player".into())),
             Op::AddUser { user, .. } | Op::ResetCode { user, .. } | Op::SetRole { user, .. } | Op::StaffMfaReset { user } => user.clone(),
             Op::Kick { who } | Op::Ban { who, .. } | Op::Restrict { who, .. } | Op::Lift { who } | Op::Mute { who, .. }
-            | Op::Unmute { who } | Op::SignOut { who } => who.clone(),
+            | Op::Unmute { who } | Op::SignOut { who } | Op::Dev { who, .. } => who.clone(),
             Op::Set { name, .. } | Op::Reset { name } => name.clone(),
             Op::CreateAccount { names } => names.join(", "),
             Op::AddCode { code, .. } | Op::RemoveCode { code } => code.clone(),
@@ -573,6 +576,27 @@ impl Api {
     /// The operation itself: its result, and the values before and after the change.
     fn run(&self, op: &Op) -> Done {
         match op {
+            Op::Dev { who, line } => {
+                if line.trim().is_empty() || line.trim().eq_ignore_ascii_case("help") {
+                    let lines = crate::devduel::help();
+                    return Ok((json!({ "lines": lines, "message": lines.join("\n") }), None, None));
+                }
+                let (Some(hub), Some(world)) = (&self.hub, &self.world) else { return Err("debug commands need the running server".into()) };
+                if !self.settings.now().debug_duels {
+                    return Err("debug-duels is off: `set debug-duels on`, then start an NPC duel".into());
+                }
+                let player = hub.locked().online_player_named(who).ok_or_else(|| format!("{who:?} is not online"))?;
+                let duel = { hub.locked().dev_duels.get(&player).and_then(std::sync::Weak::upgrade) };
+                let duel = duel.ok_or_else(|| format!("{who} is in no debug duel (start an NPC duel while debug-duels is on)"))?;
+                let lines = if line.trim().eq_ignore_ascii_case("field") {
+                    duel.locked().dev_field()
+                } else {
+                    let commands = crate::devduel::parse(line, &world.card_names)?;
+                    vec![duel.locked().dev(commands)]
+                };
+                tracing::info!(player, "[dev] (command line) {who}: {line} ({})", lines.join(" "));
+                Ok((json!({ "lines": lines, "message": lines.join("\n") }), None, None))
+            }
             Op::Status => {
                 let (players, online, duels) = match &self.hub {
                     Some(hub) => { let hub = hub.locked(); (json!(hub.manager_players()), hub.online(), hub.tables.len()) }

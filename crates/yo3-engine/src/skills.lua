@@ -131,9 +131,43 @@ local function put(tc,p,place,pos,zone)
 		end
 	end
 end
+-- The side's first card with code `code` in `locs` (in that order), its own or of that name (an anime version).
+local function find(side,code,locs)
+	for _,loc in ipairs(locs) do
+		local tc=Duel.GetFirstMatchingCard(function(c) return c:GetOriginalCode()==code or c:IsCode(code) end,side,loc,0,nil)
+		if tc then return tc end
+	end
+	return nil
+end
+-- How `summon` summons: a Normal Summon or Set (from the hand: the card goes there first; tributes are asked as usual), a
+-- Special Summon (an Extra Deck or Ritual Monster's by its own kind, then properly summoned), the same ignoring its
+-- summoning conditions, or a Set monster flipped face-up.
+YO3Dev.NORMAL, YO3Dev.SET, YO3Dev.SPECIAL, YO3Dev.FREE, YO3Dev.FLIP = 0, 1, 2, 3, 4
+local function summon(tc,side,mode,pos)
+	if mode==YO3Dev.NORMAL or mode==YO3Dev.SET then
+		if not tc:IsLocation(LOCATION_HAND) then Duel.SendtoHand(tc,side,REASON_RULE) end
+		if mode==YO3Dev.NORMAL then Duel.Summon(side,tc,true,nil) else Duel.MSet(side,tc,true,nil) end
+	elseif mode==YO3Dev.FLIP then
+		if tc:IsLocation(LOCATION_MZONE) and tc:IsFacedown() then Duel.ChangePosition(tc,POS_FACEUP_ATTACK) end
+	else
+		local kind=0
+		if tc:IsType(TYPE_FUSION) then kind=SUMMON_TYPE_FUSION
+		elseif tc:IsType(TYPE_SYNCHRO) then kind=SUMMON_TYPE_SYNCHRO
+		elseif tc:IsType(TYPE_XYZ) then kind=SUMMON_TYPE_XYZ
+		elseif tc:IsType(TYPE_RITUAL) and tc:IsType(TYPE_MONSTER) then kind=SUMMON_TYPE_RITUAL end
+		local free=mode==YO3Dev.FREE
+		-- An Extra Deck or Ritual Monster has no procedure to follow here: its conditions are not checked, its limit is.
+		if Duel.SpecialSummon(tc,kind,side,side,free or kind~=0,free,pos)>0 and kind~=0 then tc:CompleteProcedure() end
+	end
+end
 -- The commands (the first number): 0 done; 1 place CARD SIDE PLACE POS ZONE (a new card of that name, the side's own);
--- 2 lp SIDE VALUE (four digits); 3 draw SIDE N; 4 mill SIDE N. SIDE 0 is the player, 1 the opponent.
+-- 2 lp SIDE VALUE (four digits); 3 draw SIDE N; 4 mill SIDE N; 5 summon CARD SIDE MODE POS (the side's card of that
+-- name, the hand's first, else a new one); 6 move CARD SIDE PLACE POS ZONE (the side's card of that name, the field's
+-- first); 7 clear SIDE (every card on the side's field to the Graveyard). SIDE 0 is the player, 1 the opponent.
 YO3Dev.DONE, YO3Dev.PLACE, YO3Dev.LP, YO3Dev.DRAW, YO3Dev.MILL = 0, 1, 2, 3, 4
+YO3Dev.SUMMON, YO3Dev.MOVE, YO3Dev.CLEAR = 5, 6, 7
+local FROM_HAND={LOCATION_HAND,LOCATION_DECK,LOCATION_EXTRA,LOCATION_GRAVE,LOCATION_REMOVED}
+local FROM_FIELD={LOCATION_MZONE,LOCATION_SZONE,LOCATION_HAND,LOCATION_GRAVE,LOCATION_REMOVED,LOCATION_DECK,LOCATION_EXTRA}
 function YO3Dev.Enable(p)
 	local e=Effect.GlobalEffect()
 	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
@@ -162,6 +196,24 @@ function YO3Dev.Enable(p)
 			elseif op==YO3Dev.MILL then
 				local side=number(p,1)==0 and p or 1-p
 				Duel.DiscardDeck(side,number(p,1),REASON_RULE)
+			elseif op==YO3Dev.SUMMON then
+				Duel.Hint(HINT_SELECTMSG,p,DEV_CARD)
+				local code=Duel.AnnounceCard(p)
+				local side=number(p,1)==0 and p or 1-p
+				local mode, pos=number(p,1), number(p,1)
+				local tc=mode==YO3Dev.FLIP and find(side,code,{LOCATION_MZONE}) or find(side,code,FROM_HAND) or Duel.CreateToken(side,code)
+				if tc then summon(tc,side,mode,pos) end
+			elseif op==YO3Dev.MOVE then
+				Duel.Hint(HINT_SELECTMSG,p,DEV_CARD)
+				local code=Duel.AnnounceCard(p)
+				local side=number(p,1)==0 and p or 1-p
+				local place, pos, zone=number(p,1), number(p,1), number(p,1)
+				local tc=find(side,code,FROM_FIELD)
+				if tc then put(tc,side,place,pos,zone) end
+			elseif op==YO3Dev.CLEAR then
+				local side=number(p,1)==0 and p or 1-p
+				local g=Duel.GetFieldGroup(side,LOCATION_ONFIELD,0)
+				if #g>0 then Duel.SendtoGrave(g,REASON_RULE) end
 			end
 		end
 	end)

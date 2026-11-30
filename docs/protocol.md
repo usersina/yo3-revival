@@ -1292,8 +1292,9 @@ Main Phase activations (`processor.cpp` IdleCommand, `activates` entry with code
 `0x7FF00000 << 20 | 2`), and offers alone as a `MSG_SELECT_CHAIN` at quieter moments (PointEvent steps 30 and 32). An
 admin's `!dev` chat line (`front/commands.rs`, `devduel.rs`; admin: the Admin role, or a player on the server's own PC)
 queues commands; at the player's next Main or Battle Phase choice the server activates the power for them and answers
-its questions: the command (`ANNOUNCE_NUMBER`), a card (`ANNOUNCE_CARD`), digits in base 200, and where a card put on
-the field goes (`SELECT_PLACE`). The duel moves only by answers, so the bot's copies and the recordings replay it. The
+its questions: the command (`ANNOUNCE_NUMBER`), a card (`ANNOUNCE_CARD`), digits in base 200 (199 is "any zone"), and
+where a card put on the field goes (`SELECT_PLACE`). Anything else the commands lead to is the players' as usual: a Normal
+Summon's tributes come to the client's window, a chain chance after a summon to whoever has it. The duel moves only by answers, so the bot's copies and the recordings replay it. The
 server declines the power's chain chances, and leaves out its hints (`HINT_SELECTMSG` with its texts, the core's echo of
 each declared number or card) from what the client sees; the client never has it in a command map (no card, no place).
 

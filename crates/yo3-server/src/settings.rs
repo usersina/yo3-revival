@@ -100,7 +100,10 @@ pub const REGISTRY: &[Setting] = &[
         1000 LP or less, you may pick any card left in your Deck as the card you draw (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "debug-duels", help: "Debug duels for admins (issue #104): in an NPC duel, an admin (the Admin role, or a player on \
-        this server's own PC) can type !dev commands in the chat to place any card, set LP, draw and mill (off: the commands only warn)",
+        this server's own PC) can type !dev commands in the chat to place, summon, move and clear any card, set LP, draw, mill and print the board (off: the commands only warn)",
+        kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "debug-duels-count", help: "Whether a duel where debug commands were used (debug-duels) still counts: its record, \
+        BP, titles and prizes (off: it counts for nothing, and the player is told so)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "pack-cost", help: "BP a booster pack costs in Blister's shop (the game shows it when you pick the pack)",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::PACK_COST) },
@@ -210,6 +213,8 @@ pub struct Settings {
     pub destiny_draw: bool,
     /// Debug duels' `!dev` commands for admins (issue #104).
     pub debug_duels: bool,
+    /// Whether a duel where they were used still counts (#104).
+    pub debug_duels_count: bool,
     /// The house rule on reviving monsters that must first be properly Summoned.
     pub revival_rule: crate::engine::Revival,
     pub turn_seconds: u32,
@@ -275,6 +280,7 @@ impl Settings {
             anime_cards: text("anime-cards") == "on",
             destiny_draw: text("destiny-draw") == "on",
             debug_duels: text("debug-duels") == "on",
+            debug_duels_count: text("debug-duels-count") == "on",
             revival_rule: crate::engine::Revival::parse(&text("revival-rule")).unwrap_or_default(),
             turn_seconds: number("turn-seconds"),
             total_seconds: number("total-seconds"),

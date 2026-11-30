@@ -363,6 +363,21 @@ impl DuelSession {
         self.handle = Some(handle);
     }
 
+    /// Debug duels (#104): the board now as `--duel-field` takes it (`devduel::field_lines`), for the chat; the whole line
+    /// goes to the log.
+    pub fn dev_field(&mut self) -> Vec<String> {
+        let Some(team) = self.dev.as_ref().map(|d| d.team as usize) else { return vec!["This duel was started without debug commands.".into()] };
+        let Some((engine, _)) = self.engine.as_mut() else { return vec!["The duel is over.".into()] };
+        match engine.state() {
+            Ok(state) => {
+                let (lines, whole) = crate::devduel::field_lines(&state, team);
+                tracing::info!(player = self.player_id.unwrap_or(0), "[dev] field: {whole}");
+                lines
+            }
+            Err(e) => vec![format!("The board can't be read: {e}")],
+        }
+    }
+
     /// Debug duels (#104): the admin's commands, run now when the player is at a Main or Battle Phase choice, else at
     /// their next one. What they did goes to the client through the outbox; the answer is for the chat.
     pub fn dev(&mut self, commands: Vec<crate::devduel::Command>) -> String {
@@ -870,7 +885,9 @@ impl DuelSession {
             let stats = self.engine.as_ref().map(|(_, t)| t.stats().clone());
             let start_lp = self.start_lp;
             let ended = Ended { player_id, opponent, npc: true, duel_id, match_type: SINGLE_MODE, result, replay, stats, start_lp };
-            hub.finish_duel(&ended);
+            // A debug duel whose commands were used counts for nothing unless the host says it does (#104).
+            let debug = self.dev.as_ref().is_some_and(crate::devduel::Runner::used) && !self.world.settings.now().debug_duels_count;
+            hub.finish_duel_unless(&ended, debug.then_some(crate::front::DEBUG_DUEL));
         }
     }
 

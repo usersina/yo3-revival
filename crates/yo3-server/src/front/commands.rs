@@ -391,15 +391,21 @@ impl FrontSession {
         if arg.is_empty() || arg.eq_ignore_ascii_case("help") {
             return crate::devduel::help();
         }
-        let commands = match crate::devduel::parse(arg, &self.world.card_names) {
-            Ok(c) => c,
-            Err(e) => return vec![e],
+        let field = arg.eq_ignore_ascii_case("field");
+        let commands = if field { vec![] } else {
+            match crate::devduel::parse(arg, &self.world.card_names) {
+                Ok(c) => c,
+                Err(e) => return vec![e],
+            }
         };
         let me = self.player().clone();
         let duel = { self.hub().dev_duels.get(&me.player_id).and_then(std::sync::Weak::upgrade) };
         let Some(duel) = duel else {
             return vec!["You are in no debug duel: start an NPC duel (debug-duels must be on when it starts).".into()];
         };
+        if field {
+            return duel.locked().dev_field();
+        }
         let said = duel.locked().dev(commands);
         tracing::info!(player = me.player_id, "[dev] {}: {arg} ({said})", me.name);
         vec![said]

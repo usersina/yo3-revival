@@ -298,6 +298,10 @@ pub enum Admin {
     },
     /// Disconnect WHO's game (a User ID or one of its players' names); it shows its own disconnect dialog.
     Kick { who: String, #[arg(long)] request_id: Option<String> },
+    /// A debug duel's command for the online player WHO's NPC duel, as their `!dev COMMAND` (#104; `debug-duels` on):
+    /// place, summon, move, clear, lp, draw, mill, field (`dev WHO help` lists them). Example: `dev Yugi place blue-eyes
+    /// white dragon atk opp`.
+    Dev { who: String, #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)] command: Vec<String> },
     /// Ban WHO: sign-in refused (for --days, or until `lift`), every device signed out, the game disconnected. The
     /// launcher shows the reason and the end.
     Ban { who: String, #[arg(long, default_value = "")] reason: String, #[arg(long)] days: Option<u32>, #[arg(long)] request_id: Option<String> },

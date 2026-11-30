@@ -18,8 +18,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The chat no longer stars words.** The game's own filter starred parts of ordinary words ("Blue-Eyes White
   ****on"); it is off. Moderation stays with the host (mute, report).
 - **Debug duels for hosts.** With the server's `debug-duels` setting on, an admin (or you on your own Singleplayer
-  server) can type `!dev` commands in an NPC duel's chat to put any card anywhere, set LP, draw and mill: handy to try a
-  card or recreate a bug. `!dev help` lists them.
+  server) can type `!dev` commands in an NPC duel's chat to put any card anywhere, summon it (ignoring its conditions if
+  you like), move or clear cards, set LP, draw and mill, and print the board to start a test duel from: handy to try a
+  card or recreate a bug. `!dev help` lists them. Settings → Singleplayer → Debug duels turns them on for your own
+  games, and Host for friends has the same switch for your server's admins. Such a duel counts for nothing.
 
 - **Opponents have their aces.** Every opponent, the game's and ours, now has an ace monster and a trump card, so their
   own cut-ins play again: Kaiba's Blue-Eyes White Dragon attacks with "Burst Stream of Destruction!!", Yusei's Stardust
