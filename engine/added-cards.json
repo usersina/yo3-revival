@@ -18442,6 +18442,28 @@
    "b": 146803056,
    "genre": 24,
    "note": "The Dark Side of Dimensions (2016 movie): Aigami's Cubic cards, Kaiba's Chaos MAX and Yugi's Dragon Knight"
+  },
+  {
+   "row": 6392,
+   "cid": 10459,
+   "passcode": 35629124,
+   "name": "Kidmodo Dragon",
+   "desc": "If this card is sent to the Graveyard: You can Special Summon 1 Dragon-Type monster from your hand. You cannot Special Summon monsters, except Dragon-Type monsters, nor conduct your Battle Phase, the turn you activate this effect. You can only use this effect of \"Kidmodo Dragon\" once per turn.",
+   "a": 167946459,
+   "b": 134755592,
+   "genre": 8,
+   "note": "#102: a player used both in the original game"
+  },
+  {
+   "row": 6393,
+   "cid": 9700,
+   "passcode": 47013502,
+   "name": "Dodger Dragon",
+   "desc": "This card's Normal Summon cannot be negated. After this card was Normal Summoned, your opponent cannot activate Counter Trap Cards for the rest of that turn.",
+   "a": 1009755620,
+   "b": 134759944,
+   "genre": 0,
+   "note": "#102: a player used both in the original game"
   }
  ],
  "npcs": [

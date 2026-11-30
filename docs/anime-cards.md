@@ -1059,7 +1059,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (4,459 of 5,162 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (4,461 of 5,164 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1105,6 +1105,7 @@ Every other card of the game (4,459 of 5,162 in `engine/anime/cards.tsv`) has no
 | Dark Tyranno | added card (#75) |
 | Deck Devastation Virus | Its anime appearance (ZEXAL) has the game's text. ProjectIgnis' Deck Destruction Virus (511001119) is another card, from the Pyramid of Light film. |
 | Doble Passe | added card (#75) |
+| Dodger Dragon | added card (#75) |
 | Dragon Spirit of White | added card (#75) |
 | Fallen Paradise | added card (#75) |
 | Fenrir the Nordic Wolf | added card (#75) |
@@ -1134,6 +1135,7 @@ Every other card of the game (4,459 of 5,162 in `engine/anime/cards.tsv`) has no
 | Jormungardr the Nordic Serpent | added card (#75) |
 | Junk Servant | added card (#75) |
 | Kaitoptera | added card (#75) |
+| Kidmodo Dragon | added card (#75) |
 | Legion the Fiend Jester | added card (#75) |
 | Litmus Doom Ritual | added card (#75) |
 | Litmus Doom Swordsman | added card (#75) |
