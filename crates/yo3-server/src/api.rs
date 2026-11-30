@@ -583,11 +583,11 @@ impl Api {
                 }
                 let (Some(hub), Some(world)) = (&self.hub, &self.world) else { return Err("debug commands need the running server".into()) };
                 if !self.settings.now().debug_duels {
-                    return Err("debug-duels is off: `set debug-duels on`, then start an NPC duel".into());
+                    return Err("debug-duels is off: `set debug-duels on`, then start a duel".into());
                 }
                 let player = hub.locked().online_player_named(who).ok_or_else(|| format!("{who:?} is not online"))?;
                 let duel = { hub.locked().dev_duels.get(&player).and_then(std::sync::Weak::upgrade) };
-                let duel = duel.ok_or_else(|| format!("{who} is in no debug duel (start an NPC duel while debug-duels is on)"))?;
+                let duel = duel.ok_or_else(|| format!("{who} is in no debug duel (start a duel while debug-duels is on)"))?;
                 let lines = if line.trim().eq_ignore_ascii_case("field") {
                     // The command line gets the whole line, both Decks and Extra Decks too.
                     let (mut lines, whole) = duel.locked().dev_field_whole();

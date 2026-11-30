@@ -401,7 +401,7 @@ impl FrontSession {
         let me = self.player().clone();
         let duel = { self.hub().dev_duels.get(&me.player_id).and_then(std::sync::Weak::upgrade) };
         let Some(duel) = duel else {
-            return vec!["You are in no debug duel: start an NPC duel (debug-duels must be on when it starts).".into()];
+            return vec!["You are in no debug duel: start a duel (debug-duels must be on when it starts).".into()];
         };
         if field {
             return duel.locked().dev_field();

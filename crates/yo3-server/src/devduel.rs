@@ -1,4 +1,5 @@
-//! Debug duels (issue #104): an admin's `!dev` commands in an NPC duel. The player's engine team has a hidden power
+//! Debug duels (issue #104): an admin's `!dev` commands in a duel (against an NPC, or another player: `Table`). The
+//! player's engine team has a hidden power
 //! (the engine's skills.lua `YO3Dev`); at the player's next Main or Battle Phase choice the server activates it for them
 //! and answers its questions (which command, which card, which digits) from the commands waiting here. The duel only
 //! ever moves by answers, so the duel bot's copies and the recordings replay it like any duel. The client sees what the
@@ -390,7 +391,7 @@ pub fn usage() -> String {
 
 pub fn help() -> Vec<String> {
     vec![
-        "Debug commands (admins, with the server's debug-duels on; in an NPC duel):".into(),
+        "Debug commands (admins, with the server's debug-duels on; in a duel against an NPC or a player):".into(),
         "!dev place CARD [hand|deck|bottom|extra|grave|banished|banished-down|atk|def|set|spell [set]|field] [opp] [zone 1-5]".into(),
         "!dev summon CARD [normal|set|special|free|flip] [def] [opp]: free ignores its conditions".into(),
         "!dev move CARD PLACE [opp] [zone 1-5]   !dev clear [opp]: the field to the Graveyard".into(),

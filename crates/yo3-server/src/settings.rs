@@ -99,7 +99,7 @@ pub const REGISTRY: &[Setting] = &[
     Setting { name: "destiny-draw", help: "Casual duels against the computer (NPC duels): once per duel, at the start of your Draw Phase with \
         1000 LP or less, you may pick any card left in your Deck as the card you draw (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
-    Setting { name: "debug-duels", help: "Debug duels for admins (issue #104): in an NPC duel, an admin (the Admin role, or a player on \
+    Setting { name: "debug-duels", help: "Debug duels for admins (issue #104): in a duel, an admin (the Admin role, or a player on \
         this server's own PC) can type !dev commands in the chat to place, summon, move and clear any card, set LP, draw, mill and print the board (off: the commands only warn)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "debug-duels-count", help: "Whether a duel where debug commands were used (debug-duels) still counts: its record, \

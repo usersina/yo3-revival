@@ -324,7 +324,7 @@ pub struct DuelSession {
 
 impl Drop for DuelSession {
     fn drop(&mut self) {
-        if let (Some(id), Some(_)) = (self.player_id, self.dev.as_ref()) {
+        if let Some(id) = self.player_id {
             let mut hub = self.hub.locked();
             if hub.dev_duels.get(&id).is_some_and(|w| w.strong_count() == 0) { hub.dev_duels.remove(&id); }
         }
@@ -379,6 +379,9 @@ impl DuelSession {
 
     /// `dev_field`'s chat lines and the whole `--duel-field` line (both Decks and Extra Decks too).
     pub fn dev_field_whole(&mut self) -> (Vec<String>, String) {
+        if let Some((table, seat)) = &self.table {
+            return table.locked().dev_field(*seat);
+        }
         let said = |line: &str| (vec![line.to_string()], String::new());
         let Some(team) = self.dev.as_ref().map(|d| d.team as usize) else { return said("This duel was started without debug commands.") };
         let Some((engine, _)) = self.engine.as_mut() else { return said("The duel is over.") };
@@ -395,6 +398,9 @@ impl DuelSession {
     /// Debug duels (#104): the admin's commands, run now when the player is at a Main or Battle Phase choice, else at
     /// their next one. What they did goes to the client through the outbox; the answer is for the chat.
     pub fn dev(&mut self, commands: Vec<crate::devduel::Command>) -> String {
+        if let Some((table, seat)) = &self.table {
+            return table.locked().dev(*seat, commands);
+        }
         let Some(runner) = self.dev.as_mut() else { return "This duel was started without debug commands.".into() };
         if self.engine.is_none() { return "The duel is over.".into() }
         let n = commands.len();
@@ -455,6 +461,10 @@ impl DuelSession {
         let mine = t.deliver(seat, out);
         drop(t);
         self.table = Some((table, seat));
+        // Debug duels (#104): the front connection's chat reaches the table through this session.
+        if self.world.settings.now().debug_duels && let Some(handle) = self.handle.clone() {
+            self.hub.locked().dev_duels.insert(player_id, handle);
+        }
         mine
     }
 
