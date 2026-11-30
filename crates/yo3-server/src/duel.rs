@@ -669,6 +669,7 @@ impl DuelSession {
             }
         }
         let opening = translator.opening(lp);
+        let tag_open = translator.tag_opening();
         self.engine = Some((engine, translator));
         self.first = Some(first);
         self.history.clear();
@@ -685,6 +686,7 @@ impl DuelSession {
         out.extend(table);
         out.extend(opening);
         out.extend(piles());
+        out.extend(tag_open);
         out.extend(self.advance(answer));
         Some(out)
     }

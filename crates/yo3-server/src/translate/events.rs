@@ -513,11 +513,24 @@ impl Translator {
         with_card_ids(&self.cards, &mut out);
         self.bench[side] = Some((out_deck, out_extra));
         self.partner_turn[side] = !self.partner_turn[side];
-        if let Some((leader, partner, face)) = self.tag_faces[side].clone() {
-            let (name, face) = if self.partner_turn[side] { (partner, face) } else { (leader, 0) };
-            let id = self.text(&mut out, &name);
-            out.push(command(cmd::TAG_FACE, [p, face, id - TEXT_IDS + 1, 0]));
-        }
+        out.extend(self.tag_face(side));
+        out
+    }
+
+    /// The tag duel's cockpit at the start: each side's partner waiting in the strip under its portrait.
+    pub fn tag_opening(&mut self) -> Vec<Message> {
+        (0..2).flat_map(|side| self.tag_face(side)).collect()
+    }
+
+    /// The connection DLL's 0x5F2 for a side: who plays (portrait and name bar) and who waits (the strip), with the
+    /// partner's face number. Nothing for a duel that isn't a tag duel.
+    fn tag_face(&mut self, side: usize) -> Vec<Message> {
+        let Some((leader, partner, face)) = self.tag_faces[side].clone() else { return vec![] };
+        let mut out = vec![];
+        let ((name, shown), waiting) = if self.partner_turn[side] { ((partner, face), leader) } else { ((leader, 0), partner) };
+        let active = self.text(&mut out, &name) - TEXT_IDS + 1;
+        let waits = self.text(&mut out, &waiting) - TEXT_IDS + 1;
+        out.push(command(cmd::TAG_FACE, [side as u32, shown, active, waits | ((face & 0xFFFF) + 1) << 16]));
         out
     }
 
