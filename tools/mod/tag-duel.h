@@ -60,28 +60,81 @@ static unsigned tag_partner_face[2];
 
 /* The strip under a side's portrait (#97, the owner's sketch): the waiting duelist's face and name, side 0 under the
  * left portrait (face then name), side 1 under the right one (name then face). */
+/* One AS2 drawing call on `clip` (the drawing API: lineStyle, beginFill, moveTo, lineTo, endFill, clear). */
+static void tag_draw(void *movie, const char *clip, const char *method, double a, double b, double c, int count) {
+    char path[96]; GfxValue args[3]={gfx_num(a),gfx_num(b),gfx_num(c)};
+    snprintf(path,sizeof path,"%s.%s",clip,method);
+    gfx_invoke(movie,path,args,(unsigned)count);
+}
+
+/* A cut-corner plate like the cockpit's Turn box: near-black inside a beveled silver border. */
+static void tag_plate(void *movie, const char *clip, double x, double y, double w, double h) {
+    static const double cut=6;
+    const double px[8]={x+cut,x+w-cut,x+w,x+w,x+w-cut,x+cut,x,x}, py[8]={y,y,y+cut,y+h-cut,y+h,y+h,y+h-cut,y+cut};
+    tag_draw(movie,clip,"lineStyle",3,0x6f7780,100,3);
+    tag_draw(movie,clip,"beginFill",0x05080c,100,0,2);
+    tag_draw(movie,clip,"moveTo",px[0],py[0],0,2);
+    for(int i=1;i<=8;++i) tag_draw(movie,clip,"lineTo",px[i%8],py[i%8],0,2);
+    tag_draw(movie,clip,"endFill",0,0,0,0);
+    /* The bevel's highlight, just inside. */
+    const double in=2.5, ix[8]={x+cut+in*0.4,x+w-cut-in*0.4,x+w-in,x+w-in,x+w-cut-in*0.4,x+cut+in*0.4,x+in,x+in},
+        iy[8]={y+in,y+in,y+cut+in*0.4,y+h-cut-in*0.4,y+h-in,y+h-in,y+h-cut-in*0.4,y+cut+in*0.4};
+    tag_draw(movie,clip,"lineStyle",1,0xd6dce2,90,3);
+    tag_draw(movie,clip,"moveTo",ix[0],iy[0],0,2);
+    for(int i=1;i<=8;++i) tag_draw(movie,clip,"lineTo",ix[i%8],iy[i%8],0,2);
+}
+
+/* A frame like the big portrait's: the side's colour (light cyan for the player's side, pink for the opponent's) with
+ * a paler line inside. */
+static void tag_frame(void *movie, const char *clip, double x, double y, double size, unsigned side) {
+    const double outer=side?0xe8707e:0x7fd0f4, inner=side?0xffc4cb:0xd2f1ff;
+    for(int k=0;k<2;++k) {
+        double d=k?0.5:-1.5, c=k?inner:outer;
+        tag_draw(movie,clip,"lineStyle",k?1:3,c,100,3);
+        tag_draw(movie,clip,"moveTo",x+d,y+d,0,2);
+        tag_draw(movie,clip,"lineTo",x+size-d,y+d,0,2);
+        tag_draw(movie,clip,"lineTo",x+size-d,y+size-d,0,2);
+        tag_draw(movie,clip,"lineTo",x+d,y+size-d,0,2);
+        tag_draw(movie,clip,"lineTo",x+d,y+d,0,2);
+    }
+}
+
+/* The strip under a side's portrait (#97, the owner's sketch, in the cockpit's own look): the waiting duelist's
+ * framed face and their name on a Turn-box plate, side 0 under the left portrait (face then name), side 1 under the
+ * right one (name then face), in the game's font ($DefaultFont, gfxfontlib.swf). */
 static void tag_strip(unsigned side, const char *url, const char *name) {
     void *movie=tag_cockpit_movie;
     if(!movie) return;
-    char clip[32], path[96], line[300]; double v; int made=0;
+    char clip[32], plate[48], path[96], line[300], html[1200]; double v; int made=0;
     snprintf(clip,sizeof clip,"_root.yo3Tag%u",side);
     if(!picture_clip(movie,"_root",clip+6,16200+side,&made)) return;
-    double x=side?905:200, y=210, face=40, width=116;
+    const double x=side?903:202, y=212, face=32, gap=4, width=116, plate_w=width-face-gap, plate_h=24;
+    const double face_x=side?width-face:0, plate_x=side?0:face+gap, plate_y=(face-plate_h)/2;
     gfx_set(movie,(snprintf(path,sizeof path,"%s._x",clip),path),gfx_num(x));
     gfx_set(movie,(snprintf(path,sizeof path,"%s._y",clip),path),gfx_num(y));
+    snprintf(plate,sizeof plate,"%s.plate",clip);
     if(made) {
-        GfxValue field[6]={gfx_text("label"),gfx_num(2),gfx_num(side?0:face+2),gfx_num(8),gfx_num(width-face-2),gfx_num(24)};
+        GfxValue make[2]={gfx_text("plate"),gfx_num(0)};
+        gfx_invoke(movie,(snprintf(path,sizeof path,"%s.createEmptyMovieClip",clip),path),make,2);
+        tag_plate(movie,plate,plate_x,plate_y,plate_w,plate_h);
+        tag_frame(movie,plate,face_x,0,face,side);
+        GfxValue field[6]={gfx_text("label"),gfx_num(2),gfx_num(plate_x+4),gfx_num(plate_y+3),gfx_num(plate_w-8),gfx_num(plate_h-4)};
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.createTextField",clip),path),field,6);
-        gfx_set(movie,(snprintf(path,sizeof path,"%s.label.background",clip),path),gfx_bool(1));
-        gfx_set(movie,(snprintf(path,sizeof path,"%s.label.backgroundColor",clip),path),gfx_num(0));
-        gfx_set(movie,(snprintf(path,sizeof path,"%s.label.textColor",clip),path),gfx_num(0xffffff));
+        gfx_set(movie,(snprintf(path,sizeof path,"%s.label.html",clip),path),gfx_bool(1));
+        gfx_set(movie,(snprintf(path,sizeof path,"%s.label.embedFonts",clip),path),gfx_bool(1));
         gfx_set(movie,(snprintf(path,sizeof path,"%s.label.selectable",clip),path),gfx_bool(0));
     }
-    gfx_set(movie,(snprintf(path,sizeof path,"%s.label.text",clip),path),gfx_text(name));
+    /* The name is a server text, already escaped for HTML (crates/yo3-server/src/duel.rs, text_message). */
+    /* The name fits the plate: the size shrinks with its length (Arial's glyphs average about 0.55 of the size),
+     * from 13 down to 9. */
+    int units=MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1, size=13;
+    while(size>9 && units*size*0.55>plate_w-10) --size;
+    snprintf(html,sizeof html,"<p align=\"center\"><font face=\"$DefaultFont\" size=\"%d\" color=\"#FFFFFF\">%.900s</font></p>",size,name);
+    gfx_set(movie,(snprintf(path,sizeof path,"%s.label.htmlText",clip),path),gfx_text(html));
     if(url) {
         GfxValue arg=gfx_text(url);
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.pic.loadMovie",clip),path),&arg,1);
-        gfx_set(movie,(snprintf(path,sizeof path,"%s.pic._x",clip),path),gfx_num(side?width-face:0));
+        gfx_set(movie,(snprintf(path,sizeof path,"%s.pic._x",clip),path),gfx_num(face_x));
         gfx_set(movie,(snprintf(path,sizeof path,"%s.pic._xscale",clip),path),gfx_num(100*face/128));
         gfx_set(movie,(snprintf(path,sizeof path,"%s.pic._yscale",clip),path),gfx_num(100*face/128));
     }
