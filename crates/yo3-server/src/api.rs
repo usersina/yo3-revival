@@ -589,7 +589,10 @@ impl Api {
                 let duel = { hub.locked().dev_duels.get(&player).and_then(std::sync::Weak::upgrade) };
                 let duel = duel.ok_or_else(|| format!("{who} is in no debug duel (start an NPC duel while debug-duels is on)"))?;
                 let lines = if line.trim().eq_ignore_ascii_case("field") {
-                    duel.locked().dev_field()
+                    // The command line gets the whole line, both Decks and Extra Decks too.
+                    let (mut lines, whole) = duel.locked().dev_field_whole();
+                    if !whole.is_empty() { lines.retain(|l| !l.starts_with("With both Decks")); lines.push(whole) }
+                    lines
                 } else {
                     let commands = crate::devduel::parse(line, &world.card_names)?;
                     vec![duel.locked().dev(commands)]

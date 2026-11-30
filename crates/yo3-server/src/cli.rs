@@ -85,7 +85,7 @@ pub struct Args {
     #[arg(long, value_delimiter = ',')]
     pub duel_extra: Vec<u16>,
     /// Cards every duel starts with: `TEAM:PLACE:ID,...` (between players team 0 goes first, 1 second; against the computer
-    /// team 0 is the player, 1 the computer; places hand, mzone, mzone-def, mzone-set, szone, szone-set, grave, banished;
+    /// team 0 is the player, 1 the computer; places hand, mzone, mzone-def, mzone-set, szone, szone-set, grave, banished, deck (on top, the first given on top), extra;
     /// Konami ids), added to that side's deck and moved there as the duel starts: `--duel-field 0:mzone:9709,1:hand:4342`
     /// (to test a card without summoning it first, or without waiting to draw it).
     #[arg(long)]

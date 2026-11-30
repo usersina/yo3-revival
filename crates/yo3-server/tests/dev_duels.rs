@@ -144,3 +144,40 @@ fn a_debug_duel_counts_for_nothing() {
     hub.finish_duel(&ended);
     assert_eq!(hub.record_result(1001, 125, 1), [3, 0, 0], "a plain duel counts");
 }
+
+#[test]
+fn the_board_line_keeps_both_decks_in_order_and_the_extra_decks() {
+    // `!dev field` writes the Decks from the top and the Extra Decks into its --duel-field line, and that line starts a
+    // duel with them: `deck` cards go on top in the order given (the opening hand is drawn from them), `extra` ones join
+    // the Extra Deck.
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let kuriboh = card("Kuriboh");
+    let names = ["Blue-Eyes White Dragon", "Gaia The Fierce Knight", "Summoned Skull", "Dark Magician Girl", "Celtic Guardian",
+        "Mystical Elf", "Feral Imp"];
+    let order: Vec<u16> = names.iter().map(|n| card(n)).collect();
+    let gaia_knight = card("Gaia Knight, the Force of Earth");
+    let mut field: Vec<Spawn> = order.iter().map(|&cid| Spawn { team: 0, place: SpawnPlace::Deck, cid }).collect();
+    field.push(Spawn { team: 0, place: SpawnPlace::Extra, cid: gaia_knight });
+    let decks = [(&[kuriboh; 33][..], &[][..]), (&[kuriboh; 40][..], &[][..])];
+    let mut s = Scenario::start_field(&dir, 7, 8000, decks, &field).unwrap();
+    while !(s.prompt()["type"] == 11 && s.prompt()["player"] == 0) {
+        s.pass().unwrap();
+    }
+    clean(&s);
+    let cids = |key: &str| -> Vec<u16> {
+        s.state()[0][key].as_array().unwrap().iter().filter_map(|c| c["cid"].as_u64()).map(|c| c as u16).collect()
+    };
+    let mut hand = cids("hand");
+    hand.sort();
+    // The opening five and the first turn's draw (this duel's rules draw on the first turn).
+    let mut first_six = order[..6].to_vec();
+    first_six.sort();
+    assert_eq!(hand, first_six, "the hand is the top six, as given");
+    assert_eq!(cids("deck_cards")[..1], order[6..], "the last of them still on top");
+    assert_eq!(cids("extra"), [gaia_knight]);
+    let (_, whole) = devduel::field_lines(s.state(), 0);
+    let ids = |c: &[u16]| c.iter().map(|c| format!("0:deck:{c}")).collect::<Vec<_>>().join(",");
+    assert!(whole.contains(&format!("0:extra:{gaia_knight},{}", ids(&order[6..]))), "{whole}");
+    assert!(Spawn::parse_list(whole.trim_start_matches("--duel-field ")).is_ok());
+}

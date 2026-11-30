@@ -341,9 +341,11 @@ pub fn card(name: &str, names: &HashMap<u16, String>) -> Result<u16, String> {
 
 /// The board as `--duel-field` takes it (team 0 the player, whose engine team is `team`): hands, zones (face, position),
 /// Graveyards and banished cards, from the engine's state (`Engine::state`), and the LP. Chat lines of at most 100
-/// characters; the whole line for the log.
+/// characters; the whole line, with both Extra Decks and Decks (from the top), for the log and the command line.
 pub fn field_lines(state: &Json, team: usize) -> (Vec<String>, String) {
     let mut items = vec![];
+    // Both Extra Decks and Decks (from the top), for the whole line only: too long for the chat.
+    let mut piles = vec![];
     for (who, t) in [(0, team), (1, 1 - team)] {
         let cards = |key: &str| state[t][key].as_array().cloned().unwrap_or_default().into_iter().filter(|c| !c.is_null());
         let cid = |c: &Json| c["cid"].as_u64().unwrap_or(0);
@@ -356,12 +358,14 @@ pub fn field_lines(state: &Json, team: usize) -> (Vec<String>, String) {
         for c in cards("szone") { items.push(format!("{who}:{}:{}", if position(&c) & 0xA != 0 { "szone-set" } else { "szone" }, cid(&c))) }
         for c in cards("grave") { items.push(format!("{who}:grave:{}", cid(&c))) }
         for c in cards("removed") { items.push(format!("{who}:banished:{}", cid(&c))) }
+        for c in cards("extra") { piles.push(format!("{who}:extra:{}", cid(&c))) }
+        for c in cards("deck_cards") { piles.push(format!("{who}:deck:{}", cid(&c))) }
     }
     let lp = |t: usize| match state[t]["lp"].as_u64().unwrap_or(0) {
         INFINITE_LP => "inf".to_string(),
         n => n.to_string(),
     };
-    let whole = format!("--duel-field {}", items.join(","));
+    let whole = format!("--duel-field {}", items.iter().chain(&piles).cloned().collect::<Vec<_>>().join(","));
     let mut lines = vec![format!("LP {} (you) / {} (opponent). The board, for --duel-field (0 you, 1 the opponent):", lp(team), lp(1 - team))];
     let mut line = String::new();
     for item in &items {
@@ -372,6 +376,10 @@ pub fn field_lines(state: &Json, team: usize) -> (Vec<String>, String) {
         line.push_str(item);
     }
     if !line.is_empty() { lines.push(line) }
+    if !piles.is_empty() {
+        lines.push("With both Decks (in order, from the top) and Extra Decks: the server log's [dev] field line, or \
+                    `yo3-server dev NAME field`.".into());
+    }
     (lines, whole)
 }
 
@@ -387,8 +395,8 @@ pub fn help() -> Vec<String> {
         "!dev summon CARD [normal|set|special|free|flip] [def] [opp]: free ignores its conditions".into(),
         "!dev move CARD PLACE [opp] [zone 1-5]   !dev clear [opp]: the field to the Graveyard".into(),
         "!dev lp N|inf [opp]   !dev draw [N] [opp]   !dev mill [N] [opp]   !dev field: the board as a --duel-field line".into(),
-        "Any card by name, mine unless opp. They run at your next Main or Battle Phase choice; the game takes no chat line \
-         while a chain resolves.".into(),
+        "Any card by name, mine unless opp. They run at your next Main or Battle Phase choice; while a chain resolves Enter \
+         does nothing: send the line again once it is over.".into(),
     ]
 }
 
@@ -430,10 +438,14 @@ mod tests {
         let state = json!([
             {"lp": 1234, "hand": [{"cid": 4007}], "mzone": [null, {"cid": 4041, "position": 8}, {"cid": 5000, "position": 4}],
              "szone": [{"cid": 4380, "position": 10}], "grave": [{"cid": 4064}], "removed": []},
-            {"lp": INFINITE_LP, "hand": [], "mzone": [{"cid": 4028, "position": 1}], "szone": [], "grave": [], "removed": [{"cid": 4064}]},
+            {"lp": INFINITE_LP, "hand": [], "mzone": [{"cid": 4028, "position": 1}], "szone": [], "grave": [], "removed": [{"cid": 4064}],
+             "extra": [{"cid": 3359}], "deck_cards": [{"cid": 4041}, {"cid": 4007}]},
         ]);
         let (lines, whole) = field_lines(&state, 1);
-        assert_eq!(whole, "--duel-field 0:mzone:4028,0:banished:4064,1:hand:4007,1:mzone-set:4041,1:mzone-def:5000,1:szone-set:4380,1:grave:4064");
+        assert_eq!(whole, "--duel-field 0:mzone:4028,0:banished:4064,1:hand:4007,1:mzone-set:4041,1:mzone-def:5000,1:szone-set:4380,\
+                           1:grave:4064,0:extra:3359,0:deck:4041,0:deck:4007");
+        assert!(lines.last().unwrap().contains("Decks"), "the chat says where the Decks are: {lines:?}");
+        assert!(!lines.iter().any(|l| l.contains(":deck:")), "{lines:?}");
         assert!(lines[0].starts_with("LP inf (you) / 1234 (opponent)"), "{lines:?}");
         assert!(lines.iter().all(|l| l.len() <= 110));
         assert!(crate::engine::Spawn::parse_list(whole.trim_start_matches("--duel-field ")).is_ok());

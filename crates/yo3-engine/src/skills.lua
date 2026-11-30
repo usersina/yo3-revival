@@ -57,6 +57,8 @@ end
 
 -- A testing aid (the server's --duel-field, scenario tests): when the duel starts, before the opening hands are drawn,
 -- the first card `code` of the player's Deck or Extra Deck goes to `loc` (the core's location bits) in position `pos`.
+-- LOCATION_DECK puts it on top of the Deck (the server sends those last first, so they end in the order given: the
+-- opening hands are drawn from them); LOCATION_EXTRA leaves an Extra Deck card where it is.
 -- The core reports the move as any other, so the client sees the card arrive. A monster put on the field this way was
 -- not summoned: effects that count its materials see none, and a Fusion, Synchro or Ritual Monster was never properly
 -- summoned, so nothing can Special Summon it from the Graveyard later (summon it in the test instead).
@@ -68,7 +70,9 @@ function YO3Skill.Spawn(p,code,loc,pos)
 		-- By the card's own passcode: an anime version (513000031) answers IsCode to its game card's (its alias) only.
 		local tc=Duel.GetFirstMatchingCard(function(c) return c:GetOriginalCode()==code or c:IsCode(code) end,p,LOCATION_DECK+LOCATION_EXTRA,0,nil)
 		if tc then
-			if loc==LOCATION_HAND then Duel.SendtoHand(tc,nil,REASON_RULE)
+			if loc==LOCATION_EXTRA then
+			elseif loc==LOCATION_DECK then Duel.MoveSequence(tc,SEQ_DECKTOP)
+			elseif loc==LOCATION_HAND then Duel.SendtoHand(tc,nil,REASON_RULE)
 			elseif loc==LOCATION_GRAVE then Duel.SendtoGrave(tc,REASON_RULE)
 			elseif loc==LOCATION_REMOVED then Duel.Remove(tc,POS_FACEUP,REASON_RULE)
 			elseif loc==LOCATION_SZONE and tc:IsType(TYPE_FIELD) then

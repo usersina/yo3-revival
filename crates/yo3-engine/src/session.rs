@@ -203,14 +203,15 @@ impl Session {
                 }
             }
         }
-        // A testing aid: cards of the decks moved to the hand, a zone, the Graveyard or banished when the duel starts
+        // A testing aid: cards of the decks moved to the hand, a zone, the Graveyard or banished when the duel starts, or to
+        // the top of the Deck in the order given (the first given ends on top; the Extra Deck's stay where they are)
         // ({"player", "location", "position", "cid"}, the core's own bits; YO3Skill.Spawn). The core reports each move like
         // any other, so the client is told where they went the usual way.
         for card in req["field"].as_array().into_iter().flatten() {
             let team = card["player"].as_u64().unwrap_or(0) as u8 & 1;
             let location = card["location"].as_u64().unwrap_or(0) as u32;
-            if ![LOCATION_HAND, LOCATION_MZONE, LOCATION_SZONE, LOCATION_GRAVE, LOCATION_REMOVED].contains(&location) {
-                return Err(format!("a field card's location {location} is not the hand, a zone, the Graveyard or banished"));
+            if ![LOCATION_DECK, LOCATION_HAND, LOCATION_MZONE, LOCATION_SZONE, LOCATION_GRAVE, LOCATION_REMOVED, LOCATION_EXTRA].contains(&location) {
+                return Err(format!("a field card's location {location} is not the Deck, the hand, a zone, the Graveyard, banished or the Extra Deck"));
             }
             let position = card["position"].as_u64().unwrap_or(1) as u32;
             let cid = card["cid"].as_u64().unwrap_or(0) as u32;
@@ -546,9 +547,12 @@ impl Session {
             let grave = list(at(LOCATION_GRAVE)?);
             let removed = list(at(LOCATION_REMOVED)?);
             let extra = list(at(LOCATION_EXTRA)?);
+            // The Deck's cards from the top (the core keeps the top last), for the server's `!dev field`.
+            let mut deck_cards = list(at(LOCATION_DECK)?);
+            deck_cards.reverse();
             let deck = self.duel.as_mut().unwrap().count(t, LOCATION_DECK);
             teams.push(json!({ "lp": lps[t as usize].max(0), "hand": hand, "mzone": mzone, "szone": szone, "grave": grave,
-                "removed": removed, "extra": extra, "deck": deck }));
+                "removed": removed, "extra": extra, "deck": deck, "deck_cards": deck_cards }));
         }
         let cards = self.cards.borrow();
         let teams = with_cids(Json::Array(teams), &cards, &self.prints);

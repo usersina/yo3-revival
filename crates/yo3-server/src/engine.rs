@@ -319,7 +319,12 @@ impl Engine {
 
     /// A testing aid: the next duel moves these cards (each must be in its team's deck or Extra Deck) to their places as it
     /// starts, before the opening hands (`YO3Skill.Spawn`). The engine reports the moves, so the client follows them.
-    pub fn spawn_at_start(&mut self, cards: Vec<Spawn>) {
+    pub fn spawn_at_start(&mut self, mut cards: Vec<Spawn>) {
+        // Each card for the Deck goes on top of it: the last sent ends on top, so those go in reverse, and the first
+        // given is the first drawn.
+        let deck: Vec<Spawn> = cards.iter().filter(|s| s.place == SpawnPlace::Deck).rev().copied().collect();
+        cards.retain(|s| s.place != SpawnPlace::Deck);
+        cards.extend(deck);
         self.field = cards;
     }
 
@@ -657,12 +662,13 @@ mod tests {
 /// Where a spawned card goes (`Engine::spawn_at_start`): the hand, a Monster Zone face-up in Attack or Defense or Set, a
 /// Spell & Trap Zone face-up or Set, the Graveyard or banished.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpawnPlace { Hand, Monster, MonsterDefense, MonsterSet, Spell, SpellSet, Grave, Banished }
+pub enum SpawnPlace { Hand, Monster, MonsterDefense, MonsterSet, Spell, SpellSet, Grave, Banished, Deck, Extra }
 
 impl SpawnPlace {
-    const NAMES: [(&'static str, SpawnPlace); 8] = [("hand", SpawnPlace::Hand), ("mzone", SpawnPlace::Monster),
+    const NAMES: [(&'static str, SpawnPlace); 10] = [("hand", SpawnPlace::Hand), ("mzone", SpawnPlace::Monster),
         ("mzone-def", SpawnPlace::MonsterDefense), ("mzone-set", SpawnPlace::MonsterSet), ("szone", SpawnPlace::Spell),
-        ("szone-set", SpawnPlace::SpellSet), ("grave", SpawnPlace::Grave), ("banished", SpawnPlace::Banished)];
+        ("szone-set", SpawnPlace::SpellSet), ("grave", SpawnPlace::Grave), ("banished", SpawnPlace::Banished),
+        ("deck", SpawnPlace::Deck), ("extra", SpawnPlace::Extra)];
 
     /// The core's location and position bits.
     fn bits(self) -> (u32, u32) {
@@ -675,6 +681,8 @@ impl SpawnPlace {
             SpawnPlace::SpellSet => (0x08, 0xA),
             SpawnPlace::Grave => (0x10, 0x1),
             SpawnPlace::Banished => (0x20, 0x1),
+            SpawnPlace::Deck => (0x01, 0x8),
+            SpawnPlace::Extra => (0x40, 0x8),
         }
     }
 }
@@ -690,7 +698,8 @@ impl Spawn {
     }
 
     /// `TEAM:PLACE:CID[,...]` (team 0 or 1, the player and their opponent; places `hand`, `mzone`, `mzone-def`,
-    /// `mzone-set`, `szone`, `szone-set`, `grave`, `banished`), as `--duel-field` takes them.
+    /// `mzone-set`, `szone`, `szone-set`, `grave`, `banished`, `deck` (on top of the Deck, the first given on top) and
+    /// `extra`), as `--duel-field` takes them.
     pub fn parse_list(text: &str) -> Result<Vec<Spawn>, String> {
         text.split(',').filter(|s| !s.trim().is_empty()).map(|one| {
             let parts: Vec<&str> = one.trim().split(':').collect();

@@ -374,15 +374,21 @@ impl DuelSession {
     /// Debug duels (#104): the board now as `--duel-field` takes it (`devduel::field_lines`), for the chat; the whole line
     /// goes to the log.
     pub fn dev_field(&mut self) -> Vec<String> {
-        let Some(team) = self.dev.as_ref().map(|d| d.team as usize) else { return vec!["This duel was started without debug commands.".into()] };
-        let Some((engine, _)) = self.engine.as_mut() else { return vec!["The duel is over.".into()] };
+        self.dev_field_whole().0
+    }
+
+    /// `dev_field`'s chat lines and the whole `--duel-field` line (both Decks and Extra Decks too).
+    pub fn dev_field_whole(&mut self) -> (Vec<String>, String) {
+        let said = |line: &str| (vec![line.to_string()], String::new());
+        let Some(team) = self.dev.as_ref().map(|d| d.team as usize) else { return said("This duel was started without debug commands.") };
+        let Some((engine, _)) = self.engine.as_mut() else { return said("The duel is over.") };
         match engine.state() {
             Ok(state) => {
                 let (lines, whole) = crate::devduel::field_lines(&state, team);
                 tracing::info!(player = self.player_id.unwrap_or(0), "[dev] field: {whole}");
-                lines
+                (lines, whole)
             }
-            Err(e) => vec![format!("The board can't be read: {e}")],
+            Err(e) => said(&format!("The board can't be read: {e}")),
         }
     }
 
