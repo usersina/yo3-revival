@@ -10,6 +10,7 @@ Each layer catches what the others can't. Run them in this order; don't call a l
 | [The part checks](#the-part-checks) | per exported piece: budgets, pictures, UVs, motion, the picker's frame | `task models:check -- PIECE.glb`; the export runs them |
 | [Compare with game](#compare-with-game) | Blender showing something the game won't (a tool bug, a view leak) | `task models:match -- FILE.blend` |
 | [The see-through test](#the-see-through-test) | holes: the scene behind showing through the head or between pieces | `task models:seethrough` |
+| [Clipping](#clipping) | hands and forearms going into the head or torso in the game's motion | `tools/models/clipping.blender.py` |
 | [Sheets from every angle](#sheets-from-every-angle) | shapes, gaps, floating pieces seen from the side or below | headless renders |
 | [Against the game's own](#against-the-games-own) | whether a quirk is ours or the game's | the same shots and numbers on the Pegasus sandbox |
 | [Live](#live-in-the-game) | the real client | a dev server and the headless client |
@@ -55,6 +56,18 @@ own motion changes, which the default shots include). Nothing is installed (the 
 - **A difference in the face is a tool bug until proven otherwise.** Two were found this way: the left eye thrown off by the
   motion, and the view saved into the file ([fixed](limitations.md#tool-bugs-found-and-fixed)). When Blender shows something the
   game doesn't, the game (the launcher's renderer) is right.
+
+## Clipping
+
+How far the hands and forearms go into the head and torso, every set, every few frames, in the game view:
+
+```bash
+blender --background FILE.blend --python tools/models/clipping.blender.py -- [--step 3] [--min 0.8] [--json OUT.json]
+```
+
+One line per set with its deepest point, and a total. The doll (2026-11-30): 11 of 53 sets at 0.8 or more, the deepest 7.8
+into the torso in the attacks' frame 6; a hand at the mouth or the forehead is the game's own gesture and measures as touching.
+Look at the frame it names before changing anything: a forearm behind the disk is never seen.
 
 ## The see-through test
 

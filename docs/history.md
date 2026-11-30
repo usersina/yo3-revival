@@ -69,6 +69,17 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-30 — The doll's shirt fitted, and its joints measured
+
+The owner found the doll clunky: broken hands, arms that move unrealistically, clipping. In the game's own cut-in cameras the
+arms flattened into ribbons where the game turns them furthest (98 degrees at the shoulder, 134 at the elbow), the armpit
+opened, and the janken hands' straight wrist cut showed as a kink. A mannequin with ball joints was built and fixed the arms in
+every set, but cutting the decimated body into closed pieces cost more than it was worth (the thighs share faces where they
+touch), so the smooth body stays and better weights are the cheaper next step. Kept from it: the shirt now ends straight
+across the hips instead of at the crotch (`doll-shirt-fit.blender.py`, which read as a leotard), and a clipping measure
+(`clipping.blender.py`: 11 of 53 sets put a hand or forearm 0.8 or more into the torso; none of the hand-to-face gestures
+does).
+
 ## 2026-11-30 — Motion of your own: layers on the game's, in Blender and in the game
 
 The owner asked what rigging would take. The client turned out to need little: it plays per-joint keys by set number and

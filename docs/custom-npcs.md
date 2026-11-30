@@ -405,6 +405,14 @@ What makes it read like the game's own characters, found by comparing it with th
   (Pillow, the Noto Sans fonts) at the build's start. The bake first records each texel's place on the body (position and
   normal, through an emission of the geometry's own), then paints the T-shirt's region (to the hips, short sleeves, a
   round neck) and lays the print on the chest's front. The body's picture is 1024 so that the small line stays legible.
+  Baked so, the shirt ran down to the crotch and read as a leotard; `tools/models/doll-shirt-fit.blender.py` (2026-11-30)
+  fits it on the committed picture: it ends straight across the hips (105 high) and its sleeves straight at 26 out, the doll's
+  own two tones below and beyond, lit or shade as the shirt was there.
+- **Joints tried and set aside (2026-11-30).** The arms flatten into ribbons where the game turns them furthest (98 degrees at
+  the shoulder, 134 at the elbow), the armpit opens, and the janken hands' straight cut shows when the wrist bends. A
+  mannequin of rigid pieces with ball joints fixed the arms in every set, but cutting the decimated body into closed pieces
+  (the thighs touch and share faces) was more work than it was worth; the smooth body stays. Better weights at the shoulder
+  and elbow are the cheaper way, still open.
 
 ```text
 blender --background --python tools/models/doll.blender.py -- --out logs/models/doll
