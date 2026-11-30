@@ -392,6 +392,9 @@ pub struct DuelEntry {
     /// The match's rule turned Surrender off (`surrender` 0 in the host's settings or the event's): the Deck's menu
     /// does not offer it. A duel with no rule (Auto Duel, an NPC) allows it.
     pub no_surrender: bool,
+    /// The deck's card protector (sleeve), as Select Deck's upload names it (`card_protector`, the client's own choice;
+    /// 0 the default): the opponent's game draws this player's card backs with it (#100).
+    pub protector: u32,
 }
 
 /// The rule's match_type (DuelMenu's table 0x790C50 by Rule Format button): Single Mode, Match Mode (best of three),
@@ -894,6 +897,8 @@ pub struct Hub {
     last_duel: u32,
     /// Duel entries by player_id.
     duel_entries: HashMap<u32, DuelEntry>,
+    /// Each player's card protector in their latest duel (`DuelEntry::protector`), kept after the entry is used.
+    sleeves: HashMap<u32, u32>,
     /// Wins, losses and draws by (player_id, opponent id), and the file they are kept in (none: since the start).
     records: HashMap<(u32, u32), [u32; 3]>,
     records_file: Option<std::path::PathBuf>,
@@ -1130,7 +1135,22 @@ impl Hub {
     }
 
     pub fn enter_duel(&mut self, player_id: u32, entry: DuelEntry) {
+        // Each player's game draws the opponent's card backs with the opponent's protector, which only the server knows:
+        // `0x1982 {card_protector}` (DuelManager `0x50E770` keeps it in MainGamen `+0x83C`, the second player record's,
+        // read by the janken's `protectorId` and every card object's back, `0x4FB170`), once both have picked their decks,
+        // before the duel's cards (#100).
+        let opponent = entry.opponent.and_then(|o| self.duel_entries.get(&o).filter(|e| e.opponent == Some(player_id)).map(|e| (o, e.protector)));
+        if let Some((other, theirs)) = opponent {
+            self.push(player_id, &Message::reply(0x1982).with("card_protector", Value::U32(theirs)));
+            self.push(other, &Message::reply(0x1982).with("card_protector", Value::U32(entry.protector)));
+        }
+        self.sleeves.insert(player_id, entry.protector);
         self.duel_entries.insert(player_id, entry);
+    }
+
+    /// The card protector a player's latest duel was played with (0 the default), for replays and watchers (#100, #101).
+    pub fn sleeve(&self, player_id: u32) -> u32 {
+        self.sleeves.get(&player_id).copied().unwrap_or(0)
     }
 
     pub fn duel_entry(&self, player_id: u32) -> Option<DuelEntry> {
@@ -1197,7 +1217,9 @@ impl Hub {
             main: deck.main.len() as u32,
             extra: deck.extra.len() as u32,
             player_type,
-            protector: 0,
+            protector: self.sleeve(player_id),
+            // The flag a replay shows: the record's two-letter code, as Konami's logs carry it ("RU\0\0") (#101).
+            country: record.and_then(|r| r.get("country")).and_then(Value::as_str).unwrap_or_default(),
             record: self.totals(player_id),
             name: record.and_then(|r| r.get("pname")).and_then(Value::as_str).unwrap_or_default(),
             avatar: record.and_then(|r| r.get("avatar1")).and_then(Value::as_bytes).unwrap_or_default().to_vec(),
@@ -4020,14 +4042,15 @@ impl FrontSession {
                 }
                 if let (Some(id), Some(item)) = (duel_id, msg.items.first()) {
                     let deck = self.world.place_deck(&Deck::from_record(item));
+                    let protector = item.get("card_protector").and_then(Value::as_u32).unwrap_or(0);
                     let mut hub = self.hub();
                     if let Some(rule) = self.duels.get(&id) {
                         let npc_id = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).filter(|&id| id > 0);
-                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, identity: self.identity, peer: self.peer, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id) && m.cpu) {
                         // An Ultimate Match against the computer (#18): the duel connection plays the NPC.
                         let npc_id = Some(m.players[1]);
-                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id)) {
                         let opponent = m.players.into_iter().find(|&p| p != player_id);
                         let rule = |k: &str| m.rule.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.as_u32());
@@ -4035,7 +4058,7 @@ impl FrontSession {
                         let best_of = if rule("match_type") == Some(MATCH_MODE) { 3 } else { 1 };
                         let times = m.times;
                         let no_surrender = rule("surrender") == Some(0);
-                        hub.enter_duel(player_id, DuelEntry { deck, duel_id: Some(id), opponent, lp, best_of, times, no_surrender, identity: self.identity, peer: self.peer, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, duel_id: Some(id), opponent, lp, best_of, times, no_surrender, identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
                     }
                 }
                 if let Some(line) = said {
@@ -4369,6 +4392,7 @@ impl FrontSession {
         let hub = self.hub();
         let record = |id: u32| hub.online.values().find(|o| o.player_id == id).map(|o| o.record.clone());
         let (Some(first), Some(second)) = (record(players[0]), record(players[1])) else { return refused };
+        let sleeves = [hub.sleeve(players[0]), hub.sleeve(players[1])];
         drop(hub);
         let (host, port) = self.duel_server();
         let data = Message::record()
@@ -4380,8 +4404,8 @@ impl FrontSession {
         Message::reply(0x1839)
             .with("host", Value::text(&host))
             .with("port", Value::U32(port))
-            .with("card_protector_1", Value::U32(0))
-            .with("card_protector_2", Value::U32(0))
+            .with("card_protector_1", Value::U32(sleeves[0]))
+            .with("card_protector_2", Value::U32(sleeves[1]))
             .item(first.with("name", Value::text("avatar_1")))
             .item(second.with("name", Value::text("avatar_2")))
             .item(data)

@@ -72,6 +72,8 @@ pub struct Side {
     pub extra: u32,
     pub player_type: u32,
     pub protector: u32,
+    /// The flag's country code ("JP"), at most four bytes.
+    pub country: String,
     pub record: [u32; 3],
     pub name: String,
     pub avatar: Vec<u8>,
@@ -110,7 +112,9 @@ impl Replay {
             let mut avatar = side.avatar.clone();
             avatar.resize(128, 0);
             out.extend(avatar);
-            out.extend([0; 4]);
+            let mut country = side.country.as_bytes().to_vec();
+            country.resize(4, 0);
+            out.extend(country);
             for line in 0..32 {
                 field(&mut out, side.speeches.get(line).map_or("", String::as_str), 256);
             }
@@ -180,4 +184,24 @@ pub fn commands(messages: &[yo3_proto::Message]) -> Vec<[u32; 6]> {
             [int("id"), 0, int("param1"), int("param2"), int("param3"), int("param4")]
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A replay's player block (#101): `card_protector` (the eighth u32) and the country's code after the avatar, as
+    /// Konami's logs carry it ("RU\0\0"); the deck zone was empty and every flag the same while both were 0.
+    #[test]
+    fn a_replay_carries_each_players_protector_and_flag() {
+        let side = |protector: u32, country: &str| Side { player_id: 1, protector, country: country.into(), ..Side::default() };
+        let replay = Replay { sides: [side(12, "JP"), side(0, "BR")], commands: vec![] };
+        let body = replay.body(9, 1, 0);
+        let block = |i: usize| &body[80 + i * BLOCK..80 + (i + 1) * BLOCK];
+        let u32_at = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        assert_eq!((u32_at(block(0), 28), u32_at(block(1), 28)), (12, 0));
+        // 44 bytes of numbers, the 32-byte name, the 128-byte avatar, then the country.
+        assert_eq!(&block(0)[204..208], b"JP\0\0");
+        assert_eq!(&block(1)[204..208], b"BR\0\0");
+    }
 }

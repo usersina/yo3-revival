@@ -913,6 +913,8 @@ impl DuelSession {
         theirs.player_id = npc_id;
         theirs.name = self.world.npc_names.get(&npc_id).cloned().unwrap_or_default();
         (theirs.level, theirs.title, theirs.record, theirs.avatar, theirs.speeches) = (0, 0, [0; 3], vec![], vec![]);
+        // The NPC plays with the default card backs and no flag of the player's.
+        (theirs.protector, theirs.country) = (0, String::new());
         let mine = hub.side(player_id, &entry.deck, 0);
         let janken = lead_janken(self.janken_seen, first == CLIENT);
         let (sides, decks) = if first == CLIENT { ([mine, theirs], [&entry.deck, npc]) } else { ([theirs, mine], [npc, &entry.deck]) };
