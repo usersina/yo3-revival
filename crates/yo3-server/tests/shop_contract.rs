@@ -68,7 +68,7 @@ fn shop() -> Server {
         tiers,
     };
     let packs = vec![pack(1, vec![vec![10, 11, 12, 13], vec![20, 21], vec![30]]), pack(271, vec![vec![40, 41, 42]])];
-    let deck = Deck { id: 4, name: "Equip to Win!".into(), main: vec![40, 40], extra: vec![41], side: vec![] };
+    let deck = Deck { id: 4, name: "Equip to Win!".into(), main: vec![40, 40], extra: vec![41], side: vec![], protector: 0 };
     let deck = ShopDeck { released: "2009-11-26 16:26:17".into(), modified: "2009-11-26 16:26:17".into(), deck, item: Some(2560) };
     Server::with_world(World { packs, structure_decks: vec![deck], card_rows: 50, ..World::new((1..=20).collect()) })
 }

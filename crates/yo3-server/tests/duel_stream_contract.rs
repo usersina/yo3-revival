@@ -16,7 +16,7 @@ use yo3_server::front::{Deck, DuelEntry, Hub, World};
 
 /// A deck whose main cards are rows `first..first + main`.
 fn deck(first: u16, main: u16, extra: usize) -> Deck {
-    Deck { id: 1, name: "Deck".into(), main: (first..first + main).collect(), extra: vec![2; extra], side: vec![] }
+    Deck { id: 1, name: "Deck".into(), main: (first..first + main).collect(), extra: vec![2; extra], side: vec![], protector: 0 }
 }
 
 /// Player 1002 brings a 40-card deck against NPC 124, whose deck has 41 cards and 2 extra.

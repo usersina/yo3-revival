@@ -137,7 +137,7 @@ fn decks_follow_the_selected_profile_and_keep_every_card() {
     let (flame, elf, other) = (row_of(FLAME_SWORDSMAN), row_of(MYSTICAL_ELF), row_of(6960));
     let base = CardView { extra_deck_rows: data.cards.iter().filter(|c| c.extra_deck()).map(|c| c.row).collect(), ..Default::default() };
     let world = World { profiles: Profiles::with_anime(CardView::over(&base, profile)), extra_deck_rows: base.extra_deck_rows.clone(), ..World::new(vec![]) };
-    let deck = Deck { id: 1, name: "d".into(), main: vec![elf, other, elf], extra: vec![flame, flame], side: vec![other] };
+    let deck = Deck { id: 1, name: "d".into(), main: vec![elf, other, elf], extra: vec![flame, flame], side: vec![other], protector: 0 };
     assert_eq!(world.place_deck(&deck), deck, "the game's own cards: the deck is as it was");
     world.settings.set("anime-cards", "on").unwrap();
     let placed = world.place_deck(&deck);
@@ -164,7 +164,7 @@ fn every_npc_deck_follows_the_anime_placement() {
     let mut seen = 0;
     for id in data.npc_ids() {
         let d = data.npc_deck(id).unwrap();
-        let deck = Deck { id: d.id, name: format!("NPC {id}"), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() };
+        let deck = Deck { id: d.id, name: format!("NPC {id}"), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 };
         let placed = world.place_deck(&deck);
         let main_now = |row: &u16| profile.target(*row).is_some_and(|t| !t.extra_deck());
         assert!(!placed.extra.iter().any(main_now), "NPC {id}: an anime Main Deck card left in the Extra Deck: {:?}", placed.extra);
@@ -306,7 +306,7 @@ fn decks_move_cards_whose_class_changes_in_both_directions() {
     let base = CardView { extra_deck_rows: data.cards.iter().filter(|c| c.extra_deck()).map(|c| c.row).collect(), ..Default::default() };
     let world = World { profiles: Profiles::with_anime(CardView::over(&base, profile)), extra_deck_rows: base.extra_deck_rows.clone(), ..World::new(vec![]) };
     world.settings.set("anime-cards", "on").unwrap();
-    let deck = Deck { id: 1, name: "d".into(), main: vec![king, other, king], extra: vec![flame], side: vec![king] };
+    let deck = Deck { id: 1, name: "d".into(), main: vec![king, other, king], extra: vec![flame], side: vec![king], protector: 0 };
     let placed = world.place_deck(&deck);
     assert_eq!((placed.main.clone(), placed.extra.clone(), placed.side.clone()), (vec![other, flame], vec![king, king], vec![king]),
         "the Fusion goes to the Extra Deck, Flame Swordsman to the Main Deck, the Side Deck stays");

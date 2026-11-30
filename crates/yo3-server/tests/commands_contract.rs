@@ -28,7 +28,7 @@ fn world() -> World {
     let banlists: Vec<(u32, String)> = vec![(3, "Unlimited".into()), (5, "Season 16".into()), (20, "Season 17".into())];
     let settings = yo3_server::settings::Live::open(None, banlists.clone()).unwrap();
     settings.set("login-regulation", "Season 16").unwrap();
-    let starter = Deck { id: 1, name: "Starter Deck".into(), main: (1..=20).chain(1..=20).collect(), extra: vec![], side: vec![] };
+    let starter = Deck { id: 1, name: "Starter Deck".into(), main: (1..=20).chain(1..=20).collect(), extra: vec![], side: vec![], protector: 0 };
     World {
         card_rows: 100,
         starter_deck: Some(starter),

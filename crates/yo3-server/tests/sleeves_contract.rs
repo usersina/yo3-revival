@@ -24,3 +24,20 @@ fn each_player_gets_the_opponents_card_protector() {
     assert_eq!(protector_pushes(&b.pushed()), [12], "Kaiba sees Yugi's protector");
     assert_eq!(server.hub.lock().unwrap().sleeve(1001), 12, "kept for the replay and watchers");
 }
+
+/// The protector a player picks for a deck in Edit Deck comes with its save (`0x1F4F` without a duel) and is kept with
+/// the deck: the deck list (`0x22C8`) gives it back, so the choice follows the player to another PC (#100).
+#[test]
+fn a_decks_protector_is_kept_and_listed_with_it() {
+    use common::{one, req, req_with};
+    use yo3_proto::Packet;
+    let server = Server::new();
+    let mut c = server.join(1001, "Yugi");
+    let deck = Message::record().with("deck_name", Value::text("Gold sleeves")).with("card_protector", Value::U32(12))
+        .with("main", Value::u16_be_array(&[100, 101, 102]));
+    let Packet::Message(save) = req_with(0x1F4F, &[("update_type", Value::U32(1))]) else { unreachable!() };
+    let _ = c.send(Packet::Message(save.item(deck)));
+    let list = one(c.send(req(0x1F4E)));
+    let kept = list.items.iter().find(|d| d.get("deck_name").and_then(Value::as_str).as_deref() == Some("Gold sleeves")).expect("the deck is listed");
+    assert_eq!(kept.get("card_protector").and_then(Value::as_u32), Some(12));
+}

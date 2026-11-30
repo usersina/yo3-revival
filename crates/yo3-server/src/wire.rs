@@ -129,6 +129,10 @@ pub mod cmd {
         /// Types ("Send ... from your Deck."). Konami's logs: both right before a monster's table entry in a Graveyard.
         PILE_STATS = 1019,
         PILE_STATS_COMMIT = 1020,
+        /// A pile's count {player, place, count} (pop 0x522A50, case 0x3FF): place 0xD the Deck, 0xC the Extra Deck,
+        /// 0xE the Graveyard, into the duel record the piles are drawn from. A duel's setup sets the Decks' counts; a
+        /// replay has no setup message, so Konami's replays set them with this before each pile's DECK_RESET (#101).
+        PILE_COUNT = 1023,
         /// Data commands that build a field card's record (pop 0x522A50).
         RECORD_BEGIN = 0x3E9,
         RECORD_MORE = 0x3EA,

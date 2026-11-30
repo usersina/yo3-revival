@@ -314,7 +314,7 @@ pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: 
     }).collect();
     unowned.sort();
     let id = p.uploaded.iter().map(|k| k.id).max().unwrap_or(1).max(1000) + 1;
-    let deck = crate::front::Deck { id, name: free, main: got.main, extra: got.extra, side: got.side };
+    let deck = crate::front::Deck { id, name: free, main: got.main, extra: got.extra, side: got.side, protector: 0 };
     Ok(Kept { deck, unknown: got.unknown, unowned })
 }
 

@@ -9,7 +9,7 @@ use yo3_proto::{Message, Value};
 use yo3_server::front::{Deck, World};
 
 fn world() -> World {
-    let starter = Deck { id: 1, name: "Starter Deck".into(), main: vec![10, 10, 20], extra: vec![30], side: vec![] };
+    let starter = Deck { id: 1, name: "Starter Deck".into(), main: vec![10, 10, 20], extra: vec![30], side: vec![], protector: 0 };
     // NPC 124 is the one the uploads' duels name (an NPC the server lacks is refused at Select Deck).
     World { card_rows: 4833, starter_deck: Some(starter), npcs: vec![124], ..World::new((1..=20).collect()) }
 }
@@ -222,7 +222,7 @@ mod follow {
     #[test]
     fn a_deck_named_like_an_official_deck_is_the_players_own() {
         // An official deck saved from the Official tab under its name is the player's copy, kept like any other.
-        let yugi = Deck { id: 20, name: "Yugi - Miracle Magic".into(), main: vec![10, 40], extra: vec![], side: vec![] };
+        let yugi = Deck { id: 20, name: "Yugi - Miracle Magic".into(), main: vec![10, 40], extra: vec![], side: vec![], protector: 0 };
         let server = Server::with_world(World { official_decks: vec![yugi], ..world() });
         let d = Arc::new(Mutex::new(Directory::new(vec!["Yugi".into()])));
         let mut c = server.join_from(&d, ADDR);
@@ -294,8 +294,8 @@ fn the_official_decks_are_on_the_official_tab() {
     // characters' decks (Yami Yugi's, Jaden's and Yusei's NPC decks, three each, e.g. Miracle Magic 615) are every
     // player's. They stay out of the player's own decks (0x22C8), which keep only the starter deck, so the ten decks
     // the client takes are the player's. Their cards are still owned, so a deck loaded from the tab passes the check.
-    let yugi = Deck { id: 20, name: "Yugi - Miracle Magic".into(), main: vec![10, 40], extra: vec![], side: vec![] };
-    let yusei = Deck { id: 261, name: "Yusei - Power of Bonds".into(), main: vec![50], extra: vec![60], side: vec![] };
+    let yugi = Deck { id: 20, name: "Yugi - Miracle Magic".into(), main: vec![10, 40], extra: vec![], side: vec![], protector: 0 };
+    let yusei = Deck { id: 261, name: "Yusei - Power of Bonds".into(), main: vec![50], extra: vec![60], side: vec![], protector: 0 };
     let world = World { official_decks: vec![yugi, yusei], official_items: vec![773, 615, 1621], ..world() };
     let mut c = Server::with_world(world).join(1001, "Yugi");
     let r = one(c.send(req(0x1F4E)));

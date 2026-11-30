@@ -1399,7 +1399,7 @@ pub mod selfplay {
         for m in &known {
             model.know(int(m, "param1") & 0xFF_FFFF, int(m, "param2") as u16);
         }
-        let deck = |(main, extra): (&[u16], &[u16])| Deck { id: 0, name: String::new(), main: main.to_vec(), extra: extra.to_vec(), side: vec![] };
+        let deck = |(main, extra): (&[u16], &[u16])| Deck { id: 0, name: String::new(), main: main.to_vec(), extra: extra.to_vec(), side: vec![], protector: 0 };
         let mut opening = vec![setup(first, &deck(mine), &deck(theirs))];
         opening.extend(table);
         // Every fourth duel starts low, so that duels reach their end too.

@@ -18,8 +18,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Your monsters look like yours.** Hovering one of your own monsters no longer shows the opponent's red frame.
 - **Gateway of the Six and other cards with several effects** now ask which effect by its text, not with two identical
   pictures of the card.
-- **Sleeves and flags.** Your opponent now sees the card sleeves you picked, and replays show both players' sleeves and
-  flags.
+- **Sleeves and flags.** Your opponent now sees the card sleeves you picked, each deck keeps its own sleeve, and
+  replays show both players' Decks in their sleeves and their flags.
 - **Smarter opponents.** NPCs no longer summon a Malefic monster without a Field Spell, where it destroys itself.
 - **New cards:** Kidmodo Dragon and Dodger Dragon.
 

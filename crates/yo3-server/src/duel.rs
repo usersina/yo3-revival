@@ -220,6 +220,13 @@ pub(crate) fn piles() -> [Message; 4] {
     [(CLIENT, zone::DECK), (CPU, zone::DECK), (CLIENT, zone::EXTRA), (CPU, zone::EXTRA)].map(|(player, zone)| command(cmd::DECK_RESET, [player, zone, 0, 0]))
 }
 
+/// A replay's pile counts (`cmd::PILE_COUNT`): with no setup message the piles would be drawn empty (#101).
+pub(crate) fn pile_counts(decks: [&Deck; 2]) -> [Message; 4] {
+    let len = |cards: &Vec<u16>| cards.len() as u32;
+    [(CLIENT, zone::DECK, len(&decks[0].main)), (CPU, zone::DECK, len(&decks[1].main)), (CLIENT, zone::EXTRA, len(&decks[0].extra)), (CPU, zone::EXTRA, len(&decks[1].extra))]
+        .map(|(player, zone, count)| command(cmd::PILE_COUNT, [player, zone, count, 0]))
+}
+
 /// The janken {result, the opponent's hand, own hand} as the player who went first saw it, given as seat 0's (or the
 /// player's) was: `lead_saw_it` when that player is the one who went first.
 pub fn lead_janken([result, theirs, mine]: [u32; 3], lead_saw_it: bool) -> [u32; 3] {
@@ -245,6 +252,7 @@ pub fn replay_commands(world: &World, decks: [&Deck; 2], janken: [u32; 3], lp: u
     messages.extend(table);
     messages.extend(translator.extra_decks([&decks[0].extra, &decks[1].extra]));
     messages.extend(translator.opening(lp));
+    messages.extend(pile_counts(decks));
     messages.extend(piles());
     messages.extend(translator.events(history));
     // The match's end for the leading player, which takes a watching client's DuelResult out of the duel.

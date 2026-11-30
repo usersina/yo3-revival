@@ -2171,7 +2171,10 @@ duels `DUEL_CPU1`–`CPU3`, 30–32), nothing while either LP is 0. Live (2026-1
 each time; the opening was track 30. `0x45`, `0x49`–`0x4B` and `0x4E` have no handler either (every command, its handlers and Konami's count: `CLIENT_COMMANDS`, `crates/yo3-server/src/client_commands.rs`); 1013–1016, 1021, 1022 (the client's own
 acknowledgement request), 1024 and 1025 are bookkeeping; 1018–1020 feed the card info panel (below). CardCheat
 `0x1D` is sent with the reveals below. Konami's opening also differs (1013 for every
-place, 1006, pile counts 1023 with only the top card in the table); ours, a table entry for every card, works.
+place, 1006, pile counts 1023 with only the top card in the table); ours, a table entry for every card, works. A
+replay has no setup message, so it sets the piles' counts with 1023 {player, place, count} (place 13 the Deck, 12 the
+Extra Deck; pop `0x522A50` case `0x3FF`, the duel record `+0x1C8`/`+0x1CC`) before each pile's 22, as Konami's replays
+do; without them both Decks were drawn empty (#101, live 2026-11-30: with them both piles showed, each in its sleeve).
 
 **Orders.** MSG_SORT_CHAIN (21, chain links triggered together) and MSG_SORT_CARD (25, cards put back on the Deck: Big
 Eye, Gishki Chain, Fruits of Kozaky's Studies) are the player's. The card list orders picks by itself
@@ -2677,7 +2680,8 @@ bytes), the avatar (128), `country` (4), 32 speech lines of 256 bytes and a 256-
 the file: `0x524330` makes it from the blocks (FirstPlayer and PlayerNum are 0). So a replay is the duel from the side of
 the player who went first, every card with its row as in Konami's replays (both hands show): our commands are the
 janken as that player saw it (1500-1503, which take the pre-duel
-screen to the field; without them the replay waits on it), the card table, the duel's start and LP, the engine's events
+screen to the field; without them the replay waits on it), the card table, the duel's start and LP, the piles' counts
+(1023, see the pile commands above: without them the Decks are drawn empty, #101), the engine's events
 and 1505 (the match's end for that player; without it the replay ends on the pre-duel screen). The first player's
 block comes first, so `player_1` is whoever went first.
 

@@ -426,7 +426,7 @@ fn sold_deck(data: &yo3_data::GameData, d: &yo3_data::Deck) -> shop::ShopDeck {
 fn shop_deck(data: &yo3_data::GameData, d: &yo3_data::Deck) -> shop::ShopDeck {
     let date = |k: &str| d.record.get(k).and_then(Value::as_str).unwrap_or_default();
     let name = d.name_id().and_then(|id| data.text(id)).unwrap_or("Structure Deck").to_string();
-    let deck = Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() };
+    let deck = Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 };
     shop::ShopDeck { released: date("created"), modified: date("modified"), deck, item: d.pbin_no() }
 }
 
@@ -476,7 +476,7 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             if !world.npcs.contains(&id) || level.anime_deck.is_empty() { continue }
             let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
             let printed = world.npc_decks.get(&id).map_or(id * 100, |d| d.id);
-            world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![] });
+            world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![], protector: 0 });
         }
     }
     let npcs = world.added.npcs.clone();
@@ -494,7 +494,7 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             world.npc_names.insert(id, npc.name.clone());
             world.npc_styles.insert(id, npc::style(&npc.name));
             world.npc_series.insert(id, npc.series);
-            let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![] };
+            let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
             world.npc_decks.insert(id, deck(&level.deck, &level.extra));
             if !level.anime_deck.is_empty() {
                 // A later batch's card plays once the server has it (`anime_waiting`), its stand-in until then.
@@ -636,7 +636,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 name: "Starter Deck".into(),
                 main: d.main.clone(),
                 extra: d.extra.clone(),
-                side: d.side.clone(),
+                side: d.side.clone(), protector: 0
             }),
             official_decks: OFFICIAL_DECKS
                 .iter()
@@ -644,7 +644,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                     let d = data.npc_deck(npc)?;
                     let title = data.npc_deck_title(npc).unwrap_or_default();
                     let name = format!("{who} - {title}");
-                    Some(Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() })
+                    Some(Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 })
                 })
                 .collect(),
             // Every player's Official tab in Load Deck: the starter preset's recipe and the official decks' (their
@@ -683,7 +683,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 .into_iter()
                 .filter_map(|id| {
                     let d = data.npc_deck(id)?;
-                    Some((id, Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() }))
+                    Some((id, Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
                 })
                 .collect(),
             npc_anime_decks: std::collections::HashMap::new(),

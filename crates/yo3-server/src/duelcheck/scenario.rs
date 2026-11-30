@@ -231,7 +231,7 @@ impl Scenario {
                 translator.tuners(tuners.clone());
                 table.extend(translator.extra_decks([mine.1, theirs.1]));
                 let mut model = ClientModel::new(seat as u32, cards.clone());
-                let deck = |(main, extra): (&[u16], &[u16])| Deck { id: 0, name: String::new(), main: main.to_vec(), extra: extra.to_vec(), side: vec![] };
+                let deck = |(main, extra): (&[u16], &[u16])| Deck { id: 0, name: String::new(), main: main.to_vec(), extra: extra.to_vec(), side: vec![], protector: 0 };
                 let mut opening = vec![setup(seat as u32, &deck(mine), &deck(theirs))];
                 opening.extend(table);
                 opening.extend(translator.opening(lp));

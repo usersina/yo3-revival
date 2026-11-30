@@ -152,7 +152,7 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     let preset: Vec<u16> = data.npc_deck(120).unwrap().main.clone();
     let mut world = World { npcs: data.npc_ids(), npc_decks: data.npc_ids().into_iter().filter_map(|id| {
         let d = data.npc_deck(id)?;
-        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() }))
+        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
     }).collect(), added: Arc::new(added), ..World::new(vec![]) };
     yo3_server::add_custom_npcs(&mut world, &data);
     let row = |name: &str| data.cards.iter().find(|c| c.name == name).unwrap().row;
@@ -180,7 +180,7 @@ fn every_npc_has_an_ace_and_a_trump_card_it_plays_and_the_roster_sends_them() {
     data.cards.add(&added).unwrap();
     let mut world = World { added: Arc::new(added.clone()), npcs: data.npc_ids(), npc_decks: data.npc_ids().into_iter().filter_map(|id| {
         let d = data.npc_deck(id)?;
-        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() }))
+        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
     }).collect(), ..World::new(vec![]) };
     yo3_server::add_custom_npcs(&mut world, &data);
     let by_row = |row: u16| data.cards.by_row(row);

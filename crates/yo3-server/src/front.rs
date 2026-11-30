@@ -330,6 +330,9 @@ pub struct Deck {
     pub main: Vec<u16>,
     pub extra: Vec<u16>,
     pub side: Vec<u16>,
+    /// The card protector (sleeve) the player picked for it in Edit Deck, as its uploads name it (`card_protector`; 0 the
+    /// default), sent back in the deck list so the choice follows the player (#100).
+    pub protector: u32,
 }
 
 impl Deck {
@@ -338,7 +341,7 @@ impl Deck {
             .with("deck_id", Value::U32(self.id))
             .with("deck_name", Value::text(&self.name))
             .with("discription", Value::text(""))
-            .with("card_protector", Value::U32(0))
+            .with("card_protector", Value::U32(self.protector))
             .with("main", Value::u16_be_array(&self.main))
             .with("extra", Value::u16_be_array(&self.extra))
             .with("side", Value::u16_be_array(&self.side))
@@ -360,6 +363,7 @@ impl Deck {
             main: rows("main").unwrap_or_default(),
             extra: rows("extra").unwrap_or_default(),
             side: rows("side").unwrap_or_default(),
+            protector: m.get("card_protector").and_then(Value::as_u32).unwrap_or(0),
         }
     }
 }
@@ -4042,7 +4046,7 @@ impl FrontSession {
                 }
                 if let (Some(id), Some(item)) = (duel_id, msg.items.first()) {
                     let deck = self.world.place_deck(&Deck::from_record(item));
-                    let protector = item.get("card_protector").and_then(Value::as_u32).unwrap_or(0);
+                    let protector = deck.protector;
                     let mut hub = self.hub();
                     if let Some(rule) = self.duels.get(&id) {
                         let npc_id = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).filter(|&id| id > 0);
