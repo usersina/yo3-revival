@@ -137,6 +137,10 @@ pub enum Message {
     DestinyRead(Result<bool, String>),
     DestinyDraw(bool),
     DestinySet(bool, Result<bool, String>),
+    /// The Debug duels switch (#104): the server's value, the player's click, and the server's answer.
+    DebugRead(Result<bool, String>),
+    DebugDuels(bool),
+    DebugSet(bool, Result<bool, String>),
     /// The Revival rule choice: the server's value, the player's pick, and the server's answer.
     RevivalRead(Result<String, String>),
     Revival(Revival),
@@ -264,6 +268,8 @@ pub struct State {
     anime: Option<bool>,
     /// Your own server's destiny-draw value, as the server says (`None` until read, or when it can't be).
     destiny: Option<bool>,
+    /// Your own server's debug-duels value, the same way (#104).
+    debug: Option<bool>,
     /// Your own server's revival-rule value, as the server says (`None` until read, or when it can't be).
     revival: Option<String>,
     /// The pictures dialog, opened by turning Anime cards on while pictures are missing.
@@ -294,7 +300,7 @@ impl State {
     pub fn new(ctx: &Ctx, section: Section) -> Self {
         Self { section, note: None, busy: None, direct: Direct::Unknown, prefix: ctx.settings.wine_prefix.clone(), wine: ctx.settings.wine_binary.clone(),
             confirm_reset: false, confirm_game_reset: false, confirm_unlock: false, collection: None, decks: vec![], banlists: vec![], confirm_banlist: None, show_decks: false, show_banlists: false, licences: false, update: None, shortcut: yo3_desktop::shortcut::exists(),
-            moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, destiny: None, revival: None, dialog: None, offer_when_counted: false }
+            moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, destiny: None, debug: None, revival: None, dialog: None, offer_when_counted: false }
     }
 
     /// The pictures download in progress, taken out as Settings closes: the window keeps it (and its messages) until
@@ -310,7 +316,7 @@ impl State {
     fn confirming(&self) -> bool { self.confirm_reset || self.confirm_unlock || self.confirm_game_reset || self.confirm_banlist.is_some() }
 
     /// The first tasks: what direct start is like now, and how many anime pictures there are.
-    pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_anime(ctx), self.read_destiny(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx)]) }
+    pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_anime(ctx), self.read_destiny(ctx), self.read_debug(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx)]) }
 
     /// Unlock all cards' count (your cards out of all) and its button: Unlock… until every card was unlocked once, then
     /// All cards unlocked (greyed out) until an update adds cards, which Unlock N new gives.
@@ -427,6 +433,12 @@ impl State {
         let Some(backend) = ctx.backend.clone() else { return Task::none() };
         let settings = ctx.settings.clone();
         Task::perform(async move { tokio::task::spawn_blocking(move || backend.destiny_draw(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::DestinyRead)
+    }
+
+    fn read_debug(&self, ctx: &Ctx) -> Task<Message> {
+        let Some(backend) = ctx.backend.clone() else { return Task::none() };
+        let settings = ctx.settings.clone();
+        Task::perform(async move { tokio::task::spawn_blocking(move || backend.debug_duels(&settings, false).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::DebugRead)
     }
 
     fn read_anime(&self, ctx: &Ctx) -> Task<Message> {
@@ -771,6 +783,21 @@ impl State {
                 self.good(if on { "Destiny Draw is on. It starts from your next duel against the computer." } else { "Destiny Draw is off from your next duel." });
             }
             Message::DestinySet(_, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
+            Message::DebugRead(Ok(on)) => self.debug = Some(on),
+            Message::DebugRead(Err(_)) => self.debug = None,
+            Message::DebugDuels(on) => {
+                let Some(backend) = ctx.backend.clone() else { return Task::none() };
+                let settings = ctx.settings.clone();
+                self.busy = Some(if on { "Turning Debug duels on…" } else { "Turning Debug duels off…" });
+                return job(move || backend.set_debug_duels(&settings, false, on), move |result| Message::DebugSet(on, result));
+            }
+            Message::DebugSet(on, Ok(now)) => {
+                self.busy = None;
+                self.debug = Some(now);
+                if now != on { self.fail(ctx, "The server didn't take the change."); return Task::none() }
+                self.good(if on { "Debug duels are on from your next duel against the computer: type !dev help in its chat." } else { "Debug duels are off from your next duel." });
+            }
+            Message::DebugSet(_, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
             Message::RevivalRead(Ok(rule)) => self.revival = Some(rule),
             Message::RevivalRead(Err(_)) => self.revival = None,
             Message::Revival(choice) => {
@@ -1007,6 +1034,15 @@ impl State {
             line, Some(switch.into()), None)
     }
 
+    /// The Debug duels switch of Settings → Singleplayer (#104): your own server's `debug-duels`, which the server owns.
+    fn debug_duels_view(&self) -> Element<'_, Message> {
+        let idle = self.busy.is_none() && self.getting.is_none();
+        let line = if self.debug.is_none() { UNREAD } else { "Type !dev help in a duel's chat." };
+        let switch = toggler(self.debug == Some(true)).on_toggle_maybe((idle && self.debug.is_some()).then_some(Message::DebugDuels)).style(yo3_skin::switch).size(22);
+        yo3_skin::setting_tip("Debug duels", "In a duel against the computer, !dev commands in the chat put any card anywhere, summon it, set LP, draw and \
+            more: to try a card or recreate a bug. Such a duel counts for nothing. From your next duel.", line, Some(switch.into()), None)
+    }
+
     /// The Revival rule choice of Settings → Singleplayer: your own server's `revival-rule`, which the server owns.
     fn revival_view(&self) -> Element<'_, Message> {
         let idle = self.busy.is_none() && self.getting.is_none();
@@ -1085,6 +1121,7 @@ impl State {
                 self.anime_cards_view(playing),
                 self.destiny_draw_view(),
                 self.revival_view(),
+                self.debug_duels_view(),
                 yo3_skin::setting_tip("Banlist", "One of your own banlists, picked in the game's Edit Deck → Change Regulations, replaces it for your duels against the computer. From the next PLAY.",
                     if playing { "Change it while the game is closed." } else { "Your own server checks decks against it." }, Some(banlist), None),
             ]),
@@ -1329,6 +1366,19 @@ mod tests {
         assert!(state.note.as_ref().is_some_and(|n| !n.good), "a server that didn't take it is an error");
         let _ = state.update(Message::DestinyRead(Err("x".into())), &mut ctx, false);
         assert_eq!(state.destiny, None);
+    }
+
+    #[test]
+    fn the_debug_duels_switch_follows_the_servers_answer_and_needs_no_restart() {
+        let mut ctx = ctx();
+        let mut state = State::new(&ctx, Section::Singleplayer);
+        assert_eq!(state.debug, None, "unread until the server answers");
+        let _ = state.update(Message::DebugRead(Ok(false)), &mut ctx, true);
+        let _ = state.update(Message::DebugSet(true, Ok(true)), &mut ctx, true);
+        assert_eq!(state.debug, Some(true));
+        assert!(state.note.as_ref().is_some_and(|n| n.good && n.sentence.contains("!dev help")), "it says how to start");
+        let _ = state.update(Message::DebugSet(true, Ok(false)), &mut ctx, false);
+        assert!(state.note.as_ref().is_some_and(|n| !n.good), "a server that didn't take it is an error");
     }
 
     #[test]

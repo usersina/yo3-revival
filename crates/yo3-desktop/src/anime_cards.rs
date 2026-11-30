@@ -16,6 +16,10 @@ pub const DESTINY_DRAW: &str = "destiny-draw";
 /// The Revival rule choice's setting (docs/rules-privacy.md, "House rules"), kept the same way.
 pub const REVIVAL_RULE: &str = "revival-rule";
 
+/// The Debug duels switch's setting (#104), kept the same way on your own server (Settings → Singleplayer) and on the
+/// server you host for friends (Host for friends), each its own.
+pub const DEBUG_DUELS: &str = "debug-duels";
+
 impl Backend {
     /// Whether your own server plays the anime card versions: asked of the running server, else read from its saved settings.
     pub fn anime_cards(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, NAME) }
@@ -57,30 +61,59 @@ impl Backend {
         Ok(self.saved_settings(settings)?.now().value(name).as_str().unwrap_or_default().to_string())
     }
 
+    /// Whether debug duels (#104) are on: on your own server, or with `hosted` on the server you host for friends.
+    pub fn debug_duels(&self, settings: &Settings, hosted: bool) -> anyhow::Result<bool> {
+        let (live, data) = self.server_of(settings, hosted);
+        self.flag_at(live, &data, settings, DEBUG_DUELS)
+    }
+
+    /// Turns debug duels on or off (off is the default) there; it applies at the next duel, no restart.
+    pub fn set_debug_duels(&self, settings: &Settings, hosted: bool, on: bool) -> anyhow::Result<bool> {
+        let (live, data) = self.server_of(settings, hosted);
+        self.set_flag_at(live, &data, settings, DEBUG_DUELS, on)
+    }
+
+    /// Your own server's running admin API and data folder, or with `hosted` those of the one you host for friends.
+    fn server_of(&self, settings: &Settings, hosted: bool) -> (Option<yo3_server::admin::Live>, std::path::PathBuf) {
+        if hosted { (self.hosting_live(), self.hosting_dir()) } else { (self.live(settings), self.data_dir(settings)) }
+    }
+
     /// An on/off setting of your own server: asked of the running server, else read from its saved settings.
     fn flag(&self, settings: &Settings, name: &str) -> anyhow::Result<bool> {
-        if let Some(live) = self.live(settings) {
+        self.flag_at(self.live(settings), &self.data_dir(settings), settings, name)
+    }
+
+    fn flag_at(&self, live: Option<yo3_server::admin::Live>, data: &std::path::Path, settings: &Settings, name: &str) -> anyhow::Result<bool> {
+        if let Some(live) = live {
             let answer = api::call(&live, &Op::Settings).map_err(anyhow::Error::msg)?;
             let row = answer["settings"].as_array().and_then(|rows| rows.iter().find(|r| r["name"] == name)).context("The server doesn't know this setting.")?;
             return Ok(row["value"] == "on");
         }
-        Ok(*self.saved_settings(settings)?.now().value(name) == "on")
+        Ok(*self.saved_at(data, settings)?.now().value(name) == "on")
     }
 
     fn set_flag(&self, settings: &Settings, name: &str, on: bool) -> anyhow::Result<bool> {
-        if let Some(live) = self.live(settings) {
+        self.set_flag_at(self.live(settings), &self.data_dir(settings), settings, name, on)
+    }
+
+    fn set_flag_at(&self, live: Option<yo3_server::admin::Live>, data: &std::path::Path, settings: &Settings, name: &str, on: bool) -> anyhow::Result<bool> {
+        if let Some(live) = live.clone() {
             let op = if on { Op::Set { name: name.into(), value: "on".into() } } else { Op::Reset { name: name.into() } };
             api::call(&live, &op).map_err(anyhow::Error::msg)?;
         } else {
-            let saved = self.saved_settings(settings)?;
+            let saved = self.saved_at(data, settings)?;
             let done = if on { saved.set(name, "on") } else { saved.reset(name) };
             done.map_err(anyhow::Error::msg)?;
         }
-        self.flag(settings, name)
+        self.flag_at(live, data, settings, name)
     }
 
     fn saved_settings(&self, settings: &Settings) -> anyhow::Result<yo3_server::settings::Live> {
-        let data = self.data_dir(settings);
+        self.saved_at(&self.data_dir(settings), settings)
+    }
+
+    fn saved_at(&self, data: &std::path::Path, settings: &Settings) -> anyhow::Result<yo3_server::settings::Live> {
+        let data = data.to_path_buf();
         // The server keeps its settings in server.db and ignores a settings.json file, so the database has to exist
         // before the first write: a switch set before the server's first start would otherwise be lost.
         yo3_server::store::initialize(&data)?;
@@ -143,6 +176,23 @@ mod tests {
         assert!(!backend.set_anime_cards(&settings, false).unwrap());
         assert!(!yo3_server::settings::Live::open(Some(&file), Vec::new()).unwrap().now().anime_cards, "off is the default again");
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn debug_duels_are_switched_on_each_server_by_itself() {
+        let root = scratch("debug");
+        let backend = Backend::new(root.clone()).unwrap();
+        let settings = Settings::default();
+        assert!(!backend.debug_duels(&settings, false).unwrap() && !backend.debug_duels(&settings, true).unwrap(), "off until turned on");
+        assert!(backend.set_debug_duels(&settings, true, true).unwrap());
+        assert!(!backend.debug_duels(&settings, false).unwrap(), "the hosted server's switch leaves your own server's alone");
+        let hosted = backend.hosting_dir();
+        yo3_server::store::initialize(&hosted).unwrap();
+        assert!(yo3_server::settings::Live::open(Some(&hosted.join("settings.json")), Vec::new()).unwrap().now().debug_duels, "the hosted server's start finds it on");
+        assert!(backend.set_debug_duels(&settings, false, true).unwrap());
+        assert!(!backend.set_debug_duels(&settings, true, false).unwrap());
+        assert!(backend.debug_duels(&settings, false).unwrap(), "and the other way round");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
