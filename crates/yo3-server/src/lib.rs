@@ -438,7 +438,7 @@ pub fn player_card_sources(data: &yo3_data::GameData, prizes: &prizes::Prizes) -
     all
 }
 
-/// The custom NPCs (`engine/added/npcs.json`, in the added cards): their levels' ids in the roster, names, bot styles,
+/// The custom NPCs (`engine/added/npcs/`, in the added cards): their levels' ids in the roster, names, bot styles,
 /// tabs and decks, each card by its English name (its first artwork's row), and the game's own NPCs' anime decks
 /// (`game_npcs`). A name the server has no card for is left out, with a warning.
 pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {

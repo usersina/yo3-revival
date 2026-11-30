@@ -69,6 +69,15 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-30 — One file per NPC, with schemas
+
+`engine/added/npcs.json` had grown to 560 KB with 59 NPCs. It is now one file per NPC, `engine/added/npcs/custom/25-dartz.json`
+and `engine/added/npcs/game/01-seto-kaiba.json`, each starting with `$schema` (`engine/added/schemas/`: npc, game-npc,
+avatar-items), so an editor completes the fields and marks a mistake. `tools/engine/npcs.py` reads them for every tool and
+checks them (standard library only, `task npcs -- check`), and `added-cards.py` refuses a file that fails. The database
+stays for what changes while a server runs; the NPCs stay content in git, reviewed as diffs and checked by tests. The
+generated `engine/added-cards.json` came out byte-identical.
+
 ## 2026-11-30 — Every opponent has an ace and a trump card
 
 Mapping the cut-ins showed a gap in our server: no NPC, the game's or ours, had an `ace_monster` or `trump_card`, so Kaiba's

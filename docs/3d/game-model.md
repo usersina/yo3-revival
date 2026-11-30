@@ -16,7 +16,7 @@ assembled from pieces on one of the game's bodies.
 - Parts are **skinned to the donor's joints by name**, so they move with the animations. Hair, capes, skirts and collars have extra
   joint chains; their motion comes from the game's player animations (the *avatar master*), and a **baked follow-through** adds
   swing in every cut-in.
-- A text line in `engine/added/npcs.json`, the **figure**, lists what the character wears plus height, build and duel disk:
+- A text line in the character's file under `engine/added/npcs/custom/`, the **figure**, lists what the character wears plus height, build and duel disk:
 
   ```text
   avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,scale=1.12,width=0.95

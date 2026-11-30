@@ -8,7 +8,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(HERE, '..', 're'))
 
 PARTS = os.path.join(ROOT, 'crates', 'yo3-data', 'assets', 'parts')
-NPCS = os.path.join(ROOT, 'engine', 'added', 'npcs.json')
+NPCS = os.path.join(ROOT, 'engine', 'added', 'npcs')     # one file per NPC (tools/engine/npcs.py)
 ITEMS = os.path.join(ROOT, 'engine', 'added', 'avatar-items.json')
 ADDED = os.path.join(ROOT, 'engine', 'added-cards.json')
 WORK = os.path.join(ROOT, 'logs', 'models')           # ignored by git: the rig and the starter file are made from the player's game
@@ -178,12 +178,11 @@ def swap_part(spec, kind, new, mode='replace'):
     return 'avatar:' + ','.join(items), old
 
 
-def npc(name, path=NPCS):
-    """(npc dict, document) of the roster entry called `name` (case-insensitive, or its slot)."""
-    with open(path, encoding='utf-8') as f: doc = json.load(f)
-    for n in doc['npcs']:
-        if str(n['name']).lower() == str(name).lower() or str(n['slot']) == str(name): return n, doc
-    raise SystemExit('no NPC called %r in %s (%s)' % (name, path, ', '.join(n['name'] for n in doc['npcs'])))
+def npc(name, root=None):
+    """(npc dict, its file) of the custom NPC called `name` (case-insensitive, or its slot), under engine/added/npcs/."""
+    spec = importlib.util.spec_from_file_location('npcs', os.path.join(ROOT, 'tools', 'engine', 'npcs.py'))
+    npcs = importlib.util.module_from_spec(spec); spec.loader.exec_module(npcs)
+    return npcs.find(name, root or NPCS)
 
 
 # A PNG, enough to read the pixels of what a designer paints: 8-bit grey, grey+alpha, RGB or RGBA, not interlaced.

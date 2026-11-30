@@ -1,4 +1,4 @@
-//! The custom NPCs (`engine/added/npcs.json`) in self-played duels: each level's deck, as the server builds it, played by
+//! The custom NPCs (`engine/added/npcs/`) in self-played duels: each level's deck, as the server builds it, played by
 //! the duel bot with the character's style (`npc.rs`) against a hero of its series (Seto Kaiba, Jaden Yuki or Yusei Fudo,
 //! their middle level, the default style), both decks placed as the NPC duel places them (`World::place_deck`: a card the
 //! anime profile makes a Main Deck card leaves the Extra Deck), with anime cards off and on, under the duel check (the client's view compared

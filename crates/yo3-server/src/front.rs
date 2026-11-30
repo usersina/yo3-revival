@@ -602,7 +602,7 @@ pub struct World {
     pub npcs: Vec<u32>,
     /// Each NPC's deck (from its preset), by npc_id.
     pub npc_decks: HashMap<u32, Deck>,
-    /// A custom NPC's anime deck (`engine/added/npcs.json`), played instead while the server has anime cards on.
+    /// A custom NPC's anime deck (`engine/added/npcs/`), played instead while the server has anime cards on.
     pub npc_anime_decks: HashMap<u32, Deck>,
     /// The Kaiba Corporation tab of a custom NPC (0 Yu-Gi-Oh!, 1 GX, 2 5D's); the game's own follow their slot.
     pub npc_series: HashMap<u32, u32>,
@@ -612,7 +612,7 @@ pub struct World {
     pub npc_styles: HashMap<u32, serde_json::Value>,
     /// Each NPC's name (the same for its three levels), by npc_id.
     pub npc_names: HashMap<u32, String>,
-    /// Each NPC's ace monster and trump card (card rows, the first of the card's id; 0 none; `engine/added/npcs.json` `ace`, `trump`), by npc_id: the
+    /// Each NPC's ace monster and trump card (card rows, the first of the card's id; 0 none; `engine/added/npcs/` `ace`, `trump`), by npc_id: the
     /// roster's `ace_monster` and `trump_card`, which the client reads for the ace's and the trump card's own cut-ins.
     pub npc_signatures: HashMap<u32, (u32, u32)>,
     /// Each CARD_Prop row's Konami id and stats, for the rules engine and the duel's card info.

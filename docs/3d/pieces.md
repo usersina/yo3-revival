@@ -110,7 +110,7 @@ Set and 1,000+ damage every 8th (the player's option for fewer cut-ins makes all
 
 So a character's own moment is a layer on the right set: Dartz's pose for his ace is `summon_3*` (`summon_30`-`32`, every standing),
 his Seal of Orichalcos is `h_invoke_1*` or `f_invoke_1*`. The ace and the trump card are the client's per-duelist settings
-(`ace_monster`, `trump_card`): the server sends every NPC's, ours and the game's, from `engine/added/npcs.json` (`ace`, `trump`),
+(`ace_monster`, `trump_card`): the server sends every NPC's, ours and the game's, from `engine/added/npcs/` (`ace`, `trump`),
 so Dartz's Orichalcos Shunoros and his Seal play those sets.
 
 **Make the `all` loop fit the idle.** The idle is 91 frames, 90 between its first and last key, and it loops: a loop of **30

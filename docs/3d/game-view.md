@@ -52,7 +52,7 @@ to the motion tool:
 
 ```bash
 task models:motion -- FILE.blend                # the default figure: the doll with a cape, robe skirt, collar and long hair, so every chain moves
-task models:motion -- FILE.blend --npc NAME     # the character's own figure from engine/added/npcs.json
+task models:motion -- FILE.blend --npc NAME     # the character's own figure from engine/added/npcs/
 ```
 
 The file is saved in place (Blender keeps the previous one as `.blend1`). Dartz's was made again on 2026-11-30 after

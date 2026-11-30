@@ -8,7 +8,7 @@ Blender as the game moves it (the text `yo3_motion.py` switches sets). docs/3d/g
 
 The motion comes from the game's files through the preview's own code (`cargo run -p yo3-data --example figure_motion`): the
 donor's animations, the avatar master's for the cape, skirt, collar and hair joints, and the baked follow-through that swings
-them. `--npc` takes the character's figure from engine/added/npcs.json at height and build 1 (the rig you model on is the
+them. `--npc` takes the character's figure from engine/added/npcs/ at height and build 1 (the rig you model on is the
 standard figure; the game scales the whole figure later); without it the figure is the doll with a cape, robe skirt, collar
 and long hair, so every chain moves. FILE.blend is saved in place (Blender keeps the old one as FILE.blend1) unless `--out`.
 Needs the game installed, Blender and the Rust toolchain. The motion files go in logs/models/motion/ (made from the game:

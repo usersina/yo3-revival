@@ -1,4 +1,4 @@
-//! Custom NPCs (`engine/added/npcs.json`, carried in the added cards): Dartz in Kaiba Corporation's slot 25 (ids 195-197),
+//! Custom NPCs (`engine/added/npcs/`, carried in the added cards): Dartz in Kaiba Corporation's slot 25 (ids 195-197),
 //! on the Yu-Gi-Oh! tab, with a printed deck per level and an anime deck while the server has anime cards on.
 mod common;
 use std::sync::Arc;
@@ -62,7 +62,7 @@ fn the_last_custom_slot_joins_the_roster_on_its_tab() {
     assert!(last_slot.iter().all(|i| i.get("npc_type").and_then(Value::as_u32) == Some(2)));
 }
 
-/// Every custom NPC's decks, as the server builds them from `engine/added/npcs.json`: each card name is one the server
+/// Every custom NPC's decks, as the server builds them from `engine/added/npcs/`: each card name is one the server
 /// knows (none left out), and each level's deck passes the server's deck check (`deckcheck::check`: sizes, Extra Deck
 /// placement, three copies at most under the Unlimited list: NPCs aren't held to a banlist, players are; cards the engine has) with anime cards off (the printed deck, no anime-only card) and
 /// on (the anime deck); and each has a bot style.
@@ -137,7 +137,7 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
 }
 
 /// The game's own NPCs keep their printed decks (the client's presets, which their recipes give) and play an anime deck
-/// from `engine/added/npcs.json` `game_npcs` while the server has anime cards on.
+/// from `engine/added/npcs/game/` while the server has anime cards on.
 #[test]
 fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise() {
     let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
@@ -164,7 +164,7 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     assert_eq!(world.npc_deck(121).unwrap().main, world.npc_decks[&121].main, "a level with no anime deck plays its preset");
 }
 
-/// Every NPC, the game's 25 and ours, has an ace monster and a trump card (`engine/added/npcs.json` `ace`, `trump`) that it
+/// Every NPC, the game's 25 and ours, has an ace monster and a trump card (`engine/added/npcs/` `ace`, `trump`) that it
 /// plays (in one of its levels' printed or anime decks), and the roster sends them as `ace_monster` and `trump_card` (card
 /// rows, the first of the card's Konami id, as the client's duel cards hold them), which the duel's cut-ins compare with the
 /// card summoned, attacking or activated

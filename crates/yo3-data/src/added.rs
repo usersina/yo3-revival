@@ -89,10 +89,10 @@ pub struct Added {
     /// engine's file; the server sets it in what it serves ([`Added::render_for`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anime_only_banned: bool,
-    /// Characters the game never had as NPCs (`engine/added/npcs.json`), in the Kaiba Corporation slots past its 25.
+    /// Characters the game never had as NPCs (`engine/added/npcs/`), in the Kaiba Corporation slots past its 25.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub npcs: Vec<AddedNpc>,
-    /// The game's own NPCs' anime decks (`engine/added/npcs.json` `game_npcs`): their printed decks stay the client's
+    /// The game's own NPCs' anime decks (`engine/added/npcs/game/`): their printed decks stay the client's
     /// presets (the decks their recipes give), and with anime cards on they play these.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub game_npcs: Vec<GameNpc>,

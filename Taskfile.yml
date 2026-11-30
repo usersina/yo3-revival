@@ -104,6 +104,10 @@ tasks:
     desc: "Whether cards can be added, their table lines and the script lines to read (-- \"Card Name\" ... | --find-file FILE)"
     cmds:
       - python3 tools/engine/added-cards.py --find {{.CLI_ARGS}}
+  npcs:
+    desc: "The NPC files in engine/added/npcs/ (-- check | list | new SLOT \"Name\"): one file per NPC, checked against engine/added/schemas/"
+    cmds:
+      - python3 tools/engine/npcs.py {{.CLI_ARGS}}
   cards:add:
     desc: "Add cards to both tables and rebuild (-- \"Card Name\" ... --note \"who asked, #issue\" [--checked])"
     cmds:

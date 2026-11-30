@@ -9,7 +9,7 @@
 Writes logs/models/characters/NAME/NAME.blend (lowercase file name): a copy of the starter for the character's body (the rig,
 the game's reference body, face and hands, the picker camera, the game's 53 animations with their cut-in cameras and the hands'
 visibility, the texts yo3_check.py, yo3_motion.py and yo3_helpers.py), with the scene properties filled in from
-engine/added/npcs.json (yo3_npc, yo3_prefix, yo3_donor, and its height and build), and to start from either
+engine/added/npcs/ (yo3_npc, yo3_prefix, yo3_donor, and its height and build), and to start from either
 
   * the doll (default): its body in `outfit` and its six game-shaped janken hands in `hands`. It passes every rule of the
     character file and moves as the game moves it: replace and reshape it piece by piece; or
@@ -19,7 +19,7 @@ engine/added/npcs.json (yo3_npc, yo3_prefix, yo3_donor, and its height and build
     to see at once how a character is built and start changing it. Those meshes are Konami's (object property `yo3_game`):
     the file previews and compares, and `task models:character` installs nothing until each is replaced by your own. It
     stands on its own body: `--game` gives the file's donor (`yo3_donor`), which must be the character's (`body` in
-    engine/added/npcs.json) for the export and the comparison.
+    engine/added/npcs/) for the export and the comparison.
 
 The file opens with the game view (`task models:open`: 3D view > sidebar > YO3).
 
