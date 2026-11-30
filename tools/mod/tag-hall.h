@@ -36,7 +36,7 @@ static const char *tag_hall_file(void) {
 
 /* The tag duel the hall's Duel asked for: its leader (an NPC id) and series, picked when Kaiba Corporation opens its
  * character list. */
-static unsigned tag_pending_leader, tag_pending_series;
+static unsigned tag_pending_leader, tag_pending_series, tag_pending_partner;
 
 /* The info window's movie (infowin: the map's left panel, notices and card text), which the team screen hides as the
  * game's own screens do: the one the game hands setCardText. */
@@ -49,8 +49,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
     if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
-        GfxValue pick[2]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series)};
-        gfx_invoke(movie,"_root.yo3TagPick",pick,2);
+        GfxValue pick[3]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series),gfx_num(tag_pending_partner)};
+        gfx_invoke(movie,"_root.yo3TagPick",pick,3);
         starter_log("[YO3 MOD] tag hall: Kaiba Corporation picks the leader\r\n");
         tag_pending_leader=0;
     }
@@ -118,6 +118,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
     if(!ok) return;
     /* To Kaiba Corporation, as its tile does (main.swf's goCpuDuel), where the leader is picked when its list opens. */
     tag_pending_leader=(unsigned)args[0].v.number;
+    tag_pending_partner=(unsigned)args[1].v.number;
     tag_pending_series=count>=4 && (args[3].type & 0x8f)==3 ? (unsigned)args[3].v.number : 0;
     gfx_invoke(movie,"_root.goCpuDuel",NULL,0);
 }

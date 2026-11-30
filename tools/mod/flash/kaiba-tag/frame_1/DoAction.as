@@ -6,7 +6,8 @@
 // goes on (the leader's lines, Start Duel?, Select Deck, the janken). The server makes that duel a tag duel with the
 // partners the hall saved (crates/yo3-server/src/tag.rs).
 var kc = this;
-kc.yo3TagPick = function (leader, series) {
+// (The leader speaks as the game's 3D model, drawn natively one at a time: the partner can't stand beside them here.)
+kc.yo3TagPick = function (leader, series, partner) {
     var rm = kc.selectMonitor.rightMonitor;
     var slot = Math.floor((leader - 120) / 3);
     var level = (leader - 120) % 3;

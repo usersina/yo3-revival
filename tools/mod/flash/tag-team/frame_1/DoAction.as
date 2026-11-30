@@ -117,8 +117,9 @@ function seatX(side) {
 }
 // Low on the screen, clear of the chrome bar and its timer disc at the top (the owner's choice: the chat window over
 // the bottom can be folded away); the lower seat's plates end just above the bottom bar (y 680).
+// The upper seats (portrait, name and deck plates together) higher, the lower ones low (the owner's markup).
 function seatY(index) {
-    return 230 + index * 230;
+    return index == 0 ? 130 : 380;
 }
 
 // A seat's portrait: Kaiba Corporation's picture (512 square, the bust in the lower two thirds), as its own screen loads
@@ -134,14 +135,6 @@ function portrait(name, depth, x, y, slot) {
     face.lineTo(FRAME, FRAME);
     face.lineTo(0, FRAME);
     face.endFill();
-    var pic = face.createEmptyMovieClip("pic", 1);
-    if (slot >= 0) {
-        pic.loadMovie("../npc/npcsel" + (slot < 10 ? "00" : (slot < 100 ? "0" : "")) + slot + ".png");
-        pic._x = -FRAME * 0.22;
-        pic._y = -FRAME * 0.02;
-        pic._xscale = 100 * FRAME * 1.45 / 512;
-        pic._yscale = pic._xscale;
-    }
     var mask = stage.createEmptyMovieClip(name + "mask", depth + 1);
     mask.beginFill(0, 100);
     mask.moveTo(x + 4, y + 4);
@@ -149,7 +142,21 @@ function portrait(name, depth, x, y, slot) {
     mask.lineTo(x + FRAME - 4, y + FRAME - 4);
     mask.lineTo(x + 4, y + FRAME - 4);
     mask.endFill();
-    face.setMask(mask);
+    mask._visible = false;
+    if (slot >= 0) {
+        var pic = face.createEmptyMovieClip("pic", 1);
+        pic._x = -FRAME * 0.22;
+        pic._y = -FRAME * 0.02;
+        pic._xscale = 100 * FRAME * 1.45 / 512;
+        pic._yscale = pic._xscale;
+        // The mask is set once the picture has loaded: one set before a load does not survive it.
+        var loader = new MovieClipLoader();
+        loader.addListener({onLoadInit: function (target) {
+            mask._visible = true;
+            target.setMask(mask);
+        }});
+        loader.loadClip("../npc/npcsel" + (slot < 10 ? "00" : (slot < 100 ? "0" : "")) + slot + ".png", pic);
+    }
     return face;
 }
 
@@ -167,12 +174,13 @@ function drawSeat(side, index) {
     var x = seatX(side);
     var y = seatY(index);
     var frameX = side == 0 ? x : x + 250 - FRAME;
-    var face = portrait(name, 1300 + side * 20 + index * 4, frameX, y, seat.slot);
+    var frameY = y;
+    var face = portrait(name, 1300 + side * 20 + index * 4, frameX, frameY, seat.slot);
     var frame = stage["playerFlame" + side].duplicateMovieClip(name + "frame", 1100 + side * 10 + index * 4);
     var plate = seatsLayer.attachMovie("PlayerName" + side, name + "name", 201 + side * 10 + index * 4);
     var deck = seatsLayer.attachMovie("DeckName" + side, name + "deck", 202 + side * 10 + index * 4);
     frame._x = frameX;
-    frame._y = y;
+    frame._y = frameY;
     frame._visible = true;
     plate._x = x;
     plate._y = y + FRAME + 6;
@@ -206,7 +214,12 @@ function drawSeat(side, index) {
 
 // The seats' layer: a clip of the loaded versus screen (its exports attach only inside it), made once it has loaded.
 var seatsLayer;
+function ready() {
+    return seats[1][0].slot >= 0 && seats[1][1].slot >= 0 && seats[0][1].slot >= 0;
+}
 function drawAll() {
+    // Duel only once both opponents and your partner are chosen.
+    duel.disabled = !ready();
     if (seatsLayer == undefined) {
         return;
     }
@@ -219,13 +232,14 @@ function drawAll() {
 
 // The picker: Kaiba Corporation's list and tabs, fed with the roster instead of the game's calls.
 var picker = screen.attachMovie("RightMonitor", "picker", 50, {_x: 312, _y: 60});
-// Only its list and tabs: its hexagon panel (to the right of the list) is Kaiba Corporation's model stand.
+// Only its list and tabs: its hexagon panel (to the right of the list) is Kaiba Corporation's model stand, its dark
+// bar on the left the edge of Kaiba Corporation's screen.
 var pickerMask = screen.createEmptyMovieClip("pickerMask", 51);
 pickerMask.beginFill(0, 100);
-pickerMask.moveTo(312, 60);
+pickerMask.moveTo(326, 60);
 pickerMask.lineTo(712, 60);
 pickerMask.lineTo(712, 560);
-pickerMask.lineTo(312, 560);
+pickerMask.lineTo(326, 560);
 pickerMask.endFill();
 picker.setMask(pickerMask);
 // The list's heading (an unnamed text field: Kaiba Corporation's "Select an opponent.") says whose seat is being picked.
@@ -347,13 +361,15 @@ screen.onEnterFrame = function () {
     }
 };
 
-// VS between the teams while no picker is open: the game's font, large.
+// VS between the teams while no picker is open: the game's font, large and slanted, V in your team's cyan and S in the
+// opponents' pink, a dark outline and a soft white glow (Flash's own filters).
 var vs = screen.createEmptyMovieClip("vs", 40);
-vs.createTextField("t", 1, 362, 380, 300, 80);
+vs.createTextField("t", 1, 362, 360, 300, 110);
 vs.t.embedFonts = true;
 vs.t.selectable = false;
 vs.t.html = true;
-vs.t.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"64\" color=\"#FFFFFF\"><b>VS</b></font></p>";
+vs.t.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"96\"><b><i><font color=\"#7FD0F4\">V</font><font color=\"#F08A96\">S</font></i></b></font></p>";
+vs.filters = [new flash.filters.GlowFilter(0x05080C, 1, 6, 6, 8, 2), new flash.filters.GlowFilter(0xFFFFFF, 0.55, 18, 18, 2, 2)];
 
 // The preview (tools/mod/preview-flash.sh) opens the picker when its page's address asks (?open=1, a flashvar).
 var PREVIEW_OPEN = screen.open == "1";
