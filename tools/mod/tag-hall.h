@@ -41,12 +41,17 @@ static unsigned tag_pending_leader, tag_pending_series, tag_pending_partner;
 /* The info window's movie (infowin: the map's left panel, notices and card text), which the team screen hides as the
  * game's own screens do: the one the game hands setCardText. */
 static void *tag_info_movie;
+/* The icons' movie (info_icon.swf: the Premium Duelist emblem and its frame over the map's top left corner, then the
+ * mail and trade notices), which the game hands enableIcon at sign-in: hidden under the team screen's Select Deck,
+ * whose title it would cover (the game's own Select Deck is a screen of its own, without it). */
+static void *tag_icon_movie;
 
 /* After an invoke (duel-numbers.h's hook): the map's sisetuStart loads the hall into the map, once per map movie. */
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
+    if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
     /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
     if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
         GfxValue pick[3]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series),gfx_num(tag_pending_partner)};
@@ -115,6 +120,95 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_decks(BYTE *
     gfx_invoke(movie,"_root.yo3Team.yo3Decks",&text,1);
 }
 
+/* The game's card window (InfoWindow, scene 0xFFFFD8FB in the game's registry, whose lookup returns it uncast: checked
+ * by its vtable 0x7A5B98), or NULL. */
+static BYTE *tag_card_window(void) {
+    BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
+    if(!app) return NULL;
+    void *registry=app+0x60;
+    BYTE *info=((void *(__attribute__((thiscall)) *)(void *,unsigned))(*(DWORD **)registry)[0x30/4])(registry,0xffffd8fb);
+    if(!info || *(void **)info!=game_address(0x7a5b98)) return NULL;
+    return info;
+}
+
+/* 0x452610 (stdcall, the window in EBX): the card window's layout, as the game's Select Deck sets 2 when it opens
+ * (0x448EA0, the card on top) and 1 when it closes (0x4496C0). */
+void tag_card_mode_thunk(void *info, unsigned mode);
+__asm__(
+    ".text\n"
+    ".globl _tag_card_mode_thunk\n"
+    "_tag_card_mode_thunk:\n"
+    "    pushl %ebx\n"
+    "    pushl %esi\n"
+    "    pushl %edi\n"
+    "    pushl %ebp\n"
+    "    movl 20(%esp),%ebx\n"
+    "    pushl 24(%esp)\n"
+    "    movl _yo3_game_image_base,%ecx\n"
+    "    addl $0x52610,%ecx\n"
+    "    call *%ecx\n"
+    "    popl %ebp\n"
+    "    popl %edi\n"
+    "    popl %esi\n"
+    "    popl %ebx\n"
+    "    ret\n");
+static int tag_card_saved_mode=-1, tag_card_saved_88;
+static BYTE tag_card_saved_5c;
+/* The card window movie's layout numbers, which its mode_set leaves as the previous mode set them for the map's mode 5
+ * (infowin's frame 1): put back as they were, with the card hidden again. */
+static const char *const tag_card_layout[]={"_root.open_ypos","_root.close_ypos","_root.card_text_height","_root.card._x",
+    "_root.card._y","_root.infwin._y"};
+static double tag_card_saved_layout[6];
+static int tag_card_saved_visible;
+
+/* YO3TagCardWindow(open): the team screen's Select Deck opened (true: the card window shows, in the game's Select Deck
+ * layout) or closed (false: its layout as before, hidden again under the team screen). */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card_window(BYTE *params) {
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!args || count<1 || (args[0].type & 0x8f)!=2) return;
+    int open=args[0].v.flag;
+    BYTE *info=tag_card_window();
+    if(info) {
+        if(open) {
+            tag_card_saved_mode=*(int *)(info+0x38);
+            tag_card_saved_5c=info[0x5c];
+            tag_card_saved_88=*(int *)(info+0x88);
+            if(tag_info_movie) {
+                for(unsigned i=0;i<6;++i) if(!gfx_number(tag_info_movie,tag_card_layout[i],&tag_card_saved_layout[i])) tag_card_saved_layout[i]=-1e9;
+                GfxValue v;
+                tag_card_saved_visible=gfx_get(tag_info_movie,"_root.card._visible",&v) && (v.type & 0x8f)==2 ? v.v.flag : 0;
+                gfx_release(&v);
+            }
+            info[0x5c]=0;
+            *(int *)(info+0x88)=-1;
+            tag_card_mode_thunk(info,2);
+        } else if(tag_card_saved_mode>=0) {
+            info[0x5c]=tag_card_saved_5c;
+            *(int *)(info+0x88)=tag_card_saved_88;
+            tag_card_mode_thunk(info,(unsigned)tag_card_saved_mode);
+            if(tag_info_movie) {
+                for(unsigned i=0;i<6;++i) if(tag_card_saved_layout[i]>-1e8) gfx_set(tag_info_movie,tag_card_layout[i],gfx_num(tag_card_saved_layout[i]));
+                gfx_set(tag_info_movie,"_root.card._visible",gfx_bool(tag_card_saved_visible));
+            }
+            tag_card_saved_mode=-1;
+        }
+    } else starter_log("[YO3 MOD] tag hall: no card window\r\n");
+    if(tag_info_movie) gfx_set(tag_info_movie,"_root._visible",gfx_bool(open));
+    if(tag_icon_movie) gfx_set(tag_icon_movie,"_root._visible",gfx_bool(!open));
+}
+
+/* YO3TagCard(row): the game's card window (InfoWindow, scene 0xFFFFD8FB in the game's registry) shows that CARD_Prop row, as
+ * a screen sets it (0x4fd270 writes +0x44; its update 0x4573B0 redraws when +0x44 changes). */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card(BYTE *params) {
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!args || count<1 || (args[0].type & 0x8f)!=3) return;
+    BYTE *info=tag_card_window();
+    unsigned row=(unsigned)args[0].v.number;
+    if(info && row>0 && row<0x4000) *(DWORD *)(info+0x44)=row;
+}
+
 /* YO3TagDuel(leader, its partner, your partner): the seats saved on the server (/web/tag/choose), which makes the next
  * NPC duel against that leader a tag duel. */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *params) {
@@ -162,6 +256,8 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_register(processor,"YO3TagRoster",(void *)tag_hall_roster);
     tag_hall_register(processor,"YO3TagDuel",(void *)tag_hall_duel);
     tag_hall_register(processor,"YO3TagDecks",(void *)tag_hall_decks);
+    tag_hall_register(processor,"YO3TagCard",(void *)tag_hall_card);
+    tag_hall_register(processor,"YO3TagCardWindow",(void *)tag_hall_card_window);
     tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);
 }
 

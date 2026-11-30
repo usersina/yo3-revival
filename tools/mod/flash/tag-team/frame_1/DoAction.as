@@ -409,9 +409,9 @@ duel.addEventListener("click", function () {
 // character's three decks with their cards. Its calls to the game (GameDelegate.call, a shared class's static function)
 // are answered here from the server's list (YO3TagDecks: crates/yo3-server/src/tag.rs `decks`) while it is open; OK
 // sets the seat's deck. Outside the game the preview's own deck stands in.
-var PREVIEW_DECKS = "deck|0|Dark Magic Attack\nm|4041_1\nm|4041_1\nm|4007_1\nm|4044_1\nm|4096_1\ne|4183_1\ncount|5|2|2|0|1|0|1|1|0|0\n"
-    + "deck|1|Black Magic Ritual\nm|4007_1\ncount|1|0|1|0|0|0|0|0|0|0\n"
-    + "deck|2|The Pharaoh's Deck\nm|4096_1\ncount|1|0|0|0|1|0|0|0|0|0\n";
+var PREVIEW_DECKS = "deck|0|Dark Magic Attack\nm|1|4041_1\nm|1|4041_1\nm|2|4007_1\nm|3|4044_1\nm|4|4096_1\ne|5|4183_1\ncount|5|2|2|0|1|0|1|1|0|0\n"
+    + "deck|1|Black Magic Ritual\nm|2|4007_1\ncount|1|0|1|0|0|0|0|0|0|0\n"
+    + "deck|2|The Pharaoh's Deck\nm|4|4096_1\ncount|1|0|0|0|1|0|0|0|0|0\n";
 var holder = undefined;
 var holderSeat = undefined;
 var holderDecks = [];
@@ -426,7 +426,7 @@ function setDecks(text) {
             d = {title: f[2], m: [], e: [], s: [], count: []};
             holderDecks.push(d);
         } else if (d != undefined && (f[0] == "m" || f[0] == "e" || f[0] == "s")) {
-            d[f[0]].push(f[1]);
+            d[f[0]].push({row: Number(f[1]), fname: f[2]});
         } else if (d != undefined && f[0] == "count") {
             for (var k = 1; k < f.length; k++) {
                 d.count.push(Number(f[k]));
@@ -439,8 +439,8 @@ function holderAnswer(name, params) {
     var d = holderDecks[holder.selnum];
     var card = function (list, i) {
         var f = d == undefined ? undefined : list == "m" ? d.m[i] : list == "e" ? d.e[i] : d.s[i];
-        // (id, num, fname, kin, use): num the card (0 none), kin 3 unlimited, use 1.
-        return f == undefined ? [i, 0, "", 3, 0] : [i, Number(f.split("_")[0]), f, 3, 1];
+        // (id, num, fname, kin, use): num the card's row (0 none; CardSelect shows it), kin 3 unlimited, use 1.
+        return f == undefined ? [i, 0, "", 3, 0] : [i, f.row, f.fname, 3, 1];
     };
     switch (name) {
     case "HolderCount":
@@ -472,8 +472,14 @@ function holderCall(name, params, scope, callBack) {
         closeDecks(sel);
         return;
     }
-    // The card under the pointer and the deck's comment are the game's own deck's: nothing to show here.
-    if (name == "CardSelect" || name == "DispDeckComment") {
+    // The card under the pointer goes to the game's card window (the DLL: YO3TagCard); a deck comment there is none.
+    if (name == "CardSelect") {
+        if (params[0] > 0) {
+            gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagCard", [params[0]]]);
+        }
+        return;
+    }
+    if (name == "DispDeckComment") {
         return;
     }
     var answer = holderAnswer(name, params);
@@ -491,8 +497,12 @@ screen.yo3Decks = function (text) {
         holder.loadMovie("deck_holder_d.swf");
     }
 };
+var holderTitle = "";
 function openDecks(side, index) {
     holderSeat = seats[side][index];
+    holderTitle = chars[holderSeat.slot].name + "'s Deck";
+    // The game's card window shows the card under the pointer, as it does at the game's own Select Deck.
+    GD.call("YO3TagCardWindow", [true]);
     GD.call("playSE", ["SE_DECIDE"]);
     gameCall = _global.gfx.io.GameDelegate.call;
     _global.gfx.io.GameDelegate.call = holderCall;
@@ -528,6 +538,12 @@ function openDecks(side, index) {
 // No time limit: the game's countdown (a clip with the counter tcnt, which picks the deck at 0) stays full and hidden.
 function holdOpen() {
     holder.lastTime = 30;
+    // Its heading ("Deck Holder") names whose decks these are.
+    for (var t in holder) {
+        if (holder[t] instanceof TextField && holder[t]._y < 30 && holder[t].text != holderTitle) {
+            holder[t].text = holderTitle;
+        }
+    }
     // HolderUpDate's play() from another movie's call can leave it at its "load" frame: it goes on to the list.
     if (holder._currentframe == 3) {
         holder.play();
@@ -559,6 +575,7 @@ function closeDecks(sel) {
     holder.unloadMovie();
     holder.removeMovieClip();
     holder = undefined;
+    GD.call("YO3TagCardWindow", [false]);
     vs._visible = true;
     drawAll();
 }

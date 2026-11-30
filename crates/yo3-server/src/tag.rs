@@ -85,8 +85,8 @@ pub fn roster(world: &World, choice: Option<Choice>) -> String {
 }
 
 /// A character's three decks for the Hall's Select Deck (the game's deck_holder_d.swf, answered by the team screen):
-/// per level a `deck|level|title` line, then each card as `m|<cid>_<art>` (main), `e|...` (extra) or `s|...` (side), the
-/// thumbnail's name (`data/mini/<cid>_<art>.png`), then `count|main|normal|effect|ritual|spell|trap|extra|fusion|synchro|side`
+/// per level a `deck|level|title` line, then each card as `m|row|<cid>_<art>` (main), `e|...` (extra) or `s|...` (side): its
+/// CARD_Prop row (the game's card window shows a row) and thumbnail (`data/mini/<cid>_<art>.png`), then `count|main|normal|effect|ritual|spell|trap|extra|fusion|synchro|side`
 /// with Edit Deck's colours (yo3_data::Card::kind: 0 Normal, 4-5 Ritual, 13 Spell, 14 Trap, 2-3 Fusion, 17-19 Synchro,
 /// any other monster Effect).
 pub fn decks(world: &World, slot: u32) -> String {
@@ -101,7 +101,7 @@ pub fn decks(world: &World, slot: u32) -> String {
             for row in rows.iter() {
                 let Some(card) = world.cards.get(row) else { continue };
                 let art = world.card_arts.get(row).copied().unwrap_or(1).max(1);
-                out.push_str(&format!("{tag}|{}_{art}\n", card.cid));
+                out.push_str(&format!("{tag}|{row}|{}_{art}\n", card.cid));
                 let kind = world.card_kinds.get(&card.cid).copied().unwrap_or(1);
                 match tag {
                     "m" => {
@@ -152,8 +152,8 @@ mod tests {
         let deck = |main: Vec<u16>, extra: Vec<u16>| crate::front::Deck { id: 0, name: String::new(), main, extra, side: vec![5] };
         world.npc_decks.insert(123, deck(vec![1, 1, 2, 3], vec![4]));
         world.npc_decks.insert(125, deck(vec![2], vec![]));
-        assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|4007_1\nm|4007_1\nm|4041_2\nm|5000_1\ne|6000_1\ns|7000_1\n\
-            count|4|2|1|0|1|0|1|0|1|1\ndeck|2|\nm|4041_2\ns|7000_1\ncount|1|0|1|0|0|0|0|0|0|1\n");
+        assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|1|4007_1\nm|1|4007_1\nm|2|4041_2\nm|3|5000_1\ne|4|6000_1\ns|5|7000_1\n\
+            count|4|2|1|0|1|0|1|0|1|1\ndeck|2|\nm|2|4041_2\ns|5|7000_1\ncount|1|0|1|0|0|0|0|0|0|1\n");
     }
 
     #[test]
