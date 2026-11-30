@@ -15,6 +15,14 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Your monsters look like yours.** Hovering one of your own monsters no longer shows the opponent's red frame.
+- **Gateway of the Six and other cards with several effects** now ask which effect by its text, not with two identical
+  pictures of the card.
+- **Sleeves and flags.** Your opponent now sees the card sleeves you picked, and replays show both players' sleeves and
+  flags.
+- **Smarter opponents.** NPCs no longer summon a Malefic monster without a Field Spell, where it destroys itself.
+- **New cards:** Kidmodo Dragon and Dodger Dragon.
+
 - **The chat no longer stars words.** The game's own filter starred parts of ordinary words ("Blue-Eyes White
   ****on"); it is off. Moderation stays with the host (mute, report).
 - **Debug duels for hosts.** With the server's `debug-duels` setting on, an admin (or you on your own Singleplayer

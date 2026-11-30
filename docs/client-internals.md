@@ -487,6 +487,15 @@ never a reason to refuse the game).
   tab and adds TRADE (live, 2026-11-22).
 - A player already in a room, picking one, or who leaves or switches rooms later is left alone: it acts once per login.
 
+### A card's owner is its uid's parity (#99)
+
+The field's hover frame (DuelFieldManager `0x50AC20`) is blue on the player's cards and red on the opponent's, and it
+takes the side from the card object (`0x4F8240` the slot's object, `0x4FB7B0` face up): `(object+0x30 ^ the player's
+side) & 1`, where `+0x30` is the card's uid (set by `0x5003A0` when a move makes the object). So the client reads a
+card's owner from its uid's parity; Konami's server numbered each side's cards so (the duel logs: even uids the first
+player's, odd the second's). Ours numbered both decks 1, 2, 3… in turn, and half of anyone's monsters hovered red; each
+side's cards (deck, Extra Deck, tokens, cards a debug duel makes) now take their own parity (`moves::uid_for`).
+
 ### The chat's word filter is off
 
 The game stars out every word of four lists compiled into it (the counts at `0x792550`, the wide-string tables at

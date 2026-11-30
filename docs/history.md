@@ -79,6 +79,15 @@ and, for the hand and piles, from an empty field slot (the client counts a move'
 `!dev place blue-eyes white dragon` arrived as "****on": the game stars listed words even inside others, so the
 connection DLL turns that filter off.
 
+## 2026-11-30 — The issue board, reproduced with debug duels and fixed
+
+With the debug duels, every open bug report was tried live. Three reproduced and were fixed: #99 (a card's owner is its
+uid's parity in the client, which Konami's logs confirm, and ours ran across both decks), #98 (a card's several effects in
+the card list as identical pictures; now the Select dialog with each effect's text) and #103 (the bot summoned a Malefic to
+its destruction). #100/#101 were found in the code: the server never kept or sent the protector a player picked (the
+client takes the opponent's from a push, `0x1982`, the server had never sent), nor a replay's flags. #102's two cards were
+added. #88, #78 and #89 did not reproduce. The `!dev` path also skipped the duel check, which then switched itself off.
+
 ## 2026-11-30 — One file per NPC, with schemas
 
 `engine/added/npcs.json` had grown to 560 KB with 59 NPCs. It is now one file per NPC, `engine/added/npcs/custom/25-dartz.json`
