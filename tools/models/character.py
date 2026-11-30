@@ -3,7 +3,7 @@
 character it is, what each part is and how each moves (docs/3d/character-file.md, "The character file"; the rules are
 tools/models/charspec.py, and the starter's `yo3_check.py` checks them inside Blender).
 
-    python3 tools/models/character.py FILE.blend [--npc NAME] [--prefix P] [--dry-run] [--no-preview] [--no-match] [--no-rules]
+    python3 tools/models/character.py FILE.blend [--npc NAME] [--prefix P] [--dry-run] [--force] [--no-preview] [--no-match] [--no-rules]
     task models:character -- FILE.blend
 
 Steps, none of which changes the design:
@@ -21,7 +21,8 @@ Steps, none of which changes the design:
 
 Then rebuild and look at it live (docs/custom-npcs.md, "Live check"). `--dry-run` stops after step 3; `--no-rules` exports the
 parts as they are whatever the rules say, installing nothing (what `task models:match` compares). A file holding the game's
-own meshes (`task models:new -- --game N`) installs nothing until they are replaced."""
+own meshes (`task models:new -- --game N`) installs nothing until they are replaced. `--force` installs despite a part's FAIL
+(step 3), to look at it live; the file's own rules (step 1) still stop it."""
 import json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -59,7 +60,8 @@ def main(argv):
 
     # 1. the file's own check
     tmp = os.path.join(mk.WORK, 'character', '.summary')
-    os.makedirs(tmp, exist_ok=True)
+    if os.path.isdir(tmp): shutil.rmtree(tmp)   # an earlier file's expression pictures must never reach this one
+    os.makedirs(tmp)
     code, out = blender(blend, 'charfile.blender.py', '--json', os.path.join(tmp, 'summary.json'), '--images', os.path.join(tmp, 'images'))
     if not os.path.isfile(os.path.join(tmp, 'summary.json')): print(out[-2000:], file=sys.stderr); return 1
     summary = json.load(open(os.path.join(tmp, 'summary.json')))
@@ -102,7 +104,9 @@ def main(argv):
         for l in lines:
             if l.startswith(('FAIL', 'WARN')) or l.startswith('      fix'): print('   ', l)
         failed |= any(l.startswith('FAIL') for l in lines)
-    if failed and not loose: print('a part failed its check: nothing installed.', file=sys.stderr); return 1
+    force = '--force' in argv            # look at it live despite a part's FAIL; the file's own rules still apply
+    if failed and not loose and not force: print('a part failed its check: nothing installed (--force installs it anyway).', file=sys.stderr); return 1
+    if failed and force: say('a part failed its check: installing anyway (--force)')
     if '--dry-run' in argv or loose: say('dry run: nothing installed'); return 0
     # a reference file (the doll's own: scene property yo3_reference) is for looking and checking, never installed as a character
     if summary['scene'].get('yo3_reference'):
@@ -122,7 +126,8 @@ def main(argv):
             code, out = run([sys.executable, os.path.join(HERE, 'gltf-to-mdl.py'), glb, '--name', spec.part_name(prefix, 'hands')])
         else:
             code, out = run([sys.executable, os.path.join(HERE, 'install.py'), glb, '--npc', who['name'], '--slot', kind,
-                             '--name', spec.part_name(prefix, kind)] + (['--mode', 'add'] if kind == 'accessory' else []))
+                             '--name', spec.part_name(prefix, kind)] + (['--mode', 'add'] if kind == 'accessory' else [])
+                            + (['--force'] if force else []))
         if code: print(out[-1500:], file=sys.stderr); return 1
         say('installed own:%s' % spec.part_name(prefix, kind))
     hands = spec.part_name(prefix, 'hands') if 'hands' in glbs else None

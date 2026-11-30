@@ -7,6 +7,7 @@
 ```bash
 task models:character -- FILE.blend            # the panel's Export to game saves first, then runs this
 task models:character -- FILE.blend --dry-run  # stops before installing: the checks only
+task models:character -- FILE.blend --force    # installs despite a part's FAIL, to look at it live (not for a release)
 ```
 
 `tools/models/character.py` never changes the design. Its steps:
