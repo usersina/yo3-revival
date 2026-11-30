@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Revival's own Flash movies, which the connection DLL loads into the game's screens (ActionScript 2, our code: no
+Konami data). Each movie is a folder of scripts in tools/mod/flash/ laid out as ffdec exports them (frame_1/DoAction.as),
+compiled into a one-frame SWF, kept beside it (tools/mod/flash/NAME.swf), and carried inside the DLL as the C header
+flash-movies.h:
+
+  tag-hall     the Tag Duel Hall's tile on the map (#97, tools/mod/tag-hall.h)
+
+Usage:
+  make-flash.py            compile every movie (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
+                           header
+  make-flash.py --check    exit 1 when the header is not made from the SWFs kept in tools/mod/flash/ (no ffdec)
+
+The SWF before compiling: version 8 (AS2), 1024x768, 30 fps, one frame with an empty DoAction that ffdec fills."""
+import sys as _sys
+if _sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__); raise SystemExit(0)
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FLASH = os.path.join(HERE, "flash")
+HEADER = os.path.join(HERE, "flash-movies.h")
+# (folder and SWF name in flash/, the C name of its bytes)
+MOVIES = [("tag-hall", "yo3_tag_hall_swf")]
+
+
+def tag(code, body):
+    if len(body) < 63:
+        return struct.pack("<H", code << 6 | len(body)) + body
+    return struct.pack("<HI", code << 6 | 0x3F, len(body)) + body
+
+
+def rect(xmin, xmax, ymin, ymax, nbits=16):
+    bits = format(nbits, "05b") + "".join(format(v, "0%db" % nbits) for v in (xmin, xmax, ymin, ymax))
+    bits += "0" * ((8 - len(bits) % 8) % 8)
+    return int(bits, 2).to_bytes(len(bits) // 8, "big")
+
+
+def blank():
+    """A one-frame AS2 SWF whose DoAction is empty."""
+    body = rect(0, 1024 * 20, 0, 768 * 20) + struct.pack("<HH", 30 << 8, 1)
+    body += tag(69, struct.pack("<I", 0))  # FileAttributes: AS1/2
+    body += tag(12, b"\x00")  # DoAction: ActionEnd only
+    body += tag(1, b"")  # ShowFrame
+    body += tag(0, b"")  # End
+    return b"FWS" + bytes([8]) + struct.pack("<I", 8 + len(body)) + body
+
+
+def compile_movie(name):
+    ffdec = shutil.which("ffdec")
+    if not ffdec:
+        sys.exit("make-flash.py: ffdec (JPEXS Free Flash Decompiler) is needed to compile; --check needs none")
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = os.path.join(tmp, "blank.swf")
+        with open(empty, "wb") as f:
+            f.write(blank())
+        out = os.path.join(FLASH, name + ".swf")
+        run = subprocess.run([ffdec, "-importScript", empty, out, os.path.join(FLASH, name)], capture_output=True, text=True)
+        if run.returncode != 0 or not os.path.isfile(out):
+            sys.exit("make-flash.py: ffdec could not compile %s:\n%s%s" % (name, run.stdout, run.stderr))
+
+
+def header():
+    lines = ["/* Made by tools/mod/make-flash.py from the SWFs in tools/mod/flash/ (our own ActionScript): do not edit. */",
+             "#ifndef YO3_FLASH_MOVIES_H", "#define YO3_FLASH_MOVIES_H"]
+    for name, symbol in MOVIES:
+        with open(os.path.join(FLASH, name + ".swf"), "rb") as f:
+            data = f.read()
+        if data[:3] not in (b"FWS", b"CWS"):
+            sys.exit("make-flash.py: %s.swf is not a SWF" % name)
+        lines.append("static const unsigned char %s[%d] = {" % (symbol, len(data)))
+        for i in range(0, len(data), 24):
+            lines.append("    " + ",".join("0x%02x" % b for b in data[i:i + 24]) + ",")
+        lines.append("};")
+    lines.append("#endif")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    if sys.argv[1:] == ["--check"]:
+        made = header()
+        have = open(HEADER).read() if os.path.isfile(HEADER) else ""
+        if made != have:
+            print("make-flash.py: flash-movies.h is not made from tools/mod/flash/*.swf; run tools/mod/make-flash.py")
+            return 1
+        return 0
+    for name, _ in MOVIES:
+        compile_movie(name)
+    with open(HEADER, "w") as f:
+        f.write(header())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

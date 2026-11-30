@@ -191,6 +191,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "ui-probe.h"
 #include "dialog-text.h"
 #include "tag-duel.h"
+#include "tag-hall.h"
 #include "npc-duel-log.h"
 #include "rental-return.h"
 #include "web-links.h"
@@ -258,6 +259,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     if (!dialog_text_install()) return mod_failure("stage=mod-dialog-text: Game duel dialog code is unsupported. Validate the original v1.153 executable.\r\n");
     if (!npc_duel_log_install()) return mod_failure("stage=mod-duel-log: Game duel result code is unsupported. Validate the original v1.153 executable.\r\n");
     if (!rental_return_install()) return mod_failure("stage=mod-rental-return: Game rental record code is unsupported. Validate the original v1.153 executable.\r\n");
+    if (!tag_hall_install()) return mod_failure("stage=mod-tag-hall: Game map code is unsupported. Validate the original v1.153 executable.\r\n");
     if (!teardown_install()) return mod_failure("stage=mod-teardown: Game exit code is unsupported. Validate the original v1.153 executable.\r\n");
     signout_install(); /* Delete Login Data signs direct start out; another build keeps its own */
     chat_lobby_install(); /* the chat joins the Lobby once per login; another build keeps its own chat */

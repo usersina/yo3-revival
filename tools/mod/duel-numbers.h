@@ -181,6 +181,8 @@ static void damage_show(void *movie, unsigned player, int sign) {
 
 /* The duel cockpit's movie, the one its LP are set through (tag-duel.h shows a partner's name in its name bar). */
 static void *tag_cockpit_movie;
+/* Called after every Flash invoke the hook passes on (tag-hall.h loads the Tag Duel Hall into the map). */
+static void (*yo3_invoke_after)(void *,const char *,const void *,unsigned);
 static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook(void *movie,const char *name,const void *args,unsigned count) {
     Yo3Gfx out[12]; char texts[12][16]; const char *field=NULL; int infinite=0;
     unsigned player=0, popup=0; double lp=0, change=0;
@@ -220,6 +222,7 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
     if(scale) numbers_scale(movie,field,infinite);
     if(lp_call) lp_show(movie,player,lp>YO3_SHOWN_MAX);
     if(damage) damage_show(movie,popup,damage_infinity[popup]);
+    if(yo3_invoke_after) yo3_invoke_after(movie,name,args,count);
     return result;
 }
 
