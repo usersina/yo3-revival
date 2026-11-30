@@ -581,17 +581,28 @@ impl DuelSession {
             if self.world.extra_deck_rows.contains(&row) { deck.extra.push(row) } else { deck.main.insert(0, row) }
             s.team = if s.team == 0 { player_team } else { 1 - player_team };
         }
+        // Tag duels (#97; --duel-tag for now): each side's partner deck, by client side (the player's partner plays
+        // --duel-tag's rows, the NPC's a copy of the NPC's). EDOPro swaps team 1 at its first turn, so the side going
+        // second starts with its partner's cards in play and its leader's waiting: both leaders play first, as in Tag
+        // Force (the player going second plays turn 2, not 4).
+        let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> = self.world.test_tag.as_ref()
+            .map(|rows| [(rows.iter().copied().cycle().take(40).collect(), vec![]), (npc.main.clone(), vec![])]);
+        let second = if first == CLIENT { 1 } else { 0 };
+        if let Some(t) = &mut tag {
+            let deck = if second == 0 { &mut entry.deck } else { &mut npc };
+            std::mem::swap(&mut deck.main, &mut t[second].0);
+            std::mem::swap(&mut deck.extra, &mut t[second].1);
+        }
         let decks = [&entry.deck, &npc];
         let cids = |rows: &[u16]| rows.iter().filter_map(|r| self.world.cards.get(r).map(|c| c.cid)).collect::<Vec<u16>>();
         // Engine team 0 goes first.
         let teams = if first == CLIENT { [decks[0], decks[1]] } else { [decks[1], decks[0]] };
         let (mut m0, e0, mut m1, e1) = (cids(&teams[0].main), cids(&teams[0].extra), cids(&teams[1].main), cids(&teams[1].extra));
-        // Tag duels (#97 spike): the player's partner plays --duel-tag's deck, the NPC's a copy of the NPC's.
-        let tag = self.world.test_tag.as_ref().map(|rows| {
-            let mine: Vec<u16> = rows.iter().copied().cycle().take(40).collect();
-            [mine, npc.main.clone()]
+        // The partners by engine team: (main, extra) as Konami ids.
+        let tag_cids = tag.as_ref().map(|t| {
+            let side = |c: usize| (cids(&t[c].0), cids(&t[c].1));
+            if first == CLIENT { [side(0), side(1)] } else { [side(1), side(0)] }
         });
-        let tag_cids = tag.as_ref().map(|t| if first == CLIENT { (cids(&t[0]), cids(&t[1])) } else { (cids(&t[1]), cids(&t[0])) });
         // The core deals in the order the cards were added (each new card goes on top; live, every duel opened
         // with the same hand), so the decks are shuffled here.
         self.shuffle(&mut m0);
@@ -600,10 +611,10 @@ impl DuelSession {
         let mut engine = Engine::start_rules(dir, anime, revival).map_err(|e| tracing::warn!("rules engine not started: {e}")).ok()?;
         if self.world.duel_check { engine.record(); }
         if !spawns.is_empty() { engine.spawn_at_start(spawns); }
-        if let Some((mut p0, mut p1)) = tag_cids {
-            self.shuffle(&mut p0);
-            self.shuffle(&mut p1);
-            engine.tag_partners([(p0, vec![]), (p1, vec![])]);
+        if let Some([mut p0, mut p1]) = tag_cids {
+            self.shuffle(&mut p0.0);
+            self.shuffle(&mut p1.0);
+            engine.tag_partners([p0, p1]);
         }
         let player = self.player_id.map(|id| self.hub.locked().recording_seat(id))
             .unwrap_or(crate::recordings::Seat { player_id: None, name: String::new() });
@@ -644,6 +655,12 @@ impl DuelSession {
                 let int = |k: &str| m.get(k).and_then(Value::as_u32).unwrap_or(0);
                 model.know(int("param1") & 0xFF_FFFF, int("param2") as u16);
             }
+            if let Some(t) = &tag {
+                full.partners([(&t[0].0, &t[0].1), (&t[1].0, &t[1].1)]);
+                for (uid, row) in full.partner_rows() {
+                    model.know(uid, row);
+                }
+            }
             self.check = Some(model);
         }
         translator.tokens(self.world.token_rows.clone());
@@ -659,8 +676,9 @@ impl DuelSession {
         translator.card_kinds(view.card_kinds.clone());
         table.extend(translator.extra_decks([&entry.deck.extra, &npc.extra]));
         if let Some(t) = &tag {
-            translator.partners([(&t[0], &[]), (&t[1], &[])]);
-            // The probe's partners: Joey for the player, Mai for the NPC (their portraits, `data/face/np%03df*.png`).
+            translator.partners([(&t[0].0, &t[0].1), (&t[1].0, &t[1].1)]);
+            translator.partner_first(second);
+            // The partners for now: Joey for the player, Mai for the NPC (their portraits, `data/face/np%03df*.png`).
             let face = |name: &str| self.world.npc_names.iter().find(|(_, n)| n.as_str() == name).map(|(id, n)| (n.clone(), 0x10000 | (id - 120) / 3));
             let you = self.player_id.and_then(|id| self.hub.locked().front_of(id)).map(|(n, _)| n).unwrap_or_default();
             let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned().unwrap_or_default();

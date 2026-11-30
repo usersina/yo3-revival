@@ -473,6 +473,9 @@ pub struct Translator {
     /// Each client side's (leader's name, partner's name, partner's face: 0x10000 | an NPC's face number), for the
     /// connection DLL's portrait and name bar at each swap (`tools/mod/tag-duel.h`).
     tag_faces: [Option<(String, String, u32)>; 2],
+    /// Each side that starts with its partner's cards in play (the side going second: EDOPro swaps team 1 at its first
+    /// turn, which brings its leader in).
+    partner_first: [bool; 2],
     /// The client's engine player of team 0.
     first: u32,
     sides: [Side; 2],
@@ -713,6 +716,7 @@ impl Translator {
             bench: [None, None],
             partner_turn: [false; 2],
             tag_faces: [None, None],
+            partner_first: [false; 2],
             first,
             sides,
             cards,

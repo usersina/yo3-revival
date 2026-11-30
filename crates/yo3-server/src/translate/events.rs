@@ -453,9 +453,15 @@ impl Translator {
         self.bench.iter().flatten().flat_map(|(deck, extra)| deck.iter().chain(extra)).map(|c| (c.uid, c.row)).collect()
     }
 
+    /// Tag duels: client side `side` starts with its partner's cards in play and its leader's waiting.
+    pub fn partner_first(&mut self, side: usize) {
+        self.partner_first[side & 1] = true;
+    }
+
     /// Whether engine team `team`'s partner plays now (its prompts are the partner's, not the client's).
     pub fn partner_playing(&self, team: u64) -> bool {
-        self.partner_turn[self.side(team) as usize]
+        let side = self.side(team) as usize;
+        self.partner_turn[side] != self.partner_first[side]
     }
 
     /// MSG_TAG_SWAP {player, deck_size, hand, extra}: the turn player's Deck, hand and Extra Deck change places with their
@@ -532,7 +538,8 @@ impl Translator {
     fn tag_face(&mut self, side: usize) -> Vec<Message> {
         let Some((leader, partner, face)) = self.tag_faces[side].clone() else { return vec![] };
         let mut out = vec![];
-        let ((name, shown), waiting) = if self.partner_turn[side] { ((partner, face), leader) } else { ((leader, 0), partner) };
+        let partner_plays = self.partner_turn[side] != self.partner_first[side];
+        let ((name, shown), waiting) = if partner_plays { ((partner, face), leader) } else { ((leader, 0), partner) };
         let active = self.text(&mut out, &name) - TEXT_IDS + 1;
         let waits = self.text(&mut out, &waiting) - TEXT_IDS + 1;
         out.push(command(TAG_FACE, [side as u32, shown, active, waits | ((face & 0xFFFF) + 1) << 16]));

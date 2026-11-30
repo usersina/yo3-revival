@@ -168,9 +168,10 @@ void tag_duel_command(const uint32_t *params, void *scene) {
     int partner_plays=(face&YO3_TAG_NPC)!=0 && tag_partner_face[side];
     void **wanted=partner_plays?tag_partner_faces[side]:tag_own_faces[side];
     /* The portrait's sprite (+0x2C + side * 4) may not be made yet at the duel's opening: 0x4F81D0 reads it unchecked. */
-    if(memcmp(set,wanted,sizeof tag_own_faces[side]) && *(void **)(faces+0x2c+side*4)) {
+    if(memcmp(set,wanted,sizeof tag_own_faces[side])) {
         memcpy(set,wanted,sizeof tag_own_faces[side]);
-        tag_redraw(faces,side);
+        /* At the opening the sprite draws from the set when it is made; after that it is redrawn here. */
+        if(*(void **)(faces+0x2c+side*4)) tag_redraw(faces,side);
     }
     if(tag_name(slot,name,sizeof name) && tag_cockpit_movie) {
         char path[32]; snprintf(path,sizeof path,"_root.playerName%u",side);

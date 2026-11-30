@@ -519,16 +519,18 @@ impl Session {
             return k.clone();
         }
         let cards = self.cards.borrow();
+        // A tag duel's team plays both its duelists' cards (#97): its bot knows them all.
+        let all: Vec<(u8, u32, u32)> = self.setup.cards.iter().chain(&self.setup.partners).copied().collect();
         let named = |key: &str| -> Vec<u32> {
             let wanted: Vec<String> = plan[key].as_array().into_iter().flatten().filter_map(Json::as_str).map(str::to_lowercase).collect();
-            let mut codes: Vec<u32> = self.setup.cards.iter().filter(|(t, ..)| *t as usize == team).map(|&(.., c)| c)
+            let mut codes: Vec<u32> = all.iter().filter(|(t, ..)| *t as usize == team).map(|&(.., c)| c)
                 .filter(|&c| cards.name(c).is_some_and(|n| wanted.contains(&n.to_lowercase()))).collect();
             codes.sort_unstable();
             codes.dedup();
             codes
         };
         let plan_codes = Plan { bosses: named("bosses"), pieces: named("pieces") };
-        let k = Arc::new(Knowledge::of_deck(&cards.library, &self.setup.cards, team as u8, &plan_codes));
+        let k = Arc::new(Knowledge::of_deck(&cards.library, &all, team as u8, &plan_codes));
         drop(cards);
         self.knowledge[team] = Some((plan.clone(), k.clone()));
         k
@@ -1086,7 +1088,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tag_duel_swaps_the_turn_players_deck_and_hand_spike_issue_97() {
+    fn a_tag_duel_swaps_the_turn_players_deck_and_hand_issue_97() {
         let Some(vendor) = fetched_vendor() else { return };
         // Each team: duelist 0 and a partner (duelist 1) with a Deck of their own, all four played by the bot.
         let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
