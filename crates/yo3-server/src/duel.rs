@@ -390,7 +390,8 @@ impl DuelSession {
         };
         let Some(answer) = runner.answer(&prompt) else { return "Queued.".into() };
         let Some(response) = self.engine.as_mut().map(|(e, _)| e.respond(answer)) else { return "The duel is over.".into() };
-        let out = self.advance(response);
+        let mut out = self.advance(response);
+        self.checked(&mut out);
         if let Some(outbox) = &self.outbox {
             for m in out {
                 let _ = outbox.send(m);
@@ -466,9 +467,16 @@ impl DuelSession {
     /// of an NPC duel follows them and is compared with the engine: an ERROR names where they differ.
     pub fn handle(&mut self, packet: &Packet) -> Vec<Message> {
         let mut out = self.respond_to(packet);
+        self.checked(&mut out);
+        out
+    }
+
+    /// With the duel check on, the client's view follows `out` (what goes to the client now, whatever started it: a
+    /// packet, or a debug duel's command) and is compared with the engine.
+    fn checked(&mut self, out: &mut Vec<Message>) {
         if let (Some(model), Some((engine, _))) = (self.check.as_mut(), self.engine.as_mut()) {
-            model.apply_all(&out);
-            model.checkpoint_into(&mut out);
+            model.apply_all(out.iter());
+            model.checkpoint_into(out);
             match engine.state() {
                 Ok(state) => {
                     let problems = model.check(&state);
@@ -481,7 +489,6 @@ impl DuelSession {
                 Err(e) => tracing::error!("duel check: no engine state: {e}"),
             }
         }
-        out
     }
 
     fn respond_to(&mut self, packet: &Packet) -> Vec<Message> {
