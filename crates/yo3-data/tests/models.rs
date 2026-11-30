@@ -295,6 +295,30 @@ fn a_figure_wears_a_character_set_in_the_new_items_own_files() {
     assert!(textures.iter().all(|(_, png)| png.starts_with(b"\x89PNG")));
 }
 
+#[test]
+fn a_figures_motion_binds_a_face_joint_the_donor_lacks_where_the_designers_rig_has_it() {
+    use yo3_data::{figure, render};
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    // np005 (Pegasus) weights R_eye and not L_eye, and the doll weights neither: the figure's motion handed to Blender
+    // (examples/figure_motion.rs) had no bind for L_eye and threw a face weighted to it 17 units off its head (2026-11-30)
+    let (built, _) = figure::compose(&donor, &read, &figure::parse_figure("avatar:own:doll,hands=own:doll").unwrap()).unwrap();
+    let model = Model::parse(&built).unwrap();
+    let faces: Vec<Model> = ["data/avatar/mf001.mdl", "data/avatar/ff000.mdl"].iter().map(|n| Model::parse(&read(n).unwrap()).unwrap()).collect();
+    let rig = render::rig_inverse_binds(&model, &Model::parse(&donor).unwrap(), &faces);
+    let place = |joint: &[u8]| render::bind_position(&rig[joint]);
+    let ([lx, ly, lz], [rx, ry, rz]) = (place(b"L_eye"), place(b"R_eye"));
+    assert!((lx + rx).abs() < 1e-3 && (ly - ry).abs() < 1e-3 && (lz - rz).abs() < 1e-3, "L_eye at the mirror of R_eye: {:?} {:?}", place(b"L_eye"), place(b"R_eye"));
+    assert!(rig.contains_key(b"mabuta_upper".as_slice()), "the upper lid where the avatar faces bind it");
+    // in the picker's stance the eye moves with the head, give or take its own small turn
+    let at = |m: &[f32; 16], p: [f32; 3]| [0, 1, 2].map(|j| p[0] * m[j] + p[1] * m[4 + j] + p[2] * m[8 + j] + m[12 + j]);
+    let pose = render::skin_matrices_with(&model, Some(46), Some(0.0), &rig);
+    let (eye, head) = (at(&pose[b"L_eye".as_slice()], place(b"L_eye")), at(&pose[b"neck_face".as_slice()], place(b"L_eye")));
+    let off = ((eye[0] - head[0]).powi(2) + (eye[1] - head[1]).powi(2) + (eye[2] - head[2]).powi(2)).sqrt();
+    assert!(off < 1.5, "the left eye {off:.2} units off the head in the picker");
+}
+
 fn game_read_donor(ypk: &Ypk) -> Vec<u8> {
     ypk.read("data/model/np005.mdl").unwrap().unwrap()
 }

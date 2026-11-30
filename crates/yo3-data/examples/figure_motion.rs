@@ -36,9 +36,10 @@ fn main() {
     let d = read(&format!("data/model/np{donor:03}.mdl")).expect("the donor body (is the game installed? YO3_GAME_DIR)");
     let (built, _) = figure::compose(&d, &read, &fig).unwrap_or_else(|e| panic!("{e}"));
     let model = Model::parse(&built).unwrap();
-    // the inverse bind matrices: the figure's, and the donor's own for the joints only its body is weighted to (L_hand_exp...)
-    let mut inverse = render::inverse_binds(&model);
-    for (joint, m) in render::inverse_binds(&Model::parse(&d).unwrap()) { inverse.entry(joint).or_insert(m); }
+    // the inverse bind matrices of the designer's rig: the figure's, the donor's own for the joints only its body is weighted to
+    // (L_hand_exp...), and the rig's place for a joint neither weights (np005's L_eye)
+    let faces: Vec<Model> = ["data/avatar/mf001.mdl", "data/avatar/ff000.mdl"].iter().filter_map(|n| read(n)).filter_map(|b| Model::parse(&b).ok()).collect();
+    let inverse = render::rig_inverse_binds(&model, &Model::parse(&d).unwrap(), &faces);
 
     let mut joints: Vec<Vec<u8>> = render::skin_matrices_with(&model, None, None, &inverse).into_keys().collect();
     joints.sort();

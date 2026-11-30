@@ -166,6 +166,35 @@ pub fn inverse_binds(model: &Model) -> HashMap<Vec<u8>, [f32; 16]> {
     inverse
 }
 
+/// The inverse bind matrices a designer's rig gives a composed figure (`tools/models/export-rig.py` `skeleton`, which a part
+/// exported from Blender binds to): the figure's own, then the donor's, then for a joint neither weights its place on the rig
+/// as a translation (the binds of an exported part): an `L_` joint at the mirror of the donor's `R_` twin (np005 weights
+/// `R_eye` and not `L_eye`), a face joint where the avatar faces (`faces`: mf001, ff000) bind it. Without them such a joint's
+/// skinning matrix falls back to its stored frames, which are not its bind pose: the motion handed to Blender threw a face
+/// weighted to np005's `L_eye` 17 units off its head, while the game, binding it from the face itself, drew it right.
+pub fn rig_inverse_binds(model: &Model, donor: &Model, faces: &[Model]) -> HashMap<Vec<u8>, [f32; 16]> {
+    let mut inverse = inverse_binds(model);
+    let donor = inverse_binds(donor);
+    for (joint, m) in &donor { inverse.entry(joint.clone()).or_insert(*m); }
+    let faces: Vec<_> = faces.iter().map(inverse_binds).collect();
+    for joint in joints(model, None, None).into_keys() {
+        if inverse.contains_key(&joint) { continue }
+        let twin = joint.strip_prefix(&b"L_"[..]).map(|rest| [&b"R_"[..], rest].concat());
+        let place = match twin.and_then(|t| donor.get(&t)) {
+            Some(m) => { let [x, y, z] = bind_position(m); Some([-x, y, z]) }
+            None => faces.iter().find_map(|f| f.get(&joint)).map(bind_position),
+        };
+        if let Some([x, y, z]) = place { inverse.insert(joint, [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., -x, -y, -z, 1.]); }
+    }
+    inverse
+}
+
+/// Where a joint sits at bind, from its inverse bind matrix (row vectors: a rotation, then a translation `t`): `-t * R^T`.
+pub fn bind_position(m: &[f32; 16]) -> [f32; 3] {
+    let t = [m[12], m[13], m[14]];
+    [0, 1, 2].map(|i| -(t[0] * m[i * 4] + t[1] * m[i * 4 + 1] + t[2] * m[i * 4 + 2]))
+}
+
 /// Each mesh of `model` (by its name, in the order met) with every corner's position skinned into the bind pose (`joints(model,
 /// None, None)`, each weight's own inverse bind matrix, as the renderer draws a T-pose): where the game shows the mesh at rest.
 /// A mesh's stored positions are its bind pose only when its inverse bind matrices are its joints' rest; the game's own models
