@@ -69,6 +69,16 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-30 — Which cut-in plays which animation
+
+The owner asked whether characters' special moves (an ace monster's summon, a finishing attack) were mapped. They weren't: the
+docs said which of a set's three variants played was the game's choice. Read from the client and checked live: each duel moment
+picks one of 23 motions (`0x505350`: a Normal, Special or Flip Summon each have their own, the ace monster's summon another, a
+direct attack, the finishing blow, the trump card's activation, damage by how much), and the variant is how the duel stands for
+that duelist (3,000 LP ahead or behind, `0x5040F0`); how often the animated cut-in plays depends on the moment (the finishing blow
+every time, a draw every 8th). So a character's own gesture for its ace is a layer on `summon_3*`. Seto Kaiba's turn live: his
+draw, summon, effect and "Take this!" on a direct attack. Our characters have no ace or trump card for the client yet (open).
+
 ## 2026-11-30 — The doll's shirt fitted, and its joints measured
 
 The owner found the doll clunky: broken hands, arms that move unrealistically, clipping. In the game's own cut-in cameras the

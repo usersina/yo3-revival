@@ -78,23 +78,39 @@ motion from its rest pose; keys on the donor's own bones and on the cape, skirt,
 The game's own motion lives in the character file as actions named `NN name` (`46 posture_00a`, marked `yo3_motion`); the export
 leaves it out.
 
-**Which set is which.** The 53 sets, by number, with np005's length in frames (the picker and the talk play 46; the others are the
-cut-ins):
+**Which set is which, and when the game plays it** (mapped from the client 2026-11-30: [client internals](../client-internals.md#which-motion-a-cut-in-plays)).
+Each moment picks a motion; its **variant** (the set's last digit, `_00`, `_01`, `_02`) is how the duel stands for that duelist: `_00`
+when the two duelists' LP are within 3,000, `_01` when 3,000 or more ahead, `_02` when 3,000 or more behind. Frames are np005's.
 
-| Numbers | Set | Frames |
-| --- | --- | --- |
-| 0-2 | `draw_00`-`02` (drawing a card) | 64 |
-| 3-5, 6-8, 9-11, 12-14 | `summon_00`-`02`, `10`-`12`, `20`-`22`, `30`-`32` | 108, 101, 79, 121 |
-| 15-17, 18-20, 21-23 | `attack_00`-`02`, `10`-`12`, `20`-`22` | 71, 73, 151 |
-| 24-26, 27-29 | `h_invoke_00`-`02`, `10`-`12` | 57, 111 |
-| 30-32, 33-35 | `f_invoke_00`-`02`, `10`-`12` | 77, 137 |
-| 36-38, 39-41 | `m_set_00`-`02`, `set_00`-`02` | 50, 42 |
-| 42, 43, 44, 45 | `damage_00`, `01`, `02`, `shock_00` | 72, 107, 71, 41 |
-| **46-48** | `posture_00`-`02`: **the idle** (46: the picker and the talk) | **91** |
-| 49-52 | `turncall_00`, `turncall_loop_00`, `turncall_01`, `turncall_loop_01` | 71, 121, 71, 121 |
+| Numbers | Set | Plays when | Frames |
+| --- | --- | --- | --- |
+| 0-2 | `draw_00`-`02` | the duelist's draw | 64 |
+| 3-5 | `summon_00`-`02` | a Normal or Tribute Summon | 108 |
+| 6-8 | `summon_10`-`12` | a Special Summon (an Extra Deck monster's arrival too) | 101 |
+| 9-11 | `summon_20`-`22` | a Flip Summon | 79 |
+| 12-14 | `summon_30`-`32` | **the ace monster's** summon (the duelist's configured ace) | 121 |
+| 15-17 | `attack_00`-`02` | an attack on a monster | 71 |
+| 18-20 | `attack_10`-`12` | a direct attack | 73 |
+| 21-23 | `attack_20`-`22` | **the finishing blow** (the damage covers the defender's LP) or the ace monster attacking | 151 |
+| 24-26 | `h_invoke_00`-`02` | a Spell or Trap activated from the hand | 57 |
+| 27-29 | `h_invoke_10`-`12` | **the trump card** activated from the hand | 111 |
+| 30-32 | `f_invoke_00`-`02` | a Spell or Trap activated on the field (a Set card turned up) | 77 |
+| 33-35 | `f_invoke_10`-`12` | the trump card activated on the field | 137 |
+| 36-38 | `m_set_00`-`02` | a monster Set | 50 |
+| 39-41 | `set_00`-`02` | a Spell or Trap Set | 42 |
+| 42, 43, 44 | `damage_00`, `01`, `02` | taking 1,000-1,999 damage, 2,000 or more, damage to 0 (under 1,000: the line only) | 72, 107, 71 |
+| 45 | `shock_00` | the "surprise" reaction | 41 |
+| **46-48** | `posture_00`-`02`: **the idle** (46: the picker and the talk) | standing | **91** |
+| 49-52 | `turncall_00`, `turncall_loop_00`, `turncall_01`, `turncall_loop_01` | the turn call | 71, 121, 71, 121 |
 
-(Which of the three variants of a set a cut-in plays is the game's choice. Use `all` for what should always move, a named action
-for a moment.)
+No body cut-in: a Synchro Summon (it has its own animation), a monster's effect, the end of the turn. And not every time: the
+first time each moment comes it plays, then the finishing blow, damage to 0 and the surprise every time, the ace summon, a direct
+attack and the trump card every 2nd time, a summon, an attack on a monster, an activation and 2,000+ damage every 4th, a draw, a
+Set and 1,000+ damage every 8th (the player's option for fewer cut-ins makes all but the first group every 8th).
+
+So a character's own moment is a layer on the right set: Dartz's pose for his ace is `summon_3*` (`summon_30`-`32`, every standing),
+his Seal of Orichalcos is `h_invoke_1*` or `f_invoke_1*`. The ace and the trump card are the client's per-duelist settings
+(`ace_monster`, `trump_card`); for our characters they are not set yet, so those sets don't play for them (open).
 
 **Make the `all` loop fit the idle.** The idle is 91 frames, 90 between its first and last key, and it loops: a loop of **30
 frames** (keys at 1 to 31, the last pose the first) repeats three times and closes; 18, 45 and 90 do too. The check warns otherwise.

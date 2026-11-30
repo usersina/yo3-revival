@@ -918,7 +918,7 @@ re-encode identical (2026-11-26).
   frame + vec3, 9 visibility frame + u8); frames from 1.
 - The duel cut-ins (`CutinForNPC`) play animations by index: `0x4E2800` maps the table at `0x78A088` (23 motions × 3
   variants) to indices 0–52, which every NPC body holds in the same order (draw, summon, attack, invokes, set, damage,
-  shock, the posture and turn-call loops; loops flagged at `0x78A438`).
+  shock, the posture and turn-call loops; loops flagged at `0x78A438`). [Which motion a cut-in plays](#which-motion-a-cut-in-plays).
 - **The loader's version**: NPC bodies and avatar parts load with version 2 (both `getMesh` calls in
   `FileResource_loadThread` `0x4E1990` push 2, at `0x4E1D8B` and `0x4E1F9B`; a first pass only prefetches textures).
   Versions 2 and 4 read every animation set, 0 and 3 the first then stop, 1 none; from 3 a top-level mesh or material
@@ -969,6 +969,39 @@ re-encode identical (2026-11-26).
   loaded and moved in Kaiba Corporation's talk, the picker and the duel's cut-ins (live, 2026-11-26). Such a body is
   built on the player's machine from their own game's donor, so no Konami data ships. Authoring one:
   [custom NPCs](custom-npcs.md#authoring-a-3d-body).
+
+### Which motion a cut-in plays
+
+Mapped 2026-11-30 from the client and checked live (Seto Kaiba's draw, summon, effect and direct attack, Sartorius's draw and
+Normal Summon, Dartz's draw and Set). The designer's side: [which set plays when](3d/pieces.md#bones-and-animation-of-your-own).
+
+- **The motion table.** `effect::ICutinAnimation` (vtable `0x7B087C`; `CutinForNPC` `0x7AF694` and `CutinForAvatar` `0x7AF394`
+  inherit it) slot 31 `0x4E2800(motion, variant)` returns `0x78A088[motion·3 + variant]`: motions 0–13 take three sets each
+  (sets 0–41: draw, `summon_00/10/20/30`, `attack_00/10/20`, `h_invoke_00/10`, `f_invoke_00/10`, `m_set`, `set`), 14–17 one each
+  (`damage_00/01/02`, `shock_00`, sets 42–45), 18 the three postures (46–48), 19–22 one each (the turn calls, 49–52). Slot 22
+  `0x4E3D00(motion, variant, card, flag)` loads a cut-in, storing the motion at `+0xA4` and the set at `+0xA8`; slot 25
+  `0x4E9810(variant)` changes the variant.
+- **The moment.** `DuelCutin` `+0x38` holds the speech slot of the moment ([the speech lines](protocol.md)): the duel commands set
+  it in `0x505A70` (draw `0x43`, summon `0x44` with its kind, activation `0x47`, Set `0x48`, turn end `0x4C`, damage `0x4D`) and
+  `BattleAttack` `0xC` in `0x4F8430` (5 the finishing blow, when the attacker's ATK, or its excess over the target's, covers the
+  defender's LP; else 24 the duelist's `ace_monster` attacking; else 4 a direct attack, 3 at a monster).
+- **Moment to motion.** `0x505350`: draw (1, 20, 21) 0; summon (2) by kind: 4 Flip 3, above 4 (Special, an Extra Deck arrival)
+  2, else 1; the ace monster's summon (23) 4; attacks 3 → 5, 4 → 6, 5 and 24 → 7; activations (6–8) 8 from the hand (`+0x40`
+  2), else 10; the trump card (17) 9 from the hand, else 11; Sets 10 → 12, 11 → 13; damage 14 → 14 (1,000–1,999), 15 → 15
+  (2,000+), 16 → 16 (to 0); 18 (surprise) → 17. No motion (-1): a Synchro Summon (22), a monster's effect (9), the turn's end
+  (12), damage under 1,000 (13), `0x46` (19).
+- **The variant.** `0x5061C0` loads the motion with variant `duel+0xB8` `+0x5C`/`+0x60`, one per duelist, which `0x5040F0` sets
+  from the LP difference: 1 when 3,000 or more ahead, 2 when 3,000 or more behind, else 0 (the same value picks the draw's lines
+  20 and 21).
+- **How often.** `0x505440` counts each (duelist, motion) and plays the animated cut-in when the count is a multiple of a period
+  (`0x788BEC` for the option value 2, `0x788D04` for 1; the option `my_effect`, `your_effect` or `npc_effect` by the duelist, 0
+  none) by the motion's category (`0x788CA8`: 1 draw, Sets, `damage_00`; 2 summons, attacks on monsters, activations,
+  `damage_01`; 3 the ace summon, a direct attack, the trump card; 4 the finishing blow, damage to 0, shock). Value 2 plays
+  categories 1–4 every 8th, 4th, 2nd and every time, value 1 every 8th but category 4 every time; the first time always plays.
+  An NPC's cut-in background is `data/gfx/cutin_bg_npc%02d.swf` by `0x788C40`.
+- `0x50BCE0` is a developer mode (`+0x1EE`): keys 0–9 and A–Z play that motion for the hovered card's duelist.
+- Open: what sets the surprise (18), and whether our characters can have an `ace_monster` and `trump_card` (the server's own
+  "ace" and "trump" chat lines are separate, `banter.rs`).
 
 ### Avatar parts
 
