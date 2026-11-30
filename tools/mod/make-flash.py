@@ -4,7 +4,9 @@ Konami data). Each movie is a folder of scripts in tools/mod/flash/ laid out as 
 compiled into a one-frame SWF, kept beside it (tools/mod/flash/NAME.swf), and carried inside the DLL as the C header
 flash-movies.h:
 
-  tag-hall     the Tag Duel Hall's tile on the map (#97, tools/mod/tag-hall.h)
+  tag-hall     the Tag Duel Hall's tile on the map (#97, tools/mod/tag-hall.h), carried by the DLL
+  tag-team     the Hall's team screen's script (#97): yo3-data puts it on the game's kaiba_main.swf on the player's
+               machine (yo3_data::swf::with_timeline), so only our script is in the repo
 
 Usage:
   make-flash.py            compile every movie (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -26,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FLASH = os.path.join(HERE, "flash")
 HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
-MOVIES = [("tag-hall", "yo3_tag_hall_swf")]
+MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None)]
 
 
 def tag(code, body):
@@ -69,6 +71,8 @@ def header():
     lines = ["/* Made by tools/mod/make-flash.py from the SWFs in tools/mod/flash/ (our own ActionScript): do not edit. */",
              "#ifndef YO3_FLASH_MOVIES_H", "#define YO3_FLASH_MOVIES_H"]
     for name, symbol in MOVIES:
+        if not symbol:
+            continue
         with open(os.path.join(FLASH, name + ".swf"), "rb") as f:
             data = f.read()
         if data[:3] not in (b"FWS", b"CWS"):

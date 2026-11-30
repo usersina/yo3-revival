@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use yo3_proto::{Message, Value};
 
+pub mod swf;
 pub mod added;
 pub mod bake;
 pub mod doll;

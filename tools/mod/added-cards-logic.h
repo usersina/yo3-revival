@@ -105,6 +105,15 @@ static int yo3_added_npc_path(const char *folder, const char *path, char *out, s
     }
     return 0;
 }
+/* Revival's screens made from the game's movies (#97, yo3_data::added::screen_files): the game's open of
+ * `data/gfx/yo3_NAME.swf` becomes `folder/gfx/yo3_NAME.swf` (the caller redirects only when the launcher wrote it). */
+static __attribute__((unused)) int yo3_added_screen_path(const char *folder, const char *path, char *out, size_t size) {
+    if (!folder || !folder[0] || !path || strncmp(path, "data/gfx/yo3_", 13)) return 0;
+    const char *leaf = path + 9;
+    size_t n = strlen(leaf);
+    if (n < 5 || strcmp(leaf + n - 4, ".swf")) return 0;
+    return yo3_added_join(folder, "gfx", leaf, out, size);
+}
 /* The item catalogue (new avatar items): the game's open of `data/extra/yo3pbininfo.bin` becomes `folder/extra/yo3pbininfo.bin`
  * when the launcher wrote a copy with the server's items' rows (the caller redirects only when the file is there). */
 #define YO3_CATALOGUE_PATH "data/extra/yo3pbininfo.bin"

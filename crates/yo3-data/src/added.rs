@@ -656,12 +656,26 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
     out.extend(text_files(&read, added)?);
     out.extend(npc_files(&read, added)?);
     out.extend(avatar_files(&read, added)?);
+    out.extend(screen_files(&read)?);
     Ok(out)
 }
 
+/// The Tag Duel Hall's team screen's script (#97): our compiled ActionScript only (tools/mod/make-flash.py).
+pub const TAG_TEAM_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/tag-team.swf");
+
+/// Revival's screens made from the game's own movies (crate::swf): the Tag Duel Hall's team screen is Kaiba
+/// Corporation's movie (`data/gfx/kaiba_main.swf`) with our script as its timeline, served by the connection DLL as
+/// `data/gfx/yo3_tag_team.swf`. Nothing without the game's movie.
+pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let Some(kaiba) = read("data/gfx/kaiba_main.swf") else { return Ok(vec![]) };
+    let made = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
+    Ok(vec![("data/gfx/yo3_tag_team.swf".to_string(), made)])
+}
+
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
-/// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture.
-const FILES_FORMAT: &str = "files 4 ";
+/// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
+/// Tag Duel Hall's team screen (#97).
+const FILES_FORMAT: &str = "files 5 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
