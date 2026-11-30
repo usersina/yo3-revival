@@ -10,6 +10,8 @@ static struct { uint32_t schema,sequence,inventory,stats,scene; DWORD started; i
 #define YO3_SETTLE 0x5f1u
 #define YO3_SETTLED 0x7a13u
 static struct { uint32_t seq,scene; DWORD started; int active; } duel_settle;
+#define YO3_TAG_COMMAND 0x5f2u
+void tag_duel_command(const uint32_t *params, void *scene); /* tag-duel.h */
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
     (void)ctx; SIZE_T got=0;
     return ReadProcessMemory(GetCurrentProcess(),(const void *)(uintptr_t)at,out,n,&got) && got==n;
@@ -88,6 +90,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
         if(params[0]!=YO3_SNAPSHOT_SCHEMA) { duel_observer_log("unsupported-schema",NULL);duel_pending.active=0; }
         return;
     }
+    if(id==YO3_TAG_COMMAND) { tag_duel_command(params,scene); return; }
     if(id==YO3_SETTLE) {
         duel_settle.seq=params[0];duel_settle.scene=(uint32_t)(uintptr_t)scene;duel_settle.started=GetTickCount();duel_settle.active=1;
         return;

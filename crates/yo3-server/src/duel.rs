@@ -658,7 +658,16 @@ impl DuelSession {
         translator.allow_surrender(!entry.no_surrender);
         translator.card_kinds(view.card_kinds.clone());
         table.extend(translator.extra_decks([&entry.deck.extra, &npc.extra]));
-        if let Some(t) = &tag { translator.partners([(&t[0], &[]), (&t[1], &[])]); }
+        if let Some(t) = &tag {
+            translator.partners([(&t[0], &[]), (&t[1], &[])]);
+            // The probe's partners: Joey for the player, Mai for the NPC (their portraits, `data/face/np%03df*.png`).
+            let face = |name: &str| self.world.npc_names.iter().find(|(_, n)| n.as_str() == name).map(|(id, n)| (n.clone(), 0x10000 | (id - 120) / 3));
+            let you = self.player_id.and_then(|id| self.hub.locked().front_of(id)).map(|(n, _)| n).unwrap_or_default();
+            let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned().unwrap_or_default();
+            if let (Some((joey, jf)), Some((mai, mf))) = (face("Joey Wheeler"), face("Mai Valentine")) {
+                translator.tag_faces([(you, joey, jf), (npc_name, mai, mf)]);
+            }
+        }
         let opening = translator.opening(lp);
         self.engine = Some((engine, translator));
         self.first = Some(first);

@@ -179,11 +179,14 @@ static void damage_show(void *movie, unsigned player, int sign) {
 #undef DMG_PATH
 }
 
+/* The duel cockpit's movie, the one its LP are set through (tag-duel.h shows a partner's name in its name bar). */
+static void *tag_cockpit_movie;
 static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook(void *movie,const char *name,const void *args,unsigned count) {
     Yo3Gfx out[12]; char texts[12][16]; const char *field=NULL; int infinite=0;
     unsigned player=0, popup=0; double lp=0, change=0;
     int scale=yo3_numbers_field(name,(const Yo3Gfx *)args,count,&field,&infinite);
     int lp_call=yo3_lp_call(name,(const Yo3Gfx *)args,count,&player,&lp);
+    if(lp_call) tag_cockpit_movie=movie;
     int damage=yo3_damage_call(name,(const Yo3Gfx *)args,count,&popup,&change);
     if(yo3_numbers_rewrite(name,(const Yo3Gfx *)args,count,out,texts,12)) args=out;
     else if(lp_call && lp>YO3_SHOWN_MAX && count<=12) {

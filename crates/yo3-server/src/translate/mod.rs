@@ -464,6 +464,9 @@ pub struct Translator {
     /// Deck), swapped in at MSG_TAG_SWAP; and whether that side's partner plays now.
     bench: [Option<(Vec<Card>, Vec<Card>)>; 2],
     partner_turn: [bool; 2],
+    /// Each client side's (leader's name, partner's name, partner's face: 0x10000 | an NPC's face number), for the
+    /// connection DLL's portrait and name bar at each swap (`tools/mod/tag-duel.h`).
+    tag_faces: [Option<(String, String, u32)>; 2],
     /// The client's engine player of team 0.
     first: u32,
     sides: [Side; 2],
@@ -703,6 +706,7 @@ impl Translator {
         let t = Translator {
             bench: [None, None],
             partner_turn: [false; 2],
+            tag_faces: [None, None],
             first,
             sides,
             cards,

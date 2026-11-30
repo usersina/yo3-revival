@@ -190,6 +190,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "duel-numbers.h"
 #include "ui-probe.h"
 #include "dialog-text.h"
+#include "tag-duel.h"
 #include "npc-duel-log.h"
 #include "rental-return.h"
 #include "web-links.h"

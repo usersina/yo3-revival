@@ -442,6 +442,12 @@ impl Translator {
         }
     }
 
+    /// Tag duels: each client side's (leader's name, partner's name, partner's face) for the portrait and name bar.
+    pub fn tag_faces(&mut self, faces: [(String, String, u32); 2]) {
+        let [a, b] = faces;
+        self.tag_faces = [Some(a), Some(b)];
+    }
+
     /// Whether engine team `team`'s partner plays now (its prompts are the partner's, not the client's).
     pub fn partner_playing(&self, team: u64) -> bool {
         self.partner_turn[self.side(team) as usize]
@@ -507,6 +513,11 @@ impl Translator {
         with_card_ids(&self.cards, &mut out);
         self.bench[side] = Some((out_deck, out_extra));
         self.partner_turn[side] = !self.partner_turn[side];
+        if let Some((leader, partner, face)) = self.tag_faces[side].clone() {
+            let (name, face) = if self.partner_turn[side] { (partner, face) } else { (leader, 0) };
+            let id = self.text(&mut out, &name);
+            out.push(command(cmd::TAG_FACE, [p, face, id - TEXT_IDS + 1, 0]));
+        }
         out
     }
 
