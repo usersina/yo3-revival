@@ -13,11 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.29 (2026-11-30)
 
 - **Dartz in his own body.** The first opponent off the doll: Dartz now stands in his own face, hair, white robes and
   Orichalcos duel disk, with teal and gold eyes, his circlet, and a face that blinks, glances and smiles in his duel
   scenes. In the opponent list his tallest hair spikes reach past the top of the picture.
+- **The doll's shirt fits.** The opponents still on the doll now wear their Kaiba Korporation T-shirt as a T-shirt: it
+  ends straight across the hips and its sleeves end straight on the upper arm, where it used to run down to the legs.
 
 ## v0.1.28 (2026-11-29)
 
