@@ -612,6 +612,10 @@ pub struct World {
     pub npc_styles: HashMap<u32, serde_json::Value>,
     /// Each NPC's name (the same for its three levels), by npc_id.
     pub npc_names: HashMap<u32, String>,
+    /// Each NPC id's deck title (its level's, as Kaiba Corporation lists them).
+    pub npc_titles: HashMap<u32, String>,
+    /// Each account's Tag Duel Hall choice (`tag.rs`, #97).
+    pub tag_choices: std::sync::Mutex<crate::tag::Choices>,
     /// Each CARD_Prop row's Konami id and stats, for the rules engine and the duel's card info.
     pub cards: HashMap<u16, crate::translate::CardStats>,
     /// The client's token cards (CARD_Prop rows with ids 3900-3999) by name, for the rules engine's tokens.
@@ -831,6 +835,8 @@ impl World {
             field_pictures: Default::default(),
             npc_styles: HashMap::new(),
             npc_names: HashMap::new(),
+            npc_titles: HashMap::new(),
+            tag_choices: Default::default(),
             cards: HashMap::new(),
             token_rows: HashMap::new(),
             tuners: Default::default(),

@@ -585,8 +585,16 @@ impl DuelSession {
         // --duel-tag's rows, the NPC's a copy of the NPC's). EDOPro swaps team 1 at its first turn, so the side going
         // second starts with its partner's cards in play and its leader's waiting: both leaders play first, as in Tag
         // Force (the player going second plays turn 2, not 4).
-        let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> = self.world.test_tag.as_ref()
-            .map(|rows| [(rows.iter().copied().cycle().take(40).collect(), vec![]), (npc.main.clone(), vec![])]);
+        // The Tag Duel Hall's choice (tag.rs) when this duel is against its leader at its level: the partners' decks are
+        // theirs at the levels chosen.
+        let hall = self.identity.and_then(|i| self.world.tag_choices.locked().get(i.user_id))
+            .filter(|c| Some(c.leader) == entry.npc_id);
+        let deck_of = |id: u32| self.world.npc_deck(id).map(|d| { let d = self.world.place_deck(d); (d.main, d.extra) });
+        let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> = match hall {
+            Some(c) => deck_of(c.partner).zip(deck_of(c.leader_partner)).map(|(mine, theirs)| [mine, theirs]),
+            None => self.world.test_tag.as_ref()
+                .map(|rows| [(rows.iter().copied().cycle().take(40).collect(), vec![]), (npc.main.clone(), vec![])]),
+        };
         let second = if first == CLIENT { 1 } else { 0 };
         if let Some(t) = &mut tag {
             let deck = if second == 0 { &mut entry.deck } else { &mut npc };
@@ -678,12 +686,18 @@ impl DuelSession {
         if let Some(t) = &tag {
             translator.partners([(&t[0].0, &t[0].1), (&t[1].0, &t[1].1)]);
             translator.partner_first(second);
-            // The partners for now: Joey for the player, Mai for the NPC (their portraits, `data/face/np%03df*.png`).
-            let face = |name: &str| self.world.npc_names.iter().find(|(_, n)| n.as_str() == name).map(|(id, n)| (n.clone(), 0x10000 | (id - 120) / 3));
+            // The partners' names and portraits (`data/face/np%03df*.png`): the Hall's choice, else (--duel-tag) Joey for the
+            // player and Mai for the NPC.
+            let face = |id: u32| self.world.npc_names.get(&id).map(|n| (n.clone(), 0x10000 | crate::tag::slot(id)));
+            let named = |name: &str| self.world.npc_names.iter().find(|(_, n)| n.as_str() == name).map(|(id, _)| *id);
+            let (mine, theirs) = match hall {
+                Some(c) => (Some(c.partner), Some(c.leader_partner)),
+                None => (named("Joey Wheeler"), named("Mai Valentine")),
+            };
             let you = self.player_id.and_then(|id| self.hub.locked().front_of(id)).map(|(n, _)| n).unwrap_or_default();
             let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned().unwrap_or_default();
-            if let (Some((joey, jf)), Some((mai, mf))) = (face("Joey Wheeler"), face("Mai Valentine")) {
-                translator.tag_faces([(you, joey, jf), (npc_name, mai, mf)]);
+            if let (Some((pn, pf)), Some((on, of))) = (mine.and_then(face), theirs.and_then(face)) {
+                translator.tag_faces([(you, pn, pf), (npc_name, on, of)]);
             }
         }
         let opening = translator.opening(lp);

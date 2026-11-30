@@ -342,6 +342,29 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                             tls.write_all(body.as_bytes()).await?;
                             return tls.shutdown().await;
                         }
+                        // The Tag Duel Hall (#97, tag.rs): its roster and this account's saved choice, and saving a new one.
+                        if let Some(route) = path.strip_prefix(TAG_PATH) {
+                            let (route, query) = route.split_once('?').unwrap_or((route, ""));
+                            let (status, body) = match route {
+                                "roster" => {
+                                    let choice = world.tag_choices.locked().get(identity.user_id);
+                                    ("200 OK", crate::tag::roster(&world, choice))
+                                }
+                                "choose" => match crate::tag::parse_choice(&world, query) {
+                                    Some(choice) => {
+                                        world.tag_choices.locked().set(identity.user_id, choice);
+                                        tracing::info!(peer = %peer, user = identity.user_id, "[tls] tag hall: {choice:?}");
+                                        ("200 OK", "ok\n".to_string())
+                                    }
+                                    None => ("400 Bad Request", String::new()),
+                                },
+                                _ => ("404 Not Found", String::new()),
+                            };
+                            let head = format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                            tls.write_all(head.as_bytes()).await?;
+                            tls.write_all(body.as_bytes()).await?;
+                            return tls.shutdown().await;
+                        }
                         // The added cards (#75): the launcher extends the game's card files with them before releasing the game.
                         if path.split('?').next() == Some(ADDED_CARDS_PATH) {
                             let body = world.added_render(world.settings.now().anime_cards);
@@ -469,6 +492,9 @@ mod handshake_tests {
 
 /// The path of the card profile (`profile.rs`), under the pages the connection DLL may ask for (`/web/`).
 pub const CARD_PROFILE_PATH: &str = "/web/card-profile";
+
+/// The Tag Duel Hall's routes (#97, `tag.rs`): `roster` and `choose?l=ID&o=ID&p=ID`.
+pub const TAG_PATH: &str = "/web/tag/";
 
 /// The path of the added cards (#75, `yo3_data::added`), read by the launcher through its relay.
 pub const ADDED_CARDS_PATH: &str = "/web/added-cards";

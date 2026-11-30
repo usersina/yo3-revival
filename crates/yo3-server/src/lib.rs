@@ -1,4 +1,5 @@
 //! Yu-Gi-Oh! ONLINE 3 private server: authenticated TLS front/duel transport and internal asset/admin HTTP.
+pub mod tag;
 pub mod cli;
 pub mod accounts;
 pub mod logins;
@@ -479,6 +480,7 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             if world.npcs.contains(&id) { continue }
             world.npcs.push(id);
             world.npc_names.insert(id, npc.name.clone());
+            world.npc_titles.insert(id, level.title.clone());
             world.npc_styles.insert(id, npc::style(&npc.name));
             world.npc_series.insert(id, npc.series);
             let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![] };
@@ -665,6 +667,8 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
             duel_check: cfg.duel_check,
             npcs: data.npc_ids(),
             npc_names: data.npc_ids().into_iter().filter_map(|id| Some((id, data.npc_name(id)?.to_string()))).collect(),
+            npc_titles: data.npc_ids().into_iter().filter_map(|id| Some((id, data.npc_deck_title(id)?.to_string()))).collect(),
+            tag_choices: Default::default(),
             npc_styles: data.npc_ids().into_iter().map(|id| (id, npc::style(data.npc_name(id).unwrap_or_default()))).collect(),
             npc_decks: data
                 .npc_ids()

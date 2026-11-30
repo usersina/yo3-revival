@@ -211,4 +211,35 @@ Mouse.addListener(listener);
 // The DLL's answer to YO3TagHall: the screen isn't built yet.
 hall.yo3Opened = function (text) {
     GD.call("setHelpText", [text]);
+    var k = _root.createEmptyMovieClip("yo3Kaiba", 9000);
+    k.loadMovie("kaiba_main.swf");
+    var ticks = 0;
+    var watcher = _root.createEmptyMovieClip("yo3ProbeWatch", 9001);
+    watcher.onEnterFrame = function () {
+        ticks++;
+        var kc = _root.yo3Kaiba;
+        if (ticks % 10 == 0 && ticks < 60) {
+            GD.call("setHelpText", ["t" + ticks + " url " + kc._url + " f" + kc._currentframe + "/" + kc._totalframes + " sm " + typeof kc.selectMonitor + " bytes " + kc.getBytesLoaded()]);
+        }
+        if (ticks == 60) {
+            kc.gotoAndPlay("select_npc");
+        }
+        if (ticks == 70) {
+            var sm = kc.selectMonitor;
+            sm.show();
+            var rm = sm.rightMonitor;
+            rm.setNpcType = function (type) {
+                this.npcType = type;
+                this.btnTagGroup.setSelectedButton(this["btnTag" + type]);
+                this.setNpcList("Yami Yugi", 1, 120, 3, "Seto Kaiba", 2, 123, 3, "Joey Wheeler", 1, 126, 1, "Dartz", 3, 197, 3);
+            };
+            rm.npcType = -1;
+            rm.setNpcType(0);
+            sm.leftMonitor.setNpcId = function (type, index, npcid, level) {
+                this.setNpcInfo("Picked " + npcid, level + 1, "Wins 0 / Losses 0", 0, "Deck " + level, "Help for " + npcid, type);
+            };
+            GD.call("setHelpText", ["frame " + kc._currentframe + "/" + kc._totalframes + " sm " + (sm != undefined) + " rm " + (rm != undefined)]);
+            delete this.onEnterFrame;
+        }
+    };
 };
