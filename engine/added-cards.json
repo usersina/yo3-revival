@@ -18452,6 +18452,8 @@
    "series": 0,
    "body": 5,
    "figure": "avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,scale=1.12,width=0.95",
+   "ace": "Orichalcos Shunoros",
+   "trump": "The Seal of Orichalcos",
    "levels": [
     {
      "title": "The Seal of Orichalcos",
@@ -18883,6 +18885,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.06,width=1.1",
    "cutin_bg": 1,
+   "ace": "Guardian Eatos",
+   "trump": "Guardian Formation",
    "levels": [
     {
      "title": "Guardians of the Gods",
@@ -19322,6 +19326,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.97,width=1.05",
    "cutin_bg": 2,
+   "ace": "Armor Exe",
+   "trump": "Full Armor Gravitation",
    "levels": [
     {
      "title": "The Armor of a Street Fighter",
@@ -19761,6 +19767,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 3,
+   "ace": "Air Fortress Ziggurat",
+   "trump": "Sky Union",
    "levels": [
     {
      "title": "The Machines of the Sky",
@@ -20215,6 +20223,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.78,head=1.3,width=0.95",
    "cutin_bg": 4,
+   "ace": "Shinato, King of a Higher Plane",
+   "trump": "Shinato's Ark",
    "levels": [
     {
      "title": "The Virtual World",
@@ -20654,6 +20664,8 @@
    "body": 3,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.97",
    "cutin_bg": 5,
+   "ace": "Andro Sphinx",
+   "trump": "Mind Crush",
    "levels": [
     {
      "title": "The Tablet's Secret",
@@ -21093,6 +21105,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.8,head=1.25,width=1.05",
    "cutin_bg": 6,
+   "ace": "Perfectly Ultimate Great Moth",
+   "trump": "Insect Imitation",
    "levels": [
     {
      "title": "The Insect Swarm",
@@ -21532,6 +21546,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.9",
    "cutin_bg": 7,
+   "ace": "Super Conductor Tyranno",
+   "trump": "Jurassic World",
    "levels": [
     {
      "title": "Primal Instinct",
@@ -21971,6 +21987,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.06,width=0.95",
    "cutin_bg": 8,
+   "ace": "Valkyrie Brunhilde",
+   "trump": "Ride of the Valkyries",
    "levels": [
     {
      "title": "The Prince of the Nibelung",
@@ -22410,6 +22428,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.1,width=1.15",
    "cutin_bg": 9,
+   "ace": "Mystical Beast of Serket",
+   "trump": "Temple of the Kings",
    "levels": [
     {
      "title": "The Tomb Keeper",
@@ -22849,6 +22869,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.25",
    "cutin_bg": 10,
+   "ace": "Levia-Dragon - Daedalus",
+   "trump": "Umi",
    "levels": [
     {
      "title": "The Rage of the Sea",
@@ -23288,6 +23310,8 @@
    "body": 3,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 3,
+   "ace": "Yubel",
+   "trump": "Eternal Reverse",
    "levels": [
     {
      "title": "The Gaze of the Spirit",
@@ -23736,6 +23760,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.03",
    "cutin_bg": 7,
+   "ace": "Arcana Force EX - The Light Ruler",
+   "trump": "Arcana Call",
    "levels": [
     {
      "title": "The First Card of Fortune",
@@ -24295,6 +24321,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0046,scale=0.97",
    "cutin_bg": 4,
+   "ace": "Water Dragon",
+   "trump": "Bonding - H2O",
    "levels": [
     {
      "title": "Magnetic Attraction",
@@ -24800,6 +24828,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 9,
+   "ace": "Red-Eyes Darkness Dragon",
+   "trump": "Darkness",
    "levels": [
     {
      "title": "A Spotlight in the Dark",
@@ -25248,6 +25278,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0046,scale=0.98,width=1.25",
    "cutin_bg": 5,
+   "ace": "Ultimate Tyranno",
+   "trump": "Jurassic Impact",
    "levels": [
     {
      "title": "Dino Rush",
@@ -25696,6 +25728,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.1",
    "cutin_bg": 1,
+   "ace": "Volcanic Doomfire",
+   "trump": "Tri-Blaze Accelerator",
    "levels": [
     {
      "title": "Burning Streets",
@@ -26144,6 +26178,8 @@
    "body": 3,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 8,
+   "ace": "Vampire Genesis",
+   "trump": "Zombie World",
    "levels": [
     {
      "title": "Bloodline of the Night",
@@ -26592,6 +26628,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,disk=dd004+dd0044,scale=0.95,width=1.2",
    "cutin_bg": 6,
+   "ace": "Demiurge Ema",
+   "trump": "Chaos Distill",
    "levels": [
     {
      "title": "The Alchemist's Laboratory",
@@ -27040,6 +27078,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.15",
    "cutin_bg": 10,
+   "ace": "Fossil Dragon Skullgios",
+   "trump": "Fossil Fusion",
    "levels": [
     {
      "title": "Fossil Dig Site",
@@ -27534,6 +27574,8 @@
    "body": 3,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.82",
    "cutin_bg": 3,
+   "ace": "Maiden in Love",
+   "trump": "Cupid's Kiss",
    "levels": [
     {
      "title": "Love at First Sight",
@@ -27982,6 +28024,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 3,
+   "ace": "Sephylon, the Ultimate Timelord",
+   "trump": "Time Travel",
    "levels": [
     {
      "title": "Echoes of Tomorrow",
@@ -28475,6 +28519,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0,width=1.1",
    "cutin_bg": 5,
+   "ace": "Earthbound Immortal Uru",
+   "trump": "Call of the Earthbound",
    "levels": [
     {
      "title": "Spirits of the Bound Land",
@@ -28972,6 +29018,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.98",
    "cutin_bg": 7,
+   "ace": "Meklord Astro Mekanikle",
+   "trump": "Meklord Fortress",
    "levels": [
     {
      "title": "Armies of the Meklords",
@@ -29485,6 +29533,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 4,
+   "ace": "Meklord Emperor Wisel ∞",
+   "trump": "Infinity Guard Formation",
    "levels": [
     {
      "title": "Wisel's Vanguard",
@@ -29931,6 +29981,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.97",
    "cutin_bg": 6,
+   "ace": "T.G. Halberd Cannon",
+   "trump": "Sonic Stun",
    "levels": [
     {
      "title": "Genus Trials",
@@ -30438,6 +30490,8 @@
    "body": 3,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.0",
    "cutin_bg": 2,
+   "ace": "Reptilianne Vaskii",
+   "trump": "Sad Story - Atrocious Day",
    "levels": [
     {
      "title": "Cold Gaze of the Reptilianne",
@@ -30955,6 +31009,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.98",
    "cutin_bg": 8,
+   "ace": "Underground Arachnid",
+   "trump": "Spider Web",
    "levels": [
     {
      "title": "Webs in the Dark",
@@ -31478,6 +31534,8 @@
    "body": 3,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.9",
    "cutin_bg": 9,
+   "ace": "Sorciere de Fleur",
+   "trump": "Fleur de Vertiges",
    "levels": [
     {
      "title": "The Garden of Fleur-de-lis",
@@ -32025,6 +32083,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.08,width=1.2",
    "cutin_bg": 10,
+   "ace": "Earthbound Immortal Chacu Challhua",
+   "trump": "Ultimate Flare",
    "levels": [
     {
      "title": "Spirits in the Quake",
@@ -32494,6 +32554,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.92,width=1.3",
    "cutin_bg": 1,
+   "ace": "Gate Guardian",
+   "trump": "Scarlet Security",
    "levels": [
     {
      "title": "Sector Security Patrol",
@@ -32974,6 +33036,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.98,width=1.1",
    "cutin_bg": 2,
+   "ace": "Theinen the Great Sphinx",
+   "trump": "Pyramid of Light",
    "levels": [
     {
      "title": "The Sleeping Pyramid",
@@ -33413,6 +33477,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=0.98",
    "cutin_bg": 9,
+   "ace": "Crimson Nova the Dark Cubic Lord",
+   "trump": "Cubic Karma",
    "levels": [
     {
      "title": "The Cubic Seed",
@@ -33852,6 +33918,8 @@
    "body": 5,
    "figure": "avatar:own:doll,hands=own:doll,scale=1.02",
    "cutin_bg": 4,
+   "ace": "Malefic Truth Dragon",
+   "trump": "Malefic World",
    "levels": [
     {
      "title": "The Malefic Awakening",
@@ -34332,6 +34400,8 @@
   {
    "slot": 0,
    "name": "Yami Yugi",
+   "ace": "Dark Magician",
+   "trump": "Dark Magic Attack",
    "levels": [
     {
      "anime_deck": [
@@ -34488,6 +34558,8 @@
   {
    "slot": 1,
    "name": "Seto Kaiba",
+   "ace": "Blue-Eyes White Dragon",
+   "trump": "Crush Card Virus",
    "levels": [
     {
      "anime_deck": [
@@ -34653,6 +34725,8 @@
   {
    "slot": 2,
    "name": "Joey Wheeler",
+   "ace": "Red-Eyes B. Dragon",
+   "trump": "Graceful Dice",
    "levels": [
     {
      "anime_deck": [
@@ -34804,6 +34878,8 @@
   {
    "slot": 3,
    "name": "Mai Valentine",
+   "ace": "Harpie Lady Sisters",
+   "trump": "Elegant Egotist",
    "levels": [
     {
      "anime_deck": [
@@ -34948,6 +35024,8 @@
   {
    "slot": 4,
    "name": "Bandit Keith",
+   "ace": "Barrel Dragon",
+   "trump": "Limiter Removal",
    "levels": [
     {
      "anime_deck": [
@@ -35100,6 +35178,8 @@
   {
    "slot": 5,
    "name": "Maximillion Pegasus",
+   "ace": "Blue-Eyes Toon Dragon",
+   "trump": "Toon World",
    "levels": [
     {
      "anime_deck": [
@@ -35246,6 +35326,8 @@
   {
    "slot": 6,
    "name": "Yami Bakura",
+   "ace": "Dark Necrofear",
+   "trump": "Destiny Board",
    "levels": [
     {
      "anime_deck": [
@@ -35390,6 +35472,8 @@
   {
    "slot": 7,
    "name": "Yami Marik",
+   "ace": "The Winged Dragon of Ra",
+   "trump": "Nightmare Wheel",
    "levels": [
     {
      "anime_deck": [
@@ -35534,6 +35618,8 @@
   {
    "slot": 8,
    "name": "Yugi Muto",
+   "ace": "Silent Magician LV8",
+   "trump": "Magicians Unite",
    "levels": [
     {
      "anime_deck": [
@@ -35678,6 +35764,8 @@
   {
    "slot": 9,
    "name": "Jaden Yuki",
+   "ace": "Elemental Hero Neos",
+   "trump": "Miracle Fusion",
    "levels": [
     {
      "anime_deck": [
@@ -35870,6 +35958,8 @@
   {
    "slot": 10,
    "name": "Chazz Princeton",
+   "ace": "VWXYZ-Dragon Catapult Cannon",
+   "trump": "Ojama Delta Hurricane!!",
    "levels": [
     {
      "anime_deck": [
@@ -36041,6 +36131,8 @@
   {
    "slot": 11,
    "name": "Alexis Rhodes",
+   "ace": "Cyber Blader",
+   "trump": "Machine Angel Ritual",
    "levels": [
     {
      "anime_deck": [
@@ -36197,6 +36289,8 @@
   {
    "slot": 12,
    "name": "Syrus Truesdale",
+   "ace": "Super Vehicroid Jumbo Drill",
+   "trump": "Power Bond",
    "levels": [
     {
      "anime_deck": [
@@ -36364,6 +36458,8 @@
   {
    "slot": 13,
    "name": "Hell Kaiser",
+   "ace": "Cyber End Dragon",
+   "trump": "Power Bond",
    "levels": [
     {
      "anime_deck": [
@@ -36523,6 +36619,8 @@
   {
    "slot": 14,
    "name": "Vellian Crowler",
+   "ace": "Ancient Gear Golem",
+   "trump": "Ancient Gear Castle",
    "levels": [
     {
      "anime_deck": [
@@ -36675,6 +36773,8 @@
   {
    "slot": 15,
    "name": "Aster Phoenix",
+   "ace": "Destiny Hero - Dogma",
+   "trump": "Clock Tower Prison",
    "levels": [
     {
      "anime_deck": [
@@ -36824,6 +36924,8 @@
   {
    "slot": 16,
    "name": "Jesse Andersen",
+   "ace": "Rainbow Dragon",
+   "trump": "Crystal Beacon",
    "levels": [
     {
      "anime_deck": [
@@ -36968,6 +37070,8 @@
   {
    "slot": 17,
    "name": "Yusei Fudo",
+   "ace": "Stardust Dragon",
+   "trump": "Scrap-Iron Scarecrow",
    "levels": [
     {
      "anime_deck": [
@@ -37149,6 +37253,8 @@
   {
    "slot": 18,
    "name": "Jack Atlas",
+   "ace": "Red Dragon Archfiend",
+   "trump": "Burning Rebirth",
    "levels": [
     {
      "anime_deck": [
@@ -37311,6 +37417,8 @@
   {
    "slot": 19,
    "name": "Akiza Izinski",
+   "ace": "Black Rose Dragon",
+   "trump": "Black Garden",
    "levels": [
     {
      "anime_deck": [
@@ -37469,6 +37577,8 @@
   {
    "slot": 20,
    "name": "Leo",
+   "ace": "Power Tool Dragon",
+   "trump": "Double Tool C&D",
    "levels": [
     {
      "anime_deck": [
@@ -37621,6 +37731,8 @@
   {
    "slot": 21,
    "name": "Luna",
+   "ace": "Ancient Fairy Dragon",
+   "trump": "Ancient Forest",
    "levels": [
     {
      "anime_deck": [
@@ -37772,6 +37884,8 @@
   {
    "slot": 22,
    "name": "Crow Hogan",
+   "ace": "Black-Winged Dragon",
+   "trump": "Black Whirlwind",
    "levels": [
     {
      "anime_deck": [
@@ -37944,6 +38058,8 @@
   {
    "slot": 23,
    "name": "Carly Carmine",
+   "ace": "Fortune Lady Light",
+   "trump": "Fortune's Future",
    "levels": [
     {
      "anime_deck": [
@@ -38092,6 +38208,8 @@
   {
    "slot": 24,
    "name": "Kalin Kessler",
+   "ace": "Hundred Eyes Dragon",
+   "trump": "Infernity Force",
    "levels": [
     {
      "anime_deck": [

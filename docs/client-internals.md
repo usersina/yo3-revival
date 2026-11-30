@@ -1000,8 +1000,12 @@ Normal Summon, Dartz's draw and Set). The designer's side: [which set plays when
   categories 1–4 every 8th, 4th, 2nd and every time, value 1 every 8th but category 4 every time; the first time always plays.
   An NPC's cut-in background is `data/gfx/cutin_bg_npc%02d.swf` by `0x788C40`.
 - `0x50BCE0` is a developer mode (`+0x1EE`): keys 0–9 and A–Z play that motion for the hovered card's duelist.
-- Open: what sets the surprise (18), and whether our characters can have an `ace_monster` and `trump_card` (the server's own
-  "ace" and "trump" chat lines are separate, `banter.rs`).
+- `ace_monster` and `trump_card` are read from the duelist's PlayerData (MainGamen `+0x408` per side; for an NPC its `0x2711`
+  roster item) by `0x409020` (0 when absent) and compared as **card rows**: the card's Konami id goes through `0x5371A0`, its
+  first CARD_Prop row. The server sends every NPC's (`engine/added/npcs.json` `ace`/`trump`, the card's first row); live
+  2026-11-30, Kaiba's Blue-Eyes attack played "Go! Blue-Eyes White Dragon!! … Burst Stream of Destruction!!" (24) where it had
+  played "Take this!" (4). The server's own "ace" and "trump" chat lines are separate (`banter.rs`).
+- Open: what sets the surprise (18).
 
 ### Avatar parts
 

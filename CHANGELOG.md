@@ -13,6 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Opponents have their aces.** Every opponent, the game's and ours, now has an ace monster and a trump card, so their
+  own cut-ins play again: Kaiba's Blue-Eyes White Dragon attacks with "Burst Stream of Destruction!!", Yusei's Stardust
+  Dragon and Dartz's Orichalcos Shunoros get their summon scenes, and a trump card like Dartz's Seal of Orichalcos gets
+  its own.
+
 ## v0.1.29 (2026-11-30)
 
 - **Dartz in his own body.** The first opponent off the doll: Dartz now stands in his own face, hair, white robes and

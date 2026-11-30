@@ -612,6 +612,9 @@ pub struct World {
     pub npc_styles: HashMap<u32, serde_json::Value>,
     /// Each NPC's name (the same for its three levels), by npc_id.
     pub npc_names: HashMap<u32, String>,
+    /// Each NPC's ace monster and trump card (card rows, the first of the card's id; 0 none; `engine/added/npcs.json` `ace`, `trump`), by npc_id: the
+    /// roster's `ace_monster` and `trump_card`, which the client reads for the ace's and the trump card's own cut-ins.
+    pub npc_signatures: HashMap<u32, (u32, u32)>,
     /// Each CARD_Prop row's Konami id and stats, for the rules engine and the duel's card info.
     pub cards: HashMap<u16, crate::translate::CardStats>,
     /// The client's token cards (CARD_Prop rows with ids 3900-3999) by name, for the rules engine's tokens.
@@ -829,6 +832,7 @@ impl World {
             field_pictures: Default::default(),
             npc_styles: HashMap::new(),
             npc_names: HashMap::new(),
+            npc_signatures: HashMap::new(),
             cards: HashMap::new(),
             token_rows: HashMap::new(),
             tuners: Default::default(),
@@ -3223,7 +3227,10 @@ impl FrontSession {
 
     /// The NPC roster (0x2711, kept by the global dispatcher in slot 4 whenever it arrives, so a push replaces it): each
     /// level's tab, id and needed experience, and the player's own banlist (#77) as `regulation_id`, which the duel's deck
-    /// check before the janken reads from the opponent's item (0x4A0E90; none: the login one).
+    /// check before the janken reads from the opponent's item (0x4A0E90; none: the login one). The item becomes the
+    /// opponent's PlayerData (MainGamen `+0x408`), where the duel's cut-ins read `ace_monster` and `trump_card` (card rows, as
+    /// the client's duel cards hold them: 0x5371A0 turns a Konami id into its first row):
+    /// the ace's summon and attack (0x505A70, 0x4F8430) and the trump card's activation play their own motions and lines.
     pub(crate) fn npc_roster(&self) -> Message {
         let own = self.personal_regulation();
         self.world.npcs.iter().fold(Message::reply(0x2711), |m, &id| {
@@ -3232,7 +3239,11 @@ impl FrontSession {
                 9..=16 => 1,
                 _ => 2,
             });
-            let item = Message::record().with("npc_type", Value::U32(tab)).with("npc_id", Value::U32(id)).with("need_ex", Value::U32(100 * (id % 3 + 1)));
+            let mut item = Message::record().with("npc_type", Value::U32(tab)).with("npc_id", Value::U32(id)).with("need_ex", Value::U32(100 * (id % 3 + 1)));
+            if let Some(&(ace, trump)) = self.world.npc_signatures.get(&id) {
+                if ace != 0 { item = item.with("ace_monster", Value::U32(ace)) }
+                if trump != 0 { item = item.with("trump_card", Value::U32(trump)) }
+            }
             m.item(match own { Some(r) => item.with("regulation_id", Value::U32(r)), None => item })
         })
     }

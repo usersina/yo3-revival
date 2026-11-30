@@ -69,6 +69,15 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-30 — Every opponent has an ace and a trump card
+
+Mapping the cut-ins showed a gap in our server: no NPC, the game's or ours, had an `ace_monster` or `trump_card`, so Kaiba's
+Blue-Eyes attacked with the plain "Take this!" and the ace and trump-card sets never played. The client reads both from the
+duelist's PlayerData, which for an NPC is its `0x2711` roster item, and compares **card rows** (the Konami id's first CARD_Prop
+row, `0x5371A0`): the first try with Konami ids played nothing. `engine/added/npcs.json` now names an `ace` and `trump` for all
+59 NPCs (each in one of its decks, a test checks), the roster sends them; live, Kaiba's Blue-Eyes attack played "Go! Blue-Eyes
+White Dragon!! … Burst Stream of Destruction!!".
+
 ## 2026-11-30 — Which cut-in plays which animation
 
 The owner asked whether characters' special moves (an ace monster's summon, a finishing attack) were mapped. They weren't: the

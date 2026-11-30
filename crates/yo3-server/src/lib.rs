@@ -447,6 +447,21 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
         let row = row_of.entry(c.name.clone()).or_insert(c.row);
         *row = (*row).min(c.row);
     }
+    // Each NPC's ace monster and trump card (by name in the file), as the card rows the roster sends: the client compares
+    // them with the duel card's row, which it takes from the Konami id by its own table (0x5371A0: the card's first row,
+    // whatever artwork the deck holds), so the first row of the card's id.
+    let cid = |who: &str, name: &Option<String>| -> u32 {
+        let Some(name) = name else { return 0 };
+        match row_of.get(name).and_then(|row| data.cards.by_row(*row)) {
+            Some(card) => data.cards.iter().filter(|c| c.cid == card.cid).map(|c| c.row as u32).min().unwrap_or(card.row as u32),
+            None => { tracing::warn!("NPC {who}: no card named {name:?} for its ace or trump card"); 0 }
+        }
+    };
+    let signatures: Vec<([u32; 3], (u32, u32))> = world.added.game_npcs.iter().map(|n| (n.ids(), (cid(&n.name, &n.ace), cid(&n.name, &n.trump))))
+        .chain(world.added.npcs.iter().map(|n| (n.ids(), (cid(&n.name, &n.ace), cid(&n.name, &n.trump))))).collect();
+    for (ids, sig) in signatures {
+        if sig != (0, 0) { for id in ids { world.npc_signatures.insert(id, sig); } }
+    }
     // The game's own NPCs' anime decks: their printed decks stay the client's presets.
     for npc in world.added.game_npcs.clone() {
         let rows = |names: &[String]| -> Vec<u16> {
@@ -671,6 +686,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 })
                 .collect(),
             npc_anime_decks: std::collections::HashMap::new(),
+            npc_signatures: std::collections::HashMap::new(),
             npc_series: std::collections::HashMap::new(),
             // The game's own field pictures and the added Field Spells': the launcher puts one in its folder for each (the
             // download, else a clear one), where the DLL finds it.
