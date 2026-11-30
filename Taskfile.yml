@@ -189,6 +189,9 @@ tasks:
   models:match:
     desc: "Prove the game shows what Blender shows: the same shots by Blender's game view and the launcher's renderer, side by side with the difference: task models:match -- FILE.blend [--shots 46@0,summon_00c@0.5] (logs/models/match/NPC/match.png)"
     cmds: ['python3 tools/models/match.py {{.CLI_ARGS}}']
+  models:seethrough:
+    desc: "The see-through test: the game's camera shots on magenta, every hole the figure encloses boxed and measured; --baseline OLD/report.json fails on holes that are new or bigger: task models:seethrough -- FILE.blend [--baseline OLD/report.json] (logs/models/seethrough/NPC/seethrough.png; docs/3d/checking.md)"
+    cmds: ['python3 tools/models/seethrough.py {{.CLI_ARGS}}']
   models:character:
     desc: "A whole character from its Blender file (the source of truth): check, export, check each piece, install, preview, the match with Blender; changes nothing in the design: task models:character -- FILE.blend [--dry-run] (docs/3d/README.md, The character file)"
     cmds: ['python3 tools/models/character.py {{.CLI_ARGS}}']

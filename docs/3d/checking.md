@@ -9,7 +9,7 @@ Each layer catches what the others can't. Run them in this order; don't call a l
 | [Check](#check) | broken rules: collections, names, weights, wrists, arm line, hands, the face's kind | the panel's Check; the export runs it |
 | [The part checks](#the-part-checks) | per exported piece: budgets, pictures, UVs, motion, the picker's frame | `task models:check -- PIECE.glb`; the export runs them |
 | [Compare with game](#compare-with-game) | Blender showing something the game won't (a tool bug, a view leak) | `task models:match -- FILE.blend` |
-| [The see-through test](#the-see-through-test) | holes: the scene behind showing through the head or between pieces | the game's shots on magenta, holes counted |
+| [The see-through test](#the-see-through-test) | holes: the scene behind showing through the head or between pieces | `task models:seethrough` |
 | [Sheets from every angle](#sheets-from-every-angle) | shapes, gaps, floating pieces seen from the side or below | headless renders |
 | [Against the game's own](#against-the-games-own) | whether a quirk is ours or the game's | the same shots and numbers on the Pegasus sandbox |
 | [Live](#live-in-the-game) | the real client | a dev server and the headless client |
@@ -54,24 +54,26 @@ scratch names).
 
 ## The see-through test
 
-Hair with gaps, an open head, a hollow sleeve: the scene behind shows through in the cut-ins. To find it, render **the game's own
-camera shots on magenta** and count the magenta the figure encloses (open background always reaches the frame's edge; a hole
-doesn't):
+Hair with gaps, an open head, a hollow sleeve: the scene behind shows through in the cut-ins.
 
-```python
-# blender --background FILE.blend --python THIS.py -- OUT_DIR
-import sys; sys.path.insert(0, 'tools/models'); import gameview
-gameview.BACKGROUND = (1.0, 0.0, 1.0)
-out = sys.argv[sys.argv.index('--') + 1]
-gameview.render_shots(out, ['46@0', 'attack_00d@0.5', 'summon_00c@0.4', 'damage_00b@0.5', 'draw_00c@0.5',
-                            'turncall_00_b@0.5', 'f_invoke_00b@0.5', 'h_invoke_00c@0.5'], 1024, 768)
+```bash
+task models:seethrough -- FILE.blend                                   # the holes, boxed on a sheet
+task models:seethrough -- FILE.blend --baseline OLD/report.json        # and fail on holes that are new or bigger
 ```
 
-Then, per picture `blender_N.png`: flood-fill the magenta from the frame's edge; whatever magenta is left is enclosed by the figure.
-Mark each enclosed area and look at it; for the big ones, cast the camera's ray through the hole's middle pixel in the posed scene
-(`scene.ray_cast`) and see what it passes. A ray that passes far outside the head (Dartz's remaining ones: 7.5 to 14 units from the
-head's middle) is background between pieces; one through the head is a hole to close
-([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)). The game's Pegasus shows none in his head.
+`tools/models/seethrough.py` renders **the game's own camera shots on magenta** (the picker and seven cut-ins; `--shots` picks
+others), finds the magenta the figure encloses (open background always reaches the frame's edge; a hole doesn't), and casts the
+camera's ray through each hole's middle in that shot's pose. It writes `logs/models/seethrough/NPC/seethrough.png` (each shot, its
+holes boxed) and `report.json`, and prints each hole's size and how far its ray passes from the head's middle.
+
+**Look at the sheet to judge a hole.** The distance doesn't decide it: on Dartz the holes through the hollow inside his hair (closed
+by the skull cap) passed 3.6 to 12.6 units from the head's middle, and the ones left between a hanging lock and his neck 11 to 14. A
+hole through the head is one to close ([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)); background between
+pieces is hair or clothes design. The game's Pegasus shows none in his head.
+
+**Keep a baseline.** Run it before changing a head, hair or clothes and keep the `report.json`; run it after with `--baseline`: a hole
+that is new, or more than a quarter bigger, is boxed red and the command fails. Against his file from before the skull cap, today's
+Dartz passes; the other way round it names the 14 holes the cap closed.
 
 A faster first look from inside: rays from the head's middle in every direction (a few thousand), counting those that meet nothing.
 A closed head lets them out only through the neck. It doesn't see the hollow between hair and skull, so finish with the shots.
