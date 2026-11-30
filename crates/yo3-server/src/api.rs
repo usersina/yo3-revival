@@ -591,7 +591,7 @@ impl Api {
                 let lines = if line.trim().eq_ignore_ascii_case("field") {
                     // The command line gets the whole line, both Decks and Extra Decks too.
                     let (mut lines, whole) = duel.locked().dev_field_whole();
-                    if !whole.is_empty() { lines.retain(|l| !l.starts_with("With both Decks")); lines.push(whole) }
+                    if !whole.is_empty() { lines.retain(|l| !l.starts_with("Both Decks")); lines.push(whole) }
                     lines
                 } else {
                     let commands = crate::devduel::parse(line, &world.card_names)?;

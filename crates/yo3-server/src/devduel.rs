@@ -378,8 +378,7 @@ pub fn field_lines(state: &Json, team: usize) -> (Vec<String>, String) {
     }
     if !line.is_empty() { lines.push(line) }
     if !piles.is_empty() {
-        lines.push("With both Decks (in order, from the top) and Extra Decks: the server log's [dev] field line, or \
-                    `yo3-server dev NAME field`.".into());
+        lines.push("Both Decks (from the top) and Extra Decks: the log's [dev] field line, `yo3-server dev NAME field`.".into());
     }
     (lines, whole)
 }
