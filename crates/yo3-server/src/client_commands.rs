@@ -167,8 +167,7 @@ pub const CLIENT_COMMANDS: &[ClientCommand] = &[
     c(1021, "?", &[], 883, NoHandler),
     c(1022, "an acknowledgement request", &[POP], 57170, NotSent("the client answers it with duelRequestName 8 {player} \
          (0x521980); the connection DLL's settle marker (0x5F1) paces the batches instead (#11)")),
-    c(1023, "a pile's count", &[POP], 2484, NotSent("Konami's opening put only each pile's top card in the table and set the \
-         counts with it; ours puts every card in the table, and the moves keep the counts (docs/protocol.md)")),
+    c(1023, "a pile's count", &[POP], 2484, Sent(State)),
     c(1024, "?", &[POP], 895, Undecided("the pop keeps it (0x522F88); its reader is unread")),
     c(1025, "?", &[POP], 386, Undecided("the pop keeps it (0x522E95); its reader is unread")),
     c(1027, "?", &[POP], 5, Undecided("the pop keeps it (0x522FA0); its reader is unread")),

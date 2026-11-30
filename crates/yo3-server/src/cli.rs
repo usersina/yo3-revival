@@ -84,6 +84,10 @@ pub struct Args {
     /// Every player's extra deck in a duel, as CARD_Prop rows (to test an extra deck summon).
     #[arg(long, value_delimiter = ',')]
     pub duel_extra: Vec<u16>,
+    /// Testing aid (#97 spike): NPC duels are tag duels; the player's partner, played by the bot, has this main deck
+    /// (CARD_Prop rows repeated to 40), the NPC's partner a copy of the NPC's.
+    #[arg(long, value_delimiter = ',')]
+    pub duel_tag: Vec<u16>,
     /// Cards every duel starts with: `TEAM:PLACE:ID,...` (between players team 0 goes first, 1 second; against the computer
     /// team 0 is the player, 1 the computer; places hand, mzone, mzone-def, mzone-set, szone, szone-set, grave, banished;
     /// Konami ids), added to that side's deck and moved there as the duel starts: `--duel-field 0:mzone:9709,1:hand:4342`

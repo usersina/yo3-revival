@@ -636,6 +636,8 @@ pub struct World {
     pub test_deck: Option<Vec<u16>>,
     /// Testing aid: every player's extra deck in a duel, as CARD_Prop rows.
     pub test_extra: Option<Vec<u16>>,
+    /// Testing aid (#97 spike): NPC duels are tag duels, the player's partner (the bot) with this deck (CARD_Prop rows).
+    pub test_tag: Option<Vec<u16>>,
     /// Testing aid: every duel between players' turn and total clocks in seconds (0: off), over a hosted duel's.
     pub test_times: Option<(u32, u32)>,
     /// Testing aid: cards every duel between players starts with in the hand or on the field (`--duel-field`).
@@ -843,6 +845,7 @@ impl World {
             test_regulation: None,
             test_deck: None,
             test_extra: None,
+            test_tag: None,
             test_field: None,
             test_times: None,
             duel_check: false,

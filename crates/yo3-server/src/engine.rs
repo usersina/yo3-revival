@@ -164,6 +164,8 @@ pub struct Engine {
     counted: bool,
     /// A testing aid: cards of the next duel's decks moved to the hand or the field as it starts ([`Engine::spawn_at_start`]).
     field: Vec<Spawn>,
+    /// Tag duels (#97 spike): each engine team's partner's (main, extra), as Konami ids.
+    partners: Option<[(Vec<u16>, Vec<u16>); 2]>,
     /// Started with the anime card versions (and they were available).
     anime: bool,
     /// The house rule on revival it plays by.
@@ -266,7 +268,7 @@ impl Engine {
                 }
             }
         });
-        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, recording: None, recorder: None, started: None, counted: false, field: vec![], anime: false, revival: Revival::Official })
+        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, revival: Revival::Official })
     }
 
     pub fn identity(&mut self) -> io::Result<Json> {
@@ -323,6 +325,11 @@ impl Engine {
         self.field = cards;
     }
 
+    /// The next duel is a tag duel: each engine team's partner's (main, extra) decks as Konami ids (#97 spike).
+    pub fn tag_partners(&mut self, partners: [(Vec<u16>, Vec<u16>); 2]) {
+        self.partners = Some(partners);
+    }
+
     /// Starts a duel with `lp` each; team 0 goes first. Decks are (main, extra) as Konami card ids.
     pub fn new_duel(&mut self, seed: u64, lp: u32, decks: [(&[u16], &[u16]); 2]) -> io::Result<Answer> {
         self.new_duel_named(seed, lp, decks, &HashMap::new())
@@ -342,7 +349,12 @@ impl Engine {
             .flat_map(|(main, extra)| main.iter().chain(extra.iter()))
             .filter_map(|cid| names.get(cid).map(|name| (cid.to_string(), name)))
             .collect();
-        let decks: Vec<Json> = decks.iter().map(|(main, extra)| json!({ "main": main, "extra": extra })).collect();
+        let partners = self.partners.take();
+        let decks: Vec<Json> = decks.iter().enumerate().map(|(t, (main, extra))| {
+            let mut deck = json!({ "main": main, "extra": extra });
+            if let Some(p) = &partners { deck["partner"] = json!({ "main": p[t].0, "extra": p[t].1 }); }
+            deck
+        }).collect();
         let skills: Vec<Json> = skills.iter().map(|(team, skill)| json!({ "player": team, "skill": skill })).collect();
         let field: Vec<Json> = std::mem::take(&mut self.field).iter().map(Spawn::json).collect();
         self.call(json!({ "op": "new", "seed": seed, "lp": lp, "decks": decks, "names": used, "skills": skills, "field": field }))

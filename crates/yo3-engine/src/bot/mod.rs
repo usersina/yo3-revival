@@ -178,6 +178,8 @@ pub struct Setup {
     pub lp: u32,
     /// (team, location, passcode), in the order the cards were made.
     pub cards: Vec<(u8, u32, u32)>,
+    /// Tag duels: the partners' cards (team, location, passcode), made after `cards` as each team's duelist 1.
+    pub partners: Vec<(u8, u32, u32)>,
     /// The skills given, as (team, Lua call), loaded after the cards (see [`skill_call`]).
     pub skills: Vec<(u8, String)>,
 }
@@ -324,6 +326,9 @@ pub(crate) fn build(library: &Arc<Library>, setup: &Setup, history: &[Vec<u8>]) 
     load_house_rules(&mut duel);
     for &(team, location, code) in &setup.cards {
         duel.new_card(team, 0, code, team, location, 0, POSITION_FACEDOWN_DEFENSE);
+    }
+    for &(team, location, code) in &setup.partners {
+        duel.new_card(team, 1, code, team, location, 0, POSITION_FACEDOWN_DEFENSE);
     }
     give_skills(&mut duel, setup);
     duel.start();

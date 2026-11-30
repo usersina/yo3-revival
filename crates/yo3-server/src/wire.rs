@@ -175,6 +175,9 @@ pub mod cmd {
         /// its label. After that each pile counts itself (a card landing +1, 0x4FBF30; leaving -1, 0x5000E0), so
         /// without it the deck pile starts at 0 and never shows.
         DECK_RESET = 0x16,
+        /// A pile's count {player, zone 0xC extra deck | 0xD deck | 0xE graveyard, count} (the pop's case 0x3FF, 0x522A50):
+        /// the engine's per-zone count DeckReset then shows (Konami's openings set the piles with it). Tag duels' swaps.
+        PILE_COUNT = 1023,
         /// Card Swap between a match's duels (DuelManager 0x50FC00 takes it to 0x50FDF0), instead of the next janken's
         /// 1500.
         SWAP_BETWEEN_DUELS = 1504,

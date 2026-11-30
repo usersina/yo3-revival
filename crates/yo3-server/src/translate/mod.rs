@@ -401,7 +401,7 @@ pub const ENGINE_MESSAGES: &[(u64, &str, Handling)] = &{
         (142, "MSG_ANNOUNCE_CARD", Asked),
         (143, "MSG_ANNOUNCE_NUMBER", Asked),
         (160, "MSG_CARD_HINT", Ignored("a text label EDOPro's client puts on a card (a declared name or number); the client has no per-card label command, and the declaring window names the choice")),
-        (161, "MSG_TAG_SWAP", NOT_HERE),
+        (161, "MSG_TAG_SWAP", Shown),
         (162, "MSG_RELOAD_FIELD", NOT_HERE),
         (163, "MSG_AI_NAME", NOT_HERE),
         (164, "MSG_SHOW_HINT", NOT_HERE),
@@ -460,6 +460,10 @@ enum Steps {
 
 #[derive(Clone)]
 pub struct Translator {
+    /// Tag duels (#97 spike): each client side's partner's cards off the field (Deck and hand together, and the Extra
+    /// Deck), swapped in at MSG_TAG_SWAP; and whether that side's partner plays now.
+    bench: [Option<(Vec<Card>, Vec<Card>)>; 2],
+    partner_turn: [bool; 2],
     /// The client's engine player of team 0.
     first: u32,
     sides: [Side; 2],
@@ -697,6 +701,8 @@ impl Translator {
             }
         }
         let t = Translator {
+            bench: [None, None],
+            partner_turn: [false; 2],
             first,
             sides,
             cards,

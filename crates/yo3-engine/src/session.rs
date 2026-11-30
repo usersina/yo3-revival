@@ -180,7 +180,7 @@ impl Session {
         self.duel = Some(duel);
         self.last_field = None;
         self.prints = Prints::default();
-        let mut setup = Setup { seed: seeds, lp, cards: vec![], skills: vec![] };
+        let mut setup = Setup { seed: seeds, lp, cards: vec![], partners: vec![], skills: vec![] };
         self.history.clear();
         self.pool.reset();
         self.knowledge = [None, None];
@@ -199,6 +199,20 @@ impl Session {
                             setup.cards.push((t as u8, location, code));
                         }
                         _ => self.log.borrow_mut().lines.push(format!("no passcode for cid {cid}")),
+                    }
+                }
+            }
+        }
+        // Tag duels: a deck's `partner` {main, extra} is its team's duelist 1. The core swaps the turn player's Deck, hand and
+        // Extra Deck with the partner's at each new turn after the first (MSG_TAG_SWAP).
+        for (t, deck) in req["decks"].as_array().into_iter().flatten().enumerate() {
+            for (key, location) in [("main", LOCATION_DECK), ("extra", LOCATION_EXTRA)] {
+                for cid in deck["partner"][key].as_array().into_iter().flatten() {
+                    let cid = cid.as_u64().unwrap_or(0) as u32;
+                    let code = self.prints.resolve(&self.cards.borrow(), cid, names[cid.to_string()].as_str());
+                    if let Some(code) = code.filter(|&c| c != 0) {
+                        self.duel.as_mut().unwrap().new_card(t as u8, 1, code, t as u8, location, 0, POSITION_FACEDOWN_DEFENSE);
+                        setup.partners.push((t as u8, location, code));
                     }
                 }
             }
@@ -1069,6 +1083,48 @@ mod tests {
         let passcode = |cid: u32| cards.passcode(cid).unwrap_or(0) as u64;
         assert!(codes(&teams, 1, "mzone").contains(&passcode(BLUE_EYES)), "Blue-Eyes on the bot's field: {teams}");
         assert!(codes(&teams, 0, "grave").contains(&passcode(SUMMONED_SKULL)), "Summoned Skull destroyed: {teams}");
+    }
+
+    #[test]
+    fn a_tag_duel_swaps_the_turn_players_deck_and_hand_spike_issue_97() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Each team: duelist 0 and a partner (duelist 1) with a Deck of their own, all four played by the bot.
+        let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
+        let deck = |cid: u32| json!(vec![cid; 40]);
+        let decks = json!([
+            { "main": deck(CELTIC_GUARDIAN), "extra": [], "partner": { "main": deck(KURIBOH), "extra": [] } },
+            { "main": deck(SUMMONED_SKULL), "extra": [], "partner": { "main": deck(BLUE_EYES), "extra": [] } },
+        ]);
+        let new = json!({ "op": "new", "seed": 5, "lp": 8000, "decks": decks, "names": {} });
+        let mut answer: Json = serde_json::from_str(&session.handle(&new.to_string())).unwrap();
+        let (mut turns, mut swaps, mut copies_agree) = (vec![], 0, true);
+        for _ in 0..600 {
+            assert_eq!(answer["errors"], json!([]), "{answer}");
+            for m in answer["messages"].as_array().into_iter().flatten() {
+                if m["type"] == msg::NEW_TURN {
+                    turns.push(m["player"].as_u64().unwrap());
+                }
+                if m["type"] == msg::TAG_SWAP {
+                    swaps += 1;
+                    let hand: Vec<u64> = m["hand"].as_array().unwrap().iter().map(|c| c["code"].as_u64().unwrap()).collect();
+                    eprintln!("turn {} swap: player {} deck {} hand {:?}", turns.len(), m["player"], m["deck_size"], hand);
+                }
+            }
+            if answer["status"] != "await" || turns.len() > 9 {
+                break;
+            }
+            let thought: Json = serde_json::from_str(&session.handle(&json!({ "op": "think" }).to_string())).unwrap();
+            answer = serde_json::from_str(&session.handle(&json!({ "op": "respond", "response": thought["response"] }).to_string())).unwrap();
+            if turns.len() == 5 && copies_agree {
+                let library = session.cards.borrow().library.clone();
+                let crate::bot::Copy(mut copy) = crate::bot::build(&library, &session.setup, &session.history).expect("a copy");
+                copies_agree = copy.query_field() == session.duel.as_mut().unwrap().query_field();
+                assert!(copies_agree, "the bot's copy of a tag duel is the duel");
+            }
+        }
+        eprintln!("turns {turns:?}, swaps {swaps}");
+        assert!(turns.len() >= 6, "the duel went on: {turns:?}");
+        assert_eq!(swaps, turns.len() - 1, "one swap each new turn after the first");
     }
 
     #[test]

@@ -586,6 +586,12 @@ impl DuelSession {
         // Engine team 0 goes first.
         let teams = if first == CLIENT { [decks[0], decks[1]] } else { [decks[1], decks[0]] };
         let (mut m0, e0, mut m1, e1) = (cids(&teams[0].main), cids(&teams[0].extra), cids(&teams[1].main), cids(&teams[1].extra));
+        // Tag duels (#97 spike): the player's partner plays --duel-tag's deck, the NPC's a copy of the NPC's.
+        let tag = self.world.test_tag.as_ref().map(|rows| {
+            let mine: Vec<u16> = rows.iter().copied().cycle().take(40).collect();
+            [mine, npc.main.clone()]
+        });
+        let tag_cids = tag.as_ref().map(|t| if first == CLIENT { (cids(&t[0]), cids(&t[1])) } else { (cids(&t[1]), cids(&t[0])) });
         // The core deals in the order the cards were added (each new card goes on top; live, every duel opened
         // with the same hand), so the decks are shuffled here.
         self.shuffle(&mut m0);
@@ -594,6 +600,11 @@ impl DuelSession {
         let mut engine = Engine::start_rules(dir, anime, revival).map_err(|e| tracing::warn!("rules engine not started: {e}")).ok()?;
         if self.world.duel_check { engine.record(); }
         if !spawns.is_empty() { engine.spawn_at_start(spawns); }
+        if let Some((mut p0, mut p1)) = tag_cids {
+            self.shuffle(&mut p0);
+            self.shuffle(&mut p1);
+            engine.tag_partners([(p0, vec![]), (p1, vec![])]);
+        }
         let player = self.player_id.map(|id| self.hub.locked().recording_seat(id))
             .unwrap_or(crate::recordings::Seat { player_id: None, name: String::new() });
         let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned().unwrap_or_else(|| "the computer".into());
@@ -647,6 +658,7 @@ impl DuelSession {
         translator.allow_surrender(!entry.no_surrender);
         translator.card_kinds(view.card_kinds.clone());
         table.extend(translator.extra_decks([&entry.deck.extra, &npc.extra]));
+        if let Some(t) = &tag { translator.partners([(&t[0], &[]), (&t[1], &[])]); }
         let opening = translator.opening(lp);
         self.engine = Some((engine, translator));
         self.first = Some(first);
@@ -726,6 +738,13 @@ impl DuelSession {
             }
             let last = a.messages.last();
             let (true, Some(last)) = (a.status == "await", last) else { break };
+            // Tag duels (#97 spike): the player's partner's prompts are the bot's.
+            let team = last["player"].as_u64().unwrap_or(0);
+            if translator.prompted(last) && translator.partner_playing(team) {
+                let response = engine.think(style.clone()).unwrap_or_default();
+                answer = engine.respond(response);
+                continue;
+            }
             match translator.prompt(last) {
                 Prompt::Answer(response) => {
                     if repeats.stuck(last) {

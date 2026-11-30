@@ -10,6 +10,10 @@ impl Translator {
         let staged = self.staged.take();
         let mut out = self.unstage_n(staged);
         for (i, m) in messages.iter().enumerate() {
+            if m["type"] == crate::ocg::msg::TAG_SWAP {
+                out.extend(self.tag_swap(m));
+                continue;
+            }
             let event = match Event::lenient(m) {
                 Ok(Some(event)) => event,
                 Ok(None) => {
@@ -426,6 +430,84 @@ impl Translator {
         };
         let own = (0..2).find(|&p| self.side(p as u64) == CLIENT).unwrap_or(0);
         vec![command(cmd::ZONES_USABLE, [usable(own) | usable(1 - own) << 16, 0, 0, 0]), command(cmd::RELATIONS_REDRAW, [0; 4])]
+    }
+
+    /// Tag duels (#97 spike): each side's partner's Deck (main, extra) as CARD_Prop rows, kept off the table until their
+    /// first turn. Uids follow the duel's.
+    pub fn partners(&mut self, decks: [(&[u16], &[u16]); 2]) {
+        let mut uid = self.sides.iter().flat_map(|s| s.zones.values()).flatten().map(|c| c.uid).max().unwrap_or(0) + 0x800;
+        for (p, (main, extra)) in decks.iter().enumerate() {
+            let mut card = |row: &u16| { uid += 1; Card { uid, row: *row } };
+            self.bench[p] = Some((main.iter().map(&mut card).collect(), extra.iter().map(&mut card).collect()));
+        }
+    }
+
+    /// Whether engine team `team`'s partner plays now (its prompts are the partner's, not the client's).
+    pub fn partner_playing(&self, team: u64) -> bool {
+        self.partner_turn[self.side(team) as usize]
+    }
+
+    /// MSG_TAG_SWAP {player, deck_size, hand, extra}: the turn player's Deck, hand and Extra Deck change places with their
+    /// partner's. On the client: the hand goes back onto the Deck, the Deck becomes the partner's (its table entries
+    /// and count, 1023 + DeckReset), the partner's hand is drawn, and the Extra Deck is the partner's.
+    pub(super) fn tag_swap(&mut self, m: &Json) -> Vec<Message> {
+        let p = self.side(m["player"].as_u64().unwrap_or(0));
+        let side = p as usize;
+        let Some((mut pool, mut extra_in)) = self.bench[side].take() else { return vec![] };
+        let cid_of = |cards: &HashMap<u16, CardStats>, c: &Card| cards.get(&c.row).map(|s| s.cid).unwrap_or(0);
+        let mut out = vec![];
+        // The hand back onto the Deck, last card first.
+        while let Some(&card) = self.sides[side].zone(zone::HAND).last() {
+            let i = self.sides[side].zone(zone::HAND).len() - 1;
+            let cid = cid_of(&self.cards, &card);
+            let from = Place { player: p, zone: zone::HAND, index: i, face_up: false, defense: false };
+            let to = Place { player: p, zone: zone::DECK, index: 0, face_up: false, defense: false };
+            out.extend(self.relocate(cid, from, to));
+        }
+        let out_deck = std::mem::take(self.sides[side].zone(zone::DECK));
+        let out_extra = std::mem::take(self.sides[side].zone(zone::EXTRA));
+        // The partner's hand by its ids, taken out of their cards; the rest is their Deck.
+        let mut hand = vec![];
+        for c in m["hand"].as_array().into_iter().flatten() {
+            let cid = c["cid"].as_u64().unwrap_or(0) as u16;
+            if let Some(at) = pool.iter().position(|card| cid_of(&self.cards, card) == cid) {
+                hand.push(pool.remove(at));
+            }
+        }
+        // The Deck with the hand on top, then drawn.
+        let mut deck = hand.clone();
+        deck.extend(pool);
+        let hidden = self.hidden[side];
+        for (i, c) in deck.iter().enumerate() {
+            let shown = if hidden { 0 } else { c.row as u32 };
+            out.push(Cmd::Card { uid: c.uid, open: false, row: shown, place: table_place(p, zone::DECK, i) }.message());
+        }
+        out.push(command(cmd::PILE_COUNT, [p, zone::DECK, deck.len() as u32, 0]));
+        out.push(command(cmd::DECK_RESET, [p, zone::DECK, 0, 0]));
+        *self.sides[side].zone(zone::DECK) = deck;
+        for c in &hand {
+            out.extend(self.draw(p, cid_of(&self.cards, c)));
+        }
+        // The Extra Deck: the partner's, in the engine's order.
+        let mut ordered = vec![];
+        for c in m["extra"].as_array().into_iter().flatten() {
+            let cid = c["cid"].as_u64().unwrap_or(0) as u16;
+            if let Some(at) = extra_in.iter().position(|card| cid_of(&self.cards, card) == cid) {
+                ordered.push(extra_in.remove(at));
+            }
+        }
+        ordered.extend(extra_in);
+        for (i, c) in ordered.iter().enumerate() {
+            let shown = if hidden { 0 } else { c.row as u32 };
+            out.push(Cmd::Card { uid: c.uid, open: false, row: shown, place: table_place(p, zone::EXTRA, i) }.message());
+        }
+        out.push(command(cmd::PILE_COUNT, [p, zone::EXTRA, ordered.len() as u32, 0]));
+        out.push(command(cmd::DECK_RESET, [p, zone::EXTRA, 0, 0]));
+        *self.sides[side].zone(zone::EXTRA) = ordered;
+        with_card_ids(&self.cards, &mut out);
+        self.bench[side] = Some((out_deck, out_extra));
+        self.partner_turn[side] = !self.partner_turn[side];
+        out
     }
 
     /// A deck card with that id moves to the end of the hand.
