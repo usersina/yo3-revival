@@ -349,7 +349,10 @@ fn options(m: &Json, board: &Board, hint: Option<u64>) -> Option<Vec<Json>> {
             for (key, action) in [("summons", idle::SUMMON), ("special_summons", idle::SPSUMMON), ("activates", idle::ACTIVATE),
                 ("monster_sets", idle::MONSTER_SET), ("spell_sets", idle::SPELL_SET), ("pos_changes", idle::REPOS)]
             {
-                out.extend((0..len(key)).map(|i| Response::IdleCmd { action, index: Some(i) }.json()));
+                // A monster that would destroy itself on arrival is no option (#103: a look-ahead read just after the
+                // summon, before the core destroyed it, saw a 3000 ATK monster on the field).
+                let arrives = |i: &usize| action != idle::SPSUMMON || !board.self_destroys(m[key][*i]["code"].as_u64().unwrap_or(0) as u32);
+                out.extend((0..len(key)).filter(arrives).map(|i| Response::IdleCmd { action, index: Some(i) }.json()));
             }
             out
         }

@@ -176,6 +176,20 @@ impl Board {
         is_flip(&self.library, code)
     }
 
+    /// Whether the monster would destroy itself on arrival (#103): a "Malefic" monster with no face-up Field Spell on the
+    /// field ("If there is no face-up Field Spell on the field, destroy this card": Paradox summoned his Malefics one by
+    /// one with no Malefic World, each destroyed at once).
+    pub fn self_destroys(&self, code: u32) -> bool {
+        const SET_MALEFIC: u64 = 0x23;
+        const TYPE_FIELD: i64 = 0x80000;
+        let malefic = self.library.row(code).is_some_and(|r| {
+            let mut s = r[7] as u64;
+            std::iter::from_fn(|| (s != 0).then(|| { let c = s & 0xFFFF; s >>= 16; c })).any(|c| c & 0xFFF == SET_MALEFIC)
+        });
+        let field_up = self.sides.iter().flat_map(|s| &s.spells).any(|s| s.faceup && s.kind.is_some_and(|k| k & TYPE_FIELD != 0));
+        malefic && !field_up
+    }
+
     pub fn base_atk(&self, code: u32) -> i32 {
         self.library.row(code).map_or(0, |r| r[2] as i32)
     }

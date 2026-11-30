@@ -203,7 +203,7 @@ pub fn in_copy(m: &Json, me: u8, board: &Board, hint: Option<u64>) -> Json {
         let k = &board.knowledge;
         let code = |c: &Json| u(&c["code"]) as u32;
         if !board.style.plain_copies
-            && let Some(i) = list(m, "special_summons").iter().position(|c| k.is_boss(code(c)))
+            && let Some(i) = list(m, "special_summons").iter().position(|c| k.is_boss(code(c)) && !board.self_destroys(code(c)))
         {
             return Response::IdleCmd { action: idle::SPSUMMON, index: Some(i) }.json();
         }

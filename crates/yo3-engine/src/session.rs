@@ -1111,6 +1111,51 @@ mod tests {
     const SPAWN_MONSTER: u64 = 4;
     const SPAWN_HAND: u64 = 2;
 
+    /// Issue #103: Paradox Special Summoned his Malefics one by one with no Field Spell out, each destroyed at once ("If
+    /// there is no face-up Field Spell on the field, destroy this card"). The bot keeps a Malefic in hand then, and summons
+    /// it with a Field Spell face-up.
+    #[test]
+    fn the_bot_summons_a_malefic_only_with_a_field_spell_out() {
+        let Some(vendor) = fetched_vendor() else { return };
+        const MALEFIC_BLUE_EYES: u32 = 8864;
+        const MYSTIC_PLASMA_ZONE: u32 = 4937;
+        const MALEFIC_CODE: u64 = 9433350;
+        const SPAWN_SZONE: u64 = 8;
+        let mut bot_deck = vec![KURIBOH; 40];
+        bot_deck[0] = MALEFIC_BLUE_EYES;
+        bot_deck[4] = CELTIC_GUARDIAN;
+        bot_deck[5] = CELTIC_GUARDIAN;
+        const WARWOLF: u32 = 6960;
+        const VORSE_RAIDER: u32 = 5004;
+        bot_deck[6] = WARWOLF;
+        bot_deck[7] = VORSE_RAIDER;
+        bot_deck[8] = SUMMONED_SKULL;
+        bot_deck[1] = BLUE_EYES;
+        bot_deck[2] = BLUE_EYES;
+        // No Field Spell to draw in the first part: with one the bot rightly plays it first.
+        let mut with_field = bot_deck.clone();
+        with_field[3] = MYSTIC_PLASMA_ZONE;
+        let in_hand = json!({ "player": 1, "location": SPAWN_HAND, "position": 10, "cid": MALEFIC_BLUE_EYES });
+        // Kaiba's style (npc_characters.json), facing Summoned Skull, as live.
+        let kaiba = json!({ "aggression": 0.9, "caution": 0.0 });
+        let skull = json!({ "player": 0, "location": SPAWN_MONSTER, "position": 1, "cid": SUMMONED_SKULL });
+        // and as live, the bot's own monsters facing an empty field.
+        let vorse = json!({ "player": 1, "location": SPAWN_MONSTER, "position": 1, "cid": CELTIC_GUARDIAN });
+        let at = |cid: u32, position: u64| json!({ "player": 1, "location": SPAWN_MONSTER, "position": position, "cid": cid });
+        // The live board (2026-11-30): Gene-Warped Warwolf and Summoned Skull in Defense Position, Vorse Raider and
+        // Blue-Eyes in Attack Position, the opponent's field empty.
+        let live = vec![in_hand.clone(), at(WARWOLF, 4), at(VORSE_RAIDER, 1), at(BLUE_EYES, 1), at(SUMMONED_SKULL, 4)];
+        let boards = [vec![in_hand.clone(), skull], vec![in_hand.clone(), vorse.clone(), vorse], live];
+        for (style, board) in [json!(null), kaiba].iter().flat_map(|s| boards.iter().map(move |b| (s.clone(), b))) {
+            let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &bot_deck], board, style.clone());
+            assert!(!codes(&teams, 1, "grave").contains(&MALEFIC_CODE) && !codes(&teams, 1, "mzone").contains(&MALEFIC_CODE),
+                "kept, not summoned to its destruction ({style}): {}", teams[1]);
+        }
+        let field = json!({ "player": 1, "location": SPAWN_SZONE, "position": 1, "cid": MYSTIC_PLASMA_ZONE });
+        let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &with_field], &[in_hand, field], json!(null));
+        assert!(codes(&teams, 1, "mzone").contains(&MALEFIC_CODE), "with a Field Spell out it summons it: {}", teams[1]);
+    }
+
     #[test]
     fn the_bot_attacks_for_the_win() {
         let Some(vendor) = fetched_vendor() else { return };
