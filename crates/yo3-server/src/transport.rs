@@ -306,6 +306,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                         Box::pin(net::secured(tls, "front", log, idle, pace, trail, move |outbox| {
                             let mut front = FrontSession::new(account, world, hub, outbox);
                             front.set_identity(identity);
+                            front.set_peer(peer.ip());
                             front.set_tunnel_duel_port(port);
                             front.set_directory(accounts);
                             move |p: &yo3_proto::Packet| front.handle(p)
@@ -313,8 +314,9 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                     }
                     Role::Duel => Box::pin(net::secured(tls, "duel", log, idle, pace, trail, move |outbox| {
                         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
-                        let mut duel = crate::duel::DuelSession::new(world, hub, seed).with_outbox(outbox).with_identity(identity);
-                        move |p: &yo3_proto::Packet| duel.handle(p)
+                        let duel = Arc::new(std::sync::Mutex::new(crate::duel::DuelSession::new(world, hub, seed).with_outbox(outbox).with_identity(identity)));
+                        duel.locked().set_handle(Arc::downgrade(&duel));
+                        move |p: &yo3_proto::Packet| duel.locked().handle(p)
                     })).await,
                     Role::Http => {
                         let mut header = vec![];

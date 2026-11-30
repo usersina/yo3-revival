@@ -1284,6 +1284,28 @@ DuelManager (scene `0xFFFFD8FD`, constructor `0x50E470`) picks its first state b
 | `0x50F690` state 1     | (none: waits for front flag `0x8000`)                                                                                                                                                                  | push `0x22C4`, which the global dispatcher keeps in slot 20 and flags (`0x4F4F34`) | items found by their `name` field (`0x531EB0`): `duelData` {`host` string, `port` int}, and its sub-item `rule`, which replaces MainGamen `+0x88C` (`match_type` read from it). Host and port go to DuelServerConnection (`+0x78`, `+0x94`), which connects | tracer: `host`, `port`, `name`, `match_type` found; live: the duel connection opens | confirmed; `rule` = the item of the duel's `0x17AC` (**guess**: only `match_type` is read so far) |
 | `0x50F690` state 2     | **duel connection**: `0x200A {player_id, autoSet}` (`autoSet` from the `duelOption` `auto_place`), unless MainGamen `+0x8BC` is set; then heartbeats `0x2724` every 30 s (`0x4F1730`)                  | no reply: the server starts the janken (see "Duel connection")                     |                                                                                                                                                                                                                                                             | live: `{autoSet 1, player_id 1002}`                                                 | confirmed                                                                                         |
 
+### Debug duels (#104)
+
+With the live setting `debug-duels` on when an NPC duel starts, the player's engine team gets a hidden power (the
+engine's `skills.lua` `YO3Dev`): a continuous `EVENT_FREE_CHAIN` effect with no card, which the core lists among the
+Main Phase activations (`processor.cpp` IdleCommand, `activates` entry with code 0, location 0 and the description
+`0x7FF00000 << 20 | 2`), and offers alone as a `MSG_SELECT_CHAIN` at quieter moments (PointEvent steps 30 and 32). An
+admin's `!dev` chat line (`front/commands.rs`, `devduel.rs`; admin: the Admin role, or a player on the server's own PC)
+queues commands; at the player's next Main or Battle Phase choice the server activates the power for them and answers
+its questions: the command (`ANNOUNCE_NUMBER`), a card (`ANNOUNCE_CARD`), digits in base 200, and where a card put on
+the field goes (`SELECT_PLACE`). The duel moves only by answers, so the bot's copies and the recordings replay it. The
+server declines the power's chain chances, and leaves out its hints (`HINT_SELECTMSG` with its texts, the core's echo of
+each declared number or card) from what the client sees; the client never has it in a command map (no card, no place).
+
+A card a command makes (`Duel.CreateToken` with any card's code, not a token) comes to the client as a token does: its
+table entry (`1000`) at its place, then a move (`0x1A`) that makes the card object. Its uid is from `0x3000` (below the
+tokens' `0x4000`), so the duel check compares it by id. On the field the move is onto its own slot; in the hand or a
+pile it comes from one of its owner's empty field slots, since the client takes a moving card out of its source pile by
+index and counts that pile down. **Status: confirmed** (`tests/dev_duels.rs` with both seats' client models; live
+2026-11-30: Blue-Eyes White Dragon in the hand, a face-down Summoned Skull for the opponent, Mystic Plasma Zone in the
+Field Zone raising Giant Orc to 2700, Dark Magician in the Graveyard, the opponent's LP at ∞, two draws; the duel went on
+normally, Kaiba playing the created Summoned Skull).
+
 ### Duels between players (automatic matching)
 
 The menu bar's duel button (`go_duel` in `main_menubar.swf`, enabled once the main screen unlocks) calls `GoDuel`

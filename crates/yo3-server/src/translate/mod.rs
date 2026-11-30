@@ -571,6 +571,10 @@ pub struct Translator {
     /// swap of the Graveyards: MSG_MOVE to location 0, then from it): each one's Konami id, the place it left and its
     /// mirror card's uid, which the mirror still holds it by until the second move.
     limbo: Vec<(u16, Place, u32)>,
+    /// A debug duel's command is running (#104, `devduel`): a card arriving from no place is one it made, not a token;
+    /// the next uid for such a card.
+    creating: bool,
+    next_created: u32,
     /// The card list open is a mixed one (see `card_list`), and how many table entries it staged.
     mixed: bool,
     /// The card list open stands for SELECT_OPTION's options (the client has no labels for them).
@@ -631,6 +635,11 @@ impl Translator {
 
     /// The client's token cards (CARD_Prop rows, ids 3900-3999) by name: EDOPro's tokens have no Konami id, so the
     /// sidecar names them.
+    /// Whether a debug duel's command runs now (#104): cards arriving from no place are the ones it makes.
+    pub fn creating(&mut self, on: bool) {
+        self.creating = on;
+    }
+
     pub fn tokens(&mut self, rows: HashMap<String, Vec<u16>>) {
         self.token_rows = rows;
     }
@@ -748,6 +757,8 @@ impl Translator {
             declared: 0,
             revealing: vec![],
             limbo: vec![],
+            creating: false,
+            next_created: FIRST_CREATED_UID,
             materials: vec![],
             mixed: false,
             option_cards: false,

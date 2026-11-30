@@ -69,6 +69,16 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-11-30 — Debug duels, and the chat's word filter off
+
+Issue #104's first slice. A command typed mid-duel can't be pushed into a waiting engine without putting the bot's copies
+and the recordings out of step (they replay a duel from its answers), so the player gets a hidden power the core lists
+among the Main Phase choices, and the server activates it and answers its questions from the command: everything stays
+an answer. Any card can be made (`Duel.CreateToken` with its code); the client takes it as a token, from its own uid range
+and, for the hand and piles, from an empty field slot (the client counts a move's source pile down). Live, the first
+`!dev place blue-eyes white dragon` arrived as "****on": the game stars listed words even inside others, so the
+connection DLL turns that filter off.
+
 ## 2026-11-30 — One file per NPC, with schemas
 
 `engine/added/npcs.json` had grown to 560 KB with 59 NPCs. It is now one file per NPC, `engine/added/npcs/custom/25-dartz.json`

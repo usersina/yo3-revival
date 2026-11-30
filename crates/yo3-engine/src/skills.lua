@@ -85,3 +85,85 @@ function YO3Skill.Spawn(p,code,loc,pos)
 	end)
 	Duel.RegisterEffect(e,p)
 end
+
+-- Debug duels (issue #104, the server's `debug-duels` setting): a hidden power of the player's, which the server
+-- activates for them when a `!dev` command waits. Its operation asks the player which command to run and with what (a
+-- number, a card), and the server answers those questions from the command itself: everything the duel does stays an
+-- answer to a question, so the duel bot's copies and the recordings replay it as they replay any duel. It is a
+-- continuous FREE_CHAIN effect, which the core lists among the Main and Battle Phase choices (and offers at quieter
+-- moments) without a chain: nothing answers it, nothing sees it activate.
+--
+-- The questions, each after a hint of its skill string (cards.rs `skill_string`): 2 the command (a number: 0 done), 3
+-- a card (a card declaration), 4 one digit of a number (base YO3Dev.BASE, the most significant first).
+YO3Dev={BASE=200}
+YO3Dev.DESC=(0x7FF00000<<20)|2
+local DEV_CARD, DEV_DIGIT=(0x7FF00000<<20)|3, (0x7FF00000<<20)|4
+local digits={}
+for i=0,YO3Dev.BASE-1 do digits[#digits+1]=i end
+local function number(p,width)
+	local n=0
+	for _=1,width do
+		Duel.Hint(HINT_SELECTMSG,p,DEV_DIGIT)
+		n=n*YO3Dev.BASE+Duel.AnnounceNumber(p,table.unpack(digits))
+	end
+	return n
+end
+-- Where `place` and `move` put a card (the second number of those commands).
+YO3Dev.HAND, YO3Dev.DECK_TOP, YO3Dev.DECK_BOTTOM, YO3Dev.EXTRA, YO3Dev.GRAVE = 1, 2, 3, 4, 5
+YO3Dev.BANISHED, YO3Dev.BANISHED_DOWN, YO3Dev.MZONE, YO3Dev.SZONE, YO3Dev.FZONE = 6, 7, 8, 9, 10
+local function put(tc,p,place,pos,zone)
+	if place==YO3Dev.HAND then Duel.SendtoHand(tc,p,REASON_RULE)
+	elseif place==YO3Dev.DECK_TOP then Duel.SendtoDeck(tc,p,SEQ_DECKTOP,REASON_RULE)
+	elseif place==YO3Dev.DECK_BOTTOM then Duel.SendtoDeck(tc,p,SEQ_DECKBOTTOM,REASON_RULE)
+	elseif place==YO3Dev.EXTRA then Duel.SendtoDeck(tc,p,SEQ_DECKTOP,REASON_RULE)
+	elseif place==YO3Dev.GRAVE then Duel.SendtoGrave(tc,REASON_RULE)
+	elseif place==YO3Dev.BANISHED then Duel.Remove(tc,POS_FACEUP,REASON_RULE)
+	elseif place==YO3Dev.BANISHED_DOWN then Duel.Remove(tc,POS_FACEDOWN,REASON_RULE)
+	elseif place==YO3Dev.FZONE then Duel.MoveToField(tc,p,p,LOCATION_FZONE,pos,true)
+	else
+		local loc=place==YO3Dev.MZONE and LOCATION_MZONE or LOCATION_SZONE
+		local mask=0
+		if zone<5 then mask=1<<zone else
+			for i=0,4 do if Duel.CheckLocation(p,loc,i) then mask=1<<i break end end
+		end
+		if mask~=0 and Duel.CheckLocation(p,loc,math.floor(math.log(mask,2)+0.5)) then
+			Duel.MoveToField(tc,p,p,loc,pos,true,mask)
+		end
+	end
+end
+-- The commands (the first number): 0 done; 1 place CARD SIDE PLACE POS ZONE (a new card of that name, the side's own);
+-- 2 lp SIDE VALUE (four digits); 3 draw SIDE N; 4 mill SIDE N. SIDE 0 is the player, 1 the opponent.
+YO3Dev.DONE, YO3Dev.PLACE, YO3Dev.LP, YO3Dev.DRAW, YO3Dev.MILL = 0, 1, 2, 3, 4
+function YO3Dev.Enable(p)
+	local e=Effect.GlobalEffect()
+	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	e:SetCode(EVENT_FREE_CHAIN)
+	e:SetProperty(EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_CANNOT_DISABLE)
+	e:SetDescription(YO3Dev.DESC)
+	e:SetCondition(function() return Duel.GetCurrentChain()==0 end)
+	e:SetOperation(function()
+		while true do
+			Duel.Hint(HINT_SELECTMSG,p,YO3Dev.DESC)
+			local op=Duel.AnnounceNumber(p,table.unpack(digits))
+			if op==YO3Dev.DONE then break end
+			if op==YO3Dev.PLACE then
+				Duel.Hint(HINT_SELECTMSG,p,DEV_CARD)
+				local code=Duel.AnnounceCard(p)
+				local side=number(p,1)==0 and p or 1-p
+				local place, pos, zone=number(p,1), number(p,1), number(p,1)
+				local tc=Duel.CreateToken(side,code)
+				put(tc,side,place,pos,zone)
+			elseif op==YO3Dev.LP then
+				local side=number(p,1)==0 and p or 1-p
+				Duel.SetLP(side,number(p,4))
+			elseif op==YO3Dev.DRAW then
+				local side=number(p,1)==0 and p or 1-p
+				Duel.Draw(side,number(p,1),REASON_RULE)
+			elseif op==YO3Dev.MILL then
+				local side=number(p,1)==0 and p or 1-p
+				Duel.DiscardDeck(side,number(p,1),REASON_RULE)
+			end
+		end
+	end)
+	Duel.RegisterEffect(e,p)
+end

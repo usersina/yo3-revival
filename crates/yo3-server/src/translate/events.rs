@@ -613,6 +613,10 @@ impl Translator {
                 let moved = self.relocate_as(cid, from, to, kind);
                 return if moved.is_empty() { moved } else { self.presented(moved, cid, from, to, kind) };
             }
+            // A card the duel never had, made by a debug duel's command (#104): not a token, so not shown as one.
+            if self.creating && cid != 0 {
+                return self.engine_place(&mv.to).map(|to| self.created(cid, to)).unwrap_or_default();
+            }
             return self.engine_place(&mv.to).map(|to| self.token(mv, to)).unwrap_or_default();
         }
         if let Some(from) = self.engine_place(&mv.from).filter(|f| f.zone <= zone::FIELD_SPELL)
@@ -1103,6 +1107,58 @@ impl Translator {
         let mut out = vec![Cmd::Card { uid, open: false, row: row as u32, place: table_place(to.player, to.zone, 0) }.message()];
         out.extend(self.monster_record(to.player, to.zone, row));
         out.push(Cmd::Move { uid, kind: MOVE_SPECIAL_SUMMON, from: to, to }.message());
+        out
+    }
+
+    /// A card made from nothing by a debug duel's command (#104, skills.lua `YO3Dev`): no deck held it and it is no
+    /// token. It takes the first row of its Konami id, and appears at its place as a token
+    /// does: its card table entry there, then a move onto that place, which makes the client's card object (0x1A finds
+    /// none by uid). In the hand and the piles the cards after it renumber as after any move. Its uid is from
+    /// `FIRST_CREATED_UID`, below the tokens': a card like the deck's, which the duel check compares by id.
+    pub(super) fn created(&mut self, cid: u16, to: Place) -> Vec<Message> {
+        let Some(row) = self.cards.iter().filter(|(_, s)| s.cid == cid).map(|(&row, _)| row).min() else {
+            tracing::warn!("a created card the client has no row for: {cid}");
+            return vec![];
+        };
+        let uid = self.next_created;
+        self.next_created += 1;
+        if to.zone <= zone::FIELD_SPELL {
+            let zone = self.sides[to.player as usize].zone(to.zone);
+            zone.clear();
+            zone.push(Card { uid, row });
+            self.positions.insert((to.player, to.zone), (to.face_up, to.defense));
+            let shown = self.shown_row(&to, row);
+            let mut out = vec![Cmd::Card { uid, open: false, row: shown, place: table_place(to.player, to.zone, 0) }.message()];
+            if to.zone < 5 && shown != 0 {
+                out.extend(self.monster_record(to.player, to.zone, row));
+            }
+            let kind = if to.zone < 5 { MOVE_SPECIAL_SUMMON } else { MOVE_PLAIN };
+            out.push(Cmd::Move { uid, kind, from: to, to }.message());
+            return out;
+        }
+        let pile = self.sides[to.player as usize].zone(to.zone);
+        let index = if to.zone == zone::DECK { 0 } else { to.index.min(pile.len()) };
+        pile.insert(index, Card { uid, row });
+        let to = Place { index, ..to };
+        let shown = self.shown_row(&to, row);
+        let mut out = vec![];
+        let mut hand = vec![];
+        if to.zone != zone::DECK {
+            let shifted: Vec<(usize, Card)> = self.sides[to.player as usize].zone(to.zone).iter().copied().enumerate().skip(index + 1).collect();
+            for (i, c) in shifted {
+                let row = self.shown_row(&Place { index: i, ..to }, c.row);
+                let entry = Cmd::Card { uid: c.uid, open: open(to.zone), row, place: table_place(to.player, to.zone, i) }.message();
+                if to.zone == zone::HAND { hand.push(entry) } else { out.push(entry) }
+            }
+        }
+        out.push(Cmd::Card { uid, open: open(to.zone), row: shown, place: table_place(to.player, to.zone, index) }.message());
+        // The client takes a moving card out of its source pile by index (and counts the pile down), and the new card is in
+        // none: it comes from one of the owner's empty field slots, which changes no count, and the move makes its object.
+        let side = &self.sides[to.player as usize];
+        let free = (0..=zone::FIELD_SPELL).find(|z| side.zones.get(z).is_none_or(|c| c.is_empty())).unwrap_or(zone::FIELD_SPELL);
+        let from = Place { player: to.player, zone: free, index: 0, face_up: true, defense: false };
+        out.push(Cmd::Move { uid, kind: MOVE_PLAIN, from, to }.message());
+        out.extend(hand);
         out
     }
 

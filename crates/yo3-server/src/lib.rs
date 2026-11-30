@@ -48,6 +48,7 @@ pub mod sources;
 mod teams;
 mod trade;
 pub mod deckcheck;
+pub mod devduel;
 mod rental;
 mod events;
 pub mod championship;

@@ -307,10 +307,19 @@ pub struct DuelSession {
     janken_seen: [u32; 3],
     first: Option<u32>,
     history: Vec<serde_json::Value>,
+    /// Debug duels (#104, `debug-duels`): the admin's `!dev` commands for this NPC duel, the player's prompt now (the
+    /// engine waits on it), and this session's own handle, which the hub lends the front connection's chat.
+    dev: Option<crate::devduel::Runner>,
+    waiting_on: Option<serde_json::Value>,
+    handle: Option<std::sync::Weak<Mutex<DuelSession>>>,
 }
 
 impl Drop for DuelSession {
     fn drop(&mut self) {
+        if let (Some(id), Some(_)) = (self.player_id, self.dev.as_ref()) {
+            let mut hub = self.hub.locked();
+            if hub.dev_duels.get(&id).is_some_and(|w| w.strong_count() == 0) { hub.dev_duels.remove(&id); }
+        }
         if let Some((table, seat)) = self.table.take() {
             table.locked().leave(seat);
         }
@@ -343,7 +352,36 @@ impl DuelSession {
             janken_seen: [0; 3],
             first: None,
             history: vec![],
+            dev: None,
+            waiting_on: None,
+            handle: None,
         }
+    }
+
+    /// This session's own handle (it is kept in one): a debug duel lends it to the player's chat (`devduel`).
+    pub fn set_handle(&mut self, handle: std::sync::Weak<Mutex<DuelSession>>) {
+        self.handle = Some(handle);
+    }
+
+    /// Debug duels (#104): the admin's commands, run now when the player is at a Main or Battle Phase choice, else at
+    /// their next one. What they did goes to the client through the outbox; the answer is for the chat.
+    pub fn dev(&mut self, commands: Vec<crate::devduel::Command>) -> String {
+        let Some(runner) = self.dev.as_mut() else { return "This duel was started without debug commands.".into() };
+        if self.engine.is_none() { return "The duel is over.".into() }
+        let n = commands.len();
+        runner.push(commands);
+        let Some(prompt) = self.waiting_on.clone().filter(|p| runner.can_run_at(p)) else {
+            return format!("Queued ({} waiting): they run at your next Main or Battle Phase choice.", runner.waiting());
+        };
+        let Some(answer) = runner.answer(&prompt) else { return "Queued.".into() };
+        let Some(response) = self.engine.as_mut().map(|(e, _)| e.respond(answer)) else { return "The duel is over.".into() };
+        let out = self.advance(response);
+        if let Some(outbox) = &self.outbox {
+            for m in out {
+                let _ = outbox.send(m);
+            }
+        }
+        if n == 1 { "Done.".into() } else { format!("Done ({n} commands).") }
     }
 
     /// The address this connection comes from: a duel entry brought by a front connection from another address is not
@@ -617,6 +655,15 @@ impl DuelSession {
         if destiny {
             skills.push((1 - npc_team, "destiny_draw".to_string()));
         }
+        // Debug duels (#104): the player's hidden power for `!dev` commands, and the hub's way to this session.
+        self.dev = None;
+        if self.world.settings.now().debug_duels {
+            skills.push((1 - npc_team, "dev".to_string()));
+            self.dev = Some(crate::devduel::Runner::new(1 - npc_team as u64));
+            if let (Some(id), Some(handle)) = (self.player_id, self.handle.clone()) {
+                self.hub.locked().dev_duels.insert(id, handle);
+            }
+        }
         let answer = engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);
         let view = self.world.card_view();
         let (mut translator, mut table) = npc_translator(first, [&entry.deck.main, &npc.main], view.cards.clone());
@@ -718,6 +765,12 @@ impl DuelSession {
             for e in &a.errors {
                 tracing::warn!("rules engine: {e}");
             }
+            // A debug duel's power and its questions are not the client's to see (`devduel`).
+            let mut a = a;
+            if let Some(dev) = self.dev.as_mut() {
+                a.messages = dev.filter(&a.messages);
+                translator.creating(dev.running());
+            }
             if let Some(model) = self.check.as_mut() { model.observe_engine(&a.messages); }
             self.history.extend(a.messages.iter().cloned());
             out.extend(translator.events(&a.messages));
@@ -726,6 +779,10 @@ impl DuelSession {
             }
             let last = a.messages.last();
             let (true, Some(last)) = (a.status == "await", last) else { break };
+            if let Some(response) = self.dev.as_mut().and_then(|d| d.answer(last)) {
+                answer = engine.respond(response);
+                continue;
+            }
             match translator.prompt(last) {
                 Prompt::Answer(response) => {
                     if repeats.stuck(last) {
@@ -746,6 +803,7 @@ impl DuelSession {
                     answer = engine.respond(response)
                 }
                 Prompt::Client(messages) => {
+                    self.waiting_on = Some(last.clone());
                     out.extend(messages);
                     break;
                 }

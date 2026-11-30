@@ -99,6 +99,9 @@ pub const REGISTRY: &[Setting] = &[
     Setting { name: "destiny-draw", help: "Casual duels against the computer (NPC duels): once per duel, at the start of your Draw Phase with \
         1000 LP or less, you may pick any card left in your Deck as the card you draw (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "debug-duels", help: "Debug duels for admins (issue #104): in an NPC duel, an admin (the Admin role, or a player on \
+        this server's own PC) can type !dev commands in the chat to place any card, set LP, draw and mill (off: the commands only warn)",
+        kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "pack-cost", help: "BP a booster pack costs in Blister's shop (the game shows it when you pick the pack)",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::PACK_COST) },
     Setting { name: "anime-pack-cost", help: "BP the Anime Collection pack costs in Blister's shop (the anime-only cards; on sale while anime-cards is on)",
@@ -205,6 +208,8 @@ pub struct Settings {
     pub anime_cards: bool,
     /// Destiny Draw in NPC duels (issue #71).
     pub destiny_draw: bool,
+    /// Debug duels' `!dev` commands for admins (issue #104).
+    pub debug_duels: bool,
     /// The house rule on reviving monsters that must first be properly Summoned.
     pub revival_rule: crate::engine::Revival,
     pub turn_seconds: u32,
@@ -269,6 +274,7 @@ impl Settings {
             start_lp: number("start-lp"),
             anime_cards: text("anime-cards") == "on",
             destiny_draw: text("destiny-draw") == "on",
+            debug_duels: text("debug-duels") == "on",
             revival_rule: crate::engine::Revival::parse(&text("revival-rule")).unwrap_or_default(),
             turn_seconds: number("turn-seconds"),
             total_seconds: number("total-seconds"),

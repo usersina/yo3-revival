@@ -915,6 +915,8 @@ pub struct Hub {
     hosts: HashMap<u32, Host>,
     /// The duel server's tables of the matched duels, by duel_id.
     pub(crate) tables: HashMap<u32, Arc<Mutex<crate::table::Table>>>,
+    /// Debug duels (#104): the NPC duel each player plays with `!dev` commands on, by player_id.
+    pub(crate) dev_duels: HashMap<u32, std::sync::Weak<Mutex<crate::duel::DuelSession>>>,
     /// Friends, ignore lists and friend requests.
     social: Social,
     /// D-Mail waiting for its recipients.

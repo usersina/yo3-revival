@@ -852,6 +852,78 @@ mod tests {
         panic!("the duel ended before an idle prompt");
     }
 
+    /// Debug duels (#104, skills.lua `YO3Dev`): at the player's first idle prompt the hidden power is among the
+    /// activations; activated, its questions answered with "place Blue-Eyes in my hand, set my LP to 1234", the core
+    /// makes the card (any card, not one of the deck's), moves it to the hand and sets the LP, and the player chooses again.
+    #[test]
+    fn a_debug_command_places_any_card_and_sets_the_lp_through_answers() {
+        let vendor = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/vendor");
+        if !vendor.join("BabelCDB/cards.cdb").is_file() {
+            return; // engine/fetch.sh not run
+        }
+        const GIANT_ORC: u32 = 73698349;
+        const BLUE_EYES: u32 = 89631139;
+        const DESC: u64 = (0x7FF0_0000u64 << 20) | 2;
+        let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
+        let mut duel = session.make_duel([1, 2, 3, 4], 8000, 5, session.log.clone()).unwrap();
+        let mut setup = Setup { seed: [1, 2, 3, 4], lp: 8000, cards: vec![], skills: vec![(0, crate::bot::skill_call("dev", 0).unwrap())] };
+        for team in 0..2u8 {
+            for _ in 0..10 {
+                duel.new_card(team, 0, GIANT_ORC, team, LOCATION_DECK, 0, POSITION_FACEDOWN_DEFENSE);
+                setup.cards.push((team, LOCATION_DECK, GIANT_ORC));
+            }
+        }
+        crate::bot::give_skills(&mut duel, &setup);
+        duel.start();
+        session.duel = Some(duel);
+        let respond = |session: &mut Session, r: Json| {
+            session.duel.as_mut().unwrap().respond(&crate::encode::response(&r));
+            session.run().unwrap()
+        };
+        let (mut messages, mut status) = session.run().unwrap();
+        // to team 0's first idle prompt, declining the chances the hidden power gives at quieter moments
+        let idle = loop {
+            assert_eq!(status, "await");
+            let prompt = messages.last().unwrap().clone();
+            match prompt["type"].as_u64() {
+                Some(16) => (messages, status) = respond(&mut session, json!({"type": 8, "index": null})),
+                Some(11) if prompt["player"] == 0 => break prompt,
+                _ => panic!("unexpected prompt before the first idle one: {prompt}"),
+            }
+        };
+        let at = idle["activates"].as_array().unwrap().iter().position(|a| a["description"].as_u64() == Some(DESC))
+            .unwrap_or_else(|| panic!("the debug power among the activations: {idle}"));
+        // place (1) Blue-Eyes, mine (0), in the hand (1), position 1, zone 255; lp (2) mine (0) 1234 in four base-200
+        // digits; done (0).
+        let numbers = [1u64, 0, 1, 1, 199, 2, 0, 0, 0, 6, 34, 0];
+        let mut numbers = numbers.iter();
+        (messages, status) = respond(&mut session, json!({"type": 0, "action": 5, "index": at}));
+        let mut seen = vec![];
+        loop {
+            assert_eq!(status, "await", "{messages:?}");
+            seen.extend(messages.iter().cloned());
+            let prompt = messages.last().unwrap().clone();
+            match prompt["type"].as_u64() {
+                Some(143) => {
+                    let n = *numbers.next().expect("no more numbers asked");
+                    let index = prompt["options"].as_array().unwrap().iter().position(|o| o.as_u64() == Some(n)).unwrap();
+                    (messages, status) = respond(&mut session, json!({"type": 19, "value": index}));
+                }
+                Some(142) => (messages, status) = respond(&mut session, json!({"type": 18, "card": BLUE_EYES})),
+                Some(16) => (messages, status) = respond(&mut session, json!({"type": 8, "index": null})),
+                Some(11) => break,
+                _ => panic!("unexpected prompt in the debug command: {prompt}"),
+            }
+        }
+        assert!(numbers.next().is_none(), "every number was asked");
+        assert!(seen.iter().all(|m| m["type"] != 1), "the core refused nothing: {seen:?}");
+        let moved = seen.iter().find(|m| m["type"] == msg::MOVE && m["card"] == BLUE_EYES).unwrap_or_else(|| panic!("Blue-Eyes moved: {seen:?}"));
+        assert_eq!(moved["to"]["location"], LOCATION_HAND, "{moved}");
+        assert!(seen.iter().any(|m| m["type"] == msg::LPUPDATE && m["player"] == 0 && m["lp"] == 1234), "{seen:?}");
+        assert_eq!(messages.last().unwrap()["player"], 0, "the player chooses again");
+        assert_eq!(session.log.borrow().lines, Vec::<String>::new());
+    }
+
     #[test]
     fn goyo_guardian_takes_any_tuner_as_its_2010_text_says() {
         // engine/overrides/c7391448.lua: the client's text is "1 Tuner + 1 or more non-Tuner monsters"; ProjectIgnis'

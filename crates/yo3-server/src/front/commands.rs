@@ -14,7 +14,7 @@ use crate::lock::Locked;
 pub const SERVER: &str = "Server";
 
 /// The commands, by the word that starts them.
-const COMMANDS: [&str; 14] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h"];
+const COMMANDS: [&str; 15] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev"];
 
 /// The longest reason a command's help line and answers may run: the game's chat window wraps longer lines.
 const LINE: usize = 110;
@@ -104,6 +104,7 @@ impl FrontSession {
             "recipes" => self.recipes_command(&rest),
             "deck" | "decks" => self.deck_command(&rest),
             "flag" | "country" => self.flag_command(&rest),
+            "dev" => self.dev_command(&rest),
             _ => help(),
         })
     }
@@ -374,6 +375,43 @@ impl FrontSession {
                 vec!["Your note could not be saved: try again later.".into()]
             }
         }
+    }
+
+    /// `dev …`: a debug duel's command (#104, `crate::devduel`), for admins on a server with `debug-duels` on, in an NPC
+    /// duel started while it was. Anyone else is told why nothing happens.
+    fn dev_command(&mut self, arg: &str) -> Vec<String> {
+        if !self.world.settings.now().debug_duels {
+            return vec!["Debug commands are off on this server. Turn on Debug duels in Settings (Singleplayer, or Host for friends), \
+                or ask the host (yo3-server set debug-duels on).".into()];
+        }
+        if !self.admin() {
+            return vec!["Debug commands are for admins.".into()];
+        }
+        let arg = arg.trim();
+        if arg.is_empty() || arg.eq_ignore_ascii_case("help") {
+            return crate::devduel::help();
+        }
+        let commands = match crate::devduel::parse(arg, &self.world.card_names) {
+            Ok(c) => c,
+            Err(e) => return vec![e],
+        };
+        let me = self.player().clone();
+        let duel = { self.hub().dev_duels.get(&me.player_id).and_then(std::sync::Weak::upgrade) };
+        let Some(duel) = duel else {
+            return vec!["You are in no debug duel: start an NPC duel (debug-duels must be on when it starts).".into()];
+        };
+        let said = duel.locked().dev(commands);
+        tracing::info!(player = me.player_id, "[dev] {}: {arg} ({said})", me.name);
+        vec![said]
+    }
+
+    /// An admin: the Admin role, or a player on this server's own PC (Singleplayer, a host playing on their server).
+    fn admin(&self) -> bool {
+        if self.peer.is_some_and(|p| p.is_loopback()) {
+            return true;
+        }
+        let (Some(id), Some(d)) = (self.identity, &self.directory) else { return false };
+        d.locked().login_by_id(id.user_id).is_some_and(|l| l.role == crate::logins::Role::Admin)
     }
 
     /// The player named `name` (ignoring case): their id and their name as spelled. Among the saved players, else

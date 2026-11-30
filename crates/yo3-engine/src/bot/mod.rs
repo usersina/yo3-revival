@@ -215,6 +215,8 @@ pub fn skill_call(name: &str, team: u8) -> Option<String> {
     let function = match name {
         "heart_of_the_cards" => "HeartOfTheCards",
         "destiny_draw" => "DestinyDraw",
+        // Debug duels (#104): the server's `!dev` commands for this team.
+        "dev" => return Some(format!("YO3Dev.Enable({team})")),
         _ => return None,
     };
     Some(format!("YO3Skill.{function}({team})"))

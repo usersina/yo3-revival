@@ -122,6 +122,8 @@ pub(super) fn with_card_ids(cards: &HashMap<u16, CardStats>, out: &mut [Message]
 
 /// Tokens' uids, after any deck's (a move carries the uid in 16 bits).
 pub(super) const FIRST_TOKEN_UID: u32 = 0x4000;
+/// Cards a debug duel's commands make from nothing (#104), before the tokens' uids: cards, compared by their ids.
+pub(super) const FIRST_CREATED_UID: u32 = 0x3000;
 
 /// The table entry flag of a card in this zone: open in the Graveyard and among the banished cards.
 pub(super) fn open(zone: u32) -> bool {
