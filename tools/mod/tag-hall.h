@@ -101,6 +101,20 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_roster(BYTE 
     gfx_invoke(movie,"_root.yo3Team.yo3Roster",&text,1);
 }
 
+/* YO3TagDecks(slot): a character's three decks for the team screen's Select Deck (tag.rs `decks`), as yo3Decks(text). */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_decks(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!movie || !args || count<1 || (args[0].type & 0x8f)!=3) return;
+    static char body[60000];
+    char route[48];
+    snprintf(route,sizeof route,"decks?c=%u",(unsigned)args[0].v.number);
+    if(tag_hall_get(route,body,sizeof body)<0) { starter_log("[YO3 MOD] tag hall: no decks\r\n"); body[0]=0; }
+    GfxValue text=gfx_text(body);
+    gfx_invoke(movie,"_root.yo3Team.yo3Decks",&text,1);
+}
+
 /* YO3TagDuel(leader, its partner, your partner): the seats saved on the server (/web/tag/choose), which makes the next
  * NPC duel against that leader a tag duel. */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *params) {
@@ -147,6 +161,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_register(processor,"YO3TagHall",(void *)tag_hall_pressed);
     tag_hall_register(processor,"YO3TagRoster",(void *)tag_hall_roster);
     tag_hall_register(processor,"YO3TagDuel",(void *)tag_hall_duel);
+    tag_hall_register(processor,"YO3TagDecks",(void *)tag_hall_decks);
     tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);
 }
 

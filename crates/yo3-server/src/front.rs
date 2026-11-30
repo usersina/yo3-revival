@@ -624,6 +624,8 @@ pub struct World {
     pub tuners: std::collections::HashSet<u16>,
     /// Each Konami id's card kind (CARD_Prop, `yo3_data::Card::kind`: 13 a Spell, 14 a Trap), for a duel's stats.
     pub card_kinds: HashMap<u16, u32>,
+    /// Each CARD_Prop row's artwork (`yo3_data::Card::art`: its thumbnail is `data/mini/<cid>_<art>.png`).
+    pub card_arts: HashMap<u16, u32>,
     /// The client's titles (`crate::titles`).
     pub titles: Arc<crate::titles::TitleData>,
     /// Each Konami id's English name, for the rules engine to find another print of a card (`Engine::new_duel`).
@@ -841,6 +843,7 @@ impl World {
             token_rows: HashMap::new(),
             tuners: Default::default(),
             card_kinds: HashMap::new(),
+            card_arts: HashMap::new(),
             titles: Default::default(),
             card_names: HashMap::new(),
             extra_deck_rows: Default::default(),

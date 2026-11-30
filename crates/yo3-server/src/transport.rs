@@ -350,6 +350,10 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                                     let choice = world.tag_choices.locked().get(identity.user_id);
                                     ("200 OK", crate::tag::roster(&world, choice))
                                 }
+                                "decks" => match query.strip_prefix("c=").and_then(|c| c.parse::<u32>().ok()) {
+                                    Some(slot) => ("200 OK", crate::tag::decks(&world, slot)),
+                                    None => ("400 Bad Request", String::new()),
+                                },
                                 "choose" => match crate::tag::parse_choice(&world, query) {
                                     Some(choice) => {
                                         world.tag_choices.locked().set(identity.user_id, choice);
@@ -493,7 +497,7 @@ mod handshake_tests {
 /// The path of the card profile (`profile.rs`), under the pages the connection DLL may ask for (`/web/`).
 pub const CARD_PROFILE_PATH: &str = "/web/card-profile";
 
-/// The Tag Duel Hall's routes (#97, `tag.rs`): `roster` and `choose?l=ID&o=ID&p=ID`.
+/// The Tag Duel Hall's routes (#97, `tag.rs`): `roster`, `decks?c=SLOT` and `choose?l=ID&o=ID&p=ID`.
 pub const TAG_PATH: &str = "/web/tag/";
 
 /// The path of the added cards (#75, `yo3_data::added`), read by the launcher through its relay.

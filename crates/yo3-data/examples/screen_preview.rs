@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         written += 1;
     }
     // Every game movie of every archive (a screen imports libraries: the font, the flags, the languages, the dialogs) and
-    // Kaiba Corporation's portraits.
+    // Kaiba Corporation's portraits and the cards' thumbnails (Select Deck).
     let mut archives = vec![];
     for entry in std::fs::read_dir(game.join("package"))? {
         let path = entry?.path();
@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let read_any = |name: &str| archives.iter().find_map(|a| a.read(name).ok().flatten());
     let mut extra: Vec<String> = archives.iter().flat_map(|a| a.entries().iter().map(|e| e.name.clone()))
-        .filter(|n| n.starts_with("data/gfx/") && n.ends_with(".swf")).collect();
+        .filter(|n| (n.starts_with("data/gfx/") && n.ends_with(".swf")) || n.starts_with("data/mini/")).collect();
     extra.extend((0..100).map(|slot| format!("data/npc/npcsel{slot:03}.png")));
     for name in extra {
         if let Some(bytes) = read_any(&name) {

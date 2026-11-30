@@ -200,9 +200,9 @@ function drawSeat(side, index) {
             openPicker(side, index);
             return;
         }
-        seat.level = (seat.level + 1) % 3;
-        GD.call("playSE", ["SE_CURSOR"]);
-        drawSeat(side, index);
+        if (seat.slot >= 0 && picking == undefined && holder == undefined) {
+            openDecks(side, index);
+        }
     };
     face.onRelease = plate.onRelease = function () {
         openPicker(side, index);
@@ -335,6 +335,11 @@ screen.onEnterFrame = function () {
     if (ticks == 3 && PREVIEW_OPEN) {
         openPicker(1, 0);
     }
+    if (ticks == 10 && screen.decks == "1") {
+        seats[1][0] = {slot: 0, level: 1};
+        drawAll();
+        openDecks(1, 0);
+    }
     var loaded = stage._totalframes > 1 && stage.getBytesLoaded() >= stage.getBytesTotal();
     if (loaded) {
         stage.stop();
@@ -399,3 +404,163 @@ duel.addEventListener("click", function () {
     // The seats saved, then Kaiba Corporation opens with the leader picked (tools/mod/tag-hall.h).
     GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series]);
 });
+
+// A computer seat's deck: the game's Select Deck (deck_holder_d.swf, as the game shows it before a duel), listing that
+// character's three decks with their cards. Its calls to the game (GameDelegate.call, a shared class's static function)
+// are answered here from the server's list (YO3TagDecks: crates/yo3-server/src/tag.rs `decks`) while it is open; OK
+// sets the seat's deck. Outside the game the preview's own deck stands in.
+var PREVIEW_DECKS = "deck|0|Dark Magic Attack\nm|4041_1\nm|4041_1\nm|4007_1\nm|4044_1\nm|4096_1\ne|4183_1\ncount|5|2|2|0|1|0|1|1|0|0\n"
+    + "deck|1|Black Magic Ritual\nm|4007_1\ncount|1|0|1|0|0|0|0|0|0|0\n"
+    + "deck|2|The Pharaoh's Deck\nm|4096_1\ncount|1|0|0|0|1|0|0|0|0|0\n";
+var holder = undefined;
+var holderSeat = undefined;
+var holderDecks = [];
+var gameCall = undefined;
+function setDecks(text) {
+    holderDecks = [];
+    var d = undefined;
+    var lines = text.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var f = lines[i].split("|");
+        if (f[0] == "deck") {
+            d = {title: f[2], m: [], e: [], s: [], count: []};
+            holderDecks.push(d);
+        } else if (d != undefined && (f[0] == "m" || f[0] == "e" || f[0] == "s")) {
+            d[f[0]].push(f[1]);
+        } else if (d != undefined && f[0] == "count") {
+            for (var k = 1; k < f.length; k++) {
+                d.count.push(Number(f[k]));
+            }
+        }
+    }
+}
+// The answers, by the call's name: what the game's own deck holder would give for that character's decks.
+function holderAnswer(name, params) {
+    var d = holderDecks[holder.selnum];
+    var card = function (list, i) {
+        var f = d == undefined ? undefined : list == "m" ? d.m[i] : list == "e" ? d.e[i] : d.s[i];
+        // (id, num, fname, kin, use): num the card (0 none), kin 3 unlimited, use 1.
+        return f == undefined ? [i, 0, "", 3, 0] : [i, Number(f.split("_")[0]), f, 3, 1];
+    };
+    switch (name) {
+    case "HolderCount":
+        // The seat's deck is the one shown first.
+        holder.selnum = holderSeat.level;
+        return [holderDecks.length];
+    case "HolderList":
+        return [params[0], params[1], holderDecks[params[1]].title];
+    case "HolderIdSet":
+        return [""];
+    case "PrevMainDeckGet":
+        return card("m", params[0]);
+    case "PrevExtrDeckGet":
+        return card("e", params[0]);
+    case "PrevSideDeckGet":
+        return card("s", params[0]);
+    case "PrevMainCountGet":
+        return d == undefined ? [0, 0, 0, 0, 0, 0] : d.count.slice(0, 6);
+    case "PrevExtrCountGet":
+        return d == undefined ? [0, 0, 0] : d.count.slice(6, 9);
+    case "PrevSideCountGet":
+        return d == undefined ? [0] : [d.count[9]];
+    }
+    return undefined;
+}
+function holderCall(name, params, scope, callBack) {
+    if (name == "HolderOk") {
+        var sel = params[0];
+        closeDecks(sel);
+        return;
+    }
+    // The card under the pointer and the deck's comment are the game's own deck's: nothing to show here.
+    if (name == "CardSelect" || name == "DispDeckComment") {
+        return;
+    }
+    var answer = holderAnswer(name, params);
+    if (answer == undefined) {
+        gameCall.apply(_global.gfx.io.GameDelegate, arguments);
+        return;
+    }
+    if (scope != undefined && callBack != undefined) {
+        scope[callBack].apply(scope, answer);
+    }
+}
+screen.yo3Decks = function (text) {
+    setDecks(text);
+    if (holder != undefined && holderDecks.length > 0) {
+        holder.loadMovie("deck_holder_d.swf");
+    }
+};
+function openDecks(side, index) {
+    holderSeat = seats[side][index];
+    GD.call("playSE", ["SE_DECIDE"]);
+    gameCall = _global.gfx.io.GameDelegate.call;
+    _global.gfx.io.GameDelegate.call = holderCall;
+    holder = screen.createEmptyMovieClip("holder", 70);
+    // Its scripts say _root for their own timeline.
+    holder._lockroot = true;
+    vs._visible = false;
+    var waited = 0;
+    var watcher = screen.createEmptyMovieClip("holderWatch", 71);
+    watcher.onEnterFrame = function () {
+        waited++;
+        // Loaded and stopped at its list (frame 2): HolderUpDate shows the seat's deck, as the game starts it.
+        if (holder._totalframes > 1 && holder.getBytesLoaded() >= holder.getBytesTotal() && holder._currentframe >= 2) {
+            // The movie brings the class too (defined only where it was missing, as compiled classes are): the call is
+            // wrapped once more in case it was.
+            if (_global.gfx.io.GameDelegate.call != holderCall) {
+                gameCall = _global.gfx.io.GameDelegate.call;
+                _global.gfx.io.GameDelegate.call = holderCall;
+            }
+            holder.HolderUpDate(holderSeat.level);
+            this.onEnterFrame = holdOpen;
+        } else if (waited > 300) {
+            delete this.onEnterFrame;
+            closeDecks(-1);
+        }
+    };
+    if (PREVIEW_DECKS_ONLY) {
+        screen.yo3Decks(PREVIEW_DECKS);
+    } else {
+        GD.call("YO3TagDecks", [holderSeat.slot]);
+    }
+}
+// No time limit: the game's countdown (a clip with the counter tcnt, which picks the deck at 0) stays full and hidden.
+function holdOpen() {
+    holder.lastTime = 30;
+    // HolderUpDate's play() from another movie's call can leave it at its "load" frame: it goes on to the list.
+    if (holder._currentframe == 3) {
+        holder.play();
+    }
+    for (var k in holder) {
+        var c = holder[k];
+        if (typeof c != "movieclip") {
+            continue;
+        }
+        if (c.tcnt != undefined) {
+            c._visible = false;
+        }
+        for (var j in c) {
+            if (typeof c[j] == "movieclip" && c[j].tcnt != undefined) {
+                c[j]._visible = false;
+            }
+        }
+    }
+}
+function closeDecks(sel) {
+    if (holder == undefined) {
+        return;
+    }
+    _global.gfx.io.GameDelegate.call = gameCall;
+    if (sel >= 0 && sel < 3) {
+        holderSeat.level = sel;
+    }
+    screen.holderWatch.removeMovieClip();
+    holder.unloadMovie();
+    holder.removeMovieClip();
+    holder = undefined;
+    vs._visible = true;
+    drawAll();
+}
+// The preview has no server: its own decks stand in (?decks=1 opens the first opponent's at once).
+var PREVIEW_DECKS_ONLY = screen.preview == "1";

@@ -84,6 +84,43 @@ pub fn roster(world: &World, choice: Option<Choice>) -> String {
     out
 }
 
+/// A character's three decks for the Hall's Select Deck (the game's deck_holder_d.swf, answered by the team screen):
+/// per level a `deck|level|title` line, then each card as `m|<cid>_<art>` (main), `e|...` (extra) or `s|...` (side), the
+/// thumbnail's name (`data/mini/<cid>_<art>.png`), then `count|main|normal|effect|ritual|spell|trap|extra|fusion|synchro|side`
+/// with Edit Deck's colours (yo3_data::Card::kind: 0 Normal, 4-5 Ritual, 13 Spell, 14 Trap, 2-3 Fusion, 17-19 Synchro,
+/// any other monster Effect).
+pub fn decks(world: &World, slot: u32) -> String {
+    let clean = |s: &str| s.replace(['|', '\n', '\r'], " ");
+    let mut out = String::new();
+    for level in 0..3 {
+        let id = FIRST_NPC + 3 * slot + level;
+        let Some(deck) = world.npc_deck(id).map(|d| world.place_deck(d)) else { continue };
+        out.push_str(&format!("deck|{level}|{}\n", clean(world.npc_titles.get(&id).map(String::as_str).unwrap_or(""))));
+        let mut counts = [0u32; 10];
+        for (tag, rows) in [("m", &deck.main), ("e", &deck.extra), ("s", &deck.side)] {
+            for row in rows.iter() {
+                let Some(card) = world.cards.get(row) else { continue };
+                let art = world.card_arts.get(row).copied().unwrap_or(1).max(1);
+                out.push_str(&format!("{tag}|{}_{art}\n", card.cid));
+                let kind = world.card_kinds.get(&card.cid).copied().unwrap_or(1);
+                match tag {
+                    "m" => {
+                        counts[0] += 1;
+                        counts[match kind { 0 => 1, 4 | 5 => 3, 13 => 4, 14 => 5, _ => 2 }] += 1;
+                    }
+                    "e" => {
+                        counts[6] += 1;
+                        if (17..=19).contains(&kind) { counts[8] += 1 } else { counts[7] += 1 }
+                    }
+                    _ => counts[9] += 1,
+                }
+            }
+        }
+        out.push_str(&format!("count|{}\n", counts.map(|c| c.to_string()).join("|")));
+    }
+    out
+}
+
 /// A choice from `/web/tag/choose?l=ID&o=ID&p=ID` (leader, its partner, the player's partner): None unless all three are
 /// NPC ids of this server.
 pub fn parse_choice(world: &World, query: &str) -> Option<Choice> {
@@ -100,6 +137,24 @@ pub fn parse_choice(world: &World, query: &str) -> Option<Choice> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Hall's Select Deck (deck_holder_d.swf) reads each card's thumbnail name and the counts by kind.
+    #[test]
+    fn a_characters_decks_list_each_level_with_its_cards_and_counts_issue_97() {
+        let mut world = World::new(vec![]);
+        let card = |cid| crate::translate::CardStats { cid, atk: 0, def: 0, level: 0, attribute: 0, race: 0 };
+        for (row, cid, kind, art) in [(1, 4007, 0, 1), (2, 4041, 1, 2), (3, 5000, 13, 1), (4, 6000, 17, 1), (5, 7000, 14, 1)] {
+            world.cards.insert(row, card(cid));
+            world.card_kinds.insert(cid, kind);
+            world.card_arts.insert(row, art);
+        }
+        world.npc_titles.insert(123, "Blue-Eyes".into());
+        let deck = |main: Vec<u16>, extra: Vec<u16>| crate::front::Deck { id: 0, name: String::new(), main, extra, side: vec![5] };
+        world.npc_decks.insert(123, deck(vec![1, 1, 2, 3], vec![4]));
+        world.npc_decks.insert(125, deck(vec![2], vec![]));
+        assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|4007_1\nm|4007_1\nm|4041_2\nm|5000_1\ne|6000_1\ns|7000_1\n\
+            count|4|2|1|0|1|0|1|0|1|1\ndeck|2|\nm|4041_2\ns|7000_1\ncount|1|0|1|0|0|0|0|0|0|1\n");
+    }
 
     #[test]
     fn an_npc_ids_slot_is_its_character() {

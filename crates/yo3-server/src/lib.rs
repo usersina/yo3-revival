@@ -649,6 +649,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 .collect(),
             tuners: data.cards.iter().filter(|c| c.tuner()).map(|c| c.cid).collect(),
             card_kinds: data.cards.iter().map(|c| (c.cid, c.kind)).collect(),
+            card_arts: data.cards.iter().map(|c| (c.row, c.art)).collect(),
             titles: Arc::new(titles::TitleData::from_game(&data)),
             token_rows: token_rows(&data.cards),
             card_names: data.cards.iter().fold(std::collections::HashMap::new(), |mut m, c| {

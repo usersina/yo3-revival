@@ -30,7 +30,7 @@ cat > "$WORK/index.html" <<'HTML'
 <script>
   window.RufflePlayer = window.RufflePlayer || {};
   // The 2D canvas renderer: headless Chrome (tools/mod/preview-shot.mjs) paints no WebGL into its screenshots.
-  window.RufflePlayer.config = { autoplay: "on", unmuteOverlay: "hidden", splashScreen: false, letterbox: "off", preferredRenderer: "canvas" };
+  window.RufflePlayer.config = { autoplay: "on", unmuteOverlay: "hidden", splashScreen: false, letterbox: "off", preferredRenderer: "canvas", logLevel: "info" };
   const screen = new URLSearchParams(location.search).get("s") || "yo3_tag_team";
   const player = window.RufflePlayer.newest().createPlayer();
   player.style.width = "1024px";
@@ -38,7 +38,7 @@ cat > "$WORK/index.html" <<'HTML'
   document.getElementById("p").appendChild(player);
   // Relative paths resolve beside the game's movies, as in the game (data/gfx/).
   // The page's other parameters become the movie's flashvars (?open=1: the team screen's picker open).
-  const vars = Object.fromEntries(new URLSearchParams(location.search));
+  const vars = Object.assign({ preview: "1" }, Object.fromEntries(new URLSearchParams(location.search)));
   player.load({ url: "data/gfx/" + screen + ".swf", base: "data/gfx/", parameters: vars });
 </script>
 </body>
