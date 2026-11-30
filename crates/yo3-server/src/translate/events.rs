@@ -1079,7 +1079,7 @@ impl Translator {
             // A Token made straight into a Spell & Trap Zone as an equip card (Reckless Parasite's Parasite Token,
             // `Duel.Equip` on a Token never summoned): it appears there face-up like a card played there, a Token still (it
             // shatters off the field); the engine's MSG_EQUIP then draws its line to the monster.
-            let (uid, row) = self.next_token_card(&rows);
+            let (uid, row) = self.next_token_card(&rows, to.player);
             self.tokens.push(uid);
             let zone = self.sides[to.player as usize].zone(to.zone);
             zone.clear();
@@ -1090,8 +1090,8 @@ impl Translator {
         }
         // The uid and card its position dialog showed, so the dialog's card is the one that appears.
         let (uid, row) = match reserved {
-            Some((uid, row)) if rows.contains(&row) => (uid, row),
-            _ => self.next_token_card(&rows),
+            Some((uid, row)) if rows.contains(&row) && (self.in_order || uid & 1 == to.player & 1) => (uid, row),
+            _ => self.next_token_card(&rows, to.player),
         };
         // The client's token cards (the game's, Konami ids 3900-3999, and the added Tokens) shatter when they leave the
         // field. A copy token (Multiply, Cloning: a token with another card's code) is that card to the engine, which keeps
@@ -1120,8 +1120,7 @@ impl Translator {
             tracing::warn!("a created card the client has no row for: {cid}");
             return vec![];
         };
-        let uid = self.next_created;
-        self.next_created += 1;
+        let uid = next_uid(self.in_order, &mut self.next_created, to.player);
         if to.zone <= zone::FIELD_SPELL {
             let zone = self.sides[to.player as usize].zone(to.zone);
             zone.clear();
@@ -1175,12 +1174,12 @@ impl Translator {
         by_id.filter(|r| !r.is_empty()).or_else(by_name).filter(|r| !r.is_empty())
     }
 
-    /// A new token's uid and card: the next of its cards in turn (the four Sheep Tokens' colours).
-    pub(super) fn next_token_card(&mut self, rows: &[u16]) -> (u32, u16) {
-        let row = rows[(self.next_token - FIRST_TOKEN_UID) as usize % rows.len()];
-        let uid = self.next_token;
-        self.next_token += 1;
-        (uid, row)
+    /// A new token's uid (of client-side `player`'s parity, `uid_for`) and card: the next of its cards in turn (the four
+    /// Sheep Tokens' colours).
+    pub(super) fn next_token_card(&mut self, rows: &[u16], player: u32) -> (u32, u16) {
+        let row = rows[self.tokens_made % rows.len()];
+        self.tokens_made += 1;
+        (next_uid(self.in_order, &mut self.next_token, player), row)
     }
 
     /// Moves a card in the mirror and on the client: the card table entry (1000), then on screen (0x1A); the

@@ -80,7 +80,7 @@ fn translator(game: &GameData) -> Translator {
     let cards: HashMap<u16, CardStats> = game.cards.iter()
         .map(|c| (c.row, CardStats { cid: c.cid, atk: c.atk, def: c.def, level: c.level, attribute: c.attribute, race: c.race }))
         .collect();
-    let (mut t, _) = Translator::new(0, [&[], &[]], cards);
+    let (mut t, _) = Translator::new_in_order(0, [&[], &[]], cards);
     t.tokens(yo3_server::token_rows(&game.cards));
     t
 }

@@ -327,7 +327,7 @@ fn an_npc_duel_hides_the_npcs_cards_like_a_player_opponents() {
     let (mut t, table) = yo3_server::duel::npc_translator(0, [&client, &npc], cards);
     // The table entries (the opening starts with the usable zones, 1006).
     let cmds: Vec<_> = commands(&table).into_iter().filter(|(id, _)| *id == 1000).collect();
-    assert_eq!(cmds[0], (1000, [1, 100, 4100, 0xD << 8]), "the player's own deck shows");
+    assert_eq!(cmds[0], (1000, [2, 100, 4100, 0xD << 8]), "the player's own deck shows (uid 2: the player's cards are even, #99)");
     assert!(cmds[10..].iter().all(|(id, p)| *id == 1000 && p[1] == 0 && p[2] == 0), "the NPC's deck: {cmds:?}");
     let int = |m: &Message, k: &str| m.get(k).and_then(Value::as_u32).unwrap_or(0);
     let events = |t: &mut yo3_server::translate::Translator, m: serde_json::Value| -> Vec<(u32, [u32; 4])> {

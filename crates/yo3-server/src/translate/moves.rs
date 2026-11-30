@@ -122,6 +122,24 @@ pub(super) fn with_card_ids(cards: &HashMap<u16, CardStats>, out: &mut [Message]
 
 /// Tokens' uids, after any deck's (a move carries the uid in 16 bits).
 pub(super) const FIRST_TOKEN_UID: u32 = 0x4000;
+
+/// The next uid from `counter` for a card of client-side `player`: the client takes a card's owner from its uid's
+/// parity, even the client's own, odd its opponent's (the hover frame's colour, DuelFieldManager `0x50AC20`: `uid ^ side`,
+/// the uid being the card object's `+0x30`, set by `0x5003A0`; Konami's 217 duel logs number every card so, issue #99).
+/// [`uid_for`], or the next uid whatever the side for a translator made [`in order`](super::Translator::new_in_order).
+pub(super) fn next_uid(in_order: bool, counter: &mut u32, player: u32) -> u32 {
+    if in_order {
+        *counter += 1;
+        return *counter - 1;
+    }
+    uid_for(counter, player)
+}
+
+pub(super) fn uid_for(counter: &mut u32, player: u32) -> u32 {
+    let uid = if *counter & 1 == player & 1 { *counter } else { *counter + 1 };
+    *counter = uid + 1;
+    uid
+}
 /// Cards a debug duel's commands make from nothing (#104), before the tokens' uids: cards, compared by their ids.
 pub(super) const FIRST_CREATED_UID: u32 = 0x3000;
 

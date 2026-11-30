@@ -79,6 +79,17 @@ impl Translator {
         // A card that offers this command more than once (two effects it can activate now): the card list asks which,
         // the card once per effect in the engine's order.
         if let Some((list, kind, action, indices)) = self.listed(&cmd).filter(|l| l.3.len() > 1) {
+            // Each effect by its text in the Select dialog (#98), where every one has some.
+            let effects = match (&ask, list) {
+                (Some(Ask::IdleCmd(p)), "activates") => Some(&p.activates),
+                (Some(Ask::BattleCmd(p)), "chains") => Some(&p.chains),
+                _ => None,
+            };
+            let texts: Vec<Option<&str>> = effects.map_or(vec![], |e| indices.iter().map(|&i| e.get(i).and_then(|e| e.description_text.as_deref())).collect());
+            if let Some(out) = self.worded_effects(&texts, kind, action, indices.clone()) {
+                self.picks.clear();
+                return Some(Prompt::Client(out));
+            }
             let cards = ask.as_ref().map_or(vec![], |a| command_list(a, list));
             let selects: Vec<Loc> = indices.iter().filter_map(|&i| cards.get(i)).map(|(loc, _)| (*loc).clone()).collect();
             let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(text::SELECT_EFFECT));
