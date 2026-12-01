@@ -690,3 +690,87 @@ fn solemn_cards_get_the_chance_to_negate_the_opponents_summon() {
         assert_eq!(s.count(0, "grave", solemn), 1, "{name}: {}", s.context());
     }
 }
+
+/// The chain chance `seat`'s client gets for the pending prompt: the Effect dialog's level (0x36 param 3), which the
+/// default Activation Message (Semi Auto Cancel) answers No to below 2.
+fn chain_level(s: &mut Scenario, seat: usize) -> Option<u32> {
+    let windows = s.windows(seat).expect("the chance goes to the player");
+    windows.iter().filter(|m| m.get("id") == Some(&yo3_proto::Value::U32(0x36)))
+        .filter_map(|m| m.get("param3").and_then(yo3_proto::Value::as_u32)).next_back()
+}
+
+/// A chain chance for `team` that offers `cid`: where its index is.
+fn offers(p: &serde_json::Value, team: u64, cid: u16) -> Option<usize> {
+    if p["type"] != 16 || p["player"] != team { return None }
+    p["selects"].as_array()?.iter().position(|c| c["cid"] == cid)
+}
+
+/// The class of #105 (the chain questions' levels, docs/roadmap.md): every response window where a card could be
+/// activated is asked at the event level, which the game's default Activation Message shows. Here the Damage Step's end,
+/// the only window a "destroyed by battle" Trap gets: the core marks it 44 and sends it with no timing and no chain, and
+/// at the phase level Time Machine and Rope of Life were answered No for the player. Team 1 is the client asked; team 0
+/// attacks its Kuriboh.
+#[test]
+fn a_trap_for_a_monster_destroyed_by_battle_is_asked_at_the_damage_steps_end() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (kuriboh, orc) = (card("Kuriboh"), card("Giant Orc"));
+    for name in ["Time Machine", "Rope of Life"] {
+        let trap = card(name);
+        let spawns = [Spawn { team: 1, place: SpawnPlace::Monster, cid: kuriboh }, Spawn { team: 1, place: SpawnPlace::SpellSet, cid: trap },
+            Spawn { team: 1, place: SpawnPlace::Hand, cid: WARWOLF }, Spawn { team: 0, place: SpawnPlace::Monster, cid: orc }];
+        let mut s = Scenario::start_field(&dir, 3, 8000, [(&[WARWOLF; 40], &[]), (&[WARWOLF; 40], &[])], &spawns).unwrap();
+        s.run_to(&[Attack(orc)], |p| offers(p, 1, trap).is_some()).unwrap();
+        let i = offers(s.prompt(), 1, trap).unwrap();
+        assert_eq!(chain_level(&mut s, 1), Some(3), "{name}: the dialog at the event level, which the default option asks");
+        s.respond(serde_json::json!({"type": 4, "index": i})).unwrap();
+        while s.prompt()["type"] != 11 { s.pass().unwrap() }
+        clean(&s);
+        assert_eq!(s.count(1, "grave", trap), 1, "{name} was activated: {}", s.context());
+        assert_eq!(s.count(1, "mzone", kuriboh), 1, "{name} brought Kuriboh back: {}", s.context());
+    }
+}
+
+/// The window to negate a Flip Summon (Solemn Judgment) and a Special Summon by a monster's own procedure (Cyber Dragon),
+/// as the Normal Summon's (#105): no timing and no chain, asked at the event level.
+#[test]
+fn solemn_judgment_gets_the_chance_to_negate_a_flip_summon_and_a_special_summon() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (solemn, jar, cyber) = (card("Solemn Judgment"), card("Morphing Jar"), card("Cyber Dragon"));
+    let cases: [(&str, Spawn, Spawn, yo3_server::duelcheck::scenario::Action); 2] = [
+        ("Flip Summon", Spawn { team: 0, place: SpawnPlace::MonsterSet, cid: jar }, Spawn { team: 1, place: SpawnPlace::Monster, cid: WARWOLF }, Reposition(jar)),
+        ("Special Summon", Spawn { team: 0, place: SpawnPlace::Hand, cid: cyber }, Spawn { team: 1, place: SpawnPlace::Monster, cid: WARWOLF }, SpSummon(cyber)),
+    ];
+    for (what, mine, theirs, action) in cases {
+        let monster = if what == "Flip Summon" { jar } else { cyber };
+        let spawns = [mine, theirs, Spawn { team: 1, place: SpawnPlace::SpellSet, cid: solemn }];
+        let mut s = Scenario::start_field(&dir, 3, 8000, [(&[WARWOLF; 40], &[]), (&[WARWOLF; 40], &[])], &spawns).unwrap();
+        s.run_to(&[action], |p| offers(p, 1, solemn).is_some()).unwrap();
+        let i = offers(s.prompt(), 1, solemn).unwrap();
+        assert_eq!(chain_level(&mut s, 1), Some(3), "{what}: the dialog at the event level, which the default option asks");
+        s.respond(serde_json::json!({"type": 4, "index": i})).unwrap();
+        while s.prompt()["type"] != 11 { s.pass().unwrap() }
+        clean(&s);
+        assert_eq!(s.count(0, "mzone", monster), 0, "{what} negated: {}", s.context());
+        assert_eq!(s.count(1, "grave", solemn), 1, "{what}: {}", s.context());
+    }
+}
+
+/// The turn's start (the core's window 27): two optional "during your Draw Phase" triggers of one player come as one
+/// chain question (one alone is a Yes/No, which always shows), with no timing and no chain. Two Dark General Freeds:
+/// "instead of conducting your normal draw, you can add 1 Level 4 DARK monster from your Deck to your hand".
+#[test]
+fn two_optional_triggers_at_the_turns_start_are_asked_at_the_event_level() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (freed, orc) = (card("Dark General Freed"), card("Giant Orc"));
+    let spawns = [Spawn { team: 1, place: SpawnPlace::Monster, cid: freed }, Spawn { team: 1, place: SpawnPlace::Monster, cid: freed }];
+    let mut s = Scenario::start_field(&dir, 3, 8000, [(&[WARWOLF; 40], &[]), (&[orc; 40], &[])], &spawns).unwrap();
+    s.run_to(&[EndTurn], |p| offers(p, 1, freed).is_some()).unwrap();
+    assert_eq!(chain_level(&mut s, 1), Some(3), "the dialog at the event level, which the default option asks: {}", s.context());
+    clean(&s);
+}

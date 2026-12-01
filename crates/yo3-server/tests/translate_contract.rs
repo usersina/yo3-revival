@@ -1676,9 +1676,10 @@ fn a_chain_chance_says_how_much_it_matters() {
     // The Effect dialog decides by its level and the player's Activation Message option (duelOption invoke_conf,
     // 0x4C5560; the DUEL OPTIONS screen): level 4+ always shows; Manual (0) shows all unless the right mouse button is
     // held; Semi Auto Cancel (1, the default) answers No by itself below level 2 ("low priority"); Auto Cancel (2) only
-    // shows while the left button is held. Unshown, it answers DLGResult 0 at once (0x4C5120). The levels sent: 3 when
-    // something happened (a summon, an attack, damage... or a chain in progress), 1 at a phase or step, 0 when no card
-    // fits the timing (spe_count 0, which EDOPro's own client skips).
+    // shows while the left button is held. Unshown, it answers DLGResult 0 at once (0x4C5120). The levels sent, as
+    // EDOPro's own client stops (duelclient.cpp, MSG_SELECT_CHAIN: a card counted in spe_count): 3 when a card could
+    // respond (a summon, an attack, damage, a chain in progress, a phase's triggers...), 1 only in a free-chain window
+    // (the Main Phase's end, the Battle Step and its end), 0 when no card fits the timing (spe_count 0).
     let mut t = with_cards();
     let trap = json!([card_at(0, 8, 0, 4101)]);
     let at = |spe: u32, timing: u32, other: u32| {
@@ -1687,7 +1688,8 @@ fn a_chain_chance_says_how_much_it_matters() {
     };
     assert_eq!(chain_level(&mut t, at(0, 0x20, 0)), 0, "nothing fits: Manual only");
     t.dialog_result(0);
-    assert_eq!(chain_level(&mut t, at(1, 0x20, 0)), 1, "the End Phase: Semi answers No");
+    t.events(&[json!({ "type": 2, "hint_type": 1, "player": 0, "hint": 23 })]);
+    assert_eq!(chain_level(&mut t, at(1, 0x4, 0)), 1, "the Main Phase's end: Semi answers No");
     t.dialog_result(0);
     assert_eq!(chain_level(&mut t, at(1, 0, 0x1000)), 3, "the opponent's attack");
     t.dialog_result(0);
@@ -1704,7 +1706,8 @@ fn a_phase_window_that_may_hold_an_optional_trigger_shows_by_default() {
     // the Graveyard). With a Set card that could also be activated, the core asks with MSG_SELECT_CHAIN after MSG_HINT
     // HINT_EVENT 26 (its PhaseEvent window), counting the trigger in spe_count. At level 1 the default Semi Auto Cancel
     // answered No for the player, and Stardust stayed in the Graveyard (the reporter's packets: Effect dialog level 1,
-    // DLGResult 0 a second later). A phase's own window now shows; other quiet windows keep level 1.
+    // DLGResult 0 a second later). A phase's own window now shows, to both players; only the free-chain windows keep
+    // level 1.
     let mut t = with_cards();
     let cards = json!([card_at(0, 16, 0, 4101), card_at(0, 8, 0, 4102)]);
     let end_phase = json!({ "type": 16, "player": 0, "spe_count": 1, "forced": false, "hint_timing": 0, "hint_timing_other": 0x20,
@@ -1713,13 +1716,11 @@ fn a_phase_window_that_may_hold_an_optional_trigger_shows_by_default() {
     t.events(&[window(26, 0)]);
     assert_eq!(chain_level(&mut t, end_phase.clone()), 3, "the End Phase's own window shows");
     t.dialog_result(0);
-    assert_eq!(chain_level(&mut t, end_phase.clone()), 1, "the hint is for one chance only");
-    t.dialog_result(0);
     t.events(&[window(23, 0)]);
     assert_eq!(chain_level(&mut t, end_phase.clone()), 1, "Main Phase end (23) has no phase triggers");
     t.dialog_result(0);
     t.events(&[window(26, 1)]);
-    assert_eq!(chain_level(&mut t, end_phase), 1, "the opponent's window says nothing about the player's chance");
+    assert_eq!(chain_level(&mut t, end_phase), 3, "the core marks a phase's window for one player and asks both");
 }
 
 #[test]
@@ -1736,10 +1737,42 @@ fn the_window_after_a_chain_resolves_shows_what_it_made_possible() {
     t.events(&[json!({ "type": 74 })]);
     assert_eq!(chain_level(&mut t, after_chain(1)), 3, "the chance right after the chain shows");
     t.dialog_result(0);
-    assert_eq!(chain_level(&mut t, after_chain(1)), 1, "for that one chance only");
+    t.events(&[json!({ "type": 2, "hint_type": 1, "player": 0, "hint": 24 })]);
+    assert_eq!(chain_level(&mut t, after_chain(1)), 1, "a later chance in a free-chain window (the Battle Step)");
     t.dialog_result(0);
     t.events(&[json!({ "type": 74 })]);
     assert_eq!(chain_level(&mut t, after_chain(0)), 0, "nothing counted: nothing worth asking");
+}
+
+#[test]
+fn only_a_free_chain_window_is_left_to_the_default_option() {
+    // The class #105 belongs to: a chance the core sends with no timing and no chain (the window to negate a summon, a
+    // monster destroyed by battle at the Damage Step's end for Time Machine or Rope of Life, the turn's start) went at
+    // level 1, which the default Semi Auto Cancel answers No to. EDOPro's own client stops at every chance with something
+    // counted in spe_count; the game's phase level is kept for the windows that hold only free-chain cards timed to
+    // them: the Main Phase's end (23), the Battle Step (24) and its end (29).
+    let mut t = with_cards();
+    let trap = json!([card_at(0, 8, 0, 4101)]);
+    let quiet = |spe: u32| json!({ "type": 16, "player": 0, "spe_count": spe, "forced": false, "hint_timing": 0,
+        "hint_timing_other": 0, "selects": trap.clone() });
+    let window = |hint: u32, player: u32| json!({ "type": 2, "hint_type": 1, "player": player, "hint": hint });
+    for (hint, level) in [(44, 3), (40, 3), (27, 3), (41, 3), (23, 1), (24, 1), (29, 1)] {
+        t.events(&[window(hint, 0)]);
+        assert_eq!(chain_level(&mut t, quiet(1)), level, "window {hint}");
+        t.dialog_result(0);
+    }
+    assert_eq!(chain_level(&mut t, quiet(1)), 3, "a quiet chance the core marked no window for");
+    t.dialog_result(0);
+    t.events(&[window(24, 0)]);
+    assert_eq!(chain_level(&mut t, quiet(0)), 0, "nothing counted: nothing worth asking");
+    t.dialog_result(0);
+    // The Battle Step's mark is for both players, and the turn player is asked first: the opponent's prompt in between
+    // doesn't use up the client's.
+    t.events(&[window(24, 0), window(24, 1)]);
+    let opponents = json!({ "type": 16, "player": 1, "spe_count": 0, "forced": false, "hint_timing": 0,
+        "hint_timing_other": 0, "selects": [] });
+    t.prompt(&opponents);
+    assert_eq!(chain_level(&mut t, quiet(1)), 1, "the client's own chance in the Battle Step");
 }
 
 #[test]

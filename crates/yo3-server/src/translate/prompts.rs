@@ -8,11 +8,13 @@ impl Translator {
         self.list_order.clear();
         self.asking = Asking::Prompt;
         let prompt = self.prompt_for(m);
-        // A window's hint is for the prompt right after it, whichever it was.
-        self.phase_window = false;
+        // A window's marks are for this side's next prompt, whichever it was: the other side's prompts may come first (the
+        // turn player is asked first, and in an NPC duel the NPC's prompts pass here too).
         self.after_chain = false;
-        // The summon's window is the next chance this side is asked, wherever the other side's empty one came first.
-        if self.prompted(m) { self.summon_window = false; }
+        if self.prompted(m) {
+            self.window = None;
+            self.summon_window = false;
+        }
         match prompt {
             Prompt::Client(out) => {
                 let mut all = self.unstage_n(staged);
@@ -550,7 +552,8 @@ impl Translator {
     pub(super) fn chain_chance(&mut self, m: &Json, chain: &SelectChain) -> Prompt {
         let selects = &chain.selects;
         let forced = chain.forced;
-        let phase_window = self.phase_window || self.after_chain || self.summon_window;
+        let window_event = self.after_chain || self.summon_window;
+        let free_chain = self.window.and_then(chain_window) == Some(ChainWindow::FreeChain);
         if selects.is_empty() {
             return Prompt::Answer(Response::Chain(None).json());
         }
@@ -577,15 +580,16 @@ impl Translator {
         };
         out.extend(message(&entries));
         let timing = chain.hint_timing | chain.hint_timing_other;
+        // EDOPro's own client stops by default whenever a card counted in spe_count could be activated (duelclient.cpp,
+        // MSG_SELECT_CHAIN), so the game's default Semi Auto Cancel may skip only the windows that hold nothing a player
+        // responds to: the free-chain ones (Main Phase's end, the Battle Step and its end) when nothing else marks them.
+        // Every other chance with spe_count shows: a phase's own optional triggers (Stardust Dragon's return, #53), the
+        // chance right after a chain (Doppelwarrior, 2026-11-22), the window to negate a summon, which comes with no timing
+        // (Solemn Judgment, #105), the Damage Step's end (Time Machine, Rope of Life), the turn's start, and any window an
+        // engine update adds.
         let level = if chain.spe_count == 0 {
             dialog::LEVEL_UNFIT
-        } else if self.chaining.is_some() || timing & !QUIET_TIMINGS != 0 || phase_window {
-            // A phase's own window counts its optional triggers in spe_count (Stardust Dragon's return in the End
-            // Phase): at the phase level the default Activation Message answered No for the player, and the chance
-            // was gone (#53). The core doesn't say which cards are triggers, so the whole window shows. The same for the
-            // chance right after a chain resolved: Doppelwarrior's offer after Junk Synchron's revival (2026-11-22). And
-            // the window to negate a summon, which comes with no timing: at the phase level Solemn Judgment and Solemn
-            // Warning were answered No for the player (#105).
+        } else if self.chaining.is_some() || timing & !QUIET_TIMINGS != 0 || window_event || !free_chain {
             dialog::LEVEL_EVENT
         } else {
             dialog::LEVEL_PHASE

@@ -91,9 +91,13 @@ pub enum ChainWindow {
     /// A phase's own window (the core's PhaseEvent): its optional triggers ("During the End Phase: you can...") come in
     /// the chain question with any other card that could be activated, counted in spe_count. It must show (#53).
     Phase,
-    /// A step's window (the core's PointEvent or QuickEffect): its optional triggers are asked one by one before it
-    /// (MSG_SELECT_EFFECTYN, which always shows), so the chain question holds cards the player may activate any time.
+    /// A step's window (the core's PointEvent or QuickEffect): what happened there (a monster destroyed by battle, the
+    /// turn's start) may be what a card responds to (Time Machine, Rope of Life), counted in spe_count. It must show.
     Step,
+    /// A window the core opens for the cards that can be activated at any time and are timed to it (SetHintTiming): the
+    /// Main Phase's end, the Battle Step and its end. Nothing happened there to respond to, so it is the game's "phase"
+    /// question, which the default Activation Message (Semi Auto Cancel) answers No to by itself.
+    FreeChain,
 }
 
 /// Every window the core marks with MSG_HINT HINT_EVENT (processor.cpp), by its value. A value the core sends that isn't
@@ -104,10 +108,10 @@ pub const CHAIN_WINDOWS: [(u64, &str, ChainWindow); 15] = [
     (25, "Battle Phase's end", ChainWindow::Phase),
     (26, "End Phase", ChainWindow::Phase),
     (28, "Battle Phase's start", ChainWindow::Phase),
-    (23, "Main Phase's end", ChainWindow::Step),
-    (24, "Battle Step", ChainWindow::Step),
+    (23, "Main Phase's end", ChainWindow::FreeChain),
+    (24, "Battle Step", ChainWindow::FreeChain),
     (27, "turn's start", ChainWindow::Step),
-    (29, "battle step's end", ChainWindow::Step),
+    (29, "battle step's end", ChainWindow::FreeChain),
     (40, "Damage Step's start", ChainWindow::Step),
     (41, "before damage calculation", ChainWindow::Step),
     (42, "damage calculation", ChainWindow::Step),
@@ -494,8 +498,9 @@ pub struct Translator {
     /// Engine messages this duel dropped that the table doesn't say are fine to drop: each warns once.
     unshown: HashSet<u64>,
     chain_list: bool,
-    /// The next chain chance is a phase's own window (HINT_EVENT): it may hold an optional trigger.
-    phase_window: bool,
+    /// The window the core last marked for the client's next chance (MSG_HINT HINT_EVENT), until the client is asked:
+    /// only a free-chain window (23, 24, 29) may go at the phase level.
+    window: Option<u64>,
     /// The next chain chance comes right after a chain resolved (MSG_CHAIN_END): what the chain did may have made a
     /// "When ...: You can" effect possible (Doppelwarrior from the hand), which the core counts in spe_count.
     after_chain: bool,
@@ -759,7 +764,7 @@ impl Translator {
             coin_call: None,
             unshown: HashSet::new(),
             chain_list: false,
-            phase_window: false,
+            window: None,
             after_chain: false,
             summon_window: false,
             chaining: None,

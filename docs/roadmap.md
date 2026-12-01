@@ -80,7 +80,7 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       `specount > 0`), so the game's options map onto EDOPro's chain buttons: Manual (0) = "chain when available",
       Semi Auto Cancel (1) = EDOPro's default, Auto Cancel (2) = "ignore", the held left button = hold A, the right =
       hold S. In this order:
-      1. Level 3 for every chance with `spe_count > 0`, phase level only where skipping is right (HINT_EVENT 23 the Main
+      1. [x] Level 3 for every chance with `spe_count > 0`, phase level only where skipping is right (HINT_EVENT 23 the Main
          Phase's end, 24 the Battle Step, 29 its end). This covers the Damage Step's end (Time Machine, Hero Signal,
          Rope of Life: their only window), its start and the turn start (two optional triggers or more).
       2. NPC duels: the server reads the NPC's own prompts through the player's translator, which clears `after_chain`

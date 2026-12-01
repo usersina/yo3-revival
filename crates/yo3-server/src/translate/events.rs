@@ -71,7 +71,7 @@ impl Translator {
                 }
                 Event::FieldDisabled(f) => out.extend(self.disabled_zones(&f)),
                 Event::Hint(h) if h.hint_type == hint::EVENT && self.side(h.player) == CLIENT => {
-                    self.phase_window = chain_window(h.hint) == Some(ChainWindow::Phase);
+                    self.window = Some(h.hint);
                 }
                 Event::Hint(h) if h.hint_type == hint::SELECTMSG && self.side(h.player) == CLIENT => {
                     self.hint = h.hint;

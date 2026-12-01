@@ -17,6 +17,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Solemn Judgment and Solemn Warning work again.** When your opponent summons a monster, the game now asks whether you
   want to activate them, instead of the default Activation Message option skipping the question for you.
+- **The default Activation Message option no longer skips a chance that matters.** Whenever a card of yours could
+  respond, the game asks, as EDOPro does by default (two "during your Draw Phase" effects at the start of your turn were
+  skipped before). Only the quiet moments (the end of your opponent's Main Phase, the Battle Step) are still left out.
 
 ## v0.1.30 (2026-12-01)
 

@@ -2543,11 +2543,20 @@ input state, per the option's help texts):
 | Auto Cancel (2)                    | only while the left button is held                                                                       |
 | (any)                              | always at level 4 and up                                                                                 |
 
-Unshown, the dialog answers `DLGResult 0` (No) by itself (constructor `0x4C5120`). The server sends level 3 when
-something happened (EDOPro's `hint_timing` of either player has a timing other than a phase or step, or a chain is in
-progress) and in a phase's own window (MSG_HINT `HINT_EVENT` 20, 21, 25, 26 or 28 just before: the core counts that
-phase's optional triggers in `spe_count` there without saying which cards they are, #53; every window is classified in
-`CHAIN_WINDOWS`), 1 at another phase or step, and 0 when no card fits the timing (`spe_count` 0, which EDOPro's own client skips)
+Unshown, the dialog answers `DLGResult 0` (No) by itself (constructor `0x4C5120`). The levels follow EDOPro's own
+client, which stops by default whenever a card is counted in `spe_count` (`gframe/duelclient.cpp`, MSG_SELECT_CHAIN:
+`count && specount`), so the game's options line up with EDOPro's chain buttons: Manual = "chain when available", Semi
+Auto Cancel = EDOPro's default, Auto Cancel = "ignore", the held left button = hold A, the right = hold S. The server sends
+0 when no card fits the timing (`spe_count` 0, which EDOPro's own client skips); 1 only in a free-chain window, the
+Main Phase's end, the Battle Step and its end (MSG_HINT `HINT_EVENT` 23, 24 or 29 the last the core marked for the
+player, `ChainWindow::FreeChain` in `CHAIN_WINDOWS`: nothing happened there to respond to, only cards timed to it by
+SetHintTiming count) when no chain is in progress, both `hint_timing`s are a phase or step's, and the chance isn't the one
+right after a chain or a summon; and 3 for every other chance with `spe_count` (a phase's own optional triggers, #53; the
+window to negate a summon, which comes with no timing, #105; the turn's start with two optional "during your Draw Phase"
+triggers, which the core sends with no timing; and any window an engine update adds). A window's mark (the hint, a chain's
+end, a summon) is for the player's own next prompt: the other side's may come first. Scenario tests on the real core:
+`card_scenarios.rs` (Solemn Judgment on a Normal, Flip and Special Summon; Time Machine and Rope of Life at the Damage
+Step's end, whose chance the core sends with DESTROY|TOGRAVE timing; two Dark General Freeds at the turn's start)
 (client behaviour confirmed: only three bands are observable, below 2 (0 and 1 act the same), 2–3 (the same), 4 and up; which windows the original judged "low priority" is Konami-server-only; `spe_count` is not a client field). The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
 is activated. ...' (8) for a card in the Spell/Trap zone (**guess**: no client code chooses between 7, 8 and 269, they are the dialog body's text), else "Activate the effect of a card?" (269). No
 answers no chain; Yes chains the only card, or opens the card list (one pick) with "Select effect to activate." (276),
