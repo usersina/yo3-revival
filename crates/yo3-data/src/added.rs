@@ -780,7 +780,7 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
-/// duel faces.
+/// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks.
 const FILES_FORMAT: &str = "files 8 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.

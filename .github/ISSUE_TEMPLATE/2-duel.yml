@@ -9,7 +9,7 @@ body:
 
         Then, in Desktop, **Help → Report a problem** and **Save report** (a file to drag into this issue) or **Send to YO3 Revival** (paste its report ID below).
 
-        ![Report a problem in Desktop: Save report, or Send to the server](https://raw.githubusercontent.com/usersina/yo3-revival/main/screenshots/report-a-problem.png)
+        ![Report a problem in Desktop: Save as a file, then Save report](https://raw.githubusercontent.com/usersina/yo3-revival/main/screenshots/report-a-problem.png)
   - type: textarea
     id: what
     attributes:

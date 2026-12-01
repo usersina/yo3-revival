@@ -214,13 +214,9 @@ impl crate::Backend {
         text
     }
 
-    /// The report IDs the helper got for games that broke in the last day (problem reports), newest first.
-    pub fn recent_report_ids(&self) -> Vec<String> {
-        self.recent_reports().into_iter().map(|(id, _)| id).collect()
-    }
-
-    /// The same with where each went: the server's address as the helper's log names it ("sent to HOST:PORT"), or
-    /// "the server" from older helpers.
+    /// The report IDs the helper got for games that broke in the last day (problem reports), newest first, with where
+    /// each went: the server's address as the helper's log names it ("sent to HOST:PORT"), or "the server" from older
+    /// helpers.
     pub fn recent_reports(&self) -> Vec<(String, String)> {
         let root = self.root.join("logs/sessions");
         let since = logs::now().saturating_sub(86_400);
@@ -398,7 +394,7 @@ impl Sending {
 pub fn sending(singleplayer: bool, chosen: Option<&Destination>) -> Sending {
     let Some(d) = chosen else {
         return Sending::Off(if singleplayer {
-            "Playing on a server? Sign in to it in Multiplayer to send it there.".into()
+            "About a server? Report from the Multiplayer tab to send it there.".into()
         } else {
             "Sign in to a server in Multiplayer to send it there.".into()
         });
@@ -496,7 +492,8 @@ mod report_problem_tests {
         game.line("Problem report R-7K3Q-M2PA sent to the server (network): quote it when you report this problem");
         game.line("Problem report not sent: the sign-in ended");
         game.line("Problem report R-AAAA-BBBB sent to ygo-3-revival.work.gd:7443 (relay): quote it when you report this problem");
-        assert_eq!(backend.recent_report_ids(), vec!["R-AAAA-BBBB".to_string(), "R-7K3Q-M2PA".to_string()]);
+        let ids: Vec<String> = backend.recent_reports().into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, vec!["R-AAAA-BBBB".to_string(), "R-7K3Q-M2PA".to_string()]);
         assert_eq!(backend.recent_reports()[0].1, "ygo-3-revival.work.gd:7443", "where it went");
         assert_eq!(backend.recent_reports()[1].1, "the server", "an older helper's line");
         assert!(backend.problem_logs().contains("== The latest game ==") && backend.problem_logs().contains("R-7K3Q-M2PA"));
@@ -529,7 +526,7 @@ mod report_problem_tests {
         use super::{Destination, Reach, Sending, sending};
         let d = |official, here, signed_in, reach| Destination { key: "k".into(), name: "Friday".into(), official, here, signed_in, reach };
         let online = Reach::Online { accepts: Some(true) };
-        assert!(sending(true, None).line().contains("Playing on a server?"));
+        assert!(sending(true, None).line().contains("Multiplayer tab"));
         assert!(sending(false, None).line().contains("Sign in to a server"));
         assert!(sending(false, Some(&d(false, true, true, online))).line().contains("You host Friday"));
         assert!(sending(false, Some(&d(false, false, false, online))).line().contains("Sign in to Friday"));
@@ -541,7 +538,7 @@ mod report_problem_tests {
         let official = sending(false, Some(&d(true, false, true, online)));
         assert!(matches!(official, Sending::To { official: true, .. }) && official.line().contains("The developer can read"));
         assert!(sending(false, Some(&d(false, false, true, online))).line().contains("The developer can't"));
-        // Picked on the Singleplayer tab, a server still sends: the choice is the player's.
+        // Given a server, it's that server's answer whatever the tab (the window offers none from the Singleplayer tab).
         assert!(matches!(sending(true, Some(&d(true, false, true, online))), Sending::To { .. }));
     }
 

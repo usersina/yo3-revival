@@ -7,7 +7,7 @@ body:
       value: |
         **The fastest way:** in Desktop, **Help → Report a problem**. Write what happened, then **Save report** (a file to drag into this issue) or, on the YO3 Revival server, **Send to YO3 Revival** (paste its report ID below). Its **Post it on GitHub** fills this form in for you.
 
-        ![Report a problem in Desktop: Save report, or Send to the server](https://raw.githubusercontent.com/usersina/yo3-revival/main/screenshots/report-a-problem.png)
+        ![Report a problem in Desktop: Save as a file, then Save report](https://raw.githubusercontent.com/usersina/yo3-revival/main/screenshots/report-a-problem.png)
 
         A report without its version or logs gets a reply asking for them, and closes by itself after 14 days without an answer.
   - type: textarea

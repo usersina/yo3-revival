@@ -2579,7 +2579,7 @@ as the settle answer, from the next scene update; then quiet for a second; `chai
 chain chance for that player asks whatever it holds: with cards, at level 4; with none, a Yes/No (kind 2, which no
 option hides) with the two texts in the game's language through the DLL (`0x7A12`; the client's text tables have no such
 line) and the piles' command map under it. Yes asks again, No passes; a pile's view closing asks again, and the stop
-lasts until a chance asked under it is answered (a stop that arrives while a question is up waits for the next one).
+lasts until a chance asked under it is answered (the DLL sends no stop while a question is up).
 DUEL OPTIONS' three Activation Message descriptions (UI texts 13145 Auto Cancel, 13146 Semi Auto Cancel, 13147 Manual)
 gain a paragraph telling of the clicks, in all seven languages: the launcher's copy of the text tables
 (`yo3_data::added::text_files`, served by the DLL in place of the game's, `yo3_added_pack_path`), so only with a server

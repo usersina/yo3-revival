@@ -72,7 +72,7 @@ def first_reply(body, releases):
                  "Could you check whether it still happens there?\n")
     if asks:
         text += "To look into it I need a bit more:\n\n" + "\n".join(f"- {a}" for a in asks) + "\n"
-    text += (f"\n![Report a problem in Desktop: Save report, or Send to the server]({GUIDE})\n\n"
+    text += (f"\n![Report a problem in Desktop: Save as a file, then Save report]({GUIDE})\n\n"
              f"Without a reply in {CLOSE_DAYS} days this closes by itself; reply any time and I'll reopen it.")
     return text
 

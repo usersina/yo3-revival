@@ -952,12 +952,14 @@ impl App {
     fn report_options(&self) -> (Vec<(yo3_desktop::reports::Destination, yo3_desktop::reports::Sending)>, Option<String>) {
         use yo3_desktop::reports::{first_choice, sending};
         let (list, prefer) = self.home.multi.report_destinations();
+        // From the Singleplayer tab the report is about Singleplayer: no server is offered, and the line says where to
+        // report a server's problem from.
+        let single = self.home.tab == home::Tab::Single;
+        if single { return (vec![], Some(sending(true, None).line())) }
         let options: Vec<_> = list.iter().filter(|d| d.signed_in && !d.here).map(|d| (d.clone(), sending(false, Some(d)))).collect();
         let why = options.is_empty().then(|| {
             let prefer: Vec<&str> = prefer.iter().map(String::as_str).collect();
-            let single = self.home.tab == home::Tab::Single;
-            let chosen = if single { list.iter().find(|d| d.signed_in) } else { first_choice(&list, &prefer) };
-            sending(single, chosen).line()
+            sending(false, first_choice(&list, &prefer)).line()
         });
         (options, why)
     }
@@ -1032,8 +1034,12 @@ impl App {
                 }),
             iced::widget::text_input("How can we reach you? Discord, e-mail or GitHub name (optional)", &report.contact)
                 .on_input(|c| Message::Report(ReportMessage::Contact(c))).padding(8).size(15).style(yo3_skin::field),
-            text(if report.error.is_empty() { "Your recent logs and this PC's details go with it, with personal details removed." }
-                else { "The error you saw, your recent logs and this PC's details go with it, with personal details removed." }).size(13).color(color::INK_SOFT),
+            text(match (pick == Pick::File, report.error.is_empty()) {
+                (true, true) => "Your recent logs and this PC's details go with it, with personal details removed.",
+                (true, false) => "The error you saw, your recent logs and this PC's details go with it, with personal details removed.",
+                (false, true) => "Your recent logs go with it, with personal details removed.",
+                (false, false) => "The error you saw and your recent logs go with it, with personal details removed.",
+            }).size(13).color(color::INK_SOFT),
         ].spacing(8);
         let mut status = column![].spacing(4);
         match (&report.result, &report.sent) {
@@ -1080,7 +1086,8 @@ impl App {
             let name = outcome.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let path = outcome.file.to_string_lossy().into_owned();
             col = col.push(card(row![
-                column![text("Saved in your Downloads folder").size(12).color(color::INK_SOFT), text(name).size(15).font(yo3_skin::BODY_BOLD).color(color::INK)].spacing(2),
+                column![text(format!("Saved in the {} folder", outcome.file.parent().and_then(|d| d.file_name()).map_or_else(|| "report".into(), |d| d.to_string_lossy().into_owned())))
+                    .size(12).color(color::INK_SOFT), text(name).size(15).font(yo3_skin::BODY_BOLD).color(color::INK)].spacing(2),
                 Space::new().width(Fill),
                 pill("Open folder", Some(Message::Report(ReportMessage::OpenFolder)), Kind::Secondary, 120, 34),
                 pill("Copy path", Some(Message::Copy(path)), Kind::Secondary, 110, 34),
