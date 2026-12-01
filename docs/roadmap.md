@@ -82,6 +82,19 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
          (`YO3Skill.DestinyDraw`, skills.lua) then draws 1 random Destiny-tagged card from the Deck instead of a pick,
          and a server setting allows it between players (today `destiny_draw_applies` keeps it to NPC duels).
       3. Only then, if still wanted, a tag button in Edit Deck (a change to the game's Flash screen, never done yet).
+- [ ] Players' own ace monster and trump card, as the NPCs have theirs (848b3d9). The client already reads
+      `ace_monster` and `trump_card` (card rows) from each side's duelist record (DuelScene `0x514290`, MainGamen
+      `+4 + side·0x408`): the ace's summon plays effect `0x23` instead of `0x21`, and the ace's summon and attacks and
+      the trump card's activation play their own cut-in sets (`summon_3*`, `attack_2*`, `h_invoke_1*`/`f_invoke_1*`).
+      Players' records never carry them. In this order:
+      1. Find which reply fills the player's own record (side 0; the opponent's is the duel's PlayerData, `front.rs`):
+         the tracer on a login and a duel start.
+      2. Kept per player in `server.db`, set with chat commands like `where`: `ace CARD`, `trump CARD` (a card the
+         player owns; `ace`/`trump` alone shows it, `ace off` clears it). Sent in the player's own record and, between
+         players, in the opponent's, so each sees the other's ace moments. A contract test names `0x514290`.
+      3. Live: the ace's summon effect, and whether the avatar's cut-in (`CutinForAvatar`) has the ace and trump sets
+         as NPCs' do; if not, the summon effect alone ships and the avatar's motion table is a follow-up.
+      4. Later, if wanted: a Desktop setting per player, or a field in My Profile (a change to the game's Flash screen).
 - [ ] Later, if needed: Tokens sharing one stand-in id, or skipping the id lookup, if the stand-in budget gets tight
       (1,010 free on 2026-11-27 once the Konami ids of Xyz, Link and Pendulum Monsters count as free; it needs proof the
       client never looks a Token up by id). After `engine/fetch.sh --update`, re-test only the added and anime cards whose scripts changed between
