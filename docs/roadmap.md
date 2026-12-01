@@ -74,6 +74,27 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       4848-6371; [history](history.md)). Open: the cards that wait, each with why and what it would take, in
       [Anime cards left out](anime-left-out.md) (Riding Duels, placeholder scripts, the 42 ProjectIgnis lacks); the anime
       Michion and Hailon deal ∞ damage to ∞ LP (half of ∞, and ∞ minus a number, are ∞): confirm that reading.
+- [ ] Chain questions, the whole class (#105 found a window shown at the phase level, which the default Activation
+      Message answers No for the player; a map of every response window, 2026-12-01): line the levels up with
+      EDOPro's own rule (`gframe/duelclient.cpp`, MSG_SELECT_CHAIN: by default it stops when a card can respond,
+      `specount > 0`), so the game's options map onto EDOPro's chain buttons: Manual (0) = "chain when available",
+      Semi Auto Cancel (1) = EDOPro's default, Auto Cancel (2) = "ignore", the held left button = hold A, the right =
+      hold S. In this order:
+      1. Level 3 for every chance with `spe_count > 0`, phase level only where skipping is right (HINT_EVENT 23 the Main
+         Phase's end, 24 the Battle Step, 29 its end). This covers the Damage Step's end (Time Machine, Hero Signal,
+         Rope of Life: their only window), its start and the turn start (two optional triggers or more).
+      2. NPC duels: the server reads the NPC's own prompts through the player's translator, which clears `after_chain`
+         and `phase_window` before the player's chance comes; clear them only on the player's own prompt (as
+         `summon_window`).
+      3. A scenario test per response window (Flip and Special Summon negation, the Damage Step's end and start, the
+         turn start, after a chain in an NPC duel), and a self-play census in the duel check that fails on a chance
+         with `spe_count > 0` the player's default would skip.
+      4. EDOPro's "Always chain": a stop at a chance where nothing can be activated, with its texts "No card or effect
+         can be activated right now. Check the field?" (EDOPro's system strings 201, 202). Never sent by default (a round
+         trip per window, and Manual would ask at every one): the DLL tells the server the player wants to stop (the left
+         button held while the duel plays, or repeated clicks), and the next empty chance becomes a question the game
+         always shows (level 4). Research first: whether the Graveyard lists and the card window work while that
+         question is open, and whether the DLL sees the held button during animations.
 - [ ] Card tags, set in the game's own Edit Deck (the client has none: no tag control in Edit Deck's screens, no
       request carrying one; the Tag Duel Hall showed the game's Flash screens can be changed, `tools/mod/make-flash.py`):
       - **Destiny** on any number of cards; **Ace** on one monster and **Trump** on one card (tagging another moves it);
