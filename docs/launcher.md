@@ -367,24 +367,37 @@ folders written as names such as `<game>` or `<app data>`, and **Copy** puts it 
 
 **Report a problem** (in **Help** at the bottom right, in the guide, or on a problem's toast):
 
-1. Say what you were doing and what went wrong, and, if you'd like an answer, how to reach you (optional).
-2. Click **Save report**. **Since v0.1.22 (2026-11-24):** it is saved as one file on your PC, in your **Downloads** folder: what
-   you wrote, your recent logs (this session's and the latest game's) with personal details removed, this PC's details
-   (system, processor, memory, graphics card) and, in Singleplayer, the duels you marked with `bug`
-   ([what's inside](report-format.md)). Nothing is sent anywhere by itself.
-3. The window shows the file with **Open folder** and **Copy path**. Send it to the developer: on Discord, privately, or
-   attached to a GitHub issue. **Also talk about it on GitHub** opens the public report form, filled in, if you want to.
+![Report a problem in Singleplayer: Save as a file, and Save report](../screenshots/report-a-problem.png)
 
-A report never depends on a server: it is a file on your PC. Before, Report a problem opened a GitHub form and saved a
-file only in Singleplayer, which most reports lacked. Reports on GitHub are public, and the file can still hold player
-names, chat and decks, so look through it before posting it there.
+1. Say what you were doing and what went wrong, and, if you'd like an answer, how to reach you (optional). Your recent
+   logs and this PC's details go with it, with personal details removed.
+2. Under **Where should it go?**, pick one (**Since Unreleased**):
+   - **Send to *server***, for each server you're signed in to in Multiplayer: the report is filed there. Its line says
+     who reads it: on the YO3 Revival server, the developer (picked for you when you're signed in there); on any other
+     server, only its host. A server that can't be reached, or whose host takes no reports, stays in the list greyed
+     out, with that reason as its line. In Singleplayer, on a server you host yourself, or when you aren't signed in,
+     there's no server to pick, and one line says so.
+   - **Save as a file**: **Since v0.1.22 (2026-11-24):** one file in your **Downloads** folder: what you wrote, your
+     recent logs (this session's and the latest game's), this PC's details (system, processor, memory, graphics card)
+     and, in Singleplayer, the duels you marked with `bug` ([what's inside](report-format.md)).
+3. Press **Send report** or **Save report** (the button says which). The window then confirms it, says who can read it,
+   and offers the next step:
+   - sent: the report ID with **Copy ID**. On the YO3 Revival server, **Post it on GitHub** fills the ID into the public
+     form, with nothing to attach; on another server, **Also save a file** makes the file for GitHub too.
+   - saved: the file with **Open folder** and **Copy path**, and **Post it on GitHub** (the public form, filled in: drag
+     the file into it).
+
+Reports on GitHub are public, and the file can still hold player names, chat and decks, so look through it before
+posting it there.
 
 ### Problem reports
 
 When a game's connection breaks or the game closes with an error, YO3 Revival's helper sends that game's log to the
 server you played on, before signing out. The host reads it by its report ID, beside the server's own log of the same
-minutes, without asking you for anything. The game's log says the ID (`Problem report R-… sent`), and Report a problem's
-file lists the recent ones. A game that ended well sends nothing.
+minutes, without asking you for anything. The bell says it was sent, and to which server (**Since Unreleased**); the
+game's log says the ID (`Problem report R-… sent to …`), and Report a problem's file lists the recent ones. A game that
+ended well sends nothing, and neither does one on a server on this PC, Singleplayer's or one you host (**Since
+Unreleased**): its logs are here already, and Report a problem saves them.
 
 The logs never hold your password, keys or tokens: they are removed when written, and again by the server. They do
 hold your player names and what the game did. Untick it in Setup, or turn off Settings → Advanced → **Send logs when

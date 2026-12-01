@@ -398,17 +398,17 @@ impl Sending {
 pub fn sending(singleplayer: bool, chosen: Option<&Destination>) -> Sending {
     let Some(d) = chosen else {
         return Sending::Off(if singleplayer {
-            "You're playing on your own PC, so there's no server to send to. Save the report to share it.".into()
+            "Playing on a server? Sign in to it in Multiplayer to send it there.".into()
         } else {
             "Sign in to a server in Multiplayer to send it there.".into()
         });
     };
     let name = &d.name;
-    if d.here { return Sending::Off(format!("You host {name}: its reports are already on this PC.")) }
+    if d.here { return Sending::Off(format!("You host {name}: its logs are already on this PC.")) }
     if !d.signed_in { return Sending::Off(format!("Sign in to {name} to send it there.")) }
     match d.reach {
-        Reach::Away => Sending::Off(format!("{name} isn't reachable right now. Save the report instead.")),
-        Reach::Online { accepts: Some(false) } => Sending::Off(format!("{name}'s host doesn't accept reports. Save the report instead.")),
+        Reach::Away => Sending::Off(format!("{name} can't be reached right now.")),
+        Reach::Online { accepts: Some(false) } => Sending::Off(format!("{name}'s host doesn't take reports.")),
         _ => Sending::To { key: d.key.clone(), name: name.clone(), official: d.official },
     }
 }
@@ -529,12 +529,12 @@ mod report_problem_tests {
         use super::{Destination, Reach, Sending, sending};
         let d = |official, here, signed_in, reach| Destination { key: "k".into(), name: "Friday".into(), official, here, signed_in, reach };
         let online = Reach::Online { accepts: Some(true) };
-        assert!(sending(true, None).line().contains("own PC"));
+        assert!(sending(true, None).line().contains("Playing on a server?"));
         assert!(sending(false, None).line().contains("Sign in to a server"));
         assert!(sending(false, Some(&d(false, true, true, online))).line().contains("You host Friday"));
         assert!(sending(false, Some(&d(false, false, false, online))).line().contains("Sign in to Friday"));
-        assert!(sending(false, Some(&d(false, false, true, Reach::Away))).line().contains("isn't reachable"));
-        assert!(sending(false, Some(&d(false, false, true, Reach::Online { accepts: Some(false) }))).line().contains("doesn't accept"));
+        assert!(sending(false, Some(&d(false, false, true, Reach::Away))).line().contains("can't be reached"));
+        assert!(sending(false, Some(&d(false, false, true, Reach::Online { accepts: Some(false) }))).line().contains("doesn't take reports"));
         // An older server that doesn't say, or one not asked yet: try.
         assert!(matches!(sending(false, Some(&d(false, false, true, Reach::Online { accepts: None }))), Sending::To { .. }));
         assert!(matches!(sending(false, Some(&d(false, false, true, Reach::Unknown))), Sending::To { .. }));

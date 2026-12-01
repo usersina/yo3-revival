@@ -13,6 +13,16 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Report a problem asks where your report should go.** Save it as a file to post on GitHub, or, when you're signed in
+  to a server, send it there: each choice says who will read it (on the YO3 Revival server, the developer), and you get
+  a report ID to copy. In Singleplayer it saves a file, as before.
+- **The bell tells you when your logs were sent.** When a game on a server breaks, its logs still go to that server, and
+  now the bell says so and where. Singleplayer games no longer send them anywhere: they stay on your PC.
+- **Clearer bug forms on GitHub**, with a separate form for duel and card problems, and an automatic reply when a
+  report is missing its version or logs.
+
 ## v0.1.31 (2026-12-01)
 
 - **The hosted server gets v0.1.30.** Its update didn't go out with v0.1.30; with this one, tag duels, debug duels and

@@ -28,20 +28,19 @@ pub enum Dialog { Help, Report, Repair, ConfirmClose, Backups, Host, Support, Co
 #[derive(Debug, Default)]
 pub struct Report { pub what: iced::widget::text_editor::Content, pub error: String, /** How to reach the player (optional). */ pub contact: String,
     pub busy: bool, pub result: Option<Result<ReportOutcome, String>>,
-    /// The server Send goes to (its key), picked among those the player is signed in to.
-    pub target: Option<String>,
+    /// Where the player chose to send it (None: the best choice, `App::report_pick`).
+    pub pick: Option<Pick>,
     pub sending: bool, pub sent: Option<Result<SentOutcome, String>> }
 
 /// A report sent to a server: its ID, and where it went.
 #[derive(Clone, Debug)]
-pub struct SentOutcome { pub id: String, pub server: String, /** The window's sentence: where it went, and its ID. */ pub line: String,
+pub struct SentOutcome { pub id: String, pub server: String,
     /** In the project's list: the developer reads it, and the GitHub form gets the ID. */ pub official: bool,
     /** The public report form with the ID, for a report the developer can read. */ pub github: Option<String> }
 
-/// A server in Send's picker.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Target { pub key: String, pub name: String }
-impl std::fmt::Display for Target { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(&self.name) } }
+/// Where a report goes: a file on this PC, or a server (its key).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pick { File, Server(String) }
 
 /// A saved report: always one file on this PC, never sent anywhere by itself (the player sends it to the developer),
 /// so nothing depends on a server.
@@ -63,8 +62,10 @@ pub enum ForeignMessage { Move, ConfirmMove, Back, Continue, Details, Moved(Resu
 
 #[derive(Clone, Debug)]
 pub enum ReportMessage { Edit(iced::widget::text_editor::Action), Contact(String), Send, Sent(Result<ReportOutcome, String>), GitHub, OpenFolder,
-    /// Send's server picked.
-    Target(Target),
+    /// Where it goes, picked.
+    Pick(Pick),
+    /// The main button: save or send, as picked.
+    Go,
     /// Send to the picked server, and its answer.
     SendServer, SentServer(Result<SentOutcome, String>),
     /// The GitHub form with a sent report's ID.
@@ -356,10 +357,19 @@ impl App {
                 if let Err(error) = &result && let Some(backend) = &self.ctx.backend { backend.diagnostics.error(error) }
                 self.report.result = Some(result);
             }
-            Message::Report(ReportMessage::Target(target)) => self.report.target = Some(target.key),
+            Message::Report(ReportMessage::Pick(pick)) => self.report.pick = Some(pick),
+            Message::Report(ReportMessage::Go) => {
+                return match self.report_pick() {
+                    Pick::File => self.update(Message::Report(ReportMessage::Send)),
+                    Pick::Server(_) => self.update(Message::Report(ReportMessage::SendServer)),
+                };
+            }
             Message::Report(ReportMessage::SendServer) => {
                 let Some(backend) = self.ctx.backend.clone() else { return Task::none() };
-                let yo3_desktop::reports::Sending::To { key, name, official } = self.report_sending() else { return Task::none() };
+                let Pick::Server(picked) = self.report_pick() else { return Task::none() };
+                let (choices, _) = self.report_options();
+                let Some(yo3_desktop::reports::Sending::To { key, name, official }) = choices.iter().find(|(d, _)| d.key == picked).map(|(_, s)| s.clone())
+                    else { return Task::none() };
                 let Some((server, signed)) = self.home.multi.session_on(&key) else { return Task::none() };
                 let what: String = self.report.what.text().chars().filter(|c| *c == '\n' || !c.is_control()).collect();
                 let (what, error, contact) = (what.trim().to_owned(), self.report.error.clone(), self.report.contact.trim().to_owned());
@@ -375,8 +385,7 @@ impl App {
                         let details = yo3_desktop::reports::Details { what, contact, error, sent: vec![(name.clone(), id.clone())], ..Default::default() };
                         backend.report_form(&details, None).ok()
                     }).flatten();
-                    let line = format!("Sent to {name}. Report ID {id}");
-                    Ok(SentOutcome { id, server: name, line, official, github })
+                    Ok(SentOutcome { id, server: name, official, github })
                 }, |result| Message::Report(ReportMessage::SentServer(result)));
             }
             Message::Report(ReportMessage::SentServer(result)) => {
@@ -934,87 +943,85 @@ impl App {
             text("YO3 Revival is a small fan project made by players. We read every question and report.").size(15).color(color::INK),
             way(Icon::Book, "Read the guide", "Setup, playing, hosting, and fixes for common problems.", "Open guide", Message::OpenHelp(None), false),
             way(Icon::Chat, "Ask the community", "Questions, ideas and servers to join, on GitHub.", "Discussions", Message::OpenLink(DISCUSSIONS.into()), true),
-            way(Icon::Flag, "Report a problem", "Tell us what went wrong. It is saved as one file with your logs, to send us.", "Report…", Message::OpenReport(String::new()), false),
+            way(Icon::Flag, "Report a problem", "Tell us what went wrong: save it as one file with your logs, or send it to the server you play on.", "Report…", Message::OpenReport(String::new()), false),
         ].spacing(10))
     }
 
-    /// Send's servers: those signed in to, and the selected one; the picked one first (else the best choice).
-    fn report_choices(&self) -> (Vec<yo3_desktop::reports::Destination>, Option<yo3_desktop::reports::Destination>) {
+    /// Report a problem's servers: those signed in to, but not one on this PC, each with whether it can send (and why
+    /// not); and, when there is none to offer, the one line saying why.
+    fn report_options(&self) -> (Vec<(yo3_desktop::reports::Destination, yo3_desktop::reports::Sending)>, Option<String>) {
+        use yo3_desktop::reports::{first_choice, sending};
         let (list, prefer) = self.home.multi.report_destinations();
-        let mut prefer: Vec<&str> = prefer.iter().map(String::as_str).collect();
-        if let Some(target) = &self.report.target { prefer.insert(0, target) }
-        // On the Singleplayer tab nothing is picked until the player picks a server: Singleplayer's own reports stay here.
-        let chosen = if self.home.tab == home::Tab::Single && self.report.target.is_none() { None }
-            else { yo3_desktop::reports::first_choice(&list, &prefer).cloned() };
-        (list, chosen)
+        let options: Vec<_> = list.iter().filter(|d| d.signed_in && !d.here).map(|d| (d.clone(), sending(false, Some(d)))).collect();
+        let why = options.is_empty().then(|| {
+            let prefer: Vec<&str> = prefer.iter().map(String::as_str).collect();
+            let single = self.home.tab == home::Tab::Single;
+            let chosen = if single { list.iter().find(|d| d.signed_in) } else { first_choice(&list, &prefer) };
+            sending(single, chosen).line()
+        });
+        (options, why)
     }
 
-    /// Where Send goes now, or why it can't.
-    fn report_sending(&self) -> yo3_desktop::reports::Sending {
-        let (_, chosen) = self.report_choices();
-        yo3_desktop::reports::sending(self.home.tab == home::Tab::Single, chosen.as_ref())
+    /// Where the report goes now: the player's pick, else the project's server when it can take it, else a file.
+    fn report_pick(&self) -> Pick {
+        let (options, _) = self.report_options();
+        let can = |key: &str| options.iter().any(|(d, s)| d.key == key && matches!(s, yo3_desktop::reports::Sending::To { .. }));
+        match &self.report.pick {
+            Some(Pick::Server(key)) if can(key) => Pick::Server(key.clone()),
+            Some(_) => Pick::File,
+            None => options.iter().find(|(d, s)| d.official && matches!(s, yo3_desktop::reports::Sending::To { .. }))
+                .map_or(Pick::File, |(d, _)| Pick::Server(d.key.clone())),
+        }
     }
 
     fn report_dialog(&self) -> Element<'_, Message> {
         use yo3_desktop::reports::Sending;
         let report = &self.report;
         let help = Some(Message::OpenHelp(Some("report")));
-        let (choices, chosen) = self.report_choices();
-        let sending = yo3_desktop::reports::sending(self.home.tab == home::Tab::Single, chosen.as_ref());
-        let saved = matches!(&report.result, Some(Ok(_)));
-        let sent = matches!(&report.sent, Some(Ok(_)));
-        let wrote = !report.what.text().trim().is_empty();
-        // Send: its button (greyed out where it can't go), the picker when there's more than one server, and its line.
-        let send_label = match &sending { Sending::To { name, .. } => format!("Send to {name}"), Sending::Off(_) => "Send to a server".into() };
-        let can_send = matches!(sending, Sending::To { .. }) && wrote && !report.sending && !sent;
-        let send_button = pill(send_label, can_send.then_some(Message::Report(ReportMessage::SendServer)), Kind::Secondary, 230, 38);
-        let picker: Option<Element<'_, Message>> = (choices.len() > 1 && !sent).then(|| {
-            let targets: Vec<Target> = choices.iter().map(|d| Target { key: d.key.clone(), name: d.name.clone() }).collect();
-            let picked = chosen.as_ref().map(|d| Target { key: d.key.clone(), name: d.name.clone() });
-            iced::widget::pick_list(targets, picked, |t| Message::Report(ReportMessage::Target(t))).placeholder("Choose a server")
-                .style(yo3_skin::choice).menu_style(yo3_skin::choice_menu).width(200).padding([6, 8]).text_size(14).into()
-        });
-        let send_line = text(sending.line()).size(13).color(color::INK_SOFT);
-        let save_button = pill(if saved { "Saved" } else { "Save report" }, (wrote && !report.busy && !saved).then_some(Message::Report(ReportMessage::Send)), Kind::Primary, 180, 38);
-        let save_line = text(if report.error.is_empty() { "Saves one file on this PC: what you wrote, your recent logs and this PC's details, personal details removed. Attach it to a GitHub issue or send it to the developer." }
-            else { "Saves one file on this PC: what you wrote, the error you saw, your recent logs and this PC's details, personal details removed. Attach it to a GitHub issue or send it to the developer." }).size(13).color(color::INK_SOFT);
+        let saved = match &report.result { Some(Ok(o)) => Some(o), _ => None };
+        let sent = match &report.sent { Some(Ok(o)) => Some(o), _ => None };
+        if saved.is_some() || sent.is_some() { return self.report_done(saved, sent) }
 
-        // What happened so far: the saved file, the sent report, or why one didn't work.
-        let mut outcomes = column![].spacing(8);
-        if let Some(Ok(outcome)) = &report.result {
-            let name = outcome.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let path = outcome.file.to_string_lossy().into_owned();
-            outcomes = outcomes.push(yo3_skin::rule(yo3_skin::Rule::Met, "Saved on this PC."))
-                .push(text(name).size(15).font(yo3_skin::BODY_BOLD).color(color::INK))
-                .push(row![pill("Open folder", Some(Message::Report(ReportMessage::OpenFolder)), Kind::Secondary, 140, 32),
-                    pill("Copy path", Some(Message::Copy(path)), Kind::Secondary, 120, 32), Space::new().width(Fill),
-                    yo3_skin::web_link("Post it on GitHub", Message::Report(ReportMessage::GitHub), false)].spacing(10).align_y(Center));
+        let (options, why) = self.report_options();
+        let pick = self.report_pick();
+        let busy = report.busy || report.sending;
+        let wrote = !report.what.text().trim().is_empty();
+        // One choice: a card with a circle, a title and one line; greyed when it can't be used, with the reason as its line.
+        let card = |picked: bool, title: String, line: String, on: Option<Message>| -> Element<'_, Message> {
+            let enabled = on.is_some();
+            let ink = if enabled { color::INK } else { color::INK_SOFT };
+            let dot = container(Space::new().width(10).height(10)).padding(3).style(move |_| container::Style {
+                background: Some(if picked { color::NAVY.into() } else { Color::TRANSPARENT.into() }),
+                border: iced::Border { color: if enabled { color::NAVY } else { color::CHROME_DARK }, width: 2.0, radius: 9.0.into() }, ..container::Style::default() });
+            let body = row![dot, column![text(title).size(15).font(yo3_skin::BODY_BOLD).color(ink), text(line).size(13).color(color::INK_SOFT)].spacing(2)]
+                .spacing(12).align_y(Center);
+            iced::widget::button(container(body).padding([10, 12]).width(Fill)).padding(0).on_press_maybe(on).style(move |_, status| {
+                let hover = matches!(status, iced::widget::button::Status::Hovered) && enabled;
+                iced::widget::button::Style {
+                    background: Some(if picked { Color { a: 0.12, ..color::PLAY }.into() } else if hover { Color { a: 0.06, ..color::NAVY }.into() } else { Color { a: 0.35, ..color::CHROME_LIGHT }.into() }),
+                    border: iced::Border { color: if picked { color::NAVY } else { color::CHROME }, width: if picked { 2.0 } else { 1.0 }, radius: 6.0.into() },
+                    ..iced::widget::button::Style::default() }
+            }).into()
+        };
+        let mut choices = column![text("Where should it go?").size(15).font(yo3_skin::BODY_BOLD).color(color::INK)].spacing(6);
+        for (d, s) in &options {
+            let line = match s {
+                Sending::To { official: true, .. } => "Goes straight to the developer. You get a report ID.".to_owned(),
+                Sending::To { .. } => format!("Goes to {}'s host, not to the developer.", d.name),
+                Sending::Off(why) => why.clone(),
+            };
+            let can = matches!(s, Sending::To { .. });
+            let me = Pick::Server(d.key.clone());
+            choices = choices.push(card(pick == me, format!("Send to {}", d.name), line, can.then(|| Message::Report(ReportMessage::Pick(me.clone())))));
         }
-        match &report.sent {
-            Some(Ok(done)) => {
-                outcomes = outcomes.push(yo3_skin::rule(yo3_skin::Rule::Met, &done.line));
-                let mut line = row![pill("Copy ID", Some(Message::Copy(done.id.clone())), Kind::Secondary, 120, 32), Space::new().width(Fill)].spacing(10).align_y(Center);
-                if done.official && done.github.is_some() {
-                    line = line.push(yo3_skin::web_link("Post it on GitHub (with the ID, nothing to attach)", Message::Report(ReportMessage::GitHubSent), false));
-                } else if !done.official {
-                    line = line.push(text(format!("Only {}'s host can read it: save the report too for GitHub.", done.server)).size(13).color(color::INK_SOFT));
-                }
-                outcomes = outcomes.push(line);
-            }
-            Some(Err(why)) => outcomes = outcomes.push(yo3_skin::rule(yo3_skin::Rule::Broken, why)),
-            None if report.sending => outcomes = outcomes.push(text("Sending…").size(14).color(color::INK_SOFT)),
-            None => {}
-        }
-        match &report.result {
-            Some(Err(_)) => outcomes = outcomes.push(yo3_skin::rule(yo3_skin::Rule::Broken, "The report couldn't be saved. Settings, Advanced, Export logs saves the logs alone.")),
-            None if report.busy => outcomes = outcomes.push(text("Saving…").size(14).color(color::INK_SOFT)),
-            _ => {}
-        }
+        choices = choices.push(card(pick == Pick::File, "Save as a file".into(), "On this PC, to post on GitHub or send on Discord.".into(),
+            Some(Message::Report(ReportMessage::Pick(Pick::File)))));
+        if let Some(why) = why { choices = choices.push(text(why).size(13).color(color::INK_SOFT)) }
 
         let form = column![
             text("What happened?").size(15).font(yo3_skin::BODY_BOLD).color(color::INK),
             iced::widget::text_editor(&report.what).placeholder("What were you doing, and what went wrong?").on_action(|a| Message::Report(ReportMessage::Edit(a)))
-                .height(if saved || sent { 70 } else { 100 }).padding(8).size(15).style(|theme, status| {
+                .height(90).padding(8).size(15).style(|theme, status| {
                     let field = yo3_skin::field(theme, match status {
                         iced::widget::text_editor::Status::Focused { is_hovered } => iced::widget::text_input::Status::Focused { is_hovered },
                         iced::widget::text_editor::Status::Hovered => iced::widget::text_input::Status::Hovered,
@@ -1023,19 +1030,78 @@ impl App {
                     });
                     iced::widget::text_editor::Style { background: field.background, border: field.border, placeholder: field.placeholder, value: field.value, selection: field.selection }
                 }),
-            text("How can we reach you? (optional)").size(15).font(yo3_skin::BODY_BOLD).color(color::INK),
-            iced::widget::text_input("Discord name, e-mail or GitHub name, if you'd like an answer", &report.contact)
+            iced::widget::text_input("How can we reach you? Discord, e-mail or GitHub name (optional)", &report.contact)
                 .on_input(|c| Message::Report(ReportMessage::Contact(c))).padding(8).size(15).style(yo3_skin::field),
+            text(if report.error.is_empty() { "Your recent logs and this PC's details go with it, with personal details removed." }
+                else { "The error you saw, your recent logs and this PC's details go with it, with personal details removed." }).size(13).color(color::INK_SOFT),
         ].spacing(8);
-        let mut send_row = row![send_button].spacing(10).align_y(Center);
-        if let Some(picker) = picker { send_row = send_row.push(picker) }
-        let actions = column![
-            row![save_button].spacing(10), save_line,
-            send_row, send_line,
-        ].spacing(6);
-        let done = saved || sent;
-        let footer = row![Space::new().width(Fill), pill(if done { "Done" } else { "Cancel" }, Some(Message::CloseDialog), if done { Kind::Primary } else { Kind::Secondary }, 120, 38)];
-        yo3_skin::dialog("Report a problem", help, Message::CloseDialog, 600.0, 560.0, column![form, actions, outcomes, Space::new().height(Fill), footer].spacing(12))
+        let mut status = column![].spacing(4);
+        match (&report.result, &report.sent) {
+            (_, Some(Err(why))) => status = status.push(yo3_skin::rule(yo3_skin::Rule::Broken, why)),
+            (Some(Err(_)), _) => status = status.push(yo3_skin::rule(yo3_skin::Rule::Broken, "The report couldn't be saved. Settings, Advanced, Export logs saves the logs alone.")),
+            _ => {}
+        }
+        let label = match (&pick, busy) { (Pick::File, true) => "Saving…", (Pick::File, false) => "Save report", (_, true) => "Sending…", (_, false) => "Send report" };
+        let footer = row![status, Space::new().width(Fill), pill("Cancel", Some(Message::CloseDialog), Kind::Secondary, 110, 38),
+            pill(label, (wrote && !busy).then_some(Message::Report(ReportMessage::Go)), Kind::Primary, 170, 38)].spacing(10).align_y(Center);
+        yo3_skin::dialog("Report a problem", help, Message::CloseDialog, 600.0, 580.0, column![form, choices, Space::new().height(Fill), footer].spacing(14))
+    }
+
+    /// Report a problem's result, in place of the form: a check and what was done, who reads it, the report ID or the
+    /// file in a card with its actions, the one next step, and Done.
+    fn report_done<'a>(&'a self, saved: Option<&'a ReportOutcome>, sent: Option<&'a SentOutcome>) -> Element<'a, Message> {
+        let help = Some(Message::OpenHelp(Some("report")));
+        let card = |content: Element<'a, Message>| -> Element<'a, Message> {
+            container(content).padding([12, 14]).width(Fill).style(|_| container::Style {
+                background: Some(Color { a: 0.55, ..color::CHROME_LIGHT }.into()),
+                border: iced::Border { color: color::CHROME, width: 1.0, radius: 8.0.into() }, ..container::Style::default() }).into()
+        };
+        let title = match (sent, saved) { (Some(_), Some(_)) => "Report sent and saved", (Some(_), None) => "Report sent", _ => "Report saved" };
+        let who = match (sent, saved) {
+            (Some(done), _) if done.official => "The developer can read it now.".to_owned(),
+            (Some(done), Some(_)) => format!("{}'s host can read what you sent. The file is for the developer.", done.server),
+            (Some(done), None) => format!("Only {}'s host can read it, not the developer.", done.server),
+            (None, _) => "Share the file to get help: on GitHub, or with the developer on Discord.".to_owned(),
+        };
+        let check = container(yo3_skin::icon(Icon::Check, 26.0, Color::WHITE)).center_x(48).center_y(48).style(|_| container::Style {
+            background: Some(color::GOOD.into()), border: iced::Border { radius: 24.0.into(), ..iced::Border::default() }, ..container::Style::default() });
+        let mut col = column![
+            row![check, column![text(title).size(22).font(yo3_skin::BODY_BOLD).color(color::INK), text(who).size(14).color(color::INK_SOFT)].spacing(2)]
+                .spacing(14).align_y(Center),
+        ].spacing(14);
+        if let Some(done) = sent {
+            col = col.push(card(row![
+                column![text(format!("Report ID on {}", done.server)).size(12).color(color::INK_SOFT), text(&done.id).size(22).font(yo3_skin::BODY_BOLD).color(color::INK)].spacing(2),
+                Space::new().width(Fill),
+                pill("Copy ID", Some(Message::Copy(done.id.clone())), Kind::Secondary, 110, 34),
+            ].align_y(Center).into()));
+        }
+        if let Some(outcome) = saved {
+            let name = outcome.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let path = outcome.file.to_string_lossy().into_owned();
+            col = col.push(card(row![
+                column![text("Saved in your Downloads folder").size(12).color(color::INK_SOFT), text(name).size(15).font(yo3_skin::BODY_BOLD).color(color::INK)].spacing(2),
+                Space::new().width(Fill),
+                pill("Open folder", Some(Message::Report(ReportMessage::OpenFolder)), Kind::Secondary, 120, 34),
+                pill("Copy path", Some(Message::Copy(path)), Kind::Secondary, 110, 34),
+            ].spacing(8).align_y(Center).into()));
+        }
+        if let Some(Err(_)) = &self.report.result {
+            col = col.push(yo3_skin::rule(yo3_skin::Rule::Broken, "The file couldn't be saved. Settings, Advanced, Export logs saves the logs alone."));
+        }
+        // The one next step, as the footer's left button: GitHub with the ID or the file, or the file for the developer.
+        let next: Option<Element<'a, Message>> = match (sent, saved) {
+            (Some(done), _) if done.official && done.github.is_some() =>
+                Some(yo3_skin::marked_pill("Post it on GitHub", yo3_skin::Mark::Web, Some(Message::Report(ReportMessage::GitHubSent)), Kind::Secondary, 200, 38)),
+            (Some(_), None) => Some(pill("Also save a file", (!self.report.busy).then_some(Message::Report(ReportMessage::Send)), Kind::Secondary, 170, 38)),
+            (_, Some(_)) => Some(yo3_skin::marked_pill("Post it on GitHub", yo3_skin::Mark::Web, Some(Message::Report(ReportMessage::GitHub)), Kind::Secondary, 200, 38)),
+            _ => None,
+        };
+        let mut footer = row![].spacing(10).align_y(Center);
+        if let Some(next) = next { footer = footer.push(next) }
+        footer = footer.push(Space::new().width(Fill)).push(pill("Done", Some(Message::CloseDialog), Kind::Primary, 120, 38));
+        let height = 210.0 + 78.0 * (sent.is_some() as u8 + saved.is_some() as u8) as f32;
+        yo3_skin::dialog("Report a problem", help, Message::CloseDialog, 600.0, height, column![col, Space::new().height(Fill), footer].spacing(16))
     }
 }
 

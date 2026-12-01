@@ -100,9 +100,9 @@ If the game doesn't start, try Verify and repair, then Report a problem.
 - This server's identity changed: don't sign in. Ask the host whether they moved the server.
 
 # report | Reporting a problem
-Report a problem saves everything as one file in your Downloads folder, with what you write, your recent logs with personal details removed, this PC's details and, in Singleplayer, the duels you marked with the bug chat command. Nothing is sent anywhere by itself. Send that file to the developer on Discord, privately, or on a GitHub issue. Add how to reach you if you'd like an answer.
-Without a server to send to (Singleplayer, or with sending logs turned off), it saves the logs in a file instead: drag it into the form.
-When a game's connection breaks or it closes with an error, its logs go to the server you played on by themselves, so the host can see what went wrong. Passwords and keys are never in them. Settings, Advanced, Send logs when something breaks turns this off.
+Report a problem asks where your report should go, and each choice says who reads it. Save as a file always works: one file in your Downloads folder, with what you write, your recent logs with personal details removed, this PC's details and, in Singleplayer, the duels you marked with the bug chat command. Drag that file into a GitHub issue, or send it to the developer on Discord. Add how to reach you if you'd like an answer.
+Send to a server is there for each server you're signed in to in Multiplayer. On the YO3 Revival server the developer reads it, and its report ID is all a GitHub issue needs; on another server only its host can. In Singleplayer, on a server you host yourself, or when you aren't signed in, there's no server to pick: save it as a file.
+When a game on a server breaks (its connection, or an error), its logs go to that server by themselves, so the host can see what went wrong, and the bell tells you. Passwords and keys are never in them. Singleplayer sends nothing: its logs stay on this PC. Settings, Advanced, Send logs when something breaks turns this off.
 
 # community | Talk with other players
 Questions, finding opponents, servers to join and ideas: YO3 Revival's discussions on GitHub.
