@@ -30,11 +30,21 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       alert destinations. Completed provisioning, recovery and protocol checks: [VPS record](history.md#2026-11-17--public-vps-deployment-and-recovery).
 - [ ] Normalize SQLite domains incrementally after deployment validation; keep the generated API unchanged.
 
-**Tag duels (#97)**: phase 1 (against the computer, the Tag Duel Hall) is on main, unreleased
+**Tag duels (#97)**: phase 1 (against the computer, the Tag Duel Hall) shipped in v0.1.30
 ([history](history.md#2026-12-01--tag-duels-against-the-computer-phase-1-the-tag-duel-hall-97)).
 
+- [ ] The janken screen: each partner's small head beside its leader's, as the duel's cockpit shows them (the strip
+      under each portrait).
 - [ ] Phase 2: the swap as Tag Force shows it, the leaving hand, Deck and Extra Deck sliding away and the partner's
       sliding in (a Flash overlay the DLL drives), instead of the Deck's shuffle.
+- [ ] Tag Force style animations, on phase 2's overlay (a Flash movie of our own the DLL plays over the duel, on a
+      marker from the server; the duel waits for it as it waits for the client's settle marker, #11):
+      1. Destiny Draw: a fade to black, the drawn card rising with a golden glow, then the draw. First, as it happens
+         once at a known card; the card's picture in the overlay needs its texture loaded (the `img://` gotcha).
+      2. The Seal of Orichalcos activated by anyone but Dartz (his trump card cut-in stays his): the same overlay, and
+         ideally the Seal glowing on the duelist's forehead, as in the anime (the portrait, and the 3D model in the
+         cut-ins).
+      Short (about 2 s), and a switch to turn them off.
 - [ ] Tag duels between players (two players against two, or with computer partners).
 - [ ] Your own avatar's face in the team screen's box: the game renders it only at a duel's start (`game/face00`), so
       the box shows the generic duelist.

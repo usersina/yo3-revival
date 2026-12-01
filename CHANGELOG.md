@@ -13,8 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.30 (2026-12-01)
 
+- **Tag duels against the computer.** A new hexagon at the top right of the map, the Tag Duel Hall, lets you pick a
+  partner and two opponents and their decks, then duel two against two at Kaiba Corporation. Each team's partner takes
+  over at its team's turns with their own hand, Deck and Extra Deck, sharing the field and Life Points, with their
+  portrait, name and their own cut-ins. Your team is remembered for next time.
 - **Your monsters look like yours.** Hovering one of your own monsters no longer shows the opponent's red frame.
 - **Gateway of the Six and other cards with several effects** now ask which effect by its text, not with two identical
   pictures of the card.
