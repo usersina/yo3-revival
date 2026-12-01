@@ -18,7 +18,7 @@ fn protected_battles(cid: u16, protections: usize, set: bool) {
     let decks = [&defender[..], &attackers[..]];
     let cards: HashMap<_, _> = [cid, 6960].map(|c| (c, CardStats { cid: c, ..CardStats::default() })).into();
     let mut views: Vec<_> = (0..2).map(|seat| {
-        let (translator, table) = Translator::against_player_in_order(seat as u32, [decks[seat], decks[1-seat]], cards.clone());
+        let (translator, table) = Translator::against_player(seat as u32, [decks[seat], decks[1-seat]], cards.clone());
         let mut model = ClientModel::new(seat as u32, cards.clone());
         let setup = ["MainDeckNum001", "MainDeckNum002"].into_iter().fold(
             Message::reply(0x200D).with("duelRequestName", Value::U32(0x15)), |m, k| m.with(k, Value::U32(40)));
@@ -46,7 +46,7 @@ fn protected_battles(cid: u16, protections: usize, set: bool) {
                 }
             }
             model.apply_all(&out);
-            assert!(model.check(&state).is_empty(), "seat {seat}, step {step}: {:?}", answer.messages);
+            let problems = model.check(&state); assert!(problems.is_empty(), "seat {seat}, step {step}: {problems:?}");
         }
         if summoned && !alive && battle && state[0]["grave"].as_array().unwrap().iter().any(|c| c["cid"] == cid) {
             assert!(survived >= protections, "no protected battle was reached");
