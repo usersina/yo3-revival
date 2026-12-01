@@ -782,6 +782,38 @@ impl Backend {
         let _=std::fs::write(&marker,key);
         Ok(())
     }
+    /// What the game's card files for your own server's added cards were last built for (`prepare_added_cards`): this
+    /// version, this game, and the folder they are in.
+    fn added_cards_key(&self, settings: &Settings) -> String {
+        format!("{} {}\n", yo3_tunnel::BUILD_VERSION, settings.game_dir)
+    }
+    fn added_cards_marker(&self) -> PathBuf { self.root.join("profiles/added-cards-prepared.txt") }
+    /// Whether your own server's added cards need their game files built before Play: once after each update (or a new
+    /// game folder), and again when their folder has gone (another server's Play replaced it).
+    pub fn added_cards_needed(&self, settings: &Settings) -> bool {
+        let Ok(marker) = std::fs::read_to_string(self.added_cards_marker()) else { return true };
+        let Some((key, folder)) = marker.split_once("\nfolder ") else { return true };
+        format!("{key}\n") != self.added_cards_key(settings) || !Path::new(folder.trim_end()).join("complete").is_file()
+    }
+    /// Builds the game's card files for the added cards your own server would hand the helper (the server's own list, from
+    /// its data folder, without starting it), where the helper looks for them: the first Play after an update then finds
+    /// them ready, instead of the game waiting while the helper builds them. Not while the server runs (the helper asks
+    /// it then).
+    pub fn prepare_added_cards(&self, settings: &Settings) -> anyhow::Result<()> {
+        if self.live(settings).is_some() { return Ok(()) }
+        let started = std::time::Instant::now();
+        let data = self.data_dir(settings);
+        let data = data.join("server.db").is_file().then_some(data);
+        let game = Path::new(&settings.game_dir);
+        let body = yo3_server::added_cards_offline(game, data.as_deref())?;
+        let added = yo3_data::added::Added::parse(&body).map_err(anyhow::Error::msg)?;
+        let base = yo3_launcher::added::base_for(&self.root.join("profiles"));
+        let done = yo3_launcher::added::prepare(&base, game, &added, Some(&yo3_launcher::art::folder_in(&self.root)))?;
+        let Some(folder) = done.folder else { let _ = std::fs::remove_file(self.added_cards_marker()); return Ok(()) };
+        self.diagnostics.line(&format!("Added cards: {} card(s) prepared for the game in {:.1} s ({} file(s) written)", added.cards.len(), started.elapsed().as_secs_f32(), done.written));
+        std::fs::write(self.added_cards_marker(), format!("{}folder {}\n", self.added_cards_key(settings), folder.display()))?;
+        Ok(())
+    }
     /// Setup and repair check the engine again, whatever was checked before.
     pub fn forget_engine_check(&self) { let _=std::fs::remove_file(self.root.join("engine-checked.txt")); }
     fn check_engine_start(&self,timeout:std::time::Duration)->anyhow::Result<()> {
@@ -1096,6 +1128,20 @@ mod tests {
         assert!(!still_running,"dropping the process handle must not leave the detached server running");
         assert!(format!("{error:#}").contains("Still loading server resources"),"preserve the server's diagnostic details: {error:#}");
         assert!(format!("{error:#}").contains("try Start again"),"give the player an action they can take: {error:#}");
+    }
+    /// The added cards' game files are built ahead once per version and game folder, and again when their folder went.
+    #[test]
+    fn the_added_cards_are_prepared_once_per_version_until_their_folder_goes() {
+        let root=std::env::temp_dir().join(format!("yo3-added-needed-{}",std::process::id()));let _=std::fs::remove_dir_all(&root);
+        let backend=Backend::new(root.clone()).unwrap();let settings=Settings{game_dir:"C:/Games/YO3".into(),..Settings::default()};
+        assert!(backend.added_cards_needed(&settings),"never prepared");
+        let folder=root.join("profiles/added-cards/abc");std::fs::create_dir_all(&folder).unwrap();std::fs::write(folder.join("complete"),"1 file(s)").unwrap();
+        std::fs::write(backend.added_cards_marker(),format!("{}folder {}\n",backend.added_cards_key(&settings),folder.display())).unwrap();
+        assert!(!backend.added_cards_needed(&settings),"prepared for this version and game");
+        assert!(backend.added_cards_needed(&Settings{game_dir:"D:/Other".into(),..Settings::default()}),"another game folder");
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(backend.added_cards_needed(&settings),"their folder went (another server's Play replaced it)");
+        drop(backend);std::fs::remove_dir_all(root).unwrap();
     }
     /// A failed start shows where the server was: the messages of its newest session log's last lines.
     #[test]

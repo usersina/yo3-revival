@@ -766,6 +766,27 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
     Ok(world)
 }
 
+/// The added cards a server on `data_dir` serves its launchers (`/web/added-cards`), without starting it: the same world and
+/// settings it would start with. Desktop builds the game's card files from it before Play (the first start after an update),
+/// so the helper finds them ready instead of building them while the game waits. `data_dir` None: a server not made yet.
+pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::path::Path>) -> anyhow::Result<String> {
+    // Only what the world reads: nothing here listens or writes.
+    let cfg = Config {
+        tls: auth::TlsConfig { port: 0, certificate: Default::default(), private_key: Default::default() },
+        bind: IpAddr::V4(Ipv4Addr::LOCALHOST), advertise: None, http_port: 0,
+        dashboard_port: None, dashboard_socket: None, dashboard_origin: None,
+        staff_mfa: staff_mfa::StaffMfaPolicy::Required, dashboard_public_backups: false,
+        game_dir: game_dir.to_path_buf(), allow_missing_game_data: false, log_dir: std::env::temp_dir(),
+        packet_logging: false, packet_traces: false, diagnostic_id: None, players: vec![],
+        duel_lp: None, duel_regulation: None, duel_deck: vec![], duel_extra: vec![], duel_tag: vec![], duel_field: None, duel_time: None,
+        data_dir: data_dir.map(std::path::Path::to_path_buf), idle_timeout: net::IDLE_TIMEOUT, engine_problem: None,
+        duel_check: false, settings: vec![], identity_check: IDENTITY_CHECK,
+    };
+    let world = world(&cfg, 0, 0)?;
+    let settings = settings::Live::open(data_dir.map(|d| d.join("settings.json")).as_deref(), world.banlists.clone())?;
+    Ok(world.added_render(settings.now().anime_cards))
+}
+
 /// How long a user event waits between two of its rounds: the winners get through the result screens to the lobby.
 const EVENT_ROUND_DELAY: std::time::Duration = std::time::Duration::from_secs(20);
 /// How long a Championship's entry draw shows "Selecting players for entry..." before the lots are drawn (**guess**).

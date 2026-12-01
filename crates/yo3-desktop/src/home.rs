@@ -41,6 +41,8 @@ pub struct Game {
     pub outside: bool,
     /// Games Play as… started that are running (#64), besides the one Play started.
     pub extras: usize,
+    /// The game's card files for your own server's added cards are being built (the first start after an update).
+    pub preparing: bool,
 }
 
 impl Game {
@@ -52,7 +54,7 @@ impl Game {
 
 /// The Play button's state: its label, what a click does and the line above it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Play { Checking, SetUp, Repair, Retry, Ready, StartingServer, StartingGame, Waiting, Playing, Stale, Outside, Closing }
+pub enum Play { Checking, Preparing, SetUp, Repair, Retry, Ready, StartingServer, StartingGame, Waiting, Playing, Stale, Outside, Closing }
 
 impl Play {
     pub fn of(game: &Game) -> Self {
@@ -60,6 +62,7 @@ impl Play {
         if let Some((step, _)) = game.starting { return match step { Step::Server => Play::StartingServer, Step::Game => Play::StartingGame } }
         if game.running { return if !game.ready { Play::Waiting } else if game.stale { Play::Stale } else { Play::Playing } }
         if game.outside { return Play::Outside }
+        if game.preparing { return Play::Preparing }
         match &game.readiness {
             None => Play::Checking,
             Some(Readiness::Ready) => Play::Ready,
@@ -70,7 +73,7 @@ impl Play {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Play::Checking => "CHECKING…", Play::SetUp => "SET UP", Play::Repair => "REPAIR", Play::Retry => "RETRY", Play::Ready => "PLAY",
+            Play::Checking => "CHECKING…", Play::Preparing => "PREPARING…", Play::SetUp => "SET UP", Play::Repair => "REPAIR", Play::Retry => "RETRY", Play::Ready => "PLAY",
             Play::StartingServer | Play::StartingGame | Play::Waiting => "STARTING…", Play::Playing | Play::Stale | Play::Outside => "PLAYING",
             Play::Closing => "CLOSING…",
         }
@@ -83,10 +86,11 @@ impl Play {
         }
     }
     /// The game is on its way up or down for a time nobody can tell: its line is shown on a waiting bar.
-    pub fn waiting(self) -> bool { matches!(self, Play::StartingServer | Play::StartingGame | Play::Waiting | Play::Closing) }
+    pub fn waiting(self) -> bool { matches!(self, Play::Preparing | Play::StartingServer | Play::StartingGame | Play::Waiting | Play::Closing) }
     pub fn status(self) -> &'static str {
         match self {
             Play::Checking => "Checking your game and YO3 Revival's files…",
+            Play::Preparing => "Preparing the new cards for your game…",
             Play::SetUp => "We can't find your game.",
             Play::Repair => "Some of YO3 Revival's files need repair.",
             Play::Retry => "The last check didn't finish.",
@@ -112,7 +116,8 @@ impl Play {
             _ if self.cancellable() && hung => button("CANCEL", Some(BusyAction::Cancel), "This is taking longer than usual."),
             Play::Playing | Play::Waiting => button("CLOSE GAME", Some(BusyAction::Close), self.status()),
             Play::Stale => button("RESTART THE GAME", Some(BusyAction::Restart), self.status()),
-            Play::StartingServer | Play::StartingGame | Play::Outside | Play::Closing => button(self.label(), None, self.status()),
+            // Preparing too: a Play on either tab would have the helper build the same files at the same time.
+            Play::Preparing | Play::StartingServer | Play::StartingGame | Play::Outside | Play::Closing => button(self.label(), None, self.status()),
             _ => None,
         }
     }
@@ -195,6 +200,8 @@ pub enum Message {
     /// The REPAIR button: checks the files again first, and asks for the repair only if they still need it.
     RepairCheck,
     Checked(Readiness, Option<String>),
+    /// The added cards' game files were built (`Backend::prepare_added_cards`).
+    Prepared(Result<(), String>),
     FingerprintSaved(Result<(), String>),
     /// Handled by the window: open setup at the Game step (Set up, or the missing-game banner's Fix).
     SetUp,
@@ -564,6 +571,7 @@ impl State {
             Message::RepairCheck => { self.repair_after_check = true; return self.check(ctx) }
             Message::Checked(readiness, fingerprint) => {
                 self.game.readiness = Some(readiness);
+                let prepare = self.prepare_cards(ctx);
                 // Live on Windows 11: a file put back by hand left REPAIR on the button until a restart.
                 if std::mem::take(&mut self.repair_after_check) && matches!(self.game.readiness, Some(Readiness::ComponentProblem(_))) {
                     return Task::done(Message::Repair);
@@ -571,14 +579,20 @@ impl State {
                 // A restart (the server changed its cards): the game is gone and the check passed, so it starts again.
                 if self.restart_when_ready && !self.game.running && matches!(self.game.readiness, Some(Readiness::Ready)) {
                     self.restart_when_ready = false;
-                    return self.play_again(ctx);
+                    return Task::batch([prepare, self.play_again(ctx)]);
                 }
                 // The full check passed for a changed game: remember it, so the next start is quick again.
                 if let (Some(fingerprint), Some(store)) = (fingerprint, ctx.store.clone()) && fingerprint != ctx.settings.game_fingerprint {
                     ctx.settings.game_fingerprint = fingerprint.clone();
                     let settings = ctx.settings.clone();
-                    return Task::perform(async move { store.run(move |db| db.save_settings(&settings)).await.map_err(|e| format!("{e:#}")) }, Message::FingerprintSaved);
+                    return Task::batch([prepare, Task::perform(async move { store.run(move |db| db.save_settings(&settings)).await.map_err(|e| format!("{e:#}")) }, Message::FingerprintSaved)]);
                 }
+                return prepare;
+            }
+            Message::Prepared(result) => {
+                self.game.preparing = false;
+                // The helper builds them at Play instead: only slower, so it is said in the log, not in a dialog.
+                if let (Err(error), Some(backend)) = (result, &ctx.backend) { backend.diagnostics.line(&format!("Added cards not prepared ahead: {error}")) }
             }
             Message::FingerprintSaved(result) => if let Err(error) = result { self.fail(ctx, error) },
             Message::RestoreBackup(backup) => {
@@ -640,6 +654,17 @@ impl State {
 
     /// Checks the game folder and YO3 Revival's own files in the background. When `yo3.exe` is unchanged since the last
     /// full check, only YO3 Revival's own files are looked at again (#28); Play checks the game itself anyway.
+    /// After a passed check, the added cards' game files when this version hasn't built them yet (`Play::Preparing`):
+    /// not while a game runs or a restart is due (that game's helper has them already).
+    fn prepare_cards(&mut self, ctx: &Ctx) -> Task<Message> {
+        let Some(backend) = ctx.backend.clone() else { return Task::none() };
+        if self.game.preparing || self.game.running || self.restart_when_ready || !matches!(self.game.readiness, Some(Readiness::Ready))
+            || !backend.added_cards_needed(&ctx.settings) { return Task::none() }
+        self.game.preparing = true;
+        let settings = ctx.settings.clone();
+        job(move || backend.prepare_added_cards(&settings), Message::Prepared)
+    }
+
     pub fn check(&mut self, ctx: &Ctx) -> Task<Message> {
         let Some(backend) = ctx.backend.clone() else { return Task::none() };
         if self.game.running || self.game.starting.is_some() { return Task::none() }
@@ -873,7 +898,7 @@ mod tests {
         assert!(!notice.good && notice.plain && notice.summary.contains("invite code"), "{notice:?}");
         assert!(home.multi.take_problem().is_none(), "said once, in the toast");
     }
-    const ALL: [Play; 12] = [Play::Checking, Play::SetUp, Play::Repair, Play::Retry, Play::Ready, Play::StartingServer, Play::StartingGame,
+    const ALL: [Play; 13] = [Play::Checking, Play::Preparing, Play::SetUp, Play::Repair, Play::Retry, Play::Ready, Play::StartingServer, Play::StartingGame,
         Play::Waiting, Play::Playing, Play::Stale, Play::Outside, Play::Closing];
 
     /// Every Play state, from the facts that lead to it (#29's table without the Multiplayer rows, which need #30).
@@ -881,8 +906,9 @@ mod tests {
     fn every_play_state_is_reached_from_its_facts() {
         let now = Instant::now();
         let ready = || game(Some(Readiness::Ready));
-        let cases: [(Game, Play); 12] = [
+        let cases: [(Game, Play); 13] = [
             (game(None), Play::Checking),
+            (Game { preparing: true, ..ready() }, Play::Preparing),
             (game(Some(Readiness::GameProblem("no yo3.exe".into()))), Play::SetUp),
             (game(Some(Readiness::ComponentProblem("no dll".into()))), Play::Repair),
             (game(Some(Readiness::ValidationProblem("timeout".into()))), Play::Retry),
