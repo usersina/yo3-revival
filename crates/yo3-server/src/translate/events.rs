@@ -433,11 +433,12 @@ impl Translator {
     }
 
     /// Tag duels (#97 spike): each side's partner's Deck (main, extra) as CARD_Prop rows, kept off the table until their
-    /// first turn. Uids follow the duel's.
+    /// first turn. Uids follow the duel's, each side's by its parity (#99: the client reads a card's owner from it).
     pub fn partners(&mut self, decks: [(&[u16], &[u16]); 2]) {
-        let mut uid = self.sides.iter().flat_map(|s| s.zones.values()).flatten().map(|c| c.uid).max().unwrap_or(0) + 0x800;
+        let mut next = self.sides.iter().flat_map(|s| s.zones.values()).flatten().map(|c| c.uid).max().unwrap_or(0) + 0x801;
+        let in_order = self.in_order;
         for (p, (main, extra)) in decks.iter().enumerate() {
-            let mut card = |row: &u16| { uid += 1; Card { uid, row: *row } };
+            let mut card = |row: &u16| Card { uid: next_uid(in_order, &mut next, p as u32), row: *row };
             self.bench[p] = Some((main.iter().map(&mut card).collect(), extra.iter().map(&mut card).collect()));
         }
     }
