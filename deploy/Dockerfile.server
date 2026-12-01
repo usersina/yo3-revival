@@ -23,6 +23,8 @@ COPY engine/fetch.sh engine/card-ids.json engine/
 RUN engine/fetch.sh
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
+# Files the crates embed at compile time from outside crates/ (tools/containers/test_server_image_inputs.py).
+COPY tools/mod/flash/tag-team.swf tools/mod/flash/kaiba-tag.swf tools/mod/flash/
 ARG YO3_BUILD_VERSION=dev
 ARG YO3_BUILD_COMMIT=unknown
 # Keep local builds conservative; CI benchmarks and selects concurrency for its own runner.
