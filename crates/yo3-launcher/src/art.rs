@@ -46,6 +46,13 @@ fn id_of(path: &Path) -> Option<u32> {
     (!stem.is_empty() && stem.len() <= 5 && stem.bytes().all(|b| b.is_ascii_digit())).then(|| stem.parse().ok()).flatten()
 }
 
+/// A PNG's size from its header alone.
+fn png_size(path: &Path) -> Result<(u32, u32), String> {
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let reader = png::Decoder::new(io::BufReader::new(file)).read_info().map_err(|e| e.to_string())?;
+    Ok((reader.info().width, reader.info().height))
+}
+
 fn read_png(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     decode_png(io::BufReader::new(file))
@@ -135,19 +142,26 @@ pub fn prepare(dir: &Path) -> io::Result<Prepared> {
     let mut done = Prepared::default();
     let mut faces: Vec<(u32, PathBuf)> = std::fs::read_dir(&card)?.filter_map(Result::ok).filter_map(|e| Some((id_of(&e.path())?, e.path()))).collect();
     faces.sort();
+    // Every Play goes through every face: only its header is read to check its size, and the whole picture only when its
+    // thumbnail is made (decoding all of them each time was seconds on Windows, inside the helper's start-up time).
     for (id, face) in faces {
+        match png_size(&face) {
+            Ok(size) if size == FACE => {}
+            Ok((w, h)) => { done.skipped.push((face, format!("it is {w}x{h}, the game's card faces are {}x{}", FACE.0, FACE.1))); continue }
+            Err(e) => { done.skipped.push((face, format!("not a PNG the launcher can read ({e})"))); continue }
+        }
+        let thumb = mini.join(format!("{id}.png"));
+        let stale = derived.contains(&id) && match (std::fs::metadata(&thumb).and_then(|m| m.modified()), std::fs::metadata(&face).and_then(|m| m.modified())) {
+            (Ok(t), Ok(f)) => f > t,
+            _ => true,
+        };
+        if thumb.exists() && !(derived.contains(&id) && stale) { done.faces.insert(id); continue }
         let (w, h, rgba) = match read_png(&face) {
             Ok(png) if (png.0, png.1) == FACE => png,
             Ok((w, h, _)) => { done.skipped.push((face, format!("it is {w}x{h}, the game's card faces are {}x{}", FACE.0, FACE.1))); continue }
             Err(e) => { done.skipped.push((face, format!("not a PNG the launcher can read ({e})"))); continue }
         };
         done.faces.insert(id);
-        let thumb = mini.join(format!("{id}.png"));
-        let stale = derived.contains(&id) && match (std::fs::metadata(&thumb).and_then(|m| m.modified()), std::fs::metadata(&face).and_then(|m| m.modified())) {
-            (Ok(t), Ok(f)) => f > t,
-            _ => true,
-        };
-        if thumb.exists() && !(derived.contains(&id) && stale) { continue }
         write_png(&thumb, MINI, &downscale(&rgba, (w, h), MINI))?;
         derived.insert(id);
         done.made.push(id);

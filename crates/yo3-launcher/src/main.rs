@@ -100,6 +100,9 @@ async fn main() -> anyhow::Result<()> {
     result
 }
 
+/// How long a game start may take in all before the helper gives up on it.
+const STARTUP_LIMIT: std::time::Duration = std::time::Duration::from_secs(180);
+
 async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Result<()> {
     let desktop_stop=async {
         if args.control_stdin {yo3_launcher::wait_for_desktop_stop(std::io::BufReader::new(std::io::stdin())).await}
@@ -107,7 +110,9 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
     };
     tokio::pin!(desktop_stop);
     let interrupt=tokio::signal::ctrl_c();tokio::pin!(interrupt);
-    let startup_deadline=tokio::time::sleep(std::time::Duration::from_secs(90));tokio::pin!(startup_deadline);
+    // Only for a start that hangs: each step's own limit says which one did. On a Windows PC with an antivirus scanning each
+    // file and program, the steps below take several times as long as elsewhere.
+    let startup_deadline=tokio::time::sleep(STARTUP_LIMIT);tokio::pin!(startup_deadline);
     // Keep one control-pipe reader throughout startup and play. Dropping a pending
     // initializer also drops its kill-on-drop injector/Wine child and private proxy.
     macro_rules! initializing {
@@ -115,7 +120,7 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
             biased;
             _=&mut desktop_stop=>{log.line("Game startup cancelled");return Ok(())},
             result=&mut interrupt=>{result?;log.line("Game startup interrupted");return Ok(())},
-            _=&mut startup_deadline=>anyhow::bail!("Game startup did not finish within 90 seconds. Close any stuck Wine processes for this game, validate the game and try again. Export logs if this repeats."),
+            _=&mut startup_deadline=>anyhow::bail!("Game startup did not finish within {} seconds. Close any stuck Wine processes for this game, validate the game and try again. Export logs if this repeats.", STARTUP_LIMIT.as_secs()),
             result=$future=>result,
         }};
     }
@@ -237,7 +242,8 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut stdout = tokio::io::BufReader::new(child.stdout.take().unwrap());
     log.line("Starting the game suspended; waiting for the connection DLL");
-    let readiness = initializing!(tokio::time::timeout(std::time::Duration::from_secs(30), async {
+    // The injector's own steps inside: loading the DLL into the game (45 s) and its readiness (30 s), each scanned on load.
+    let readiness = initializing!(tokio::time::timeout(std::time::Duration::from_secs(90), async {
         let mut ready = Vec::new();
         for _ in 0..128 { let byte = stdout.read_u8().await.context("Game stayed suspended: the mod did not report readiness. Repair the connection components.")?; if byte == b'\n' { break } ready.push(byte); }
         if ready.last() == Some(&b'\r') { ready.pop(); }

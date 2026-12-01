@@ -80,7 +80,7 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
     // The game's own patch index, for its startup check while the sign-in is refused (Proxy::local_index).
     if let Some(dir) = request.game.parent() { proxy.local_index_from(dir) }
     let files = ReadyFiles::prepare(&request.ready, &request.ack, request.pid, proxy.ports, &proxy.cookie, &proxy.server_id)?;
-    wait_for_ack(&request.ack, &proxy.cookie, Duration::from_secs(30), || owner.alive()).await?;
+    wait_for_ack(&request.ack, &proxy.cookie, Duration::from_secs(60), || owner.alive()).await?;
     yo3_tunnel::diagnostics::event("Connection DLL acknowledged readiness; signing in");
     // What else runs inside the game (#68): the DLL's report is beside the ready file. It is logged here; a game opened
     // directly isn't held for it (there is no window of ours to tell the player in).

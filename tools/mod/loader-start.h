@@ -119,7 +119,7 @@ static BOOL CALLBACK bootstrap(PINIT_ONCE once, PVOID parameter, PVOID *context)
     /* The helper prepares the local ports, then this loads the DLL and acknowledges it. The sign-in happens after that,
      * while the game starts: a refusal reaches the game's own login dialog (yo3-launcher direct.rs). */
     DWORD start = GetTickCount(); int loaded = 0; char cookie[65] = "";
-    while (!loaded && GetTickCount() - start < 45000) {
+    while (!loaded && GetTickCount() - start < 120000) { /* the helper may start your own server first (up to 90 s) */
         char json[8192], state[32];
         if (read_json(ready, json, sizeof json) && json_string(json, "state", state, sizeof state)) {
             if (!strcmp(state, "error") && json_number(json, "helper_pid") == child.dwProcessId) break;

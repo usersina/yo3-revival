@@ -304,6 +304,9 @@ fn folder_fingerprint(dir: &Path) -> u64 {
 /// How long the engine check (once per engine program) waits for the engine to load its card data.
 const ENGINE_CHECK_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// How long Desktop waits for a server it asked to stop (your own, and Host for friends').
+pub const SERVER_STOP_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// How long Play waits for your own server to answer while it keeps running: only a server that hangs takes this long.
 pub const SERVER_START_LIMIT: std::time::Duration = std::time::Duration::from_secs(90);
 
@@ -632,7 +635,8 @@ impl Backend {
         *self.server_owner.lock().unwrap() = None;
         let address=std::net::SocketAddr::from(([127,0,0,1],live.port));
         let started=std::time::Instant::now();
-        let timeout=std::time::Duration::from_secs(10);
+        // A stopping server takes its backup first (the database copied): slower on a slow disk or with an antivirus.
+        let timeout=SERVER_STOP_LIMIT;
         while started.elapsed()<timeout {
             if let Some(child)=owned.as_mut() && child.try_wait()?.is_some() {*owned=None;}
             if owned.is_none() && server_endpoint_closed(&address,timeout.saturating_sub(started.elapsed())) {return Ok(reply)}

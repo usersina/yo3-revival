@@ -79,7 +79,7 @@ pub const WRAPPER: &str = r#"f=$1; shift; while [ -f "$f" ] && [ $(( $(date +%s)
 /// How long your own server keeps running after the game exits (it stops once nobody plays for this long).
 pub const SERVER_IDLE: Duration = Duration::from_secs(30);
 /// How long a server started here may take to answer.
-pub const SERVER_START: Duration = Duration::from_secs(45);
+pub const SERVER_START: Duration = Duration::from_secs(90);
 
 impl ServerStart {
     /// The command, owned by this helper: the server stops by itself `SERVER_IDLE` after this helper (the game) has gone.

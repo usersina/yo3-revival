@@ -212,7 +212,7 @@ static DWORD inject(HANDLE process, const wchar_t *dll) {
     int complete = 0;
     if (!thread) failure("inject-thread", GetLastError(), "Cannot start the connection DLL loader. Check security-software detection history and export logs.");
     else {
-        DWORD wait = WaitForSingleObject(thread, 15000);
+        DWORD wait = WaitForSingleObject(thread, 45000);
         if (wait != WAIT_OBJECT_0) failure("inject-wait", wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError(), "The connection DLL loader did not finish; the game will be closed.");
         else if (!GetExitCodeThread(thread, &loaded)) failure("inject-result", GetLastError(), "Cannot read the connection DLL loader result.");
         else if (game_died(process)) complete = 1; /* loaded is the process's exit code: not a module */
@@ -248,7 +248,7 @@ static int initialized(HANDLE process, DWORD base, DWORD offset) {
     int ok = 0;
     if (!thread) failure("mod-ready-thread", GetLastError(), "Cannot query the connection DLL's readiness.");
     else {
-        DWORD wait = WaitForSingleObject(thread, 10000);
+        DWORD wait = WaitForSingleObject(thread, 30000);
         if (wait != WAIT_OBJECT_0) failure("mod-ready-wait", wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError(), "The connection DLL readiness check did not finish.");
         else if (!GetExitCodeThread(thread, &status)) failure("mod-ready-result", GetLastError(), "Cannot read the connection DLL readiness result.");
         else if (status != YO3_MOD_ABI) fprintf(stderr, "stage=mod-ready windows_error=0 mod_status=%lu expected_abi=%u: Connection DLL did not report the required interface. Restore the complete matching release.\n", status, YO3_MOD_ABI);

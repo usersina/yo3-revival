@@ -17,7 +17,8 @@ pub async fn fetch(port: u16, cookie: &str) -> anyhow::Result<yo3_data::added::A
     let mut stream = tokio::time::timeout(std::time::Duration::from_secs(5), tokio::net::TcpStream::connect(("127.0.0.1", port))).await??;
     stream.write_all(format!("GET /session/{cookie}/web/added-cards HTTP/1.0\r\nHost: localhost\r\n\r\n").as_bytes()).await?;
     let mut reply = vec![];
-    tokio::time::timeout(std::time::Duration::from_secs(10), stream.take(8 << 20).read_to_end(&mut reply)).await??;
+    // As long as the relay waits for the server (`RELAY_HTTP_WAIT`): the game is closed when this fails.
+    tokio::time::timeout(std::time::Duration::from_secs(30), stream.take(8 << 20).read_to_end(&mut reply)).await??;
     let text = String::from_utf8_lossy(&reply).into_owned();
     let (head, body) = text.split_once("\r\n\r\n").ok_or_else(|| anyhow::anyhow!("no answer"))?;
     // A server from before #75 has no such page: it adds nothing.

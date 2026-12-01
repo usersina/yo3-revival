@@ -173,7 +173,7 @@ impl Backend {
         api::stop(&live).map_err(anyhow::Error::msg)?;
         *self.hosted_owner.lock().unwrap() = None;
         let started = std::time::Instant::now();
-        while started.elapsed() < std::time::Duration::from_secs(10) {
+        while started.elapsed() < crate::SERVER_STOP_LIMIT {
             if let Some(child) = owned.as_mut() && child.try_wait()?.is_some() { *owned = None }
             if owned.is_none() && self.hosting_live().is_none() { return Ok(()) }
             std::thread::sleep(std::time::Duration::from_millis(100));

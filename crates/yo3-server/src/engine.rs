@@ -25,8 +25,11 @@ pub struct Answer {
     pub errors: Vec<String>,
 }
 
-/// How long one call may take (a duel's first call loads the card database, a step takes milliseconds).
+/// How long one call may take (a step takes milliseconds).
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long an engine's first call may take: it loads the card database and the base scripts, which on a Windows PC with an
+/// antivirus scanning each file it reads takes several times as long as on Linux.
+pub const FIRST_CALL_TIMEOUT: Duration = Duration::from_secs(90);
 /// Debug recording hashes thousands of dependency files, which can be cold on Windows.
 const IDENTITY_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -155,6 +158,9 @@ pub struct Engine {
     lines: Receiver<io::Result<String>>,
     timeout: Duration,
     identity_timeout: Duration,
+    /// The first call's limit (a duel's engine: `FIRST_CALL_TIMEOUT`, as it loads the card data), until an answer came.
+    first_timeout: Duration,
+    answered: bool,
     recording: Option<(u64, u32)>,
     /// This duel's recording file (`crate::recordings`): every call but the bot's thinking.
     recorder: Option<crate::recordings::Recorder>,
@@ -241,6 +247,7 @@ impl Engine {
         #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
         let mut engine = Engine::spawn(command, CALL_TIMEOUT)?;
         engine.identity_timeout = IDENTITY_TIMEOUT;
+        engine.first_timeout = FIRST_CALL_TIMEOUT;
         engine.counted = true;
         engine.anime = anime;
         engine.revival = revival;
@@ -268,7 +275,7 @@ impl Engine {
                 }
             }
         });
-        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, revival: Revival::Official })
+        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, first_timeout: timeout, answered: false, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, revival: Revival::Official })
     }
 
     pub fn identity(&mut self) -> io::Result<Json> {
@@ -416,7 +423,10 @@ impl Engine {
 
     /// Sends one request line and reads the answer line, within the timeout.
     fn line(&mut self, request: Json) -> io::Result<Json> {
-        self.line_with_timeout(request, self.timeout)
+        let timeout = if self.answered { self.timeout } else { self.first_timeout };
+        let answer = self.line_with_timeout(request, timeout);
+        self.answered |= answer.is_ok();
+        answer
     }
 
     fn line_with_timeout(&mut self, request: Json, timeout: Duration) -> io::Result<Json> {
