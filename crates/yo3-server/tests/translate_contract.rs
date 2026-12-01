@@ -1776,6 +1776,28 @@ fn only_a_free_chain_window_is_left_to_the_default_option() {
 }
 
 #[test]
+fn in_an_npc_duel_the_npcs_own_prompts_leave_the_players_chance_alone() {
+    // An NPC duel reads every prompt through the player's translator, the NPC's too (duel.rs). After a chain resolves on
+    // the NPC's turn, the core asks the turn player first (processor.cpp, QuickEffect): the NPC's chance (or its trigger)
+    // came before the player's and used up the mark, so Doppelwarrior's offer went at the phase level, which the
+    // default Activation Message answers No to. A mark is for the player's own next prompt.
+    let mut t = with_cards();
+    let doppel = json!([card_at(0, 2, 0, 4101)]);
+    let quiet = json!({ "type": 16, "player": 0, "spe_count": 1, "forced": false, "hint_timing": 0x8000,
+        "hint_timing_other": 0x8000, "selects": doppel });
+    let npcs = json!({ "type": 16, "player": 1, "spe_count": 0, "forced": false, "hint_timing": 0x8000,
+        "hint_timing_other": 0x8000, "selects": [card_at(1, 4, 1, 4200)] });
+    // The Main Phase's end marks the window a free-chain one; the chain after it marks the next chance as its aftermath.
+    t.events(&[json!({ "type": 2, "hint_type": 1, "player": 0, "hint": 23 }), json!({ "type": 74 })]);
+    assert!(matches!(t.prompt(&npcs), Prompt::Answer(_)), "the NPC's chance is the NPC's");
+    assert_eq!(chain_level(&mut t, quiet.clone()), 3, "the player's chance right after the chain shows");
+    t.dialog_result(0);
+    t.events(&[json!({ "type": 2, "hint_type": 1, "player": 0, "hint": 23 })]);
+    assert!(matches!(t.prompt(&npcs), Prompt::Answer(_)));
+    assert_eq!(chain_level(&mut t, quiet), 1, "the free-chain mark too waits for the player's prompt");
+}
+
+#[test]
 fn the_cores_chain_windows_are_all_classified() {
     // A census of the core's own source, like ENGINE_MESSAGES for its message types: every window it marks with MSG_HINT
     // HINT_EVENT (processor.cpp) has a row in CHAIN_WINDOWS, and the Phase rows are exactly the values its PhaseEvent

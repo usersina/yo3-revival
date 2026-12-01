@@ -20,6 +20,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The default Activation Message option no longer skips a chance that matters.** Whenever a card of yours could
   respond, the game asks, as EDOPro does by default (two "during your Draw Phase" effects at the start of your turn were
   skipped before). Only the quiet moments (the end of your opponent's Main Phase, the Battle Step) are still left out.
+  Against the computer, its own moves no longer use up your chance after a chain resolves on its turn.
 
 ## v0.1.30 (2026-12-01)
 

@@ -83,7 +83,7 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       1. [x] Level 3 for every chance with `spe_count > 0`, phase level only where skipping is right (HINT_EVENT 23 the Main
          Phase's end, 24 the Battle Step, 29 its end). This covers the Damage Step's end (Time Machine, Hero Signal,
          Rope of Life: their only window), its start and the turn start (two optional triggers or more).
-      2. NPC duels: the server reads the NPC's own prompts through the player's translator, which clears `after_chain`
+      2. [x] NPC duels: the server reads the NPC's own prompts through the player's translator, which clears `after_chain`
          and `phase_window` before the player's chance comes; clear them only on the player's own prompt (as
          `summon_window`).
       3. A scenario test per response window (Flip and Special Summon negation, the Damage Step's end and start, the

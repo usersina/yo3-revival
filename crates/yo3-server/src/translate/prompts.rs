@@ -10,9 +10,9 @@ impl Translator {
         let prompt = self.prompt_for(m);
         // A window's marks are for this side's next prompt, whichever it was: the other side's prompts may come first (the
         // turn player is asked first, and in an NPC duel the NPC's prompts pass here too).
-        self.after_chain = false;
         if self.prompted(m) {
             self.window = None;
+            self.after_chain = false;
             self.summon_window = false;
         }
         match prompt {
