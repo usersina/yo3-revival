@@ -58,7 +58,10 @@ pub fn prepare(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pic
     let files = yo3_data::added::extend_files(|name| ypk.read(name).ok().flatten(), added).map_err(anyhow::Error::msg)?;
     let staging = base.join(format!("{}.part", added.hash()));
     let _ = std::fs::remove_dir_all(&staging);
-    for (name, bytes) in &files {
+    // Two thirds of the bytes are the same file again (NPCs borrowing one body share its textures): each content is written
+    // once and its other names are hard links to it, which on Windows costs no data written and no antivirus scan.
+    let mut written: std::collections::HashMap<u64, Vec<(usize, PathBuf)>> = std::collections::HashMap::new();
+    for (i, (name, bytes)) in files.iter().enumerate() {
         // `data/bin#/CARD_Prop.bin` -> `CARD_Prop.bin`, `data/regulation/20.y3r` (a banlist with the anime-only cards
         // Forbidden) -> `regulation/20.y3r`: the DLL looks a file up by its last part (tools/mod/added-cards-logic.h).
         // The Anime Collection pack's file and the UI text tables likewise: `pack/300.y3a`, `text/txttbl_E.bin`.
@@ -76,7 +79,13 @@ pub fn prepare(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pic
         };
         let at = if sub.is_empty() { at } else { at.join(sub) };
         std::fs::create_dir_all(&at)?;
-        std::fs::write(at.join(leaf), bytes)?;
+        let to = at.join(leaf);
+        let key = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h); h.finish() };
+        let same = written.get(&key).and_then(|seen| seen.iter().find(|(j, _)| files[*j].1 == *bytes)).map(|(_, path)| path.clone());
+        if !same.is_some_and(|from| std::fs::hard_link(from, &to).is_ok()) {
+            std::fs::write(&to, bytes)?;
+            written.entry(key).or_default().push((i, to));
+        }
     }
     // The pack's picture (data/img/pack/, 145x290), with its file.
     if files.iter().any(|(name, _)| name.starts_with("data/pack/")) {
@@ -108,19 +117,22 @@ fn copy_pictures(folder: &Path, added: &yo3_data::added::Added, pictures: Option
     for kind in ["card", "mini"] {
         if std::fs::create_dir_all(folder.join(kind)).is_err() { return }
     }
+    // The placeholder written once beside the cards' folders, every card without a picture a hard link to it.
+    let shared_face = shared(&folder.join(NO_PICTURE_FILE), NO_PICTURE);
+    let shared_mini = no_picture_mini().and_then(|bytes| shared(&folder.join(NO_PICTURE_MINI_FILE), bytes).map(|p| (p, bytes)));
     for card in &added.cards {
         let have = |kind: &str| pictures.map(|p| p.join(kind).join(format!("{}.png", card.cid))).filter(|p| p.is_file());
         let (face, mini) = (have("card"), have("mini"));
         let at = |kind: &str| folder.join(kind).join(format!("{}.png", card.cid));
         match &face {
             Some(from) => copy_if_changed(from, &at("card")),
-            None => write_if_changed(&at("card"), NO_PICTURE),
+            None => place(shared_face.as_deref(), &at("card"), NO_PICTURE),
         }
         match (&face, &mini) {
             (Some(_), Some(from)) => copy_if_changed(from, &at("mini")),
             // A downloaded face without its thumbnail: the game's own folder thumbnail is made from the face it shows.
             (Some(face), None) => if !newer(&at("mini"), face) { let _ = write_mini(Some(face), &at("mini")); },
-            (None, _) => if let Some(bytes) = no_picture_mini() { write_if_changed(&at("mini"), bytes) },
+            (None, _) => if let Some((master, bytes)) = &shared_mini { place(Some(master), &at("mini"), bytes) },
         }
     }
 }
@@ -131,17 +143,36 @@ fn newer(to: &Path, from: &Path) -> bool {
     matches!((changed(to), changed(from)), (Some(to), Some(from)) if to >= from)
 }
 
-/// `from` copied to `to`, unless `to` is already a copy of it (as long, and written since `from` changed).
+/// `from` copied to `to`, unless `to` is already a copy of it (as long, and written since `from` changed). `to` is removed
+/// first: it may be a hard link to the shared placeholder, which must not be written through.
 fn copy_if_changed(from: &Path, to: &Path) {
     let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
     if len(to).is_some() && len(to) == len(from) && newer(to, from) { return }
+    let _ = std::fs::remove_file(to);
     let _ = std::fs::copy(from, to);
 }
 
-/// `bytes` written to `to`, unless it holds them already.
-fn write_if_changed(to: &Path, bytes: &[u8]) {
-    let same = std::fs::metadata(to).is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(to).is_ok_and(|b| b == bytes);
-    if !same { let _ = std::fs::write(to, bytes); }
+/// The shared placeholder files beside `card/` and `mini/` (the DLL asks only for `<id>.png` there).
+const NO_PICTURE_FILE: &str = "no-picture.png";
+const NO_PICTURE_MINI_FILE: &str = "no-picture-mini.png";
+
+/// `master` holding `bytes` (written when it doesn't), or None when it can't be.
+fn shared(master: &Path, bytes: &[u8]) -> Option<PathBuf> {
+    if !std::fs::read(master).is_ok_and(|b| b == bytes) {
+        let _ = std::fs::remove_file(master);
+        std::fs::write(master, bytes).ok()?;
+    }
+    Some(master.to_path_buf())
+}
+
+/// `to` as a hard link to `master` (`bytes`): left alone when it is one already (a link shares its time and size) or holds
+/// the bytes, else replaced, a copy of the bytes where links can't be made.
+fn place(master: Option<&Path>, to: &Path, bytes: &[u8]) {
+    let meta = |p: &Path| std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()));
+    if master.is_some_and(|m| meta(m).is_some() && meta(m) == meta(to)) { return }
+    if std::fs::metadata(to).is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(to).is_ok_and(|b| b == bytes) { return }
+    let _ = std::fs::remove_file(to);
+    if !master.is_some_and(|m| std::fs::hard_link(m, to).is_ok()) { let _ = std::fs::write(to, bytes); }
 }
 
 /// [`NO_PICTURE`]'s thumbnail, made once.
@@ -233,6 +264,14 @@ mod tests {
         std::fs::write(pictures.join(format!("card/{quasar}.png")), b"newer").unwrap();
         copy_pictures(&folder, &added, Some(&pictures));
         assert_eq!(std::fs::read(folder.join(format!("card/{quasar}.png"))).unwrap(), b"newer");
+        // Every other card still shows the placeholder: the new picture replaced its own name, not the shared file.
+        let other = added.cards.iter().find(|c| c.cid != quasar).unwrap().cid;
+        assert_eq!(std::fs::read(folder.join(format!("card/{other}.png"))).unwrap(), NO_PICTURE);
+        assert_eq!(std::fs::read(folder.join(NO_PICTURE_FILE)).unwrap(), NO_PICTURE);
+        #[cfg(unix)] {
+            use std::os::unix::fs::MetadataExt;
+            assert!(std::fs::metadata(folder.join(format!("card/{other}.png"))).unwrap().nlink() > 1000, "the placeholders are one file");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
