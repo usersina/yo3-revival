@@ -464,6 +464,7 @@ impl State {
             }
             Message::Cancel => {
                 self.cancelled = true;
+                if let Some(backend) = &ctx.backend { backend.cancel_server_start() }
                 return self.clean_up(ctx);
             }
             Message::Cancelled(result) => {

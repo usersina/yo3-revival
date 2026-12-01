@@ -583,7 +583,7 @@ fn name_at(names: &[u8], offset: u32) -> String {
 
 /// The game's card files with `added`'s rows, from `read` (a file of the game's archives by its name, as
 /// `data/bin#/CARD_Prop.bin`): every file that changes, by that name. Empty when nothing is added.
-pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
     if added.is_empty() {
         return Ok(vec![]);
     }
@@ -658,10 +658,14 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
         if let Some(sort) = read(&path(&format!("CARD_Sort2_{lang}"))) {
             let mut sort = u16s(&sort);
             let name_of_row = |row: u16| index.get(usize::from(row) * 2).map(|&o| name_at(&names_of, o)).unwrap_or_default();
+            // Each listed card's name decoded once, beside it (decoding them again for each added card was 60 million
+            // decodes, most of the 15 s these files took to make).
+            let mut names: Vec<Option<String>> = sort.iter().map(|&r| (r != 0).then(|| name_of_row(r))).collect();
             for card in &added.cards {
                 let name = card.name.to_lowercase();
-                let at = sort.iter().position(|&r| r != 0 && name_of_row(r) > name).unwrap_or(sort.len());
+                let at = names.iter().position(|n| n.as_ref().is_some_and(|n| *n > name)).unwrap_or(sort.len());
                 sort.insert(at, card.row);
+                names.insert(at, Some(name_of_row(card.row)));
             }
             out.push((path(&format!("CARD_Sort2_{lang}")), bytes16(&sort)));
         }
@@ -1127,10 +1131,9 @@ fn skins(mesh: &[u8]) -> Vec<String> {
 /// Each custom NPC's body, portrait and faces, copied from the game NPC it borrows them from (`data/model/np005.mdl` ->
 /// `data/model/np025.mdl`, `data/npc/npcsel025.png`, `data/face/np025f0.png`...): the model names its skins relatively,
 /// so it wears the borrowed NPC's.
-pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+pub fn npc_files(read: &(impl Fn(&str) -> Option<Vec<u8>> + Sync), added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
     let placeholder = placeholder_portrait(read);
     check_npcs(&added.npcs)?;
-    let mut out = vec![];
     // A figure that wears a character set wears its new items' files, made as the player's are (the game's part, recoloured).
     let wears_set = added.npcs.iter().any(|n| n.figure.as_deref().is_some_and(|f| f.contains("set=")));
     let item_files: HashMap<String, Vec<u8>> = if wears_set {
@@ -1139,7 +1142,10 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         HashMap::new()
     };
     let with_items = |path: &str| item_files.get(path).cloned().or_else(|| read(path));
-    for npc in &added.npcs {
+    // Each NPC's files on their own: drawing a figure's portrait and faces takes about 0.3 s, so the NPCs are drawn side by
+    // side, one thread a core (one after another, 35 of them took 13 s of the first start after an update).
+    let one = |npc: &AddedNpc| -> Result<Vec<(String, Vec<u8>)>, String> {
+        let mut out = vec![];
         let (from, to) = (npc.body, npc.slot);
         let model = format!("data/model/np{from:03}.mdl");
         let mut mesh = read(&model).ok_or_else(|| format!("the game has no {model}"))?;
@@ -1185,7 +1191,25 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
                 out.push((format!("data/face/np{to:03}f{k}.png"), face));
             }
         }
-    }
+        Ok(out)
+    };
+    // Each thread takes the next NPC as it is free (Dartz alone takes 1.7 s), and the files keep the NPCs' order.
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16).min(added.npcs.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut done: Vec<(usize, Result<Vec<_>, String>)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(|| {
+            let mut mine = vec![];
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(npc) = added.npcs.get(i) else { return mine };
+                mine.push((i, one(npc)));
+            }
+        })).collect();
+        workers.into_iter().flat_map(|w| w.join().unwrap_or_else(|_| vec![(0, Err("an NPC's files could not be made".into()))])).collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    let mut out = vec![];
+    for (_, files) in done { out.extend(files?) }
     Ok(out)
 }
 

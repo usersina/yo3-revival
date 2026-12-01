@@ -127,16 +127,18 @@ impl Backend {
             let (mut child, errors) = crate::process::spawn(&mut cmd, &self.diagnostics, "Hosted server")?;
             *self.hosted_owner.lock().unwrap() = child.stdin.take();
             *owned = Some(child);
-            let started = std::time::Instant::now();
+            let (started, since) = (std::time::Instant::now(), std::time::SystemTime::now());
             while self.hosting_live().is_none() {
                 if let Some(status) = owned.as_mut().unwrap().try_wait()? {
                     *owned = None;
                     anyhow::bail!("Your hosted server stopped during startup ({status}).\n{}", errors.finish());
                 }
-                if started.elapsed() > std::time::Duration::from_secs(15) {
+                // As your own server's start (`SERVER_START_LIMIT`): one still running is still starting.
+                if started.elapsed() > crate::SERVER_START_LIMIT {
                     let _ = owned.as_mut().unwrap().kill();
                     *owned = None;
-                    anyhow::bail!("Your hosted server did not become ready within 15 seconds.\n{}", errors.finish());
+                    let lines = crate::server_log_tail(&self.root.join("logs/sessions"), since, 8);
+                    anyhow::bail!("Your hosted server did not become ready within {} seconds.\n{lines}\n{}", crate::SERVER_START_LIMIT.as_secs(), errors.finish());
                 }
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }

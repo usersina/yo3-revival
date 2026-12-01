@@ -283,6 +283,43 @@ pub struct Collection { pub owned: u64, pub total: u64, pub new: u64, pub unlock
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Readiness { Ready, GameProblem(String), ComponentProblem(String), ValidationProblem(String) }
+/// The names, sizes and times of every file under `dir`, hashed: what changes when a file there is added, removed or
+/// replaced, without reading any (on Windows, reading every one is what an antivirus makes slow).
+fn folder_fingerprint(dir: &Path) -> u64 {
+    use std::hash::{Hash, Hasher};
+    fn walk(dir: &Path, into: &mut Vec<(PathBuf, u64, Option<std::time::SystemTime>)>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() { walk(&entry.path(), into) } else { into.push((entry.path(), meta.len(), meta.modified().ok())) }
+        }
+    }
+    let mut files = Vec::new();
+    walk(dir, &mut files);
+    files.sort();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    files.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// How long the engine check (once per engine program) waits for the engine to load its card data.
+const ENGINE_CHECK_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// How long Play waits for your own server to answer while it keeps running: only a server that hangs takes this long.
+pub const SERVER_START_LIMIT: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// The last `n` lines (their messages) of the newest server session log in `sessions` written since `since`: what a failed
+/// start shows, so a report says where the server was.
+pub(crate) fn server_log_tail(sessions: &Path, since: std::time::SystemTime, n: usize) -> String {
+    let newest = std::fs::read_dir(sessions).into_iter().flatten().flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("server-") && e.file_name().to_string_lossy().ends_with(".log"))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).filter(|(at, _)| *at >= since).max();
+    let Some((_, path)) = newest else { return String::new() };
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let lines: Vec<String> = text.lines().map(|line| serde_json::from_str::<Value>(line).ok()
+        .and_then(|v| Some(format!("{} {}", v["ts"].as_str()?.get(11..19)?, v["msg"].as_str()?))).unwrap_or_else(|| line.to_owned())).collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
+}
+
 pub struct Backend { pub root: PathBuf, pub runtime: Runtime, pub diagnostics: yo3_tunnel::diagnostics::Session,
     server_session: Mutex<Option<String>>, game: Mutex<Option<Child>>, game_errors: Mutex<Option<process::Errors>>, game_ready: Mutex<Option<PathBuf>>, server: Mutex<Option<Child>>,
     /// The write end of the server's standard input: while this launcher lives it stays open (`--owned`).
@@ -295,6 +332,8 @@ pub struct Backend { pub root: PathBuf, pub runtime: Runtime, pub diagnostics: y
     accept_foreign: std::sync::atomic::AtomicBool,
     /// The server of the next start asks for a clean game (#69): the helper stops it for anything found inside the game.
     clean_game: std::sync::atomic::AtomicBool,
+    /// The player pressed Cancel while your own server was starting: the wait for it stops (`wait_server_ready`).
+    start_cancelled: std::sync::atomic::AtomicBool,
     /// More games from this launcher (#64): the extra ones running, who the main one is for, the counter of their ids and
     /// why one ended badly (said once).
     extras: Mutex<Vec<games::Extra>>, main_label: Mutex<Option<games::GameInfo>>, next_game: std::sync::atomic::AtomicU64, extra_failures: Mutex<Vec<String>>,
@@ -310,7 +349,7 @@ impl Backend {
         // This install's id for the servers' linked-account rules (#64), and the Wine prefixes a crash left behind.
         multiplayer::init_device_id(&root);
         Self::clean_stale_prefixes(&root);
-        Ok(Arc::new(Self { root, runtime: Runtime::discover()?, diagnostics, server_session: Mutex::new(None), game: Mutex::new(None), game_errors: Mutex::new(None), game_ready: Mutex::new(None), server: Mutex::new(None), server_owner: Mutex::new(None), hosted: Mutex::new(None), hosted_owner: Mutex::new(None), held: Mutex::new(None), accept_foreign: Default::default(), clean_game: Default::default(),
+        Ok(Arc::new(Self { root, runtime: Runtime::discover()?, diagnostics, server_session: Mutex::new(None), game: Mutex::new(None), game_errors: Mutex::new(None), game_ready: Mutex::new(None), server: Mutex::new(None), server_owner: Mutex::new(None), hosted: Mutex::new(None), hosted_owner: Mutex::new(None), held: Mutex::new(None), accept_foreign: Default::default(), clean_game: Default::default(), start_cancelled: Default::default(),
             extras: Default::default(), main_label: Default::default(), next_game: Default::default(), extra_failures: Default::default(), vault }))
     }
     /// The store Singleplayer's key is kept in.
@@ -520,14 +559,22 @@ impl Backend {
         let (mut child,errors)=process::spawn(&mut cmd,&self.diagnostics,"Server")?;
         *self.server_owner.lock().unwrap() = child.stdin.take();
         *owned = Some(child);
-        self.wait_server_ready(settings, &mut owned, errors, std::time::Duration::from_secs(10))
+        self.start_cancelled.store(false, std::sync::atomic::Ordering::SeqCst);
+        self.wait_server_ready(settings, &mut owned, errors, SERVER_START_LIMIT)
     }
+    /// Cancel on the Play button: a server still starting is stopped rather than waited for.
+    pub fn cancel_server_start(&self) { self.start_cancelled.store(true, std::sync::atomic::Ordering::SeqCst) }
     fn wait_server_ready(&self, settings: &Settings, owned: &mut Option<Child>, errors: process::Errors, timeout: std::time::Duration) -> anyhow::Result<Value> {
         let started = std::time::Instant::now();
+        let since = std::time::SystemTime::now();
         let result = (|| {
+            // A server that is still running is still starting: on a slow PC, or with an antivirus scanning each file it
+            // reads, that takes several times as long as usual (5 s on a Windows 11 test machine where it takes 0.4 s on
+            // Linux). `timeout` is only for one that never gets there; Cancel stops the wait at once.
             while started.elapsed() < timeout {
                 if let Ok(status) = self.status(settings) { return Ok(status) }
                 if let Some(status)=owned.as_mut().unwrap().try_wait()? { anyhow::bail!("The server stopped during startup ({status}).") }
+                if self.start_cancelled.load(std::sync::atomic::Ordering::SeqCst) { anyhow::bail!("Starting your server was cancelled.") }
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
             anyhow::bail!("The server did not become ready within {} seconds.",timeout.as_secs())
@@ -543,7 +590,10 @@ impl Backend {
                     child.wait().context("Could not wait for the failed server to stop")?;
                 }
                 *owned = None;
-                anyhow::bail!("{error:#}\n{}\nCorrect the reported problem and try Start again. Export logs if you need help.",errors.finish())
+                if self.start_cancelled.load(std::sync::atomic::Ordering::SeqCst) { return Err(error) }
+                let lines = server_log_tail(&self.root.join("logs/sessions"), since, 8);
+                let lines = if lines.is_empty() { String::new() } else { format!("Your server's last lines:\n{lines}\n") };
+                anyhow::bail!("{error:#}\n{lines}{}\nCorrect the reported problem and try Start again. Export logs if you need help.",errors.finish())
             }
         }
     }
@@ -689,6 +739,9 @@ impl Backend {
     }
     fn check_server_resources(&self) -> anyhow::Result<()> {
         use std::io::Read;
+        // What identifies the engine program for the engine check below: its hash from the manifest's check, else (a dev
+        // build) its size and time.
+        let mut engine_id=None;
         ensure!(self.runtime.server.is_file(), "Required server file is missing: {}. Extract the complete application bundle.",self.runtime.server.display());
         let manifest=self.runtime.injector.parent().context("Application folder missing")?.join("bundle.json");
         if manifest.exists() {
@@ -710,6 +763,7 @@ impl Backend {
                 }
                 let actual=digest.finish().as_ref().iter().map(|byte|format!("{byte:02x}")).collect::<String>();
                 ensure!(actual.eq_ignore_ascii_case(expected),"{} differs from the release manifest. Restore the complete matching bundle.",path.display());
+                if role=="engine" {engine_id=Some(actual);}
             }
         } else {
             ensure!(yo3_tunnel::BUILD_VERSION.ends_with("-dev"),"Release manifest is missing: {}. Restore the complete matching bundle.",manifest.display());
@@ -717,8 +771,19 @@ impl Backend {
         if let Some(problem)=yo3_server::engine::problem(Some(&self.runtime.engine),&self.runtime.engine_program) {
             anyhow::bail!("The rules engine is incomplete: {problem}. Extract the complete application bundle again.");
         }
-        self.check_engine_start(std::time::Duration::from_secs(10))
+        // The engine loading its card data is checked once per engine program, not before every Play: it loads all the card
+        // data, which the server does again as it starts, and on Windows with an antivirus scanning each file it read the
+        // two together took most of the time Play gave the server. The files themselves are checked each time (above).
+        let engine_id=engine_id.or_else(||std::fs::metadata(&self.runtime.engine_program).ok().map(|m|format!("{} {:?}",m.len(),m.modified().ok())));
+        let key=format!("{} {} {:016x}\n",yo3_tunnel::BUILD_VERSION,engine_id.unwrap_or_default(),folder_fingerprint(&self.runtime.engine));
+        let marker=self.root.join("engine-checked.txt");
+        if std::fs::read_to_string(&marker).is_ok_and(|done|done==key) {return Ok(())}
+        self.check_engine_start(ENGINE_CHECK_LIMIT)?;
+        let _=std::fs::write(&marker,key);
+        Ok(())
     }
+    /// Setup and repair check the engine again, whatever was checked before.
+    pub fn forget_engine_check(&self) { let _=std::fs::remove_file(self.root.join("engine-checked.txt")); }
     fn check_engine_start(&self,timeout:std::time::Duration)->anyhow::Result<()> {
         // With no requests (stdin closed), the engine loads its card data and exits.
         let program=&self.runtime.engine_program;
@@ -752,6 +817,7 @@ impl Backend {
     pub fn verify_setup(&self, settings: &Settings) -> anyhow::Result<()> {
         self.diagnostics.line("Validating original game files and required connection components");
         self.check_game(settings)?;
+        self.forget_engine_check();
         self.check_server_resources()?; server_options::arguments(settings)?;
         Ok(())
     }
@@ -1030,6 +1096,62 @@ mod tests {
         assert!(!still_running,"dropping the process handle must not leave the detached server running");
         assert!(format!("{error:#}").contains("Still loading server resources"),"preserve the server's diagnostic details: {error:#}");
         assert!(format!("{error:#}").contains("try Start again"),"give the player an action they can take: {error:#}");
+    }
+    /// A failed start shows where the server was: the messages of its newest session log's last lines.
+    #[test]
+    fn a_failed_start_quotes_the_servers_last_log_lines() {
+        let dir=std::env::temp_dir().join(format!("yo3-server-tail-{}",std::process::id()));let _=std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();let since=std::time::SystemTime::now()-std::time::Duration::from_secs(1);
+        let line=|msg:&str|serde_json::json!({"ts":"2026-12-02T05:15:08.846Z","level":"info","src":"server","msg":msg}).to_string();
+        std::fs::write(dir.join("server-1-2-a.0000.log"),[line("Session started"),line("1560 added card(s)"),line("players log in with regulation 3")].join("\n")).unwrap();
+        std::fs::write(dir.join("app-1-2-a.0000.log"),line("not the server's")).unwrap();
+        assert_eq!(server_log_tail(&dir,since,2),"05:15:08 1560 added card(s)\n05:15:08 players log in with regulation 3");
+        assert_eq!(server_log_tail(&dir,std::time::SystemTime::now()+std::time::Duration::from_secs(60),2),"","an older session is not this start's");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    /// Cancel on the Play button while the server is still starting: the wait stops at once (not at the limit), the server
+    /// is stopped, and no "did not become ready" error is shown for it.
+    #[test]
+    #[cfg(unix)]
+    fn cancel_stops_waiting_for_a_server_that_is_still_starting() {
+        let root=std::env::temp_dir().join(format!("yo3-server-cancel-{}",std::process::id()));
+        let backend=Backend::new(root.clone()).unwrap();
+        let mut cmd=Command::new("sh"); cmd.args(["-c","exec sleep 30"]);
+        let (child,errors)=process::spawn(&mut cmd,&backend.diagnostics,"Server").unwrap();
+        let pid=child.id().to_string(); let mut owned=Some(child);
+        let canceller={let backend=backend.clone();std::thread::spawn(move||{std::thread::sleep(std::time::Duration::from_millis(300));backend.cancel_server_start()})};
+        let started=std::time::Instant::now();
+        let error=backend.wait_server_ready(&Settings::default(),&mut owned,errors,SERVER_START_LIMIT).unwrap_err();
+        canceller.join().unwrap();
+        let still_running=Command::new("kill").args(["-0",&pid]).stderr(Stdio::null()).status().unwrap().success();
+        if still_running { let _=Command::new("kill").args(["-KILL",&pid]).status(); }
+        drop(backend); std::fs::remove_dir_all(root).unwrap();
+        assert!(started.elapsed()<std::time::Duration::from_secs(5),"stopped at Cancel, not at the limit");
+        assert!(owned.is_none() && !still_running,"the cancelled server is stopped");
+        assert_eq!(format!("{error:#}"),"Starting your server was cancelled.");
+    }
+    /// The engine loading its card data is checked once per engine program and engine folder, not before every Play; a
+    /// file there changed since is checked again.
+    #[test]
+    #[cfg(unix)]
+    fn the_engine_check_runs_once_until_the_engine_changes() {
+        use std::os::unix::fs::PermissionsExt;
+        let backend=server_resource_fixture("check-once");let root=backend.root.clone();
+        let program=&backend.runtime.engine_program;
+        // Counts its card-data loads (not --version), and keeps the manifest's hash by staying the same program.
+        let counting=ENGINE_FIXTURE.replace("exit 0\n","echo load >> \"$1/../loads\"; exit 0\n");
+        std::fs::write(program,&counting).unwrap();std::fs::set_permissions(program,std::fs::Permissions::from_mode(0o755)).unwrap();
+        let manifest=serde_json::json!({"components":{"server":{"sha256":yo3_launcher::components::hash(b"verified server")},"engine":{"sha256":yo3_launcher::components::hash(counting.as_bytes())}}});
+        std::fs::write(root.join("bundle.json"),manifest.to_string()).unwrap();
+        let loads=||std::fs::read_to_string(root.join("loads")).map(|t|t.lines().count()).unwrap_or(0);
+        backend.check_server_resources().unwrap();backend.check_server_resources().unwrap();
+        assert_eq!(loads(),1,"checked once");
+        std::fs::write(backend.runtime.engine.join("vendor/added.dat"),b"new").unwrap();
+        backend.check_server_resources().unwrap();
+        assert_eq!(loads(),2,"a changed engine folder is checked again");
+        backend.forget_engine_check();backend.check_server_resources().unwrap();
+        assert_eq!(loads(),3,"setup and repair check again");
+        drop(backend);std::fs::remove_dir_all(root).unwrap();
     }
     fn mock_run_bound_stop(listener:&std::net::TcpListener) {
         use std::io::{Read,Write};
