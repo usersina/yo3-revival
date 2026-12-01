@@ -95,7 +95,7 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
          button held while the duel plays, or repeated clicks), and the next empty chance becomes a question the game
          always shows (level 4). Research first: whether the Graveyard lists and the card window work while that
          question is open, and whether the DLL sees the held button during animations.
-- [ ] The chain stop between players (three quick clicks, EDOPro's "always chain", Unreleased): NPC duels are paced (the
+- [ ] The chain stop between players (three quick clicks, EDOPro's "always chain", v0.1.32): NPC duels are paced (the
       player's empty chances in the NPC's turn wait for the client's pause answer `0x7A18`, docs/protocol.md), duels
       between players are not, so there the stop can land one of the other player's actions late. Pacing a table needs
       the pause answer routed past its clocks' settle marker and its tick as the timeout.

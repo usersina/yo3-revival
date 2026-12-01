@@ -371,7 +371,7 @@ folders written as names such as `<game>` or `<app data>`, and **Copy** puts it 
 
 1. Say what you were doing and what went wrong, and, if you'd like an answer, how to reach you (optional). Your recent
    logs and this PC's details go with it, with personal details removed.
-2. Under **Where should it go?**, pick one (**Since Unreleased**):
+2. Under **Where should it go?**, pick one (**Since v0.1.32 (2026-12-01)**):
    - **Send to *server***, for each server you're signed in to in Multiplayer: the report is filed there. Its line says
      who reads it: on the YO3 Revival server, the developer (picked for you when you're signed in there); on any other
      server, only its host. A server that can't be reached, or whose host takes no reports, stays in the list greyed
@@ -394,10 +394,10 @@ posting it there.
 
 When a game's connection breaks or the game closes with an error, YO3 Revival's helper sends that game's log to the
 server you played on, before signing out. The host reads it by its report ID, beside the server's own log of the same
-minutes, without asking you for anything. The bell says it was sent, and to which server (**Since Unreleased**); the
+minutes, without asking you for anything. The bell says it was sent, and to which server (**Since v0.1.32 (2026-12-01)**); the
 game's log says the ID (`Problem report R-… sent to …`), and Report a problem's file lists the recent ones. A game that
 ended well sends nothing, and neither does one on a server on this PC, Singleplayer's or one you host (**Since
-Unreleased**): its logs are here already, and Report a problem saves them.
+v0.1.32 (2026-12-01)**): its logs are here already, and Report a problem saves them.
 
 The logs never hold your password, keys or tokens: they are removed when written, and again by the server. They do
 hold your player names and what the game did. Untick it in Setup, or turn off Settings → Advanced → **Send logs when

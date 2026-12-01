@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.32 (2026-12-01)
 
 - **Report a problem asks where your report should go.** Save it as a file to post on GitHub, or, when you're signed in
   to a server, send it there: each choice says who will read it (on the YO3 Revival server, the developer), and you get
