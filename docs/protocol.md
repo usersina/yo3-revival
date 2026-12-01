@@ -2609,7 +2609,10 @@ clicks sent `0x7A17`; three clicks on a question that was up sent nothing; the n
 Semi Auto Cancel description showed the clicks' paragraph after the game's own. Paced (live, NPC duel): every pause
 in Kaiba's turns was answered by the DLL within a few seconds (the opening's after 19 s), and three clicks in Kaiba's
 turn 3 brought the question up in his Draw Phase, in that turn; No let his turn go on (his direct attack, then the
-player's turn 4); duel check clean. The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
+player's turn 4); duel check clean. Re-run on the branch's final build (60 s timeout, other requests ignored while
+paused): three clicks in Kaiba's turn 2 brought the question up right after his summon, in that turn; over three of his
+turns 34 pauses were all answered by the DLL (from marker to answer: median 0.41 s, the longest 9.3 s, the time the
+client took to play what came before), no timeout, duel check clean. The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
 is activated. ...' (8) for a card in the Spell/Trap zone (**guess**: no client code chooses between 7, 8 and 269, they are the dialog body's text), else "Activate the effect of a card?" (269). No
 answers no chain; Yes chains the only card, or opens the card list (one pick) with "Select effect to activate." (276),
 where no pick is no chain. A forced chain of several goes straight to the list; of one needs no choice. Live (two Set
