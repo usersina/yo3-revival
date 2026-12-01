@@ -629,8 +629,8 @@ fn black_brutdrago_from_a_tuned_magician_going_second_issue_87() {
 
 // Sillva, Warlord of Dark World (#88): discarded from the hand by a card effect, it Special Summons itself. The Tricky
 // and Raigeki Break discard as a cost (no effect: it stays in the Graveyard, as the rules say); Morphing Jar's and Card
-// Destruction's discards are effects. (A Morphing Jar flipped by an attack discards it in the Damage Step, where the
-// engine raises no trigger for it: open, docs/roadmap.md.)
+// Destruction's discards are effects, flipped by a Flip Summon or by an attack (the Damage Step doesn't stop Sillva's
+// mandatory trigger).
 #[test]
 fn sillva_comes_back_when_card_destruction_discards_it_issue_88() {
     use yo3_server::duelcheck::scenario::card;
@@ -655,6 +655,23 @@ fn sillva_comes_back_when_a_flip_summoned_morphing_jar_discards_it_issue_88() {
     s.run(&[Reposition(jar)]).unwrap();
     assert!(s.problems.is_empty(), "{:#?}", s.problems);
     assert_eq!(s.count(0, "mzone", sillva), 1, "Sillva came back: {:#?}", s.state()[0]["grave"]);
+}
+
+/// A Set Morphing Jar flipped by an attack discards Sillva in the Damage Step, and Sillva comes back: a mandatory trigger
+/// activates there. (The case once looked broken because the scenario's first player had 7 cards and discarded Sillva
+/// for the hand size at the End Phase, before the attack.)
+#[test]
+fn sillva_comes_back_when_an_attacked_morphing_jar_discards_it_issue_88() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace::*};
+    let Some(dir) = engine_dir() else { return };
+    let (sillva, jar) = (card("Sillva, Warlord of Dark World"), card("Morphing Jar"));
+    let field = [Spawn { team: 0, place: MonsterSet, cid: jar }, Spawn { team: 0, place: Hand, cid: sillva }];
+    let mut s = Scenario::start_field(&dir, 7, 8000, [(&[WARWOLF; 40], &[]), (&[WARWOLF; 40], &[])], &field).unwrap();
+    // A Warwolf Set first keeps the hand at 6, so Sillva is not discarded at the End Phase for the hand size.
+    s.run_both([&[SetMonster(WARWOLF)], &[Summon(WARWOLF), Attack(WARWOLF)]]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.count(0, "mzone", sillva), 1, "Sillva came back: {}", s.context());
 }
 
 /// Solemn Judgment and Solemn Warning (#105): the opponent's Normal Summon opens the window to negate it, which the core
