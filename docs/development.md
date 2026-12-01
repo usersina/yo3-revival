@@ -347,9 +347,12 @@ system behaves (making extra objects, swapping who acts, wrapping its calls):
 - **Detours: absolute operands are relocated.** A prologue such as `push 0x74A6F1` reads differently when the image
   is based elsewhere; build the expected bytes with `game_address`. `yo3_detour` fails silently on a mismatch, so log
   whether each hook installed.
-- **Get a baseline before bisecting.** Run the same check with main's DLL first: an intermittent problem that also
-  happens there (the duel cockpit's left panel coming up black at a duel's start) is not yours. A vectored exception
-  handler logs first-chance exceptions the game handles itself too, so a logged fault is not necessarily the crash.
+- **Get a baseline before bisecting, and count it.** Run the same check, the same steps, with main's DLL, several
+  times, and measure the symptom rather than eyeballing a screenshot. Under #97 the duel cockpit's top-left came up as
+  a black block at some duel starts and was put down to main; the three runs with main's DLL had in fact been clean,
+  and 25 starts with the finished DLL (plain and tag duels) showed none: the block came from the debugging builds of
+  the day. A vectored exception handler logs first-chance exceptions the game handles itself too, so a logged fault is
+  not necessarily the crash.
 - **Make the duel reach the moment.** `--duel-lp 30000` on the scratch server keeps a duel going; going second
   (`npc-duel.py --second`) puts both tag partners on turns 2 and 3; a script that ends turns must also answer chain
   questions, or the duel waits forever.

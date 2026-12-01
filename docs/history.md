@@ -98,6 +98,11 @@ the 1024×600 frame. Checked live at 1024×768 and 1024×600 on the headless cli
 Left for later ([roadmap](roadmap.md#open-now)): phase 2, the Tag Force swap where hand and Decks slide away; tag duels
 between players.
 
+Afterwards: the partners' Decks now take their side's uid parity (#99; `tests/tag_duel.rs` caught half a partner's cards
+entering on the other side). The black block over the duel cockpit's top-left, seen at some duel starts while the cut-ins
+were being debugged and first put down to main, came from those debugging builds: none in 25 starts (plain and tag duels,
+measured on each frame) with the finished DLL.
+
 ## 2026-11-30 — Debug duels, and the chat's word filter off
 
 Issue #104's first slice. A command typed mid-duel can't be pushed into a waiting engine without putting the bot's copies
