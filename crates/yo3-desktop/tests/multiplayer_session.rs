@@ -101,3 +101,41 @@ async fn one_dropped_status_probe_still_shows_the_server_online() {
     });
     assert!(matches!(mp::status(&relayed).await, mp::Status::Online { .. }), "one dropped probe isn't Offline");
 }
+
+/// Report a problem's Send (operation 7, `reports::sending`): the server's status says it takes reports, a signed-in
+/// player's report is filed and gets an ID, the report holds what they wrote; once the host turns reports off the
+/// status says so and a send says why in one sentence; a sign-in kicked away says to sign in again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn report_a_problem_sends_to_the_server_signed_in_to_and_says_why_not() {
+    yo3_server::logins::use_fast_hashing();
+    let root = std::env::temp_dir().join(format!("yo3-desktop-report-send-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut cfg = Config::ephemeral(root.join("host"));
+    cfg.settings.push(("registration".into(), "open".into()));
+    let data = cfg.data_dir.clone().unwrap();
+    let running = yo3_server::start(cfg).await.unwrap();
+    let server = mp::first_contact(&format!("localhost:{}", running.auth.port())).await.unwrap();
+    mp::register(&server, "Yugi", "LongPassphrase1", "LongPassphrase1", "", true).await.unwrap();
+    let signed = mp::sign_in(&server, "Yugi", "LongPassphrase1", false).await.unwrap();
+    assert!(matches!(mp::status(&server).await, mp::Status::Online { reports: Some(true), .. }));
+    let body = yo3_desktop::reports::send_body("The janken froze\nafter a draw", "Yugi#1234", "", "== The app ==\nsome log line", 64 * 1024);
+    let id = mp::send_report(&server, &signed.session, &body).await.unwrap();
+    assert!(yo3_desktop::reports::is_report_id(&id), "{id}");
+    let admin = |op: Op| { let live = admin::running(&data).unwrap(); tokio::task::spawn_blocking(move || api::call(&live, &op)) };
+    let filed = admin(Op::ProblemReport { id: id.clone() }).await.unwrap().unwrap();
+    assert!(filed.to_string().contains("The janken froze"), "{filed}");
+    // The host turns reports off: the status says so (Send greys out), and a send anyway says why.
+    admin(Op::Set { name: "problem-reports".into(), value: "off".into() }).await.unwrap().unwrap();
+    assert!(matches!(mp::status(&server).await, mp::Status::Online { reports: Some(false), .. }));
+    let refused = mp::send_report(&server, &signed.session, &body).await.unwrap_err();
+    assert!(refused.contains("doesn't accept reports"), "{refused}");
+    admin(Op::Set { name: "problem-reports".into(), value: "on".into() }).await.unwrap().unwrap();
+    admin(Op::Kick { who: "Yugi".into() }).await.unwrap().unwrap();
+    let ended = mp::send_report(&server, &signed.session, &body).await.unwrap_err();
+    assert!(ended.contains("sign-in") && ended.contains("ended"), "{ended}");
+    let live = admin::running(&data).unwrap();
+    tokio::task::spawn_blocking(move || api::stop(&live)).await.unwrap().unwrap();
+    running.wait().await;
+    let away = mp::send_report(&server, &signed.session, &body).await.unwrap_err();
+    assert!(away.contains("couldn't be reached"), "{away}");
+}

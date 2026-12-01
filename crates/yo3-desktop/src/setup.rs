@@ -386,7 +386,7 @@ impl State {
         list = list.push(item(checkbox(self.logs).label("Send logs when something breaks, to help fix it").on_toggle(Message::Logs).style(yo3_skin::tick).size(16).text_size(15).into(),
             Some("When a game's connection breaks or it closes with an error, its logs go to the server you played on. \
                 Passwords and keys are never in them. You can turn this off later in Settings, Advanced.".into()),
-            "The host of the server you played on sees what went wrong.".into()));
+            "On a server, its host sees what went wrong. In Singleplayer the logs stay on this PC.".into()));
         list.into()
     }
 }

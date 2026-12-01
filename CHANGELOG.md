@@ -15,16 +15,28 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
-- **Solemn Judgment and Solemn Warning work again.** When your opponent summons a monster, the game now asks whether you
-  want to activate them, instead of the default Activation Message option skipping the question for you.
+- **Report a problem asks where your report should go.** Save it as a file to post on GitHub, or, when you're signed in
+  to a server, send it there: each choice says who will read it (on the YO3 Revival server, the developer), and you get
+  a report ID to copy. In Singleplayer it saves a file, as before.
+- **The bell tells you when your logs were sent.** When a game on a server breaks, its logs still go to that server, and
+  now the bell says so and where. Singleplayer games no longer send them anywhere: they stay on your PC.
+- **Clearer bug forms on GitHub**, with a separate form for duel and card problems, and an automatic reply when a
+  report is missing its version or logs.
 - **The default Activation Message option no longer skips a chance that matters.** Whenever a card of yours could
   respond, the game asks, as EDOPro does by default (two "during your Draw Phase" effects at the start of your turn were
   skipped before). Only the quiet moments (the end of your opponent's Main Phase, the Battle Step) are still left out.
   Against the computer, its own moves no longer use up your chance after a chain resolves on its turn.
 - **Stop and check the field, as EDOPro's "always chain".** Click the left mouse button three times quickly while the
   duel plays, and at the next chance to respond the game asks "No card or effect can be activated right now. Check the
-  field?", even when you have nothing to activate. DUEL OPTIONS' Activation Message descriptions tell of it. Look through the Graveyards and cards while it is up, then
-  answer No to go on.
+  field?", even when you have nothing to activate. Look through the Graveyards and cards while it is up, then answer No
+  to go on. DUEL OPTIONS' Activation Message descriptions tell of it.
+
+## v0.1.31 (2026-12-01)
+
+- **The hosted server gets v0.1.30.** Its update didn't go out with v0.1.30; with this one, tag duels, debug duels and
+  the other v0.1.30 changes reach the hosted server too.
+- **Solemn Judgment and Solemn Warning work again.** When your opponent summons a monster, the game now asks whether you
+  want to activate them, instead of the default Activation Message option skipping the question for you.
 
 ## v0.1.30 (2026-12-01)
 

@@ -70,6 +70,7 @@ impl Gate {
         info.min_launcher = yo3_tunnel::minimum_launcher(&info.release,settings.min_launcher.as_deref()).map(str::to_owned);
         info.maintenance = settings.in_maintenance(crate::logins::now());
         info.clean_game = settings.clean_game;
+        info.reports = Some(settings.problem_reports);
         info.max_online = u32::try_from(settings.max_players).ok();
         // The news, each body shortened, and as many entries as fit in discovery's answer.
         let short = |text: &str, n: usize| if text.chars().count() > n { text.chars().take(n - 1).collect::<String>() + "…" } else { text.to_owned() };

@@ -162,6 +162,18 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
 
 **Windows and hosting verification**
 
+- [ ] Build the Linux server and engine once per release, in the image's pinned toolchain (`deploy/Dockerfile.server`'s
+      `rust:…-bookworm` stage), and use those binaries for both the Server bundle and the container image. Today the
+      release compiles them twice (`tools/release/release.sh` on the runner, then again in Docker), and the Docker
+      build has broken three times on an input it didn't copy in (v0.1.17, v0.1.23, v0.1.30). The runner is the
+      owner's machine (glibc 2.44): its `yo3-server` needs GLIBC_2.39, so the published Server bundle doesn't start on
+      Debian 12 (2.36) or Ubuntu 22.04 (2.35), and those binaries can't go in the Debian 12 image either. In this order:
+      1. A release step builds `yo3-server` and `yo3-engine` in the pinned toolchain container and keeps them as the
+         release's Linux server binaries; `release.sh` packages those into the Server bundle.
+      2. `Dockerfile.server` gets a prebuilt path (a build argument or a stage that only copies the binaries and the
+         engine files in); the full build stays for `task build` and docs/docker.md.
+      3. A check on the bundle: the highest GLIBC symbol version each Linux binary needs stays at the image's (2.36).
+      4. The containers job uses the prebuilt path; measure the release's time before and after.
 - [ ] Native Windows 10, protected-folder direct-start installation, runtime reinstallation and separate-machine
       network checks remain open; Windows 11 evidence does not close those items.
 - [ ] Native Windows protected-folder/UAC behavior, friends on separate machines and the first published GUI-to-GUI

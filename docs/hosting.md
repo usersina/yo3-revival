@@ -394,8 +394,9 @@ check** too: any uptime service's TCP check on `<server-address>:7443`, alerting
   again after.
 - The panel's **Logs** page shows the newest lines since the server started, with credentials masked.
 - **Problem reports.** When a player's game breaks (its connection drops, or it closes with an error) their launcher
-  sends that game's log here with a report ID (Report a problem sends nothing since v0.1.22: it saves a file on the
-  player's PC). Each one is
+  sends that game's log here with a report ID, and a player signed in here can send their Report a problem here too
+  (**Since Unreleased**: what they wrote, how to reach them and their recent logs; the player's window says that the
+  host reads it). Each one is
   kept in `reports/` in the data folder with the server's own lines about that account from the 15 minutes before.
   `problem-reports [--who WHO]` lists them, `problem-report ID [--out FILE]` shows one; the dashboard's **Problem
   reports** page has both. Kept 30 days (2,000 reports, 256 MB at most); 20 a day per account. `set problem-reports

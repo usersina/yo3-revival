@@ -139,12 +139,19 @@ mod tests {
         assert!(draft.markdown(&Context::default(),&system(),None,&[]).contains("No diagnostic ZIP is attached"));
     }
     #[test]
-    fn github_query_ids_match_the_actual_bug_form_and_only_description_is_required() {
+    fn github_query_ids_match_the_actual_bug_form_and_every_required_text_field_is_filled() {
         let template=include_str!("../../../.github/ISSUE_TEMPLATE/1-bug.yml");
         let query=values(&Draft {description:"The game stopped".into(),steps:String::new()}.url(&Context::default(),&system(),None,&[]).unwrap());
         for field in ["what","steps","version","pc","logs"] {assert!(template.contains(&format!("\n    id: {field}\n")),"query field {field} is not in the real GitHub form");assert!(query.contains_key(field));}
         assert!(template.contains("  - type: textarea\n    id: pc\n"));assert!(template.contains("  - type: textarea\n    id: steps\n"));
-        assert_eq!(template.matches("required: true").count(),1);assert!(template.contains("label: Screenshot or video"));
+        // Every required field is one Desktop's link fills, or a dropdown the player picks in one click: the form opened
+        // from Report a problem never asks for text the player has to look up.
+        for block in template.split("\n  - type: ").skip(1).filter(|b| b.contains("required: true")) {
+            let (kind, rest) = block.split_once('\n').unwrap();
+            let id = rest.lines().find_map(|l| l.trim().strip_prefix("id: ")).unwrap();
+            assert!(kind == "dropdown" || query.contains_key(id), "the required {kind} {id} isn't filled by Desktop's link");
+        }
+        assert!(template.contains("label: Screenshot or video"));
     }
     #[test]
     fn github_url_excludes_full_diagnostics_paths_and_credentials() {
