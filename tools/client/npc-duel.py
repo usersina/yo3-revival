@@ -2,7 +2,10 @@
 """From the map to a duel against the computer, in one command: Kaiba Corporation's NPC, through the talk, Start Duel,
 Select Deck, the janken (picked again after a draw) and, when the janken is won, going first or second.
 
-    tools/client/npc-duel.py [--second]        or: tools/client/vclient.sh npc [--second]
+    tools/client/npc-duel.py [--second] [--hall]        or: tools/client/vclient.sh npc [--second] [--hall]
+
+With --hall it starts at the Tag Duel Hall's tile instead (#97): the chat folded, the team screen's Duel with the team
+the account saved there, then Kaiba Corporation as usual (the leader picked by the hall, the host's greeting skipped).
 
 The client must be on the map, logged in on this instance (the usual YO3_INSTANCE / YO3_AUTH_PROFILE exports;
 `vclient.sh start && vclient.sh login`). It drives tools/client/vclient.sh and reads its UI probe, so it never touches
@@ -26,6 +29,8 @@ YES = (270, 277)
 DECK_OK = (393, 533)
 ROCK = (350, 470)
 FIRST, SECOND = (510, 293), (510, 380)
+CHAT_FOLD = (983, 612)
+HALL, HALL_DUEL = (880, 200), (510, 645)
 
 
 class Stuck(Exception):
@@ -65,8 +70,16 @@ def has_component(name):
     return any(name in c['class'] for c in ui().get('components', []))
 
 
-def run(go_second):
-    vclient('click', *KAIBA_CORPORATION)
+def run(go_second, hall=False):
+    if hall:
+        vclient('click', *CHAT_FOLD)
+        time.sleep(1.5)
+        vclient('click', *HALL)
+        time.sleep(4)
+        vclient('click', *HALL_DUEL)
+        time.sleep(6)
+    else:
+        vclient('click', *KAIBA_CORPORATION)
     time.sleep(3)
     began = time.monotonic()
     for _ in range(25):  # the NPC's talk, until the Start Duel? question
@@ -115,9 +128,10 @@ def run(go_second):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--second', action='store_true', help='go second when the janken is won (default: first)')
+    p.add_argument('--hall', action='store_true', help="start at the Tag Duel Hall's tile with the saved team (#97)")
     args = p.parse_args(argv)
     try:
-        run(args.second)
+        run(args.second, args.hall)
     except Stuck as error:
         print(f'npc-duel.py: {error}', file=sys.stderr)
         print(vclient('ui').stdout, file=sys.stderr)

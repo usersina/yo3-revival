@@ -688,7 +688,7 @@ impl DuelSession {
             translator.partner_first(second);
             // The partners' names and portraits (`data/face/np%03df*.png`): the Hall's choice, else (--duel-tag) Joey for the
             // player and Mai for the NPC.
-            let face = |id: u32| self.world.npc_names.get(&id).map(|n| (n.clone(), 0x10000 | crate::tag::slot(id)));
+            let face = |id: u32| self.world.npc_names.get(&id).map(|n| (n.clone(), 0x10000 | crate::tag::face(id)));
             let named = |name: &str| self.world.npc_names.iter().find(|(_, n)| n.as_str() == name).map(|(id, _)| *id);
             let (mine, theirs) = match hall {
                 Some(c) => (Some(c.partner), Some(c.leader_partner)),

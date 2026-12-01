@@ -50,28 +50,6 @@ static void *tag_icon_movie;
 static BYTE *tag_card_window(void);
 static unsigned tag_talk_partner;
 
-/* new effect::CutinForNPC(device, 1) as Kaiba Corporation makes its model (0x4BD22F: stdcall, EDI 0). */
-void *tag_cutin_new_thunk(void *mem, void *device);
-__asm__(
-    ".text\n"
-    ".globl _tag_cutin_new_thunk\n"
-    "_tag_cutin_new_thunk:\n"
-    "    pushl %ebx\n"
-    "    pushl %esi\n"
-    "    pushl %edi\n"
-    "    pushl %ebp\n"
-    "    xorl %edi,%edi\n"
-    "    pushl $1\n"
-    "    pushl 28(%esp)\n"
-    "    pushl 28(%esp)\n"
-    "    movl _yo3_game_image_base,%ecx\n"
-    "    addl $0xe3b90,%ecx\n"
-    "    call *%ecx\n"
-    "    popl %ebp\n"
-    "    popl %edi\n"
-    "    popl %esi\n"
-    "    popl %ebx\n"
-    "    ret\n");
 typedef void (__attribute__((thiscall)) *TagMethod)(void *, int);
 static BYTE *tag_partner_cutin, *tag_partner_scene;
 static BYTE *tag_npc_scene(void) {
@@ -131,7 +109,7 @@ static void tag_partner_cutin_make(void) {
     if(!scene || tag_partner_alive()) return;
     void *mem=((void *(__attribute__((cdecl)) *)(unsigned))game_address(0x6d67c4))(0xf4);
     if(!mem) return;
-    BYTE *cut=tag_cutin_new_thunk(mem,*(void **)(app+0xc8));
+    BYTE *cut=tag_cutin_new_thunk(mem,*(void **)(app+0xc8),0,1);
     ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)scene)[0x38/4])(scene,cut,1);
     ((void (__attribute__((thiscall)) *)(void *,int,int,int,int))(*(DWORD **)cut)[0x58/4])(cut,0x12,0,0,0);
     *(void **)(cut+0xd0)=(void *)tag_partner_update;
@@ -196,13 +174,14 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
     /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */
     if(method && !strcmp(method,"showAkutsu") && tag_pending_leader) gfx_invoke(movie,"_root.yo3TagSkipHost",NULL,0);
-    if(method && !strcmp(method,"showNpcSelect") && !tag_pending_leader) { tag_talk_partner=0; tag_partner_hide(); }
+    if(method && !strcmp(method,"showNpcSelect") && !tag_pending_leader) { tag_talk_partner=0; tag_hall_partner_id=0; tag_partner_hide(); }
     /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
     if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
         GfxValue pick[3]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series),gfx_num(tag_pending_partner)};
         gfx_invoke(movie,"_root.yo3TagPick",pick,3);
         starter_log("[YO3 MOD] tag hall: Kaiba Corporation picks the leader\r\n");
         tag_talk_partner=tag_pending_partner;
+        tag_hall_partner_id=tag_pending_partner;
         tag_partner_cutin_make();
         tag_pending_leader=0;
     }
@@ -422,6 +401,7 @@ static int tag_hall_install(void) {
     VirtualProtect(slot,sizeof *slot,previous,&previous);
     yo3_invoke_after=tag_hall_after_invoke;
     tag_partner_end_hook=tag_partner_end;
+    tag_cutin_log_install();
     return 1;
 }
 #endif

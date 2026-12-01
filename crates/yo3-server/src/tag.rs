@@ -79,6 +79,12 @@ impl Choices {
     }
 }
 
+/// An NPC id's face value for the tag marker (`translate::TAG_FACE`): its slot (the face pictures' number,
+/// `data/face/np<slot>f<n>.png`) and its level << 12 (the DLL puts the id, so the duel's lines are that level's).
+pub fn face(id: u32) -> u32 {
+    slot(id) | (id.saturating_sub(FIRST_NPC) % 3) << 12
+}
+
 /// An NPC id's slot (its character).
 pub fn slot(id: u32) -> u32 {
     id.saturating_sub(FIRST_NPC) / 3
@@ -203,6 +209,13 @@ mod tests {
         assert_eq!(again.get(7), Some(Choice { leader: 123, leader_partner: 127, partner: 121 }));
         assert_eq!(again.get(8), None);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_tag_face_is_the_slot_and_the_level() {
+        assert_eq!(face(120), 0);
+        assert_eq!(face(128), 2 | 2 << 12);
+        assert_eq!(face(196), 25 | 1 << 12);
     }
 
     #[test]

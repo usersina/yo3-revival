@@ -291,7 +291,8 @@ impl Side {
 }
 
 /// Tag duels' marker (#97), an engine command no stock dispatcher handles: the connection DLL's scene hook
-/// (`tools/mod/tag-duel.h`) reads {side, face (0 the side's own, 0x10000 | an NPC's face number), the active name's text
+/// (`tools/mod/tag-duel.h`) reads {side, face (0 the side's own, 0x10000 | an NPC's face: its slot, the face pictures' number,
+/// | its level << 12, `tag::face`), the active name's text
 /// slot + 1, the waiting name's text slot + 1 | (the partner's face number + 1) << 16}: the side's portrait and name bar
 /// show who plays, the strip under it who waits.
 pub const TAG_FACE: u32 = 0x5F2;
@@ -470,7 +471,7 @@ pub struct Translator {
     /// Deck), swapped in at MSG_TAG_SWAP; and whether that side's partner plays now.
     bench: [Option<(Vec<Card>, Vec<Card>)>; 2],
     partner_turn: [bool; 2],
-    /// Each client side's (leader's name, partner's name, partner's face: 0x10000 | an NPC's face number), for the
+    /// Each client side's (leader's name, partner's name, partner's face: 0x10000 | `tag::face`), for the
     /// connection DLL's portrait and name bar at each swap (`tools/mod/tag-duel.h`).
     tag_faces: [Option<(String, String, u32)>; 2],
     /// Each side that starts with its partner's cards in play (the side going second: EDOPro swaps team 1 at its first
