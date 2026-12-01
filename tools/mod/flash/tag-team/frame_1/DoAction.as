@@ -137,7 +137,8 @@ function seatY(index) {
 function pad3(n) {
     return (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
 }
-function portrait(name, depth, x, y, slot) {
+// `mirror`: your partner looks right, at the opponents (the game's faces all look left), as it does in the duel.
+function portrait(name, depth, x, y, slot, mirror) {
     var face = stage.createEmptyMovieClip(name + "face", depth);
     face._x = x;
     face._y = y;
@@ -161,6 +162,10 @@ function portrait(name, depth, x, y, slot) {
         pic._x = 4;
         pic._y = 4;
         pic._xscale = pic._yscale = 100 * (FRAME - 8) / 128;
+        if (mirror) {
+            pic._xscale = -pic._xscale;
+            pic._x = FRAME - 4;
+        }
         // The mask is set once the picture has loaded: one set before a load does not survive it.
         var loader = new MovieClipLoader();
         loader.addListener({onLoadInit: function (target) {
@@ -198,7 +203,7 @@ function drawSeat(side, index) {
     var y = seatY(index);
     var frameX = side == 0 ? x : x + 250 - FRAME;
     var frameY = y;
-    var face = portrait(name, 1300 + side * 20 + index * 4, frameX, frameY, seat.slot);
+    var face = portrait(name, 1300 + side * 20 + index * 4, frameX, frameY, seat.slot, side == 0 && index == 1);
     var frame = stage["playerFlame" + side].duplicateMovieClip(name + "frame", 1100 + side * 10 + index * 4);
     var plate = seatsLayer.attachMovie("PlayerName" + side, name + "name", 201 + side * 10 + index * 4);
     var deck = seatsLayer.attachMovie("DeckName" + side, name + "deck", 202 + side * 10 + index * 4);

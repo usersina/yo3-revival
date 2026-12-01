@@ -80,8 +80,16 @@ static BYTE *tag_npc_scene(void) {
     void *registry=app+0x60;
     return ((void *(__attribute__((thiscall)) *)(void *,unsigned))(*(DWORD **)registry)[0x30/4])(registry,0xffffd902);
 }
-/* The partner's place beside the leader, in the scene's units (x right, y up, z away), added to the leader's position. */
-static float tag_partner_offset[3]={-28.0f,0.0f,35.0f};
+/* Where the two stand while the leader speaks at Kaiba Corporation, in the scene's units (x right, y up, z away; the
+ * leader's model stands at the origin): the leader a little to the left, the partner a step behind on the right. In the
+ * duel the leader stands at the origin again and the partner's model goes: each partner has their own portrait there,
+ * and the turn cut-ins show the one who speaks. */
+static const float tag_talk_leader[3]={-14.0f,0.0f,0.0f}, tag_talk_partner_at[3]={16.0f,0.0f,35.0f};
+static const float tag_origin[3]={0.0f,0.0f,0.0f};
+/* Out of every camera's view: the duel's cut-ins draw the scene's models whatever their state, so hiding the partner's
+ * (+0x60) is not enough there. */
+static const float tag_far_away[3]={100000.0f,0.0f,0.0f};
+static int tag_partner_shown;
 /* The partner model's update (its +0xD0, called each frame through +0x48, 0x4E3CD0): the game's own (0x4E4180),
  * then its scene node (+0x90) placed beside the leader's (node vtable +0x6C getPosition, +0x70 setPosition: 0x4E78C0). */
 static int __attribute__((thiscall,force_align_arg_pointer)) tag_partner_update(void *self) {
@@ -89,10 +97,23 @@ static int __attribute__((thiscall,force_align_arg_pointer)) tag_partner_update(
     BYTE *scene=tag_npc_scene();
     BYTE *lead=scene?*(BYTE **)(scene+0x6c):NULL;
     int *mine=*(int **)((BYTE *)self+0x90), *theirs=lead?*(int **)(lead+0x90):NULL;
+    typedef char (__attribute__((thiscall)) *Showing)(void *);
+    typedef void (__attribute__((thiscall)) *SetPosition)(void *,const float *);
+    char shows=((Showing)(*(DWORD **)self)[0x74/4])(self);
+    if(!tag_partner_talking) {
+        if(shows) ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)self)[0x60/4])(self);
+        if(mine) ((SetPosition)(*(DWORD **)mine)[0x70/4])(mine,tag_far_away);
+        return r;
+    }
+    /* Shown only while the leader's model is (+0x74 showing, which 0x4E4640 checks too). */
+    if(lead) {
+        char leads=((Showing)(*(DWORD **)lead)[0x74/4])(lead);
+        if(tag_partner_shown && leads && !shows) ((TagMethod)(*(DWORD **)self)[0x5c/4])(self,1);
+        if(!leads && shows) ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)self)[0x60/4])(self);
+    }
     if(mine && theirs) {
-        const float *at=((const float *(__attribute__((thiscall)) *)(void *))(*(DWORD **)theirs)[0x6c/4])(theirs);
-        float to[3]={at[0]+tag_partner_offset[0],at[1]+tag_partner_offset[1],at[2]+tag_partner_offset[2]};
-        ((void (__attribute__((thiscall)) *)(void *,const float *))(*(DWORD **)mine)[0x70/4])(mine,to);
+        ((SetPosition)(*(DWORD **)theirs)[0x70/4])(theirs,tag_talk_leader);
+        ((SetPosition)(*(DWORD **)mine)[0x70/4])(mine,tag_talk_partner_at);
     }
     return r;
 }
@@ -117,10 +138,37 @@ static void tag_partner_cutin_make(void) {
     tag_partner_cutin=cut;
     tag_partner_scene=scene;
 }
+static void tag_partner_hide(void);
+/* The talk is over (the janken, or a tag duel's first 0x5F2 through tag-duel.h's hook): the partner's model goes and the
+ * leader's stands where the game puts it, for the duel's cut-ins (the scene no longer runs the partner's update there). */
+static void tag_partner_end(void) {
+    if(!tag_partner_talking) return;
+    tag_partner_talking=0;
+    /* Kaiba Corporation's scene is gone by the janken, but not the model we made: its node stays in the 3D scene the
+     * duel's cut-ins draw. (Ours: the CutinForNPC vtable still in place.) */
+    BYTE *cut=tag_partner_cutin && *(void **)tag_partner_cutin==game_address(0x7af694) ? tag_partner_cutin : NULL;
+    if(!cut) return;
+    ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)cut)[0x60/4])(cut);
+    /* Its node out of the 3D scene, as the game takes a model's node out when it changes character (0x4E4640: node
+     * +0x40, +0x44, then the model forgets it). */
+    int *mine=*(int **)(cut+0x90);
+    if(mine) {
+        ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)mine)[0x40/4])(mine);
+        ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)mine)[0x44/4])(mine);
+        *(int **)(cut+0x90)=NULL;
+    }
+    BYTE *scene=tag_npc_scene();
+    BYTE *lead=scene?*(BYTE **)(scene+0x6c):NULL;
+    int *node=lead?*(int **)(lead+0x90):NULL;
+    if(node) ((void (__attribute__((thiscall)) *)(void *,const float *))(*(DWORD **)node)[0x70/4])(node,tag_origin);
+}
 /* A duel picked at Kaiba Corporation without the hall: the partner's model, if this scene has one, goes (0x4C0E64). */
 static void tag_partner_hide(void) {
     BYTE *cut=tag_partner_alive();
+    tag_partner_shown=0;
     if(cut) ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)cut)[0x60/4])(cut);
+    int *mine=cut?*(int **)(cut+0x90):NULL;
+    if(mine) ((void (__attribute__((thiscall)) *)(void *,const float *))(*(DWORD **)mine)[0x70/4])(mine,tag_far_away);
 }
 /* The partner's model shows as showNpcModel(true, id) shows the leader's (0x4C0E0C). */
 static void tag_partner_model(unsigned partner) {
@@ -133,12 +181,16 @@ static void tag_partner_model(unsigned partner) {
     ((TagMethod)vt[0x88/4])(cut,1);
     ((TagMethod)vt[0x64/4])(cut,0);
     ((TagMethod)vt[0x5c/4])(cut,1);
+    tag_partner_talking=1;
+    tag_partner_shown=1;
     char line[96]; snprintf(line,sizeof line,"[YO3 MOD] tag hall: the partner's model (ready %d)\r\n",ready);
     starter_log(line);
 }
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
+    /* The janken, before the duel's intro cut-ins: the talk is over. */
+    if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
@@ -369,6 +421,7 @@ static int tag_hall_install(void) {
     *slot=(DWORD)(uintptr_t)tag_hall_accept;
     VirtualProtect(slot,sizeof *slot,previous,&previous);
     yo3_invoke_after=tag_hall_after_invoke;
+    tag_partner_end_hook=tag_partner_end;
     return 1;
 }
 #endif

@@ -660,7 +660,63 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
     out.extend(avatar_files(&read, added)?);
     out.extend(screen_files(&read)?);
     out.extend(placeholder_portraits(&read));
+    let mirrored = mirrored_faces(&read, &out);
+    out.extend(mirrored);
     Ok(out)
+}
+
+/// A PNG mirrored left to right (alpha and size kept).
+pub fn mirror_png(png: &[u8]) -> Result<Vec<u8>, String> {
+    let mut decoder = png::Decoder::new(png);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().map_err(|e| format!("face: {e}"))?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).map_err(|e| format!("face: {e}"))?;
+    let channels = match info.color_type {
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        other => return Err(format!("face: {other:?} is not RGB or RGBA")),
+    };
+    let row = info.width as usize * channels;
+    for line in buf[..info.buffer_size()].chunks_exact_mut(row) {
+        let (mut a, mut b) = (0usize, info.width as usize - 1);
+        while a < b {
+            for k in 0..channels {
+                line.swap(a * channels + k, b * channels + k);
+            }
+            a += 1;
+            b -= 1;
+        }
+    }
+    let mut out = vec![];
+    let mut encoder = png::Encoder::new(&mut out, info.width, info.height);
+    encoder.set_color(info.color_type);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().map_err(|e| e.to_string())?.write_image_data(&buf[..info.buffer_size()]).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// The duel faces mirrored (#97, `data/face/np<slot>f<n>r.png`): a computer partner on your side looks right, at the
+/// opponents, as yours does (the connection DLL's tag-duel.h). Every NPC's: the game's 25 and the added ones written in
+/// `files`.
+pub fn mirrored_faces(read: &impl Fn(&str) -> Option<Vec<u8>>, files: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
+    let is_face = |name: &str| {
+        name.strip_prefix("data/face/np").and_then(|l| l.strip_suffix(".png"))
+            .is_some_and(|l| l.len() == 5 && l.as_bytes()[3] == b'f' && l.bytes().enumerate().all(|(i, c)| i == 3 || c.is_ascii_digit()))
+    };
+    let mut faces: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, _)| is_face(n)).cloned().collect();
+    for slot in 0..GAME_NPCS {
+        for k in 0..5 {
+            let name = format!("data/face/np{slot:03}f{k}.png");
+            if !faces.iter().any(|(n, _)| *n == name) && let Some(png) = read(&name) {
+                faces.push((name, png));
+            }
+        }
+    }
+    faces.into_iter().filter_map(|(name, png)| {
+        let mirrored = mirror_png(&png).ok()?;
+        Some((format!("{}r.png", name.strip_suffix(".png")?), mirrored))
+    }).collect()
 }
 
 /// The game's own NPC slots (0-24): their Kaiba Corporation portraits.
@@ -709,8 +765,9 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
 
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
-/// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits.
-const FILES_FORMAT: &str = "files 6 ";
+/// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
+/// duel faces.
+const FILES_FORMAT: &str = "files 7 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -1174,6 +1231,24 @@ fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
 
 #[cfg(test)]
 mod tests {
+    /// #97: a face mirrored, left to right.
+    #[test]
+    fn a_face_is_mirrored_for_the_partner_on_your_side() {
+        let mut out = vec![];
+        let mut encoder = png::Encoder::new(&mut out, 3, 1);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.write_header().unwrap().write_image_data(&[1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 0]).unwrap();
+        let mirrored = mirror_png(&out).unwrap();
+        let mut reader = png::Decoder::new(mirrored.as_slice()).read_info().unwrap();
+        let mut buf = vec![0; reader.output_buffer_size()];
+        reader.next_frame(&mut buf).unwrap();
+        assert_eq!(buf, [3, 3, 3, 0, 2, 2, 2, 255, 1, 1, 1, 255]);
+        let files = vec![("data/face/np030f2.png".to_string(), out.clone()), ("data/npc/npcsel030.png".to_string(), out)];
+        let names: Vec<String> = mirrored_faces(&|_: &str| None, &files).into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["data/face/np030f2r.png"]);
+    }
+
     /// #97: the "coming soon" portrait several game NPCs share becomes the doll's; a real portrait stays.
     #[test]
     fn the_games_placeholder_portraits_become_the_dolls() {

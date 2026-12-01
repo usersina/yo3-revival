@@ -14,6 +14,10 @@
  * their face through Flash's img:// (the names the game loaded the textures under) and their name in a text field.
  * Evidence: docs/protocol.md, "Tag duels". */
 #define YO3_TAG 0x5f2u
+/* Whether Kaiba Corporation's two opponents are speaking (tag-hall.h places their models for that) rather than in the
+ * duel's cut-ins: the janken (tag-hall.h), or else a tag duel's first 0x5F2, ends the talk. */
+static int tag_partner_talking;
+static void (*tag_partner_end_hook)(void);
 #define YO3_TAG_NPC 0x10000u
 static void *tag_own_faces[2][5];
 static int tag_saved[2];
@@ -147,8 +151,30 @@ static int tag_name(unsigned slot, char *out, int size) {
     return slot && slot<=YO3_TEXT_SLOTS && WideCharToMultiByte(CP_UTF8,0,dialog_texts[slot-1],-1,out,size,NULL,NULL);
 }
 
+/* The duel's turn cut-ins (DuelCutin, the duel scene's component key 15: +0x7C your avatar's model, +0x80 the NPC's, an
+ * effect::CutinForNPC, vtable 0x7AF694): on the computer side the one whose turn it is speaks, its character set as
+ * Kaiba Corporation sets one (+0x90 the NPC's slot, 0x4C0E0C). Found through the component tree (ui-state.h). */
+static int tag_cutin_leader_slot=-1;
+static void *tag_cutin_scene;
+static void tag_cutin_speaker(void *scene, int partner_slot, int partner_plays) {
+    static Yo3UiComponent all[400];
+    int n=ui_components(ui_read,NULL,(uint32_t)(uintptr_t)game_address(0x82f7c0),(uint32_t)(uintptr_t)game_address(0x403c00),all,400);
+    for(int k=0;k<n;++k) {
+        if(strcmp(all[k].name,"DuelCutin")) continue;
+        BYTE *cutin=(BYTE *)(uintptr_t)all[k].object;
+        BYTE *npc=cutin?*(BYTE **)(cutin+0x80):NULL;
+        if(!npc || *(void **)npc!=game_address(0x7af694)) return;
+        if(tag_cutin_scene!=scene) { tag_cutin_scene=scene; tag_cutin_leader_slot=*(int *)(npc+0xe4); }
+        int slot=partner_plays?partner_slot:tag_cutin_leader_slot;
+        if(slot>=0 && *(int *)(npc+0xe4)!=slot)
+            ((void (__attribute__((thiscall)) *)(void *,int))(*(DWORD **)npc)[0x90/4])(npc,slot);
+        return;
+    }
+}
+
 void tag_duel_command(const uint32_t *params, void *scene) {
     char line[400], name[YO3_TEXT_UNITS*3];
+    if(tag_partner_end_hook) tag_partner_end_hook();
     unsigned side=params[0]&1, face=params[1], slot=params[2], wait_slot=params[3]&0xffff, partner=params[3]>>16;
     if(tag_faces_scene!=scene) { memset(tag_saved,0,sizeof tag_saved); memset(tag_partner_face,0,sizeof tag_partner_face); tag_faces_scene=scene; }
     BYTE *cockpit=*(BYTE **)((BYTE *)scene+0x8c);
@@ -160,12 +186,15 @@ void tag_duel_command(const uint32_t *params, void *scene) {
     if(partner && tag_partner_face[side]!=partner) {
         tag_partner_face[side]=partner;
         for(int i=0;i<5;++i) {
-            char path[64]; snprintf(path,sizeof path,"data/face/np%03uf%d.png",partner-1,i);
+            /* On the player's side the mirrored face (the launcher's `r` copy), looking right at the opponents. */
+            char path[64]; snprintf(path,sizeof path,side?"data/face/np%03uf%d.png":"data/face/np%03uf%dr.png",partner-1,i);
             void *t=tag_texture(path);
+            if(!t && !side) { snprintf(path,sizeof path,"data/face/np%03uf%d.png",partner-1,i); t=tag_texture(path); }
             tag_partner_faces[side][i]=t?t:tag_own_faces[side][i];
         }
     }
     int partner_plays=(face&YO3_TAG_NPC)!=0 && tag_partner_face[side];
+    if(side==1 && tag_partner_face[side]) tag_cutin_speaker(scene,(int)tag_partner_face[side]-1,partner_plays);
     void **wanted=partner_plays?tag_partner_faces[side]:tag_own_faces[side];
     /* The portrait's sprite (+0x2C + side * 4) may not be made yet at the duel's opening: 0x4F81D0 reads it unchecked. */
     if(memcmp(set,wanted,sizeof tag_own_faces[side])) {
@@ -181,7 +210,7 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         /* Flash's img:// finds the game's textures by the names it loaded or registered them under: the partner's file,
          * an NPC leader's `data/game/face1<n>` (0x4F8080), the player's own `game/face0<n>` (0x4F7FC0). */
         char url[64];
-        if(!partner_plays) snprintf(url,sizeof url,"img://data/face/np%03uf0.png",tag_partner_face[side]-1);
+        if(!partner_plays) snprintf(url,sizeof url,side?"img://data/face/np%03uf0.png":"img://data/face/np%03uf0r.png",tag_partner_face[side]-1);
         else if(side) snprintf(url,sizeof url,"img://data/game/face10");
         else snprintf(url,sizeof url,"img://game/face00");
         tag_strip(side,tag_partner_face[side]||partner_plays?url:NULL,name);

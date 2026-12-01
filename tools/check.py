@@ -91,7 +91,9 @@ def steps(group):
     py = [sys.executable]
     if group == 'lint':
         return [('actionlint', ['actionlint', '-ignore', ACTIONLINT_IGNORE, *sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob('.github/workflows/*.yml'))], ROOT),
-                ('clippy', ['cargo', 'clippy', '--workspace', '--all-targets', '--', '-D', 'warnings'], ROOT)]
+                ('clippy', ['cargo', 'clippy', '--workspace', '--all-targets', '--', '-D', 'warnings'], ROOT),
+                # The connection DLL's own Flash movies (tools/mod/flash/): their header is made from the SWFs kept there.
+                ('flash movies', [*py, 'tools/mod/make-flash.py', '--check'], ROOT)]
     if group == 'py':
         return [(Path(t).name, [*py, t], ROOT) for t in PY]
     if group == 'docs':
