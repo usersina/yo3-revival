@@ -305,6 +305,9 @@ python3 tools/monkey/duel-replay.py --recording DATA/recordings/pinned/ID.jsonl.
 
 ## The loop: answering a new request
 
+Changing how a game system behaves (making objects, wrapping its calls) rather than answering a request? Map the system
+by reading first: [lessons from the tag duels](docs/development.md#hooking-a-game-system-lessons-from-the-tag-duels-97).
+
 1. **Observe.** Start the server and run `vclient.sh start --trace && vclient.sh login && vclient.sh check`, then
    `tools/tracer/summarize.py --missing`. Look for:
    - an unanswered request (the last `<-` in `check`, or `UNHANDLED` in the server output)
@@ -404,5 +407,16 @@ python3 tools/monkey/duel-replay.py --recording DATA/recordings/pinned/ID.jsonl.
   card's left edge, pausing, then `mousedown`, moving in steps and `mouseup`. `vclient.sh click` alone can't drag.
 - Chat request fields arrive nested in one item (tag 10), not at the top level. Check a real packet before assuming
   a request's layout.
+- A game that crashed under Wine leaves its "serious problem" dialog with the processes alive, and the next start of
+  that instance may never show a window: `vclient.sh stop`, then `wineserver -k` with that instance's own
+  `WINEPREFIX`, before starting again. Never kill another prefix's processes.
+- Start a scratch server with `scratch-server.py start` (or restart one from the repo folder): started from elsewhere it
+  can't find the rules engine and every duel ends at once.
+- `img://NAME` of a texture the game hasn't loaded breaks a Flash movie of ours (a black block); the player's own face
+  texture (`game/face00`) exists only from a duel's start.
+- The launcher embeds the compiled Flash scripts (`tools/mod/flash/*.swf`): after `make-flash.py`, rebuild yo3-launcher
+  and restart the client, or the game keeps the old screens.
+- A long branch behind a moved main: merge main into it (one round of conflicts) rather than rebasing every commit,
+  then fast-forward main.
 - The tracer's reply attribution is a 300 ms window after each `request` read, so local data read just after a reply
   (e.g. banlist files) can be listed under that reply. The `top`/`sub` column tells you which dataset was read.

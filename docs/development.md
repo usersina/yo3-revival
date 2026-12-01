@@ -321,8 +321,39 @@ the [working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md#
 | UI scenarios (`ui-scenario.py`) | What the UI probe reports after scripted clicks and typing on the headless client | Screens that don't involve the server (the deck editor's search) | Anything the probe doesn't report; needs a running, logged-in client |
 | Protocol monkey (`protocol-monkey.sh`) | The server under replayed, mutated, random and garbage traffic and floods | Server crashes, hangs and leaks | The client's reaction |
 | UI monkey (`ui-monkey.py`) | Random input on two clients; crashes, "no response" dialogs (OCR), server errors | Finding crashes nobody thought to click | Why it happened; reproducing it needs the saved packets and shots |
+| The DLL's own log lines (`[YO3 MOD] ...` in the scratch server's `logs/sessions/game-*.log`) | What a hook of ours did, when: tag swaps, each cut-in as it starts (side, model, character, motion, NPC id) | Proving a hook ran and what it changed, faster than any screenshot | Only what we log; a hook that never installs logs nothing unless its install is logged |
+| `tools/client/cutins.py` (ffmpeg recording + those lines) | Every duel cut-in at 6 frames a second, labelled by whose turn the DLL says it is | Animations too short for screenshots (a cut-in lasts about two seconds) | Needs ffmpeg and `YO3_SCRATCH`; a cut-in needs a bright background to be picked out |
 | Reverse-engineering helpers (`tools/re/`, GhidraMCP) | The client binary: handlers, fields read, disassembly with log strings | Locating what a screen sends and reads | Runtime state |
 | Session logs and diagnostic ZIPs (Desktop) | A player's server, game and engine output | Bug reports from players | Only what was logged at the time |
+
+## Hooking a game system: lessons from the tag duels (#97)
+
+The tag duels' cut-ins took a day of crashes that a map of the client would have avoided. Before changing how a game
+system behaves (making extra objects, swapping who acts, wrapping its calls):
+
+- **Map it first, by reading, not by trying.** Who owns the objects, how and when they are made (often a setup task
+  with a state machine), what updates them each frame, what reads them and when, what frees them. A read-only research
+  pass over `re/yo3_decompiled.c` and `yodis.py` (a separate agent works well) answered in minutes what a dozen live
+  runs had not: each run costs minutes and hides the cause. Write the map into [client internals](client-internals.md).
+- **Find the real owner.** A class whose fields point at the objects is not necessarily their parent: the duel's
+  cut-in models belong to DuelManager, and DuelCutin only copies their pointers. In the component tree only containers
+  take children (vtable `+0x38` = `0x403C00`), and a component updates only as a child; adding a child to a
+  non-container calls whatever its `+0x38` holds (for DuelCutin, data) and crashes. A vtable found by RTTI can be a
+  secondary one: check `+0x38` before calling it.
+- **Make objects where the game makes its own,** at the same step of its setup and the same way, rather than later.
+- **Change state only for the call that reads it.** Wrap the function that reads the state, put the change in, call
+  the original, put everything back. Other code that reads the same data never sees it (the player block's NPC id is
+  read for faces and the country too).
+- **Detours: absolute operands are relocated.** A prologue such as `push 0x74A6F1` reads differently when the image
+  is based elsewhere; build the expected bytes with `game_address`. `yo3_detour` fails silently on a mismatch, so log
+  whether each hook installed.
+- **Get a baseline before bisecting.** Run the same check with main's DLL first: an intermittent problem that also
+  happens there (the duel cockpit's left panel coming up black at a duel's start) is not yours. A vectored exception
+  handler logs first-chance exceptions the game handles itself too, so a logged fault is not necessarily the crash.
+- **Make the duel reach the moment.** `--duel-lp 30000` on the scratch server keeps a duel going; going second
+  (`npc-duel.py --second`) puts both tag partners on turns 2 and 3; a script that ends turns must also answer chain
+  questions, or the duel waits forever.
+- **Log what the hook does,** and check through the DLL's lines and `tools/client/cutins.py` rather than screenshots.
 
 ## Add a card the game never had
 
