@@ -42,6 +42,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             written += 1;
         }
     }
+    // The doll's portrait where the game's is "coming soon", as the launcher writes it.
+    for (name, bytes) in yo3_data::added::placeholder_portraits(&read_any) {
+        std::fs::write(out.join(&name), bytes)?;
+    }
     println!("{written} file(s) in {}", out.display());
     Ok(())
 }

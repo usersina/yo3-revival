@@ -789,6 +789,9 @@ pub async fn start(cfg: Config) -> anyhow::Result<Running> {
     }
     world.settings = Arc::new(settings);
     world.recordings = cfg.data_dir.as_deref().map(|dir| Arc::new(recordings::Recordings::at(dir)));
+    if let Some(dir) = &cfg.data_dir {
+        world.tag_choices = std::sync::Mutex::new(tag::Choices::load(&dir.join("tag_teams.json")));
+    }
     // The audit log keeps `audit-keep-days` (#39), the duel recordings `recording-days`: pruned now and then daily.
     let audit_task = cfg.data_dir.clone().map(|dir| {
         let settings = world.settings.clone();

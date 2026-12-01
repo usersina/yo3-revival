@@ -659,7 +659,35 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
     out.extend(npc_files(&read, added)?);
     out.extend(avatar_files(&read, added)?);
     out.extend(screen_files(&read)?);
+    out.extend(placeholder_portraits(&read));
     Ok(out)
+}
+
+/// The game's own NPC slots (0-24): their Kaiba Corporation portraits.
+const GAME_NPCS: u32 = 25;
+
+/// The game's "coming soon" portrait: the one picture several of its NPC slots share (`data/npc/npcsel003.png`, Mai
+/// Valentine's, is it), found as the bytes three or more slots have.
+fn placeholder_portrait(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    let mut seen: Vec<(Vec<u8>, u32)> = vec![];
+    for slot in 0..GAME_NPCS {
+        let Some(png) = read(&format!("data/npc/npcsel{slot:03}.png")) else { continue };
+        match seen.iter_mut().find(|(p, _)| *p == png) {
+            Some((_, n)) => *n += 1,
+            None => seen.push((png, 1)),
+        }
+    }
+    seen.into_iter().filter(|(_, n)| *n >= 3).max_by_key(|(_, n)| *n).map(|(p, _)| p)
+}
+
+/// The doll's portrait (#97) for each game NPC whose portrait is the "coming soon" placeholder: Kaiba Corporation's
+/// list, the Tag Duel Hall's seats and a tag duel's opponents show a figure instead of the notice.
+pub fn placeholder_portraits(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Vec<(String, Vec<u8>)> {
+    let Some(placeholder) = placeholder_portrait(read) else { return vec![] };
+    let doll = crate::doll::portrait_png();
+    (0..GAME_NPCS).map(|slot| format!("data/npc/npcsel{slot:03}.png"))
+        .filter(|path| read(path).is_some_and(|png| png == placeholder))
+        .map(|path| (path, doll.clone())).collect()
 }
 
 /// The Tag Duel Hall's team screen's script (#97): our compiled ActionScript only (tools/mod/make-flash.py).
@@ -681,8 +709,8 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
 
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
-/// Tag Duel Hall's team screen (#97).
-const FILES_FORMAT: &str = "files 5 ";
+/// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits.
+const FILES_FORMAT: &str = "files 6 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -1007,6 +1035,7 @@ fn skins(mesh: &[u8]) -> Vec<String> {
 /// `data/model/np025.mdl`, `data/npc/npcsel025.png`, `data/face/np025f0.png`...): the model names its skins relatively,
 /// so it wears the borrowed NPC's.
 pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let placeholder = placeholder_portrait(read);
     check_npcs(&added.npcs)?;
     let mut out = vec![];
     // A figure that wears a character set wears its new items' files, made as the player's are (the game's part, recoloured).
@@ -1050,7 +1079,10 @@ pub fn npc_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Resu
         out.push((format!("data/model/np{to:03}/donor.txt"), donor.into_bytes()));
         // Its portrait and duel faces: the mannequin's own pictures, else the borrowed NPC's.
         let mannequin = npc.figure.as_deref().is_some_and(|f| f == "mannequin" || f.starts_with(crate::figure::PREFIX));
-        let portrait = if let Some((p, _)) = &pictures { Some(p.clone()) } else if mannequin { Some(crate::doll::portrait_png()) } else { read(&format!("data/npc/npcsel{from:03}.png")) };
+        let borrowed = read(&format!("data/npc/npcsel{from:03}.png"));
+        // A borrowed "coming soon" placeholder is the doll's portrait too (placeholder_portraits).
+        let borrowed = if borrowed.is_some() && borrowed == placeholder { Some(crate::doll::portrait_png()) } else { borrowed };
+        let portrait = if let Some((p, _)) = &pictures { Some(p.clone()) } else if mannequin { Some(crate::doll::portrait_png()) } else { borrowed };
         if let Some(portrait) = portrait {
             out.push((format!("data/npc/npcsel{to:03}.png"), portrait));
         }
@@ -1142,6 +1174,20 @@ fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
 
 #[cfg(test)]
 mod tests {
+    /// #97: the "coming soon" portrait several game NPCs share becomes the doll's; a real portrait stays.
+    #[test]
+    fn the_games_placeholder_portraits_become_the_dolls() {
+        let read = |path: &str| -> Option<Vec<u8>> {
+            let slot: u32 = path.strip_prefix("data/npc/npcsel")?.strip_suffix(".png")?.parse().ok()?;
+            Some(if matches!(slot, 3..=6) { b"soon".to_vec() } else { format!("real {slot}").into_bytes() })
+        };
+        let files = placeholder_portraits(&read);
+        let paths: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
+        assert_eq!(paths, ["data/npc/npcsel003.png", "data/npc/npcsel004.png", "data/npc/npcsel005.png", "data/npc/npcsel006.png"]);
+        assert!(files.iter().all(|(_, png)| *png == crate::doll::portrait_png()));
+        assert!(placeholder_portraits(&|_: &str| None).is_empty());
+    }
+
     use super::*;
     use std::collections::HashMap;
 

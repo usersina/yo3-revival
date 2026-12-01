@@ -6,6 +6,9 @@
 //! as Kaiba Corporation lists them. An NPC duel against the chosen leader at that level is then a tag duel
 //! (`duel.rs`, `DuelSession::engine_opening`).
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value as Json};
 
 use crate::front::World;
 
@@ -34,16 +37,45 @@ pub struct Choice {
     pub partner: u32,
 }
 
-/// The saved choices, by account (an account's players share them: the Hall asks through its launcher's session).
+/// The saved choices, by account (an account's players share them: the Hall asks through its launcher's session), kept
+/// in server.db's `tag_teams.json` domain once the server has a data folder: `{"teams": [{"user_id", "leader",
+/// "leader_partner", "partner"}]}`, NPC ids only.
 #[derive(Default)]
-pub struct Choices(HashMap<u32, Choice>);
+pub struct Choices {
+    teams: HashMap<u32, Choice>,
+    file: Option<PathBuf>,
+}
 
 impl Choices {
+    /// The choices kept in `file` (read now if it exists, written after each change).
+    pub fn load(file: &Path) -> Choices {
+        let saved = crate::store::read_or_keep(file, "tag teams");
+        let mut teams = HashMap::new();
+        for t in saved["teams"].as_array().into_iter().flatten() {
+            let id = |k: &str| t[k].as_u64().and_then(|n| u32::try_from(n).ok());
+            if let (Some(user), Some(leader), Some(leader_partner), Some(partner)) =
+                (id("user_id"), id("leader"), id("leader_partner"), id("partner"))
+            {
+                teams.insert(user, Choice { leader, leader_partner, partner });
+            }
+        }
+        Choices { teams, file: Some(file.to_path_buf()) }
+    }
     pub fn get(&self, user_id: u32) -> Option<Choice> {
-        self.0.get(&user_id).copied()
+        self.teams.get(&user_id).copied()
     }
     pub fn set(&mut self, user_id: u32, choice: Choice) {
-        self.0.insert(user_id, choice);
+        self.teams.insert(user_id, choice);
+        let Some(file) = &self.file else { return };
+        let mut users: Vec<&u32> = self.teams.keys().collect();
+        users.sort_unstable();
+        let teams: Vec<Json> = users.into_iter().map(|u| {
+            let c = self.teams[u];
+            json!({ "user_id": u, "leader": c.leader, "leader_partner": c.leader_partner, "partner": c.partner })
+        }).collect();
+        if let Err(e) = crate::store::write(file, &json!({ "teams": teams })) {
+            tracing::warn!("tag teams not saved to {}: {e}", file.display());
+        }
     }
 }
 
@@ -54,9 +86,9 @@ pub fn slot(id: u32) -> u32 {
 
 /// The roster for the Hall, one line per NPC id, ordered by slot then level: `id|slot|level|series|name|deck title`, then
 /// one `pair|leader slot|partner slot` line per anime pair whose characters this server has, then the account's saved
-/// choice (`choice|leader|leader partner|partner`) if any. Plain lines, as ActionScript 2 has no JSON; `|` and line
-/// ends are taken out of names.
-pub fn roster(world: &World, choice: Option<Choice>) -> String {
+/// choice (`choice|leader|leader partner|partner`) if any, and the account's player in the game (`you|name`) if known.
+/// Plain lines, as ActionScript 2 has no JSON; `|` and line ends are taken out of names.
+pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>) -> String {
     let clean = |s: &str| s.replace(['|', '\n', '\r'], " ");
     let mut ids: Vec<u32> = world.npcs.clone();
     ids.sort_unstable();
@@ -80,6 +112,9 @@ pub fn roster(world: &World, choice: Option<Choice>) -> String {
     }
     if let Some(c) = choice {
         out.push_str(&format!("choice|{}|{}|{}\n", c.leader, c.leader_partner, c.partner));
+    }
+    if let Some(name) = you {
+        out.push_str(&format!("you|{}\n", clean(name)));
     }
     out
 }
@@ -154,6 +189,20 @@ mod tests {
         world.npc_decks.insert(125, deck(vec![2], vec![]));
         assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|1|4007_1\nm|1|4007_1\nm|2|4041_2\nm|3|5000_1\ne|4|6000_1\ns|5|7000_1\n\
             count|4|2|1|0|1|0|1|0|1|1\ndeck|2|\nm|2|4041_2\ns|5|7000_1\ncount|1|0|1|0|0|0|0|0|0|1\n");
+    }
+
+    /// The Hall's choice survives a restart (it lived in memory only before).
+    #[test]
+    fn a_saved_team_is_read_back_after_a_restart_issue_97() {
+        let dir = std::env::temp_dir().join(format!("yo3-tag-teams-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("tag_teams.json");
+        let mut choices = Choices::load(&file);
+        choices.set(7, Choice { leader: 123, leader_partner: 127, partner: 121 });
+        let again = Choices::load(&file);
+        assert_eq!(again.get(7), Some(Choice { leader: 123, leader_partner: 127, partner: 121 }));
+        assert_eq!(again.get(8), None);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

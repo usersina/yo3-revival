@@ -1017,6 +1017,11 @@ impl Hub {
         players.sort_by_key(|p|p.0);players
     }
 
+    /// The name of the first of `players` who is signed in now (an account's player in the game).
+    pub fn online_name(&self, players: &[u32]) -> Option<String> {
+        players.iter().find_map(|id| self.online.values().find(|o| o.player_id == *id).map(|o| o.name.clone()))
+    }
+
     pub fn online(&self) -> usize {
         self.online.len()
     }

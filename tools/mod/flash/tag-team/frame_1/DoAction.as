@@ -8,7 +8,7 @@
 // outside the game (tools/mod/preview-flash.sh) the preview's own lines below stand in.
 var screen = this;
 var GD = _global.gfx.io.GameDelegate;
-var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|Black Magic Ritual\n122|0|2|0|Yami Yugi|The Pharaoh's Deck\n"
+var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|The Reign of the Dark Magician Girl\n122|0|2|0|Yami Yugi|The Pharaoh's Deck\n"
     + "123|1|0|0|Seto Kaiba|Kaiba Corporation\n124|1|1|0|Seto Kaiba|Blue-Eyes Rampage\n125|1|2|0|Seto Kaiba|Ultimate Dragon\n"
     + "126|2|0|0|Joey Wheeler|Red-Eyes Gamble\n127|2|1|0|Joey Wheeler|Flame Swordsman\n128|2|2|0|Joey Wheeler|The Gambler\n"
     + "129|3|0|0|Mai Valentine|Harpie Ladies\n130|3|1|0|Mai Valentine|Amazoness\n131|3|2|0|Mai Valentine|Cyber Harpie\n"
@@ -16,7 +16,7 @@ var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|Black 
     + "216|32|0|0|Rex Raptor|Dinosaur Kingdom\n217|32|1|0|Rex Raptor|Jurassic Rage\n218|32|2|0|Rex Raptor|Black Tyranno\n"
     + "180|20|0|2|Jack Atlas|King of Turbo Duels\n181|20|1|2|Jack Atlas|Red Dragon Archfiend\n182|20|2|2|Jack Atlas|Scarlight\n"
     + "150|10|0|1|Jaden Yuki|Elemental HERO\n151|10|1|1|Jaden Yuki|Neos\n152|10|2|1|Jaden Yuki|Evil HERO\n"
-    + "pair|31|32\npair|3|2\nyou|TestPlayer1\n";
+    + "pair|31|32\npair|3|2\nchoice|121|125|129\nyou|TestPlayer1\n";
 
 // The roster: each character (slot) with its name, series and three decks (NPC ids and titles); the anime pairs.
 var chars = {};
@@ -160,10 +160,22 @@ function portrait(name, depth, x, y, slot) {
     return face;
 }
 
+// A plate's text, in a smaller size when it would not fit (long deck titles: "The Reign of "Obelisk"").
 function setPlate(plate, text) {
     for (var k in plate) {
-        if (typeof plate[k] == "object" && plate[k].text != undefined) {
-            plate[k].text = text;
+        var t = plate[k];
+        if (typeof t == "object" && t.text != undefined) {
+            t.text = text;
+            var format = t.getTextFormat();
+            if (t.yo3Size == undefined) {
+                t.yo3Size = format.size;
+            }
+            format.size = t.yo3Size;
+            t.setTextFormat(format);
+            while (t.textWidth > t._width - 8 && format.size > 9) {
+                format.size--;
+                t.setTextFormat(format);
+            }
         }
     }
 }
@@ -330,6 +342,12 @@ screen.onEnterFrame = function () {
     ticks++;
     if (ticks == 2) {
         setRoster(PREVIEW);
+        // The preview's own team (its `choice` line); in the game the server's roster says.
+        if (screen.preview == "1") {
+            applySaved();
+        } else {
+            saved = undefined;
+        }
         GD.call("YO3TagRoster", []);
     }
     if (ticks == 3 && PREVIEW_OPEN) {

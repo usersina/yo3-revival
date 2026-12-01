@@ -348,7 +348,11 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                             let (status, body) = match route {
                                 "roster" => {
                                     let choice = world.tag_choices.locked().get(identity.user_id);
-                                    ("200 OK", crate::tag::roster(&world, choice))
+                                    // The account's player in the game names the screen's own seat.
+                                    let players: Vec<u32> = accounts.locked().account_of(identity.user_id)
+                                        .map(|a| a.players.iter().map(|p| p.player_id).collect()).unwrap_or_default();
+                                    let you = hub.locked().online_name(&players);
+                                    ("200 OK", crate::tag::roster(&world, choice, you.as_deref()))
                                 }
                                 "decks" => match query.strip_prefix("c=").and_then(|c| c.parse::<u32>().ok()) {
                                     Some(slot) => ("200 OK", crate::tag::decks(&world, slot)),
