@@ -656,3 +656,37 @@ fn sillva_comes_back_when_a_flip_summoned_morphing_jar_discards_it_issue_88() {
     assert!(s.problems.is_empty(), "{:#?}", s.problems);
     assert_eq!(s.count(0, "mzone", sillva), 1, "Sillva came back: {:#?}", s.state()[0]["grave"]);
 }
+
+/// Solemn Judgment and Solemn Warning (#105): the opponent's Normal Summon opens the window to negate it, which the core
+/// sends with no timing and no chain. Shown at the phase level, the game's default Activation Message answered No for
+/// the player and the Set card could never be activated; the chance now shows at the event level (dialog 0x36 param 3),
+/// and taking it negates the summon.
+#[test]
+fn solemn_cards_get_the_chance_to_negate_the_opponents_summon() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    for name in ["Solemn Judgment", "Solemn Warning"] {
+        let (solemn, kuriboh) = (card(name), card("Kuriboh"));
+        let spawns = [Spawn { team: 0, place: SpawnPlace::SpellSet, cid: solemn }];
+        let mut s = Scenario::start_field(&dir, 3, 8000, [(&[kuriboh; 40], &[]), (&[kuriboh; 40], &[])], &spawns).unwrap();
+        s.run(&[EndTurn]).unwrap();
+        while !(s.prompt()["type"] == 11 && s.prompt()["player"] == 1) { s.pass().unwrap() }
+        s.respond(serde_json::json!({"type": 1, "action": 0, "index": 0})).unwrap();
+        let offered = |p: &serde_json::Value| p["type"] == 16 && p["player"] == 0 && p["selects"].as_array().is_some_and(|a| a.iter().any(|c| c["cid"] == solemn));
+        for _ in 0..10 {
+            if offered(s.prompt()) { break }
+            s.pass().unwrap();
+        }
+        assert!(offered(s.prompt()), "{name}: no chance to negate the summon: {}", s.context());
+        let windows = s.windows(0).expect("the chance goes to the player");
+        let level = windows.iter().filter(|m| m.get("id") == Some(&yo3_proto::Value::U32(0x36)))
+            .filter_map(|m| m.get("param3").and_then(yo3_proto::Value::as_u32)).next_back();
+        assert_eq!(level, Some(3), "{name}: the dialog at the event level, which the default option asks");
+        s.respond(serde_json::json!({"type": 4, "index": 0})).unwrap();
+        while s.prompt()["type"] != 11 { s.pass().unwrap() }
+        clean(&s);
+        assert_eq!(s.count(1, "mzone", kuriboh), 0, "{name}: the summon negated: {}", s.context());
+        assert_eq!(s.count(0, "grave", solemn), 1, "{name}: {}", s.context());
+    }
+}

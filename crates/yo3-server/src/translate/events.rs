@@ -65,6 +65,7 @@ impl Translator {
                     }
                 }
                 Event::Move(mv) => {
+                    self.summon_window = false;
                     out.extend(self.summon_before_move(&mv, &messages[i..]));
                     out.extend(self.move_card(&mv));
                 }
@@ -82,6 +83,7 @@ impl Translator {
                 // A Flip Summon as Konami's logs show it: the summon line with kind 4 before the flip, RunSummon with 1
                 // after it (DuelScene reads only its place and uid: the summon effect at the card).
                 Event::FlipSummoning(f) => {
+                    self.summon_window = true;
                     let mut turned = self.turn(&f.loc, f.loc.position.unwrap_or(0));
                     let card = self.engine_place(&f.loc).and_then(|p| Some((p, self.sides[p.player as usize].zones.get(&p.zone)?.first()?.uid)));
                     if let Some((place, uid)) = card {
@@ -93,6 +95,7 @@ impl Translator {
                     out.extend(turned);
                 }
                 Event::Chaining(c) => {
+                    self.summon_window = false;
                     let cid = c.loc.cid.unwrap_or(0);
                     if self.side(c.loc.controller) == CLIENT {
                         match self.card_kinds.get(&(cid as u16)) {
@@ -131,6 +134,7 @@ impl Translator {
                 Event::Battle(b) => out.extend(self.battle(&b)),
                 Event::DamageStepEnd | Event::AttackDisabled => out.extend(self.end_battle()),
                 Event::Summoning(ref a) | Event::SpSummoning(ref a) => {
+                    self.summon_window = true;
                     let id = if matches!(event, Event::Summoning(_)) { cmd::RUN_SUMMON } else { cmd::RUN_SP_SUMMON };
                     // The effect plays at the place's zone (0x514E5A), so the place, not only the player.
                     let card = self.engine_place(&a.loc).and_then(|p| Some((p, self.sides[p.player as usize].zones.get(&p.zone)?.first()?.uid)));

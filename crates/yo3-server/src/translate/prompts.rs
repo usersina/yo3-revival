@@ -11,6 +11,8 @@ impl Translator {
         // A window's hint is for the prompt right after it, whichever it was.
         self.phase_window = false;
         self.after_chain = false;
+        // The summon's window is the next chance this side is asked, wherever the other side's empty one came first.
+        if self.prompted(m) { self.summon_window = false; }
         match prompt {
             Prompt::Client(out) => {
                 let mut all = self.unstage_n(staged);
@@ -548,7 +550,7 @@ impl Translator {
     pub(super) fn chain_chance(&mut self, m: &Json, chain: &SelectChain) -> Prompt {
         let selects = &chain.selects;
         let forced = chain.forced;
-        let phase_window = self.phase_window || self.after_chain;
+        let phase_window = self.phase_window || self.after_chain || self.summon_window;
         if selects.is_empty() {
             return Prompt::Answer(Response::Chain(None).json());
         }
@@ -581,7 +583,9 @@ impl Translator {
             // A phase's own window counts its optional triggers in spe_count (Stardust Dragon's return in the End
             // Phase): at the phase level the default Activation Message answered No for the player, and the chance
             // was gone (#53). The core doesn't say which cards are triggers, so the whole window shows. The same for the
-            // chance right after a chain resolved: Doppelwarrior's offer after Junk Synchron's revival (2026-11-22).
+            // chance right after a chain resolved: Doppelwarrior's offer after Junk Synchron's revival (2026-11-22). And
+            // the window to negate a summon, which comes with no timing: at the phase level Solemn Judgment and Solemn
+            // Warning were answered No for the player (#105).
             dialog::LEVEL_EVENT
         } else {
             dialog::LEVEL_PHASE

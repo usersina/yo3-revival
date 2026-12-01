@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Solemn Judgment and Solemn Warning work again.** When your opponent summons a monster, the game now asks whether you
+  want to activate them, instead of the default Activation Message option skipping the question for you.
+
 ## v0.1.30 (2026-12-01)
 
 - **Tag duels against the computer.** A new hexagon at the top right of the map, the Tag Duel Hall, lets you pick a
