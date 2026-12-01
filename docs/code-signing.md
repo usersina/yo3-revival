@@ -52,10 +52,11 @@ checks do not include your Revival account credentials. An update downloads when
 Account and gameplay requests go to the Revival server you select. Its operator controls that server's account
 data and logs, including gameplay and chat. Hosting on your own computer keeps that server data on your computer.
 
-Diagnostic logs are retained locally. **Report a problem** saves one file on your PC (your Downloads folder) with your
-words and your recent logs, passwords, keys and tokens removed; it sends nothing, and you decide where to send it
-([what's inside](report-format.md)). When a game breaks, its helper sends that game's log to the server you played on
-(off in Settings → Advanced). Issues are public. Logs can include player names, chat, decks, paths and network addresses.
+Diagnostic logs are retained locally. **Report a problem** asks where your report goes: saved as one file on your PC
+(your Downloads folder) with your words and your recent logs, passwords, keys and tokens removed, for you to send where
+you like ([what's inside](report-format.md)), or sent to a server you're signed in to, whose host reads it. When a game
+on a server breaks, its helper sends that game's log to that server (off in Settings → Advanced); Singleplayer's stay
+on your PC. Issues are public. Logs can include player names, chat, decks, paths and network addresses.
 The reports exclude credentials, databases, private profiles and original game files.
 See [reporting and log retention](launcher.md#logs-and-support) and [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 

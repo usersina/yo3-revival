@@ -156,7 +156,7 @@ Ordered by severity. Each needs a decision or a larger change than this review s
   - The keyring holds device tokens only, never passwords.
   - Updates download over HTTPS from fixed GitHub hosts, are hashed while streaming, and are never a downgrade.
   - Archive extraction refuses links, `..`, absolute paths and reserved names.
-  - Report a problem uploads nothing: it writes one file in Downloads with home paths and IPs masked, for the player to look at.
+  - Report a problem's file is written in Downloads with home paths and IPs masked, for the player to look at; its other choice sends to a server the player is signed in to (operation 7, the same scrubbing), never anywhere else.
   - No shell is ever built from server text.
 - **Logs**
   - Account requests log the address, operation and result code, never a password, token or code.
