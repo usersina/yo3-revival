@@ -47,18 +47,111 @@ static void *tag_info_movie;
 static void *tag_icon_movie;
 
 /* After an invoke (duel-numbers.h's hook): the map's sisetuStart loads the hall into the map, once per map movie. */
+static BYTE *tag_card_window(void);
+static unsigned tag_talk_partner;
+
+/* new effect::CutinForNPC(device, 1) as Kaiba Corporation makes its model (0x4BD22F: stdcall, EDI 0). */
+void *tag_cutin_new_thunk(void *mem, void *device);
+__asm__(
+    ".text\n"
+    ".globl _tag_cutin_new_thunk\n"
+    "_tag_cutin_new_thunk:\n"
+    "    pushl %ebx\n"
+    "    pushl %esi\n"
+    "    pushl %edi\n"
+    "    pushl %ebp\n"
+    "    xorl %edi,%edi\n"
+    "    pushl $1\n"
+    "    pushl 28(%esp)\n"
+    "    pushl 28(%esp)\n"
+    "    movl _yo3_game_image_base,%ecx\n"
+    "    addl $0xe3b90,%ecx\n"
+    "    call *%ecx\n"
+    "    popl %ebp\n"
+    "    popl %edi\n"
+    "    popl %esi\n"
+    "    popl %ebx\n"
+    "    ret\n");
+typedef void (__attribute__((thiscall)) *TagMethod)(void *, int);
+static BYTE *tag_partner_cutin, *tag_partner_scene;
+static BYTE *tag_npc_scene(void) {
+    BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
+    if(!app) return NULL;
+    void *registry=app+0x60;
+    return ((void *(__attribute__((thiscall)) *)(void *,unsigned))(*(DWORD **)registry)[0x30/4])(registry,0xffffd902);
+}
+/* The partner's place beside the leader, in the scene's units (x right, y up, z away), added to the leader's position. */
+static float tag_partner_offset[3]={-28.0f,0.0f,35.0f};
+/* The partner model's update (its +0xD0, called each frame through +0x48, 0x4E3CD0): the game's own (0x4E4180),
+ * then its scene node (+0x90) placed beside the leader's (node vtable +0x6C getPosition, +0x70 setPosition: 0x4E78C0). */
+static int __attribute__((thiscall,force_align_arg_pointer)) tag_partner_update(void *self) {
+    int r=((int (__attribute__((thiscall)) *)(void *))game_address(0x4e4180))(self);
+    BYTE *scene=tag_npc_scene();
+    BYTE *lead=scene?*(BYTE **)(scene+0x6c):NULL;
+    int *mine=*(int **)((BYTE *)self+0x90), *theirs=lead?*(int **)(lead+0x90):NULL;
+    if(mine && theirs) {
+        const float *at=((const float *(__attribute__((thiscall)) *)(void *))(*(DWORD **)theirs)[0x6c/4])(theirs);
+        float to[3]={at[0]+tag_partner_offset[0],at[1]+tag_partner_offset[1],at[2]+tag_partner_offset[2]};
+        ((void (__attribute__((thiscall)) *)(void *,const float *))(*(DWORD **)mine)[0x70/4])(mine,to);
+    }
+    return r;
+}
+/* A second model on Kaiba Corporation's scene, made and attached as its own (0x4BD22F, 0x4BD4DF key 1) and readied as
+ * its loading does (+0x58 (0x12, 0, 0, 0), 0x4BD830). */
+/* Ours while Kaiba Corporation's scene is the one we attached it to (a model of that class: vtable 0x7AF694). */
+static BYTE *tag_partner_alive(void) {
+    BYTE *scene=tag_npc_scene();
+    if(!scene || scene!=tag_partner_scene || !tag_partner_cutin) return NULL;
+    return *(void **)tag_partner_cutin==game_address(0x7af694) ? tag_partner_cutin : NULL;
+}
+static void tag_partner_cutin_make(void) {
+    BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
+    BYTE *scene=tag_npc_scene();
+    if(!scene || tag_partner_alive()) return;
+    void *mem=((void *(__attribute__((cdecl)) *)(unsigned))game_address(0x6d67c4))(0xf4);
+    if(!mem) return;
+    BYTE *cut=tag_cutin_new_thunk(mem,*(void **)(app+0xc8));
+    ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)scene)[0x38/4])(scene,cut,1);
+    ((void (__attribute__((thiscall)) *)(void *,int,int,int,int))(*(DWORD **)cut)[0x58/4])(cut,0x12,0,0,0);
+    *(void **)(cut+0xd0)=(void *)tag_partner_update;
+    tag_partner_cutin=cut;
+    tag_partner_scene=scene;
+}
+/* A duel picked at Kaiba Corporation without the hall: the partner's model, if this scene has one, goes (0x4C0E64). */
+static void tag_partner_hide(void) {
+    BYTE *cut=tag_partner_alive();
+    if(cut) ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)cut)[0x60/4])(cut);
+}
+/* The partner's model shows as showNpcModel(true, id) shows the leader's (0x4C0E0C). */
+static void tag_partner_model(unsigned partner) {
+    BYTE *cut=tag_partner_alive();
+    if(!cut) return;
+    DWORD *vt=*(DWORD **)cut;
+    char ready=((char (__attribute__((thiscall)) *)(void *))vt[0x6c/4])(cut);
+    ((TagMethod)vt[0x90/4])(cut,(int)(partner-120)/3);
+    /* Mode 1's wider view, (448, 0)-(1024, 593): mode 2's, the leader's, starts at x 649 and would cut the partner off. */
+    ((TagMethod)vt[0x88/4])(cut,1);
+    ((TagMethod)vt[0x64/4])(cut,0);
+    ((TagMethod)vt[0x5c/4])(cut,1);
+    char line[96]; snprintf(line,sizeof line,"[YO3 MOD] tag hall: the partner's model (ready %d)\r\n",ready);
+    starter_log(line);
+}
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
+    if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
     /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */
     if(method && !strcmp(method,"showAkutsu") && tag_pending_leader) gfx_invoke(movie,"_root.yo3TagSkipHost",NULL,0);
+    if(method && !strcmp(method,"showNpcSelect") && !tag_pending_leader) { tag_talk_partner=0; tag_partner_hide(); }
     /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
     if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
         GfxValue pick[3]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series),gfx_num(tag_pending_partner)};
         gfx_invoke(movie,"_root.yo3TagPick",pick,3);
         starter_log("[YO3 MOD] tag hall: Kaiba Corporation picks the leader\r\n");
+        tag_talk_partner=tag_pending_partner;
+        tag_partner_cutin_make();
         tag_pending_leader=0;
     }
     if(!method || strcmp(method,"sisetuStart")) return;

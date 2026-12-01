@@ -11,7 +11,11 @@ var kc = this;
 // and the game goes on as when his lines end (waitNotify), on to the character list.
 kc.yo3TagSkipHost = function () {
     kc.akutsu.removeEventListener("shown", kc, "shown_akutsu");
-    kc.akutsu._visible = false;
+    // His entrance animation shows him again: he stays hidden while this screen is open.
+    var keep = kc.createEmptyMovieClip("yo3HostAway", 31001);
+    keep.onEnterFrame = function () {
+        kc.akutsu._visible = false;
+    };
     kc.waitNotify();
 };
 kc.yo3TagPick = function (leader, series, partner) {
