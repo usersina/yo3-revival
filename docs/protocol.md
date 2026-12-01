@@ -47,6 +47,7 @@ restore boundary are described in [dashboard development](dashboard.md#database-
     - [NPC duels and duel start](#npc-duels-and-duel-start)
     - [Duels between players (automatic matching)](#duels-between-players-automatic-matching)
   - [Duel connection](#duel-connection)
+    - [Tag duels (#97, `tag.rs`, `tools/mod/tag-duel.h`, `tools/mod/tag-hall.h`)](#tag-duels-97-tagrs-toolsmodtag-duelh-toolsmodtag-hallh)
     - [Duel log files (`0x512070`, `0x498700`, `0x498B10`, `duellog.rs`)](#duel-log-files-0x512070-0x498700-0x498b10-duellogrs)
   - [Accounts](#accounts)
   - [Fields the client reads that we leave out](#fields-the-client-reads-that-we-leave-out)
@@ -2596,6 +2597,67 @@ client send a bare `0x1842` on the duel connection (meaning **open**).
 
 The numbering differs from Online 2's engine (whose turn change is `0x04` and LP set `0x26`), so YO2 research is a guide
 only; the card mapping and opening hand are implemented as described above.
+
+### Tag duels (#97, `tag.rs`, `tools/mod/tag-duel.h`, `tools/mod/tag-hall.h`)
+
+Two against two against the computer: the player and a computer partner against a leader and its partner, all four
+Kaiba Corporation characters. The client knows one duelist per side; a tag duel is the rules engine's, shown on that
+client by swapping a side's cards and portrait when its partner takes over. Live since 2026-12-01 (headless client,
+1024×768 and 1024×600).
+
+**Engine side** (status **confirmed**: `a_tag_duel_swaps_the_turn_players_deck_and_hand_issue_97` in
+`crates/yo3-engine/src/session.rs`, `tests/tag_duel.rs`). The partners' decks load as EDOPro's `duelist 1` of each team
+(`Setup.partners`). The core swaps a team at each of its turns after its first (MSG_TAG_SWAP, 161); the engine program
+adds the hand's `cid`s (`with_cids`) so the server can name the new hand. The side going second starts with its
+partner's cards in play (`partner_first`): the leader plays the team's first turn, as in Tag Force. The duel bot plays
+the partner's prompts and knows every card of its team.
+
+**At a swap** the server sends, in the duel's command order (`translate/events.rs` `tag_swap`, **confirmed** by the duel
+check): the leaving hand back onto its Deck (CardMove `0x1A`), card table entries (1000) for the arriving Deck, Extra
+Deck and hand, pile counts 1023 (`{player, zone 0xC Deck | 0xD Extra Deck | 0xE Graveyard, count}`, the client's pop case
+`0x3FF`) for the piles the client shows, DeckReset `0x16`, the new hand drawn (CardMove), then our marker command
+`0x5F2` (`translate::TAG_FACE`) `{side, face, name slot + 1, 0}`. The client's own dispatcher has no `0x5F2`; the
+connection DLL takes it at the scene's command pop (`duel-observer.h`) and changes the side's duel portrait: the face
+object is the cockpit's duel `scene+0x8C` → `+0x38` → `+0xB8` (five textures per side at `+0x34 + (side * 5 + i) * 4`,
+the current one at `+0x5C + side * 4`, its sprite `+0x2C + side * 4`), redrawn by `0x4F81D0` (EAX the face, EDI the
+side, EBX the object); `face` 0 puts the side's own faces back, `0x10000 | n` an NPC's (`data/face/np%03df%d.png`). The
+name goes to the cockpit movie's `_root.playerName<side>` (a server text, `dialog-text.h`), and a strip under each
+portrait shows who waits (their face through `img://`). Status **confirmed** (live: the partner's portrait, name and
+cards at each swap; no page fault).
+
+**The Tag Duel Hall's routes** go over the launcher's relay (TLS role Http, `/session/<cookie>/web/tag/...`,
+`transport.rs`), answered as plain lines (ActionScript 2 has no JSON; `|` and line ends are taken out of names).
+Status **confirmed** (unit tests in `tag.rs`; live).
+
+| Route | Answer |
+| --- | --- |
+| `roster` | one line per NPC id, `id\|slot\|level\|series\|name\|deck title`; `pair\|leader slot\|partner slot` per anime tag team the server has (`ANIME_PAIRS`); `choice\|leader\|leader partner\|partner` when the account saved a team; `you\|NAME`, the account's player in the game (the hub's online players) |
+| `decks?c=SLOT` | per level `deck\|level\|title`, then `m\|row\|<cid>_<art>` (main), `e\|...` (extra), `s\|...` (side): the CARD_Prop row and the thumbnail name (`data/mini/<cid>_<art>.png`), then `count\|main\|normal\|effect\|ritual\|spell\|trap\|extra\|fusion\|synchro\|side` (Edit Deck's colours) |
+| `choose?l=ID&o=ID&p=ID` | the leader, its partner and the player's partner (NPC ids: character and level), saved per account in `server.db` (domain `tag_teams.json`); `400` unless all three are this server's NPC ids |
+
+An NPC duel against the saved leader at its level is a tag duel with the saved partners (`duel.rs`).
+
+**The DLL's callbacks** (`tag-hall.h`): registered on MainGamen's FxDelegate when it accepts its processor (the
+handler's vtable slot `0x7A7068`, `0x46F320`, wrapped), so the map's movies and ours can call them. Status **confirmed**
+(live).
+
+| Callback | What it does |
+| --- | --- |
+| `YO3TagHall()` | the hall tile was pressed: `_root.yo3Hall.yo3Opened` loads the team screen (`yo3_tag_team.swf`) |
+| `YO3TagRoster()` | `roster` → `_root.yo3Team.yo3Roster(text)` |
+| `YO3TagDecks(slot)` | `decks?c=slot` → `_root.yo3Team.yo3Decks(text)` |
+| `YO3TagDuel(leader, leader partner, partner, series)` | `choose`, then `_root.yo3Team.yo3Saved("")` (or the error text) and the map's own `goCpuDuel` |
+| `YO3TagShown(shown)` | the info window (`infowin`) hidden while the team screen is open |
+| `YO3TagCardWindow(open)` | the team screen's Select Deck opened or closed: the card window in the game's Select Deck layout (InfoWindow `0x452610` mode 2), then its mode and layout back; the Premium Duelist emblem (`info_icon.swf`) hidden meanwhile |
+| `YO3TagCard(row)` | the card under the pointer: InfoWindow `+0x44` = the CARD_Prop row ([client internals](client-internals.md#tag-duels-the-hall-and-kaiba-corporation)) |
+
+**Kaiba Corporation** (`kaiba_main.swf`, the launcher's copy with `tools/mod/flash/kaiba-tag` appended). The DLL watches
+the game's invokes: on `showAkutsu` with a tag duel pending it calls `_root.yo3TagSkipHost` (the host's greeting skipped,
+as his lines' end would: `waitNotify`); on `showNpcSelect` `_root.yo3TagPick(leader, series, partner)`, which picks the
+leader's tab, row and level as a click would (`decideNpc_rightMonitor`); on `setSpeech` (the leader's lines) it shows
+the opposing partner's 3D model beside the leader's (a second `effect::CutinForNPC` on SelectNpcScene). The game's
+flow goes on: Start Duel?, Select Deck, the janken. A duel picked at Kaiba Corporation without the hall is unchanged
+(the partner's model hidden). Status **confirmed** (live, 2026-12-01).
 
 ### Duel log files (`0x512070`, `0x498700`, `0x498B10`, `duellog.rs`)
 

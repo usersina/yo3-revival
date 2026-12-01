@@ -16,6 +16,7 @@ export, see [AGENTS.md](https://github.com/usersina/yo3-revival/blob/main/AGENTS
     - [Editor saves reach the server](#editor-saves-reach-the-server)
     - [What else runs in the game (#68)](#what-else-runs-in-the-game-68)
     - [Native duel observer](#native-duel-observer)
+    - [Tag duels: the Hall and Kaiba Corporation](#tag-duels-the-hall-and-kaiba-corporation)
     - [The patcher](#the-patcher)
   - [The field tracer](#the-field-tracer)
   - [The UI probe](#the-ui-probe)
@@ -583,6 +584,79 @@ The DLL writes `[YO3 CHECK]` records to stderr, already captured by the launcher
 diagnostic ZIP scopes. Busy state waits at most 15 seconds; failures and superseded checkpoints are explicit.
 The schema and comparison limits are in [the protocol](protocol.md#duel-connection). The reader fixture mutates
 visibility, LP, stats, counters, busy flags and invalid pointers, and asserts that its reads never change memory.
+
+### Tag duels: the Hall and Kaiba Corporation
+
+What the Tag Duel Hall (#97) uses of the client, found 2026-11-30 to 2026-12-01; the requests and the server's side are in
+[protocol](protocol.md#tag-duels-97-tagrs-toolsmodtag-duelh-toolsmodtag-hallh). Every item was checked live unless it
+says otherwise.
+
+**Our Flash screens are made on the player's machine.** The hall tile (`tools/mod/flash/tag-hall`) is our own movie,
+compiled by `tools/mod/make-flash.py` into the DLL (`flash-movies.h`) and loaded into the map's `_root.yo3Hall` on the
+map's `sisetuStart` invoke. The team screen and Kaiba Corporation's tag start are the game's own movies with our script:
+`yo3_data::swf::with_timeline` keeps `kaiba_main.swf`'s definitions, exports and classes and makes our script its whole
+timeline (`data/gfx/yo3_tag_team.swf`), `with_script` appends ours to its first frame (`yo3_kaiba_main.swf`). The
+launcher writes both among its added files (`added::screen_files`); the DLL's file redirect (`yo3_added_screen_path`)
+serves `data/gfx/yo3_*.swf` and, for `data/gfx/kaiba_main.swf`, our copy. A movie loads others relative to `data/gfx`
+(`loadMovie("duel_janken.swf")`; `data/gfx/...` fails). Our clips get no mouse events on the map (inside `bg_menu` or
+over it): the hall polls `hitTest` with a Mouse listener. The map tells its movie the 1024×600 frame with `setH600(true)`,
+which moves `bg_menu` to y 38; the team screen reads that for its 600-pixel layout.
+
+**Select Deck's protocol** (`deck_holder_d.swf`, frames 1 and 4), as the team screen answers it for a computer's decks:
+it calls `GameDelegate.call` with `HolderCount` → `(cnt)`, `HolderList(i, pos)` → `(num, pos, name)`, `HolderIdSet(id)` →
+`PreviweDeck(fname)`, `PrevMainDeckGet(i, 0, 0)` for i < 60, `PrevExtrDeckGet(i)` and `PrevSideDeckGet(i)` for i < 15 →
+`(id, num, fname, kin, use)` (num 0: no card; `kin` 3 unlimited, 0-2 the banlist's limits; a card with `use > kin` is
+shaded; its picture `../mini/<fname>.png`), `PrevMainCountGet` → `(total, normal, effect, ritual, spell, trap)`,
+`PrevExtrCountGet` → `(total, fusion, synchro)`, `PrevSideCountGet` → `(total)`, `HolderOk(sel)` (-1: none) and
+`CardSelect(num, 1)` for the card under the pointer. GameDelegate is one class for every movie (`_global`) and its call
+answers synchronously, so a movie can wrap it while Select Deck is open; Select Deck brings its own copy of the class,
+defined only where missing. The game starts it with its `HolderUpDate(deck)` callback; its `lastTime` counts down from
+30 and calls `outproc` (OK) at 0. It uses `_root` throughout (`_lockroot` when loaded into a clip).
+
+**The card window (InfoWindow).** The game's registry (`FUN_0040A500()+0x60`, vtable `+0x30` lookup) has it under key
+`0xFFFFD8FB` (-9989), class InfoWindow (vtable `0x7A5B98`; the lookup returns it uncast). `+0x44` is the CARD_Prop row to
+show: its update (`0x4573B0`, vtable entry 6) redraws through `0x455E00` when `+0x44` differs from `+0x48`; screens write
+`+0x44` (`0x4FD270`). Its layout is `0x452610` (stdcall, one argument, the window in EBX): the game's Select Deck sets 2
+when it opens (`0x448EA0`, with `+0x5C` 0 and `+0x88` -1) and 1 when it closes (`0x4496C0`); the map's is 5. `+0x38` holds
+the mode. The movie's `mode_set` (`infowin.swf`, frame 1) sets the layout numbers (`open_ypos`, `close_ypos`,
+`card_text_height`, the card's place) only for modes 0-4, so mode 5 keeps the previous mode's: going back from 2 to 5
+leaves the card showing unless they are put back. `0x452140` is the sleeve (setProtector), not the card.
+
+**The Premium Duelist emblem** at the map's top left is `info_icon.swf` (its `mcdp` icon; a click calls `premHelp`),
+with the mail and trade notices. The game invokes `enableIcon(0, …)` on it at sign-in, which is how the DLL finds its
+movie.
+
+**Kaiba Corporation's 3D model.** SelectNpcScene is registry key `0xFFFFD902` (-9982). Its constructor makes the model
+at `0x4BD22F`: `new effect::CutinForNPC` (0xF4 bytes, `0x6D67C4`), constructor `0x4E3B90` (stdcall
+`(this, app+0xC8 the device, 1)`, EDI 0, `ret 0xC`; vtable `0x7AF694`), kept at the scene's `+0x6C`; `0x4BD4DF` attaches
+it as the scene's child (scene vtable `+0x38`, key 0) and the loading step readies it with `+0x58(0x12, 0, 0, 0)`
+(`0x4BD830`; `+0x6C` says when it is ready). `showNpcModel(true, id)` (handler `0x4C0DF0`) calls `+0x90(character)` with
+`(id - 120) / 3`, `+0x88(2)`, `+0x64(0)` and `+0x5C(1)` (show); `showNpcModel(false)` calls `+0x60` (hide). `+0x88` is
+the view (`0x4E4730`): 0 the whole frame, 1 (448, 0)-(1024, 593), 2 (649, 66)-(1024, 591). The model updates through
+its member pointer `+0xD0` (`0x4E4180`), called each frame by `+0x48` (`0x4E3CD0`); its Irrlicht scene node is `+0x90`
+(node vtable `+0x6C` getPosition, `+0x70` setPosition, as `0x4E78C0` uses them). The DLL makes a second CutinForNPC the
+same way (child key 1), shows the opposing partner in view 1 (view 2 would cut them off at x 649) while the leader's
+model shows (`+0x74` showing), and, from a wrapped `+0xD0`, places both nodes each frame: the leader at (-14, 0, 0), the
+partner a step behind on the right at (16, 0, 35) (the leader's model stands at the origin). The scene is gone by the
+janken but our model isn't: its node would stay in the 3D scene every duel cut-in draws. At the janken
+(`call("Janken.beginScene")`) the DLL takes it out as the game takes a model's node out when it changes character
+(`0x4E4640`: node `+0x40`, `+0x44`, then the model forgets it) and puts the leader's back at the origin.
+
+**The duel's cut-ins.** DuelScene is the app's component key 200; its child DuelCutin (key 15) holds the two models,
+`+0x7C` the player's avatar (`effect::CutinForAvatar`) and `+0x80` the NPC's (`effect::CutinForNPC`, `+0xE4` its
+character). At each tag swap on the computer side the DLL sets that model's character (`+0x90`) to whoever plays,
+the partner's on their turns and the leader's back on theirs, so a turn's cut-in shows the one who speaks.
+The game's own 2D figure mode (`showCharacter`, `npcFigure`) is code without a clip: the movie no longer has it.
+
+**Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's
+start), else `data/face/av%03d%1d.png` (`0x4F7FC0`), an NPC's from `data/face/np%03df%d.png`. The map has no
+`game/face00`, and `img://` of it in a movie of ours broke the movie; the team screen shows the generic `av0000.png` for
+the player. Fourteen of the game's 25 NPC portraits (`data/npc/npcsel%03d.png`, slots 3-6, 12-16, 20-24) are one shared
+"coming soon" picture; the launcher writes the doll's portrait for them (`added::placeholder_portraits`), and the DLL's
+NPC file rule serves a launcher-written `npcsel` for the game's slots too (its models stay the game's). The faces all look
+left; a computer partner on the player's side looks right, at the opponents: the launcher writes every NPC's faces
+mirrored as `data/face/np%03df%dr.png` (`added::mirrored_faces`), the DLL serves them for the game's slots too, and the
+duel loads them for side 0's partner (portrait and strip); the team screen flips that box in Flash.
 
 ### The patcher
 

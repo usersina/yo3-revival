@@ -11,6 +11,7 @@ game with the same connection DLL and rules engine.
   - [Card effects and summon rules](#card-effects-and-summon-rules)
   - [Anime card versions](#anime-card-versions)
   - [Destiny Draw](#destiny-draw)
+  - [Tag Duels](#tag-duels)
   - [Chatting](#chatting)
   - [Chat commands](#chat-commands)
   - [Features and limitations](#features-and-limitations)
@@ -250,6 +251,23 @@ players, events or the Ultimate Match. Once per duel, at the start of your Draw 
 cards in your Deck, a Yes/No window asks whether to use Destiny Draw. Yes opens the list of your Deck (one of each name)
 and the card you pick is the card you draw that turn. No, and you are asked again at a later draw until you use it. The duel's
 chat window says at the start that it is on.
+
+## Tag Duels
+
+Team up with a computer partner against two computer opponents. On the map, click **Tag Duel**, the hexagon at the top
+right of the map.
+
+1. Click a box to choose who sits there: your partner (below you) and the 1st and 2nd opponent on the right. The list of
+   characters comes up; click one. Your own deck is chosen later, as in any duel.
+2. Click a computer's deck name to see its three decks with their cards (point at a card to read it on the left), pick one
+   and press OK.
+3. Press **Duel** once all three boxes are filled. You go to Kaiba Corporation, where both opponents stand together, then
+   choose your deck and play rock–paper–scissors.
+
+In the duel, each team plays with its first duelist's cards on its first turn; after that, at each of its turns the
+partner takes over with their own hand, Deck and Extra Deck, the field and Life Points shared, and the portrait and name
+change with them. Your team is remembered for next time. If the chat window covers the Duel button, fold it with its
+button at the bottom right.
 
 ## Chatting
 

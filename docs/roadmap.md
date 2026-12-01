@@ -30,6 +30,17 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       alert destinations. Completed provisioning, recovery and protocol checks: [VPS record](history.md#2026-11-17--public-vps-deployment-and-recovery).
 - [ ] Normalize SQLite domains incrementally after deployment validation; keep the generated API unchanged.
 
+**Tag duels (#97)**: phase 1 (against the computer, the Tag Duel Hall) is on main, unreleased
+([history](history.md#2026-12-01--tag-duels-against-the-computer-phase-1-the-tag-duel-hall-97)).
+
+- [ ] Phase 2: the swap as Tag Force shows it, the leaving hand, Deck and Extra Deck sliding away and the partner's
+      sliding in (a Flash overlay the DLL drives), instead of the Deck's shuffle.
+- [ ] Tag duels between players (two players against two, or with computer partners).
+- [ ] Your own avatar's face in the team screen's box: the game renders it only at a duel's start (`game/face00`), so
+      the box shows the generic duelist.
+- [ ] Your computer partner's own turn cut-ins: your side's cut-in is your avatar's model (DuelCutin `+0x7C`,
+      `CutinForAvatar`), so your partner's turns play your avatar's (the computer side's already play its partner).
+
 **Kaiba Corporation's characters**
 
 - [ ] The 30 characters of slots 26-55 in more duels: only Valon, Yubel and Antinomy were played live. The owner's art
@@ -141,6 +152,8 @@ with many players. GitHub issue #16 tracks convenience features, #17 the Champio
 
 | Item                                                                      | Current choice                                                                                                                                                                                                                                                                                                                                                                                               | Why it's uncertain                                                                                                                                                                    |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kaiba Corporation's second model (#97) | CutinForNPC readied with `+0x58(0x12, 0, 0, 0)` and shown with `+0x64(0)`, as the scene's own; placed by moving its node from its update each frame, an offset of (-28, 0, 35) from the leader's | The meaning of `0x12` and of `+0x64`'s argument is unknown; the offset was chosen by eye |
+| The card window's `+0x5C` and `+0x88` (#97) | set to 0 and -1 before mode 2, as the game's Select Deck does, and put back after | Meanings unknown |
 | Sillva discarded in the Damage Step (#88)                                 | a Morphing Jar flipped by an attack discards it, and the engine raises no trigger: it stays in the Graveyard. A Flip Summoned Jar and Card Destruction bring it back (`card_scenarios.rs`). No ruling found for the Damage Step case; the core's trigger rules there are unread | 
 | Starter deck and collection                                               | the first type 1 preset allowed by fixed regulation 1 (preset 2), independent of the login banlist; the collection grants its copies plus all nine official character decks, then adds acquired cards and subtracts given-away ones (`trade::collection`)                                                                                                                                                    | The original let new players choose; the starting grants are our choice                                                                                                               |
 | Trunk (`9000`) contents                                                   | one record: `cards` (owned counts per CARD_Prop row, capped at 255), `noTrade` all zero; rental records adjust the client's collection separately                                                                                                                                                                                                                                                            | Other fields later screens may read are unknown                                                                                                                                       |

@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-01 — Tag duels against the computer, phase 1: the Tag Duel Hall (#97)](#2026-12-01--tag-duels-against-the-computer-phase-1-the-tag-duel-hall-97)
 - [2026-11-29 — Release CI back on the home runner, built once and tested once](#2026-11-29--release-ci-back-on-the-home-runner-built-once-and-tested-once)
 - [2026-11-20 · Staff MFA and a restore rehearsal on the hosted server](#2026-11-20--staff-mfa-and-a-restore-rehearsal-on-the-hosted-server)
 - [2026-11-21 — Special Packs, event titles and normal ways to the missing cards and recipes (#18, #19)](#2026-11-21--special-packs-event-titles-and-normal-ways-to-the-missing-cards-and-recipes-18-19)
@@ -68,6 +69,34 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-01 — Tag duels against the computer, phase 1: the Tag Duel Hall (#97)
+
+Issue #97 asked for tag duels. The client knows one duelist per side, but the rules engine (EDOPro) plays tag duels, so the
+question was what the client can be made to show. Phase 1 plays them against the computer.
+
+The engine loads each team's partner as its `duelist 1`; the core swaps a team at its turns after its first, and the server
+turns MSG_TAG_SWAP into the commands the client already has: the hand back onto the Deck, the partner's Deck and Extra
+Deck as card table entries with pile counts (1023, first sent here), DeckReset, the partner's hand drawn. A marker of our
+own, `0x5F2`, tells the connection DLL to put the partner's face on the side's duel portrait and their name in its name
+bar, with a strip under each portrait showing who waits, in the game's look. The leader plays its team's first turn (the
+side going second starts with the partner's cards in play). The duel check models the swap; the seeded tag duels of `tests/tag_duel.rs` pass it.
+
+The owner wanted it in the game's UI, not a command: a ninth hexagon at the map's top right, the Tag Duel Hall, drawn from
+the map's own tile art and cut to the tile's opening, opens a team screen after the owner's sketch (Tag Force: a character
+and a deck per seat). It is built from the game's movies on the player's machine (nothing of Konami's is committed): the
+duel's versus screen as the stage, its portrait frames and name and deck plates for the four seats, Kaiba Corporation's
+character list as the picker, rising for the seat clicked ("1st opponent"). A computer's deck plate opens the game's own
+Select Deck with that character's three decks and their cards, the card under the pointer in the game's card window, under
+"<Name>'s Deck". The boxes show the portraits the duel shows. Duel saves the team (kept in `server.db`) and goes to Kaiba
+Corporation, where the host's greeting is skipped, the leader is picked as a click would, and the opposing partner's 3D
+model stands a step behind the leader's: a second model the DLL makes as the scene makes its own. Then the game's own Start
+Duel?, Select Deck and janken. The fourteen game characters whose Kaiba Corporation portrait is "coming soon" now show the
+doll's. A preview (Ruffle in headless Chrome) shows a screen without starting the game; the team screen has a layout for
+the 1024×600 frame. Checked live at 1024×768 and 1024×600 on the headless client.
+
+Left for later ([roadmap](roadmap.md#open-now)): phase 2, the Tag Force swap where hand and Decks slide away; tag duels
+between players.
 
 ## 2026-11-30 — Which cut-in plays which animation
 
