@@ -38,11 +38,6 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
 - [ ] Tag duels between players (two players against two, or with computer partners).
 - [ ] Your own avatar's face in the team screen's box: the game renders it only at a duel's start (`game/face00`), so
       the box shows the generic duelist.
-- [ ] Your computer partner's own turn cut-ins: your side's cut-in is your avatar's model (DuelManager's `+0x7C`,
-      `CutinForAvatar`), so your partner's turns play your avatar's. The computer side's way fits (a CutinForNPC made in
-      DuelManager's setup, the partner the speaker during `0x505EA0`), with block 0's id, name and line set only during
-      that call: other code reads `+0x400` of the player's block (`0x501F63`, `0x4F818D`), and "@@s" in the opponent's
-      lines is its name (client-internals, "The duel's cut-ins").
 
 **Kaiba Corporation's characters**
 

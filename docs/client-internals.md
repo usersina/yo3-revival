@@ -674,12 +674,15 @@ situation), which reads the speaker's block then and there (the line `block+0x44
 the background `cutin_bg_npc%02d`, the frequency counters) and hands `[+0x7C + 4*side]` to the queued task `0x5061C0`
 (`+0x84`): its state 0 starts the model (`+0x58`), state 1 waits for it to be ready (`+0x6C`) and shows it, state 2 waits
 for its animation to end (`+0x70`), so a model that doesn't tick hangs the duel. A model loads at its first `+0x58` or
-`+0x90` (state `+0x74`: 4 loaded and hidden, 5 showing). In a tag duel the DLL makes the computer partner's
-CutinForNPC in DuelManager's state 0, the same way, adds it under key `0x5F2` and starts it once hidden
-(`+0x58(0x12, 0, 0, 0)`) so its body is loaded by its first turn; then, during each `0x505EA0` on that side while the
-partner plays, the partner is the speaker: their model at `+0x80`, their NPC id, line (text `(id + 500) * 100 +
-situation`) and name (text `21000 + 2 * slot`), all put back after the call (the queued task keeps what it took). Any
-NPC id works, custom ones too.
+`+0x90` (state `+0x74`: 4 loaded and hidden, 5 showing). In a tag duel the DLL makes each side's partner's
+CutinForNPC in DuelManager's state 0, the same way, adds it under key `0x5F2 + side` and starts it once hidden
+(`+0x58(0x12, 0, 0, 0)`) so its body is loaded by its first turn; then, during each `0x505EA0` on a side while its
+partner plays, the partner is the speaker: their model at `+0x7C + 4*side`, their NPC id, line (text `(id + 500) * 100
++ situation`) and name (text `21000 + 2 * slot`), all put back after the call (the queued task keeps what it took). On
+the player's side that is also what keeps it safe: other code reads the player block's `+0x400` (`0x501F63`,
+`0x4F818D`) and the opponent's lines name it ("@@s"), and none of that sees the partner. The player's partner gets
+the NPC cut-in background (`cutin_bg_npc%02d`) and the frequency option stays `my_effect`. Any NPC id works, custom
+ones too. Checked live (2026-12-01): Joey's turns play his model, motions and lines, Mai's on the player's side hers.
 The game's own 2D figure mode (`showCharacter`, `npcFigure`) is code without a clip: the movie no longer has it.
 
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's

@@ -146,11 +146,10 @@ def stamp(ts):
 
 
 def is_cutin(png):
-    """A cut-in's background at the top middle: bright, green above red (Kaiba's pale blue, Joey's green...), where the
-    duel field is dark red-brown wood (and the janken screen dark blue)."""
+    """A cut-in's background at the top middle: bright (Kaiba's pale blue, Joey's green, Mai's...), where the duel field is
+    dark red-brown wood (99, 33, 12) and the janken screen dark blue (0, 45, 78)."""
     from PIL import Image
-    r, g, b = Image.open(png).convert('RGB').getpixel((512, 60))
-    return g > 100 and g > r
+    return sum(Image.open(png).convert('RGB').getpixel((512, 60))) > 250
 
 
 def sheet(frames, out):
