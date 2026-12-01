@@ -112,13 +112,21 @@ var EMPTY = -2;
 var seats = [[{slot: YOU, level: 0}, {slot: EMPTY, level: 0}], [{slot: EMPTY, level: 0}, {slot: EMPTY, level: 0}]];
 var picking = undefined;
 var FRAME = 126;
+// The 1024x600 frame (Options -> Screen): the map's setH600 moved its menu to y 38 (main.swf), and this screen, loaded
+// into the map, lays out in 600 pixels: the seats closer together, Duel and VS higher. (The preview: ?h600=1.)
+var H600 = _root.bg_menu._y == 38 || screen.h600 == "1";
+var HEIGHT = H600 ? 600 : 768;
 function seatX(side) {
     return side == 0 ? 20 : 1024 - 20 - 250;
 }
 // Low on the screen, clear of the chrome bar and its timer disc at the top (the owner's choice: the chat window over
 // the bottom can be folded away); the lower seat's plates end just above the bottom bar (y 680).
 // The upper seats (portrait, name and deck plates together) higher, the lower ones low (the owner's markup).
+// In 600 pixels: below the timer disc (y 100) and above the bottom bar (y 555).
 function seatY(index) {
+    if (H600) {
+        return index == 0 ? 100 : 330;
+    }
     return index == 0 ? 130 : 380;
 }
 
@@ -253,8 +261,8 @@ var pickerMask = screen.createEmptyMovieClip("pickerMask", 51);
 pickerMask.beginFill(0, 100);
 pickerMask.moveTo(326, 60);
 pickerMask.lineTo(712, 60);
-pickerMask.lineTo(712, 560);
-pickerMask.lineTo(326, 560);
+pickerMask.lineTo(712, (H600 ? 550 : 560));
+pickerMask.lineTo(326, (H600 ? 550 : 560));
 pickerMask.endFill();
 picker.setMask(pickerMask);
 // The list's heading (an unnamed text field: Kaiba Corporation's "Select an opponent.") says whose seat is being picked.
@@ -288,7 +296,7 @@ function showSeries(series) {
 // The picker comes up from below for a seat, as Kaiba Corporation's slides in (SelectMonitor: 0.4 s), and goes back
 // down once a character is picked, or on a click outside it.
 var PICKER_Y = 60;
-var HIDDEN_Y = 600;
+var HIDDEN_Y = HEIGHT;
 picker._y = HIDDEN_Y;
 picker._visible = false;
 pickerMask._visible = false;
@@ -390,7 +398,7 @@ screen.onEnterFrame = function () {
 // VS between the teams while no picker is open: the game's font, large and slanted, V in your team's cyan and S in the
 // opponents' pink, a dark outline and a soft white glow (Flash's own filters).
 var vs = screen.createEmptyMovieClip("vs", 40);
-vs.createTextField("t", 1, 362, 360, 300, 110);
+vs.createTextField("t", 1, 362, H600 ? 255 : 360, 300, 110);
 vs.t.embedFonts = true;
 vs.t.selectable = false;
 vs.t.html = true;
@@ -409,7 +417,7 @@ back.addEventListener("click", function () {
     _root.yo3TeamOpen = false;
     screen.unloadMovie();
 });
-var duel = screen.attachMovie("Button", "duel", 61, {_x: 432, _y: 630});
+var duel = screen.attachMovie("Button", "duel", 61, {_x: 432, _y: H600 ? 505 : 630});
 duel.label = "Duel";
 duel._xscale = 140;
 duel._yscale = 140;
