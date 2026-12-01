@@ -25,6 +25,7 @@ Rust/OpenAPI/Orval generation and contract checks.
     - [Signing releases](#signing-releases)
     - [launcher.db and released launchers](#launcherdb-and-released-launchers)
   - [Publish a release](#publish-a-release)
+  - [Issues](#issues)
 
 ## Build from source
 
@@ -897,3 +898,27 @@ The separate Ed25519 update signatures remain required.
 Desktop checks select only the matching Desktop archive; Scripts updates stay manual. Maintainer architecture and
 protocol evidence live in [authentication](authentication.md), [protocol](protocol.md), [client internals](client-internals.md)
 and the [roadmap](roadmap.md).
+
+## Issues
+
+Players report through two forms (`.github/ISSUE_TEMPLATE/`): **Something's broken** (`1-bug.yml`, the one Desktop's
+Report a problem fills in through its link: keep its field IDs `what`, `steps`, `version`, `pc`, `logs`, which
+`bug_report.rs`'s test checks) and **A duel or a card doesn't work** (`2-duel.yml`: the cards, the opponent, and the
+chat's `/p Server bug`, which keeps the duel's recording). Both open with the guide picture
+`screenshots/report-a-problem.png` (Desktop's window; retake it when the window changes) and require the version and
+two dropdowns.
+
+`.github/workflows/issues.yml` runs `.github/scripts/issue_triage.py` on GitHub's runners (issue text is anyone's: never
+on the self-hosted one), tested by `tools/github/test_issue_triage.py`:
+
+- **A new bug or duel report** without its version, or without logs (a report ID, an attached file or `/p Server bug`),
+  gets one reply asking for them with the guide picture, and the `needs info` label. A version older than the newest
+  two releases is asked to update first.
+- **A reply** from anyone but the maintainer takes `needs info` off: the next move is the maintainer's. Put it back by
+  hand when the reply still lacks what's needed.
+- **Every day**, an issue labelled `needs info` gets one reminder after 7 days and is closed as not planned after 14,
+  both counted from when the label went on. Ideas, `confirmed`, `frozen`, `client limitation` and `duplicate` issues and
+  the maintainer's own are never touched.
+
+Fixed issues are closed by hand at the release that ships the fix, with "Fixed in **vX.Y.Z**" and how to reopen.
+

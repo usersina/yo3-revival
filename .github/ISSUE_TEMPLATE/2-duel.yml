@@ -1,0 +1,68 @@
+name: ⚔️ A duel or a card doesn't work
+description: A card does the wrong thing, a duel gets stuck, an opponent plays oddly.
+labels: ["bug", "duels"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The best help for a duel:** type `/p Server bug` and a few words in the chat while the duel is on screen (or right after). The server keeps that duel's full recording, so I can replay exactly what happened.
+
+        Then, in Desktop, **Help → Report a problem** and **Save report** (a file to drag into this issue) or **Send to YO3 Revival** (paste its report ID below).
+
+        ![Report a problem in Desktop: Save report, or Send to the server](https://raw.githubusercontent.com/usersina/yo3-revival/main/screenshots/report-a-problem.png)
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what the game did, and what should have happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: cards
+    attributes:
+      label: The cards involved
+      description: Every card name you can, yours and the opponent's (for example "Solemn Judgment, against a Normal Summon of Mirage Dragon").
+    validations:
+      required: true
+  - type: dropdown
+    id: opponent
+    attributes:
+      label: Who were you dueling?
+      options:
+        - The computer (an NPC)
+        - Another player
+    validations:
+      required: true
+  - type: input
+    id: npc
+    attributes:
+      label: Which character, if the computer?
+      placeholder: Seto Kaiba
+  - type: dropdown
+    id: play
+    attributes:
+      label: Where were you playing?
+      options:
+        - Singleplayer (my own PC)
+        - The YO3 Revival server
+        - Another server
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Application version
+      description: "Desktop: click the version at the bottom of the window, then Copy version."
+      placeholder: v0.1.31 (07c8c13)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Report ID or report file
+      description: "The report ID (R-XXXX-XXXX) if you sent it to the YO3 Revival server, or drag the saved report file here. Did you use `/p Server bug`? Say so here."
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot or video (optional)
+      description: "Windows: Win+Shift+S, then paste or drag the picture here."

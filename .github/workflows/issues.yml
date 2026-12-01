@@ -1,0 +1,42 @@
+name: Issues
+
+# The issue rules (.github/scripts/issue_triage.py): the first reply to a report missing its version or logs, the
+# `needs info` label coming off when the reporter answers, and the daily reminder and close. GitHub's own runners, not
+# the self-hosted one: issue text is anyone's, and nothing here builds or needs the project.
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: issues-${{ github.event.issue.number || github.run_id }}
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/issue_triage.py
+          sparse-checkout-cone-mode: false
+      - name: New report
+        if: github.event_name == 'issues'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 .github/scripts/issue_triage.py opened
+      - name: A reply
+        if: github.event_name == 'issue_comment'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 .github/scripts/issue_triage.py comment
+      - name: Remind and close
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 .github/scripts/issue_triage.py sweep
