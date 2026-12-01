@@ -436,7 +436,10 @@ thread, which counts the left button's presses while the scene updates and the e
 three quick ones send `duelRequestName 0x7A17` from the next update through the same request path
 (`duel_request_send`), the stop docs/protocol.md describes under "Activation Message". (The Activation Message check
 `0x4C5560` reads the buttons from `0x40A500()` `+0x770`, an input object: thiscall vtable `+4` with the button, 0 left,
-1 right, returning 1 while held. Sampled once per frame it misses quick clicks under software rendering.)
+1 right, returning 1 while held. Sampled once per frame it misses quick clicks under software rendering.) The duel
+dispatcher also takes Revival's pause marker `0x5F3 {seq}` (an NPC duel waiting at the player's empty chance) and the
+update answers `duelRequestName 0x7A18 {seq}` once the snapshot test says settled, it can't read the field, or 5 s after
+the marker popped.
 
 ### Rental Card List's Return button (issue #13)
 

@@ -656,6 +656,15 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
                     let _ = duel.send(&duel_message(0xD, &[("choice", rng.range(1, 2))])).await;
                     acted = true;
                 }
+                // A pause marker (an NPC duel waits at the player's empty chance): caught up at once, as the connection
+                // DLL answers once it has played the batch, and sometimes the chain stop (three quick clicks) first.
+                Some(0x5F3) => {
+                    if rng.chance(0.2) {
+                        let _ = duel.send(&duel_message(0x7A17, &[])).await;
+                    }
+                    let _ = duel.send(&duel_message(0x7A18, &[("seq", int("param1").unwrap_or(0))])).await;
+                    acted = true;
+                }
                 Some(4) => {
                     let a = random_duel_action(&mut rng, &corpus, chaos);
                     let _ = duel.send(&a).await;

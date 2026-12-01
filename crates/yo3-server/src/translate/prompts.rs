@@ -569,6 +569,16 @@ impl Translator {
             self.pending = Some(m.clone());
             return Prompt::Client(out);
         }
+        if selects.is_empty() && !forced && self.pace && self.turn_player != CLIENT {
+            // The opponent's turn plays ahead of the client's animations: the player's empty chance waits until the
+            // client has caught up (the pause marker, answered by the connection DLL), so a stop asked while it plays
+            // lands here (`ClientRequest::Stop`), not after the player's own next move.
+            let seq = self.next_pause;
+            self.next_pause = self.next_pause.wrapping_add(1).max(1);
+            self.paused = Some(seq);
+            self.pending = Some(m.clone());
+            return Prompt::Client(vec![command(PAUSE, [seq, 0, 0, 0])]);
+        }
         if selects.is_empty() {
             return Prompt::Answer(Response::Chain(None).json());
         }
@@ -734,6 +744,27 @@ impl Translator {
     /// yes, 0 attack / 1 defense), option (its index) or card choice (`count` picks), or for a chain chance's Yes with
     /// several cards, the card list. No pick cancels when the engine allows it; picks that don't fit the choice get
     /// the default.
+    /// Paces the player's empty chances in the opponent's turn (an NPC duel, whose server plays the opponent's turn ahead
+    /// of the client): each waits for the client to catch up, so the chain stop can land there.
+    pub fn pacing(&mut self, on: bool) {
+        self.pace = on;
+    }
+
+    /// The pause marker `seq` is over (the client caught up, or the server stopped waiting): the empty chance passes.
+    pub fn resume(&mut self, seq: u32) -> Option<Prompt> {
+        if self.paused != Some(seq) {
+            return None;
+        }
+        self.paused = None;
+        self.pending = None;
+        Some(Prompt::Answer(Response::Chain(None).json()))
+    }
+
+    /// The pause marker waited on, if any.
+    pub fn pause(&self) -> Option<u32> {
+        self.paused
+    }
+
     pub fn dialog_result(&mut self, count: u32) -> Option<Prompt> {
         let prompt = self.dialog_result_for(count);
         prompt.map(|p| self.with_ids(p))

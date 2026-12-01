@@ -224,6 +224,9 @@ pub mod request {
         /// left mouse button or clicked repeatedly while the duel played, asking to stop at the next chain chance even
         /// with nothing to activate (EDOPro's "always chain", on request).
         REVIVAL_STOP = 0x7A17,
+        /// Client duelRequestName {seq} of the connection DLL (Revival, `tools/mod/duel-observer.h`): the client has
+        /// played the batch that ended with pause marker `seq` (engine command `PAUSE`), or gave up waiting for it.
+        REVIVAL_CAUGHT_UP = 0x7A18,
     }
 }
 

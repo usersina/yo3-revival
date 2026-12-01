@@ -1441,6 +1441,7 @@ We send request `0x200D` (**guess**: no reader).
 | 0xF                      | `player`, `autoSet` (duel options; live on entering the duel field: `{player 0, autoSet 1}`); `autoSet` 0: the player places cards (see "Places")                | `0x515790`, `0x4A0390`                    |
 | `0x7A13` (Revival)       | `seq`: the batch ending with settle marker `0x5F1 {seq}` has played (issue #11; see "Duel clocks")                                                                 | the connection DLL (`duel-observer.h`)    |
 | `0x7A17` (Revival)       | none: the player asks to stop at the next chain chance (EDOPro's "always chain", on request; see "Activation Message")                                         | the connection DLL (`chain-stop.h`)       |
+| `0x7A18` (Revival)       | `seq`: the client has played the batch that ended with pause marker `0x5F3 {seq}`, can't tell, or waited 5 s for it (see "Activation Message")                 | the connection DLL (`duel-observer.h`)    |
 
 **Janken** (who goes first; JankenScene `0x518400`, `duel_janken.swf`). Engine commands, all confirmed live:
 
@@ -2584,19 +2585,31 @@ gain a paragraph telling of the clicks, in all seven languages: the launcher's c
 (`yo3_data::added::text_files`, served by the DLL in place of the game's, `yo3_added_pack_path`), so only with a server
 that serves its added cards.
 
-The server answers empty chances as soon as the engine reaches them, ahead of the client's animations, so a stop asked
-during an animation lands at the next chance after the request arrives. In an NPC duel the server plays on to the
-player's next prompt of their own, so a stop asked during the opponent's turn usually lands after the player's next move.
-A phase's own window asks a player only when something can be activated (processor.cpp, PhaseEvent: no
-MSG_SELECT_CHAIN when `select_chains` is empty), so the stop waits for a window after an event (a summon, an attack, a
-chain), as EDOPro's own "always chain" can only stop where the core asks.
+**Pacing an NPC duel.** An NPC duel's server plays the NPC's whole turn ahead of the client's animations, answering the
+player's empty chances itself, so clicks during that turn used to stop only after the player's own next move (live, before:
+clicks in Kaiba's turn 7 stopped at the player's summon in turn 8). Paced (`Translator::pacing`, on for NPC duels), the
+player's empty chance in the opponent's turn ends the batch with engine command `0x5F3 {seq}` (Revival's pause marker,
+`translate::PAUSE`), which no stock dispatcher handles: the connection DLL takes it at the duel dispatcher (as the settle
+marker `0x5F1`), waits until the field has settled as the settle answer tests it (at most 5 s, or at once when it can't
+read the field) and answers `duelRequestName 0x7A18 {seq}`; the chance then passes and the turn goes on. A stop that
+arrives during the pause turns that very chance into the question, which the client shows after the animations before
+it; the late `0x7A18` is ignored. While paused, any other request is ignored (the client has no window open). The
+server's own timeout passes the chance after 60 s without an answer (the duel's opening batch took 19 s live before the
+marker was reached). The cost is one round trip per empty chance of the player in the NPC's turn, after its animations.
+Duels between players are not paced: the server waits on the other player's prompts, so a stop there lands at most one
+of their actions late. A phase's own window asks a player only when something can be activated (processor.cpp,
+PhaseEvent: no MSG_SELECT_CHAIN when `select_chains` is empty), so the stop waits for a window after an event (a summon,
+an attack, a chain), as EDOPro's own "always chain" can only stop where the core asks.
 
 Status: confirmed live 2026-12-01 (headless NPC duels). Under each option, through the in-duel DUEL OPTIONS: Manual
 showed the turn's-start question (level 3); Auto Cancel answered it No by itself with nothing on screen; the stop's
 Yes/No showed under Semi Auto Cancel and Auto Cancel. The stop: during Kaiba's turn a 1.5 s hold sent nothing and three
 clicks sent `0x7A17`; three clicks on a question that was up sent nothing; the next empty chance showed the question,
 "Your Graveyard" opened under it and a right-click brought it back, Yes asked again, No went on; duel check clean. The
-Semi Auto Cancel description showed the clicks' paragraph after the game's own. The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
+Semi Auto Cancel description showed the clicks' paragraph after the game's own. Paced (live, NPC duel): every pause
+in Kaiba's turns was answered by the DLL within a few seconds (the opening's after 19 s), and three clicks in Kaiba's
+turn 3 brought the question up in his Draw Phase, in that turn; No let his turn go on (his direct attack, then the
+player's turn 4); duel check clean. The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
 is activated. ...' (8) for a card in the Spell/Trap zone (**guess**: no client code chooses between 7, 8 and 269, they are the dialog body's text), else "Activate the effect of a card?" (269). No
 answers no chain; Yes chains the only card, or opens the card list (one pick) with "Select effect to activate." (276),
 where no pick is no chain. A forced chain of several goes straight to the list; of one needs no choice. Live (two Set

@@ -300,6 +300,10 @@ impl Side {
 /// slot + 1, the waiting name's text slot + 1 | (the partner's face number + 1) << 16}: the side's portrait and name bar
 /// show who plays, the strip under it who waits.
 pub const TAG_FACE: u32 = 0x5F2;
+/// The pause marker {seq}, an engine command no stock dispatcher handles: the player's empty chance in the opponent's
+/// turn waits for it (`Translator::pacing`); the connection DLL (`tools/mod/duel-observer.h`) answers duelRequestName
+/// `REVIVAL_CAUGHT_UP {seq}` once the client has played the batch before it, can't tell, or after 5 s.
+pub const PAUSE: u32 = 0x5F3;
 
 /// What to do with an engine prompt.
 #[derive(Debug, PartialEq)]
@@ -511,6 +515,11 @@ pub struct Translator {
     stop: bool,
     /// The pending chain chance was asked under the stop: answering it uses the stop up.
     stopping: bool,
+    /// The player's empty chances in the opponent's turn wait for the client to catch up (`pacing`), and the pause
+    /// marker now waited on.
+    pace: bool,
+    paused: Option<u32>,
+    next_pause: u32,
     /// The chain's last link (MSG_CHAINING) until the chain ends, and each link's {player, zone} by its number - 1.
     chaining: Option<Chaining>,
     chain: Vec<(u32, u32)>,
@@ -773,6 +782,9 @@ impl Translator {
             summon_window: false,
             stop: false,
             stopping: false,
+            pace: false,
+            paused: None,
+            next_pause: 1,
             chaining: None,
             in_battle: false,
             battle_phase: false,

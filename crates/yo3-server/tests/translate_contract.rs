@@ -1840,6 +1840,49 @@ fn a_player_who_asks_to_stop_gets_the_next_chance_even_with_nothing_to_activate(
 }
 
 #[test]
+fn in_an_npc_duel_the_opponents_turn_waits_for_the_screen_at_an_empty_chance() {
+    // An NPC duel's server plays the whole NPC turn ahead of the client's animations, answering the player's empty chances
+    // itself: three clicks during the NPC's turn (the stop, 0x7A17) reached it after the turn was played, and stopped only
+    // after the player's own next move. Paced (`pacing`), the player's empty chance in the opponent's turn ends the batch
+    // with a pause marker, engine command 0x5F3 {seq}, which the connection DLL answers with duelRequestName 0x7A18 {seq}
+    // once the screen has caught up (tools/mod/duel-observer.h); then the chance passes. A stop that comes meanwhile turns
+    // that very chance into the question. In the player's own turn, and unpaced (a table, the duel check), nothing changes.
+    use yo3_server::duel::ClientRequest;
+    let mut t = with_cards();
+    let empty = json!({ "type": 16, "player": 0, "spe_count": 0, "forced": false, "hint_timing": 0, "hint_timing_other": 0,
+        "selects": [] });
+    let passed = match t.prompt(&empty) { Prompt::Answer(a) => a, other => panic!("unpaced: answered: {other:?}") };
+    t.pacing(true);
+    assert_eq!(t.prompt(&empty), Prompt::Answer(passed.clone()), "the player's own turn: no pause");
+    t.events(&[json!({ "type": 40, "player": 1 })]);
+    let pause = |p: Prompt| -> u32 {
+        let commands = client_commands(p);
+        assert_eq!(commands.len(), 1, "the pause marker alone: {commands:?}");
+        assert_eq!(commands[0].0, 0x5F3, "{commands:?}");
+        commands[0].1[0]
+    };
+    let request = |name: u32, seq: Option<u32>| {
+        let m = Message::reply(0x200C).with("duelRequestName", Value::U32(name));
+        let m = match seq { Some(seq) => m.with("seq", Value::U32(seq)), None => m };
+        ClientRequest::of(&m).expect("a request the server reads")
+    };
+    let first = pause(t.prompt(&empty));
+    let answer = ClientRequest::of(&Message::reply(0x200C).with("duelRequestName", Value::U32(4)).with("DLGResult", Value::U32(1))).unwrap();
+    assert!(t.request(answer).is_none(), "a dialog's answer during a pause (no dialog is open) is ignored");
+    assert!(t.request(request(0x7A18, Some(first + 1))).is_none(), "another pause's answer: still waiting");
+    assert_eq!(t.request(request(0x7A18, Some(first))), Some(Prompt::Answer(passed.clone())), "caught up: the chance passes");
+    let second = pause(t.prompt(&empty));
+    assert_ne!(second, first, "each pause its own number");
+    let asked = t.request(request(0x7A17, None)).expect("the stop during the pause asks at once");
+    assert_eq!(server_texts(&asked).len(), 2, "the question, at this very chance");
+    assert!(t.request(request(0x7A18, Some(second))).is_none(), "the pause's late answer changes nothing");
+    assert_eq!(t.dialog_result(0), Some(Prompt::Answer(passed.clone())), "No goes on");
+    let third = pause(t.prompt(&empty));
+    assert_eq!(t.resume(third), Some(Prompt::Answer(passed)), "the server's own timeout resumes it too");
+    assert_eq!(t.resume(third), None, "once");
+}
+
+#[test]
 fn the_cores_chain_windows_are_all_classified() {
     // A census of the core's own source, like ENGINE_MESSAGES for its message types: every window it marks with MSG_HINT
     // HINT_EVENT (processor.cpp) has a row in CHAIN_WINDOWS, and the Phase rows are exactly the values its PhaseEvent

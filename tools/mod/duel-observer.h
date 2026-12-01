@@ -11,6 +11,13 @@ static struct { uint32_t schema,sequence,inventory,stats,scene; DWORD started; i
 #define YO3_SETTLE 0x5f1u
 #define YO3_SETTLED 0x7a13u
 static struct { uint32_t seq,scene; DWORD started; int active; } duel_settle;
+/* The pause marker 0x5F3 {seq} (crates/yo3-server/src/translate/mod.rs, PAUSE): an NPC duel's server waits at the
+ * player's empty chance in the NPC's turn until the client has played the batch before it, so the chain stop
+ * (chain-stop.h) lands while that turn is on screen. Answered with duelRequestName 0x7A18 {seq} once settled as the
+ * settle answer tests it, when the field can't be read, or after 5 s: always, so the duel never waits for nothing. */
+#define YO3_PAUSE 0x5f3u
+#define YO3_CAUGHT_UP 0x7a18u
+static struct { uint32_t seq,scene; DWORD started; int active; } duel_pause;
 #define YO3_TAG_COMMAND 0x5f2u
 void tag_duel_command(const uint32_t *params, void *scene); /* tag-duel.h */
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
@@ -68,6 +75,18 @@ static void duel_settle_poll(void *scene) {
     duel_settle.active=0;
     if(state==1) duel_request_send(YO3_SETTLED,"seq",duel_settle.seq);
 }
+static void duel_pause_poll(void *scene) {
+    if(!duel_pause.active) return;
+    int done = duel_pause.scene!=(uint32_t)(uintptr_t)scene || GetTickCount()-duel_pause.started>=5000;
+    uint32_t data,local;
+    if(!done && (!yo3_word(duel_read,NULL,(uint32_t)(uintptr_t)game_address(0x82d2c0),&data) || !yo3_word(duel_read,NULL,data+0x1b0,&local))) done=1;
+    if(!done) {
+        static Yo3Snapshot snapshot;
+        if(yo3_duel_snapshot(duel_read,NULL,duel_pause.scene,local,&snapshot)==0) return;
+    }
+    duel_pause.active=0;
+    duel_request_send(YO3_CAUGHT_UP,"seq",duel_pause.seq);
+}
 static void duel_observer_poll(void *scene) {
     if(!duel_pending.active) return;
     if(duel_pending.scene!=(uint32_t)(uintptr_t)scene) { duel_observer_log("scene-changed",NULL);duel_pending.active=0;return; }
@@ -91,6 +110,11 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
         return;
     }
     if(id==YO3_TAG_COMMAND) { tag_duel_command(params,scene); return; }
+    if(id==YO3_PAUSE) {
+        if(duel_pause.active) duel_request_send(YO3_CAUGHT_UP,"seq",duel_pause.seq);
+        duel_pause.seq=params[0];duel_pause.scene=(uint32_t)(uintptr_t)scene;duel_pause.started=GetTickCount();duel_pause.active=1;
+        return;
+    }
     if(id==YO3_SETTLE) {
         duel_settle.seq=params[0];duel_settle.scene=(uint32_t)(uintptr_t)scene;duel_settle.started=GetTickCount();duel_settle.active=1;
         return;
@@ -102,6 +126,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_upda
     ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
     duel_observer_poll(scene);
     duel_settle_poll(scene);
+    duel_pause_poll(scene);
     chain_stop_poll();
 }
 static int duel_observer_install(void) {

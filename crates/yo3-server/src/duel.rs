@@ -168,6 +168,8 @@ pub enum ClientRequest {
     Settled(u32),
     /// The connection DLL's stop request (`request::REVIVAL_STOP`): the next chain chance asks, whatever it holds.
     Stop,
+    /// The connection DLL's answer to pause marker {seq} (`request::REVIVAL_CAUGHT_UP`): the client has caught up.
+    CaughtUp(u32),
 }
 
 impl ClientRequest {
@@ -188,6 +190,7 @@ impl ClientRequest {
             request::DUEL_OPTIONS => ClientRequest::Options { auto_place: int("autoSet") != Some(0) },
             crate::clock::SETTLED => ClientRequest::Settled(int("seq").unwrap_or(0)),
             request::REVIVAL_STOP => ClientRequest::Stop,
+            request::REVIVAL_CAUGHT_UP => ClientRequest::CaughtUp(int("seq")?),
             _ => return None,
         })
     }
@@ -323,7 +326,14 @@ pub struct DuelSession {
     dev: Option<crate::devduel::Runner>,
     waiting_on: Option<serde_json::Value>,
     handle: Option<std::sync::Weak<Mutex<DuelSession>>>,
+    /// The pause marker the server's own timeout was set for (`PAUSE_TIMEOUT`), so one timer a pause.
+    pause_timer: Option<u32>,
 }
+
+/// How long the server waits for the client's answer to a pause marker (`translate::PAUSE`) before the empty chance
+/// passes anyway: the connection DLL answers within 5 s of reaching the marker, which can come after a long batch (the
+/// duel's opening took 19 s live), so this only keeps a duel going if it never answers.
+const PAUSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl Drop for DuelSession {
     fn drop(&mut self) {
@@ -366,6 +376,7 @@ impl DuelSession {
             dev: None,
             waiting_on: None,
             handle: None,
+            pause_timer: None,
         }
     }
 
@@ -415,6 +426,7 @@ impl DuelSession {
         let Some(response) = self.engine.as_mut().map(|(e, _)| e.respond(answer)) else { return "The duel is over.".into() };
         let mut out = self.advance(response);
         self.checked(&mut out);
+        self.time_pause();
         if let Some(outbox) = &self.outbox {
             for m in out {
                 let _ = outbox.send(m);
@@ -495,7 +507,37 @@ impl DuelSession {
     pub fn handle(&mut self, packet: &Packet) -> Vec<Message> {
         let mut out = self.respond_to(packet);
         self.checked(&mut out);
+        self.time_pause();
         out
+    }
+
+    /// A pause marker the NPC duel now waits on gets the server's own timeout: if the client never answers it, the
+    /// empty chance passes after `PAUSE_TIMEOUT` and the duel goes on.
+    fn time_pause(&mut self) {
+        let Some(seq) = self.engine.as_ref().and_then(|(_, t)| t.pause()) else { return };
+        if self.pause_timer == Some(seq) { return }
+        self.pause_timer = Some(seq);
+        let Some(handle) = self.handle.clone() else { return };
+        std::thread::spawn(move || {
+            std::thread::sleep(PAUSE_TIMEOUT);
+            if let Some(session) = handle.upgrade() {
+                session.locked().pause_timed_out(seq);
+            }
+        });
+    }
+
+    /// The server's own timeout for pause marker `seq`: unless the client answered it already, the chance passes.
+    fn pause_timed_out(&mut self, seq: u32) {
+        let Some(prompt) = self.engine.as_mut().and_then(|(_, t)| t.resume(seq)) else { return };
+        tracing::warn!("duel: no answer to pause marker {seq} in {PAUSE_TIMEOUT:?}; the chance passes");
+        let mut out = self.prompted(Some(prompt));
+        self.checked(&mut out);
+        self.time_pause();
+        if let Some(outbox) = &self.outbox {
+            for m in out {
+                let _ = outbox.send(m);
+            }
+        }
     }
 
     /// With the duel check on, the client's view follows `out` (what goes to the client now, whatever started it: a
@@ -776,6 +818,9 @@ impl DuelSession {
         }
         translator.tuners(view.tuners.clone());
         translator.auto_place(!entry.manual_place);
+        // The NPC's turn plays ahead of the client's animations: the player's empty chances wait for the client, so the
+        // chain stop (three quick clicks) lands while the NPC's turn is on screen.
+        translator.pacing(true);
         translator.allow_surrender(!entry.no_surrender);
         translator.card_kinds(view.card_kinds.clone());
         table.extend(translator.extra_decks([&entry.deck.extra, &npc.extra]));

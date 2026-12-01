@@ -28,6 +28,10 @@ impl Translator {
     /// pick, the field's right-click): what follows, for the engine or the client. The duel's own requests (janken,
     /// options, Card Swap, the settle answer) are no prompt's.
     pub fn request(&mut self, request: ClientRequest) -> Option<Prompt> {
+        // While a pause waits for the client (`pacing`), it has no window open: only the stop or its answer counts.
+        if self.paused.is_some() && !matches!(request, ClientRequest::Stop | ClientRequest::CaughtUp(_)) {
+            return None;
+        }
         match request {
             ClientRequest::Command(cmd) => self.command(cmd),
             ClientRequest::Phase(button) => self.phase(button).map(Prompt::Answer),
@@ -39,8 +43,13 @@ impl Translator {
             ClientRequest::RightClick => self.finish(),
             ClientRequest::Stop => {
                 self.stop = true;
-                None
+                // Asked during a pause: that very chance is the question.
+                let paused = self.paused.take()?;
+                let m = self.pending.clone()?;
+                tracing::debug!("chain stop at pause {paused}");
+                Some(self.prompt(&m))
             }
+            ClientRequest::CaughtUp(seq) => self.resume(seq),
             ClientRequest::Hand(_) | ClientRequest::Order(_) | ClientRequest::Swapped | ClientRequest::Options { .. } | ClientRequest::Settled(_) => None,
         }
     }

@@ -6,7 +6,7 @@ pub enum Coverage { State, Interaction, Presentation, Unsupported, Unknown }
 /// sent, Unknown for any other (the duel check fails on it). The server's own markers aren't client commands: the
 /// native checkpoint and the clocks' settle marker (#11), both answered by the connection DLL.
 pub fn native(id: u32) -> Coverage {
-    if id == super::native::CHECKPOINT || id == crate::clock::SETTLE || id == crate::translate::TAG_FACE {
+    if id == super::native::CHECKPOINT || id == crate::clock::SETTLE || id == crate::translate::TAG_FACE || id == crate::translate::PAUSE {
         return Coverage::Presentation;
     }
     match crate::client_commands::command(id).map(|c| c.usage) {

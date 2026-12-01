@@ -95,11 +95,10 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
          button held while the duel plays, or repeated clicks), and the next empty chance becomes a question the game
          always shows (level 4). Research first: whether the Graveyard lists and the card window work while that
          question is open, and whether the DLL sees the held button during animations.
-- [ ] The chain stop lands late (three quick clicks, EDOPro's "always chain", Unreleased): the server answers empty chances
-      as soon as the engine reaches them, ahead of the client's animations, so clicks during the opponent's turn usually
-      stop after the player's own next move (an NPC duel plays on to the player's next prompt). Landing on the moment on
-      screen would need the server to wait at empty chances until the client has played up to them (its settle answer,
-      `0x7A13`): a short wait per window, a change to every duel's pace. Decide whether it is worth it.
+- [ ] The chain stop between players (three quick clicks, EDOPro's "always chain", Unreleased): NPC duels are paced (the
+      player's empty chances in the NPC's turn wait for the client's pause answer `0x7A18`, docs/protocol.md), duels
+      between players are not, so there the stop can land one of the other player's actions late. Pacing a table needs
+      the pause answer routed past its clocks' settle marker and its tick as the timeout.
 - [ ] Card tags, set in the game's own Edit Deck (the client has none: no tag control in Edit Deck's screens, no
       request carrying one; the Tag Duel Hall showed the game's Flash screens can be changed, `tools/mod/make-flash.py`):
       - **Destiny** on any number of cards; **Ace** on one monster and **Trump** on one card (tagging another moves it);

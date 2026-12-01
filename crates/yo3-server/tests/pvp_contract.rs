@@ -640,9 +640,16 @@ fn a_player_can_surrender_an_npc_duel_too() {
     hub.enter_duel(1001, DuelEntry { deck: Deck { main: vec![1; 40], ..Deck::default() }, npc_id: Some(124), ..DuelEntry::default() });
     let hub = Arc::new(Mutex::new(hub));
     let mut s = DuelSession::new(Arc::new(world), hub.clone(), 9);
+    // The client answers each pause marker 0x5F3 {seq} (the NPC's turn waits at the player's empty chances) with 0x7A18
+    // {seq} once it has played the batch, as the connection DLL does (tools/mod/duel-observer.h).
     let send = |s: &mut DuelSession, name: u32, fields: &[(&str, u32)]| {
         let m = Message::reply(0x200C).with("duelRequestName", Value::U32(name));
-        s.handle(&Packet::Message(fields.iter().fold(m, |m, (k, v)| m.with(k, Value::U32(*v)))))
+        let mut out = s.handle(&Packet::Message(fields.iter().fold(m, |m, (k, v)| m.with(k, Value::U32(*v)))));
+        while let Some(seq) = commands(&out).iter().find(|(id, _)| *id == 0x5F3).map(|(_, p)| p[0]) {
+            let caught_up = Message::reply(0x200C).with("duelRequestName", Value::U32(0x7A18)).with("seq", Value::U32(seq));
+            out = s.handle(&Packet::Message(caught_up));
+        }
+        out
     };
     s.handle(&Packet::Message(Message::reply(0x200A).with("player_id", Value::U32(1001)).with("autoSet", Value::U32(1))));
     send(&mut s, 0xD, &[("choice", 1)]);

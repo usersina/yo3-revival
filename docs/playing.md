@@ -53,8 +53,8 @@ button makes the game ask anyway, holding the right one skips. To stop and look 
 activated, click the left mouse button three times quickly while the duel plays (the Activation Message descriptions in
 DUEL OPTIONS say so too): at the next chance to respond the game asks "No card or effect can be activated right now.
 Check the field?", whatever your Activation Message option. While it is up you can click a Graveyard or banished pile
-and look at any card; **Yes** asks again, **No** goes on. Holding the button keeps its usual meaning. The server plays
-ahead of what you see, so clicks during your opponent's turn often stop after your own next move.
+and look at any card; **Yes** asks again, **No** goes on. Holding the button keeps its usual meaning. Against a player,
+the stop can come one of their moves after your clicks.
 
 Each NPC plays in character and talks in the chat window below the field, with its name in red. Yami Yugi, Yugi,
 Jaden and Yusei draw the card they need, and Maximillion Pegasus can see your hand and your Set cards, unless you wear
