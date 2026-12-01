@@ -86,7 +86,7 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       2. [x] NPC duels: the server reads the NPC's own prompts through the player's translator, which clears `after_chain`
          and `phase_window` before the player's chance comes; clear them only on the player's own prompt (as
          `summon_window`).
-      3. A scenario test per response window (Flip and Special Summon negation, the Damage Step's end and start, the
+      3. [x] A scenario test per response window (Flip and Special Summon negation, the Damage Step's end and start, the
          turn start, after a chain in an NPC duel), and a self-play census in the duel check that fails on a chance
          with `spe_count > 0` the player's default would skip.
       4. EDOPro's "Always chain": a stop at a chance where nothing can be activated, with its texts "No card or effect

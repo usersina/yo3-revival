@@ -905,9 +905,13 @@ pub mod selfplay {
         /// The position dialogs the client was shown for a token about to appear.
         pub token_positions: u32,
         /// Chain chances the engine marked as mattering (spe_count above 0) that the default Activation Message answers
-        /// No to by itself, by window (its HINT_EVENT value, 0 for none): the player never sees them unless they chose
-        /// Manual. Only windows whose question holds no optional trigger may be here.
+        /// No to by itself, by window (its HINT_EVENT value): the player never sees them unless they chose Manual. Only
+        /// the free-chain windows (23, 24, 29) with nothing else marking the chance may be here: the census fails on any
+        /// other (#105, the chain questions' class).
         pub hidden_by_default: BTreeMap<u64, u32>,
+        /// Chances with spe_count the player saw on the default option, by the window the core last marked for them (0
+        /// for none): which response windows the seeds reached.
+        pub shown_by_default: BTreeMap<u64, u32>,
         /// A phase's own windows with something to activate that the player saw on the default option (#53).
         pub phase_windows: u32,
         /// Attack targets the client picked on the field (BattleSelect, #51).
@@ -1506,6 +1510,9 @@ pub mod selfplay {
         let mut prompt: Option<Json> = None;
         let mut retries = 0;
         let mut actions = 0;
+        // What marked the player's next chance since their last prompt, from the engine's messages alone (not the
+        // translator's flags, which the census checks): the core's window, a chain open or just resolved, a summon.
+        let mut marks = ChanceMarks::default();
         while played.steps < MAX_STEPS {
             played.steps += 1;
             let a = answer.map_err(|e| format!("seed {seed}: engine: {e}"))?;
@@ -1539,6 +1546,7 @@ pub mod selfplay {
                 }
             }
             for e in &events {
+                marks.observe(e, client_team as u64);
                 links.observe(e, &mut played.effects);
                 match e {
                     Event::Chaining(c) => *played.activated.entry(c.loc.cid.unwrap_or(0) as u16).or_default() += 1,
@@ -1556,8 +1564,6 @@ pub mod selfplay {
             if let Some(h) = windows().find(|h| chain_window(h.hint).is_none()) {
                 return Err(format!("seed {seed}, step {}: the core's window {} (MSG_HINT HINT_EVENT) isn't in CHAIN_WINDOWS", played.steps, h.hint));
             }
-            // The client's window for the prompt this step ends with: the last one the core marked for its player.
-            let window = windows().rev().find(|h| h.player == client_team as u64).map(|h| h.hint);
             let mut out = t.events(&a.messages);
             settle_positions(&mut out);
             model.apply_all(&out);
@@ -1616,23 +1622,29 @@ pub mod selfplay {
                         settle_positions(&mut msgs);
                         model.apply_all(&msgs);
                         let mut problems = model.check(&state);
-                        // A chance that matters, on the default Activation Message: shown, or answered No by the client
-                        // itself, which only a window without optional triggers may be (#53: Stardust Dragon's return).
+                        // The census of the chain questions' class (#105): a chance that matters (spe_count above 0) on the
+                        // default Activation Message is shown, as EDOPro's own client stops (duelclient.cpp: count &&
+                        // specount), or answered No by the client itself only in a free-chain window (the Main Phase's
+                        // end, the Battle Step and its end) with no chain, chain's end or summon marking it.
                         if let Ok(Some(Ask::Chain(c))) = Ask::lenient(&last)
                             && c.spe_count > 0
                         {
                             let level = msgs.iter().find(|m| int(m, "id") == cmd::DIALOG && int(m, "param1") == dialog::EFFECT).map(|m| int(m, "param3"));
-                            let phase = window.and_then(chain_window) == Some(ChainWindow::Phase);
+                            let window = marks.hint.unwrap_or(0);
+                            let name = crate::translate::CHAIN_WINDOWS.iter().find(|w| w.0 == window).map_or("no", |w| w.1);
                             match level {
-                                Some(level) if level < SHOWN_BY_DEFAULT && phase => problems.push(format!(
-                                    "the default Activation Message answers No for the player in the {} window ({}), where optional triggers come: {}",
-                                    window.map_or("?", |h| crate::translate::CHAIN_WINDOWS.iter().find(|w| w.0 == h).map_or("?", |w| w.1)),
-                                    window.unwrap_or(0),
+                                Some(level) if level < SHOWN_BY_DEFAULT && !marks.skippable() => problems.push(format!(
+                                    "the default Activation Message answers No for the player in the {name} window ({window}, {marks:?}), where a card could respond: {}",
                                     short(&last)
                                 )),
-                                Some(level) if level < SHOWN_BY_DEFAULT => *played.hidden_by_default.entry(window.unwrap_or(0)).or_default() += 1,
-                                _ if phase => played.phase_windows += 1,
-                                _ => {}
+                                Some(level) if level < SHOWN_BY_DEFAULT => *played.hidden_by_default.entry(window).or_default() += 1,
+                                Some(_) => {
+                                    *played.shown_by_default.entry(window).or_default() += 1;
+                                    if chain_window(window) == Some(ChainWindow::Phase) && !marks.chain_open {
+                                        played.phase_windows += 1;
+                                    }
+                                }
+                                None => {}
                             }
                         }
                         // Every answer the engine offers must be one the client's windows can give.
@@ -1650,6 +1662,9 @@ pub mod selfplay {
                         *played.decided.entry(kind).or_default() += 1;
                     }
                     Prompt::Answer(_) => {}
+                }
+                if Ask::lenient(&last).ok().flatten().is_some_and(|a| a.player() == client_team as u64) {
+                    marks.asked();
                 }
                 prompt = Some(last.clone());
                 actions += 1;
@@ -1721,6 +1736,48 @@ pub mod selfplay {
     /// random picks within the bounds asked, random yes/no and options. Prompts it doesn't know get the placeholder AI's.
     /// The per-card fuzz's answer: an action with `card` (by Konami id) when the prompt offers one, three times in four;
     /// None leaves the prompt to [`random_answer`].
+    /// What the engine's messages marked the player's next chain chance with since their last prompt (the census of
+    /// the chain questions' class): the window the core last marked for them, a chain in progress, a chain just
+    /// resolved, a summon under way.
+    #[derive(Debug, Default)]
+    struct ChanceMarks {
+        hint: Option<u64>,
+        chain_open: bool,
+        chain_end: bool,
+        summon: bool,
+    }
+
+    impl ChanceMarks {
+        fn observe(&mut self, e: &Event, client: u64) {
+            match e {
+                Event::Hint(h) if h.hint_type == hint::EVENT && h.player == client => self.hint = Some(h.hint),
+                Event::Chaining(_) => {
+                    self.chain_open = true;
+                    self.summon = false;
+                }
+                Event::ChainEnd => {
+                    self.chain_open = false;
+                    self.chain_end = true;
+                }
+                Event::Summoning(_) | Event::SpSummoning(_) | Event::FlipSummoning(_) => self.summon = true,
+                Event::Move(_) => self.summon = false,
+                _ => {}
+            }
+        }
+
+        /// The player was asked: the marks were for that prompt.
+        fn asked(&mut self) {
+            self.hint = None;
+            self.chain_end = false;
+            self.summon = false;
+        }
+
+        /// A chance the default option may answer No to: a free-chain window and nothing else.
+        fn skippable(&self) -> bool {
+            self.hint.and_then(chain_window) == Some(ChainWindow::FreeChain) && !self.chain_open && !self.chain_end && !self.summon
+        }
+    }
+
     fn focused_answer(m: &Json, rng: &mut u64, card: u16) -> Option<Response> {
         if next(rng).is_multiple_of(4) {
             return None;
