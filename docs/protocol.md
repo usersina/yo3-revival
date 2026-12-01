@@ -2576,7 +2576,20 @@ Status: confirmed live 2026-12-01 (headless NPC duel: the hold during Kaiba's tu
 chance showed the question, "Your Graveyard" opened under it and a right-click brought it back, Yes asked again, No went
 on, duel check clean). The server answers empty chances as soon as the engine reaches them, ahead of the client's
 animations, so a stop asked during an animation lands at the next chance after the request arrives (live: a question
-sent 0.7 s before the request was answered normally, the next empty chance stopped).
+sent 0.7 s before the request was answered normally, the next empty chance stopped). In an NPC duel the server plays
+on to the player's next prompt of their own, so a stop held during the opponent's turn usually lands after the player's
+next move (live: held in Kaiba's turn 7, the question came at the player's own summon in turn 8). A phase's own window
+asks a player only when something can be activated (processor.cpp, PhaseEvent: no MSG_SELECT_CHAIN when
+`select_chains` is empty), so the stop waits for a window after an event (a summon, an attack, a chain), as EDOPro's own
+"always chain" can only stop where the core asks.
+
+Under each option (live 2026-12-01, the in-duel DUEL OPTIONS): Manual showed the turn's-start question (level 3); Auto
+Cancel answered it No by itself with nothing on screen; the stop's Yes/No showed under Auto Cancel. The game's own help
+for Auto Cancel tells players "To see these messages, hold the Left Mouse button", the same gesture as the stop, so an
+Auto Cancel player who holds it during an animation also arms a stop (one extra question at the next empty chance). The
+three-click gesture did not fire live: the DLL samples the button once per frame, and a quick click (press and release
+between two frames of the software-rendered client) is never seen; counting clicks would need the window's mouse
+messages (only `resolution.h` hooks the window procedure today, and only when the higher resolution is on).
 (client behaviour confirmed: only three bands are observable, below 2 (0 and 1 act the same), 2–3 (the same), 4 and up; which windows the original judged "low priority" is Konami-server-only; `spe_count` is not a client field). The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
 is activated. ...' (8) for a card in the Spell/Trap zone (**guess**: no client code chooses between 7, 8 and 269, they are the dialog body's text), else "Activate the effect of a card?" (269). No
 answers no chain; Yes chains the only card, or opens the card list (one pick) with "Select effect to activate." (276),

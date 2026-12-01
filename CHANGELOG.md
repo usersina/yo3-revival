@@ -21,9 +21,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   respond, the game asks, as EDOPro does by default (two "during your Draw Phase" effects at the start of your turn were
   skipped before). Only the quiet moments (the end of your opponent's Main Phase, the Battle Step) are still left out.
   Against the computer, its own moves no longer use up your chance after a chain resolves on its turn.
-- **Stop and check the field, as EDOPro's "always chain".** Hold the left mouse button (or click it three times
-  quickly) while the duel plays, and at the next chance the game asks "No card or effect can be activated right now.
-  Check the field?", even when you have nothing to activate. Look through the Graveyards and cards while it is up, then
+- **Stop and check the field, as EDOPro's "always chain".** Hold the left mouse button while the duel plays, and at
+  the next chance to respond the game asks "No card or effect can be activated right now. Check the field?", even when
+  you have nothing to activate. Look through the Graveyards and cards while it is up, then
   answer No to go on.
 
 ## v0.1.30 (2026-12-01)
