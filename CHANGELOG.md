@@ -13,8 +13,10 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.31 (2026-12-01)
 
+- **The hosted server gets v0.1.30.** Its update didn't go out with v0.1.30; with this one, tag duels, debug duels and
+  the other v0.1.30 changes reach the hosted server too.
 - **Solemn Judgment and Solemn Warning work again.** When your opponent summons a monster, the game now asks whether you
   want to activate them, instead of the default Activation Message option skipping the question for you.
 
