@@ -52,6 +52,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
+    /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */
+    if(method && !strcmp(method,"showAkutsu") && tag_pending_leader) gfx_invoke(movie,"_root.yo3TagSkipHost",NULL,0);
     /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
     if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
         GfxValue pick[3]={gfx_num(tag_pending_leader),gfx_num(tag_pending_series),gfx_num(tag_pending_partner)};

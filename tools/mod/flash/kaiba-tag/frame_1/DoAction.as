@@ -7,6 +7,13 @@
 // partners the hall saved (crates/yo3-server/src/tag.rs).
 var kc = this;
 // (The leader speaks as the game's 3D model, drawn natively one at a time: the partner can't stand beside them here.)
+// A tag duel from the hall skips the host's greeting (Zigzix): the DLL calls this right after the game's showAkutsu,
+// and the game goes on as when his lines end (waitNotify), on to the character list.
+kc.yo3TagSkipHost = function () {
+    kc.akutsu.removeEventListener("shown", kc, "shown_akutsu");
+    kc.akutsu._visible = false;
+    kc.waitNotify();
+};
 kc.yo3TagPick = function (leader, series, partner) {
     var rm = kc.selectMonitor.rightMonitor;
     var slot = Math.floor((leader - 120) / 3);

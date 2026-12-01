@@ -34,6 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut extra: Vec<String> = archives.iter().flat_map(|a| a.entries().iter().map(|e| e.name.clone()))
         .filter(|n| (n.starts_with("data/gfx/") && n.ends_with(".swf")) || n.starts_with("data/mini/")).collect();
     extra.extend((0..100).map(|slot| format!("data/npc/npcsel{slot:03}.png")));
+    // The duel's faces the team screen's boxes show (and the generic one for the player).
+    extra.extend((0..100).map(|slot| format!("data/face/np{slot:03}f0.png")));
+    extra.push("data/face/av0000.png".into());
     for name in extra {
         if let Some(bytes) = read_any(&name) {
             let at = out.join(&name);

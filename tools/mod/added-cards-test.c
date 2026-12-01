@@ -33,7 +33,9 @@ int main(void) {
     assert(yo3_added_npc_path("C:/x", "data/npc/npcsel025.png", out, sizeof out) && !strcmp(out, "C:/x/npc/npcsel025.png"));
     assert(yo3_added_npc_path("C:/x", "data/face/np025f3.png", out, sizeof out) && !strcmp(out, "C:/x/face/np025f3.png"));
     assert(!yo3_added_npc_path("C:/x", "data/model/np005.mdl", out, sizeof out));
-    assert(!yo3_added_npc_path("C:/x", "data/npc/npcsel024.png", out, sizeof out));
+    /* A game NPC's portrait too (the caller redirects only when the launcher wrote one: the doll's for "coming soon"). */
+    assert(yo3_added_npc_path("C:/x", "data/npc/npcsel003.png", out, sizeof out) && !strcmp(out, "C:/x/npc/npcsel003.png"));
+    assert(!yo3_added_npc_path("C:/x", "data/face/np003f0.png", out, sizeof out));
     assert(!yo3_added_npc_path("C:/x", "data/model/np02.mdl", out, sizeof out));
     assert(!yo3_added_npc_path("C:/x", "data/model/../np025.mdl", out, sizeof out));
     /* The item catalogue: only the game's own file name, only with a folder. */

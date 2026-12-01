@@ -87,7 +87,8 @@ static int yo3_added_pack_path(const char *folder, const char *path, char *out, 
 /* A custom NPC's files (slots 25 on, beyond the game's 25): the game's open of `data/model/npNNN...` (its body and the
  * skins it names), `data/npc/npcselNNN.png` (the Kaiba Corporation portrait) or `data/face/npNNNf<k>.png` (the duel's
  * faces) with NNN 025 or more becomes `folder/model/...`, `folder/npc/...` or `folder/face/...`; the caller redirects
- * only when the launcher wrote that file. The game's own 25 NPCs (000-024) are never touched. */
+ * only when the launcher wrote that file. The game's own 25 NPCs (000-024) keep their files, but for a portrait the
+ * launcher wrote in place of the game's "coming soon" picture (the doll's, yo3_data::added::placeholder_portraits). */
 static int yo3_added_npc_path(const char *folder, const char *path, char *out, size_t size) {
     if (!folder || !folder[0] || !path) return 0;
     static const struct { const char *prefix, *kind, *stem; } kinds[] = {
@@ -100,7 +101,7 @@ static int yo3_added_npc_path(const char *folder, const char *path, char *out, s
         const char *d = leaf + s;
         if (d[0] < '0' || d[0] > '9' || d[1] < '0' || d[1] > '9' || d[2] < '0' || d[2] > '9') return 0;
         int slot = (d[0] - '0') * 100 + (d[1] - '0') * 10 + (d[2] - '0');
-        if (slot < 25) return 0;
+        if (slot < 25 && strcmp(kinds[i].kind, "npc")) return 0;
         return yo3_added_join(folder, kinds[i].kind, leaf, out, size);
     }
     return 0;

@@ -122,8 +122,13 @@ function seatY(index) {
     return index == 0 ? 130 : 380;
 }
 
-// A seat's portrait: Kaiba Corporation's picture (512 square, the bust in the lower two thirds), as its own screen loads
-// them, in a clip above the frame, masked to the frame's inside (the mask is on the clip, which loading leaves alone).
+// A seat's portrait: the one the duel shows for them (its cockpit's 128 square face): a character's
+// `data/face/np<slot>f0.png`; yours the game's generic duelist `data/face/av0000.png` (your avatar's own face is a
+// texture the duel renders at its start, `game/face00`: absent on the map, and img:// of it breaks this movie), in a
+// clip above the frame, masked to the frame's inside (the mask is on the clip, which loading leaves alone).
+function pad3(n) {
+    return (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
+}
 function portrait(name, depth, x, y, slot) {
     var face = stage.createEmptyMovieClip(name + "face", depth);
     face._x = x;
@@ -143,24 +148,22 @@ function portrait(name, depth, x, y, slot) {
     mask.lineTo(x + 4, y + FRAME - 4);
     mask.endFill();
     mask._visible = false;
-    if (slot >= 0) {
+    if (slot >= 0 || slot == YOU) {
         var pic = face.createEmptyMovieClip("pic", 1);
-        pic._x = -FRAME * 0.22;
-        pic._y = -FRAME * 0.02;
-        pic._xscale = 100 * FRAME * 1.45 / 512;
-        pic._yscale = pic._xscale;
+        pic._x = 4;
+        pic._y = 4;
+        pic._xscale = pic._yscale = 100 * (FRAME - 8) / 128;
         // The mask is set once the picture has loaded: one set before a load does not survive it.
         var loader = new MovieClipLoader();
         loader.addListener({onLoadInit: function (target) {
             mask._visible = true;
             target.setMask(mask);
         }});
-        loader.loadClip("../npc/npcsel" + (slot < 10 ? "00" : (slot < 100 ? "0" : "")) + slot + ".png", pic);
+        loader.loadClip(slot == YOU ? "../face/av0000.png" : "../face/np" + pad3(slot) + "f0.png", pic);
     }
     return face;
 }
 
-// A plate's text, in a smaller size when it would not fit (long deck titles: "The Reign of "Obelisk"").
 function setPlate(plate, text) {
     for (var k in plate) {
         var t = plate[k];
