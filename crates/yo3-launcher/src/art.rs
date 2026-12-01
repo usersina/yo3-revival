@@ -94,6 +94,18 @@ pub fn downscale(rgba: &[u8], (w, h): (u32, u32), to: (u32, u32)) -> Vec<u8> {
     out
 }
 
+/// A PNG of `rgba` (`w`x`h`) in memory.
+pub(crate) fn encode_png((w, h): (u32, u32), rgba: &[u8]) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, w, h);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.write_header().and_then(|mut writer| writer.write_image_data(rgba)).map_err(io::Error::other)?;
+    }
+    Ok(bytes)
+}
+
 pub(crate) fn write_png(path: &Path, (w, h): (u32, u32), rgba: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension("png.tmp");
     {

@@ -99,22 +99,57 @@ pub const NO_PICTURE: &[u8] = include_bytes!("../assets/no-picture.png");
 /// Each added card's picture from the picture folder (`card/<id>.png`, `mini/<id>.png`: Desktop's Get pictures fetches
 /// them with the anime ones, by the card's official passcode) into `folder`, at every start, so a picture fetched since the
 /// last one shows. A card without one shows [`NO_PICTURE`] (and its thumbnail), never an empty frame.
+///
+/// Only what changed is written: every start goes through all the added cards (1560), and on Windows each file written is
+/// scanned by the antivirus, which made rewriting them all take minutes before the game could start.
 fn copy_pictures(folder: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>) {
     copy_fields(folder, added, pictures);
+    for kind in ["card", "mini"] {
+        if std::fs::create_dir_all(folder.join(kind)).is_err() { return }
+    }
     for card in &added.cards {
         let have = |kind: &str| pictures.map(|p| p.join(kind).join(format!("{}.png", card.cid))).filter(|p| p.is_file());
         let (face, mini) = (have("card"), have("mini"));
-        for (kind, from) in [("card", &face), ("mini", if face.is_some() { &mini } else { &None })] {
-            let to = folder.join(kind).join(format!("{}.png", card.cid));
-            if std::fs::create_dir_all(folder.join(kind)).is_err() { continue }
-            match (from, kind) {
-                (Some(from), _) => { let _ = std::fs::copy(from, &to); }
-                (None, "card") => { let _ = std::fs::write(&to, NO_PICTURE); }
-                // A downloaded face without its thumbnail: the game's own folder thumbnail is made from the face it shows.
-                (None, _) => { let _ = write_mini(face.as_deref(), &to); }
-            }
+        let at = |kind: &str| folder.join(kind).join(format!("{}.png", card.cid));
+        match &face {
+            Some(from) => copy_if_changed(from, &at("card")),
+            None => write_if_changed(&at("card"), NO_PICTURE),
+        }
+        match (&face, &mini) {
+            (Some(_), Some(from)) => copy_if_changed(from, &at("mini")),
+            // A downloaded face without its thumbnail: the game's own folder thumbnail is made from the face it shows.
+            (Some(face), None) => if !newer(&at("mini"), face) { let _ = write_mini(Some(face), &at("mini")); },
+            (None, _) => if let Some(bytes) = no_picture_mini() { write_if_changed(&at("mini"), bytes) },
         }
     }
+}
+
+/// Whether `to` was written after `from` changed last.
+fn newer(to: &Path, from: &Path) -> bool {
+    let changed = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    matches!((changed(to), changed(from)), (Some(to), Some(from)) if to >= from)
+}
+
+/// `from` copied to `to`, unless `to` is already a copy of it (as long, and written since `from` changed).
+fn copy_if_changed(from: &Path, to: &Path) {
+    let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
+    if len(to).is_some() && len(to) == len(from) && newer(to, from) { return }
+    let _ = std::fs::copy(from, to);
+}
+
+/// `bytes` written to `to`, unless it holds them already.
+fn write_if_changed(to: &Path, bytes: &[u8]) {
+    let same = std::fs::metadata(to).is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(to).is_ok_and(|b| b == bytes);
+    if !same { let _ = std::fs::write(to, bytes); }
+}
+
+/// [`NO_PICTURE`]'s thumbnail, made once.
+fn no_picture_mini() -> Option<&'static [u8]> {
+    static MINI: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+    MINI.get_or_init(|| {
+        let (w, h, rgba) = crate::art::decode_png(std::io::Cursor::new(NO_PICTURE)).ok()?;
+        crate::art::encode_png(crate::art::MINI, &crate::art::downscale(&rgba, (w, h), crate::art::MINI)).ok()
+    }).as_deref()
 }
 
 /// Each added Field Spell's duel field (`field/<id>.png`, 512x512: Desktop's Get pictures fetches EDOPro's) into `folder`,
@@ -126,13 +161,13 @@ fn copy_fields(folder: &Path, added: &yo3_data::added::Added, pictures: Option<&
         if std::fs::create_dir_all(&dir).is_err() { return }
         let (to, none) = (dir.join(format!("{}.png", card.cid)), dir.join(format!("{}.none", card.cid)));
         match pictures.map(|p| p.join("field").join(format!("{}.png", card.cid))).filter(|p| p.is_file()) {
-            Some(from) if std::fs::copy(&from, &to).is_ok() => { let _ = std::fs::remove_file(&none); }
-            _ => { let _ = std::fs::remove_file(&to); let _ = std::fs::write(&none, b""); }
+            Some(from) => { copy_if_changed(&from, &to); if to.is_file() { let _ = std::fs::remove_file(&none); } }
+            None => { let _ = std::fs::remove_file(&to); if !none.is_file() { let _ = std::fs::write(&none, b""); } }
         }
     }
 }
 
-/// The 50x72 thumbnail of `face` (or of [`NO_PICTURE`]) written to `to`.
+/// The 50x72 thumbnail of `face` written to `to`.
 fn write_mini(face: Option<&Path>, to: &Path) -> Result<(), String> {
     let (w, h, rgba) = match face {
         Some(face) => crate::art::decode_png(std::io::BufReader::new(std::fs::File::open(face).map_err(|e| e.to_string())?))?,
@@ -169,6 +204,35 @@ mod tests {
 
     fn quasar() -> yo3_data::added::Added {
         yo3_data::added::Added::parse(include_str!("../../../engine/added-cards.json")).unwrap()
+    }
+
+    /// Every start goes through the pictures again (`prepare` on a kept folder): what is already there is not written
+    /// again, since each file written on Windows is scanned (rewriting all 1560 cards' took minutes there).
+    #[test]
+    fn a_later_start_writes_no_picture_that_did_not_change() {
+        let dir = std::env::temp_dir().join(format!("yo3-added-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (folder, pictures) = (dir.join("list"), dir.join("art"));
+        let added = quasar();
+        let quasar = added.cards.iter().find(|c| c.name == "Shooting Quasar Dragon").unwrap().cid;
+        std::fs::create_dir_all(pictures.join("card")).unwrap();
+        std::fs::write(pictures.join(format!("card/{quasar}.png")), NO_PICTURE).unwrap();
+        copy_pictures(&folder, &added, Some(&pictures));
+        let written = |dir: &Path| -> Vec<(PathBuf, std::time::SystemTime)> {
+            ["card", "mini", "field"].iter().flat_map(|k| std::fs::read_dir(dir.join(k)).unwrap().flatten())
+                .map(|e| (e.path(), e.metadata().unwrap().modified().unwrap())).collect()
+        };
+        let before = written(&folder);
+        assert_eq!(before.iter().filter(|(p, _)| p.parent().unwrap().ends_with("card")).count(), added.cards.len());
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        copy_pictures(&folder, &added, Some(&pictures));
+        assert_eq!(written(&folder), before, "nothing rewritten");
+        // A picture fetched since is copied.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(pictures.join(format!("card/{quasar}.png")), b"newer").unwrap();
+        copy_pictures(&folder, &added, Some(&pictures));
+        assert_eq!(std::fs::read(folder.join(format!("card/{quasar}.png"))).unwrap(), b"newer");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
