@@ -480,7 +480,7 @@ pub(super) fn hint_words(hint: u64, lang: u32) -> Option<&'static str> {
 /// chain" stop), in the game's language as [`hint_words`] picks it. The client's own tables have no such line.
 pub(super) fn stop_words(lang: u32) -> (&'static str, &'static str) {
     match lang {
-        0 => ("現在発動できるカードや効果はありません。", "フィールドを確認しますか？"),
+        0 => ("現在発動できるカードや効果はありません。", "場を確認しますか？"),
         2 => ("Im Moment kann keine Karte und kein Effekt aktiviert werden.", "Das Spielfeld ansehen?"),
         3 => ("Aucune carte ni aucun effet ne peut être activé pour l'instant.", "Regarder le Terrain ?"),
         4 => ("Al momento non si può attivare nessuna carta o effetto.", "Controllare il Terreno?"),

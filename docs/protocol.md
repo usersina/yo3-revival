@@ -2562,35 +2562,41 @@ and the duel check's census (`duelcheck.rs` `ChanceMarks`: a chance with `spe_co
 it is a free-chain window with no chain, chain's end or summon marking it). Live 2026-12-01: two Dark General Freeds at
 the turn's start asked "Activate the effect of a card?" at level 3 under the default option; Yes searched a Giant Orc.
 
+On the levels (client behaviour confirmed: only three bands are observable, below 2 (0 and 1 act the same), 2–3 (the same), 4 and up; which windows the original judged "low priority" is Konami-server-only; `spe_count` is not a client field).
+
 **Stopping on request** (EDOPro's "always chain": `duelclient.cpp` MSG_SELECT_CHAIN, system strings 201 "No card or
 effect can be activated right now." and 202 "Check the field?"; never by default, as Manual would then ask at every
-window and each would cost a round trip). The connection DLL reads the left mouse button on each frame of the duel scene
-as `0x4C5560` does (the game object `0x40A500`'s `+0x770`, thiscall vtable `+4` with 0 the left button, 1 the right, 1 when
-held) while the duel plays (engine `[0x82D2C0]` `+0x284` clear, not in a replay); a hold of 500 ms or three presses within
-1.5 s sends `duelRequestName 0x7A17` (bare, as the settle answer, then quiet for a second; `chain-stop-logic.h`). The
-server's next chain chance for that player asks whatever it holds: with cards, at level 4; with none, a Yes/No (kind 2,
-which no option hides) with the two texts in the game's language through the DLL (`0x7A12`; the client's text tables have
-no such line) and the piles' command map under it. Yes asks again, No passes; a pile's view closing asks again, and the
-stop lasts until a chance asked under it is answered (a stop that arrives while a question is up waits for the next one).
-Status: confirmed live 2026-12-01 (headless NPC duel: the hold during Kaiba's turn reached the server, the next empty
-chance showed the question, "Your Graveyard" opened under it and a right-click brought it back, Yes asked again, No went
-on, duel check clean). The server answers empty chances as soon as the engine reaches them, ahead of the client's
-animations, so a stop asked during an animation lands at the next chance after the request arrives (live: a question
-sent 0.7 s before the request was answered normally, the next empty chance stopped). In an NPC duel the server plays
-on to the player's next prompt of their own, so a stop held during the opponent's turn usually lands after the player's
-next move (live: held in Kaiba's turn 7, the question came at the player's own summon in turn 8). A phase's own window
-asks a player only when something can be activated (processor.cpp, PhaseEvent: no MSG_SELECT_CHAIN when
-`select_chains` is empty), so the stop waits for a window after an event (a summon, an attack, a chain), as EDOPro's own
-"always chain" can only stop where the core asks.
+window and each would cost a round trip). The gesture is three quick clicks of the left mouse button while the duel
+plays: holding the button stays the game's own gesture (it shows a question below the player's Activation Message
+level, and the game's help for Auto Cancel teaches it), so a hold never stops. The connection DLL counts the presses
+(`WM_LBUTTONDOWN`, `WM_LBUTTONDBLCLK`) from the game thread's messages with a `WH_GETMESSAGE` hook on that thread alone,
+installed from the duel scene's update (`chain-stop.h`): sampling the button once per frame (the game object `0x40A500`'s
+`+0x770`, thiscall vtable `+4`, as `0x4C5560` reads it) missed quick clicks live under software rendering. A press counts
+only while the duel scene updates and plays (engine `[0x82D2C0]` `+0x284` clear: clicks while the game waits on the
+player are answers and start the count over; not in a replay). Three within 1.5 s send `duelRequestName 0x7A17` (bare,
+as the settle answer, from the next scene update; then quiet for a second; `chain-stop-logic.h`). The server's next
+chain chance for that player asks whatever it holds: with cards, at level 4; with none, a Yes/No (kind 2, which no
+option hides) with the two texts in the game's language through the DLL (`0x7A12`; the client's text tables have no such
+line) and the piles' command map under it. Yes asks again, No passes; a pile's view closing asks again, and the stop
+lasts until a chance asked under it is answered (a stop that arrives while a question is up waits for the next one).
+DUEL OPTIONS' three Activation Message descriptions (UI texts 13145 Auto Cancel, 13146 Semi Auto Cancel, 13147 Manual)
+gain a paragraph telling of the clicks, in all seven languages: the launcher's copy of the text tables
+(`yo3_data::added::text_files`, served by the DLL in place of the game's, `yo3_added_pack_path`), so only with a server
+that serves its added cards.
 
-Under each option (live 2026-12-01, the in-duel DUEL OPTIONS): Manual showed the turn's-start question (level 3); Auto
-Cancel answered it No by itself with nothing on screen; the stop's Yes/No showed under Auto Cancel. The game's own help
-for Auto Cancel tells players "To see these messages, hold the Left Mouse button", the same gesture as the stop, so an
-Auto Cancel player who holds it during an animation also arms a stop (one extra question at the next empty chance). The
-three-click gesture did not fire live: the DLL samples the button once per frame, and a quick click (press and release
-between two frames of the software-rendered client) is never seen; counting clicks would need the window's mouse
-messages (only `resolution.h` hooks the window procedure today, and only when the higher resolution is on).
-(client behaviour confirmed: only three bands are observable, below 2 (0 and 1 act the same), 2–3 (the same), 4 and up; which windows the original judged "low priority" is Konami-server-only; `spe_count` is not a client field). The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
+The server answers empty chances as soon as the engine reaches them, ahead of the client's animations, so a stop asked
+during an animation lands at the next chance after the request arrives. In an NPC duel the server plays on to the
+player's next prompt of their own, so a stop asked during the opponent's turn usually lands after the player's next move.
+A phase's own window asks a player only when something can be activated (processor.cpp, PhaseEvent: no
+MSG_SELECT_CHAIN when `select_chains` is empty), so the stop waits for a window after an event (a summon, an attack, a
+chain), as EDOPro's own "always chain" can only stop where the core asks.
+
+Status: confirmed live 2026-12-01 (headless NPC duels). Under each option, through the in-duel DUEL OPTIONS: Manual
+showed the turn's-start question (level 3); Auto Cancel answered it No by itself with nothing on screen; the stop's
+Yes/No showed under Semi Auto Cancel and Auto Cancel. The stop: during Kaiba's turn a 1.5 s hold sent nothing and three
+clicks sent `0x7A17`; three clicks on a question that was up sent nothing; the next empty chance showed the question,
+"Your Graveyard" opened under it and a right-click brought it back, Yes asked again, No went on; duel check clean. The
+Semi Auto Cancel description showed the clicks' paragraph after the game's own. The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
 is activated. ...' (8) for a card in the Spell/Trap zone (**guess**: no client code chooses between 7, 8 and 269, they are the dialog body's text), else "Activate the effect of a card?" (269). No
 answers no chain; Yes chains the only card, or opens the card list (one pick) with "Select effect to activate." (276),
 where no pick is no chain. A forced chain of several goes straight to the list; of one needs no choice. Live (two Set

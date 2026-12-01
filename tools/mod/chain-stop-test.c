@@ -1,32 +1,36 @@
-/* The stop request's gestures (chain-stop-logic.h), without the game: a hold, a burst of clicks, ordinary clicks. */
+/* The stop request's gesture (chain-stop-logic.h), without the game: three quick clicks, never fewer, slower or a hold. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "chain-stop-logic.h"
 
-/* Frames every 16 ms from `from` to `to` with the button `held`: how many requests went out. */
-static int frames(Yo3ChainStop *s, int held, unsigned from, unsigned to) {
+/* Presses at the given times: how many requests went out. */
+static int presses(Yo3ChainStop *s, const unsigned *at, unsigned n) {
     int sent = 0;
-    for(unsigned t = from; t < to; t += 16) sent += yo3_chain_stop_step(s, held, t);
+    for(unsigned i = 0; i < n; ++i) sent += yo3_chain_stop_press(s, at[i]);
     return sent;
 }
 
 int main(void) {
     Yo3ChainStop s; memset(&s, 0, sizeof s);
-    assert(frames(&s, 0, 1000, 2000) == 0);
-    /* An ordinary click (150 ms) and a drag-length press under the hold time: nothing. */
-    assert(frames(&s, 1, 2000, 2150) == 0 && frames(&s, 0, 2150, 3000) == 0);
-    assert(frames(&s, 1, 3000, 3400) == 0 && frames(&s, 0, 3400, 6000) == 0);
-    /* A hold: one request, however long it lasts. */
-    assert(frames(&s, 1, 6000, 9000) == 1 && frames(&s, 0, 9000, 10000) == 0);
-    /* Three clicks within 1.5 s: one request; two are not enough, nor three spread out. */
-    assert(frames(&s, 1, 20000, 20100) + frames(&s, 0, 20100, 20300) + frames(&s, 1, 20300, 20400) + frames(&s, 0, 20400, 20600) == 0);
-    assert(frames(&s, 1, 20600, 20700) == 1 && frames(&s, 0, 20700, 22000) == 0);
-    assert(frames(&s, 1, 30000, 30100) + frames(&s, 0, 30100, 31000) + frames(&s, 1, 31000, 31100) + frames(&s, 0, 31100, 32000) == 0);
-    assert(frames(&s, 1, 32000, 32100) == 0 && frames(&s, 0, 32100, 33000) == 0);
-    /* Right after a request, quiet: a burst at once doesn't send another. */
-    assert(frames(&s, 1, 40000, 41000) == 1 && frames(&s, 0, 41000, 41100) == 0);
-    assert(frames(&s, 1, 41100, 41200) + frames(&s, 0, 41200, 41300) == 0);
-    puts("PASS: a hold or three quick clicks ask to stop once; ordinary clicks never");
+    /* One click, two clicks, a hold (one press however long): nothing. */
+    assert(presses(&s, (unsigned[]){1000}, 1) == 0);
+    yo3_chain_stop_reset(&s);
+    assert(presses(&s, (unsigned[]){5000, 5200}, 2) == 0);
+    yo3_chain_stop_reset(&s);
+    /* Three within 1.5 s: one request; three spread out: none. */
+    assert(presses(&s, (unsigned[]){10000, 10200, 10400}, 3) == 1);
+    assert(presses(&s, (unsigned[]){20000, 21000, 22000}, 3) == 0);
+    /* Clicks that answered the game (a reset between) don't add up. */
+    yo3_chain_stop_reset(&s);
+    assert(presses(&s, (unsigned[]){30000, 30200}, 2) == 0);
+    yo3_chain_stop_reset(&s);
+    assert(presses(&s, (unsigned[]){30400}, 1) == 0);
+    /* Six quick clicks: one request (a burst, then quiet). */
+    yo3_chain_stop_reset(&s);
+    assert(presses(&s, (unsigned[]){40000, 40150, 40300, 40450, 40600, 40750}, 6) == 1);
+    /* A later burst asks again. */
+    assert(presses(&s, (unsigned[]){50000, 50200, 50400}, 3) == 1);
+    puts("PASS: three quick clicks ask to stop once; fewer, slower, a hold or clicks that answered the game never");
     return 0;
 }

@@ -781,7 +781,7 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
 /// duel faces.
-const FILES_FORMAT: &str = "files 7 ";
+const FILES_FORMAT: &str = "files 8 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -828,7 +828,26 @@ pub fn anime_pack_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) 
     Ok(vec![(format!("data/pack/{ANIME_PACK}.y3a"), yo3_proto::frame(&pack.encode()))])
 }
 
-/// The UI text tables with the server's own texts (the Anime Collection's, the custom NPCs'), all seven languages.
+/// DUEL OPTIONS' Activation Message descriptions (UI texts: Auto Cancel, Semi Auto Cancel, Manual), which gain a
+/// paragraph on the chain stop (three quick clicks, `tools/mod/chain-stop.h`).
+pub const ACTIVATION_MESSAGE_TEXTS: [u32; 3] = [13145, 13146, 13147];
+
+/// The chain stop's paragraph in a language of [`LANGUAGES`], in the game's own words for its descriptions (the German
+/// "du", the Japanese 場の確認).
+pub fn chain_stop_help(lang: &str) -> &'static str {
+    match lang {
+        "F" => "Pour vous arrêter et regarder le terrain même quand aucune carte ne peut être activée, cliquez trois fois rapidement avec le clic gauche de la souris pendant le duel.",
+        "G" => "Um anzuhalten und das Spielfeld anzusehen, auch wenn keine Karte aktiviert werden kann, klicke während des Duells dreimal schnell mit der linken Maustaste.",
+        "I" => "Per fermarti e controllare il terreno anche quando nessuna carta può essere attivata, fai clic tre volte rapidamente con il Pulsante Sinistro del mouse durante il duello.",
+        "J" => "発動できるカードがない時でも場の確認を行うには、デュエル中にマウスの左ボタンを素早く3回クリックしてください。",
+        "K" => "발동할 수 있는 카드가 없을 때에도 필드를 확인하려면, 듀얼 중에 왼쪽 마우스 버튼을 빠르게 세 번 클릭하세요.",
+        "S" => "Para detenerte y revisar el campo aunque no se pueda activar ninguna carta, haz clic tres veces rápidamente con el botón izquierdo del ratón durante el duelo.",
+        _ => "To stop and check the field even when no card can be activated, click the Left Mouse button three times quickly while the duel plays.",
+    }
+}
+
+/// The UI text tables with the server's own texts (the Anime Collection's, the custom NPCs'), all seven languages, and
+/// the Activation Message descriptions with the chain stop's paragraph ([`chain_stop_help`]).
 pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut texts: Vec<(u32, String)> = vec![];
     if !anime_pack_tiers(added).is_empty() {
@@ -839,15 +858,18 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
     }
     texts.extend(added.banlists.iter().map(|b| (b.name_id, b.name.clone())));
     texts.extend(added.avatar_items.iter().map(|i| (i.text_id, i.name.clone())));
-    if texts.is_empty() {
-        return Ok(vec![]);
-    }
-    let texts: Vec<(u32, &str)> = texts.iter().map(|(id, t)| (*id, t.as_str())).collect();
     let mut out = vec![];
     for lang in LANGUAGES {
         let name = format!("data/text/txttbl_{lang}.bin");
         let Some(table) = read(&name) else { continue };
-        out.push((name.clone(), with_texts(&table, &texts).map_err(|e| format!("{name}: {e}"))?));
+        let game = crate::parse_texts(&table);
+        let help = ACTIVATION_MESSAGE_TEXTS.iter().filter_map(|id| Some((*id, format!("{}\n\n{}", game.get(id)?, chain_stop_help(lang)))));
+        let all: Vec<(u32, String)> = texts.iter().cloned().chain(help).collect();
+        if all.is_empty() {
+            continue;
+        }
+        let all: Vec<(u32, &str)> = all.iter().map(|(id, t)| (*id, t.as_str())).collect();
+        out.push((name.clone(), with_texts(&table, &all).map_err(|e| format!("{name}: {e}"))?));
     }
     Ok(out)
 }
@@ -1625,6 +1647,29 @@ mod tests {
         let texts = text_files(&|name| files.get(name).cloned(), &added).unwrap();
         assert_eq!(texts.len(), LANGUAGES.len());
         assert!(texts.iter().all(|(_, table)| crate::parse_texts(table).get(&26900).map(String::as_str) == Some("Azure Spiky Hair")));
+    }
+
+    #[test]
+    fn the_activation_message_descriptions_tell_of_the_chain_stop_in_every_language() {
+        // DUEL OPTIONS' Activation Message describes each option (UI texts 13145-13147); the launcher's copy of the text
+        // tables adds the three quick clicks that stop at the next chain chance (tools/mod/chain-stop.h), after the
+        // game's own words, whatever the server adds or not.
+        let mut files: HashMap<String, Vec<u8>> = HashMap::new();
+        for lang in LANGUAGES {
+            let game: Vec<(u32, String)> = ACTIVATION_MESSAGE_TEXTS.iter().map(|id| (*id, format!("{lang} option {id}"))).collect();
+            let game: Vec<(u32, &str)> = game.iter().map(|(id, t)| (*id, t.as_str())).collect();
+            files.insert(format!("data/text/txttbl_{lang}.bin"), with_texts(&[0u8; 8], &game).unwrap());
+        }
+        let out: HashMap<String, Vec<u8>> = text_files(&|name| files.get(name).cloned(), &Added::default()).unwrap().into_iter().collect();
+        assert_eq!(out.len(), LANGUAGES.len());
+        for lang in LANGUAGES {
+            let texts = crate::parse_texts(&out[&format!("data/text/txttbl_{lang}.bin")]);
+            for id in ACTIVATION_MESSAGE_TEXTS {
+                assert_eq!(texts[&id], format!("{lang} option {id}\n\n{}", chain_stop_help(lang)), "{lang} {id}");
+            }
+        }
+        assert!(chain_stop_help("E").contains("three times quickly"));
+        assert!(text_files(&|_| None, &Added::default()).unwrap().is_empty(), "no game tables: nothing to write");
     }
 
     #[test]
