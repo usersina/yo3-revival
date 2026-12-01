@@ -401,7 +401,7 @@ static int tag_hall_install(void) {
     VirtualProtect(slot,sizeof *slot,previous,&previous);
     yo3_invoke_after=tag_hall_after_invoke;
     tag_partner_end_hook=tag_partner_end;
-    tag_cutin_log_install();
+    tag_cutin_install();
     return 1;
 }
 #endif

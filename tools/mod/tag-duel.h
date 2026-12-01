@@ -178,115 +178,102 @@ __asm__(
     "    popl %ebx\n"
     "    ret\n");
 
-/* The duel's turn cut-ins: DuelCutin (the duel scene's component key 15) holds a model a side, +0x7C yours (an
- * effect::CutinForAvatar) and +0x80 the computer's (an effect::CutinForNPC, vtable 0x7AF694, +0xE4 its character), made
- * by 0x50F450 from the duel's player blocks (+0x70, 0x408 bytes a side: +0x400 the side's NPC id, 0 for you). The block's
- * id also picks the lines (0x505F85: the slot (id - 120) / 3 + 1 and the level's section). So in a tag duel the one whose
- * turn it is speaks: on the computer side its model (+0x80), the block's id, lines and name follow the swap. Yours stays
- * your avatar's (a model of your partner's attached to DuelCutin mid-duel crashed the game: roadmap). Found through the
- * component tree (ui-state.h). */
-static struct { void *scene; BYTE *cutin, *avatar, *leader, *partner; int leader_id; } tag_cut;
-static BYTE *tag_setup_owner, *tag_setup_partner;
-static BYTE *tag_duel_cutin(void *scene) {
-    if(tag_cut.scene==scene && tag_cut.cutin) return tag_cut.cutin;
-    static Yo3UiComponent all[400];
-    int n=ui_components(ui_read,NULL,(uint32_t)(uintptr_t)game_address(0x82f7c0),(uint32_t)(uintptr_t)game_address(0x403c00),all,400);
-    for(int k=0;k<n;++k) {
-        if(strcmp(all[k].name,"DuelCutin")) continue;
-        memset(&tag_cut,0,sizeof tag_cut);
-        tag_cut.scene=scene;
-        tag_cut.cutin=(BYTE *)(uintptr_t)all[k].object;
-        tag_cut.avatar=*(BYTE **)(tag_cut.cutin+0x7c);
-        BYTE *npc=*(BYTE **)(tag_cut.cutin+0x80);
-        BYTE *blocks=*(BYTE **)(tag_cut.cutin+0x70);
-        tag_cut.leader=npc && *(void **)npc==game_address(0x7af694) ? npc : NULL;
-        tag_cut.leader_id=blocks ? *(int *)(blocks+0x408+0x400) : 0;
-        if(tag_setup_owner==tag_cut.cutin) tag_cut.partner=tag_setup_partner;
-        return tag_cut.cutin;
-    }
-    return NULL;
-}
+/* The duel's turn cut-ins (docs/client-internals.md, "The duel's cut-ins"). DuelManager (component 0xFFFFD8FD, vtable
+ * 0x7B317C) makes a model a side in its setup task 0x50F450 from the duel's player blocks (0x408 bytes a side: +0x400 the
+ * NPC id, 0 for you; +0x3C4 the name; +0x44 thirty speech strings 0x1C apart), an effect::CutinForAvatar for you and an
+ * effect::CutinForNPC for an NPC, adds each as its child (vtable +0x38, key = side) and keeps them at +0x7C/+0x80; the duel
+ * scene copies those two pointers into DuelCutin's +0x7C/+0x80 once (0x51382B). A cut-in is set up by 0x505EA0 (stdcall,
+ * DuelCutin; +0x34 the side, +0x38 the situation), which reads everything of the speaker then and there: the line
+ * block+0x44+0x1C*situation, the NPC id for the background (cutin_bg_npc%02d) and the model [+0x7C+4*side] it hands
+ * to the queued task (+0x84). So a tag partner speaks by being, during that one call, the side's speaker: their model,
+ * id, name and line in place, everything put back right after (the queued task keeps what the call took). */
+
 /* The game's std::wstring (MSVC: +4 the text, inline while the capacity at +0x18 is under 8; +0x14 the length) and its
  * assignment from a C string (the msvcp import at 0x758354, as 0x50600B uses it). */
 static const wchar_t *tag_wstr(BYTE *s) { return *(unsigned *)(s+0x18)>=8 ? *(const wchar_t **)(s+4) : (const wchar_t *)(s+4); }
 static void tag_wstr_set(BYTE *s, const wchar_t *text) {
     ((void (__attribute__((thiscall)) *)(void *,const wchar_t *))*(void **)game_address(0x758354))(s,text);
 }
-
-/* A side's lines and name in its player block: the 23 situations' speech strings (+0x44, 0x1C apart: 1 the draw, 2 a
- * summon, ...; the index the cut-in reads at 0x505F69) and the name (+0x3C4) the speech bubble shows. The lines are left
- * to the game's own rule for an NPC's: a string "/preset N" is looked up as text (N + 400) * 100 + the situation when the
- * cut-in plays (0x505FC1), and N = the NPC id + 100 is that NPC's block, 50000 + 100 * id (Kaiba, 123: 62301 "My
- * Turn! Draw!"), where the launcher also writes a custom NPC's lines (docs/custom-npcs.md). Any NPC, the game's or ours. */
-static void tag_block_speaker(BYTE *block, int npc_id, const wchar_t *name) {
-    wchar_t preset[16];
-    _snwprintf(preset,16,L"/preset %d",npc_id+100);
-    preset[15]=0;
-    for(unsigned i=0;i<23;++i) tag_wstr_set(block+0x44+i*0x1c,preset);
-    if(name && name[0]) tag_wstr_set(block+0x3c4,name);
+/* A UI text as the block loader takes an NPC's (0x51C4F0: 0x51E6C0, stdcall (table, id), the text object's +0xC table,
+ * else its +0x10 when empty), or an empty string. */
+static const wchar_t *tag_ui_text(unsigned id) {
+    BYTE *texts=(BYTE *)game_address(0x82eba0);
+    typedef const wchar_t *(__attribute__((stdcall)) *Lookup)(void *,unsigned);
+    const wchar_t *t=((Lookup)game_address(0x51e6c0))(*(void **)(texts+0xc),id);
+    if(!t || !t[0]) t=((Lookup)game_address(0x51e6c0))(*(void **)(texts+0x10),id);
+    return t?t:L"";
 }
 
-/* The computer's partner gets a model of their own, made and attached where and as the duel makes the leader's: the
- * cut-in setup task (0x50F450, thiscall on DuelCutin, queued by 0x50FB9A) builds both sides' models and adds each as
- * a child (vtable +0x38) in its first state (+0xBC 0 -> 1). Wrapped, its first state also builds the partner's
- * (Kaiba Corporation's choice from the hall, tag-hall.h) and adds it under a key of ours, 0x5F2; its next state waits
- * for the models to load as for the game's own. Made later, at a swap, the body was still loading in the first
- * cut-ins; attached later it crashed the game, and unattached it never moved (the cut-in never ended). The children are
- * freed with the duel (DuelCutin's destructor 0x5050B0 frees neither model), so +0x80 may point at either. */
+/* Who speaks for each side now (the tag marker's swaps): the partner's NPC id while they play, else 0 (the side's own). */
+static int tag_speaker_id[2];
+/* The computer partner's model: made in DuelManager's setup with the leader's, the same way (the ctor 0x4E3B90 with EDI the
+ * slot; any slot, as the DLL lifts the constructor's limit of 25 for custom NPCs, card-profile.h), added as its child under a
+ * key of ours (0x5F2; a key in use would add nothing and it would never tick) and started once hidden (+0x58 (0x12, 0, 0, 0),
+ * as Kaiba Corporation's scene starts its own) so its body loads before its first cut-in. */
 static unsigned tag_hall_partner_id;
+static BYTE *tag_duel_partner;
 static void (__attribute__((thiscall)) *tag_setup_original)(void *);
-static void __attribute__((thiscall,force_align_arg_pointer)) tag_setup_hook(BYTE *self) {
-    int state=*(int *)(self+0xbc);
-    tag_setup_original(self);
-    if(state!=0 || *(int *)(self+0xbc)!=1 || tag_hall_partner_id<120) return;
+static void __attribute__((thiscall,force_align_arg_pointer)) tag_setup_hook(BYTE *manager) {
+    int state=*(int *)(manager+0xbc);
+    tag_setup_original(manager);
+    if(state!=0 || *(int *)(manager+0xbc)!=1) return;
+    tag_duel_partner=NULL;
+    tag_speaker_id[0]=tag_speaker_id[1]=0;
+    if(tag_hall_partner_id<120) return;
     BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
     void *mem=app?((void *(__attribute__((cdecl)) *)(unsigned))game_address(0x6d67c4))(0xf4):NULL;
     if(!mem) return;
-    /* Any slot: the DLL lifts the constructor's limit of 25 for custom NPCs (card-profile.h). */
     BYTE *model=tag_cutin_new_thunk(mem,*(void **)(app+0xc8),(int)(tag_hall_partner_id-120)/3,0);
-    ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)self)[0x38/4])(self,model,0x5f2);
-    tag_setup_owner=self;
-    tag_setup_partner=model;
+    ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)manager)[0x38/4])(manager,model,0x5f2);
+    ((unsigned (__attribute__((thiscall)) *)(void *,int,int,int,int))(*(DWORD **)model)[0x58/4])(model,0x12,0,0,0);
+    tag_duel_partner=model;
     char line[120];
     snprintf(line,sizeof line,"[YO3 MOD] tag: the computer partner's cut-in model (npc %u) made with the leader's\r\n",tag_hall_partner_id);
     tag_log(line);
 }
-static void tag_setup_install(void) {
-    static const BYTE prologue[]={0x6a,0xff,0x68,0xf1,0xa6,0x74,0x00};
-    yo3_detour(0x50f450,prologue,sizeof prologue,(void *)tag_setup_hook,(void **)&tag_setup_original);
-}
 
-static void tag_cutin_turn(void *scene, unsigned side, int partner_slot, int partner_id, int partner_plays, const wchar_t *name) {
-    BYTE *cutin=tag_duel_cutin(scene);
-    BYTE *blocks=cutin?*(BYTE **)(cutin+0x70):NULL;
-    /* Without a model of the partner's (a duel not from the hall) the leader's model, lines and id stay. */
-    if(!blocks || !side || !tag_cut.leader || tag_cut.leader_id<120 || !tag_cut.partner) return;
-    (void)partner_slot;
-    int speaks=partner_plays;
-    *(BYTE **)(cutin+0x80)=speaks?tag_cut.partner:tag_cut.leader;
-    int *id=(int *)(blocks+0x408+0x400);
-    *id=partner_plays?partner_id:tag_cut.leader_id;
-    tag_block_speaker(blocks+0x408,*id,name);
-    char line[200], said[64];
-    WideCharToMultiByte(CP_UTF8,0,tag_wstr(blocks+0x408+0x44+0x1c),-1,said,sizeof said,NULL,NULL);
-    snprintf(line,sizeof line,"[YO3 MOD] tag: side %u cut-in the %s's (npc %d, %s model, lines \"%s\")\r\n",side,
-        partner_plays?"partner":"leader",*id,speaks?"their":"the leader's",said);
-    tag_log(line);
+/* 0x505EA0 wrapped: on the computer side, while its partner plays, the partner is the speaker for the call. */
+static int (__attribute__((stdcall)) *tag_cutin_original)(void *);
+static int __attribute__((stdcall,force_align_arg_pointer)) tag_cutin_hook(BYTE *cutin) {
+    int side=*(int *)(cutin+0x34)&1, situation=*(int *)(cutin+0x38);
+    int id=tag_speaker_id[side];
+    BYTE *blocks=*(BYTE **)(cutin+0x70);
+    if(side!=1 || id<120 || !tag_duel_partner || !blocks || situation<0 || situation>=30) return tag_cutin_original(cutin);
+    BYTE *block=blocks+side*0x408, *line=block+0x44+situation*0x1c, *name=block+0x3c4;
+    BYTE **model=(BYTE **)(cutin+0x7c+side*4);
+    static wchar_t saved_line[512], saved_name[64];
+    wcsncpy(saved_line,tag_wstr(line),511); saved_line[511]=0;
+    wcsncpy(saved_name,tag_wstr(name),63); saved_name[63]=0;
+    int saved_id=*(int *)(block+0x400);
+    BYTE *saved_model=*model;
+    /* The partner's own: the NPC loader's rule (0x51C4F0): lines (id + 500) * 100 + n, name 21000 + 2 * slot. */
+    *(int *)(block+0x400)=id;
+    tag_wstr_set(line,tag_ui_text((unsigned)(id+500)*100+(unsigned)situation));
+    tag_wstr_set(name,tag_ui_text(21000+2*(unsigned)((id-120)/3)));
+    *model=tag_duel_partner;
+    int r=tag_cutin_original(cutin);
+    *model=saved_model;
+    *(int *)(block+0x400)=saved_id;
+    tag_wstr_set(line,saved_line);
+    tag_wstr_set(name,saved_name);
+    char log[200];
+    snprintf(log,sizeof log,"[YO3 MOD] tag: cut-in side %d situation %d by the partner (npc %d, model state %d, played %d)\r\n",
+        side,situation,id,*(int *)(tag_duel_partner+0x74),r);
+    tag_log(log);
+    return r;
 }
 
 /* Each cut-in as it starts (the models' +0x58, shared by both classes: 0x4E2B90 the avatar's, 0x4E3D00 an NPC's; the
- * motion's index, its variant, a card, a flag), logged during a tag duel with whose model it is and the side's NPC id:
- * which character, motion and lines a turn's cut-in plays, without watching (tools/client/cutins.py). */
+ * motion's index, its variant, a card, a flag), logged during a tag duel with whose model it is: which character and motion
+ * a turn's cut-in plays, without watching (tools/client/cutins.py). */
 typedef unsigned (__attribute__((thiscall)) *TagCutinStart)(void *,int,int,int,int);
 static TagCutinStart tag_start_avatar, tag_start_npc;
 static void tag_cutin_note(BYTE *model, int motion) {
-    if(!tag_cut.cutin) return;
-    int side=*(BYTE **)(tag_cut.cutin+0x80)==model ? 1 : 0;
-    BYTE *blocks=*(BYTE **)(tag_cut.cutin+0x70);
-    const char *whose=model==tag_cut.avatar?"your avatar's":model==tag_cut.partner?"the computer partner's":side?"the computer leader's":"a";
+    if(!tag_duel_partner && !tag_speaker_id[0] && !tag_speaker_id[1]) return;
+    int npc=*(void **)model==game_address(0x7af694);
+    const char *whose=model==tag_duel_partner?"the computer partner's":npc?"an NPC's":"your avatar's";
     char line[200];
-    snprintf(line,sizeof line,"[YO3 MOD] tag: cut-in side %d %s model (character %d) motion %d, npc %d\r\n",side,whose,
-        *(void **)model==game_address(0x7af694)?*(int *)(model+0xe4):-1,motion,blocks?*(int *)(blocks+side*0x408+0x400):-1);
+    snprintf(line,sizeof line,"[YO3 MOD] tag: cut-in %s model (character %d) motion %d\r\n",whose,npc?*(int *)(model+0xe4):-1,motion);
     tag_log(line);
 }
 static unsigned __attribute__((thiscall)) tag_start_avatar_hook(void *self,int a,int b,int c,int d) {
@@ -297,9 +284,16 @@ static unsigned __attribute__((thiscall)) tag_start_npc_hook(void *self,int a,in
     tag_cutin_note(self,a);
     return tag_start_npc(self,a,b,c,d);
 }
-static void tag_cutin_log_install(void) {
-    /* Not yet: the partner's own model at the cut-in setup is untested (the duel's cut-ins are being mapped first). */
-    (void)tag_setup_install;
+static void tag_cutin_install(void) {
+    /* 0x50F450 starts push -1, push 0x74A6F1 (its exception handler: an absolute address, relocated with the image). */
+    BYTE setup[7]={0x6a,0xff,0x68};
+    DWORD handler=(DWORD)(uintptr_t)game_address(0x74a6f1);
+    memcpy(setup+3,&handler,4);
+    static const BYTE cutin[]={0x55,0x8b,0xec,0x83,0xe4,0xf8};
+    int a=yo3_detour(0x50f450,setup,sizeof setup,(void *)tag_setup_hook,(void **)&tag_setup_original);
+    int b=yo3_detour(0x505ea0,cutin,sizeof cutin,(void *)tag_cutin_hook,(void **)&tag_cutin_original);
+    char line[96]; snprintf(line,sizeof line,"[YO3 MOD] tag: cut-in hooks %s, %s\r\n",a?"setup":"no setup",b?"cut-in":"no cut-in");
+    tag_log(line);
     static const DWORD tables[2]={0x7af394,0x7af694}, wanted[2]={0x4e2b90,0x4e3d00};
     TagCutinStart *saved[2]={&tag_start_avatar,&tag_start_npc};
     void *hooks[2]={(void *)tag_start_avatar_hook,(void *)tag_start_npc_hook};
@@ -333,9 +327,11 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         }
     }
     int partner_plays=(face&YO3_TAG_NPC)!=0 && tag_partner_face[side];
-    if(tag_partner_face[side])
-        tag_cutin_turn(scene,side,(int)TAG_SLOT(tag_partner_face[side]),(int)(120+3*TAG_SLOT(tag_partner_face[side])+TAG_LEVEL(tag_partner_face[side])),
-            partner_plays,slot && slot<=YO3_TEXT_SLOTS ? dialog_texts[slot-1] : NULL);
+    if(tag_partner_face[side]) {
+        tag_speaker_id[side]=partner_plays ? (int)(120+3*TAG_SLOT(tag_partner_face[side])+TAG_LEVEL(tag_partner_face[side])) : 0;
+        snprintf(line,sizeof line,"[YO3 MOD] tag: side %u cut-in the %s's (npc %d)\r\n",side,partner_plays?"partner":"leader",tag_speaker_id[side]);
+        tag_log(line);
+    }
     void **wanted=partner_plays?tag_partner_faces[side]:tag_own_faces[side];
     /* The portrait's sprite (+0x2C + side * 4) may not be made yet at the duel's opening: 0x4F81D0 reads it unchecked. */
     if(memcmp(set,wanted,sizeof tag_own_faces[side])) {

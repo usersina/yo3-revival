@@ -5,7 +5,7 @@ cut-in frames, each labelled with whose turn it is.
 
     tools/client/cutins.py [--duel] [--until TEXT] [--count N] [--after 20] [--seconds 300] [--frames 60] [--out DIR]
 
-It records the game window as it plays (ffmpeg's x11grab, 6 frames a second, on the instance's private display), so
+It answers chain questions No. It records the game window as it plays (ffmpeg's x11grab, 6 frames a second, on the instance's private display), so
 no cut-in is missed; without ffmpeg it shoots the window every half second instead.
 
 With --duel it first brings the client from the map into a tag duel (tools/client/npc-duel.py --hall --second: the
@@ -32,6 +32,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 VCLIENT = os.environ.get('YO3_VCLIENT', str(ROOT / 'tools/client/vclient.sh'))
 END_PHASE = (795, 240)
+# A chain question's No ("... is activated. Chain another card or effect?"), clicked each round: elsewhere it lands on
+# the field's empty row.
+CHAIN_NO = (718, 407)
 DISPLAYS = {'': ':77', 'b': ':78', 'c': ':79'}
 
 
@@ -77,7 +80,9 @@ class Recorder:
         folder.mkdir(parents=True, exist_ok=True)
         self.start = time.time()
         self.proc = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-f', 'x11grab', '-framerate', str(self.FPS),
-                                      '-video_size', f'{w}x{h}', '-i', f'{display()}+{x},{y}', str(folder / '%05d.png')],
+                                      '-video_size', f'{w}x{h}', '-i', f'{display()}+{x},{y}',
+                                      # Constant frames a second, so a frame's number is its time.
+                                      '-vf', f'fps={self.FPS}', str(folder / '%05d.png')],
                                      stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def stop(self):
@@ -141,10 +146,11 @@ def stamp(ts):
 
 
 def is_cutin(png):
-    """The cut-in's pale blue sky at the top middle (the duel field is dark wood there)."""
+    """A cut-in's background at the top middle: bright, green above red (Kaiba's pale blue, Joey's green...), where the
+    duel field is dark red-brown wood (and the janken screen dark blue)."""
     from PIL import Image
     r, g, b = Image.open(png).convert('RGB').getpixel((512, 60))
-    return b > 150 and g > 120
+    return g > 100 and g > r
 
 
 def sheet(frames, out):
@@ -188,6 +194,7 @@ def main(argv=None):
         print('cutins.py: no ffmpeg or no window: shooting every half second instead', file=sys.stderr)
     deadline, stop_at, partner_turn, seen = time.monotonic() + args.seconds, None, False, 0
     while time.monotonic() < deadline and (stop_at is None or time.monotonic() < stop_at):
+        vclient('click', *CHAIN_NO)
         if vclient('click', *END_PHASE).returncode != 0:
             print('cutins.py: no game window (did the game crash?)', file=sys.stderr)
             break

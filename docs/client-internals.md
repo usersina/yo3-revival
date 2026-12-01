@@ -662,10 +662,24 @@ janken but our model isn't: its node would stay in the 3D scene every duel cut-i
 (`call("Janken.beginScene")`) the DLL takes it out as the game takes a model's node out when it changes character
 (`0x4E4640`: node `+0x40`, `+0x44`, then the model forgets it) and puts the leader's back at the origin.
 
-**The duel's cut-ins.** DuelScene is the app's component key 200; its child DuelCutin (key 15) holds the two models,
-`+0x7C` the player's avatar (`effect::CutinForAvatar`) and `+0x80` the NPC's (`effect::CutinForNPC`, `+0xE4` its
-character). At each tag swap on the computer side the DLL sets that model's character (`+0x90`) to whoever plays,
-the partner's on their turns and the leader's back on theirs, so a turn's cut-in shows the one who speaks.
+**The duel's cut-ins.** DuelManager (component `0xFFFFD8FD`, vtable `0x7B317C`) makes them: its setup task `0x50F450`
+(queued at `0x50FB9A`, state at `+0xBC`) builds in state 0 a model a side from the duel's player blocks (`+0x58`, 0x408
+bytes a side: `+0x400` the NPC id, 0 for the player; `+0x3C4` the name; `+0x44` thirty speech strings 0x1C apart),
+`effect::CutinForAvatar` for the player and `effect::CutinForNPC` (ctor `0x4E3B90`, EDI the slot) for an NPC, adds each
+as its child (vtable `+0x38` = `0x403C00`, key = side: a component ticks only as a child, through its parent's forward
+`0x403B40`) and keeps them at `+0x7C`/`+0x80`; DuelScene (key 200) copies the two pointers into its DuelCutin's
+`+0x7C`/`+0x80` once (`0x51382B`). DuelCutin (vtable `0x7B29D8`) is no container: its `+0x38` is data, and adding a
+child to it crashed the game. A cut-in is set up by `0x505EA0` (stdcall, DuelCutin; `+0x34` the side, `+0x38` the
+situation), which reads the speaker's block then and there (the line `block+0x44+0x1C*situation`, `+0x44` = slot + 1 for
+the background `cutin_bg_npc%02d`, the frequency counters) and hands `[+0x7C + 4*side]` to the queued task `0x5061C0`
+(`+0x84`): its state 0 starts the model (`+0x58`), state 1 waits for it to be ready (`+0x6C`) and shows it, state 2 waits
+for its animation to end (`+0x70`), so a model that doesn't tick hangs the duel. A model loads at its first `+0x58` or
+`+0x90` (state `+0x74`: 4 loaded and hidden, 5 showing). In a tag duel the DLL makes the computer partner's
+CutinForNPC in DuelManager's state 0, the same way, adds it under key `0x5F2` and starts it once hidden
+(`+0x58(0x12, 0, 0, 0)`) so its body is loaded by its first turn; then, during each `0x505EA0` on that side while the
+partner plays, the partner is the speaker: their model at `+0x80`, their NPC id, line (text `(id + 500) * 100 +
+situation`) and name (text `21000 + 2 * slot`), all put back after the call (the queued task keeps what it took). Any
+NPC id works, custom ones too.
 The game's own 2D figure mode (`showCharacter`, `npcFigure`) is code without a clip: the movie no longer has it.
 
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's

@@ -2152,10 +2152,12 @@ Spell/Trap turns face up to activate (227 times) and after the ChainSet of a han
 the server. `0x505EA0` first offers an animated cut-in ("my_effect", "your_effect", "npc_effect"
 options): by a frequency table per situation (NPCs `0x788BEC`: the first time always, then every 2nd to 8th; the
 draw every 8th) it plays the character's own animation with its built-in line; otherwise the slot's text shows in a
-speech bubble with the speaker's name. A slot reading `/preset N` is replaced by a built-in line. **An NPC's slots are
-all set to `/preset 0`** by the duel's player setup (the branch around `0x428295`'s caller, slots listed at
-`0x792660`), so its bubbles show its built-in lines (Pegasus' draw: text 63501 "My turn now!", 63502 "I think I'll
-play..."), whatever the roster item carries: speech fields sent in an NPC's `0x2711` item were ignored (live,
+speech bubble with the speaker's name. A slot reading `/preset N` (one digit: `L"/preset %1d"`) is replaced by a
+built-in line. **An NPC's slots hold its own lines**: the duel's block loader (`0x51BF90` → the NPC loader `0x51C4F0`)
+fills them from the NPC id, UI text `(id + 500) * 100 + slot`, and its name from text `21000 + 2 * ((id - 120) / 3)`
+(Pegasus' draw: text 63501 "My turn now!", 63502 "I think I'll play..."; seen live in a tag duel, 2026-12-01: Kaiba's
+slot 1 held "My Turn!\nDraw!"). The `/preset 0` fill around `0x428295` (slots listed at `0x792660`) is the avatar settings
+screen's, the player's own. So whatever the roster item carries: speech fields sent in an NPC's `0x2711` item were ignored (live,
 2026-11-13). Our NPCs speak in the chat window instead (`crates/yo3-server/src/banter.rs`, lines in `npc_lines.txt`):
 a `0x2455` push to the player's front connection (`{from_id: npc_id, pname, chat_type: 0, chat_str}`), sent as the
 client plays the moment it belongs to (see the chat table above). Not sent, with reasons
