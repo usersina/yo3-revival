@@ -811,10 +811,12 @@ impl Backend {
         let game = Path::new(&settings.game_dir);
         let body = yo3_server::added_cards_offline(game, data.as_deref())?;
         let added = yo3_data::added::Added::parse(&body).map_err(anyhow::Error::msg)?;
+        let listed = started.elapsed();
         let base = yo3_launcher::added::base_for(&self.root.join("profiles"));
         let done = yo3_launcher::added::prepare(&base, game, &added, Some(&yo3_launcher::art::folder_in(&self.root)))?;
         let Some(folder) = done.folder else { let _ = std::fs::remove_file(self.added_cards_marker()); return Ok(()) };
-        self.diagnostics.line(&format!("Added cards: {} card(s) prepared for the game in {:.1} s ({} file(s) written)", added.cards.len(), started.elapsed().as_secs_f32(), done.written));
+        self.diagnostics.line(&format!("Added cards: {} card(s) prepared for the game in {:.1} s ({:.1} s for the server's list, {} file(s) written)",
+            added.cards.len(), started.elapsed().as_secs_f32(), listed.as_secs_f32(), done.written));
         std::fs::write(self.added_cards_marker(), format!("{}folder {}\n", self.added_cards_key(settings), folder.display()))?;
         Ok(())
     }

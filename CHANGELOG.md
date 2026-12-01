@@ -13,15 +13,16 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.33 (2026-12-01)
 
 - **Play no longer fails with "The server did not become ready within 10 seconds".** On some Windows PCs (an antivirus
   scanning every file, a slower disk) your own server took longer than the launcher waited. It now waits as long as
   the server is still starting, CANCEL stops it at once, and if a start really fails the message shows the server's
   last steps.
-- **The first Play after an update is much faster.** The new cards' files for your game are prepared right after the
-  launcher starts ("Preparing the new cards for your game…", a few seconds), not while the game waits; on a Windows test
-  PC that wait was over two minutes. Every later Play skips the work: before, each one rewrote over 3,000 card pictures.
+- **The first Play after an update is much faster.** The new cards' files for your game are prepared once, right after the
+  launcher starts: PREPARING… with "Preparing the new cards for your game…" (about half a minute on a Windows test PC,
+  where it used to take over two minutes inside Play, with the game waiting). Every later Play skips the work: before,
+  each one rewrote over 3,000 card pictures. The files also take 60% less disk space.
 - **Starting the game is more patient on slow PCs**, from loading the connection to the first duel's rules engine.
 
 ## v0.1.32 (2026-12-01)

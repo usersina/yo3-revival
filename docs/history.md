@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-01 — Play on a slow Windows PC: "did not become ready within 10 seconds"](#2026-12-01--play-on-a-slow-windows-pc-did-not-become-ready-within-10-seconds)
 - [2026-12-01 — Tag duels against the computer, phase 1: the Tag Duel Hall (#97)](#2026-12-01--tag-duels-against-the-computer-phase-1-the-tag-duel-hall-97)
 - [2026-11-29 — Release CI back on the home runner, built once and tested once](#2026-11-29--release-ci-back-on-the-home-runner-built-once-and-tested-once)
 - [2026-11-20 · Staff MFA and a restore rehearsal on the hosted server](#2026-11-20--staff-mfa-and-a-restore-rehearsal-on-the-hosted-server)
@@ -69,6 +70,25 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-01 — Play on a slow Windows PC: "did not become ready within 10 seconds"
+
+A player could no longer start Singleplayer after updating to v0.1.31: "The server did not become ready within 10
+seconds." Nothing in v0.1.31 had changed the start; measured with the released v0.1.32 on the Windows 11 VM, Play's steps
+were several times as slow as on Linux and the fixed limits had no room left:
+
+- Desktop's engine check (all the card data loaded, before every Play) 4.4 s, then the server 5 s (0.4 s on Linux; 0.8 s
+  started alone on the same VM): half of the 10 s, so a slower PC or a heavier antivirus went over.
+- The first Play after an update: the helper built the added cards' files for 2 min 12 s while the game waited. Every
+  Play also rewrote all 1560 cards' pictures (1.7 s on Linux), and building the files took 15.7 s on Linux, 13.6 of it
+  drawing the custom NPCs' portraits one after another and 1.5 s decoding every card name again for each added card.
+
+Fixed in v0.1.33: the server is waited for while it runs (90 s for one that hangs, CANCEL stops it, a failure quotes its
+last lines); the engine check runs once per engine; the NPCs are drawn on every core and the names decoded once (3.7 s);
+a later start writes nothing (0.05 s); identical files are written once and hard-linked (313 MB → 128 MB); Desktop builds
+the files after its start-up check (PREPARING…, from the server's own list: `yo3_server::added_cards_offline`); and a
+review of every fixed limit on the start path raised the ones a slow PC could reach (the features table lists them).
+On the VM afterwards: PREPARING… 33.6 s once, then Play to a resumed game in 21 s with the server ready in 5.7 s.
 
 ## 2026-12-01 — Tag duels against the computer, phase 1: the Tag Duel Hall (#97)
 
