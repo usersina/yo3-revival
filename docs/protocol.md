@@ -1440,6 +1440,7 @@ We send request `0x200D` (**guess**: no reader).
 | 0xE                      | none: Card Swap is done (state 4, once the front answered its `0x1F4F` with `0x22CA` or `0x22CB`); then the next janken (`0x50F690`), so the server answers 1500 | `0x50FDF0` (DuelManager)                  |
 | 0xF                      | `player`, `autoSet` (duel options; live on entering the duel field: `{player 0, autoSet 1}`); `autoSet` 0: the player places cards (see "Places")                | `0x515790`, `0x4A0390`                    |
 | `0x7A13` (Revival)       | `seq`: the batch ending with settle marker `0x5F1 {seq}` has played (issue #11; see "Duel clocks")                                                                 | the connection DLL (`duel-observer.h`)    |
+| `0x7A17` (Revival)       | none: the player asks to stop at the next chain chance (EDOPro's "always chain", on request; see "Activation Message")                                         | the connection DLL (`chain-stop.h`)       |
 
 **Janken** (who goes first; JankenScene `0x518400`, `duel_janken.swf`). Engine commands, all confirmed live:
 
@@ -2557,6 +2558,25 @@ triggers, which the core sends with no timing; and any window an engine update a
 end, a summon) is for the player's own next prompt: the other side's may come first. Scenario tests on the real core:
 `card_scenarios.rs` (Solemn Judgment on a Normal, Flip and Special Summon; Time Machine and Rope of Life at the Damage
 Step's end, whose chance the core sends with DESTROY|TOGRAVE timing; two Dark General Freeds at the turn's start)
+and the duel check's census (`duelcheck.rs` `ChanceMarks`: a chance with `spe_count` the default would skip fails unless
+it is a free-chain window with no chain, chain's end or summon marking it). Live 2026-12-01: two Dark General Freeds at
+the turn's start asked "Activate the effect of a card?" at level 3 under the default option; Yes searched a Giant Orc.
+
+**Stopping on request** (EDOPro's "always chain": `duelclient.cpp` MSG_SELECT_CHAIN, system strings 201 "No card or
+effect can be activated right now." and 202 "Check the field?"; never by default, as Manual would then ask at every
+window and each would cost a round trip). The connection DLL reads the left mouse button on each frame of the duel scene
+as `0x4C5560` does (the game object `0x40A500`'s `+0x770`, thiscall vtable `+4` with 0 the left button, 1 the right, 1 when
+held) while the duel plays (engine `[0x82D2C0]` `+0x284` clear, not in a replay); a hold of 500 ms or three presses within
+1.5 s sends `duelRequestName 0x7A17` (bare, as the settle answer, then quiet for a second; `chain-stop-logic.h`). The
+server's next chain chance for that player asks whatever it holds: with cards, at level 4; with none, a Yes/No (kind 2,
+which no option hides) with the two texts in the game's language through the DLL (`0x7A12`; the client's text tables have
+no such line) and the piles' command map under it. Yes asks again, No passes; a pile's view closing asks again, and the
+stop lasts until a chance asked under it is answered (a stop that arrives while a question is up waits for the next one).
+Status: confirmed live 2026-12-01 (headless NPC duel: the hold during Kaiba's turn reached the server, the next empty
+chance showed the question, "Your Graveyard" opened under it and a right-click brought it back, Yes asked again, No went
+on, duel check clean). The server answers empty chances as soon as the engine reaches them, ahead of the client's
+animations, so a stop asked during an animation lands at the next chance after the request arrives (live: a question
+sent 0.7 s before the request was answered normally, the next empty chance stopped).
 (client behaviour confirmed: only three bands are observable, below 2 (0 and 1 act the same), 2–3 (the same), 4 and up; which windows the original judged "low priority" is Konami-server-only; `spe_count` is not a client field). The question names the chain's last link (MSG_CHAINING, until CHAIN_END): 'The effect of "%s" is activated. Chain another card or effect?' (7), '"%s"
 is activated. ...' (8) for a card in the Spell/Trap zone (**guess**: no client code chooses between 7, 8 and 269, they are the dialog body's text), else "Activate the effect of a card?" (269). No
 answers no chain; Yes chains the only card, or opens the card list (one pick) with "Select effect to activate." (276),

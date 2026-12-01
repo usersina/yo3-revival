@@ -431,6 +431,11 @@ duel connection `[0x82D2C4]`'s vtable `+0x50`, as the phase button does (`0x5211
 `[0x82D2C0]` `+0` is 1) but not the player's input flag `+0x284`, which the input wait 4 and a card list `0x37` set
 (`0x523062`): the marker comes before them. Unsettled after 30 s it gives up (the server's allowance stands).
 
+The same update hook polls `tools/mod/chain-stop.h`: the left mouse button as the Activation Message check reads it
+(`0x4C5560`: `0x40A500()` `+0x770` is an input object, thiscall vtable `+4` with the button, 0 left, 1 right, returning 1
+while held), only while the engine's input flag `+0x284` is clear; a hold or a burst of clicks sends `duelRequestName
+0x7A17` through the same request path (`duel_request_send`), the stop docs/protocol.md describes under "Activation Message".
+
 ### Rental Card List's Return button (issue #13)
 
 `tools/mod/rental-return.h` (pure parts in `rental-return-logic.h`, tested by `rental-return-test.c`) gives the Borrowed

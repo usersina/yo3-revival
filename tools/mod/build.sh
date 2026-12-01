@@ -33,6 +33,7 @@ PY
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-profile-test.exe card-profile-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-profile-hook-test.exe card-profile-hook-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-signout-test.exe signout-test.c
+"$CC" -O2 -Wall -Wextra -Werror -o build/yo3-chain-stop-test.exe chain-stop-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-chat-lobby-test.exe chat-lobby-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-added-cards-test.exe added-cards-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-avatar-items-test.exe avatar-items-test.c

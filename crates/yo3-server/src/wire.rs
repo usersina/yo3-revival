@@ -220,6 +220,10 @@ pub mod request {
         /// duelRequestName of a dialog text of the server's own {slot, text} (Revival, read by the connection DLL,
         /// `tools/mod/dialog-text.h`). The stock pump (0x5233A0) drops it: only cases 0x10-0x15 do anything (0x52341C).
         REVIVAL_TEXT = 0x7A12,
+        /// Client duelRequestName (bare) of the connection DLL (Revival, `tools/mod/chain-stop.h`): the player held the
+        /// left mouse button or clicked repeatedly while the duel played, asking to stop at the next chain chance even
+        /// with nothing to activate (EDOPro's "always chain", on request).
+        REVIVAL_STOP = 0x7A17,
     }
 }
 
@@ -295,6 +299,7 @@ pub mod dialog {
         /// the timing.
         EFFECT = 3,
         WITH_CARDS = 0xFF,
+        LEVEL_ALWAYS = 4,
         LEVEL_EVENT = 3,
         LEVEL_PHASE = 1,
         LEVEL_UNFIT = 0,

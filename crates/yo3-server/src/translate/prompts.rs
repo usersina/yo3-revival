@@ -554,6 +554,21 @@ impl Translator {
         let forced = chain.forced;
         let window_event = self.after_chain || self.summon_window;
         let free_chain = self.window.and_then(chain_window) == Some(ChainWindow::FreeChain);
+        // The stop lasts until the chance is answered: a pile's view closing asks the same prompt again.
+        let stop = self.stop;
+        self.stopping = stop;
+        if selects.is_empty() && stop && !forced {
+            // EDOPro's "always chain", asked for: system strings 201 and 202, as a Yes/No no Activation Message option
+            // hides, the piles clickable under it. Yes asks again (another look), No goes on.
+            let mut out = self.pile_views_under_question();
+            let (nothing, look) = stop_words(self.lang);
+            let nothing = self.text(&mut out, nothing);
+            let look = self.text(&mut out, look);
+            out.extend(message(&[entry::TEXT | nothing, entry::LINE_BREAK, entry::TEXT | look]));
+            out.push(Cmd::Dialog { kind: dialog::YES_NO, message: dialog::FROM_ENTRIES, param: 0 }.message());
+            self.pending = Some(m.clone());
+            return Prompt::Client(out);
+        }
         if selects.is_empty() {
             return Prompt::Answer(Response::Chain(None).json());
         }
@@ -587,7 +602,10 @@ impl Translator {
         // chance right after a chain (Doppelwarrior, 2026-11-22), the window to negate a summon, which comes with no timing
         // (Solemn Judgment, #105), the Damage Step's end (Time Machine, Rope of Life), the turn's start, and any window an
         // engine update adds.
-        let level = if chain.spe_count == 0 {
+        let level = if stop {
+            // Asked to stop: the question shows whatever the player's option.
+            dialog::LEVEL_ALWAYS
+        } else if chain.spe_count == 0 {
             dialog::LEVEL_UNFIT
         } else if self.chaining.is_some() || timing & !QUIET_TIMINGS != 0 || window_event || !free_chain {
             dialog::LEVEL_EVENT
@@ -767,6 +785,10 @@ impl Translator {
             return None;
         }
         let m = self.pending.take()?;
+        // A chance with cards answered: the player's stop (`chain_chance`) is used up.
+        if matches!(&ask, Ask::Chain(c) if !c.selects.is_empty()) {
+            self.stop &= !std::mem::take(&mut self.stopping);
+        }
         let answer = match &ask {
             Ask::EffectYn(_) => Response::EffectYn(count == 1).json(),
             Ask::YesNo(_) => Response::YesNo(count == 1).json(),
@@ -789,6 +811,14 @@ impl Translator {
             },
             Ask::Option(o) if (count as usize) < o.options.len() => self.chosen_option(o, count as usize),
             Ask::Option(o) => self.chosen_option(o, 0),
+            Ask::Chain(c) if c.selects.is_empty() => {
+                // The stop's question (`chain_chance`): Yes is another look, No goes on.
+                if count == 1 {
+                    return Some(self.prompt(&m));
+                }
+                self.stop &= !std::mem::take(&mut self.stopping);
+                Response::Chain(None).json()
+            }
             Ask::Chain(c) if !self.chain_list && count == 1 && c.selects.len() > 1 => {
                 self.chain_list = true;
                 self.picks.clear();

@@ -476,6 +476,20 @@ pub(super) fn hint_words(hint: u64, lang: u32) -> Option<&'static str> {
 }
 
 
+/// EDOPro's system strings 201 "No card or effect can be activated right now." and 202 "Check the field?" (the "always
+/// chain" stop), in the game's language as [`hint_words`] picks it. The client's own tables have no such line.
+pub(super) fn stop_words(lang: u32) -> (&'static str, &'static str) {
+    match lang {
+        0 => ("現在発動できるカードや効果はありません。", "フィールドを確認しますか？"),
+        2 => ("Im Moment kann keine Karte und kein Effekt aktiviert werden.", "Das Spielfeld ansehen?"),
+        3 => ("Aucune carte ni aucun effet ne peut être activé pour l'instant.", "Regarder le Terrain ?"),
+        4 => ("Al momento non si può attivare nessuna carta o effetto.", "Controllare il Terreno?"),
+        5 => ("Ahora mismo no se puede activar ninguna carta ni efecto.", "¿Revisar el Campo?"),
+        6 => ("지금 발동할 수 있는 카드나 효과가 없습니다.", "필드를 확인하겠습니까?"),
+        _ => ("No card or effect can be activated right now.", "Check the field?"),
+    }
+}
+
 /// How many characters fit on one of the Select dialog's labels (one line; live, 57 of Pyramid Energy's 61 showed).
 pub(super) const LABEL_CHARS: usize = 56;
 

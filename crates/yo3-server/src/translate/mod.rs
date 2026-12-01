@@ -507,6 +507,10 @@ pub struct Translator {
     /// A summon is under way (MSG_SUMMONING, SPSUMMONING, FLIPSUMMONING): the chance that follows is the window to
     /// negate it (Solemn Judgment, Solemn Warning), which the core sends with no timing and no chain (#105).
     summon_window: bool,
+    /// The player asked to stop (`ClientRequest::Stop`): the next chain chance asks whatever it holds, once.
+    stop: bool,
+    /// The pending chain chance was asked under the stop: answering it uses the stop up.
+    stopping: bool,
     /// The chain's last link (MSG_CHAINING) until the chain ends, and each link's {player, zone} by its number - 1.
     chaining: Option<Chaining>,
     chain: Vec<(u32, u32)>,
@@ -767,6 +771,8 @@ impl Translator {
             window: None,
             after_chain: false,
             summon_window: false,
+            stop: false,
+            stopping: false,
             chaining: None,
             in_battle: false,
             battle_phase: false,

@@ -1,6 +1,7 @@
 #ifndef YO3_DUEL_OBSERVER_H
 #define YO3_DUEL_OBSERVER_H
 #include "duel-snapshot.h"
+#include "chain-stop.h"
 static struct { uint32_t schema,sequence,inventory,stats,scene; DWORD started; int active; } duel_pending;
 /* Issue #11: the server ends the batch of the player it waits on with engine command 0x5F1 {seq}
  * (crates/yo3-server/src/clock.rs, SETTLE). The scene pops a command only when the ones before it have played
@@ -37,7 +38,7 @@ static void duel_observer_log(const char *status,const Yo3Snapshot *snapshot) {
  * duelRequestName, sent through the duel connection 0x82D2C4's vtable +0x50), but not in a replay (the engine
  * 0x82D2C0's +0 is 1). Unlike the player's requests it doesn't wait for the input flag (+0x284, set when the input
  * wait 4 or a card list 0x37 pops, 0x523062): the marker comes before those. */
-static void duel_settle_send(uint32_t seq) {
+static void duel_request_send(unsigned name, const char *key_name, uint32_t value) {
     BYTE *engine=*(BYTE **)game_address(0x82d2c0);
     void *sender=*(void **)game_address(0x82d2c4);
     if(!engine || !sender || engine[0]==1) return;
@@ -50,9 +51,8 @@ static void duel_settle_send(uint32_t seq) {
     void *map=*(void **)(request+0x60);
     typedef void (__attribute__((thiscall)) *SetUint)(void *,GameString,unsigned);
     GameString key; game_string(&key,"duelRequestName");
-    ((SetUint)(*(DWORD **)map)[0x14/4])(map,key,YO3_SETTLED);
-    game_string(&key,"seq");
-    ((SetUint)(*(DWORD **)map)[0x14/4])(map,key,seq);
+    ((SetUint)(*(DWORD **)map)[0x14/4])(map,key,name);
+    if(key_name) { game_string(&key,key_name); ((SetUint)(*(DWORD **)map)[0x14/4])(map,key,value); }
     ((void (__attribute__((thiscall)) *)(void *,void *))(*(DWORD **)sender)[0x50/4])(sender,request);
     *(DWORD *)request=(DWORD)(uintptr_t)game_address(0x7955f4);
     ((void (__attribute__((thiscall)) *)(void *))game_address(0x40a210))(request);
@@ -66,7 +66,7 @@ static void duel_settle_poll(void *scene) {
     int state=yo3_duel_snapshot(duel_read,NULL,duel_settle.scene,local,&snapshot);
     if(state==0) return;
     duel_settle.active=0;
-    if(state==1) duel_settle_send(duel_settle.seq);
+    if(state==1) duel_request_send(YO3_SETTLED,"seq",duel_settle.seq);
 }
 static void duel_observer_poll(void *scene) {
     if(!duel_pending.active) return;
@@ -102,6 +102,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_upda
     ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
     duel_observer_poll(scene);
     duel_settle_poll(scene);
+    chain_stop_poll();
 }
 static int duel_observer_install(void) {
     BYTE *base=(BYTE *)GetModuleHandleA(NULL);

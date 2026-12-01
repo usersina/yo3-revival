@@ -1798,6 +1798,48 @@ fn in_an_npc_duel_the_npcs_own_prompts_leave_the_players_chance_alone() {
 }
 
 #[test]
+fn a_player_who_asks_to_stop_gets_the_next_chance_even_with_nothing_to_activate() {
+    // EDOPro's "always chain" (duelclient.cpp, MSG_SELECT_CHAIN: system strings 201 "No card or effect can be activated
+    // right now." and 202 "Check the field?"), on request only: the connection DLL sends duelRequestName 0x7A17 when the
+    // player holds the left button or clicks repeatedly while the duel plays (tools/mod/chain-stop.h). The next chance
+    // asks always: an empty one as a Yes/No (which no Activation Message option hides) with the piles clickable under
+    // it, Yes asking again (another look), No going on; one with cards at level 4. Never sent without the request.
+    use yo3_server::duel::ClientRequest;
+    let mut t = with_cards();
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4201 }] }),
+        json!({ "type": 50, "cid": 4201, "from": { "controller": 1, "location": 2, "sequence": 0, "position": 10 },
+            "to": { "controller": 0, "location": 16, "sequence": 0, "position": 1 } })]);
+    let empty = json!({ "type": 16, "player": 0, "spe_count": 0, "forced": false, "hint_timing": 0, "hint_timing_other": 0,
+        "selects": [] });
+    let passed = match t.prompt(&empty) { Prompt::Answer(a) => a, other => panic!("an empty chance is answered: {other:?}") };
+    let stop = Message::reply(0x200C).with("duelRequestName", Value::U32(0x7A17));
+    let Some(request) = ClientRequest::of(&stop) else { panic!("0x7A17 is the stop request") };
+    assert!(t.request(request).is_none(), "the request itself sends nothing");
+    let asked = t.prompt(&empty);
+    let texts: Vec<String> = server_texts(&asked).into_iter().map(|(_, text)| text).collect();
+    assert_eq!(texts, ["No card or effect can be activated right now.", "Check the field?"]);
+    let commands = client_commands(asked);
+    assert_eq!(commands.last().map(|&(id, p)| (id, p[0])), Some((0x36, 2)), "a Yes/No question: {commands:?}");
+    assert_eq!(commands.first().map(|&(id, p)| (id, p[0])), Some((4, 2)), "the piles can be clicked under it (the input wait after their command map): {commands:?}");
+    assert_eq!(server_texts(&t.prompt(&empty)).len(), 2, "a pile's view closing asks again: the question again");
+    assert!(matches!(t.dialog_result(1), Some(Prompt::Client(_))), "Yes: another look");
+    assert_eq!(t.dialog_result(0), Some(Prompt::Answer(passed.clone())), "No goes on");
+    assert_eq!(t.prompt(&empty), Prompt::Answer(passed), "one stop per request");
+    // A stop that comes while a question is up waits for the next chance: that question was asked before it.
+    let card = json!({ "type": 16, "player": 0, "spe_count": 1, "forced": false, "hint_timing": 0x40, "hint_timing_other": 0,
+        "selects": [card_at(0, 8, 0, 4101)] });
+    assert_eq!(chain_level(&mut t, card), 3);
+    t.request(ClientRequest::of(&stop).unwrap());
+    t.dialog_result(0);
+    let unfit = json!({ "type": 16, "player": 0, "spe_count": 0, "forced": false, "hint_timing": 0, "hint_timing_other": 0,
+        "selects": [card_at(0, 8, 0, 4101)] });
+    assert_eq!(chain_level(&mut t, unfit.clone()), 4, "a chance with a card, at the level that always shows");
+    assert_eq!(chain_level(&mut t, unfit.clone()), 4, "asked again (a pile's view closed): still");
+    t.dialog_result(0);
+    assert_eq!(chain_level(&mut t, unfit), 0, "answered: the stop is used up");
+}
+
+#[test]
 fn the_cores_chain_windows_are_all_classified() {
     // A census of the core's own source, like ENGINE_MESSAGES for its message types: every window it marks with MSG_HINT
     // HINT_EVENT (processor.cpp) has a row in CHAIN_WINDOWS, and the Phase rows are exactly the values its PhaseEvent

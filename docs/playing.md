@@ -45,8 +45,15 @@ summon from it is possible; click it anyway to look through it (**See Details**)
 
 **Main Menu → DUEL OPTIONS** sets how duels behave for you. With **Auto Card Placing** OFF you choose the zone for each
 monster, Spell and Trap you put on the field (a prompt, then a click on a free zone); ON, the game picks for you.
-**Activation Message** decides how often the game asks whether to activate a card. On the default (Semi Auto Cancel), it
-always asks for effects used during a phase, such as Stardust Dragon returning in the End Phase.
+**Activation Message** decides how often the game asks whether to activate a card, as EDOPro's chain buttons do. On the
+default (Semi Auto Cancel) it asks whenever a card of yours could respond (a summon, an attack, a monster destroyed, a
+phase's effects such as Stardust Dragon returning in the End Phase) and skips only the quiet moments (the end of your
+opponent's Main Phase, the Battle Step); Manual asks at all of those too, and Auto Cancel at none. Holding the left mouse
+button makes the game ask anyway, holding the right one skips. To stop the duel and look at the field even when nothing
+can be activated, hold the left mouse button (or click it three times quickly) while the duel plays: at the next chance
+the game asks "No card or effect can be activated right now. Check the field?". While it is up you can click a
+Graveyard or banished pile and look at any card; **Yes** asks again, **No** goes on. The stop lands at the next chance
+after your click reaches the server, so in a fast exchange it may come a moment later than you clicked.
 
 Each NPC plays in character and talks in the chat window below the field, with its name in red. Yami Yugi, Yugi,
 Jaden and Yusei draw the card they need, and Maximillion Pegasus can see your hand and your Set cards, unless you wear

@@ -89,7 +89,7 @@ and Scripts; players can use VxKex at their own risk ([launcher](launcher.md#win
       3. [x] A scenario test per response window (Flip and Special Summon negation, the Damage Step's end and start, the
          turn start, after a chain in an NPC duel), and a self-play census in the duel check that fails on a chance
          with `spe_count > 0` the player's default would skip.
-      4. EDOPro's "Always chain": a stop at a chance where nothing can be activated, with its texts "No card or effect
+      4. [x] EDOPro's "Always chain": a stop at a chance where nothing can be activated, with its texts "No card or effect
          can be activated right now. Check the field?" (EDOPro's system strings 201, 202). Never sent by default (a round
          trip per window, and Manual would ask at every one): the DLL tells the server the player wants to stop (the left
          button held while the duel plays, or repeated clicks), and the next empty chance becomes a question the game

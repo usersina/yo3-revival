@@ -37,6 +37,10 @@ impl Translator {
                 None
             }
             ClientRequest::RightClick => self.finish(),
+            ClientRequest::Stop => {
+                self.stop = true;
+                None
+            }
             ClientRequest::Hand(_) | ClientRequest::Order(_) | ClientRequest::Swapped | ClientRequest::Options { .. } | ClientRequest::Settled(_) => None,
         }
     }

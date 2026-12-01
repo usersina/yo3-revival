@@ -166,6 +166,8 @@ pub enum ClientRequest {
     Options { auto_place: bool },
     /// The connection DLL's settle answer {seq} (`clock::SETTLED`).
     Settled(u32),
+    /// The connection DLL's stop request (`request::REVIVAL_STOP`): the next chain chance asks, whatever it holds.
+    Stop,
 }
 
 impl ClientRequest {
@@ -185,6 +187,7 @@ impl ClientRequest {
             request::SWAPPED => ClientRequest::Swapped,
             request::DUEL_OPTIONS => ClientRequest::Options { auto_place: int("autoSet") != Some(0) },
             crate::clock::SETTLED => ClientRequest::Settled(int("seq").unwrap_or(0)),
+            request::REVIVAL_STOP => ClientRequest::Stop,
             _ => return None,
         })
     }
