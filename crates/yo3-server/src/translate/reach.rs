@@ -31,6 +31,15 @@ impl Translator {
                     }
                 }
             }
+            // A card's several effects in the Select dialog (#98): each label's result.
+            Some(Prompt::Client(_)) if matches!(t.asking, Asking::Steps(Steps::Effects { .. })) => {
+                let n = if let Asking::Steps(Steps::Effects { candidates, .. }) = &t.asking { candidates.len() } else { 0 };
+                for i in 0..n {
+                    if let Some(Prompt::Answer(r)) = t.clone().dialog_result(i as u32) {
+                        reachable.push(r);
+                    }
+                }
+            }
             Some(Prompt::Client(_)) if matches!(t.asking, Asking::DirectAttack(_)) => {
                 if let Some(Prompt::Answer(r)) = t.clone().dialog_result(1) {
                     reachable.push(r);

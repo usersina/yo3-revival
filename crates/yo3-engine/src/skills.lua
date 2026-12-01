@@ -57,6 +57,8 @@ end
 
 -- A testing aid (the server's --duel-field, scenario tests): when the duel starts, before the opening hands are drawn,
 -- the first card `code` of the player's Deck or Extra Deck goes to `loc` (the core's location bits) in position `pos`.
+-- LOCATION_DECK puts it on top of the Deck (the server sends those last first, so they end in the order given: the
+-- opening hands are drawn from them); LOCATION_EXTRA leaves an Extra Deck card where it is.
 -- The core reports the move as any other, so the client sees the card arrive. A monster put on the field this way was
 -- not summoned: effects that count its materials see none, and a Fusion, Synchro or Ritual Monster was never properly
 -- summoned, so nothing can Special Summon it from the Graveyard later (summon it in the test instead).
@@ -68,7 +70,9 @@ function YO3Skill.Spawn(p,code,loc,pos)
 		-- By the card's own passcode: an anime version (513000031) answers IsCode to its game card's (its alias) only.
 		local tc=Duel.GetFirstMatchingCard(function(c) return c:GetOriginalCode()==code or c:IsCode(code) end,p,LOCATION_DECK+LOCATION_EXTRA,0,nil)
 		if tc then
-			if loc==LOCATION_HAND then Duel.SendtoHand(tc,nil,REASON_RULE)
+			if loc==LOCATION_EXTRA then
+			elseif loc==LOCATION_DECK then Duel.MoveSequence(tc,SEQ_DECKTOP)
+			elseif loc==LOCATION_HAND then Duel.SendtoHand(tc,nil,REASON_RULE)
 			elseif loc==LOCATION_GRAVE then Duel.SendtoGrave(tc,REASON_RULE)
 			elseif loc==LOCATION_REMOVED then Duel.Remove(tc,POS_FACEUP,REASON_RULE)
 			elseif loc==LOCATION_SZONE and tc:IsType(TYPE_FIELD) then
@@ -82,6 +86,140 @@ function YO3Skill.Spawn(p,code,loc,pos)
 			end
 		end
 		e:Reset()
+	end)
+	Duel.RegisterEffect(e,p)
+end
+
+-- Debug duels (issue #104, the server's `debug-duels` setting): a hidden power of the player's, which the server
+-- activates for them when a `!dev` command waits. Its operation asks the player which command to run and with what (a
+-- number, a card), and the server answers those questions from the command itself: everything the duel does stays an
+-- answer to a question, so the duel bot's copies and the recordings replay it as they replay any duel. It is a
+-- continuous FREE_CHAIN effect, which the core lists among the Main and Battle Phase choices (and offers at quieter
+-- moments) without a chain: nothing answers it, nothing sees it activate.
+--
+-- The questions, each after a hint of its skill string (cards.rs `skill_string`): 2 the command (a number: 0 done), 3
+-- a card (a card declaration), 4 one digit of a number (base YO3Dev.BASE, the most significant first).
+YO3Dev={BASE=200}
+YO3Dev.DESC=(0x7FF00000<<20)|2
+local DEV_CARD, DEV_DIGIT=(0x7FF00000<<20)|3, (0x7FF00000<<20)|4
+local digits={}
+for i=0,YO3Dev.BASE-1 do digits[#digits+1]=i end
+local function number(p,width)
+	local n=0
+	for _=1,width do
+		Duel.Hint(HINT_SELECTMSG,p,DEV_DIGIT)
+		n=n*YO3Dev.BASE+Duel.AnnounceNumber(p,table.unpack(digits))
+	end
+	return n
+end
+-- Where `place` and `move` put a card (the second number of those commands).
+YO3Dev.HAND, YO3Dev.DECK_TOP, YO3Dev.DECK_BOTTOM, YO3Dev.EXTRA, YO3Dev.GRAVE = 1, 2, 3, 4, 5
+YO3Dev.BANISHED, YO3Dev.BANISHED_DOWN, YO3Dev.MZONE, YO3Dev.SZONE, YO3Dev.FZONE = 6, 7, 8, 9, 10
+local function put(tc,p,place,pos,zone)
+	if place==YO3Dev.HAND then Duel.SendtoHand(tc,p,REASON_RULE)
+	elseif place==YO3Dev.DECK_TOP then Duel.SendtoDeck(tc,p,SEQ_DECKTOP,REASON_RULE)
+	elseif place==YO3Dev.DECK_BOTTOM then Duel.SendtoDeck(tc,p,SEQ_DECKBOTTOM,REASON_RULE)
+	elseif place==YO3Dev.EXTRA then Duel.SendtoDeck(tc,p,SEQ_DECKTOP,REASON_RULE)
+	elseif place==YO3Dev.GRAVE then Duel.SendtoGrave(tc,REASON_RULE)
+	elseif place==YO3Dev.BANISHED then Duel.Remove(tc,POS_FACEUP,REASON_RULE)
+	elseif place==YO3Dev.BANISHED_DOWN then Duel.Remove(tc,POS_FACEDOWN,REASON_RULE)
+	elseif place==YO3Dev.FZONE then Duel.MoveToField(tc,p,p,LOCATION_FZONE,pos,true)
+	else
+		local loc=place==YO3Dev.MZONE and LOCATION_MZONE or LOCATION_SZONE
+		local mask=0
+		if zone<5 then mask=1<<zone else
+			for i=0,4 do if Duel.CheckLocation(p,loc,i) then mask=1<<i break end end
+		end
+		if mask~=0 and Duel.CheckLocation(p,loc,math.floor(math.log(mask,2)+0.5)) then
+			Duel.MoveToField(tc,p,p,loc,pos,true,mask)
+		end
+	end
+end
+-- The side's first card with code `code` in `locs` (in that order), its own or of that name (an anime version).
+local function find(side,code,locs)
+	for _,loc in ipairs(locs) do
+		local tc=Duel.GetFirstMatchingCard(function(c) return c:GetOriginalCode()==code or c:IsCode(code) end,side,loc,0,nil)
+		if tc then return tc end
+	end
+	return nil
+end
+-- How `summon` summons: a Normal Summon or Set (from the hand: the card goes there first; tributes are asked as usual), a
+-- Special Summon (an Extra Deck or Ritual Monster's by its own kind, then properly summoned), the same ignoring its
+-- summoning conditions, or a Set monster flipped face-up.
+YO3Dev.NORMAL, YO3Dev.SET, YO3Dev.SPECIAL, YO3Dev.FREE, YO3Dev.FLIP = 0, 1, 2, 3, 4
+local function summon(tc,side,mode,pos)
+	if mode==YO3Dev.NORMAL or mode==YO3Dev.SET then
+		if not tc:IsLocation(LOCATION_HAND) then Duel.SendtoHand(tc,side,REASON_RULE) end
+		if mode==YO3Dev.NORMAL then Duel.Summon(side,tc,true,nil) else Duel.MSet(side,tc,true,nil) end
+	elseif mode==YO3Dev.FLIP then
+		if tc:IsLocation(LOCATION_MZONE) and tc:IsFacedown() then Duel.ChangePosition(tc,POS_FACEUP_ATTACK) end
+	else
+		local kind=0
+		if tc:IsType(TYPE_FUSION) then kind=SUMMON_TYPE_FUSION
+		elseif tc:IsType(TYPE_SYNCHRO) then kind=SUMMON_TYPE_SYNCHRO
+		elseif tc:IsType(TYPE_XYZ) then kind=SUMMON_TYPE_XYZ
+		elseif tc:IsType(TYPE_RITUAL) and tc:IsType(TYPE_MONSTER) then kind=SUMMON_TYPE_RITUAL end
+		local free=mode==YO3Dev.FREE
+		-- An Extra Deck or Ritual Monster has no procedure to follow here: its conditions are not checked, its limit is.
+		if Duel.SpecialSummon(tc,kind,side,side,free or kind~=0,free,pos)>0 and kind~=0 then tc:CompleteProcedure() end
+	end
+end
+-- The commands (the first number): 0 done; 1 place CARD SIDE PLACE POS ZONE (a new card of that name, the side's own);
+-- 2 lp SIDE VALUE (four digits); 3 draw SIDE N; 4 mill SIDE N; 5 summon CARD SIDE MODE POS (the side's card of that
+-- name, the hand's first, else a new one); 6 move CARD SIDE PLACE POS ZONE (the side's card of that name, the field's
+-- first); 7 clear SIDE (every card on the side's field to the Graveyard). SIDE 0 is the player, 1 the opponent.
+YO3Dev.DONE, YO3Dev.PLACE, YO3Dev.LP, YO3Dev.DRAW, YO3Dev.MILL = 0, 1, 2, 3, 4
+YO3Dev.SUMMON, YO3Dev.MOVE, YO3Dev.CLEAR = 5, 6, 7
+local FROM_HAND={LOCATION_HAND,LOCATION_DECK,LOCATION_EXTRA,LOCATION_GRAVE,LOCATION_REMOVED}
+local FROM_FIELD={LOCATION_MZONE,LOCATION_SZONE,LOCATION_HAND,LOCATION_GRAVE,LOCATION_REMOVED,LOCATION_DECK,LOCATION_EXTRA}
+function YO3Dev.Enable(p)
+	local e=Effect.GlobalEffect()
+	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	e:SetCode(EVENT_FREE_CHAIN)
+	e:SetProperty(EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_CANNOT_DISABLE)
+	e:SetDescription(YO3Dev.DESC)
+	e:SetCondition(function() return Duel.GetCurrentChain()==0 end)
+	e:SetOperation(function()
+		while true do
+			Duel.Hint(HINT_SELECTMSG,p,YO3Dev.DESC)
+			local op=Duel.AnnounceNumber(p,table.unpack(digits))
+			if op==YO3Dev.DONE then break end
+			if op==YO3Dev.PLACE then
+				Duel.Hint(HINT_SELECTMSG,p,DEV_CARD)
+				local code=Duel.AnnounceCard(p)
+				local side=number(p,1)==0 and p or 1-p
+				local place, pos, zone=number(p,1), number(p,1), number(p,1)
+				local tc=Duel.CreateToken(side,code)
+				put(tc,side,place,pos,zone)
+			elseif op==YO3Dev.LP then
+				local side=number(p,1)==0 and p or 1-p
+				Duel.SetLP(side,number(p,4))
+			elseif op==YO3Dev.DRAW then
+				local side=number(p,1)==0 and p or 1-p
+				Duel.Draw(side,number(p,1),REASON_RULE)
+			elseif op==YO3Dev.MILL then
+				local side=number(p,1)==0 and p or 1-p
+				Duel.DiscardDeck(side,number(p,1),REASON_RULE)
+			elseif op==YO3Dev.SUMMON then
+				Duel.Hint(HINT_SELECTMSG,p,DEV_CARD)
+				local code=Duel.AnnounceCard(p)
+				local side=number(p,1)==0 and p or 1-p
+				local mode, pos=number(p,1), number(p,1)
+				local tc=mode==YO3Dev.FLIP and find(side,code,{LOCATION_MZONE}) or find(side,code,FROM_HAND) or Duel.CreateToken(side,code)
+				if tc then summon(tc,side,mode,pos) end
+			elseif op==YO3Dev.MOVE then
+				Duel.Hint(HINT_SELECTMSG,p,DEV_CARD)
+				local code=Duel.AnnounceCard(p)
+				local side=number(p,1)==0 and p or 1-p
+				local place, pos, zone=number(p,1), number(p,1), number(p,1)
+				local tc=find(side,code,FROM_FIELD)
+				if tc then put(tc,side,place,pos,zone) end
+			elseif op==YO3Dev.CLEAR then
+				local side=number(p,1)==0 and p or 1-p
+				local g=Duel.GetFieldGroup(side,LOCATION_ONFIELD,0)
+				if #g>0 then Duel.SendtoGrave(g,REASON_RULE) end
+			end
+		end
 	end)
 	Duel.RegisterEffect(e,p)
 end

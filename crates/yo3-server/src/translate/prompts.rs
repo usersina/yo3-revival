@@ -263,6 +263,19 @@ impl Translator {
         Some(out)
     }
 
+    /// The Select dialog for one card's several effects (#98), each labelled by its text through the DLL, under "Select
+    /// effect to activate.": None for more than the dialog's labels or an effect with no text (the card list then asks).
+    pub(super) fn worded_effects(&mut self, texts: &[Option<&str>], kind: u64, action: u64, candidates: Vec<usize>) -> Option<Vec<Message>> {
+        if texts.is_empty() || texts.len() > SELECT_MAX || texts.iter().any(|t| t.is_none_or(str::is_empty)) {
+            return None;
+        }
+        let mut out = vec![];
+        let labels: Vec<u32> = texts.iter().map(|t| self.text(&mut out, &shortened(t.unwrap_or_default(), LABEL_CHARS)) | dialog::LISTED).collect();
+        out.extend(select_dialog(&labels, text::SELECT_EFFECT));
+        self.asking = Asking::Steps(Steps::Effects { kind, action, candidates });
+        Some(out)
+    }
+
     /// One option's label in the Select dialog: the client's own, else the engine's text for it through the DLL.
     fn option_label(&mut self, out: &mut Vec<Message>, o: &SelectOption, i: usize) -> u32 {
         let label = match option_words(o, i) {
@@ -349,7 +362,7 @@ impl Translator {
                 // The same one when the dialog opens again (after a look at a pile).
                 let (uid, row) = match self.reserved_token {
                     Some((uid, row)) if rows.contains(&row) => (uid, row),
-                    _ => self.next_token_card(&rows),
+                    _ => self.next_token_card(&rows, self.side(p.player)),
                 };
                 self.reserved_token = Some((uid, row));
                 let player = self.side(p.player);
@@ -506,6 +519,13 @@ impl Translator {
                 Some(group) => Some(Prompt::Client(self.number_step(&n.options, group.clone(), title))),
                 // Back to this step's labels (the texts they used may be gone from the DLL's slots).
                 None => Some(Prompt::Client(self.number_step(&n.options, groups.concat(), title))),
+            },
+            (Steps::Effects { kind, action, candidates }, Ask::IdleCmd(_) | Ask::BattleCmd(_)) => match candidates.get(count as usize) {
+                Some(&i) => {
+                    self.pending = None;
+                    Some(Prompt::Answer(Response::command(kind, action, Some(i)).json()))
+                }
+                None => again(self),
             },
             (Steps::Options { start, title }, Ask::Option(o)) => {
                 let shown = OPTION_PAGE.min(o.options.len().saturating_sub(start));

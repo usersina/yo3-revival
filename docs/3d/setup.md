@@ -21,7 +21,7 @@
 | A character's file kept elsewhere | Anywhere: every command takes its path (Dartz's lives in the owner's own folder, [Dartz](dartz.md#his-files)) | No |
 | Exported pieces | `logs/models/character/NPC/PREFIX_KIND.glb` | No |
 | Installed pieces | `crates/yo3-data/assets/parts/PREFIX_KIND.mdl` and `.png` | Yes: what the launcher ships |
-| The figure line | `engine/added/npcs.json` | Yes |
+| The figure line | `engine/added/npcs/` | Yes |
 | Previews, comparisons | `logs/models/preview/`, `logs/models/match/NPC/match.png` | No |
 | Scratch and study files | `logs/models/try/`, `logs/models/game/` | No |
 | The tools | `tools/models/` | Yes |

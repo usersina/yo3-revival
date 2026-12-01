@@ -27,7 +27,7 @@ FACE_DETAIL = ('L_eye', 'R_eye', 'mabuta_upper', 'mabuta_lower', 'mayu_inner', '
                'lip_end_L_s', 'lip_end_R_s')
 # Scene properties (Scene > Custom Properties): name -> (required, meaning).
 SCENE = {
-    'yo3_npc': (True, "the character's name in engine/added/npcs.json (Dartz)"),
+    'yo3_npc': (True, "the character's name in engine/added/npcs/ (Dartz)"),
     'yo3_prefix': (True, "the parts' name prefix, lowercase letters, digits and _ (dz: own:dz_hair...)"),
     'yo3_donor': (True, 'the game body it stands on (its skeleton, animations and cameras): the starter\'s'),
     'yo3_scale': (False, 'height against the donor, 0.6 to 1.3 (the figure line\'s scale=); absent: the figure\'s stays'),

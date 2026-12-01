@@ -49,6 +49,7 @@ pub mod sources;
 mod teams;
 mod trade;
 pub mod deckcheck;
+pub mod devduel;
 mod rental;
 mod events;
 pub mod championship;
@@ -429,7 +430,7 @@ fn sold_deck(data: &yo3_data::GameData, d: &yo3_data::Deck) -> shop::ShopDeck {
 fn shop_deck(data: &yo3_data::GameData, d: &yo3_data::Deck) -> shop::ShopDeck {
     let date = |k: &str| d.record.get(k).and_then(Value::as_str).unwrap_or_default();
     let name = d.name_id().and_then(|id| data.text(id)).unwrap_or("Structure Deck").to_string();
-    let deck = Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() };
+    let deck = Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 };
     shop::ShopDeck { released: date("created"), modified: date("modified"), deck, item: d.pbin_no() }
 }
 
@@ -442,7 +443,7 @@ pub fn player_card_sources(data: &yo3_data::GameData, prizes: &prizes::Prizes) -
     all
 }
 
-/// The custom NPCs (`engine/added/npcs.json`, in the added cards): their levels' ids in the roster, names, bot styles,
+/// The custom NPCs (`engine/added/npcs/`, in the added cards): their levels' ids in the roster, names, bot styles,
 /// tabs and decks, each card by its English name (its first artwork's row), and the game's own NPCs' anime decks
 /// (`game_npcs`). A name the server has no card for is left out, with a warning.
 pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
@@ -450,6 +451,21 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
     for c in data.cards.iter().filter(|c| c.kind != 10) {
         let row = row_of.entry(c.name.clone()).or_insert(c.row);
         *row = (*row).min(c.row);
+    }
+    // Each NPC's ace monster and trump card (by name in the file), as the card rows the roster sends: the client compares
+    // them with the duel card's row, which it takes from the Konami id by its own table (0x5371A0: the card's first row,
+    // whatever artwork the deck holds), so the first row of the card's id.
+    let cid = |who: &str, name: &Option<String>| -> u32 {
+        let Some(name) = name else { return 0 };
+        match row_of.get(name).and_then(|row| data.cards.by_row(*row)) {
+            Some(card) => data.cards.iter().filter(|c| c.cid == card.cid).map(|c| c.row as u32).min().unwrap_or(card.row as u32),
+            None => { tracing::warn!("NPC {who}: no card named {name:?} for its ace or trump card"); 0 }
+        }
+    };
+    let signatures: Vec<([u32; 3], (u32, u32))> = world.added.game_npcs.iter().map(|n| (n.ids(), (cid(&n.name, &n.ace), cid(&n.name, &n.trump))))
+        .chain(world.added.npcs.iter().map(|n| (n.ids(), (cid(&n.name, &n.ace), cid(&n.name, &n.trump))))).collect();
+    for (ids, sig) in signatures {
+        if sig != (0, 0) { for id in ids { world.npc_signatures.insert(id, sig); } }
     }
     // The game's own NPCs' anime decks: their printed decks stay the client's presets.
     for npc in world.added.game_npcs.clone() {
@@ -464,7 +480,7 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             if !world.npcs.contains(&id) || level.anime_deck.is_empty() { continue }
             let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
             let printed = world.npc_decks.get(&id).map_or(id * 100, |d| d.id);
-            world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![] });
+            world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![], protector: 0 });
         }
     }
     let npcs = world.added.npcs.clone();
@@ -483,7 +499,7 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             world.npc_titles.insert(id, level.title.clone());
             world.npc_styles.insert(id, npc::style(&npc.name));
             world.npc_series.insert(id, npc.series);
-            let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![] };
+            let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
             world.npc_decks.insert(id, deck(&level.deck, &level.extra));
             if !level.anime_deck.is_empty() {
                 // A later batch's card plays once the server has it (`anime_waiting`), its stand-in until then.
@@ -625,7 +641,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 name: "Starter Deck".into(),
                 main: d.main.clone(),
                 extra: d.extra.clone(),
-                side: d.side.clone(),
+                side: d.side.clone(), protector: 0
             }),
             official_decks: OFFICIAL_DECKS
                 .iter()
@@ -633,7 +649,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                     let d = data.npc_deck(npc)?;
                     let title = data.npc_deck_title(npc).unwrap_or_default();
                     let name = format!("{who} - {title}");
-                    Some(Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() })
+                    Some(Deck { id: d.id, name, main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 })
                 })
                 .collect(),
             // Every player's Official tab in Load Deck: the starter preset's recipe and the official decks' (their
@@ -676,10 +692,11 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 .into_iter()
                 .filter_map(|id| {
                     let d = data.npc_deck(id)?;
-                    Some((id, Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() }))
+                    Some((id, Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
                 })
                 .collect(),
             npc_anime_decks: std::collections::HashMap::new(),
+            npc_signatures: std::collections::HashMap::new(),
             npc_series: std::collections::HashMap::new(),
             // The game's own field pictures and the added Field Spells': the launcher puts one in its folder for each (the
             // download, else a clear one), where the DLL finds it.

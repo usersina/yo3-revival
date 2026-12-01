@@ -29,7 +29,7 @@ Scene > Custom Properties:
 
 | Property | Required | What it is |
 | --- | --- | --- |
-| `yo3_npc` | yes | The character's name in `engine/added/npcs.json`: `Dartz` |
+| `yo3_npc` | yes | The character's name in `engine/added/npcs/`: `Dartz` |
 | `yo3_prefix` | yes | The pieces' names: `dz` makes `own:dz_hair`, `own:dz_outfit`… Lowercase letters, digits and `_`, at most 9 |
 | `yo3_donor` | yes | The game body it stands on ([which donor](donors-and-figures.md#which-donor)); the starter sets it |
 | `yo3_scale` | no | Height against the donor, 0.6 to 1.3. Absent: the character keeps its current height |
@@ -153,4 +153,4 @@ blender --background dartz.blend --python tools/models/helpers.blender.py -- --d
 ## Before you start a character
 
 - Say where the model and every picture come from, with any attribution written down.
-- Agree the character's name, prefix and donor with whoever adds it to `engine/added/npcs.json`.
+- Agree the character's name, prefix and donor with whoever adds it to `engine/added/npcs/`.

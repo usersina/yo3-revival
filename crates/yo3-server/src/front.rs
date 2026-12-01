@@ -330,6 +330,9 @@ pub struct Deck {
     pub main: Vec<u16>,
     pub extra: Vec<u16>,
     pub side: Vec<u16>,
+    /// The card protector (sleeve) the player picked for it in Edit Deck, as its uploads name it (`card_protector`; 0 the
+    /// default), sent back in the deck list so the choice follows the player (#100).
+    pub protector: u32,
 }
 
 impl Deck {
@@ -338,7 +341,7 @@ impl Deck {
             .with("deck_id", Value::U32(self.id))
             .with("deck_name", Value::text(&self.name))
             .with("discription", Value::text(""))
-            .with("card_protector", Value::U32(0))
+            .with("card_protector", Value::U32(self.protector))
             .with("main", Value::u16_be_array(&self.main))
             .with("extra", Value::u16_be_array(&self.extra))
             .with("side", Value::u16_be_array(&self.side))
@@ -360,6 +363,7 @@ impl Deck {
             main: rows("main").unwrap_or_default(),
             extra: rows("extra").unwrap_or_default(),
             side: rows("side").unwrap_or_default(),
+            protector: m.get("card_protector").and_then(Value::as_u32).unwrap_or(0),
         }
     }
 }
@@ -392,6 +396,9 @@ pub struct DuelEntry {
     /// The match's rule turned Surrender off (`surrender` 0 in the host's settings or the event's): the Deck's menu
     /// does not offer it. A duel with no rule (Auto Duel, an NPC) allows it.
     pub no_surrender: bool,
+    /// The deck's card protector (sleeve), as Select Deck's upload names it (`card_protector`, the client's own choice;
+    /// 0 the default): the opponent's game draws this player's card backs with it (#100).
+    pub protector: u32,
 }
 
 /// The rule's match_type (DuelMenu's table 0x790C50 by Rule Format button): Single Mode, Match Mode (best of three),
@@ -602,7 +609,7 @@ pub struct World {
     pub npcs: Vec<u32>,
     /// Each NPC's deck (from its preset), by npc_id.
     pub npc_decks: HashMap<u32, Deck>,
-    /// A custom NPC's anime deck (`engine/added/npcs.json`), played instead while the server has anime cards on.
+    /// A custom NPC's anime deck (`engine/added/npcs/`), played instead while the server has anime cards on.
     pub npc_anime_decks: HashMap<u32, Deck>,
     /// The Kaiba Corporation tab of a custom NPC (0 Yu-Gi-Oh!, 1 GX, 2 5D's); the game's own follow their slot.
     pub npc_series: HashMap<u32, u32>,
@@ -616,6 +623,9 @@ pub struct World {
     pub npc_titles: HashMap<u32, String>,
     /// Each account's Tag Duel Hall choice (`tag.rs`, #97).
     pub tag_choices: std::sync::Mutex<crate::tag::Choices>,
+    /// Each NPC's ace monster and trump card (card rows, the first of the card's id; 0 none; `engine/added/npcs/` `ace`, `trump`), by npc_id: the
+    /// roster's `ace_monster` and `trump_card`, which the client reads for the ace's and the trump card's own cut-ins.
+    pub npc_signatures: HashMap<u32, (u32, u32)>,
     /// Each CARD_Prop row's Konami id and stats, for the rules engine and the duel's card info.
     pub cards: HashMap<u16, crate::translate::CardStats>,
     /// The client's token cards (CARD_Prop rows with ids 3900-3999) by name, for the rules engine's tokens.
@@ -715,6 +725,8 @@ pub fn information(settings: &crate::settings::Settings, engine_problem: bool, n
 pub const MAINTENANCE_CANCELLED: &str = "Maintenance is cancelled: the wrench clears when you next log in.";
 
 /// What a linked pair is told after a duel (#64).
+/// What a debug duel's player is told after it, when the host's `debug-duels-count` is off (#104).
+pub const DEBUG_DUEL: &str = "This duel doesn't count: debug commands were used, so it pays no BP and adds no record or title.";
 pub const LINKED_DUEL: &str = "This duel doesn't count: your accounts play from the same PC or network, so it pays no BP and adds no record or title.";
 /// What a linked pair is told when one asks the other to trade or rent (#64).
 pub const LINKED_TRADE: &str = "You can't trade or rent with an account that plays from the same PC or network.";
@@ -839,6 +851,7 @@ impl World {
             npc_names: HashMap::new(),
             npc_titles: HashMap::new(),
             tag_choices: Default::default(),
+            npc_signatures: HashMap::new(),
             cards: HashMap::new(),
             token_rows: HashMap::new(),
             tuners: Default::default(),
@@ -900,6 +913,8 @@ pub struct Hub {
     last_duel: u32,
     /// Duel entries by player_id.
     duel_entries: HashMap<u32, DuelEntry>,
+    /// Each player's card protector in their latest duel (`DuelEntry::protector`), kept after the entry is used.
+    sleeves: HashMap<u32, u32>,
     /// Wins, losses and draws by (player_id, opponent id), and the file they are kept in (none: since the start).
     records: HashMap<(u32, u32), [u32; 3]>,
     records_file: Option<std::path::PathBuf>,
@@ -923,6 +938,8 @@ pub struct Hub {
     hosts: HashMap<u32, Host>,
     /// The duel server's tables of the matched duels, by duel_id.
     pub(crate) tables: HashMap<u32, Arc<Mutex<crate::table::Table>>>,
+    /// Debug duels (#104): the NPC duel each player plays with `!dev` commands on, by player_id.
+    pub(crate) dev_duels: HashMap<u32, std::sync::Weak<Mutex<crate::duel::DuelSession>>>,
     /// Friends, ignore lists and friend requests.
     social: Social,
     /// D-Mail waiting for its recipients.
@@ -1139,7 +1156,22 @@ impl Hub {
     }
 
     pub fn enter_duel(&mut self, player_id: u32, entry: DuelEntry) {
+        // Each player's game draws the opponent's card backs with the opponent's protector, which only the server knows:
+        // `0x1982 {card_protector}` (DuelManager `0x50E770` keeps it in MainGamen `+0x83C`, the second player record's,
+        // read by the janken's `protectorId` and every card object's back, `0x4FB170`), once both have picked their decks,
+        // before the duel's cards (#100).
+        let opponent = entry.opponent.and_then(|o| self.duel_entries.get(&o).filter(|e| e.opponent == Some(player_id)).map(|e| (o, e.protector)));
+        if let Some((other, theirs)) = opponent {
+            self.push(player_id, &Message::reply(0x1982).with("card_protector", Value::U32(theirs)));
+            self.push(other, &Message::reply(0x1982).with("card_protector", Value::U32(entry.protector)));
+        }
+        self.sleeves.insert(player_id, entry.protector);
         self.duel_entries.insert(player_id, entry);
+    }
+
+    /// The card protector a player's latest duel was played with (0 the default), for replays and watchers (#100, #101).
+    pub fn sleeve(&self, player_id: u32) -> u32 {
+        self.sleeves.get(&player_id).copied().unwrap_or(0)
     }
 
     pub fn duel_entry(&self, player_id: u32) -> Option<DuelEntry> {
@@ -1206,7 +1238,9 @@ impl Hub {
             main: deck.main.len() as u32,
             extra: deck.extra.len() as u32,
             player_type,
-            protector: 0,
+            protector: self.sleeve(player_id),
+            // The flag a replay shows: the record's two-letter code, as Konami's logs carry it ("RU\0\0") (#101).
+            country: record.and_then(|r| r.get("country")).and_then(Value::as_str).unwrap_or_default(),
             record: self.totals(player_id),
             name: record.and_then(|r| r.get("pname")).and_then(Value::as_str).unwrap_or_default(),
             avatar: record.and_then(|r| r.get("avatar1")).and_then(Value::as_bytes).unwrap_or_default().to_vec(),
@@ -1224,9 +1258,16 @@ impl Hub {
     /// A duel's end for one player: counts the result, saves the duel's log and pushes the `0x2009` that makes the
     /// client download it. Returns the log's file name (none without a log directory).
     pub fn finish_duel(&mut self, ended: &Ended) -> Option<String> {
+        self.finish_duel_unless(ended, None)
+    }
+
+    /// `finish_duel`, counting nothing when `uncounted` says why (a debug duel, #104): no record, BP, title, recipe or
+    /// score; the player is told the reason.
+    pub fn finish_duel_unless(&mut self, ended: &Ended, uncounted: Option<&str>) -> Option<String> {
         // Fair play (#64): a duel between linked accounts (one device or address) is played, but pays no BP and counts
         // no record, title or rating.
-        let linked = !ended.npc && self.linked(ended.player_id, ended.opponent);
+        let reason = if !ended.npc && self.linked(ended.player_id, ended.opponent) { Some(LINKED_DUEL) } else { uncounted };
+        let linked = reason.is_some();
         let record = if linked { self.records.get(&(ended.player_id, ended.opponent)).copied().unwrap_or_default() } else { self.record_result(ended.player_id, ended.opponent, ended.result) };
         let stats = ended.stats.clone().unwrap_or_default();
         if !linked { self.award_titles(ended.player_id, Some((&stats, ended.result, ended.start_lp))); }
@@ -1282,8 +1323,8 @@ impl Hub {
             over = over.with(&format!("score_{}", ended.player_id), Value::U32(score));
         }
         self.push(ended.player_id, &over);
-        if linked {
-            self.push(ended.player_id, &chat_note("Server", LINKED_DUEL));
+        if let Some(reason) = reason {
+            self.push(ended.player_id, &chat_note("Server", reason));
         } else if !ended.npc {
             self.ask_to_rate(ended.player_id, ended.opponent);
         }
@@ -3057,6 +3098,11 @@ impl Hub {
     }
 
     /// An online player's name and front connection (an NPC's lines go there, crate::banter).
+    /// The player_id of the online player called `name` (ignoring case).
+    pub fn online_player_named(&self, name: &str) -> Option<u32> {
+        self.online.values().find(|o| o.name.eq_ignore_ascii_case(name.trim())).map(|o| o.player_id)
+    }
+
     pub fn front_of(&self, player_id: u32) -> Option<(String, Outbox)> {
         self.online.values().find(|o| o.player_id == player_id).map(|o| (o.name.clone(), o.outbox.clone()))
     }
@@ -3240,7 +3286,10 @@ impl FrontSession {
 
     /// The NPC roster (0x2711, kept by the global dispatcher in slot 4 whenever it arrives, so a push replaces it): each
     /// level's tab, id and needed experience, and the player's own banlist (#77) as `regulation_id`, which the duel's deck
-    /// check before the janken reads from the opponent's item (0x4A0E90; none: the login one).
+    /// check before the janken reads from the opponent's item (0x4A0E90; none: the login one). The item becomes the
+    /// opponent's PlayerData (MainGamen `+0x408`), where the duel's cut-ins read `ace_monster` and `trump_card` (card rows, as
+    /// the client's duel cards hold them: 0x5371A0 turns a Konami id into its first row):
+    /// the ace's summon and attack (0x505A70, 0x4F8430) and the trump card's activation play their own motions and lines.
     pub(crate) fn npc_roster(&self) -> Message {
         let own = self.personal_regulation();
         self.world.npcs.iter().fold(Message::reply(0x2711), |m, &id| {
@@ -3249,7 +3298,11 @@ impl FrontSession {
                 9..=16 => 1,
                 _ => 2,
             });
-            let item = Message::record().with("npc_type", Value::U32(tab)).with("npc_id", Value::U32(id)).with("need_ex", Value::U32(100 * (id % 3 + 1)));
+            let mut item = Message::record().with("npc_type", Value::U32(tab)).with("npc_id", Value::U32(id)).with("need_ex", Value::U32(100 * (id % 3 + 1)));
+            if let Some(&(ace, trump)) = self.world.npc_signatures.get(&id) {
+                if ace != 0 { item = item.with("ace_monster", Value::U32(ace)) }
+                if trump != 0 { item = item.with("trump_card", Value::U32(trump)) }
+            }
             m.item(match own { Some(r) => item.with("regulation_id", Value::U32(r)), None => item })
         })
     }
@@ -4010,14 +4063,15 @@ impl FrontSession {
                 }
                 if let (Some(id), Some(item)) = (duel_id, msg.items.first()) {
                     let deck = self.world.place_deck(&Deck::from_record(item));
+                    let protector = deck.protector;
                     let mut hub = self.hub();
                     if let Some(rule) = self.duels.get(&id) {
                         let npc_id = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).filter(|&id| id > 0);
-                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, identity: self.identity, peer: self.peer, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id) && m.cpu) {
                         // An Ultimate Match against the computer (#18): the duel connection plays the NPC.
                         let npc_id = Some(m.players[1]);
-                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id)) {
                         let opponent = m.players.into_iter().find(|&p| p != player_id);
                         let rule = |k: &str| m.rule.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.as_u32());
@@ -4025,7 +4079,7 @@ impl FrontSession {
                         let best_of = if rule("match_type") == Some(MATCH_MODE) { 3 } else { 1 };
                         let times = m.times;
                         let no_surrender = rule("surrender") == Some(0);
-                        hub.enter_duel(player_id, DuelEntry { deck, duel_id: Some(id), opponent, lp, best_of, times, no_surrender, identity: self.identity, peer: self.peer, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, duel_id: Some(id), opponent, lp, best_of, times, no_surrender, identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
                     }
                 }
                 if let Some(line) = said {
@@ -4359,6 +4413,7 @@ impl FrontSession {
         let hub = self.hub();
         let record = |id: u32| hub.online.values().find(|o| o.player_id == id).map(|o| o.record.clone());
         let (Some(first), Some(second)) = (record(players[0]), record(players[1])) else { return refused };
+        let sleeves = [hub.sleeve(players[0]), hub.sleeve(players[1])];
         drop(hub);
         let (host, port) = self.duel_server();
         let data = Message::record()
@@ -4370,8 +4425,8 @@ impl FrontSession {
         Message::reply(0x1839)
             .with("host", Value::text(&host))
             .with("port", Value::U32(port))
-            .with("card_protector_1", Value::U32(0))
-            .with("card_protector_2", Value::U32(0))
+            .with("card_protector_1", Value::U32(sleeves[0]))
+            .with("card_protector_2", Value::U32(sleeves[1]))
             .item(first.with("name", Value::text("avatar_1")))
             .item(second.with("name", Value::text("avatar_2")))
             .item(data)

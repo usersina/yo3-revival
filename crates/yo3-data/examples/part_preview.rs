@@ -13,7 +13,7 @@
 //! the launcher renders for the picker's info panel and the duel's faces), `anim_NAME_NN.png` (frames of a set), `match_N.png`
 //! (`--shots SET:FRAME,...`, by set number and frame exactly, at `--size` on the flat `--bg`: what `tools/models/match.py`
 //! compares with Blender's game view). `--spec` is
-//! a figure as `npcs.json` writes it (`set=NAME` entries need `--added`); `--parts-dir DIR` holds converted own parts
+//! a figure as an NPC's file writes it (`set=NAME` entries need `--added`); `--parts-dir DIR` holds converted own parts
 //! (`own:NAME` is read from `DIR/NAME.mdl` and its textures when `assets/parts` lacks it, so a part not yet shipped is
 //! shown). Needs the game's files (YO3_GAME_DIR). A tool for looking, not shipped.
 use std::collections::HashMap;

@@ -285,7 +285,7 @@ fn the_recipes_command_sells_theme_decks_with_their_cards_and_the_recipe() {
     use yo3_server::shop::ShopDeck;
     let deck = |id, name: &str, item| ShopDeck {
         released: String::new(), modified: String::new(), item: Some(item),
-        deck: Deck { id, name: name.into(), main: vec![40, 41, 41], extra: vec![42], side: vec![] },
+        deck: Deck { id, name: name.into(), main: vec![40, 41, 41], extra: vec![42], side: vec![], protector: 0 },
     };
     let server = Server::with_world(World {
         recipe_decks: vec![deck(7, "E-HERO EVOLUTION DECK", 769), deck(8, "DRAGON'S DOMINION", 793)],
@@ -327,7 +327,7 @@ fn a_recipe_costs_bp_the_player_has() {
     use yo3_server::front::Deck;
     use yo3_server::shop::ShopDeck;
     let deck = ShopDeck { released: String::new(), modified: String::new(), item: Some(769),
-        deck: Deck { id: 7, name: "STARDUST RISING".into(), main: vec![40], extra: vec![], side: vec![] } };
+        deck: Deck { id: 7, name: "STARDUST RISING".into(), main: vec![40], extra: vec![], side: vec![], protector: 0 } };
     let server = Server::with_world(World { recipe_decks: vec![deck], card_rows: 50, ..World::new((1..=20).collect()) });
     let d = Arc::new(Mutex::new(Directory::new(vec!["Yugi".into()])));
     let mut c = server.join_from(&d, ADDR_A);
@@ -344,7 +344,7 @@ fn the_games_chat_filter_stars_in_a_recipe_name_match_anything() {
     use yo3_server::front::Deck;
     use yo3_server::shop::ShopDeck;
     let deck = ShopDeck { released: String::new(), modified: String::new(), item: Some(793),
-        deck: Deck { id: 8, name: "DRAGON'S DOMINION".into(), main: vec![40], extra: vec![], side: vec![] } };
+        deck: Deck { id: 8, name: "DRAGON'S DOMINION".into(), main: vec![40], extra: vec![], side: vec![], protector: 0 } };
     let server = Server::with_world(World { recipe_decks: vec![deck], card_rows: 50, ..World::new((1..=20).collect()) });
     let d = Arc::new(Mutex::new(Directory::new(vec!["Yugi".into()])));
     let mut c = server.join_from(&d, ADDR_A);

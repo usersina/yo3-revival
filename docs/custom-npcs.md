@@ -24,8 +24,8 @@ This guide covers adding one, the art it can have, and authoring a 3D body; the 
 
 | Piece | Where | What |
 | --- | --- | --- |
-| The definition | `engine/added/npcs.json` | name, help text, tab, body, three levels' decks (printed and anime), lines |
-| Carried to everyone | `engine/added-cards.json` (`tools/engine/added-cards.py` copies `npcs.json` in) | the server reads it at start, and serves it to each launcher with the added cards |
+| The definition | `engine/added/npcs/custom/SLOT-NAME.json`, one file each (`engine/added/schemas/npc.schema.json`) | name, help text, tab, body, figure, ace and trump card, three levels' decks (printed and anime), lines |
+| Carried to everyone | `engine/added-cards.json` (`tools/engine/added-cards.py` checks the NPC files against their schemas and copies them in) | the server reads it at start, and serves it to each launcher with the added cards |
 | The roster | `yo3_server::add_custom_npcs` (`lib.rs`) | the levels' ids join the `0x2711` roster on their tab; their decks (each card by its English name) and bot style (`crates/yo3-server/src/npc_characters.json`) |
 | The decks | `World::npc_deck` | the anime deck while the server has `anime-cards` on, else the printed one |
 | The game's files | `yo3_data::added::text_files`, `npc_files` (the launcher writes them with the added cards) | the UI texts (name, help, deck titles, lines), the body (`model/np025/`), the portrait (`npc/npcsel025.png`) and the faces (`face/np025f0-4.png`) |
@@ -118,7 +118,7 @@ Level for 1000 LP: at Hundred Eyes Dragon's 8 she makes Dark Diviner with a Leve
 
 ## The characters' bodies
 
-Each character is `avatar:...` in `engine/added/npcs.json`'s `figure`, picked from the game's avatar catalogue (the
+Each character is `avatar:...` in its file's `figure`, picked from the game's avatar catalogue (the
 files of `data/avatar/`: about 60 hairs, 30 faces, 50 men's and 35 women's clothes, 30 accessories and glasses) for the
 character's anime look and height (a scale of about height in centimetres over 184, up to 1.3 where the camera still follows the head: [height](#a-body-of-avatar-parts)).
 "Match" is how close it comes, 1 to 5: 5 would pass for the character, 3 is recognisable by hair colour, clothes and
@@ -163,30 +163,37 @@ build, 2 is a stand-in whose outfit or face the parts do not have. The last colu
 | 58 | Paradox | np005 | `mh053~2a2a3a`, `mf002`, `mb204` | 1.02 | 1 |  | 2 | his long coat, hair and the face of a man from the future |
 
 Contact sheets: the whole roster in the picker's pose from `tools/models/figure-sheet.py OUT.png --cols 9 --npcs
-engine/added/npcs.json`, the picker itself live (below). Checked live on a scratch server and the headless client
+engine/added-cards.json`, the picker itself live (below). Checked live on a scratch server and the headless client
 (2026-11-28, np005 and np003 donors): the picker for all 34 (every body, hair, cloak and the heights), the talk scene,
 the janken with the rendered face and the duel's cut-ins ("Start Duel", draw, summon) for Blair Flannigan (the small
 woman), Dartz (the tallest) and Nightshroud (cloaked). Heights of 1.06 to 1.12 for Dartz, Rafael, Zigfried, Odion and Greiger and the camera that follows them: 2026-11-28 (below).
 
 ## Adding a character
 
-Add an entry to `engine/added/npcs.json`:
+Each character is one file in `engine/added/npcs/custom/`, named by its slot and name (`25-dartz.json`).
+`tools/engine/npcs.py new 59 "Some Name"` starts one (`task npcs -- new 59 "Some Name"`); its first line names the schema
+(`engine/added/schemas/npc.schema.json`), so an editor that reads `$schema` (VS Code, JetBrains, Zed) completes the fields,
+shows what each means and marks a mistake as you type. `task npcs -- check` checks every file, and
+`tools/engine/added-cards.py` refuses to run on one that fails.
 
 ```json
-{"npcs": [{
+{
+  "$schema": "../../schemas/npc.schema.json",
   "slot": 25,
   "name": "Dartz",
   "help": "The ancient king of Atlantis …",
   "series": 0,
   "body": 5,
   "figure": "mannequin",
+  "ace": "Orichalcos Shunoros",
+  "trump": "The Seal of Orichalcos",
   "levels": [
     {"title": "The Seal of Orichalcos", "deck": ["Giant Soldier of Stone", "…40 names"], "anime_deck": ["…40 names"]},
     {"title": "The Soldiers of Atlantis", "deck": ["…"], "anime_deck": ["…"]},
     {"title": "The Great Leviathan Awakens", "deck": ["…"], "anime_deck": ["…"]}
   ],
   "lines": {"0": "So you have come.\nThen let the Orichalcos judge you.", "1": "My turn.\nI draw.", "…": "…"}
-}]}
+}
 ```
 
 | Field | Meaning |
@@ -196,6 +203,7 @@ Add an entry to `engine/added/npcs.json`:
 | `series` | the tab: 0 Yu-Gi-Oh!, 1 GX, 2 5D's |
 | `body` | the game NPC (0-24) whose skeleton and 53 animations it moves with |
 | `figure` | `"mannequin"` for our clothes-store mannequin on that skeleton; `"avatar:mh001+mh0100,mf001,mb001+mb0010"` for the game's own player avatar parts on it ([avatar parts](#a-body-of-avatar-parts)); absent: the game NPC's own body and skins |
+| `ace`, `trump` | its ace monster and trump card by card name (each in one of its decks): the client plays the ace's own summon and attack cut-ins and the trump card's own activation for them |
 | `cutin_bg` | the duel cut-in's background, `data/gfx/cutin_bg_npc01.swf` to `10` (optional; absent: the body's) |
 | `levels[].anime_waiting` | anime-only cards of a later batch the anime deck wants (optional): `[{"card": "…", "instead": "…"}]`, each in place of one copy of `instead` (in `anime_deck`, or `anime_extra` for an Extra Deck card) until the server has the card, then swapped in by itself (`AddedNpcLevel::anime_cards`) |
 | `levels` | three, easiest first: a deck `title` (text `0x5FB4 + 2·id`, from id 250 `200000 + 2·id`), the printed `deck` (and optional `extra`), and an `anime_deck` (and `anime_extra`) played while `anime-cards` is on; 40-60 cards, each by its exact English name as the server knows it (the game's cards and the added ones) |
@@ -210,11 +218,13 @@ hurt, win, lose; `banter.rs`'s test requires them for every character), and chec
 ## The game's own NPCs' anime decks
 
 The game's 25 NPCs keep their printed decks: the client's presets, Konami's, which the deck recipes players win give. With
-the server's `anime-cards` on, a level can play an anime deck of ours instead, from `engine/added/npcs.json` `game_npcs`:
+the server's `anime-cards` on, a level can play an anime deck of ours instead, from its file in `engine/added/npcs/game/`
+(`01-seto-kaiba.json`, `engine/added/schemas/game-npc.schema.json`), which also names its ace and trump card:
 
 ```json
-{"game_npcs": [{"slot": 1, "name": "Seto Kaiba", "levels": [
-  {"anime_deck": ["Blue-Eyes White Dragon", "..."], "anime_extra": ["..."], "anime_waiting": []}, {...}, {...}]}]}
+{"$schema": "../../schemas/game-npc.schema.json", "slot": 1, "name": "Seto Kaiba",
+ "ace": "Blue-Eyes White Dragon", "trump": "Crush Card Virus", "levels": [
+  {"anime_deck": ["Blue-Eyes White Dragon", "..."], "anime_extra": ["..."], "anime_waiting": []}, {...}, {...}]}
 ```
 
 `slot` is the game NPC's (0-24, its levels the ids `120 + 3 * slot` on), `name` only for reading the file, and each of the
@@ -242,7 +252,7 @@ the game's own NPCs' texts, e.g. Seto Kaiba's at 62300):
 | 37-38 | winning; 42-48 the end of a won duel; 52-54 a draw; 62-68 losing; 72-79 the prize; 82-86 asking the player's name |
 
 A section's empty lines say nothing. The talk needs at least its lines (25-28): with an empty block the talk opens and
-closes on nothing. Dartz's are in `npcs.json` as a model.
+closes on nothing. Dartz's are in `engine/added/npcs/custom/25-dartz.json` as a model.
 
 ## Art
 
@@ -356,7 +366,7 @@ stands lower, as a smaller person would). Live (2026-11-28, scratch server, head
 in the picker and in the talk, Rafael and Zigfried at 1.06 with their spiky and long hair, Odion at 1.1; before, the
 limit was 1.04 (1.0 with spiky hair) and at 1.05 the head was cut off. The limit now is 1.3 (`MAX_SCALE`) and 0.6 the other
 way, where the held card still meets the disk. Tools: `tools/models/figure-sheet.py` (a labelled contact sheet of figures
-rendered with `yo3_data::render` in the picker's pose; `--npcs engine/added/npcs.json` is the whole roster; `--window
+rendered with `yo3_data::render` in the picker's pose; `--npcs engine/added-cards.json` is the whole roster; `--window
 X,Y,H` a close-up), `cargo run -p yo3-data --example figure_portraits` (the portrait and five faces of each), and `cargo
 run -p yo3-data --example figure_sheet`.
 
@@ -800,7 +810,7 @@ says which, `--mode add` keeps the old), `--figure avatar:...` (with `--donor N`
 RRGGBB` apply to it. `--item` adds the item rules. Set names are listed by `part_preview` when one is wrong.
 
 **The install** (`tools/models/install.py`): `--npc NAME` writes `assets/parts/PARTNAME.mdl` and its PNGs (`--name`, else the
-file's name), changes that character's `figure` line in `engine/added/npcs.json` and runs `tools/engine/added-cards.py`;
+file's name), changes the `figure` line in that character's file under `engine/added/npcs/custom/` and runs `tools/engine/added-cards.py`;
 installing the same name again only refreshes the files. `--item hair|clothes|disk --item-name "..."` converts the part with the
 head joint written as `face` (the game's own hair and glasses weight it so; a disk gets its `duel_disc_NAME` frame) and adds an
 `avatar_items` entry with `from_model: "own:PARTNAME"` (`yo3_data::added` then builds the item's files from our own part instead

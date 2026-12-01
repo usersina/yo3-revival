@@ -131,14 +131,14 @@ def main(argv):
         if code: print(out[-1500:], file=sys.stderr); return 1
         say('installed own:%s' % spec.part_name(prefix, kind))
     hands = spec.part_name(prefix, 'hands') if 'hands' in glbs else None
-    who, _ = mk.npc(who['name'])
+    who, who_file = mk.npc(who['name'])
     # the janken hands: the file's (the check requires them with an outfit); a figure without an outfit keeps the donor's
     item = 'own:' + hands if hands else None
     sized = {k: st[k] for k in ('scale', 'width') if st[k] is not None}
     figure = set_items(who['figure'], hands=item, **sized)
     if figure != who['figure']:
-        with open(mk.NPCS, encoding='utf-8') as f: text = f.read()
-        with open(mk.NPCS, 'w', encoding='utf-8') as f: f.write(install.set_figure(text, who['name'], figure))
+        with open(who_file, encoding='utf-8') as f: text = f.read()
+        with open(who_file, 'w', encoding='utf-8') as f: f.write(install.set_figure(text, who['name'], figure))
     say(install.regenerate())
     say('figure:', figure)
 

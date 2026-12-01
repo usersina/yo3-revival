@@ -217,14 +217,15 @@ impl Session {
                 }
             }
         }
-        // A testing aid: cards of the decks moved to the hand, a zone, the Graveyard or banished when the duel starts
+        // A testing aid: cards of the decks moved to the hand, a zone, the Graveyard or banished when the duel starts, or to
+        // the top of the Deck in the order given (the first given ends on top; the Extra Deck's stay where they are)
         // ({"player", "location", "position", "cid"}, the core's own bits; YO3Skill.Spawn). The core reports each move like
         // any other, so the client is told where they went the usual way.
         for card in req["field"].as_array().into_iter().flatten() {
             let team = card["player"].as_u64().unwrap_or(0) as u8 & 1;
             let location = card["location"].as_u64().unwrap_or(0) as u32;
-            if ![LOCATION_HAND, LOCATION_MZONE, LOCATION_SZONE, LOCATION_GRAVE, LOCATION_REMOVED].contains(&location) {
-                return Err(format!("a field card's location {location} is not the hand, a zone, the Graveyard or banished"));
+            if ![LOCATION_DECK, LOCATION_HAND, LOCATION_MZONE, LOCATION_SZONE, LOCATION_GRAVE, LOCATION_REMOVED, LOCATION_EXTRA].contains(&location) {
+                return Err(format!("a field card's location {location} is not the Deck, the hand, a zone, the Graveyard, banished or the Extra Deck"));
             }
             let position = card["position"].as_u64().unwrap_or(1) as u32;
             let cid = card["cid"].as_u64().unwrap_or(0) as u32;
@@ -562,9 +563,12 @@ impl Session {
             let grave = list(at(LOCATION_GRAVE)?);
             let removed = list(at(LOCATION_REMOVED)?);
             let extra = list(at(LOCATION_EXTRA)?);
+            // The Deck's cards from the top (the core keeps the top last), for the server's `!dev field`.
+            let mut deck_cards = list(at(LOCATION_DECK)?);
+            deck_cards.reverse();
             let deck = self.duel.as_mut().unwrap().count(t, LOCATION_DECK);
             teams.push(json!({ "lp": lps[t as usize].max(0), "hand": hand, "mzone": mzone, "szone": szone, "grave": grave,
-                "removed": removed, "extra": extra, "deck": deck }));
+                "removed": removed, "extra": extra, "deck": deck, "deck_cards": deck_cards }));
         }
         let cards = self.cards.borrow();
         let teams = with_cids(Json::Array(teams), &cards, &self.prints);
@@ -868,6 +872,78 @@ mod tests {
         panic!("the duel ended before an idle prompt");
     }
 
+    /// Debug duels (#104, skills.lua `YO3Dev`): at the player's first idle prompt the hidden power is among the
+    /// activations; activated, its questions answered with "place Blue-Eyes in my hand, set my LP to 1234", the core
+    /// makes the card (any card, not one of the deck's), moves it to the hand and sets the LP, and the player chooses again.
+    #[test]
+    fn a_debug_command_places_any_card_and_sets_the_lp_through_answers() {
+        let vendor = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/vendor");
+        if !vendor.join("BabelCDB/cards.cdb").is_file() {
+            return; // engine/fetch.sh not run
+        }
+        const GIANT_ORC: u32 = 73698349;
+        const BLUE_EYES: u32 = 89631139;
+        const DESC: u64 = (0x7FF0_0000u64 << 20) | 2;
+        let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
+        let mut duel = session.make_duel([1, 2, 3, 4], 8000, 5, session.log.clone()).unwrap();
+        let mut setup = Setup { seed: [1, 2, 3, 4], lp: 8000, cards: vec![], partners: vec![], skills: vec![(0, crate::bot::skill_call("dev", 0).unwrap())] };
+        for team in 0..2u8 {
+            for _ in 0..10 {
+                duel.new_card(team, 0, GIANT_ORC, team, LOCATION_DECK, 0, POSITION_FACEDOWN_DEFENSE);
+                setup.cards.push((team, LOCATION_DECK, GIANT_ORC));
+            }
+        }
+        crate::bot::give_skills(&mut duel, &setup);
+        duel.start();
+        session.duel = Some(duel);
+        let respond = |session: &mut Session, r: Json| {
+            session.duel.as_mut().unwrap().respond(&crate::encode::response(&r));
+            session.run().unwrap()
+        };
+        let (mut messages, mut status) = session.run().unwrap();
+        // to team 0's first idle prompt, declining the chances the hidden power gives at quieter moments
+        let idle = loop {
+            assert_eq!(status, "await");
+            let prompt = messages.last().unwrap().clone();
+            match prompt["type"].as_u64() {
+                Some(16) => (messages, status) = respond(&mut session, json!({"type": 8, "index": null})),
+                Some(11) if prompt["player"] == 0 => break prompt,
+                _ => panic!("unexpected prompt before the first idle one: {prompt}"),
+            }
+        };
+        let at = idle["activates"].as_array().unwrap().iter().position(|a| a["description"].as_u64() == Some(DESC))
+            .unwrap_or_else(|| panic!("the debug power among the activations: {idle}"));
+        // place (1) Blue-Eyes, mine (0), in the hand (1), position 1, zone 255; lp (2) mine (0) 1234 in four base-200
+        // digits; done (0).
+        let numbers = [1u64, 0, 1, 1, 199, 2, 0, 0, 0, 6, 34, 0];
+        let mut numbers = numbers.iter();
+        (messages, status) = respond(&mut session, json!({"type": 0, "action": 5, "index": at}));
+        let mut seen = vec![];
+        loop {
+            assert_eq!(status, "await", "{messages:?}");
+            seen.extend(messages.iter().cloned());
+            let prompt = messages.last().unwrap().clone();
+            match prompt["type"].as_u64() {
+                Some(143) => {
+                    let n = *numbers.next().expect("no more numbers asked");
+                    let index = prompt["options"].as_array().unwrap().iter().position(|o| o.as_u64() == Some(n)).unwrap();
+                    (messages, status) = respond(&mut session, json!({"type": 19, "value": index}));
+                }
+                Some(142) => (messages, status) = respond(&mut session, json!({"type": 18, "card": BLUE_EYES})),
+                Some(16) => (messages, status) = respond(&mut session, json!({"type": 8, "index": null})),
+                Some(11) => break,
+                _ => panic!("unexpected prompt in the debug command: {prompt}"),
+            }
+        }
+        assert!(numbers.next().is_none(), "every number was asked");
+        assert!(seen.iter().all(|m| m["type"] != 1), "the core refused nothing: {seen:?}");
+        let moved = seen.iter().find(|m| m["type"] == msg::MOVE && m["card"] == BLUE_EYES).unwrap_or_else(|| panic!("Blue-Eyes moved: {seen:?}"));
+        assert_eq!(moved["to"]["location"], LOCATION_HAND, "{moved}");
+        assert!(seen.iter().any(|m| m["type"] == msg::LPUPDATE && m["player"] == 0 && m["lp"] == 1234), "{seen:?}");
+        assert_eq!(messages.last().unwrap()["player"], 0, "the player chooses again");
+        assert_eq!(session.log.borrow().lines, Vec::<String>::new());
+    }
+
     #[test]
     fn goyo_guardian_takes_any_tuner_as_its_2010_text_says() {
         // engine/overrides/c7391448.lua: the client's text is "1 Tuner + 1 or more non-Tuner monsters"; ProjectIgnis'
@@ -1054,6 +1130,51 @@ mod tests {
     const KURIBOH: u32 = 4064;
     const SPAWN_MONSTER: u64 = 4;
     const SPAWN_HAND: u64 = 2;
+
+    /// Issue #103: Paradox Special Summoned his Malefics one by one with no Field Spell out, each destroyed at once ("If
+    /// there is no face-up Field Spell on the field, destroy this card"). The bot keeps a Malefic in hand then, and summons
+    /// it with a Field Spell face-up.
+    #[test]
+    fn the_bot_summons_a_malefic_only_with_a_field_spell_out() {
+        let Some(vendor) = fetched_vendor() else { return };
+        const MALEFIC_BLUE_EYES: u32 = 8864;
+        const MYSTIC_PLASMA_ZONE: u32 = 4937;
+        const MALEFIC_CODE: u64 = 9433350;
+        const SPAWN_SZONE: u64 = 8;
+        let mut bot_deck = vec![KURIBOH; 40];
+        bot_deck[0] = MALEFIC_BLUE_EYES;
+        bot_deck[4] = CELTIC_GUARDIAN;
+        bot_deck[5] = CELTIC_GUARDIAN;
+        const WARWOLF: u32 = 6960;
+        const VORSE_RAIDER: u32 = 5004;
+        bot_deck[6] = WARWOLF;
+        bot_deck[7] = VORSE_RAIDER;
+        bot_deck[8] = SUMMONED_SKULL;
+        bot_deck[1] = BLUE_EYES;
+        bot_deck[2] = BLUE_EYES;
+        // No Field Spell to draw in the first part: with one the bot rightly plays it first.
+        let mut with_field = bot_deck.clone();
+        with_field[3] = MYSTIC_PLASMA_ZONE;
+        let in_hand = json!({ "player": 1, "location": SPAWN_HAND, "position": 10, "cid": MALEFIC_BLUE_EYES });
+        // Kaiba's style (npc_characters.json), facing Summoned Skull, as live.
+        let kaiba = json!({ "aggression": 0.9, "caution": 0.0 });
+        let skull = json!({ "player": 0, "location": SPAWN_MONSTER, "position": 1, "cid": SUMMONED_SKULL });
+        // and as live, the bot's own monsters facing an empty field.
+        let vorse = json!({ "player": 1, "location": SPAWN_MONSTER, "position": 1, "cid": CELTIC_GUARDIAN });
+        let at = |cid: u32, position: u64| json!({ "player": 1, "location": SPAWN_MONSTER, "position": position, "cid": cid });
+        // The live board (2026-11-30): Gene-Warped Warwolf and Summoned Skull in Defense Position, Vorse Raider and
+        // Blue-Eyes in Attack Position, the opponent's field empty.
+        let live = vec![in_hand.clone(), at(WARWOLF, 4), at(VORSE_RAIDER, 1), at(BLUE_EYES, 1), at(SUMMONED_SKULL, 4)];
+        let boards = [vec![in_hand.clone(), skull], vec![in_hand.clone(), vorse.clone(), vorse], live];
+        for (style, board) in [json!(null), kaiba].iter().flat_map(|s| boards.iter().map(move |b| (s.clone(), b))) {
+            let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &bot_deck], board, style.clone());
+            assert!(!codes(&teams, 1, "grave").contains(&MALEFIC_CODE) && !codes(&teams, 1, "mzone").contains(&MALEFIC_CODE),
+                "kept, not summoned to its destruction ({style}): {}", teams[1]);
+        }
+        let field = json!({ "player": 1, "location": SPAWN_SZONE, "position": 1, "cid": MYSTIC_PLASMA_ZONE });
+        let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &with_field], &[in_hand, field], json!(null));
+        assert!(codes(&teams, 1, "mzone").contains(&MALEFIC_CODE), "with a Field Spell out it summons it: {}", teams[1]);
+    }
 
     #[test]
     fn the_bot_attacks_for_the_win() {

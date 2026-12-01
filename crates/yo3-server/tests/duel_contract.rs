@@ -306,6 +306,23 @@ fn a_replay_runs_from_the_janken_to_the_matchs_end() {
 }
 
 #[test]
+fn a_replay_sets_each_piles_count_before_drawing_it() {
+    // #101: a replay has no setup message, so the piles' counts (the duel record 0x1C8/0x1CC, pop 0x522A50 case
+    // 0x3FF) stayed 0 and both Decks and Extra Decks were drawn empty. Konami's replays send 1023 {player, place,
+    // count} before each pile's 22 (1023 {0, 13, 41}, then the table entry, then 22 {0, 13}); live, their piles showed.
+    use yo3_server::duel::{lead_janken, replay_commands};
+    use yo3_server::front::Deck;
+    let world = yo3_server::front::World::new(vec![]);
+    let first = Deck { main: (100..140).collect(), extra: vec![500, 501], ..Deck::default() };
+    let second = Deck { main: (200..245).collect(), ..Deck::default() };
+    let commands = replay_commands(&world, [&first, &second], lead_janken([1, 2, 0], true), 8000, &[]);
+    let counts: Vec<[u32; 3]> = commands.iter().filter(|c| c[0] == 1023).map(|c| [c[2], c[3], c[4]]).collect();
+    assert_eq!(counts, [[0, 13, 40], [1, 13, 45], [0, 12, 2], [1, 12, 0]]);
+    let at = |id: u32| commands.iter().position(|c| c[0] == id).unwrap();
+    assert!(at(1023) < at(22), "the counts come before the piles are drawn");
+}
+
+#[test]
 fn an_opponent_leaving_at_the_janken_sends_the_player_off_its_screen() {
     // JankenScene (0x518631) reads result.duel_end: 2 and 3 show text 0x2918 and leave, 4 shows text 0x291B
     // "%s has disconnected." (the opponent's name from its own data) and leaves, 1 and anything else do nothing. Live

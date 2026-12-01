@@ -6,7 +6,7 @@ working on a character, and it is the base for any 3D work in this project. **Da
 [how his face was made](dartz.md), what worked, what didn't and what was decided.
 
 *Yu-Gi-Oh! ONLINE 3* is a retired Konami PC game this project brings back on a private server. The project adds anime and movie
-characters as opponents at Kaiba Corporation (Dartz, Rafael, Valon, the Dark Signers, Paradox…: `engine/added/npcs.json`,
+characters as opponents at Kaiba Corporation (Dartz, Rafael, Valon, the Dark Signers, Paradox…: `engine/added/npcs/`,
 slots 25 to 58). The game shows each in the opponent picker, the talk scene and the duel cut-ins, plus a portrait and five duel
 faces. Anything made for a character can also become an item players wear.
 
@@ -71,7 +71,7 @@ painted costs both again.
 | --- | --- |
 | Donor | One of the game's 25 NPC bodies a character stands on: its skeleton, animations, cameras |
 | Part, piece | A mesh the game wears by kind: face, hair, outfit, cape, accessory, disk, hands. Ours are `own:NAME` |
-| Figure, figure line | The text in `engine/added/npcs.json` listing what a character wears plus height, build and disk |
+| Figure, figure line | The text in `engine/added/npcs/` listing what a character wears plus height, build and disk |
 | Rig | The armature `rig` in the character file: the donor's skeleton, never moved or renamed |
 | Weights | Vertex groups named for the rig's joints: how much each joint carries each point |
 | Bind pose, inverse bind | The skeleton at rest; a part stores, per joint, the matrix that undoes the joint's rest place |

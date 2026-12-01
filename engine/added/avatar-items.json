@@ -1,4 +1,5 @@
 {
+ "$schema": "schemas/avatar-items.schema.json",
  "avatar_items": [
   {
    "id": 50,

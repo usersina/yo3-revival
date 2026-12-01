@@ -717,3 +717,36 @@ fn a_duel_between_players_is_recorded_for_replay() {
     assert_eq!(lines[1]["call"], 1);
     assert!(lines[1]["answer"]["messages"].is_array());
 }
+
+#[test]
+fn an_admins_debug_command_runs_in_a_duel_between_players_and_both_see_it() {
+    // #104 between players: with debug-duels on, both players hold the hidden power; a player's `!dev` command runs at
+    // their Main Phase choice, both clients see its effect (here 1001's LP set to 1234: 0xF {player, 1234}), and the
+    // other player's commands wait for their own choice. The duel then counts for nothing.
+    use yo3_server::devduel::Command;
+    let Some((mut a, mut b, hub)) = table(true) else { return };
+    a.world.settings.set("debug-duels", "on").unwrap();
+    enter(&mut a, 1001);
+    enter(&mut b, 1002);
+    a.pushed();
+    a.send(0xC, &[("selectHand", 0)]);
+    b.send(0xC, &[("selectHand", 1)]);
+    a.pushed();
+    let to_a = a.send(0xD, &[("choice", 1)]);
+    b.pushed();
+    assert!(commands(&to_a).iter().any(|(id, _)| *id == 4), "1001 goes first, at its Main Phase choice");
+    assert_eq!(b.session.dev(vec![Command::Lp { opp: true, value: 100 }]), "Queued (1 waiting): they run at your next Main or Battle Phase choice.");
+    assert_eq!(a.session.dev(vec![Command::Lp { opp: false, value: 1234 }]), "Done.");
+    let (to_a, to_b) = (a.pushed(), b.pushed());
+    let lp_change = |out: &[Message], player| commands(out).iter().any(|(id, p)| *id == 0xF && p[0] == player && p[1] == 1234);
+    assert!(lp_change(&to_a, 0), "1001 sees its own LP change: {:?}", commands(&to_a));
+    assert!(lp_change(&to_b, 1), "1002 sees the opponent's: {:?}", commands(&to_b));
+    assert!(commands(&to_a).iter().any(|(id, _)| *id == 4), "1001 is asked again");
+    let (lines, whole) = a.session.dev_field_whole();
+    assert!(lines[0].starts_with("LP 1234 (you) / 8000 (opponent)"), "{lines:?}");
+    assert!(whole.contains("0:deck:6960") && whole.contains("1:deck:5004"), "{whole}");
+    // 1001 leaves: the duel ends, uncounted (debug-duels-count is off).
+    drop(a);
+    let _ = b.pushed();
+    assert_eq!(hub.lock().unwrap().record_result(1001, 1002, 0), [0, 0, 0], "a debug duel counts no record (result 0 adds none)");
+}

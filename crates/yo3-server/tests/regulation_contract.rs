@@ -20,7 +20,7 @@ fn world(login: u32) -> World {
     let stats = |row: u16| CardStats { cid: 1000 + row, atk: 0, def: 0, level: 4, attribute: 1, race: 1 };
     let reg = |id, lists: [Vec<u16>; 4]| Regulation { id, kind: 0, status: 0, name_id: 0, lists, default_limit: 3, record: Message::record() };
     let regulations = [reg(3, Default::default()), reg(5, [vec![1003], vec![1002], vec![], vec![]])];
-    let starter = Deck { id: 1, name: "Starter Deck".into(), main: (1..=20).chain(1..=20).collect(), extra: vec![], side: vec![] };
+    let starter = Deck { id: 1, name: "Starter Deck".into(), main: (1..=20).chain(1..=20).collect(), extra: vec![], side: vec![], protector: 0 };
     World {
         card_rows: 100,
         starter_deck: Some(starter),
@@ -88,7 +88,7 @@ fn automatic_starter_is_withheld_when_banned_or_no_longer_owned() {
 #[test]
 fn automatic_decks_offer_a_legal_official_fallback_without_the_banned_starter() {
     let mut w = world(5);
-    w.official_decks.push(Deck { id: 120, name: "Yugi".into(), main: (41..=60).chain(41..=60).collect(), extra: vec![], side: vec![] });
+    w.official_decks.push(Deck { id: 120, name: "Yugi".into(), main: (41..=60).chain(41..=60).collect(), extra: vec![], side: vec![], protector: 0 });
     let mut c = Server::with_world(w).join(1001, "Yugi");
     c.send(req_with(0x1F4C, &[("player_id", Value::U32(1001))]));
     let replies = c.send(req_with(0x1FA4, &[("player_id", Value::U32(1001))]));

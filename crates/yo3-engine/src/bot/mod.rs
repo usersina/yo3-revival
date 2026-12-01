@@ -217,6 +217,8 @@ pub fn skill_call(name: &str, team: u8) -> Option<String> {
     let function = match name {
         "heart_of_the_cards" => "HeartOfTheCards",
         "destiny_draw" => "DestinyDraw",
+        // Debug duels (#104): the server's `!dev` commands for this team.
+        "dev" => return Some(format!("YO3Dev.Enable({team})")),
         _ => return None,
     };
     Some(format!("YO3Skill.{function}({team})"))
@@ -352,7 +354,10 @@ fn options(m: &Json, board: &Board, hint: Option<u64>) -> Option<Vec<Json>> {
             for (key, action) in [("summons", idle::SUMMON), ("special_summons", idle::SPSUMMON), ("activates", idle::ACTIVATE),
                 ("monster_sets", idle::MONSTER_SET), ("spell_sets", idle::SPELL_SET), ("pos_changes", idle::REPOS)]
             {
-                out.extend((0..len(key)).map(|i| Response::IdleCmd { action, index: Some(i) }.json()));
+                // A monster that would destroy itself on arrival is no option (#103: a look-ahead read just after the
+                // summon, before the core destroyed it, saw a 3000 ATK monster on the field).
+                let arrives = |i: &usize| action != idle::SPSUMMON || !board.self_destroys(m[key][*i]["code"].as_u64().unwrap_or(0) as u32);
+                out.extend((0..len(key)).filter(arrives).map(|i| Response::IdleCmd { action, index: Some(i) }.json()));
             }
             out
         }
@@ -460,6 +465,10 @@ impl Thinker<'_> {
         let mut next = 1;
         let mut hint = None;
         let cutoff = self.deadline + GRACE;
+        // Whether the copy reached a point to judge it at: a line cut off by the deadline (or the step limit) in the
+        // middle of something is not judged (#103: right after a Malefic's summon, before the core destroyed it, the
+        // copy showed a 3000 ATK monster on the field).
+        let mut settled = false;
         for _ in 0..MAX_STEPS {
             if std::time::Instant::now() > cutoff {
                 break;
@@ -475,11 +484,15 @@ impl Thinker<'_> {
                 Reach::Action => [msg::WIN, msg::NEW_TURN, msg::NEW_PHASE].contains(&kind_of(m)),
                 Reach::Turn => kind_of(m) == msg::WIN || kind_of(m) == msg::NEW_TURN && m["player"] == me,
             });
-            let Some(prompt) = messages.last().filter(|_| status == Status::Awaiting && !ended) else { break };
+            let Some(prompt) = messages.last().filter(|_| status == Status::Awaiting && !ended) else {
+                settled = true;
+                break;
+            };
             let kind = kind_of(prompt);
             if kind == msg::ANNOUNCE_CARD
                 || self.style.reach == Reach::Action && [msg::SELECT_IDLECMD, msg::SELECT_BATTLECMD].contains(&kind)
             {
+                settled = true;
                 break;
             }
             let answer = if kind == msg::SELECT_IDLECMD && prompt["player"] == me && next < line.len() {
@@ -489,6 +502,9 @@ impl Thinker<'_> {
                 self.copy_answer(&mut duel, prompt, me, hidden, hint)
             };
             duel.respond(&crate::encode::response(&answer));
+        }
+        if !settled {
+            return f64::NEG_INFINITY;
         }
         self.observe(&mut duel, me, hidden).value()
     }
@@ -601,7 +617,8 @@ impl Thinker<'_> {
             }
         }
         if idle {
-            let stay = if deep { values[values.len() - 1] } else { board.value() };
+            // Doing nothing more, unless its own line was cut off unjudged: the position as it is.
+            let stay = if deep && values[values.len() - 1].is_finite() { values[values.len() - 1] } else { board.value() };
             let margin = self.style.weights.margin * (1.0 + 4.0 * self.style.caution);
             return match best {
                 Some(i) if i < options.len() - 1 && best_value > stay + margin => options[i].clone(),

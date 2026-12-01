@@ -43,7 +43,7 @@ README = """YO3 designer starter (np%(donor)03d rig)
 =================================
 The figure is 172 units tall, feet at z=0 (Blender), facing -y, its left at +x. Do not change the scene units, move or rename bones.
 
-0. Say which character this is: Scene > Custom Properties, yo3_npc (the name in engine/added/npcs.json) and yo3_prefix (the
+0. Say which character this is: Scene > Custom Properties, yo3_npc (the name in engine/added/npcs/) and yo3_prefix (the
    parts' names: own:PREFIX_hair...). Run yo3_check.py (Text editor > Run Script) any time: it lists what the tool will do.
 1. Model in the collection of the part's kind: face, hair, outfit, cape, accessory, disk or hands. Parent each mesh to `rig` with an Armature
    modifier; vertex groups are named for bones (Weights > Assign Automatic from Bones, then paint). At most 4 groups a vertex.

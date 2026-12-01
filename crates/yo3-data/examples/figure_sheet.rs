@@ -1,6 +1,6 @@
 //! Renders composed figures to a contact sheet: `cargo run -p yo3-data --example figure_sheet -- OUT.png [--set 46]
 //! [--head] [--cols N] [--donor 5] SPEC...` where a SPEC is `avatar:...`, `mannequin` or `donor` (the donor body as the game has it, with `--donor N`), or `--npcs FILE` for every
-//! character of `engine/added/npcs.json`. Needs the game's files (YO3_GAME_DIR). A tool for looking, not shipped.
+//! character of `engine/added-cards.json`. Needs the game's files (YO3_GAME_DIR). A tool for looking, not shipped.
 use yo3_data::{Ypk, default_game_dir, doll, figure, mdl::Model, render};
 
 fn main() {

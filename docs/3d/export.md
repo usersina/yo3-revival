@@ -17,7 +17,7 @@ task models:character -- FILE.blend --force    # installs despite a part's FAIL,
    it. The file is read as designed, whatever view it was saved in.
 3. **Check each piece** ([the part checks](checking.md#the-part-checks)): any FAIL stops before anything is installed.
 4. **Install** each as `own:PREFIX_KIND` (the accessory `PREFIX_acc`) into `crates/yo3-data/assets/parts`, and write the figure line in
-   `engine/added/npcs.json`: the pieces, `hands=own:PREFIX_hands`, and the scene's `yo3_scale` and `yo3_width`.
+   `engine/added/npcs/`: the pieces, `hands=own:PREFIX_hands`, and the scene's `yo3_scale` and `yo3_width`.
 5. **Preview** (`logs/models/preview/`): the sheet and the draw, summon, attack and damage cut-ins as GIFs.
 6. **Compare with game** ([checking](checking.md#compare-with-game)).
 
@@ -42,7 +42,7 @@ from it. The doll's part is made by `tools/models/doll.blender.py` and `doll-shi
 | Changed | By |
 | --- | --- |
 | `crates/yo3-data/assets/parts/PREFIX_*.mdl`, `.png` | step 4: the pieces the launcher ships |
-| `engine/added/npcs.json` | step 4: the character's figure line |
+| `engine/added/npcs/` | step 4: the character's figure line |
 | generated files `install.py` regenerates | step 4 |
 
 Nothing else: the character file and every intermediate stay in `logs/` or wherever the file lives.

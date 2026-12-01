@@ -37,7 +37,7 @@ fn the_position_dialog_shows_a_copy_the_client_can_see() {
     for round in 0..20 {
         // The opponent's deck: Doom Shaman at the top and bottom, the client's an ordinary one.
         let opponent = [SHAMAN_ROW, FILLER_ROW, FILLER_ROW, FILLER_ROW, SHAMAN_ROW, SHAMAN_ROW];
-        let (mut t, setup) = Translator::against_player(0, [&[FILLER_ROW; 6], &opponent], cards());
+        let (mut t, setup) = Translator::against_player_in_order(0, [&[FILLER_ROW; 6], &opponent], cards());
         let mut rows = HashMap::new();
         table(&mut rows, &setup);
         // One Doom Shaman to the opponent's hand, one to its Graveyard (face up, so the client gets its row).
@@ -62,7 +62,7 @@ fn a_hidden_card_asked_its_position_is_shown_to_the_client_first() {
     const DECK: u32 = 0x01;
     const HAND: u32 = 0x02;
     let opponent = [SHAMAN_ROW, FILLER_ROW, FILLER_ROW, FILLER_ROW, FILLER_ROW, FILLER_ROW];
-    let (mut t, setup) = Translator::against_player(0, [&[FILLER_ROW; 6], &opponent], cards());
+    let (mut t, setup) = Translator::against_player_in_order(0, [&[FILLER_ROW; 6], &opponent], cards());
     let mut rows = HashMap::new();
     table(&mut rows, &setup);
     let mut m = json!({ "type": 50, "code": 94944637, "cid": DOOM_SHAMAN, "name": "Doom Shaman" });

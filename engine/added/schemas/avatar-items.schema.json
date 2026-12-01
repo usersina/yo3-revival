@@ -1,0 +1,73 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "avatar-items.schema.json",
+ "title": "Avatar items the game never had",
+ "description": "engine/added/avatar-items.json (docs/avatar-items.md): items made from the game's own models and textures, and character sets whose parts become items. tools/engine/added-cards.py expands the sets and carries both into engine/added-cards.json (yo3_data::added::AddedAvatarItem, CharacterSet).",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "$schema": {"type": "string"},
+  "avatar_items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+  "character_sets": {"type": "array", "items": {"$ref": "#/$defs/set"}}
+ },
+ "$defs": {
+  "kind": {"enum": [1, 2], "description": "1 men's, 2 women's."},
+  "sub": {"enum": [0, 1], "description": "0 the shop sells it (100 BP), 1 every player owns it."},
+  "hue": {"type": "integer", "minimum": -180, "maximum": 180, "description": "The texture's hue turned by this many degrees, 0 for the game's colours."},
+  "stem": {"type": "string", "pattern": "^[a-z]{2}[0-9]{3,5}$"},
+  "item": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["id", "name", "text_id", "category", "style", "sub", "model", "texture", "from_model", "from_texture"],
+   "properties": {
+    "id": {"type": "integer", "minimum": 0, "maximum": 65535},
+    "name": {"type": "string", "minLength": 1},
+    "text_id": {"type": "integer", "minimum": 0},
+    "category": {"enum": [1, 2, 4, 5, 6, 7, 8, 9], "description": "1 hair front, 2 and 9 facial accessories 1 and 2, 4 eyes, 5 mouth, 6 clothes, 7 back hair, 8 duel disks."},
+    "kind": {"$ref": "#/$defs/kind"},
+    "style": {"type": "integer", "minimum": 0},
+    "sub": {"$ref": "#/$defs/sub"},
+    "model": {"$ref": "#/$defs/stem"},
+    "texture": {"$ref": "#/$defs/stem"},
+    "from_model": {"$ref": "#/$defs/stem"},
+    "from_texture": {"$ref": "#/$defs/stem"},
+    "hue": {"$ref": "#/$defs/hue"}
+   }
+  },
+  "set": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["name", "parts"],
+   "properties": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$", "description": "What a figure's `set=NAME` wears."},
+    "title": {"type": "string", "description": "The parts are named \"TITLE Slot\"."},
+    "kind": {"$ref": "#/$defs/kind"},
+    "sub": {"$ref": "#/$defs/sub"},
+    "face": {"$ref": "#/$defs/stem"},
+    "skin": {"type": "integer", "minimum": 0},
+    "eyes": {"$ref": "#/$defs/stem"},
+    "parts": {
+     "type": "array", "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slot", "id", "from_model", "from_texture"],
+      "properties": {
+       "slot": {"enum": ["hair", "hairback", "eyes", "mouth", "accessory", "glasses", "clothes", "disk"]},
+       "id": {"type": "integer", "minimum": 0, "maximum": 65535},
+       "name": {"type": "string"},
+       "text_id": {"type": "integer", "minimum": 0},
+       "style": {"type": "integer", "minimum": 0},
+       "sub": {"$ref": "#/$defs/sub"},
+       "model": {"$ref": "#/$defs/stem"},
+       "texture": {"$ref": "#/$defs/stem"},
+       "from_model": {"$ref": "#/$defs/stem"},
+       "from_texture": {"$ref": "#/$defs/stem"},
+       "hue": {"$ref": "#/$defs/hue"}
+      }
+     }
+    }
+   }
+  }
+ }
+}

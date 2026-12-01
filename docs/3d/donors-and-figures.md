@@ -52,7 +52,7 @@ the game's own parts go on either kind.) That donor's own face layout is replace
 
 ## The figure line
 
-`engine/added/npcs.json` holds each character's `figure` (one line) and `body` (the donor). `task models:install` edits
+`engine/added/npcs/` holds each character's `figure` (one line) and `body` (the donor). `task models:install` edits
 the line for you, but you can write it by hand:
 
 ```text

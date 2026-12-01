@@ -1,4 +1,4 @@
-//! Custom NPCs (`engine/added/npcs.json`, carried in the added cards): Dartz in Kaiba Corporation's slot 25 (ids 195-197),
+//! Custom NPCs (`engine/added/npcs/`, carried in the added cards): Dartz in Kaiba Corporation's slot 25 (ids 195-197),
 //! on the Yu-Gi-Oh! tab, with a printed deck per level and an anime deck while the server has anime cards on.
 mod common;
 use std::sync::Arc;
@@ -62,7 +62,7 @@ fn the_last_custom_slot_joins_the_roster_on_its_tab() {
     assert!(last_slot.iter().all(|i| i.get("npc_type").and_then(Value::as_u32) == Some(2)));
 }
 
-/// Every custom NPC's decks, as the server builds them from `engine/added/npcs.json`: each card name is one the server
+/// Every custom NPC's decks, as the server builds them from `engine/added/npcs/`: each card name is one the server
 /// knows (none left out), and each level's deck passes the server's deck check (`deckcheck::check`: sizes, Extra Deck
 /// placement, three copies at most under the Unlimited list: NPCs aren't held to a banlist, players are; cards the engine has) with anime cards off (the printed deck, no anime-only card) and
 /// on (the anime deck); and each has a bot style.
@@ -137,7 +137,7 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
 }
 
 /// The game's own NPCs keep their printed decks (the client's presets, which their recipes give) and play an anime deck
-/// from `engine/added/npcs.json` `game_npcs` while the server has anime cards on.
+/// from `engine/added/npcs/game/` while the server has anime cards on.
 #[test]
 fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise() {
     let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
@@ -147,12 +147,12 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     let mut data = yo3_data::GameData::load(&game).unwrap();
     data.cards.add(&added).unwrap();
     let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![] };
-    added.game_npcs = vec![yo3_data::added::GameNpc { slot: 0, name: "Yami Yugi".into(),
+    added.game_npcs = vec![yo3_data::added::GameNpc { slot: 0, name: "Yami Yugi".into(), ace: None, trump: None,
         levels: vec![level(vec!["Orichalcos Gigas"; 40]), level(vec![]), level(vec!["Dark Magician"; 40])] }];
     let preset: Vec<u16> = data.npc_deck(120).unwrap().main.clone();
     let mut world = World { npcs: data.npc_ids(), npc_decks: data.npc_ids().into_iter().filter_map(|id| {
         let d = data.npc_deck(id)?;
-        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone() }))
+        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
     }).collect(), added: Arc::new(added), ..World::new(vec![]) };
     yo3_server::add_custom_npcs(&mut world, &data);
     let row = |name: &str| data.cards.iter().find(|c| c.name == name).unwrap().row;
@@ -162,4 +162,52 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     assert_eq!(world.npc_deck(120).unwrap().main, vec![row("Orichalcos Gigas"); 40], "the anime deck with anime cards on");
     assert_eq!(world.npc_deck(120).unwrap().id, world.npc_decks[&120].id, "the same deck id: its recipe stays the preset's");
     assert_eq!(world.npc_deck(121).unwrap().main, world.npc_decks[&121].main, "a level with no anime deck plays its preset");
+}
+
+/// Every NPC, the game's 25 and ours, has an ace monster and a trump card (`engine/added/npcs/` `ace`, `trump`) that it
+/// plays (in one of its levels' printed or anime decks), and the roster sends them as `ace_monster` and `trump_card` (card
+/// rows, the first of the card's Konami id, as the client's duel cards hold them), which the duel's cut-ins compare with the
+/// card summoned, attacking or activated
+/// (docs/client-internals.md, "Which motion a cut-in plays"). A miss names the character's strongest monsters and its
+/// Spells and Traps to choose from.
+#[test]
+fn every_npc_has_an_ace_and_a_trump_card_it_plays_and_the_roster_sends_them() {
+    let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
+    let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    if !game.join("package/data002.ypk").is_file() || !engine.join("added-cards.json").is_file() { return }
+    let added = yo3_data::added::Added::load(&engine).unwrap();
+    let mut data = yo3_data::GameData::load(&game).unwrap();
+    data.cards.add(&added).unwrap();
+    let mut world = World { added: Arc::new(added.clone()), npcs: data.npc_ids(), npc_decks: data.npc_ids().into_iter().filter_map(|id| {
+        let d = data.npc_deck(id)?;
+        Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
+    }).collect(), ..World::new(vec![]) };
+    yo3_server::add_custom_npcs(&mut world, &data);
+    let by_row = |row: u16| data.cards.by_row(row);
+    let mut misses = vec![];
+    type Signature = (String, [u32; 3], Option<String>, Option<String>);
+    let who: Vec<Signature> = added.game_npcs.iter().map(|n| (n.name.clone(), n.ids(), n.ace.clone(), n.trump.clone()))
+        .chain(added.npcs.iter().map(|n| (n.name.clone(), n.ids(), n.ace.clone(), n.trump.clone()))).collect();
+    for (name, ids, ace, trump) in &who {
+        let rows: Vec<u16> = ids.iter().flat_map(|id| [world.npc_decks.get(id), world.npc_anime_decks.get(id)]).flatten()
+            .flat_map(|d| d.main.iter().chain(&d.extra).copied()).collect();
+        let names: std::collections::BTreeSet<String> = rows.iter().filter_map(|r| by_row(*r)).map(|c| c.name.clone()).collect();
+        let plays = |card: &Option<String>| card.as_ref().is_some_and(|c| names.contains(c));
+        if !plays(ace) || !plays(trump) {
+            let mut monsters: Vec<_> = rows.iter().filter_map(|r| by_row(*r)).filter(|c| c.kind != 13 && c.kind != 14).map(|c| (c.atk, c.name.clone())).collect();
+            monsters.sort(); monsters.dedup(); monsters.reverse();
+            let spells: std::collections::BTreeSet<_> = rows.iter().filter_map(|r| by_row(*r)).filter(|c| c.kind == 13 || c.kind == 14).map(|c| c.name.clone()).collect();
+            misses.push(format!("{name} (ace {ace:?} {}, trump {trump:?} {}):\n  monsters {:?}\n  spells/traps {:?}", plays(ace), plays(trump),
+                monsters.iter().take(8).map(|(a, n)| format!("{n} {a}")).collect::<Vec<_>>(), spells));
+        }
+    }
+    assert!(misses.is_empty(), "{} NPCs without an ace and a trump card they play:\n{}", misses.len(), misses.join("\n"));
+    // The roster: Seto Kaiba's three levels carry Blue-Eyes White Dragon (Konami id 4007) as their ace, by its first row.
+    let mut c = common::Server::with_world(world).join(1001, "Yugi");
+    let roster = c.send(common::req(0x2710)).remove(0);
+    let kaiba: Vec<_> = roster.items.iter().filter(|i| matches!(i.get("npc_id").and_then(Value::as_u32), Some(123..=125))).collect();
+    assert_eq!(kaiba.len(), 3);
+    let blue_eyes = data.cards.iter().filter(|c| c.cid == 4007).map(|c| c.row as u32).min();
+    assert!(kaiba.iter().all(|i| i.get("ace_monster").and_then(Value::as_u32) == blue_eyes), "{kaiba:?}");
+    assert!(roster.items.iter().all(|i| i.get("ace_monster").and_then(Value::as_u32).is_some_and(|v| v > 0) && i.get("trump_card").and_then(Value::as_u32).is_some_and(|v| v > 0)));
 }

@@ -187,12 +187,13 @@ class Preview(unittest.TestCase):
 
     def test_an_npc_on_the_mannequin_has_no_parts_to_swap(self):
         with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, 'npcs.json')
-            json.dump({'npcs': [{'slot': 30, 'name': 'Bare', 'body': 5, 'figure': 'mannequin'}]}, open(path, 'w'))
-            old, mk.NPCS = mk.NPCS, path
+            os.makedirs(os.path.join(d, 'custom'))
+            path = os.path.join(d, 'custom', '30-bare.json')
+            json.dump({'slot': 30, 'name': 'Bare', 'body': 5, 'figure': 'mannequin'}, open(path, 'w'))
+            old, mk.NPCS = mk.NPCS, d
             try:
                 with self.assertRaises(SystemExit): preview.base_figure(preview.parse(['p.glb', '--npc', 'bare']))
-                n, _ = mk.npc('BARE', path); self.assertEqual(n['slot'], 30)
+                n, file = mk.npc('BARE', d); self.assertEqual((n['slot'], file), (30, path))
             finally: mk.NPCS = old
 
     @unittest.skipUnless(importlib.util.find_spec('PIL'), 'Pillow')
@@ -250,12 +251,12 @@ class Match(unittest.TestCase):
 
 
 class Install(unittest.TestCase):
-    TEXT = '{\n "npcs": [\n  {\n   "slot": 25,\n   "name": "A",\n   "figure": "avatar:mh001,mf001",\n   "levels": []\n  },\n  {\n   "slot": 26,\n   "name": "B",\n   "figure": "avatar:mh002,mf001",\n   "levels": []\n  }\n ]\n}\n'
+    TEXT = ('{\n "$schema": "../../schemas/npc.schema.json",\n "slot": 26,\n "name": "B",\n "figure": "avatar:mh002,mf001",\n'
+            ' "levels": [],\n "lines": {\n  "0": "\\"figure\\": in a line"\n }\n}\n')
 
-    def test_only_the_named_characters_figure_line_changes(self):
+    def test_only_the_figure_line_of_the_npcs_file_changes(self):
         new = install.set_figure(self.TEXT, 'B', 'avatar:own:x,mf001')
-        self.assertEqual(json.loads(new)['npcs'][1]['figure'], 'avatar:own:x,mf001')
-        self.assertEqual(json.loads(new)['npcs'][0]['figure'], 'avatar:mh001,mf001')
+        self.assertEqual(json.loads(new)['figure'], 'avatar:own:x,mf001')
         self.assertEqual(len(new.splitlines()), len(self.TEXT.splitlines()))
         self.assertEqual(new.replace('avatar:own:x,mf001', 'avatar:mh002,mf001'), self.TEXT)
 

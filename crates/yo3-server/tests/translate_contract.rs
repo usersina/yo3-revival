@@ -14,7 +14,7 @@ fn translator() -> (Translator, Vec<Message>) {
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let client: Vec<u16> = (100..110).collect();
     let cpu: Vec<u16> = (200..210).collect();
-    Translator::new(0, [&client, &cpu], cids)
+    Translator::new_in_order(0, [&client, &cpu], cids)
 }
 
 fn cmd(m: &Message) -> (u32, [u32; 4]) {
@@ -361,7 +361,7 @@ fn tokens_show_as_the_clients_own_token_cards() {
     cids.insert(300, CardStats { cid: 3902, atk: 0, def: 0, level: 1, attribute: 5, race: 11 });
     cids.insert(301, CardStats { cid: 3903, atk: 0, def: 0, level: 1, attribute: 5, race: 11 });
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.tokens(HashMap::from([("Sheep Token".to_string(), vec![300, 301])]));
     let nowhere = json!({ "controller": 0, "location": 0, "sequence": 0, "position": 0 });
     let token = |seq| json!({ "type": 50, "code": 73915052, "cid": 0, "name": "Sheep Token", "from": nowhere.clone(),
@@ -1309,7 +1309,7 @@ fn with_token_cards() -> Translator {
     cids.insert(300, CardStats { cid: 3922, atk: 0, def: 0, level: 7, attribute: 16, race: 3 });
     cids.insert(301, CardStats { cid: 3914, atk: 0, def: 0, level: 1, attribute: 32, race: 8 });
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::new(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::new_in_order(0, [&client, &cpu], cids);
     t.tokens(HashMap::from([("Metal Fiend Token".to_string(), vec![301])]));
     t
 }
@@ -1503,7 +1503,7 @@ fn against_a_player_the_opponents_hidden_cards_carry_no_row() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, table) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, table) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     // After the usable zones (1006), the table entries.
     assert_eq!(cmd(&table[0]).0, 1006);
     assert_eq!(cmd(&table[11]), (1000, [11, 0, 0, 1 | 0xD << 8]));
@@ -1539,7 +1539,7 @@ fn a_list_with_the_opponents_hidden_card_shows_card_backs() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 0, 10) })]);
     t.events(&[json!({ "type": 50, "cid": 4201, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 1, 5) })]);
@@ -1587,7 +1587,7 @@ fn a_choice_of_several_cards_with_a_set_one_shows_card_backs_too() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }, { "cid": 4202 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 0, 10) })]);
     t.events(&[json!({ "type": 50, "cid": 4201, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 1, 5) })]);
@@ -1620,7 +1620,7 @@ fn an_effects_one_target_is_picked_on_the_field() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 0, 10) })]);
     t.events(&[json!({ "type": 50, "cid": 4201, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 3, 10) })]);
@@ -1650,7 +1650,7 @@ fn a_mixed_list_gives_the_opponents_banished_entries_back() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }, { "cid": 4202 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 32, 0, 1) })]);
     t.events(&[json!({ "type": 50, "cid": 4201, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 0, 10) })]);
@@ -1804,7 +1804,7 @@ fn a_flipped_card_of_the_opponent_shows_its_row_first() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200,
         "from": { "controller": 1, "location": 2, "sequence": 0, "position": 10 },
@@ -1830,7 +1830,7 @@ fn the_opponents_activated_set_card_shows_its_face() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 0, def: 0, level: 0, attribute: 0, race: 0 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200,
         "from": { "controller": 1, "location": 2, "sequence": 0, "position": 10 },
@@ -1959,7 +1959,7 @@ fn a_revealed_card_shows_its_face_when_it_is_in_the_hand() {
     // took it) and back. It reads the card's row from the table entry, which the opponent's hand card doesn't have
     // against a player, so the entry goes first. The client sees what is shown to it and its own cards as the other
     // side sees them, not what is shown to the opponent of a card the opponent owns.
-    let (mut t, _) = Translator::against_player(0, [&(100..110).collect::<Vec<u16>>(), &(200..210).collect::<Vec<u16>>()], {
+    let (mut t, _) = Translator::against_player_in_order(0, [&(100..110).collect::<Vec<u16>>(), &(200..210).collect::<Vec<u16>>()], {
         let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
         (100..110).chain(200..210).map(|r| (r, stats(r))).collect()
     });
@@ -2244,7 +2244,7 @@ fn extra_decks_go_into_the_card_table_and_move_from_there() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).chain([150, 151, 250]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     let table: Vec<_> = t.extra_decks([&[150, 151][..], &[250][..]]).iter().map(cmd).collect();
     assert_eq!(table, [(1000, [21, 150, 4150, 0xC << 8]), (1000, [22, 151, 4151, 0xC << 8 | 1 << 16]), (1000, [23, 0, 0, 1 | 0xC << 8])]);
     let out: Vec<_> = t
@@ -2266,7 +2266,7 @@ fn an_extra_deck_summon_is_offered_on_the_extra_deck_pile() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).chain([150, 151]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.extra_decks([&[150, 151][..], &[][..]]);
     let extra = json!({ "controller": 0, "location": 64, "sequence": 0, "cid": 4151 });
     let idle = json!({ "type": 11, "player": 0, "summons": [], "special_summons": [extra], "pos_changes": [],
@@ -2319,7 +2319,7 @@ fn against_a_player() -> Translator {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, other): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    Translator::against_player(0, [&client, &other], cids).0
+    Translator::against_player_in_order(0, [&client, &other], cids).0
 }
 
 #[test]
@@ -2377,7 +2377,7 @@ fn with_several_cards_able_a_piles_command_asks_which() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).chain([150, 151]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.extra_decks([&[150, 151][..], &[][..]]);
     let extra = |seq, cid| json!({ "controller": 0, "location": 64, "sequence": seq, "cid": cid });
     let idle = json!({ "type": 11, "player": 0, "summons": [], "special_summons": [extra(0, 4151), extra(1, 4150)],
@@ -2798,7 +2798,7 @@ fn swords_of_revealing_light_marks_every_monster_it_holds_back() {
     let cards = (100..110).chain(200..210).chain([354]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let client: Vec<u16> = (100..109).chain([354]).collect();
     let cpu: Vec<u16> = (200..210).collect();
-    let (mut t, _) = Translator::new(0, [&client, &cpu], cards);
+    let (mut t, _) = Translator::new_in_order(0, [&client, &cpu], cards);
     let marks = |out: &[Message]| out.iter().map(cmd).filter(|(id, _)| [0x3F9, 0x26].contains(id)).collect::<Vec<_>>();
     t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4354 }] })]);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
@@ -2981,7 +2981,7 @@ fn a_set_card_shown_to_the_player_flips_up_and_back() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4201 }] })]);
     // The opponent Sets row 201 in monster zone 2 (face-down defense) and a Spell/Trap in its zone 3.
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4202 }] })]);
@@ -3021,7 +3021,7 @@ fn the_decks_revealed_top_cards_turn_over_on_the_pile() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     // The opponent's Deck (uids 11-20, hidden): its top two revealed, rows 207 and 203.
     let reveal = json!({ "type": 30, "player": 1, "cards": [card_at(1, 1, 9, 4207), card_at(1, 1, 8, 4203)] });
     let out: Vec<_> = t.events(&[reveal]).iter().map(cmd).collect();
@@ -3055,7 +3055,7 @@ fn a_face_up_deck_shows_its_top_card() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     // While reversed the cards keep their face-down position (field.cpp reverse_deck only reorders): the top is public
     // anyway. Outside a reversal only a card turned in the Deck (ReverseInDeck, face-up defense) is.
     let top = |p: u32, cid: u32| json!({ "type": 38, "player": p, "count": 0, "cid": cid, "position": 10 });
@@ -3144,7 +3144,7 @@ fn a_token_equipped_as_a_card_vanishes_when_it_leaves() {
     let mut cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     cids.insert(300, CardStats { cid: 3902, atk: 0, def: 0, level: 1, attribute: 5, race: 11 });
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::new(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::new_in_order(0, [&client, &cpu], cids);
     t.tokens(HashMap::from([("Sheep Token".to_string(), vec![300])]));
     let sheep = |from: serde_json::Value, to: serde_json::Value| json!({ "type": 50, "code": 73915052, "cid": 0,
         "name": "Sheep Token", "from": from, "to": to, "reason": 0 });
@@ -3227,7 +3227,7 @@ fn deck_top_cards_shown_to_the_player_turn_over_on_the_pile_too() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     let look = |player: u32| json!({ "type": 31, "player": player, "cards": [card_at(1, 1, 9, 4207), card_at(1, 1, 8, 4203)] });
     let out: Vec<_> = t.events(&[look(0)]).iter().map(cmd).collect();
     assert_eq!(out[..5], [(1000, [18, 207, 4207, 1 | 0xD << 8]), (0x16, [1, 0xD, 0, 0]), (0x1D, [0x4000 | 0xD << 1 | 1, 4207, 18, 0]),
@@ -3249,7 +3249,7 @@ fn with_materials() -> (Translator, u32) {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: if r == 101 { 3 } else { 4 }, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).chain([150, 151]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, _) = Translator::new(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::new_in_order(0, [&client, &cpu], cids);
     let table = t.extra_decks([&[150, 151][..], &[][..]]);
     let uid = table.iter().map(cmd).find(|(id, p)| *id == 1000 && p[1] == 150).map(|(_, p)| p[0]).expect("row 150's entry");
     t.tuners([4101].into());
@@ -3356,7 +3356,7 @@ fn an_opponents_fusion_shows_its_monster_and_its_materials_issue_79() {
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 1000, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).chain([250]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
-    let (mut t, opening) = Translator::against_player(0, [&client, &cpu], cids);
+    let (mut t, opening) = Translator::against_player_in_order(0, [&client, &cpu], cids);
     let extra = t.extra_decks([&[][..], &[250][..]]);
     let fusion = extra.iter().map(cmd).find(|(id, _)| *id == 1000).map(|(_, p)| p[0] & 0xFF_FFFF).expect("the Extra Deck's entry");
     let mut stream: Vec<Message> = opening.into_iter().chain(extra).collect();
@@ -3419,7 +3419,7 @@ fn two_copies_from_the_hand_are_two_materials() {
     let client: Vec<u16> = [100, 100].into_iter().chain(102..110).collect();
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let cpu: Vec<u16> = (200..210).collect();
-    let (mut t, _) = Translator::new(0, [&client, &cpu], cids);
+    let (mut t, _) = Translator::new_in_order(0, [&client, &cpu], cids);
     t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4102 }, { "cid": 4100 }] })]);
     let material = 0x8 | 0x40000;
     let out = t.events(&[
@@ -3661,7 +3661,7 @@ fn the_extra_deck_lights_up_only_when_a_summon_from_it_is_possible() {
     let cids = (100..110).chain(200..210).chain([150, 151]).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
     let make = || {
-        let (mut t, _) = Translator::against_player(0, [&client, &cpu], cids.clone());
+        let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids.clone());
         t.extra_decks([&[150, 151][..], &[][..]]);
         t
     };
@@ -3676,4 +3676,54 @@ fn the_extra_deck_lights_up_only_when_a_summon_from_it_is_possible() {
     let extra = json!({ "controller": 0, "location": 64, "sequence": 0, "cid": 4151 });
     let Prompt::Client(out) = t.prompt(&idle(vec![extra])) else { panic!("the client chooses") };
     assert!(command_bits(&out).contains(&(0xC << 8, 1 << 2 | 1 << 11)), "{:?}", command_bits(&out));
+}
+
+/// Issue #98: a card with two effects it can activate now (Gateway of the Six with 4 counters: 2 for ATK, 4 to add a Six
+/// Samurai) asked which in the card list, the card twice, nothing saying which is which. The Select dialog asks now, each
+/// effect labelled by its text (through the DLL), and its result is that effect's entry.
+#[test]
+fn a_cards_several_effects_are_asked_by_their_texts() {
+    let (mut t, _) = translator();
+    let gateway = |d: u64, text: &str| json!({ "code": 4101, "cid": 4101, "controller": 0, "location": 8, "sequence": 0,
+        "description": d, "description_text": text });
+    let idle = json!({ "type": 11, "player": 0, "summons": [], "special_summons": [], "pos_changes": [], "monster_sets": [], "spell_sets": [],
+        "activates": [gateway(1, "Gain 500 ATK"), gateway(2, "Add 1 \"Six Samurai\" monster"), {"code": 4102, "cid": 4102, "controller": 0, "location": 2, "sequence": 0, "description": 0}],
+        "to_bp": true, "to_ep": true });
+    let Prompt::Client(_) = t.prompt(&idle) else { panic!("the client chooses") };
+    let Some(Prompt::Client(out)) = t.command(CardCommand { command: 3, player: 0, zone: 5, index: 0 }) else { panic!("asked which") };
+    let ids: Vec<u32> = out.iter().filter_map(|m| m.get("id").and_then(Value::as_u32)).collect();
+    assert!(out.iter().any(|m| m.get("id").and_then(Value::as_u32) == Some(0x36) && m.get("param1").and_then(Value::as_u32) == Some(4)), "the Select dialog: {ids:?}");
+    let words: Vec<String> = out.iter().filter_map(|m| m.get("text").and_then(Value::as_str)).collect();
+    assert!(words.iter().any(|w| w.contains("Six Samurai")) && words.iter().any(|w| w.contains("500 ATK")), "each label its effect's text: {words:?}");
+    assert_eq!(t.dialog_result(1).map(|p| match p { Prompt::Answer(a) => a, _ => json!(null) }), Some(json!({ "type": 1, "action": 5, "index": 1 })));
+}
+
+#[test]
+fn the_real_numbering_gives_each_sides_cards_their_own_parity() {
+    // The client reads a card's owner from its uid's parity (hover frame 0x50AC20, `(uid ^ side) & 1`; Konami's logs:
+    // even the first player's): every card of the client's side gets an even uid, every card of the opponent's an odd
+    // one, in the card table and the Extra Decks, whichever side goes first. Most tests here number cards in order
+    // (`Translator::new_in_order`); this one, and the duel check's every self-played duel, use the server's numbering.
+    // The client's place in the turn order: 0 first, 1 second.
+    for order in [0, 1] {
+        for against_player in [false, true] {
+            let decks: [&[u16]; 2] = [&[1; 40], &[2; 41]];
+            let (mut t, mut out) = if against_player {
+                Translator::against_player(order, decks, HashMap::new())
+            } else {
+                Translator::new(order, decks, HashMap::new())
+            };
+            out.extend(t.extra_decks([&[3; 15], &[4; 7]]));
+            let mut seen = std::collections::HashSet::new();
+            let table: Vec<(u32, u32)> = out.iter()
+                .filter(|m| m.get("duelRequestName") == Some(&Value::U32(0x11)) && m.get("id") == Some(&Value::U32(1000)))
+                .map(|m| (m.get("param1").and_then(Value::as_u32).unwrap() & 0xFF_FFFF, m.get("param4").and_then(Value::as_u32).unwrap() & 1))
+                .collect();
+            assert_eq!(table.len(), 40 + 41 + 15 + 7);
+            for (uid, side) in table {
+                assert!(seen.insert(uid), "uid {uid} twice");
+                assert_eq!(uid & 1, side, "uid {uid} on side {side} (order {order}, against a player {against_player})");
+            }
+        }
+    }
 }

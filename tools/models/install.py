@@ -10,11 +10,11 @@ either an NPC's figure or a player item pointed at it, then `engine/added-cards.
 
 **--npc NAME**: checks the file (tools/models/part_check.py: a FAIL stops it unless `--force`), converts it to
 `assets/parts/PARTNAME.mdl` and its `.png` (PARTNAME: `--name`, else the file's name, lowercase letters, digits and `_`, up
-to 16), puts `own:PARTNAME` into the character's `figure` in `engine/added/npcs.json` in place of the part of the same kind
+to 16), puts `own:PARTNAME` into the character's `figure` in its file under `engine/added/npcs/custom/` in place of the part of the same kind
 (`--slot` to say which; `--mode add` keeps the old one) and runs tools/engine/added-cards.py. Installing the same name again
 only refreshes the files. A face (`--slot face`, or a part with `flesh`/`eye` materials) is named `NAME_face` and replaces the figure's
 face; the expression textures `NAME_face_smile.png`, `_angry`, `_shocked`, `_closed` beside the .glb are written beside the part
-(yo3_data::figure::own_expression). An accessory or glasses part is added (`--mode add`) when the figure already wears one you want to keep. The change to npcs.json is that one line.
+(yo3_data::figure::own_expression). An accessory or glasses part is added (`--mode add`) when the figure already wears one you want to keep. The change to the NPC's file is that one line.
 
 **--item hair|clothes|disk**: the same conversion, written for a player's Avatar Settings: the head joint is written as
 `face` as the game's own hair and glasses weight it, and an entry goes into `engine/added/avatar-items.json`
@@ -79,7 +79,7 @@ def face_name_problem(kind, name):
 
 
 def set_figure(text, npc_name, new):
-    """`text` of npcs.json with the `figure` of the NPC called `npc_name` replaced by `new`: that line only."""
+    """`text` of an NPC's file (engine/added/npcs/custom/) with the `figure` of the NPC called `npc_name` replaced by `new`: that line only."""
     i = text.index('"name": ' + json.dumps(npc_name))
     j = text.index('"figure": ', i)
     if '"slot":' in text[i:j]: raise ValueError('%s has no figure line' % npc_name)
@@ -132,7 +132,7 @@ def main(argv):
     name = part_name(o)
     npc = None
     if o['npc']:
-        npc, _ = mk.npc(o['npc'])
+        npc, npc_file = mk.npc(o['npc'])
         o['donor'] = o['donor'] or str(npc['body'])
         fig = npc.get('figure') or ''
         if not fig.startswith('avatar:'): sys.exit('%s wears %r, not a figure of avatar parts: only those can wear a part' % (npc['name'], fig or 'the donor body'))
@@ -182,9 +182,9 @@ def main(argv):
     print('wrote crates/yo3-data/assets/parts/: ' + ', '.join(wrote))
     if npc:
         if new != npc['figure']:
-            with open(mk.NPCS, encoding='utf-8') as f: text = f.read()
-            with open(mk.NPCS, 'w', encoding='utf-8') as f: f.write(set_figure(text, npc['name'], new))
-            print('changed engine/added/npcs.json: the figure of', npc['name'])
+            with open(npc_file, encoding='utf-8') as f: text = f.read()
+            with open(npc_file, 'w', encoding='utf-8') as f: f.write(set_figure(text, npc['name'], new))
+            print('changed %s: the figure of %s' % (os.path.relpath(npc_file, mk.ROOT), npc['name']))
     else:
         with open(mk.ITEMS, encoding='utf-8') as f: doc = json.load(f)
         doc.setdefault('avatar_items', []).append(item)

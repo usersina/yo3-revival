@@ -78,6 +78,10 @@ pub struct Table {
     rng: u64,
     /// When the table was made (its first player connected), for [`NO_SHOW`].
     opened: Instant,
+    /// Debug duels (#104, `debug-duels` on when the duel opened): each engine team's `!dev` power, which only an admin's
+    /// commands use (the front connection's chat checks), and the client prompt the engine waits on now.
+    dev: Vec<crate::devduel::Runner>,
+    waiting_on: Option<Json>,
 }
 
 /// How long a match's first player waits for the other's duel connection before the match is cancelled (the other
@@ -113,6 +117,8 @@ impl Table {
             over: false,
             rng: seed | 1,
             opened: Instant::now(),
+            dev: vec![],
+            waiting_on: None,
         }
     }
 
@@ -214,7 +220,12 @@ impl Table {
         let hosted = self.seats.iter().find_map(|s| s.entry.lp);
         let lp = self.world.test_lp.or(hosted).unwrap_or(settings.start_lp);
         self.start_lp = lp;
-        let answer = engine.new_duel_named(crate::duel::next(&mut self.rng), lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names);
+        // Debug duels (#104): both players get the hidden power; only an admin's chat commands reach it.
+        let debug = settings.debug_duels;
+        self.dev = if debug { vec![crate::devduel::Runner::new(0), crate::devduel::Runner::new(1)] } else { vec![] };
+        self.waiting_on = None;
+        let skills: Vec<(u32, String)> = if debug { vec![(0, "dev".into()), (1, "dev".into())] } else { vec![] };
+        let answer = engine.new_duel_with(crate::duel::next(&mut self.rng), lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);
         let anime = engine.plays_anime();
         let view = self.world.card_view();
         self.engine = Some(engine);
@@ -362,7 +373,8 @@ impl Table {
         let mut failed = false;
         let (mut repeats, mut answered) = (Repeats::default(), 0);
         let mut watched: Vec<Vec<Message>> = vec![vec![]; self.spectators.len()];
-        let Table { engine: Some(engine), translators, checks, clocks, first, spectators, history, .. } = self else { return out };
+        let Table { engine: Some(engine), translators, checks, clocks, first, spectators, history, dev, waiting_on, .. } = self else { return out };
+        *waiting_on = None;
         for _ in 0..10_000 {
             let a = match answer {
                 Ok(a) => a,
@@ -374,6 +386,14 @@ impl Table {
             };
             for e in &a.errors {
                 tracing::warn!("rules engine: {e}");
+            }
+            // A debug duel's power and its questions are no client's to see (`devduel`); what a command makes reaches
+            // both players and the spectators as cards from nowhere.
+            let mut a = a;
+            if !dev.is_empty() {
+                for runner in dev.iter_mut() { a.messages = runner.filter(&a.messages); }
+                let creating = dev.iter().any(crate::devduel::Runner::running);
+                for t in translators.iter_mut().chain(spectators.iter_mut().filter_map(|s| s.translator.as_mut())) { t.creating(creating) }
             }
             for model in checks.iter_mut() { model.observe_engine(&a.messages); }
             for (part, t) in out.iter_mut().zip(translators.iter_mut()) {
@@ -393,6 +413,10 @@ impl Table {
             }
             let last = a.messages.last();
             let (true, Some(last)) = (a.status == "await", last) else { break };
+            if let Some(response) = dev.iter_mut().find_map(|r| r.answer(last)) {
+                answer = engine.respond(response);
+                continue;
+            }
             let Some(s) = translators.iter().position(|t| t.prompted(last)) else { break };
             match translators[s].prompt(last) {
                 Prompt::Answer(response) => {
@@ -407,6 +431,7 @@ impl Table {
                 Prompt::Client(messages) => {
                     out[s].extend(messages);
                     waiting = Some(s);
+                    *waiting_on = Some(last.clone());
                     break;
                 }
             }
@@ -606,6 +631,8 @@ impl Table {
             return;
         }
         self.over = true;
+        // A debug duel whose commands were used counts for nothing unless the host says it does (#104).
+        let debug = self.dev.iter().any(crate::devduel::Runner::used) && !self.world.settings.now().debug_duels_count;
         let mut hub = self.hub.locked();
         let replay = self.replay(&hub);
         for (s, result) in results.into_iter().enumerate() {
@@ -626,13 +653,52 @@ impl Table {
                 stats: Some(stats),
                 start_lp: self.start_lp,
             };
-            hub.finish_duel(&ended);
+            hub.finish_duel_unless(&ended, debug.then_some(crate::front::DEBUG_DUEL));
         }
         let winner = results.iter().position(|&r| r == result::WON).map(|s| self.seats[s].player_id);
         hub.end_match(self.duel_id, winner);
         drop(hub);
         // Delivery checks the final state before releasing the engine process.
         self.tell_spectators(vec![vec![command(cmd::MATCH_END, [results[0], 0, 0, 0])]; self.spectators.len()]);
+    }
+
+    /// Debug duels (#104): `seat`'s admin's commands, run now when the engine waits on that player's Main or Battle
+    /// Phase choice, else at their next one. What they did goes to both clients through their outboxes; the answer is
+    /// for the chat.
+    pub fn dev(&mut self, seat: usize, commands: Vec<crate::devduel::Command>) -> String {
+        let team = if seat == self.first { 0 } else { 1 };
+        let Some(runner) = self.dev.get_mut(team) else { return "This duel was started without debug commands.".into() };
+        if self.engine.is_none() || self.over { return "The duel is over.".into() }
+        let n = commands.len();
+        runner.push(commands);
+        let Some(prompt) = self.waiting_on.clone().filter(|p| runner.can_run_at(p)) else {
+            return format!("Queued ({} waiting): they run at your next Main or Battle Phase choice.", runner.waiting());
+        };
+        let Some(answer) = runner.answer(&prompt) else { return "Queued.".into() };
+        let mut out = self.respond(Some(answer));
+        self.check_out(&mut out);
+        for (s, part) in out.into_iter().enumerate() {
+            for m in part {
+                let _ = self.seats[s].outbox.send(m);
+            }
+        }
+        if n == 1 { "Done.".into() } else { format!("Done ({n} commands).") }
+    }
+
+    /// `!dev field` for `seat`'s player: the board's chat lines and the whole `--duel-field` line.
+    pub fn dev_field(&mut self, seat: usize) -> (Vec<String>, String) {
+        let said = |line: &str| (vec![line.to_string()], String::new());
+        if self.dev.is_empty() { return said("This duel was started without debug commands.") }
+        let team = if seat == self.first { 0 } else { 1 };
+        let Some(engine) = self.engine.as_mut().filter(|_| !self.over) else { return said("The duel is over.") };
+        match engine.state() {
+            Ok(state) => {
+                let (lines, whole) = crate::devduel::field_lines(&state, team);
+                tracing::info!(player = self.seats[seat].player_id, "[dev] field: {whole}");
+                (lines, whole)
+            }
+            Err(e) => said(&format!("The board can't be read: {e}")),
+        }
     }
 
     /// A client's response, then the engine onwards.

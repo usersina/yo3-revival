@@ -13,6 +13,29 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Your monsters look like yours.** Hovering one of your own monsters no longer shows the opponent's red frame.
+- **Gateway of the Six and other cards with several effects** now ask which effect by its text, not with two identical
+  pictures of the card.
+- **Sleeves and flags.** Your opponent now sees the card sleeves you picked, each deck keeps its own sleeve, and
+  replays show both players' Decks in their sleeves and their flags.
+- **Smarter opponents.** NPCs no longer summon a Malefic monster without a Field Spell, where it destroys itself.
+- **New cards:** Kidmodo Dragon and Dodger Dragon.
+
+- **The chat no longer stars words.** The game's own filter starred parts of ordinary words ("Blue-Eyes White
+  ****on"); it is off. Moderation stays with the host (mute, report).
+- **Debug duels for hosts.** With the server's `debug-duels` setting on, an admin (or you on your own Singleplayer
+  server) can type `!dev` commands in a duel's chat (against an NPC or a friend) to put any card anywhere, summon it (ignoring its conditions if
+  you like), move or clear cards, set LP, draw and mill, and print the board to start a test duel from: handy to try a
+  card or recreate a bug. `!dev help` lists them. Settings → Singleplayer → Debug duels turns them on for your own
+  games, and Host for friends has the same switch for your server's admins. Such a duel counts for nothing.
+
+- **Opponents have their aces.** Every opponent, the game's and ours, now has an ace monster and a trump card, so their
+  own cut-ins play again: Kaiba's Blue-Eyes White Dragon attacks with "Burst Stream of Destruction!!", Yusei's Stardust
+  Dragon and Dartz's Orichalcos Shunoros get their summon scenes, and a trump card like Dartz's Seal of Orichalcos gets
+  its own.
+
 ## v0.1.29 (2026-11-30)
 
 - **Dartz in his own body.** The first opponent off the doll: Dartz now stands in his own face, hair, white robes and

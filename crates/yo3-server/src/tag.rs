@@ -190,7 +190,7 @@ mod tests {
             world.card_arts.insert(row, art);
         }
         world.npc_titles.insert(123, "Blue-Eyes".into());
-        let deck = |main: Vec<u16>, extra: Vec<u16>| crate::front::Deck { id: 0, name: String::new(), main, extra, side: vec![5] };
+        let deck = |main: Vec<u16>, extra: Vec<u16>| crate::front::Deck { id: 0, name: String::new(), main, extra, side: vec![5], protector: 0 };
         world.npc_decks.insert(123, deck(vec![1, 1, 2, 3], vec![4]));
         world.npc_decks.insert(125, deck(vec![2], vec![]));
         assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|1|4007_1\nm|1|4007_1\nm|2|4041_2\nm|3|5000_1\ne|4|6000_1\ns|5|7000_1\n\

@@ -8,7 +8,7 @@
 1. Blender renders each shot through the set's own camera at the game's size (`46@0` the picker; `NAME@F` a set at frame F,
    or at that fraction of its length under 1; `layers` adds shots of each set the file's own motion layers change).
 2. The file's parts are exported as `task models:character` exports them (`--no-rules`: whatever the rules say, nothing installed), converted
-   under scratch names and worn on the character's figure (engine/added/npcs.json, with the file's height and width).
+   under scratch names and worn on the character's figure (engine/added/npcs/, with the file's height and width).
 3. The launcher's renderer draws the same sets at the same frames (`part_preview --views match`).
 4. Each pair is compared where either shows the figure: the share of those pixels that differ visibly (any channel by more
    than 48 of 255 from every pixel within one of it in the other picture, in a patch of at least 2x2 such pixels: edge

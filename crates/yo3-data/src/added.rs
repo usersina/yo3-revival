@@ -89,10 +89,10 @@ pub struct Added {
     /// engine's file; the server sets it in what it serves ([`Added::render_for`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anime_only_banned: bool,
-    /// Characters the game never had as NPCs (`engine/added/npcs.json`), in the Kaiba Corporation slots past its 25.
+    /// Characters the game never had as NPCs (`engine/added/npcs/`), in the Kaiba Corporation slots past its 25.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub npcs: Vec<AddedNpc>,
-    /// The game's own NPCs' anime decks (`engine/added/npcs.json` `game_npcs`): their printed decks stay the client's
+    /// The game's own NPCs' anime decks (`engine/added/npcs/game/`): their printed decks stay the client's
     /// presets (the decks their recipes give), and with anime cards on they play these.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub game_npcs: Vec<GameNpc>,
@@ -261,6 +261,13 @@ pub struct AddedNpc {
     /// absent: the body's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cutin_bg: Option<u32>,
+    /// Its ace monster and trump card, by card name: the client plays the ace's own summon and attack cut-ins (`summon_3*`,
+    /// `attack_2*`) and the trump card's activation (`h_invoke_1*`, `f_invoke_1*`) for them, with their lines (the server sends
+    /// them in the roster as `ace_monster` and `trump_card`; docs/client-internals.md, "Which motion a cut-in plays").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ace: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trump: Option<String>,
     /// Three, the easiest first: each a deck by card names (the anime deck plays while the server has anime cards on).
     pub levels: Vec<AddedNpcLevel>,
     /// What they say, by line number in their block of the UI texts (`62000 + 300 * slot + n`): per level a hundred,
@@ -322,6 +329,13 @@ fn anime_cards(deck: &[String], extra: &[String], waiting: &[AnimeWaiting], know
 pub struct GameNpc {
     pub slot: u32,
     pub name: String,
+    /// Its ace monster and trump card, by card name: the client plays the ace's own summon and attack cut-ins (`summon_3*`,
+    /// `attack_2*`) and the trump card's activation (`h_invoke_1*`, `f_invoke_1*`) for them, with their lines (the server sends
+    /// them in the roster as `ace_monster` and `trump_card`; docs/client-internals.md, "Which motion a cut-in plays").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ace: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trump: Option<String>,
     pub levels: Vec<GameNpcLevel>,
 }
 
@@ -1388,7 +1402,7 @@ mod tests {
     }
 
     fn npc(slot: u32) -> AddedNpc {
-        AddedNpc { slot, name: format!("N{slot}"), help: "H".into(), series: 0, body: 3, figure: None, cutin_bg: None,
+        AddedNpc { slot, name: format!("N{slot}"), help: "H".into(), series: 0, body: 3, figure: None, cutin_bg: None, ace: None, trump: None,
             levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![] }).collect(),
             lines: Default::default() }
     }
@@ -1396,7 +1410,7 @@ mod tests {
     #[test]
     fn game_npcs_anime_decks_take_the_games_slots_once_with_three_levels() {
         let level = GameNpcLevel { anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![] };
-        let npc = |slot| GameNpc { slot, name: "N".into(), levels: vec![level.clone(); 3] };
+        let npc = |slot| GameNpc { slot, name: "N".into(), ace: None, trump: None, levels: vec![level.clone(); 3] };
         assert!(check_game_npcs(&[npc(0), npc(24)]).is_ok());
         assert!(check_game_npcs(&[npc(25)]).unwrap_err().contains("(0-24)"));
         assert!(check_game_npcs(&[npc(1), npc(1)]).unwrap_err().contains("twice"));

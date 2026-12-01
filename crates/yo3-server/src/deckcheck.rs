@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn a_deck_is_explained_card_by_card_and_a_good_one_not_at_all() {
         let world = world();
-        let deck = |main: Vec<u16>| Deck { id: 1, name: "D".into(), main, extra: vec![], side: vec![] };
+        let deck = |main: Vec<u16>| Deck { id: 1, name: "D".into(), main, extra: vec![], side: vec![], protector: 0 };
         let all: BTreeMap<u16, u32> = (1..=60u16).map(|r| (r, 3)).collect();
         // A legal deck: 40 cards, three each of 13 and one more, all held.
         let good: Vec<u16> = (10..=22).flat_map(|r| [r; 3]).chain([23]).collect();

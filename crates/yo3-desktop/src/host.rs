@@ -1,7 +1,7 @@
 //! Host for friends (#37), the window side: a dialog from the Multiplayer tab that starts your hosted server, shows the
 //! address and invite link to share, makes invite codes, opens the admin panel and stops hosting.
 use std::time::Duration;
-use iced::widget::{Space, column, container, pick_list, row, text, text_input};
+use iced::widget::{Space, column, container, pick_list, row, text, text_input, toggler};
 use iced::{Alignment::Center, Element, Length::Fill, Subscription, Task};
 use yo3_desktop::hosting::{self, Activity, Hosted};
 use yo3_desktop::network::BindAddress;
@@ -33,6 +33,10 @@ pub enum Message {
     Polled(Result<(Activity, Option<String>), String>),
     ChangePort,
     ToggleDetails,
+    /// The hosted server's Debug duels switch (#104): its value, the host's click, and the server's answer.
+    DebugRead(Result<bool, String>),
+    DebugDuels(bool),
+    DebugSet(bool, Result<bool, String>),
     /// Handled by the window.
     Copy(String),
     /// Handled by the window: a web page.
@@ -65,6 +69,8 @@ pub struct State {
     polling: bool,
     /// The User ID to make an admin (yours, on your server).
     admin: String,
+    /// The hosted server's debug-duels value, as it says (`None` until read).
+    debug: Option<bool>,
 }
 
 impl State {
@@ -123,7 +129,10 @@ impl State {
                         self.hosted = Some(hosted);
                         self.invites.clear();
                         self.note = None;
-                        return Task::done(Message::Tick);
+                        self.debug = None;
+                        let Some(backend) = ctx.backend.clone() else { return Task::done(Message::Tick) };
+                        let settings = ctx.settings.clone();
+                        return Task::batch([Task::done(Message::Tick), job(move || backend.debug_duels(&settings, true), Message::DebugRead)]);
                     }
                     Err(error) => self.fail(ctx, &error),
                 }
@@ -198,6 +207,24 @@ impl State {
                     Err(_) => {}
                 }
             }
+            Message::DebugRead(result) => self.debug = result.ok(),
+            Message::DebugDuels(on) => {
+                let Some(backend) = ctx.backend.clone() else { return Task::none() };
+                let settings = ctx.settings.clone();
+                self.busy = Some(if on { "Turning Debug duels on…" } else { "Turning Debug duels off…" });
+                return job(move || backend.set_debug_duels(&settings, true, on), move |result| Message::DebugSet(on, result));
+            }
+            Message::DebugSet(on, result) => {
+                self.busy = None;
+                match result {
+                    Ok(now) if now == on => {
+                        self.debug = Some(now);
+                        self.good(if on { "Debug duels are on: admins can type !dev help in a duel against the computer." } else { "Debug duels are off." });
+                    }
+                    Ok(now) => { self.debug = Some(now); self.fail(ctx, "The server didn't take the change.") }
+                    Err(error) => self.fail(ctx, &error),
+                }
+            }
             Message::ChangePort => { self.note = None }
             Message::ToggleDetails => if let Some(note) = &mut self.note { note.open = !note.open },
             Message::Copy(_) | Message::Open(_) | Message::Help(_) | Message::Close => {}
@@ -220,7 +247,7 @@ impl State {
         };
         // As tall as what it shows: each invite and the note (with its details open) add their lines.
         let note = self.note.as_ref().map_or(0.0, |n| if n.open { 170.0 } else { 40.0 });
-        let height = if self.hosted.is_some() { 440.0 + 34.0 * self.invites.len() as f32 + note } else { 350.0 + note }.min(590.0);
+        let height = if self.hosted.is_some() { 480.0 + 34.0 * self.invites.len() as f32 + note } else { 350.0 + note }.min(590.0);
         yo3_skin::dialog("Host for friends", Some(Message::Help("host")), Message::Close, 600.0, height,
             column![col, Space::new().height(Fill), row![Space::new().width(Fill), action]])
     }
@@ -281,6 +308,14 @@ impl State {
         let mut tools = row![pill("Check reachability", self.busy.is_none().then_some(Message::Reach), Kind::Secondary, 170, 32)].spacing(8);
         if let Some(panel) = &self.panel { tools = tools.push(yo3_skin::marked_pill("Admin panel", yo3_skin::Mark::Web, Some(Message::Open(panel.clone())), Kind::Secondary, 150, 32)) }
         col = col.push(tools);
+        // Debug duels (#104): the server's own setting, for its admins (you, and anyone you make one).
+        let switch = toggler(self.debug == Some(true)).on_toggle_maybe((self.busy.is_none() && self.debug.is_some()).then_some(Message::DebugDuels))
+            .style(yo3_skin::switch).size(20);
+        col = col.push(row![
+            row![text("Debug duels").size(14).font(BODY_BOLD).color(color::INK), yo3_skin::help_tip("Admins of your server (you, and anyone you make one \
+                below) can type !dev commands in a duel against the computer: any card anywhere, summons, LP, draws. Such a duel counts for nothing. \
+                From the next duel.")].spacing(6).align_y(Center).width(140),
+            switch].spacing(10).align_y(Center));
         if self.panel.is_some() {
             // The panel signs in with an admin account: the host's own, made here (it has no terminal on the server).
             col = col.push(row![
@@ -340,6 +375,12 @@ mod tests {
         let settings = yo3_desktop::Settings { host_name: "Friday duels".into(), ..Default::default() };
         let _ = state.update(Message::Started(Ok(Box::new((settings, hosted())))), &mut ctx);
         assert_eq!(ctx.settings.host_name, "Friday duels", "the choices are the window's at once");
+        // The Debug duels switch shows the server's value and its answer.
+        let _ = state.update(Message::DebugRead(Ok(false)), &mut ctx);
+        let _ = state.update(Message::DebugSet(true, Ok(true)), &mut ctx);
+        assert_eq!(state.debug, Some(true));
+        let _ = state.update(Message::DebugSet(false, Ok(true)), &mut ctx);
+        assert!(state.note.as_ref().is_some_and(|n| !n.good), "a server that didn't take it is an error");
         assert!(state.hosted.as_ref().is_some_and(|h| h.link.starts_with("yo3revival://server?")));
         // One invite per friend: its link carries the code, for their sign-up.
         let _ = state.update(Message::Invited(Ok("ABCD-EFGH-JKLM-NPQR".into())), &mut ctx);

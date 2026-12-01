@@ -1,0 +1,53 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "npc.schema.json",
+ "title": "A custom NPC",
+ "description": "One character the game never had as an NPC, in a Kaiba Corporation slot past the game's 25 (engine/added/npcs/custom/SLOT-NAME.json; docs/custom-npcs.md). tools/engine/added-cards.py carries it into engine/added-cards.json, which the server and the launcher read (yo3_data::added::AddedNpc).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["slot", "name", "help", "series", "body", "levels"],
+ "properties": {
+  "$schema": {"type": "string"},
+  "slot": {"type": "integer", "minimum": 25, "maximum": 99, "description": "Its Kaiba Corporation slot: npc ids 120 + 3 * slot to + 2, one per level; the file name starts with it."},
+  "name": {"type": "string", "minLength": 1, "description": "Its name, as the picker and the duel show it; the file name is it in lowercase with hyphens."},
+  "help": {"type": "string", "description": "The Kaiba Corporation screen's text about them."},
+  "series": {"enum": [0, 1, 2], "description": "The tab: 0 Yu-Gi-Oh!, 1 GX, 2 5D's."},
+  "body": {"type": "integer", "minimum": 0, "maximum": 24, "description": "The game NPC whose skeleton and animations it moves with."},
+  "figure": {"type": "string", "pattern": "^(mannequin|avatar:.+)$", "description": "What it wears on that skeleton: `mannequin`, or `avatar:` parts and options (`own:PART`, `set=NAME`, `disk=`, `hands=`, `scale=`, `width=`); docs/3d/game-model.md. `task models:install` changes it."},
+  "cutin_bg": {"type": "integer", "minimum": 1, "maximum": 10, "description": "The duel cut-in's background, data/gfx/cutin_bg_npc01.swf to 10; absent: the body's."},
+  "ace": {"$ref": "#/$defs/card", "description": "Its ace monster, by card name: the client plays the ace's own summon and attack cut-ins (one of its decks must hold it)."},
+  "trump": {"$ref": "#/$defs/card", "description": "Its trump card, by card name: the client plays its own activation cut-in (one of its decks must hold it)."},
+  "levels": {"type": "array", "minItems": 3, "maxItems": 3, "description": "Three, the easiest first.", "items": {"$ref": "#/$defs/level"}},
+  "lines": {
+   "type": "object",
+   "description": "What it says, by line number in its block of the UI texts (62000 + 300 * slot + n): 0 the duel's opening, 1-24 the duel's moments (24 the ace with @@m), 25-36 the talk, 37-86 the win, loss and draw; @@s is the player's name. The talk needs them.",
+   "propertyNames": {"pattern": "^[0-9]+$"},
+   "additionalProperties": {"type": "string"}
+  }
+ },
+ "$defs": {
+  "card": {"type": "string", "minLength": 1},
+  "cards": {"type": "array", "items": {"$ref": "#/$defs/card"}},
+  "waiting": {
+   "type": "array",
+   "description": "Anime-only cards this deck wants that the server doesn't have yet: each plays in place of one copy of `instead` until the server knows it.",
+   "items": {
+    "type": "object", "additionalProperties": false, "required": ["card", "instead"],
+    "properties": {"card": {"$ref": "#/$defs/card"}, "instead": {"$ref": "#/$defs/card"}}
+   }
+  },
+  "level": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["title", "deck"],
+   "properties": {
+    "title": {"type": "string", "description": "The level's name in the picker."},
+    "deck": {"$ref": "#/$defs/cards", "description": "The main deck by card names (40-60)."},
+    "extra": {"$ref": "#/$defs/cards"},
+    "anime_deck": {"$ref": "#/$defs/cards", "description": "Played instead while the server has anime cards on."},
+    "anime_extra": {"$ref": "#/$defs/cards"},
+    "anime_waiting": {"$ref": "#/$defs/waiting"}
+   }
+  }
+ }
+}

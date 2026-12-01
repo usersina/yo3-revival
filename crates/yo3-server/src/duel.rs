@@ -220,6 +220,13 @@ pub(crate) fn piles() -> [Message; 4] {
     [(CLIENT, zone::DECK), (CPU, zone::DECK), (CLIENT, zone::EXTRA), (CPU, zone::EXTRA)].map(|(player, zone)| command(cmd::DECK_RESET, [player, zone, 0, 0]))
 }
 
+/// A replay's pile counts (`cmd::PILE_COUNT`): with no setup message the piles would be drawn empty (#101).
+pub(crate) fn pile_counts(decks: [&Deck; 2]) -> [Message; 4] {
+    let len = |cards: &Vec<u16>| cards.len() as u32;
+    [(CLIENT, zone::DECK, len(&decks[0].main)), (CPU, zone::DECK, len(&decks[1].main)), (CLIENT, zone::EXTRA, len(&decks[0].extra)), (CPU, zone::EXTRA, len(&decks[1].extra))]
+        .map(|(player, zone, count)| command(cmd::PILE_COUNT, [player, zone, count, 0]))
+}
+
 /// The janken {result, the opponent's hand, own hand} as the player who went first saw it, given as seat 0's (or the
 /// player's) was: `lead_saw_it` when that player is the one who went first.
 pub fn lead_janken([result, theirs, mine]: [u32; 3], lead_saw_it: bool) -> [u32; 3] {
@@ -245,6 +252,7 @@ pub fn replay_commands(world: &World, decks: [&Deck; 2], janken: [u32; 3], lp: u
     messages.extend(table);
     messages.extend(translator.extra_decks([&decks[0].extra, &decks[1].extra]));
     messages.extend(translator.opening(lp));
+    messages.extend(pile_counts(decks));
     messages.extend(piles());
     messages.extend(translator.events(history));
     // The match's end for the leading player, which takes a watching client's DuelResult out of the duel.
@@ -307,10 +315,19 @@ pub struct DuelSession {
     janken_seen: [u32; 3],
     first: Option<u32>,
     history: Vec<serde_json::Value>,
+    /// Debug duels (#104, `debug-duels`): the admin's `!dev` commands for this NPC duel, the player's prompt now (the
+    /// engine waits on it), and this session's own handle, which the hub lends the front connection's chat.
+    dev: Option<crate::devduel::Runner>,
+    waiting_on: Option<serde_json::Value>,
+    handle: Option<std::sync::Weak<Mutex<DuelSession>>>,
 }
 
 impl Drop for DuelSession {
     fn drop(&mut self) {
+        if let Some(id) = self.player_id {
+            let mut hub = self.hub.locked();
+            if hub.dev_duels.get(&id).is_some_and(|w| w.strong_count() == 0) { hub.dev_duels.remove(&id); }
+        }
         if let Some((table, seat)) = self.table.take() {
             table.locked().leave(seat);
         }
@@ -343,7 +360,64 @@ impl DuelSession {
             janken_seen: [0; 3],
             first: None,
             history: vec![],
+            dev: None,
+            waiting_on: None,
+            handle: None,
         }
+    }
+
+    /// This session's own handle (it is kept in one): a debug duel lends it to the player's chat (`devduel`).
+    pub fn set_handle(&mut self, handle: std::sync::Weak<Mutex<DuelSession>>) {
+        self.handle = Some(handle);
+    }
+
+    /// Debug duels (#104): the board now as `--duel-field` takes it (`devduel::field_lines`), for the chat; the whole line
+    /// goes to the log.
+    pub fn dev_field(&mut self) -> Vec<String> {
+        self.dev_field_whole().0
+    }
+
+    /// `dev_field`'s chat lines and the whole `--duel-field` line (both Decks and Extra Decks too).
+    pub fn dev_field_whole(&mut self) -> (Vec<String>, String) {
+        if let Some((table, seat)) = &self.table {
+            return table.locked().dev_field(*seat);
+        }
+        let said = |line: &str| (vec![line.to_string()], String::new());
+        let Some(team) = self.dev.as_ref().map(|d| d.team as usize) else { return said("This duel was started without debug commands.") };
+        let Some((engine, _)) = self.engine.as_mut() else { return said("The duel is over.") };
+        match engine.state() {
+            Ok(state) => {
+                let (lines, whole) = crate::devduel::field_lines(&state, team);
+                tracing::info!(player = self.player_id.unwrap_or(0), "[dev] field: {whole}");
+                (lines, whole)
+            }
+            Err(e) => said(&format!("The board can't be read: {e}")),
+        }
+    }
+
+    /// Debug duels (#104): the admin's commands, run now when the player is at a Main or Battle Phase choice, else at
+    /// their next one. What they did goes to the client through the outbox; the answer is for the chat.
+    pub fn dev(&mut self, commands: Vec<crate::devduel::Command>) -> String {
+        if let Some((table, seat)) = &self.table {
+            return table.locked().dev(*seat, commands);
+        }
+        let Some(runner) = self.dev.as_mut() else { return "This duel was started without debug commands.".into() };
+        if self.engine.is_none() { return "The duel is over.".into() }
+        let n = commands.len();
+        runner.push(commands);
+        let Some(prompt) = self.waiting_on.clone().filter(|p| runner.can_run_at(p)) else {
+            return format!("Queued ({} waiting): they run at your next Main or Battle Phase choice.", runner.waiting());
+        };
+        let Some(answer) = runner.answer(&prompt) else { return "Queued.".into() };
+        let Some(response) = self.engine.as_mut().map(|(e, _)| e.respond(answer)) else { return "The duel is over.".into() };
+        let mut out = self.advance(response);
+        self.checked(&mut out);
+        if let Some(outbox) = &self.outbox {
+            for m in out {
+                let _ = outbox.send(m);
+            }
+        }
+        if n == 1 { "Done.".into() } else { format!("Done ({n} commands).") }
     }
 
     /// The address this connection comes from: a duel entry brought by a front connection from another address is not
@@ -387,6 +461,10 @@ impl DuelSession {
         let mine = t.deliver(seat, out);
         drop(t);
         self.table = Some((table, seat));
+        // Debug duels (#104): the front connection's chat reaches the table through this session.
+        if self.world.settings.now().debug_duels && let Some(handle) = self.handle.clone() {
+            self.hub.locked().dev_duels.insert(player_id, handle);
+        }
         mine
     }
 
@@ -413,9 +491,16 @@ impl DuelSession {
     /// of an NPC duel follows them and is compared with the engine: an ERROR names where they differ.
     pub fn handle(&mut self, packet: &Packet) -> Vec<Message> {
         let mut out = self.respond_to(packet);
+        self.checked(&mut out);
+        out
+    }
+
+    /// With the duel check on, the client's view follows `out` (what goes to the client now, whatever started it: a
+    /// packet, or a debug duel's command) and is compared with the engine.
+    fn checked(&mut self, out: &mut Vec<Message>) {
         if let (Some(model), Some((engine, _))) = (self.check.as_mut(), self.engine.as_mut()) {
-            model.apply_all(&out);
-            model.checkpoint_into(&mut out);
+            model.apply_all(out.iter());
+            model.checkpoint_into(out);
             match engine.state() {
                 Ok(state) => {
                     let problems = model.check(&state);
@@ -428,7 +513,6 @@ impl DuelSession {
                 Err(e) => tracing::error!("duel check: no engine state: {e}"),
             }
         }
-        out
     }
 
     fn respond_to(&mut self, packet: &Packet) -> Vec<Message> {
@@ -647,6 +731,15 @@ impl DuelSession {
         if destiny {
             skills.push((1 - npc_team, "destiny_draw".to_string()));
         }
+        // Debug duels (#104): the player's hidden power for `!dev` commands, and the hub's way to this session.
+        self.dev = None;
+        if self.world.settings.now().debug_duels {
+            skills.push((1 - npc_team, "dev".to_string()));
+            self.dev = Some(crate::devduel::Runner::new(1 - npc_team as u64));
+            if let (Some(id), Some(handle)) = (self.player_id, self.handle.clone()) {
+                self.hub.locked().dev_duels.insert(id, handle);
+            }
+        }
         let answer = engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);
         let view = self.world.card_view();
         let (mut translator, mut table) = npc_translator(first, [&entry.deck.main, &npc.main], view.cards.clone());
@@ -773,6 +866,12 @@ impl DuelSession {
             for e in &a.errors {
                 tracing::warn!("rules engine: {e}");
             }
+            // A debug duel's power and its questions are not the client's to see (`devduel`).
+            let mut a = a;
+            if let Some(dev) = self.dev.as_mut() {
+                a.messages = dev.filter(&a.messages);
+                translator.creating(dev.running());
+            }
             if let Some(model) = self.check.as_mut() { model.observe_engine(&a.messages); }
             self.history.extend(a.messages.iter().cloned());
             out.extend(translator.events(&a.messages));
@@ -781,7 +880,12 @@ impl DuelSession {
             }
             let last = a.messages.last();
             let (true, Some(last)) = (a.status == "await", last) else { break };
-            // Tag duels (#97 spike): the player's partner's prompts are the bot's.
+            // A debug duel's hidden power answers first (#104).
+            if let Some(response) = self.dev.as_mut().and_then(|d| d.answer(last)) {
+                answer = engine.respond(response);
+                continue;
+            }
+            // Tag duels (#97): the player's partner's prompts are the bot's.
             let team = last["player"].as_u64().unwrap_or(0);
             if translator.prompted(last) && translator.partner_playing(team) {
                 let response = engine.think(style.clone()).unwrap_or_default();
@@ -808,6 +912,7 @@ impl DuelSession {
                     answer = engine.respond(response)
                 }
                 Prompt::Client(messages) => {
+                    self.waiting_on = Some(last.clone());
                     out.extend(messages);
                     break;
                 }
@@ -874,7 +979,9 @@ impl DuelSession {
             let stats = self.engine.as_ref().map(|(_, t)| t.stats().clone());
             let start_lp = self.start_lp;
             let ended = Ended { player_id, opponent, npc: true, duel_id, match_type: SINGLE_MODE, result, replay, stats, start_lp };
-            hub.finish_duel(&ended);
+            // A debug duel whose commands were used counts for nothing unless the host says it does (#104).
+            let debug = self.dev.as_ref().is_some_and(crate::devduel::Runner::used) && !self.world.settings.now().debug_duels_count;
+            hub.finish_duel_unless(&ended, debug.then_some(crate::front::DEBUG_DUEL));
         }
     }
 
@@ -893,6 +1000,8 @@ impl DuelSession {
         theirs.player_id = npc_id;
         theirs.name = self.world.npc_names.get(&npc_id).cloned().unwrap_or_default();
         (theirs.level, theirs.title, theirs.record, theirs.avatar, theirs.speeches) = (0, 0, [0; 3], vec![], vec![]);
+        // The NPC plays with the default card backs and no flag of the player's.
+        (theirs.protector, theirs.country) = (0, String::new());
         let mine = hub.side(player_id, &entry.deck, 0);
         let janken = lead_janken(self.janken_seen, first == CLIENT);
         let (sides, decks) = if first == CLIENT { ([mine, theirs], [&entry.deck, npc]) } else { ([theirs, mine], [npc, &entry.deck]) };

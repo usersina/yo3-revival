@@ -84,7 +84,7 @@ ENGINE = os.path.join(ROOT, 'engine')
 TABLE = os.path.join(ENGINE, 'added', 'cards.tsv')
 ANIME_TABLE = os.path.join(ENGINE, 'anime', 'cards.tsv')
 OUT = os.path.join(ENGINE, 'added-cards.json')
-NPCS = os.path.join(ENGINE, 'added', 'npcs.json')
+NPCS = os.path.join(ENGINE, 'added', 'npcs')     # one file per NPC: tools/engine/npcs.py
 AVATAR_ITEMS = os.path.join(ENGINE, 'added', 'avatar-items.json')
 FORMAT = 'yo3-added-cards'
 STAT_MAX = 0x1FE * 10  # nine bits of tens; 0x1FF is the client's "?"
@@ -610,15 +610,18 @@ def build():
     if problems:
         raise SystemExit('engine/added/cards.tsv:\n  ' + '\n  '.join(problems))
     doc = {'format': FORMAT, 'version': 1, 'first_row': len(rows), 'cards': out}
-    # Characters the game never had as NPCs (engine/added/npcs.json), carried as they are: the server and the launcher read them.
-    if os.path.isfile(NPCS):
-        with open(NPCS, encoding='utf-8') as f:
-            both = json.load(f)
-        if both.get('npcs'):
-            doc['npcs'] = both['npcs']
-        # The game's own NPCs' anime decks (their printed decks stay the client's presets).
-        if both.get('game_npcs'):
-            doc['game_npcs'] = both['game_npcs']
+    # The NPC files (engine/added/npcs/, one per NPC, tools/engine/npcs.py), checked against their schemas and carried as
+    # they are: the characters the game never had, and what we add to the game's own (aces, anime decks).
+    if os.path.isdir(NPCS):
+        spec = importlib.util.spec_from_file_location('npcs', os.path.join(HERE, 'npcs.py'))
+        npcs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(npcs)
+        bad = npcs.check(NPCS)
+        if bad:
+            raise SystemExit('engine/added/npcs:\n  ' + '\n  '.join(bad))
+        for key, value in npcs.load(NPCS).items():
+            if value:
+                doc[key] = value
     # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md): the file's own items and the
     # items of its character sets, which are also carried as sets (an NPC's figure `avatar:set=NAME` wears them).
     if os.path.isfile(AVATAR_ITEMS):

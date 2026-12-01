@@ -488,6 +488,26 @@ never a reason to refuse the game).
   tab and adds TRADE (live, 2026-11-22).
 - A player already in a room, picking one, or who leaves or switches rooms later is left alone: it acts once per login.
 
+### A card's owner is its uid's parity (#99)
+
+The field's hover frame (DuelFieldManager `0x50AC20`) is blue on the player's cards and red on the opponent's, and it
+takes the side from the card object (`0x4F8240` the slot's object, `0x4FB7B0` face up): `(object+0x30 ^ the player's
+side) & 1`, where `+0x30` is the card's uid (set by `0x5003A0` when a move makes the object). So the client reads a
+card's owner from its uid's parity; Konami's server numbered each side's cards so (the duel logs: even uids the first
+player's, odd the second's). Ours numbered both decks 1, 2, 3… in turn, and half of anyone's monsters hovered red; each
+side's cards (deck, Extra Deck, tokens, cards a debug duel makes) now take their own parity (`moves::uid_for`).
+
+### The chat's word filter is off
+
+The game stars out every word of four lists compiled into it (the counts at `0x792550`, the wide-string tables at
+`0x7FAC90`) wherever it appears in a line, even inside another word: `0x434A10` (cdecl, the line as a wide string;
+returns whether it starred anything) runs on what a player sends (ChatWindow's send `0x439D20`, before the `0x2134`
+request `0x4F3E00`) and on the lines it shows (`0x437DF0` and four more callers). "Blue-Eyes White Dragon" went out as
+"Blue-Eyes White ****on" (the lists hold "DRAG"). `data/taboo/taboo_*.txt` in the archives is the same kind of list,
+but nothing in the executable names it. `tools/mod/chat-filter.h` makes the function's first instruction
+`xor eax,eax; ret` (after checking its opcodes), so nothing is starred; moderation stays the server's (mute, report).
+Live 2026-11-30: `!dev place blue-eyes white dragon` reached the server whole.
+
 ### What else runs in the game (#68)
 
 Evidence for a player whose shop disconnected them (#65): the game's own connection was aborted on their PC (Windows
@@ -1074,8 +1094,12 @@ Normal Summon, Dartz's draw and Set). The designer's side: [which set plays when
   categories 1–4 every 8th, 4th, 2nd and every time, value 1 every 8th but category 4 every time; the first time always plays.
   An NPC's cut-in background is `data/gfx/cutin_bg_npc%02d.swf` by `0x788C40`.
 - `0x50BCE0` is a developer mode (`+0x1EE`): keys 0–9 and A–Z play that motion for the hovered card's duelist.
-- Open: what sets the surprise (18), and whether our characters can have an `ace_monster` and `trump_card` (the server's own
-  "ace" and "trump" chat lines are separate, `banter.rs`).
+- `ace_monster` and `trump_card` are read from the duelist's PlayerData (MainGamen `+0x408` per side; for an NPC its `0x2711`
+  roster item) by `0x409020` (0 when absent) and compared as **card rows**: the card's Konami id goes through `0x5371A0`, its
+  first CARD_Prop row. The server sends every NPC's (`engine/added/npcs/` `ace`/`trump`, the card's first row); live
+  2026-11-30, Kaiba's Blue-Eyes attack played "Go! Blue-Eyes White Dragon!! … Burst Stream of Destruction!!" (24) where it had
+  played "Take this!" (4). The server's own "ace" and "trump" chat lines are separate (`banter.rs`).
+- Open: what sets the surprise (18).
 
 ### Avatar parts
 

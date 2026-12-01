@@ -226,3 +226,35 @@ fn while_orichalcos_gigas_is_face_up_its_controller_draws_nothing() {
     assert_eq!(hands(&[Spawn { team: 0, place: Monster, cid: GIGAS }]), (5, 4), "no draw in either turn");
     assert_eq!(hands(&[]), (6, 6), "without it, both draws");
 }
+
+/// Kidmodo Dragon (#102): "If this card is sent to the Graveyard: You can Special Summon 1 Dragon-Type monster from your
+/// hand." Dark Hole sends it there; its effect brings Blue-Eyes White Dragon out of the hand.
+#[test]
+fn kidmodo_dragon_sent_to_the_graveyard_brings_a_dragon_from_the_hand() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (kidmodo, blue_eyes) = (card("Kidmodo Dragon"), card("Blue-Eyes White Dragon"));
+    let at = |place, cid| Spawn { team: 0, place, cid };
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let field = [at(SpawnPlace::Monster, kidmodo), at(SpawnPlace::Hand, blue_eyes), at(SpawnPlace::Hand, DARK_HOLE)];
+    let mut s = Scenario::start_field(&dir, 11, 8000, decks, &field).unwrap();
+    s.run(&[Activate(DARK_HOLE), Chain(kidmodo)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.count(0, "grave", kidmodo), 1, "{}", s.context());
+    assert_eq!(s.count(0, "mzone", blue_eyes), 1, "Blue-Eyes came out of the hand: {}", s.context());
+}
+
+/// Dodger Dragon (#102), a 1900 ATK Level 4 whose Normal Summon can't be negated: Normal Summoned like any.
+#[test]
+fn dodger_dragon_is_normal_summoned() {
+    use yo3_server::duelcheck::scenario::card;
+    let Some(dir) = engine_dir() else { return };
+    let dodger = card("Dodger Dragon");
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let hand = [yo3_server::engine::Spawn { team: 0, place: yo3_server::engine::SpawnPlace::Hand, cid: dodger }];
+    let mut s = Scenario::start_field(&dir, 11, 8000, decks, &hand).unwrap();
+    s.run(&[Summon(dodger)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.attack_of(0, dodger), Some(1900), "{}", s.context());
+}

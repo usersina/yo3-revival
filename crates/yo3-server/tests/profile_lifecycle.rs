@@ -222,7 +222,7 @@ fn switching_anime_off_and_on_again_keeps_every_card_and_quantity_of_the_servers
     // Row 100 is an Extra Deck card in the game and a Main Deck card under the profile. The server places every deck it
     // reads (list, uploads, checks, official decks) by the profile selected at that moment, never losing a card.
     let world = World { extra_deck_rows: [100].into(), ..world(false) };
-    let deck = yo3_server::front::Deck { id: 1, name: "d".into(), main: vec![10, 11, 11, 12], extra: vec![100, 100, 50], side: vec![12, 100] };
+    let deck = yo3_server::front::Deck { id: 1, name: "d".into(), main: vec![10, 11, 11, 12], extra: vec![100, 100, 50], side: vec![12, 100], protector: 0 };
     let counts = |d: &yo3_server::front::Deck| {
         let mut all = std::collections::BTreeMap::<u16, usize>::new();
         for r in d.main.iter().chain(&d.extra).chain(&d.side) { *all.entry(*r).or_default() += 1 }

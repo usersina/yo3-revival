@@ -1,0 +1,29 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "game-npc.schema.json",
+ "title": "What we add to one of the game's NPCs",
+ "description": "One of the game's own 25 NPCs (engine/added/npcs/game/SLOT-NAME.json): its ace monster and trump card, and an anime deck per level played while the server has anime cards on (its printed decks stay the client's). Carried into engine/added-cards.json as yo3_data::added::GameNpc.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["slot", "name", "levels"],
+ "properties": {
+  "$schema": {"type": "string"},
+  "slot": {"type": "integer", "minimum": 0, "maximum": 24, "description": "The game's slot: 0-8 Yu-Gi-Oh!, 9-16 GX, 17-24 5D's; the file name starts with it."},
+  "name": {"type": "string", "minLength": 1, "description": "For reading the file: the client names the NPC itself."},
+  "ace": {"$ref": "npc.schema.json#/$defs/card", "description": "Its ace monster, by card name (one of its decks must hold it)."},
+  "trump": {"$ref": "npc.schema.json#/$defs/card", "description": "Its trump card, by card name (one of its decks must hold it)."},
+  "levels": {
+   "type": "array", "minItems": 3, "maxItems": 3,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["anime_deck"],
+    "properties": {
+     "anime_deck": {"$ref": "npc.schema.json#/$defs/cards"},
+     "anime_extra": {"$ref": "npc.schema.json#/$defs/cards"},
+     "anime_waiting": {"$ref": "npc.schema.json#/$defs/waiting"}
+    }
+   }
+  }
+ }
+}

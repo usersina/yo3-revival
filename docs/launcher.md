@@ -18,6 +18,7 @@ terminal. Both editions include the server, rules engine and required connection
     - [Screen size](#screen-size)
     - [Anime cards](#anime-cards)
     - [Destiny Draw](#destiny-draw)
+    - [Debug duels](#debug-duels)
     - [Banlist](#banlist)
   - [Open the game directly](#open-the-game-directly)
   - [Help and errors](#help-and-errors)
@@ -191,6 +192,8 @@ The footer says **Hosting for friends** with how many players are online; click 
 connection back, so a failure there means "maybe", not "no". **Admin panel** opens your server's
 admin panel in your browser (accounts, moderation, news, settings, gifts). It signs in with an admin account: create
 your account on your server from Multiplayer, then type its User ID in the box under it and click **Make admin**.
+**Debug duels** (**Since Unreleased**) is your server's `debug-duels` switch: its admins (made with **Make admin**) can
+then use `!dev` commands in duels against the computer ([Debug duels](#debug-duels)).
 The red **Stop hosting** ends the server; friends' duels end as draws. The dialog's **?** opens this topic in Help, and
 **×** closes the dialog while your server keeps running. Closing YO3 Revival stops it too, and asks first while friends are online.
 
@@ -285,6 +288,15 @@ Settings → Singleplayer → **Destiny Draw** (off by default) is your own serv
 the same way as Anime cards. It takes effect at your next duel against the computer, with no restart: once per duel, at your Draw
 Phase with 1000 LP or less, the game asks whether to pick the card you draw ([playing](playing.md#destiny-draw)). A server you join
 never shows this switch: its host decides.
+
+### Debug duels
+
+Settings → Singleplayer → **Debug duels** (**Since Unreleased**, off by default) is your own server's `debug-duels`
+setting, kept the same way. From your next duel against the computer, `!dev` commands in the duel's chat put any card
+anywhere, summon it (ignoring its conditions if you like), move or clear cards, set LP, draw and mill, and `!dev field`
+prints the board as a `--duel-field` line: to try a card or recreate a bug. `!dev help` lists them
+([the commands](guide.md#live-settings)). A duel where you used one counts for nothing (no record, BP or title). Host for
+friends has its own switch for the server you host.
 
 ### Banlist
 

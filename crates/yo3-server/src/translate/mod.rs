@@ -463,6 +463,9 @@ enum Steps {
     Number { groups: Vec<Vec<usize>>, title: u32 },
     /// An option prompt of more than four options, a page at a time: the first option shown and the dialog's title.
     Options { start: usize, title: u32 },
+    /// Which of a card's effects a command activates (#98: Gateway of the Six's, each labelled by its text in the Select
+    /// dialog): the response's type and action, and each label's index in the prompt's list.
+    Effects { kind: u64, action: u64, candidates: Vec<usize> },
 }
 
 #[derive(Clone)]
@@ -552,6 +555,10 @@ pub struct Translator {
     token_rows: HashMap<String, Vec<u16>>,
     tokens: Vec<u32>,
     next_token: u32,
+    /// How many tokens were made: which of a token's client cards comes next (the four Sheep Tokens' colours).
+    tokens_made: usize,
+    /// Uids one after another whatever the side (`new_in_order`, for tests), not by each side's parity.
+    in_order: bool,
     /// The uid and row a token's position dialog gave the token about to appear (see `position_dialog`).
     reserved_token: Option<(u32, u16)>,
     /// The Tuners' Konami ids (a Synchro material's TuningRun says which levels are the Tuners').
@@ -588,6 +595,10 @@ pub struct Translator {
     /// swap of the Graveyards: MSG_MOVE to location 0, then from it): each one's Konami id, the place it left and its
     /// mirror card's uid, which the mirror still holds it by until the second move.
     limbo: Vec<(u16, Place, u32)>,
+    /// A debug duel's command is running (#104, `devduel`): a card arriving from no place is one it made, not a token;
+    /// the next uid for such a card.
+    creating: bool,
+    next_created: u32,
     /// The card list open is a mixed one (see `card_list`), and how many table entries it staged.
     mixed: bool,
     /// The card list open stands for SELECT_OPTION's options (the client has no labels for them).
@@ -611,13 +622,24 @@ impl Translator {
     /// `decks[p]` is the main deck (CARD_Prop rows) of the client's engine player p; `first` goes first. Returns
     /// the translator and the card-table commands that put both decks in the client's card table (uids 1..).
     pub fn new(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>) -> (Translator, Vec<Message>) {
-        Translator::build(first, decks, cards, [false, false])
+        Translator::build(first, decks, cards, [false, false], false)
+    }
+
+    /// [`new`](Self::new) numbering the cards one after another whatever their side (1, 2, 3… across both decks), as
+    /// before issue #99: only for tests that spell the uids out. A duel numbers each side by its own parity.
+    pub fn new_in_order(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>) -> (Translator, Vec<Message>) {
+        Translator::build(first, decks, cards, [false, false], true)
+    }
+
+    /// [`against_player`](Self::against_player) numbered as [`new_in_order`](Self::new_in_order), for such tests.
+    pub fn against_player_in_order(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>) -> (Translator, Vec<Message>) {
+        Translator::build(first, decks, cards, [false, true], true)
     }
 
     /// The same for a duel against another player, whose hidden cards the client gets with row 0 (**guess**: Online
     /// 2 used placeholders).
     pub fn against_player(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>) -> (Translator, Vec<Message>) {
-        Translator::build(first, decks, cards, [false, true])
+        Translator::build(first, decks, cards, [false, true], false)
     }
 
     /// The duel's start with both players at `lp`: start, then set LP for each side (the client's player first).
@@ -631,11 +653,11 @@ impl Translator {
     /// Adds each side's extra deck (CARD_Prop rows) to the card table at the extra deck zone, after the main decks:
     /// the card table commands. Its cards are found by id when they leave (the engine keeps its own order).
     pub fn extra_decks(&mut self, extras: [&[u16]; 2]) -> Vec<Message> {
-        let mut uid = self.sides.iter().flat_map(|s| s.zones.values()).flatten().map(|c| c.uid).max().unwrap_or(0);
+        let mut next = self.sides.iter().flat_map(|s| s.zones.values()).flatten().map(|c| c.uid).max().unwrap_or(0) + 1;
         let mut out = vec![];
         for (p, extra) in extras.iter().enumerate() {
             for &row in extra.iter() {
-                uid += 1;
+                let uid = next_uid(self.in_order, &mut next, p as u32);
                 let zone = self.sides[p].zone(zone::EXTRA);
                 zone.push(Card { uid, row });
                 let shown = if self.hidden[p] { 0 } else { row as u32 };
@@ -648,6 +670,11 @@ impl Translator {
 
     /// The client's token cards (CARD_Prop rows, ids 3900-3999) by name: EDOPro's tokens have no Konami id, so the
     /// sidecar names them.
+    /// Whether a debug duel's command runs now (#104): cards arriving from no place are the ones it makes.
+    pub fn creating(&mut self, on: bool) {
+        self.creating = on;
+    }
+
     pub fn tokens(&mut self, rows: HashMap<String, Vec<u16>>) {
         self.token_rows = rows;
     }
@@ -696,18 +723,20 @@ impl Translator {
 
     /// The same for a spectator watching from player 0's side, who sees neither player's hidden cards.
     pub fn spectating(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>) -> (Translator, Vec<Message>) {
-        Translator::build(first, decks, cards, [true, true])
+        Translator::build(first, decks, cards, [true, true], false)
     }
 
-    fn build(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>, hidden: [bool; 2]) -> (Translator, Vec<Message>) {
+    fn build(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>, hidden: [bool; 2], in_order: bool) -> (Translator, Vec<Message>) {
         let mut sides = [Side::default(), Side::default()];
         // Every zone usable, as Konami's openings say (1006 0x3FF03FF): the client's starting mask isn't known, and a
         // later disabled zone is drawn against it.
         let mut out = vec![command(cmd::ZONES_USABLE, [ALL_ZONES_USABLE, 0, 0, 0])];
-        let mut uid = 0;
+        // Each side's cards by the parity of their uids, from 2: the client's even, the opponent's odd (`uid_for`).
+        let mut in_order_next = 1;
         for (p, deck) in decks.iter().enumerate() {
+            let mut next = 2 + p as u32;
             for (i, &row) in deck.iter().enumerate() {
-                uid += 1;
+                let uid = if in_order { next_uid(true, &mut in_order_next, 0) } else { uid_for(&mut next, p as u32) };
                 sides[p].zone(zone::DECK).push(Card { uid, row });
                 let shown = if hidden[p] { 0 } else { row as u32 };
                 out.push(Cmd::Card { uid, open: false, row: shown, place: table_place(p as u32, zone::DECK, i) }.message());
@@ -754,6 +783,8 @@ impl Translator {
             token_rows: HashMap::new(),
             tokens: vec![],
             next_token: FIRST_TOKEN_UID,
+            tokens_made: 0,
+            in_order,
             reserved_token: None,
             tuners: HashSet::new(),
             field_types: HashMap::new(),
@@ -769,6 +800,8 @@ impl Translator {
             declared: 0,
             revealing: vec![],
             limbo: vec![],
+            creating: false,
+            next_created: FIRST_CREATED_UID,
             materials: vec![],
             mixed: false,
             option_cards: false,
@@ -893,6 +926,29 @@ mod tests {
         // The FieldChange command (duel command 7) and its first parameter.
         let sent = |cid| field(cid).iter().find(|m| m.get("id").and_then(Value::as_u32) == Some(cmd::FIELD_CHANGE)).and_then(|m| m.get("param1").and_then(Value::as_u32));
         assert_eq!((sent(4336), sent(10327)), (Some(4336), Some(0)));
+    }
+
+    /// Issue #99: the client takes a card's owner from its uid's parity (the hover frame: red on the opponent's cards, and
+    /// on half of the player's own while the uids ran 1, 2, 3 across both decks). Each side's deck, Extra Deck, tokens and
+    /// made cards take their own parity: the client's even, the opponent's odd, as in Konami's logs.
+    #[test]
+    fn each_sides_cards_have_uids_of_its_own_parity() {
+        let (mut t, table) = Translator::new(CLIENT, [&[10, 11, 12, 13, 14], &[20, 21, 22]], HashMap::new());
+        let extra = t.extra_decks([&[30, 31, 32], &[40, 41]]);
+        let entries: Vec<(u32, u32)> = table.iter().chain(&extra).filter_map(|m| match Cmd::decode(
+            m.get("id").and_then(Value::as_u32)?, ["param1", "param2", "param3", "param4"].map(|k| m.get(k).and_then(Value::as_u32).unwrap_or(0))) {
+            Some(Cmd::Card { uid, place, .. }) => Some((uid, place & 1)),
+            _ => None,
+        }).collect();
+        assert_eq!(entries.len(), 13);
+        for (uid, player) in &entries {
+            assert_eq!(uid & 1, *player, "uid {uid} on side {player}");
+        }
+        let uids: std::collections::HashSet<u32> = entries.iter().map(|e| e.0).collect();
+        assert_eq!(uids.len(), entries.len(), "every uid once");
+        let mut next = moves::FIRST_TOKEN_UID;
+        let made: Vec<u32> = [1, 1, 0, 1].iter().map(|&p| moves::uid_for(&mut next, p)).collect();
+        assert_eq!(made, [0x4001, 0x4003, 0x4004, 0x4005], "tokens and made cards too, each new");
     }
 
     #[test]

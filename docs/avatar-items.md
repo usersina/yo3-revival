@@ -103,7 +103,8 @@ opens under `/avatar/` once an item is in, which is what showed the missing-text
 
 ## Adding an item
 
-1. A line in `engine/added/avatar-items.json` (`yo3_data::added::AddedAvatarItem`): `id` (a free catalogue row: `kind == 0` in the
+1. A line in `engine/added/avatar-items.json` (`yo3_data::added::AddedAvatarItem`; the file names its schema,
+   `engine/added/schemas/avatar-items.schema.json`, so an editor completes and checks it): `id` (a free catalogue row: `kind == 0` in the
    game's catalogue and an unused `0x78D2E8` entry; the server refuses a row that is not free at start, the DLL logs a skip),
    `name`, `text_id` (26700-26999, unique), `category` (1 hair front, 2 and 9 facial accessories 1 and 2, 4 eyes, 5 mouth, 6 clothes, 7 hair back, 8 duel disk), `kind` (1 men's, 2 women's), `style`, `sub`,
    `model` and `texture` (new file stems of at most 16 letters, digits, `-` and `_`), `from_model` and `from_texture` (the

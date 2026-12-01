@@ -89,7 +89,7 @@ pub struct Args {
     #[arg(long, value_delimiter = ',')]
     pub duel_tag: Vec<u16>,
     /// Cards every duel starts with: `TEAM:PLACE:ID,...` (between players team 0 goes first, 1 second; against the computer
-    /// team 0 is the player, 1 the computer; places hand, mzone, mzone-def, mzone-set, szone, szone-set, grave, banished;
+    /// team 0 is the player, 1 the computer; places hand, mzone, mzone-def, mzone-set, szone, szone-set, grave, banished, deck (on top, the first given on top), extra;
     /// Konami ids), added to that side's deck and moved there as the duel starts: `--duel-field 0:mzone:9709,1:hand:4342`
     /// (to test a card without summoning it first, or without waiting to draw it).
     #[arg(long)]
@@ -302,6 +302,10 @@ pub enum Admin {
     },
     /// Disconnect WHO's game (a User ID or one of its players' names); it shows its own disconnect dialog.
     Kick { who: String, #[arg(long)] request_id: Option<String> },
+    /// A debug duel's command for the online player WHO's NPC duel, as their `!dev COMMAND` (#104; `debug-duels` on):
+    /// place, summon, move, clear, lp, draw, mill, field (`dev WHO help` lists them). Example: `dev Yugi place blue-eyes
+    /// white dragon atk opp`.
+    Dev { who: String, #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)] command: Vec<String> },
     /// Ban WHO: sign-in refused (for --days, or until `lift`), every device signed out, the game disconnected. The
     /// launcher shows the reason and the end.
     Ban { who: String, #[arg(long, default_value = "")] reason: String, #[arg(long)] days: Option<u32>, #[arg(long)] request_id: Option<String> },

@@ -129,6 +129,11 @@ pub mod cmd {
         /// Types ("Send ... from your Deck."). Konami's logs: both right before a monster's table entry in a Graveyard.
         PILE_STATS = 1019,
         PILE_STATS_COMMIT = 1020,
+        /// A pile's count {player, place, count} (pop 0x522A50, case 0x3FF): place 0xD the Deck, 0xC the Extra Deck,
+        /// 0xE the Graveyard, into the duel record the piles are drawn from. A duel's setup sets the Decks' counts; a
+        /// replay has no setup message, so Konami's replays set them with this before each pile's DECK_RESET (#101). A
+        /// tag duel's swap sets the partner's Deck and Extra Deck the same way (#97).
+        PILE_COUNT = 1023,
         /// Data commands that build a field card's record (pop 0x522A50).
         RECORD_BEGIN = 0x3E9,
         RECORD_MORE = 0x3EA,
@@ -175,9 +180,6 @@ pub mod cmd {
         /// its label. After that each pile counts itself (a card landing +1, 0x4FBF30; leaving -1, 0x5000E0), so
         /// without it the deck pile starts at 0 and never shows.
         DECK_RESET = 0x16,
-        /// A pile's count {player, zone 0xC extra deck | 0xD deck | 0xE graveyard, count} (the pop's case 0x3FF, 0x522A50):
-        /// the engine's per-zone count DeckReset then shows (Konami's openings set the piles with it). Tag duels' swaps.
-        PILE_COUNT = 1023,
         /// Card Swap between a match's duels (DuelManager 0x50FC00 takes it to 0x50FDF0), instead of the next janken's
         /// 1500.
         SWAP_BETWEEN_DUELS = 1504,
