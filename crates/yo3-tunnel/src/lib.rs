@@ -106,6 +106,10 @@ pub struct ServerInfo {
     /// network software inside it. A tidiness policy, not anti-cheat.
     #[serde(default)]
     pub clean_game: bool,
+    /// Whether the host accepts problem reports (operation 7, the `problem-reports` setting): Desktop's Report a problem
+    /// greys out its Send when not. None from older servers: unknown, so sending is tried.
+    #[serde(default)]
+    pub reports: Option<bool>,
     /// The card profile the server pins now (#60): its hash, empty for the game's own cards. A game started under another
     /// one is out of date, and the launcher offers to restart it.
     #[serde(default)]
@@ -119,12 +123,19 @@ pub struct ServerInfo {
 /// One entry of a server's news.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct News { pub title: String, pub body: String }
+/// Whether `address` (`host:port`, `[v6]:port` or a bare host) is this PC: a loopback address or `localhost`.
+pub fn address_on_this_pc(address: &str) -> bool {
+    let host = address.strip_prefix('[').and_then(|rest| rest.split_once(']')).map(|(h, _)| h)
+        .unwrap_or_else(|| address.rsplit_once(':').filter(|(h, _)| !h.contains(':')).map_or(address, |(h, _)| h));
+    host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
 impl ServerInfo {
     pub fn current(ready: bool) -> Self {
         Self { release: BUILD_VERSION.into(), commit: BUILD_COMMIT.into(), protocol: PROTOCOL_VERSION,
             mod_abi: MOD_ABI, game_version: "1.153".into(), ready,
             problem: (!ready).then(|| "The host's rules engine is unavailable.".into()),
-            name: String::new(), headline: String::new(), online: None, max_online: None, registration: String::new(), min_launcher: minimum_launcher(BUILD_VERSION,None).map(str::to_owned), maintenance: false, clean_game: false, card_profile: String::new(), news: vec![] }
+            name: String::new(), headline: String::new(), online: None, max_online: None, registration: String::new(), min_launcher: minimum_launcher(BUILD_VERSION,None).map(str::to_owned), maintenance: false, clean_game: false, reports: None, card_profile: String::new(), news: vec![] }
     }
     pub fn ensure_compatible(&self, protocol: u16, mod_abi: u16) -> anyhow::Result<()> {
         if self.protocol != protocol { bail!("Server {} requires protocol {}; this application uses {}. Install a compatible release.", self.release, self.protocol, protocol) }
@@ -194,6 +205,13 @@ impl Endpoint {
     /// Connects from `local` (an address of this machine, such as one of 127.0.0.0/8) instead of the system's choice.
     #[doc(hidden)]
     pub fn bound_to(mut self, local: std::net::IpAddr) -> Self { self.local = Some(local); self }
+
+    /// Whether the server runs on this PC (a loopback address or `localhost`): Singleplayer's own server, or the one the
+    /// player hosts. Its logs are this PC's already, so problem reports aren't sent there.
+    pub fn on_this_pc(&self) -> bool { address_on_this_pc(&self.address) }
+
+    /// The server's address as it was given (`host:port`), to name it in logs.
+    pub fn address(&self) -> &str { &self.address }
 
     /// Testing aid: sends `body` after operation `op`'s opener as it is, and reads what comes back until the server
     /// closes (the protocol monkey's malformed requests).
@@ -430,6 +448,19 @@ async fn token_response(tls: &mut Stream, stage: &mut &'static str) -> anyhow::R
     *stage = "read complete login/session token";
     tls.read_exact(&mut token).await.context("read complete login/session token")?;
     Ok(token)
+}
+
+#[cfg(test)]
+mod this_pc {
+    #[test]
+    fn loopback_addresses_and_localhost_are_this_pc() {
+        for here in ["127.0.0.1:7443", "localhost:7443", "[::1]:7443", "127.0.0.2:1", "LOCALHOST", "::1"] {
+            assert!(super::address_on_this_pc(here), "{here}");
+        }
+        for away in ["ygo-3-revival.work.gd:7443", "192.168.1.20:7443", "[2001:db8::1]:7443", "10.0.0.1"] {
+            assert!(!super::address_on_this_pc(away), "{away}");
+        }
+    }
 }
 
 #[cfg(test)]

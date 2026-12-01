@@ -185,6 +185,9 @@ pub enum Message {
     /// The grace period after the game exited is over (its generation).
     GraceOver(u64),
     ServerStopped(Result<(), String>),
+    /// The problem reports the helper sent (ID, server), read when a game started (`false`: only noted) or ended
+    /// (`true`: a new one goes in the bell, so the player knows a report went and where).
+    Reports(Result<Vec<(String, String)>, String>, bool),
     Banlists(Vec<(u32, String)>),
     Tick,
     Polled(Result<Live, String>),
@@ -263,11 +266,19 @@ pub struct State {
     /// How many came since the bell was last opened.
     pub unread: usize,
     pub bell_open: bool,
+    /// The problem reports' IDs known already, so only a game's new one is told.
+    reports_known: std::collections::HashSet<String>,
 }
 
 impl State {
     /// Direct start is set up in the protected game folder (Settings' tick): Settings stops saying it needs permission.
     pub fn permission_granted(&mut self) { self.direct_permission = false }
+
+    /// Reads the problem reports the helper sent, for [`Message::Reports`].
+    fn read_reports(ctx: &Ctx, tell: bool) -> Task<Message> {
+        let Some(backend) = ctx.backend.clone() else { return Task::none() };
+        crate::app::job(move || Ok(backend.recent_reports()), move |r| Message::Reports(r, tell))
+    }
 
     /// A notice for the bell (one about both tabs), or for your own server's panel.
     fn tell(&mut self, notice: Notice) {
@@ -506,6 +517,7 @@ impl State {
                 for failure in live.extra_failures.iter().cloned() { self.fail(ctx, failure) }
                 if self.game.starting.is_some() { return Task::none() }
                 let ended = self.game.running && !live.running;
+                let started = !self.game.running && live.running;
                 if live.running != self.game.running { self.clear_game_notice() }
                 self.game.running = live.running;
                 self.game.ready = live.ready;
@@ -531,9 +543,22 @@ impl State {
                     // Your server waits a little, so a quick relaunch reuses it; the game folder may have changed
                     // while it ran (an update, an antivirus), so check again for the next Play.
                     self.start_grace();
-                    return Task::batch([self.check(ctx), self.grace_timer()].into_iter().chain(held));
+                    let reports = Self::read_reports(ctx, true);
+                    return Task::batch([self.check(ctx), self.grace_timer(), reports].into_iter().chain(held));
+                }
+                if started { return Self::read_reports(ctx, false) }
+            }
+            Message::Reports(Ok(reports), tell) => {
+                for (id, server) in reports {
+                    if self.reports_known.insert(id.clone()) && tell {
+                        // The helper sent it by itself after the game broke: say so, where it went, and offer a report.
+                        let to = self.multi.server_named_at(&server).unwrap_or(server);
+                        self.tell(Notice { everywhere: true, action: Some(("Report a problem", Message::Report(String::new()))),
+                            ..Notice::good(format!("The game broke, so its logs were sent to {to} (problem report {id}): its host can read them.")) });
+                    }
                 }
             }
+            Message::Reports(Err(_), _) => {}
             Message::Recheck => return self.check(ctx),
             Message::RepairCheck => { self.repair_after_check = true; return self.check(ctx) }
             Message::Checked(readiness, fingerprint) => {

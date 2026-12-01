@@ -216,16 +216,24 @@ impl crate::Backend {
 
     /// The report IDs the helper got for games that broke in the last day (problem reports), newest first.
     pub fn recent_report_ids(&self) -> Vec<String> {
+        self.recent_reports().into_iter().map(|(id, _)| id).collect()
+    }
+
+    /// The same with where each went: the server's address as the helper's log names it ("sent to HOST:PORT"), or
+    /// "the server" from older helpers.
+    pub fn recent_reports(&self) -> Vec<(String, String)> {
         let root = self.root.join("logs/sessions");
         let since = logs::now().saturating_sub(86_400);
         let mut games: Vec<_> = logs::records(&root).unwrap_or_default().into_iter()
             .filter(|r| r.name.ends_with(".json") && (r.id.starts_with("game-") || r.id.starts_with("direct-")) && r.modified >= since).collect();
         games.sort_by_key(|r| std::cmp::Reverse(r.modified));
-        let mut ids = Vec::new();
+        let mut ids: Vec<(String, String)> = Vec::new();
         for game in games.iter().take(5) {
             for line in logs::tail_of(&root, &game.id, 256 * 1024).lines().rev() {
-                if let Some(id) = line.split("Problem report ").nth(1).and_then(|rest| rest.split_whitespace().next()).filter(|id| is_report_id(id))
-                    && !ids.iter().any(|known| known == id) { ids.push(id.to_string()) }
+                let Some(rest) = line.split("Problem report ").nth(1) else { continue };
+                let Some(id) = rest.split_whitespace().next().filter(|id| is_report_id(id)) else { continue };
+                let to = rest.split_once(" sent to ").map(|(_, t)| t.split(" (").next().unwrap_or(t).trim().to_owned()).unwrap_or_else(|| "the server".into());
+                if !ids.iter().any(|(known, _)| known == id) { ids.push((id.to_string(), to)) }
             }
         }
         ids.truncate(5);
@@ -346,6 +354,87 @@ fn readme(d: &Details, s: &crate::system_info::SystemInfo, recordings: &[&str]) 
     text
 }
 
+/// A server Report a problem could send to: one the player is signed in to, or the selected one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Destination {
+    pub key: String,
+    pub name: String,
+    /// In the project's signed list: the developer reads its reports.
+    pub official: bool,
+    /// At a loopback address: the server the player hosts on this PC.
+    pub here: bool,
+    pub signed_in: bool,
+    pub reach: Reach,
+}
+
+/// What the server's status said about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// Online; whether its host accepts reports (None: an older server that doesn't say).
+    Online { accepts: Option<bool> },
+    /// Offline, in maintenance or not the identity it is pinned to.
+    Away,
+    /// Not asked yet.
+    Unknown,
+}
+
+/// Where Send goes, or the one line saying why it can't.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Sending { To { key: String, name: String, official: bool }, Off(String) }
+
+impl Sending {
+    /// The line under Send: who can read what is sent, or why it can't be sent.
+    pub fn line(&self) -> String {
+        match self {
+            Sending::To { official: true, .. } => "The developer can read what you send: what you wrote and your recent logs, with personal details removed.".into(),
+            Sending::To { name, .. } => format!("{name}'s host can read what you send. The developer can't: save the report too if you'll post it on GitHub."),
+            Sending::Off(why) => why.clone(),
+        }
+    }
+}
+
+/// Where Report a problem's Send goes: `chosen` (the server picked, None when there is none to pick), on the
+/// Singleplayer tab or not. Every case that can't send says why, in one line, so the button is greyed out with it.
+pub fn sending(singleplayer: bool, chosen: Option<&Destination>) -> Sending {
+    let Some(d) = chosen else {
+        return Sending::Off(if singleplayer {
+            "You're playing on your own PC, so there's no server to send to. Save the report to share it.".into()
+        } else {
+            "Sign in to a server in Multiplayer to send it there.".into()
+        });
+    };
+    let name = &d.name;
+    if d.here { return Sending::Off(format!("You host {name}: its reports are already on this PC.")) }
+    if !d.signed_in { return Sending::Off(format!("Sign in to {name} to send it there.")) }
+    match d.reach {
+        Reach::Away => Sending::Off(format!("{name} isn't reachable right now. Save the report instead.")),
+        Reach::Online { accepts: Some(false) } => Sending::Off(format!("{name}'s host doesn't accept reports. Save the report instead.")),
+        _ => Sending::To { key: d.key.clone(), name: name.clone(), official: d.official },
+    }
+}
+
+/// The server Report a problem starts with among `choices`: the one `prefer` names (the selected server, or the game's),
+/// else the first that can send, else the first.
+pub fn first_choice<'a>(choices: &'a [Destination], prefer: &[&str]) -> Option<&'a Destination> {
+    prefer.iter().find_map(|k| choices.iter().find(|d| d.key == *k))
+        .or_else(|| choices.iter().find(|d| matches!(sending(false, Some(d)), Sending::To { .. })))
+        .or_else(|| choices.first())
+}
+
+/// What Send carries (operation 7, `kind` "report"): what the player wrote, how to reach them, the error and the
+/// recent logs, at most `budget` bytes of them, newest kept.
+pub fn send_body(what: &str, contact: &str, error: &str, logs: &str, budget: usize) -> serde_json::Value {
+    let mut summary = what.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("Report a problem").chars().take(200).collect::<String>();
+    if summary.is_empty() { summary = "Report a problem".into() }
+    let mut text = format!("What happened:\n{}\n\nHow to reach them: {}\nError shown: {}\n\n", what.trim(),
+        if contact.trim().is_empty() { "(not given)" } else { contact.trim() }, if error.trim().is_empty() { "(none)" } else { error.trim() });
+    let room = budget.saturating_sub(text.len());
+    let start = logs.len().saturating_sub(room);
+    let start = (start..=logs.len()).find(|&i| logs.is_char_boundary(i)).unwrap_or(logs.len());
+    text.push_str(&logs[start..]);
+    serde_json::json!({ "kind": "report", "summary": summary, "launcher": yo3_tunnel::BUILD_VERSION, "logs": text, "os": std::env::consts::OS })
+}
+
 /// `R-XXXX-XXXX`, as the server makes them.
 pub fn is_report_id(text: &str) -> bool {
     let b = text.as_bytes();
@@ -406,7 +495,10 @@ mod report_problem_tests {
         let game = yo3_tunnel::diagnostics::Session::start(&sessions, "game", None).unwrap();
         game.line("Problem report R-7K3Q-M2PA sent to the server (network): quote it when you report this problem");
         game.line("Problem report not sent: the sign-in ended");
-        assert_eq!(backend.recent_report_ids(), vec!["R-7K3Q-M2PA".to_string()]);
+        game.line("Problem report R-AAAA-BBBB sent to ygo-3-revival.work.gd:7443 (relay): quote it when you report this problem");
+        assert_eq!(backend.recent_report_ids(), vec!["R-AAAA-BBBB".to_string(), "R-7K3Q-M2PA".to_string()]);
+        assert_eq!(backend.recent_reports()[0].1, "ygo-3-revival.work.gd:7443", "where it went");
+        assert_eq!(backend.recent_reports()[1].1, "the server", "an older helper's line");
         assert!(backend.problem_logs().contains("== The latest game ==") && backend.problem_logs().contains("R-7K3Q-M2PA"));
         drop((backend, game));
         let _ = std::fs::remove_dir_all(root);
@@ -429,6 +521,37 @@ mod report_problem_tests {
         assert!(!cmd.get_args().any(|a| a == "--no-problem-reports"));
         drop(backend);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Send is greyed out, with its reason, everywhere a report can't go; where it can, the line says who reads it.
+    #[test]
+    fn send_goes_to_a_server_or_says_why_not() {
+        use super::{Destination, Reach, Sending, sending};
+        let d = |official, here, signed_in, reach| Destination { key: "k".into(), name: "Friday".into(), official, here, signed_in, reach };
+        let online = Reach::Online { accepts: Some(true) };
+        assert!(sending(true, None).line().contains("own PC"));
+        assert!(sending(false, None).line().contains("Sign in to a server"));
+        assert!(sending(false, Some(&d(false, true, true, online))).line().contains("You host Friday"));
+        assert!(sending(false, Some(&d(false, false, false, online))).line().contains("Sign in to Friday"));
+        assert!(sending(false, Some(&d(false, false, true, Reach::Away))).line().contains("isn't reachable"));
+        assert!(sending(false, Some(&d(false, false, true, Reach::Online { accepts: Some(false) }))).line().contains("doesn't accept"));
+        // An older server that doesn't say, or one not asked yet: try.
+        assert!(matches!(sending(false, Some(&d(false, false, true, Reach::Online { accepts: None }))), Sending::To { .. }));
+        assert!(matches!(sending(false, Some(&d(false, false, true, Reach::Unknown))), Sending::To { .. }));
+        let official = sending(false, Some(&d(true, false, true, online)));
+        assert!(matches!(official, Sending::To { official: true, .. }) && official.line().contains("The developer can read"));
+        assert!(sending(false, Some(&d(false, false, true, online))).line().contains("The developer can't"));
+        // Picked on the Singleplayer tab, a server still sends: the choice is the player's.
+        assert!(matches!(sending(true, Some(&d(true, false, true, online))), Sending::To { .. }));
+    }
+
+    #[test]
+    fn the_send_body_keeps_the_newest_logs_within_its_budget() {
+        let logs = format!("{}NEWEST", "x".repeat(5000));
+        let body = super::send_body("It froze\nat the janken", "", "", &logs, 1000);
+        assert_eq!((body["kind"].as_str(), body["summary"].as_str()), (Some("report"), Some("It froze")));
+        let text = body["logs"].as_str().unwrap();
+        assert!(text.len() <= 1000 && text.ends_with("NEWEST") && text.starts_with("What happened:\nIt froze"));
     }
 
     #[test]

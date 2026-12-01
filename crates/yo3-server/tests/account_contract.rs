@@ -337,6 +337,18 @@ async fn the_clean_game_setting_is_in_the_servers_status() {
     assert!(on.endpoint.info().await.unwrap().clean_game);
 }
 
+/// Whether the host accepts problem reports (the `problem-reports` setting) is in the server's status, so Desktop's
+/// Report a problem can grey its Send out, with the reason, before the player tries.
+#[tokio::test]
+async fn whether_the_host_accepts_reports_is_in_the_servers_status() {
+    let on = serve(config("reports-on")).await;
+    assert_eq!(on.endpoint.info().await.unwrap().reports, Some(true), "on unless the host turns it off");
+    let mut cfg = config("reports-off");
+    cfg.settings.push(("problem-reports".into(), "off".into()));
+    let off = serve(cfg).await;
+    assert_eq!(off.endpoint.info().await.unwrap().reports, Some(false));
+}
+
 #[tokio::test]
 async fn omitting_or_forging_the_launcher_version_cannot_bypass_the_update_gate() {
     let s=server("version-required").await;

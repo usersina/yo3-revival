@@ -297,7 +297,6 @@ impl State {
 
     fn selected(&self) -> Option<&Server> { self.selected.as_ref().and_then(|k| self.servers.iter().find(|s| s.key() == k)) }
 
-    /// The session for Play on the selected server, if signed in.
     /// Whether the selected server's last status says it asks for a clean game (#69).
     pub fn clean_game(&self, server: &Server) -> bool {
         matches!(self.status.get(server.key()), Some(Status::Online { clean_game: true, .. }))
@@ -311,6 +310,39 @@ impl State {
         (!matches!(self.form, Form::SignIn | Form::Code(_))).then_some(Message::Show(Form::SignIn))
     }
 
+    /// Where Report a problem can send: every server signed in to, and the selected one (to say what it lacks), each
+    /// with what its status said; and the keys to start on, best first (the selected server, then those with a game).
+    pub fn report_destinations(&self) -> (Vec<yo3_desktop::reports::Destination>, Vec<String>) {
+        use yo3_desktop::reports::{Destination, Reach};
+        let selected = self.selected.clone();
+        let wanted = |s: &Server| self.signed_in.contains_key(s.key()) || selected.as_deref() == Some(s.key());
+        let list = self.servers.iter().filter(|s| wanted(s)).map(|s| Destination {
+            key: s.key().to_string(), name: s.name.clone(), official: s.official,
+            here: yo3_tunnel::address_on_this_pc(&s.address), signed_in: self.signed_in.contains_key(s.key()),
+            reach: match self.status.get(s.key()) {
+                Some(Status::Online { reports, .. }) => Reach::Online { accepts: *reports },
+                Some(_) => Reach::Away,
+                None => Reach::Unknown,
+            },
+        }).collect();
+        let mut prefer: Vec<String> = selected.into_iter().collect();
+        prefer.extend(self.games.iter().map(|g| g.server_key.clone()).filter(|k| !k.is_empty()));
+        (list, prefer)
+    }
+
+    /// The name of the server at `address` (`host:port`, as the helper's log names it), if it is in the list.
+    pub fn server_named_at(&self, address: &str) -> Option<String> {
+        self.servers.iter().find(|s| s.address == address).map(|s| s.name.clone())
+    }
+
+    /// The session on the server `key`, if signed in there: for Report a problem's Send.
+    pub fn session_on(&self, key: &str) -> Option<(Server, SignedIn)> {
+        let server = self.servers.iter().find(|s| s.key() == key)?.clone();
+        let signed = self.signed_in.get(key)?.clone();
+        Some((server, signed))
+    }
+
+    /// The session for Play on the selected server, if signed in.
     pub fn session(&self) -> Option<(Server, SignedIn)> {
         let server = self.selected()?.clone();
         let signed = self.signed_in.get(server.key())?.clone();
@@ -1260,7 +1292,7 @@ mod tests {
         let _ = state.update(Message::Probed(key, status), &ctx);
         state
     }
-    fn online() -> Status { Status::Online { online: Some(3), max: None, registration: "invite".into(), news: vec![], ping: std::time::Duration::from_millis(40), clean_game: false } }
+    fn online() -> Status { Status::Online { online: Some(3), max: None, registration: "invite".into(), news: vec![], ping: std::time::Duration::from_millis(40), clean_game: false, reports: None } }
     fn signed(user: &str, token: Option<&str>) -> SignedIn { SignedIn { user: user.into(), session: [7; 32], device_token: token.map(str::to_owned) } }
 
     #[test]
@@ -1515,7 +1547,7 @@ mod tests {
     /// #70: the invite code box is there whenever the server hasn't said it is open, required once it says invite.
     #[test]
     fn create_account_shows_the_invite_box_unless_the_server_said_it_is_open() {
-        let with = |registration: &str| Status::Online { online: Some(1), max: None, registration: registration.into(), news: vec![], ping: std::time::Duration::from_millis(5), clean_game: false };
+        let with = |registration: &str| Status::Online { online: Some(1), max: None, registration: registration.into(), news: vec![], ping: std::time::Duration::from_millis(5), clean_game: false, reports: None };
         assert_eq!(invite_ask(None), InviteAsk::Optional, "not asked yet: the box, not required");
         assert_eq!(invite_ask(Some(&Status::Offline)), InviteAsk::Optional);
         assert_eq!(invite_ask(Some(&with("invite"))), InviteAsk::Required);
@@ -1552,7 +1584,7 @@ mod tests {
     #[test]
     fn the_information_panel_shows_the_selected_servers_news() {
         let news = vec![yo3_tunnel::News { title: "Maintenance".into(), body: "Sunday".into() }];
-        let state = tab(Status::Online { online: Some(3), max: None, registration: "invite".into(), news, ping: std::time::Duration::from_millis(40), clean_game: false }, None);
+        let state = tab(Status::Online { online: Some(3), max: None, registration: "invite".into(), news, ping: std::time::Duration::from_millis(40), clean_game: false, reports: None }, None);
         assert_eq!(state.news(), [("Maintenance".to_string(), "Sunday".to_string())]);
         assert_eq!(tab(Status::Offline, None).news()[0].1, "Choose a server to see its news.");
     }

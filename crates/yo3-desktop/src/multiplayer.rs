@@ -199,7 +199,9 @@ pub fn invite_code(link: &str) -> Option<String> { yo3_tunnel::invite::Invite::p
 pub enum Status {
     Online { online: Option<u32>, max: Option<u32>, registration: String, news: Vec<yo3_tunnel::News>, ping: Duration,
         /// The host asks for a clean game (#69): PLAY refuses a game with other programs inside.
-        clean_game: bool },
+        clean_game: bool,
+        /// Whether the host accepts problem reports (None: an older server that doesn't say).
+        reports: Option<bool> },
     Maintenance,
     NeedsUpdate { min: String },
     /// It answered with an identity it isn't pinned to.
@@ -217,7 +219,7 @@ pub async fn status(server: &Server) -> Status {
             if let Some(min) = &info.min_launcher && !yo3_server::logins::version_at_least(yo3_tunnel::BUILD_VERSION, min) {
                 return Status::NeedsUpdate { min: min.clone() };
             }
-            return Status::Online { online: info.online, max: info.max_online, registration: info.registration, news: info.news, ping: started.elapsed(), clean_game: info.clean_game };
+            return Status::Online { online: info.online, max: info.max_online, registration: info.registration, news: info.news, ping: started.elapsed(), clean_game: info.clean_game, reports: info.reports };
         }
     }
     // None of its identities answered: is it down, or a different key at its address?
@@ -239,6 +241,28 @@ async fn info_retried(endpoint: &yo3_tunnel::Endpoint) -> anyhow::Result<yo3_tun
         Err(_) if tried.elapsed() < QUICK_FAILURE => { tokio::time::sleep(RETRY_PAUSE).await; endpoint.info().await }
         answered => answered,
     }
+}
+
+/// Report a problem's Send: `body` filed under `session` on `server` (operation 7). The report ID, or one sentence
+/// saying why it didn't go, for the window.
+pub async fn send_report(server: &Server, session: &yo3_tunnel::Token, body: &serde_json::Value) -> Result<String, String> {
+    let name = &server.name;
+    let endpoints = server.endpoints().map_err(|_| format!("{name}'s address isn't valid."))?;
+    let mut last = None;
+    for endpoint in endpoints {
+        match endpoint.problem_report(session, body).await {
+            Ok(id) => return Ok(id),
+            Err(e) => last = Some(e),
+        }
+    }
+    let refused = last.as_ref().and_then(|e| e.downcast_ref::<yo3_tunnel::ReportRefused>().copied());
+    Err(match refused {
+        Some(yo3_tunnel::ReportRefused::Session) => format!("Your sign-in on {name} ended. Sign in again, or save the report instead."),
+        Some(yo3_tunnel::ReportRefused::Limit) => format!("You've sent {name} all the reports it takes today. Save the report instead."),
+        Some(yo3_tunnel::ReportRefused::Off) => format!("{name}'s host doesn't accept reports. Save the report instead."),
+        Some(yo3_tunnel::ReportRefused::Invalid) => format!("{name} didn't take the report. Save the report instead."),
+        None => format!("{name} couldn't be reached. Save the report instead, or try again later."),
+    })
 }
 
 /// A server first met at `address`: its name and identity, to show before trusting it (trust on first use).
