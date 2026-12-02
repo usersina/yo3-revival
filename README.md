@@ -1,8 +1,7 @@
-<p align="center">
-  <img src="screenshots/logo.png" alt="YO3 Revival" width="112">
-</p>
-
-<h1 align="center">YO3 Revival</h1>
+<h1 align="center">
+  <img src="screenshots/logo.png" alt="" width="112"><br>
+  YO3 Revival
+</h1>
 
 <p align="center">
   The retired <b>Yu-Gi-Oh! ONLINE 3 (Duel Accelerator)</b>, playable again: duel the computer on your own PC, or
@@ -46,9 +45,9 @@ Wine**. Windows 7 is not supported ([at your own risk](docs/launcher.md#windows-
 ([playing guide](docs/playing.md)). For **Multiplayer**, pick our server or add a friend's with their invite link,
 then create an account with an invite code and sign in ([joining a server](docs/launcher.md#join-another-server)).
 
-| Dartz and 33 more opponents at Kaiba Corporation                                        | Build your deck                                                                            |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| ![Dartz chosen in Kaiba Corporation's list of opponents](screenshots/dartz.png)         | ![Elemental Hero Shining Flare Wingman selected in the deck editor](screenshots/decks.png) |
+| Dartz and 33 more opponents at Kaiba Corporation                                | Build your deck                                                                            |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Dartz chosen in Kaiba Corporation's list of opponents](screenshots/dartz.png) | ![Elemental Hero Shining Flare Wingman selected in the deck editor](screenshots/decks.png) |
 
 Antivirus warning? [Check the download and what to allow](docs/antivirus.md). Something else wrong?
 [Troubleshooting](docs/launcher.md#troubleshooting).
@@ -78,19 +77,25 @@ of hosting for the official server, Windows code signing, and the time to build 
   <a href="https://donatr.ee/usersina/"><img alt="Donate on donatr.ee" src="https://img.shields.io/badge/%E2%9D%A4%20Donate%20on%20donatr.ee-ff69b4?style=for-the-badge"></a>
 </p>
 
-Bitcoin: `bc1qawq699ewyq0vgyux6nmyyx29r4vhj573l77elj`. Not a donation, but just as welcome: report what breaks, and
-say hello in [Discussions](https://github.com/usersina/yo3-revival/discussions).
+Report what breaks, and say hello in [Discussions](https://github.com/usersina/yo3-revival/discussions).
 
-## Help and more
+## Help
 
-This is a beta: **Report a problem** (the launcher footer's **Help**) includes your logs
-([reporting guide](docs/launcher.md#logs-and-support)) · [Issues](https://github.com/usersina/yo3-revival/issues/new/choose)
-· [Discussions](https://github.com/usersina/yo3-revival/discussions) · [Features](docs/playing.md#features-and-limitations)
-and [their status](docs/features.md) · [All documentation](docs/README.md)
+- **Something wrong?** In Desktop, **Help → Report a problem** saves or sends a report with your logs
+  ([how](docs/launcher.md#logs-and-support)), then [open an issue](https://github.com/usersina/yo3-revival/issues/new/choose).
+- **Questions and ideas:** [Discussions](https://github.com/usersina/yo3-revival/discussions).
+- **Guides:** [playing](docs/playing.md), [the launcher](docs/launcher.md),
+  [troubleshooting](docs/launcher.md#troubleshooting), [all documentation](docs/README.md).
+- **What works today:** [features and limits](docs/playing.md#features-and-limitations), and
+  [their status](docs/features.md).
 
-**Developers:** the server is written in Rust, reverse-engineered from the game client, and runs duels on
-[EDOPro](https://github.com/edo9300/edopro)'s rules engine. Start with [docs/](docs/README.md) and
+## For developers
+
+The server is written in Rust, reverse-engineered from the game client, and runs duels on
+[EDOPro](https://github.com/edo9300/edopro)'s rules engine. Start with [the docs](docs/README.md) and
 [AGENTS.md](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md).
 
-[MIT](LICENSE) · [Project and credits](docs/about.md) · [Code signing policy](docs/code-signing.md) · Unaffiliated with
+## License
+
+[MIT](LICENSE) · [Project and credits](docs/about.md) · [Code signing policy](docs/code-signing.md). Unaffiliated with
 Konami.
