@@ -46,9 +46,9 @@ Wine**. Windows 7 is not supported ([at your own risk](docs/launcher.md#windows-
 ([playing guide](docs/playing.md)). For **Multiplayer**, pick our server or add a friend's with their invite link,
 then create an account with an invite code and sign in ([joining a server](docs/launcher.md#join-another-server)).
 
-| Duel against Kaiba                                             | Build your deck                                                                            |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| ![Meet Seto Kaiba at Kaiba Corporation](screenshots/kaiba.png) | ![Elemental Hero Shining Flare Wingman selected in the deck editor](screenshots/decks.png) |
+| Dartz and 33 more opponents at Kaiba Corporation                                        | Build your deck                                                                            |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Dartz chosen in Kaiba Corporation's list of opponents](screenshots/dartz.png)         | ![Elemental Hero Shining Flare Wingman selected in the deck editor](screenshots/decks.png) |
 
 Antivirus warning? [Check the download and what to allow](docs/antivirus.md). Something else wrong?
 [Troubleshooting](docs/launcher.md#troubleshooting).
