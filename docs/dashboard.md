@@ -544,7 +544,8 @@ password and enrolls again. A forgotten *password* is the usual `reset-code`.
   too). `--dashboard-public-backups` lets the socket router serve them to a proxy that forwards them (the shipped nginx
   never does, and the backup list then says downloads are off); they then need an admin, an authenticator check in the
   last five minutes (even under the `optional` policy) and an audit row. Never expose offline restore or the host token.
-  Review session, CSRF, proxy, brute-force and MFA recovery boundaries before publishing a port (still open: the real VPS).
+  Review session, CSRF, proxy, brute-force and MFA recovery boundaries before publishing a port (the real VPS: with
+  the hosting funding, [#110](https://github.com/usersina/yo3-revival/issues/110)).
 
 ## Packaging and later work
 
@@ -553,5 +554,5 @@ assets, protected keys outside the dashboard, health checks and graceful shutdow
 The Compose tasks are build, start, stop, status and logs:compose (`task --list` shows the rest). [Deployment guide](docker.md) covers certificate bootstrapping,
 renewal/reload, monitoring and offline restore. The game identity and SQLite volume never reach nginx.
 
-Normalize domains gradually behind the API, with versioned migrations, constraints and tested restore. The first
+Normalize domains gradually behind the API (in the [release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic)), with versioned migrations, constraints and tested restore. The first
 operation needs no PostgreSQL/Turso migration, generic repository framework or new authentication provider.

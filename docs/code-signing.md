@@ -1,8 +1,10 @@
 # Code signing policy
 
-**Status: a proposal, deferred.** SignPath Foundation declined the application, and Authenticode signing waits until it
-can be funded (#48). Published releases are unsigned (their update files carry the project's own Ed25519 signatures);
-no certificate exists and CI signing is not enabled. This page describes the policy for future signed releases.
+**Status: a proposal, waiting for funding** ([#110](https://github.com/usersina/yo3-revival/issues/110), which tracks
+it). Published releases are unsigned (their update files carry the project's own Ed25519 signatures); no certificate
+exists and CI signing is not enabled. The provider isn't settled: SignPath Foundation declined the application, and the
+plan is now a Certum Open Source code-signing certificate. This page was written for SignPath; its process sections are
+rewritten for the provider chosen before any release is signed.
 
 If approved, the signing service will be credited as follows:
 

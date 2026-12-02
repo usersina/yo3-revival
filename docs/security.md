@@ -76,45 +76,10 @@ fixes of the patch check, the request pace and the outbox were checked on the pr
 
 ## Open: needs the owner
 
-Ordered by severity. Each needs a decision or a larger change than this review should make.
-
-1. **Done: updates are signed** (#32). Each release's `SHA256SUMS` carries an Ed25519 signature checked against a key
-   built into Desktop (`updates/signature.rs`); an unsigned or wrongly signed newer release is refused. Still open: the
-   signing key lives in a repository secret, so whoever holds it can ship an update.
-2. **Medium: the launch cookie appears in a browser command line.** The game's old website links open
-   `http://127.0.0.1:PORT/session/<cookie>/web/…` (`tools/mod/web-links-logic.h`). Under Wine another local user
-   can read it in `/proc`, and it lands in browser history. Proposed: serve `web/` on the proxy without the cookie
-   (it is public), or use a one-time path.
-3. **Low–medium: invite links add a server without asking.** A pasted `yo3revival://server?…&name=Official…` link is
-   added and selected at once, with any name. Its identity is the attacker's own, so pinning raises no warning, and
-   the next sign-in sends the password there. Proposed: the trust screen with address and fingerprint, names capped
-   and cleaned, and unlisted servers marked "not verified".
-4. **Low–medium: BP can be farmed.** A loss pays 30 BP and a win 100, even for a duel left at once. With
-   `linked-accounts = fair` (the default), accounts seen on one PC or address earn nothing from each other; two
-   people on different networks can still farm without limit. This needs a decision: a minimum number of turns or a
-   daily cap.
-5. **Low–medium: the per-User ID backoff lets anyone lock a player out.** One wrong password every 15 minutes keeps
-   a User ID waiting, and recovery uses the same backoff. Proposed: key it on User ID and network, with a higher
-   ceiling across networks.
-6. **Low: open registration has no account cap.** With `registration = open`, accounts can be made without limit,
-   and several directory lookups are linear. The beta runs invite-only, so this matters when registration opens
-   (#24). Proposed: a `max-accounts` setting and a per-network daily sign-up limit.
-7. **Low: one account can hold many connections.** There is no per-user connection cap, and an authenticated front
-    connection has no idle timeout after its first message.
-8. **Low: other protocol points.**
-    - BOOSTERPASS codes can be guessed without a throttle, so hosts should make long codes.
-    - Avatar parts and titles a player sends are not checked against what they own.
-    - The shop's rental takes the same card row more than once.
-    - Invitations (trade, rental, team, friend) never expire, and ignore lists don't stop them.
-    - A whisper keeps the `chat_type` the client sent, including the one NPC and moderator notes use.
-    - The pack RNG is seeded from the clock at connection.
-9. **Low: launcher, local attacker.**
-    - The elevated helper runs `yo3-revival` from the user-writable bundle folder.
-    - The game session token stays in `profiles/multiplayer.json` (0600) after the game ends.
-    - Windows loopback ports are bound without `SO_EXCLUSIVEADDRUSE`.
-    - The signed server list has no expiry, and it is read whole before its size check.
-10. **Info: behind a reverse proxy every player looks like loopback.** Handshake limits are skipped for loopback and
-    account requests share one bucket. The hosting guide's setup has no reverse proxy, so it is unaffected.
+Tracked on GitHub in [#112](https://github.com/usersina/yo3-revival/issues/112), ordered by severity, each with its
+proposal: the update signing key, the launch cookie in a browser's command line, invite links, BP farming, the sign-in
+backoff, open registration's cap, connections per account, and smaller protocol and local-attacker points. An item
+moves to [Fixed](#fixed) or [Known and accepted](#known-and-accepted) here when it is settled.
 
 ## Known and accepted
 
