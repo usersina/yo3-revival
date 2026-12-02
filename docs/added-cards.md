@@ -273,7 +273,7 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
   Blow, The Claw of Hermos's) has no kind the client can show and waits. The line has an
   empty Konami id, a stand-in id and the passcode in the `anime` column. The Magnet Warriors' poles (Σ+, Ω−) are
   hidden the same way: the client shows an Effect Monster, the engine keeps the pole.
-- **The cards that wait**, with why and what each would take: [Anime cards left out](anime-left-out.md).
+- **The cards still to add**, with why and what each takes (most planned for v0.2.0): [Anime cards still to add](anime-left-out.md).
 - **Its text** starts with the `[Anime]` line, like every anime card. Its genre bits come from its script's effects and
   its type (the unofficial database numbers its categories its own way).
 - **With anime cards off** it is Forbidden in every banlist the game has, Unlimited too: the server tells the launcher

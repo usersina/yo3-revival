@@ -89,9 +89,5 @@ Dartz's motion was made again after [the left-eye fix](limitations.md#tool-bugs-
 
 ## Still open
 
-- **The hair doesn't export yet**: its top spikes are 6% above the picker's frame in the standing pose; the limit is 5%. The owner
-  keeps them, to judge in the game first ([the limit](heads-and-hair.md#the-pickers-height-limit)). His figure line still wears the
-  doll until the export goes through.
-- **`yo3_width` 0.95 or 1.0**, with the build modelled in the mesh ([quirks](limitations.md#quirks-to-know)).
-- **The gaps between his hair locks and his neck**: hair design, if ever wanted.
-- **The live check** in the game, once installed.
+On GitHub, in [#113](https://github.com/usersina/yo3-revival/issues/113): the hair's export (its spikes over the picker's
+limit, judged in the game first), his width, the gaps between the hair locks and the neck, and the live check.

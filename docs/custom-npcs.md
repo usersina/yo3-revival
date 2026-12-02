@@ -422,7 +422,7 @@ What makes it read like the game's own characters, found by comparing it with th
   the shoulder, 134 at the elbow), the armpit opens, and the janken hands' straight cut shows when the wrist bends. A
   mannequin of rigid pieces with ball joints fixed the arms in every set, but cutting the decimated body into closed pieces
   (the thighs touch and share faces) was more work than it was worth; the smooth body stays. Better weights at the shoulder
-  and elbow are the cheaper way, still open.
+  and elbow are the cheaper way ([#113](https://github.com/usersina/yo3-revival/issues/113)).
 
 ```text
 blender --background --python tools/models/doll.blender.py -- --out logs/models/doll

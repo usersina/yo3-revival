@@ -26,7 +26,7 @@
 - [3D characters](3d/README.md): the one guide for 3D work, for the artist and for agents: how the game builds a figure, the character file (one Blender file per character, `task models:new`), the game view and its proof against the game, faces (eyes, mouth, the face joints, a game head reshaped to the character), heads and hair (closing the head, the picker's limit), painting, pieces and motion of your own, donors and figures, checking (the see-through test), export, limits and decisions, and Dartz as the worked example.
 - [Problem report file](report-format.md): what Report a problem's ZIP holds (format 4): the report, the PC, the logs and Singleplayer's duel recordings.
 - [Log format](logs.md): yo3-log/1, the one JSON Lines schema of every log, and reading them with `tools/logs/yo3log.py` or lnav.
-- [Anime cards left out](anime-left-out.md): the Duel Monsters, GX and 5D's anime cards not in the game yet (Riding Duels, placeholder scripts, cards ProjectIgnis lacks), each with why and what it would take.
+- [Anime cards still to add](anime-left-out.md): the Duel Monsters, GX and 5D's anime cards not in the game yet, each with why and what adding it takes: Riding Duels (Speed Duels), placeholder scripts and the others are planned for v0.2.0; the cards ProjectIgnis lacks wait.
 - [Anime card versions](anime-cards.md): which cards play by their anime effects with the host's setting on, and which are held back and why.
 - [Development guide](development.md): source builds, checks, duel diagnostics and release packaging.
 - [Standalone dashboard](dashboard.md): current preview, transactional admin operations and the accepted public-management/nginx plan.

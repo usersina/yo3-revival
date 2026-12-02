@@ -1,23 +1,27 @@
-# Anime cards left out
+# Anime cards still to add
 
-The anime cards of Duel Monsters, GX and 5D's that are not in the game yet, each with why and what adding it would take.
-Everything after 5D's (ZEXAL on: Xyz, Pendulum and Link Monsters) is out of scope by the owner's decision of 2026-11-27,
-and is not listed. The list comes from the anime-missing report of 2026-11-25 (every card the three series' galleries
-show, matched against ProjectIgnis' databases), less what [added cards](added-cards.md) and
-[anime versions](anime-cards.md) now cover; `tools/engine/added-cards.py --find CARD` gives the reason for one card.
+The anime cards of Duel Monsters, GX and 5D's that are not in the game yet, each with why and what adding it takes. All of
+them but the 42 ProjectIgnis lacks are **planned for v0.2.0**, in the
+[v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111) (its "Duels and cards" section), with Riding Duels as a
+headline; tick them there as they land, and take a card off this page once it is added (its row then is in
+[added cards](added-cards.md) or [anime versions](anime-cards.md)). Everything after 5D's (ZEXAL on: Xyz, Pendulum and Link
+Monsters) is out of scope by the owner's decision of 2026-11-27, and is not listed. The list comes from the
+anime-missing report of 2026-11-25 (every card the three series' galleries show, matched against ProjectIgnis'
+databases), less what added cards and anime versions now cover; `tools/engine/added-cards.py --find CARD` gives the
+reason for one card.
 
-Not left out: the video game's copies of printed cards ("Afterglow (VG)" and about a hundred more, a printed card's alias
-in ProjectIgnis' database), because the printed card plays them; and the anime cards ProjectIgnis marks Video Game rather
-than Anime (their texts are the Tag Force games'), added in batches 30-34 as anime-only cards.
+Not on this page: the video game's copies of printed cards ("Afterglow (VG)" and about a hundred more, a printed card's
+alias in ProjectIgnis' database), because the printed card plays them; and the anime cards ProjectIgnis marks Video Game
+rather than Anime (their texts are the Tag Force games'), added in batches 30-34 as anime-only cards.
 
-| Kind | Cards | Why | What adding them would take |
-| --- | --- | --- | --- |
-| [Riding Duels](#riding-duels) | 47 | Speed Spells and the cards around them count Speed Counters, which only Speed World puts on a card: a Riding Duel's Field Spell, a duel the game never had | A Riding Duel option (Speed World in both Field Zones from the start, as `--duel-field` does), the client showing Speed Counters (it shows Spell Counters; whether it can show another kind is open), and Speed World's rules for other Spells |
-| [Placeholder scripts](#placeholder-scripts) | 14 | ProjectIgnis has the card but its script registers no effect | A script of our own per card in `engine/overrides/`, from the episodes |
-| [Not in ProjectIgnis](#not-in-projectignis) | 42 | No database row and no script | A row (stats, text) and a script of our own per card: a source for added cards the tool does not have yet |
-| [Other](#other) | 4 | A kind or stats the client can't show, or a data gap | Per card, below |
+| Kind | Cards | Plan | Why they wait | What adding them takes |
+| --- | --- | --- | --- | --- |
+| [Riding Duels](#riding-duels) | 47 | v0.2.0 | Speed Spells and the cards around them count Speed Counters, which only Speed World puts on a card: a Riding Duel's Field Spell, a duel the game never had | Riding Duels (Speed Duels) as a duel of their own: Speed World in both Field Zones from the start (as `--duel-field` places cards) with its rules for other Spells, the client showing Speed Counters (it shows Spell Counters; whether it can show another kind is open), the tool accepting Speed Counter scripts, and where players meet them (an NPC's Riding Duel, a Create Duel option) |
+| [Placeholder scripts](#placeholder-scripts) | 14 | v0.2.0 | ProjectIgnis has the card but its script registers no effect | A script of our own per card in `engine/overrides/`, from the episodes |
+| [Not in ProjectIgnis](#not-in-projectignis) | 42 | later | No database row and no script | A row (stats, text) and a script of our own per card: a source for added cards the tool does not have yet |
+| [Other](#other) | 4 | v0.2.0 | A kind or stats the client can't show, or a data gap | Per card, below |
 
-Each card here would need a stand-in id. On 2026-11-27 the added cards hold 1,269 and 1,008 are free (100 of them kept
+Each card here needs a stand-in id. On 2026-11-27 the added cards hold 1,269 and 1,008 are free (100 of them kept
 back), counting the Konami ids of the Xyz, Link and Pendulum Monsters the client never shows: enough for all of them.
 
 ## Riding Duels
@@ -100,7 +104,8 @@ scripted (Globerman).
 
 ## Not in ProjectIgnis
 
-Neither database has them, under any name.
+Neither database has them, under any name. These wait past v0.2.0: each needs a row (stats, text) and a script of
+our own, from a source the added-cards tool doesn't have yet.
 
 | Card | Series | Deck | Passcodes |
 | --- | --- | --- | --- |
