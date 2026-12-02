@@ -20,3 +20,7 @@ __pycache__/
 /deploy/ansible/vault.yml
 
 /deploy/ansible/.bootstrap-password-*
+
+# Claude Code: per-machine preview servers and session worktrees (shared settings like .claude/settings.json stay committable)
+.claude/launch.json
+.claude/worktrees/
