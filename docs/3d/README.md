@@ -39,7 +39,7 @@ faces. Anything made for a character can also become an item players wear.
 | [Checking](checking.md) | Every layer of proof: Check, the part checks, Compare with game, the see-through test, multi-angle sheets, against the game's own, live |
 | [Export and delivery](export.md) | `task models:character`, what it installs and changes, the game-mesh mark, the live check, commits, the delivery checklist |
 | [Limits, quirks and decisions](limitations.md) | What isn't possible, known quirks to accept, approaches tried and dropped, tool bugs found and fixed |
-| [Dartz: the worked example](dartz.md) | His files, the face from the game's Pegasus, eyes, mouth, ears, head, circlet, motion, numbers (what is still open: #113) |
+| [Dartz: the worked example](dartz.md) | His files, the face from the game's Pegasus, eyes, mouth, ears, head, circlet, motion, numbers (what is still open: the v0.2.0 plan, #111) |
 | [For AI agents](agents.md) | Driving Blender live and headless, scratch copies and backups, proving with renders and numbers, the owner's working rules |
 
 ## The three layers
