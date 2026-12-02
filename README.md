@@ -1,11 +1,31 @@
-# YO3 Revival
+<p align="center">
+  <img src="screenshots/logo.png" alt="YO3 Revival" width="112">
+</p>
 
-A private server and launcher for the retired **Yu-Gi-Oh! ONLINE 3 (Duel Accelerator)**. Duel the computer on your
-own PC, or play with others on our server or a friend's, using the original game client. Beyond the game as it closed
-in 2012, Revival adds what it never had: cards printed since (starting with Shooting Quasar Dragon), the cards' anime
-versions, Destiny Draw, a Championship and more, all inside the original client.
+<h1 align="center">YO3 Revival</h1>
+
+<p align="center">
+  The retired <b>Yu-Gi-Oh! ONLINE 3 (Duel Accelerator)</b>, playable again: duel the computer on your own PC, or
+  play with friends, in the original game client.
+</p>
+
+<p align="center">
+  <a href="https://github.com/usersina/yo3-revival/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/usersina/yo3-revival?label=download&color=1f6feb"></a>
+  <img alt="Windows 10/11 and Linux" src="https://img.shields.io/badge/Windows%2010%2F11%20%C2%B7%20Linux%20(Wine)-555">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-555"></a>
+  <a href="https://donatr.ee/usersina/"><img alt="Donate on donatr.ee" src="https://img.shields.io/badge/%E2%9D%A4%20donate-donatr.ee-ff69b4"></a>
+</p>
 
 ![Stardust Dragon on the field in the original game client, running on Revival](screenshots/duel.png)
+
+Revival is a private server and launcher for the game Konami closed in 2012, and it goes past the game as it closed:
+
+- **Cards printed since**, starting with Shooting Quasar Dragon, and **the anime's cards** with their anime effects.
+- **New opponents** at Kaiba Corporation: Dartz and 33 more characters from the anime and its films, each with their
+  own decks.
+- **Tag duels** against the computer, **Destiny Draw**, a **Championship**, official events and more.
+
+All of it inside the original client, which you install yourself.
 
 ## Start playing
 
@@ -18,9 +38,9 @@ Wine**. Windows 7 is not supported ([at your own risk](docs/launcher.md#windows-
 2. **Setup** finds your game folder and checks it. Click **Done**.
 3. Click **PLAY**, choose **ONLINE** in the game, then your player. Your starting deck is ready.
 
-| Singleplayer: your own server, one click                          | Multiplayer: our server is listed already                         |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------- |
-| ![Singleplayer with the PLAY button](screenshots/desktop.png)     | ![Multiplayer with the YO3 Revival server listed and online](screenshots/multiplayer.png) |
+| Singleplayer: your own server, one click                      | Multiplayer: our server is listed already                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| ![Singleplayer with the PLAY button](screenshots/desktop.png) | ![Multiplayer with the YO3 Revival server listed and online](screenshots/multiplayer.png) |
 
 **Singleplayer** needs no account: visit **Kaiba Corporation** on the map for your first duel
 ([playing guide](docs/playing.md)). For **Multiplayer**, pick our server or add a friend's with their invite link,
@@ -41,6 +61,26 @@ Antivirus warning? [Check the download and what to allow](docs/antivirus.md). So
 - **From a terminal:** the Scripts edition ([terminal setup](docs/scripts.md#host-friends),
   [commands](docs/guide.md)).
 
+## What's next
+
+The next release, **v0.2.0**, is planned in one issue:
+[the v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111). Its highlights: one place to manage your own
+server and hosted ones, tag duels between players, card tags with your own ace monster and trump card, and Riding
+Duels with Speed Counters. What works today, and how it was checked: [features](docs/features.md).
+
+## Support the project
+
+Revival is free, and nothing in it is for sale. It's made in spare time, and some of what it needs costs money: a year
+of hosting for the official server, Windows code signing, and the time to build v0.2.0
+([what support pays for](https://github.com/usersina/yo3-revival/issues/110)).
+
+<p>
+  <a href="https://donatr.ee/usersina/"><img alt="Donate on donatr.ee" src="https://img.shields.io/badge/%E2%9D%A4%20Donate%20on%20donatr.ee-ff69b4?style=for-the-badge"></a>
+</p>
+
+Bitcoin: `bc1qawq699ewyq0vgyux6nmyyx29r4vhj573l77elj`. Not a donation, but just as welcome: report what breaks, and
+say hello in [Discussions](https://github.com/usersina/yo3-revival/discussions).
+
 ## Help and more
 
 This is a beta: **Report a problem** (the launcher footer's **Help**) includes your logs
@@ -52,8 +92,5 @@ and [their status](docs/features.md) · [All documentation](docs/README.md)
 [EDOPro](https://github.com/edo9300/edopro)'s rules engine. Start with [docs/](docs/README.md) and
 [AGENTS.md](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md).
 
-[MIT](LICENSE) · [Project, credits and support](docs/about.md) · [Code signing policy](docs/code-signing.md) ·
-Unaffiliated with Konami.
-
-<sub>If you'd like to support the work: [donatr.ee](https://donatr.ee/usersina/) · BTC
-`bc1qawq699ewyq0vgyux6nmyyx29r4vhj573l77elj`</sub>
+[MIT](LICENSE) · [Project and credits](docs/about.md) · [Code signing policy](docs/code-signing.md) · Unaffiliated with
+Konami.
