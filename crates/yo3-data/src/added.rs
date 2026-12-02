@@ -584,6 +584,31 @@ fn name_at(names: &[u8], offset: u32) -> String {
 /// The game's card files with `added`'s rows, from `read` (a file of the game's archives by its name, as
 /// `data/bin#/CARD_Prop.bin`): every file that changes, by that name. Empty when nothing is added.
 pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    extend_files_with(read, added, &Build::default())
+}
+
+/// How far [`extend_files_with`] (and the launcher writing its files) is: what a launcher's progress line says.
+#[derive(Debug, Default)]
+pub struct Progress {
+    /// The custom NPCs whose files are made, of `characters_total` (drawing their figures is most of the time).
+    pub characters: std::sync::atomic::AtomicUsize,
+    pub characters_total: std::sync::atomic::AtomicUsize,
+    /// The files written, of `files_total` (the launcher counts these).
+    pub files: std::sync::atomic::AtomicUsize,
+    pub files_total: std::sync::atomic::AtomicUsize,
+}
+
+/// How [`extend_files_with`] builds: where it keeps the NPCs' drawn files between builds, and where it says how far it is.
+#[derive(Debug, Default, Clone)]
+pub struct Build {
+    /// A folder keeping each custom NPC's files made from a figure (`<key>.bin`), by everything they are made from: a new
+    /// list of added cards (an update) redraws only the NPCs that changed. Entries a build didn't use are removed.
+    pub npc_cache: Option<std::path::PathBuf>,
+    pub progress: Option<std::sync::Arc<Progress>>,
+}
+
+/// [`extend_files`], built as `build` says.
+pub fn extend_files_with(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &Added, build: &Build) -> Result<Vec<(String, Vec<u8>)>, String> {
     if added.is_empty() {
         return Ok(vec![]);
     }
@@ -674,7 +699,7 @@ pub fn extend_files(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &Added
     out.extend(custom_banlists(&read, added)?);
     out.extend(anime_pack_files(&read, added)?);
     out.extend(text_files(&read, added)?);
-    out.extend(npc_files(&read, added)?);
+    out.extend(npc_files_with(&read, added, build)?);
     out.extend(avatar_files(&read, added)?);
     out.extend(screen_files(&read)?);
     out.extend(placeholder_portraits(&read));
@@ -1132,6 +1157,56 @@ fn skins(mesh: &[u8]) -> Vec<String> {
 /// `data/model/np025.mdl`, `data/npc/npcsel025.png`, `data/face/np025f0.png`...): the model names its skins relatively,
 /// so it wears the borrowed NPC's.
 pub fn npc_files(read: &(impl Fn(&str) -> Option<Vec<u8>> + Sync), added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    npc_files_with(read, added, &Build::default())
+}
+
+/// What an NPC's files in [`npc_files`] are made by, besides their inputs: bump when `npc_files_with` makes an NPC's files
+/// differently (the drawing code itself is in [`npc_key`] already).
+const NPC_FILES_FORMAT: &str = "npc files 1";
+
+/// The cache key of an NPC drawn from a figure: its own entry, the avatar items and sets its figure may wear, our own
+/// parts, the game's body it is built on, and the drawing code's sources (a change there draws every NPC again).
+fn npc_key(npc: &AddedNpc, added: &Added, mesh: &[u8]) -> String {
+    const CODE: [&str; 5] = [include_str!("figure.rs"), include_str!("render.rs"), include_str!("mdl.rs"), include_str!("rigs.rs"), include_str!("bake.rs")];
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut eat = |bytes: &[u8]| for &b in bytes { h = (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3) };
+    for part in [NPC_FILES_FORMAT, FILES_FORMAT] { eat(part.as_bytes()) }
+    for code in CODE { eat(code.as_bytes()) }
+    eat(serde_json::to_string(npc).unwrap_or_default().as_bytes());
+    eat(serde_json::to_string(&added.avatar_items).unwrap_or_default().as_bytes());
+    eat(serde_json::to_string(&added.character_sets).unwrap_or_default().as_bytes());
+    eat(&crate::figure::own_parts_fingerprint().to_le_bytes());
+    eat(mesh);
+    format!("{h:016x}")
+}
+
+/// An NPC's files as one cache entry: per file, its name's and bytes' lengths (u32, u64 little-endian), then them.
+fn pack(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(files.iter().map(|(n, b)| 12 + n.len() + b.len()).sum());
+    for (name, bytes) in files {
+        out.extend((name.len() as u32).to_le_bytes());
+        out.extend((bytes.len() as u64).to_le_bytes());
+        out.extend(name.as_bytes());
+        out.extend(bytes);
+    }
+    out
+}
+
+fn unpack(mut data: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let mut files = vec![];
+    while !data.is_empty() {
+        let n = u32::from_le_bytes(data.get(..4)?.try_into().ok()?) as usize;
+        let b = usize::try_from(u64::from_le_bytes(data.get(4..12)?.try_into().ok()?)).ok()?;
+        let name = String::from_utf8(data.get(12..12 + n)?.to_vec()).ok()?;
+        let bytes = data.get(12 + n..(12 + n).checked_add(b)?)?.to_vec();
+        files.push((name, bytes));
+        data = &data[12 + n + b..];
+    }
+    Some(files)
+}
+
+/// [`npc_files`], built as `build` says: NPCs drawn from a figure come from its cache when nothing they are made from changed.
+pub fn npc_files_with(read: &(impl Fn(&str) -> Option<Vec<u8>> + Sync), added: &Added, build: &Build) -> Result<Vec<(String, Vec<u8>)>, String> {
     let placeholder = placeholder_portrait(read);
     check_npcs(&added.npcs)?;
     // A figure that wears a character set wears its new items' files, made as the player's are (the game's part, recoloured).
@@ -1194,6 +1269,23 @@ pub fn npc_files(read: &(impl Fn(&str) -> Option<Vec<u8>> + Sync), added: &Added
         Ok(out)
     };
     // Each thread takes the next NPC as it is free (Dartz alone takes 1.7 s), and the files keep the NPCs' order.
+    let progress = build.progress.clone();
+    if let Some(p) = &progress { p.characters_total.store(added.npcs.len(), std::sync::atomic::Ordering::Relaxed) }
+    let used = std::sync::Mutex::new(Vec::<String>::new());
+    let one = |npc: &AddedNpc| -> Result<Vec<(String, Vec<u8>)>, String> {
+        let done = |files| { if let Some(p) = &progress { p.characters.fetch_add(1, std::sync::atomic::Ordering::Relaxed); } Ok(files) };
+        let figure = npc.figure.as_deref().is_some_and(|f| f.starts_with(crate::figure::PREFIX));
+        let (Some(dir), true) = (&build.npc_cache, figure) else { return done(one(npc)?) };
+        let mesh = read(&format!("data/model/np{:03}.mdl", npc.body)).ok_or_else(|| format!("the game has no model for {}'s body", npc.name))?;
+        let key = npc_key(npc, added, &mesh);
+        used.lock().unwrap_or_else(|e| e.into_inner()).push(format!("{key}.bin"));
+        let path = dir.join(format!("{key}.bin"));
+        if let Some(files) = std::fs::read(&path).ok().and_then(|b| unpack(&b)) { return done(files) }
+        let files = one(npc)?;
+        let part = dir.join(format!("{key}.part"));
+        if std::fs::create_dir_all(dir).is_ok() && std::fs::write(&part, pack(&files)).is_ok() { let _ = std::fs::rename(&part, &path); }
+        done(files)
+    };
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16).min(added.npcs.len().max(1));
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut done: Vec<(usize, Result<Vec<_>, String>)> = std::thread::scope(|scope| {
@@ -1210,6 +1302,13 @@ pub fn npc_files(read: &(impl Fn(&str) -> Option<Vec<u8>> + Sync), added: &Added
     done.sort_by_key(|(i, _)| *i);
     let mut out = vec![];
     for (_, files) in done { out.extend(files?) }
+    // The cache keeps what this build used: an NPC that changed leaves its old drawing behind otherwise.
+    if let Some(dir) = &build.npc_cache {
+        let used = used.into_inner().unwrap_or_else(|e| e.into_inner());
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            if !used.iter().any(|u| *u == entry.file_name().to_string_lossy()) { let _ = std::fs::remove_file(entry.path()); }
+        }
+    }
     Ok(out)
 }
 
@@ -1479,6 +1578,14 @@ mod tests {
         for (bg, ok) in [(Some(1), true), (Some(10), true), (Some(0), false), (Some(11), false), (None, true)] {
             assert_eq!(check_npcs(&[AddedNpc { cutin_bg: bg, ..npc(26) }]).is_ok(), ok, "{bg:?}");
         }
+    }
+
+    #[test]
+    fn an_npcs_cache_entry_gives_back_its_files() {
+        let files = vec![("data/model/np025/np025.mdl".to_string(), vec![1, 2, 3]), ("data/face/np025f0.png".to_string(), vec![])];
+        assert_eq!(unpack(&pack(&files)), Some(files));
+        assert_eq!(unpack(&pack(&[])), Some(vec![]));
+        assert_eq!(unpack(&[9, 0, 0, 0]), None, "a cut entry is no entry");
     }
 
     #[test]

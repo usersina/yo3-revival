@@ -968,7 +968,8 @@ impl State {
     }
 
     /// The server panel. `busy` is the game's state while it is starting, open or closing: the big button follows it.
-    pub fn view<'a>(&'a self, busy: Option<crate::home::Busy>) -> Element<'a, Message> {
+    /// `preparing`: PREPARING…'s line with its count, while the added cards' files are made.
+    pub fn view<'a>(&'a self, busy: Option<crate::home::Busy>, preparing: Option<&'a str>) -> Element<'a, Message> {
         let choices: Vec<Choice> = self.servers.iter().map(|s| Choice { key: s.key().to_string(),
             label: choice_label(s.official, &s.name, &Self::row_status(self.status.get(s.key())).1) }).collect();
         let selected = choices.iter().find(|c| Some(&c.key) == self.selected.as_ref()).cloned();
@@ -1001,7 +1002,7 @@ impl State {
         if matches!(self.form, Form::SignIn) && self.selected.is_some() {
             let (label, action, line, kind) = match busy {
                 Some(busy) => (busy.label, busy.action.map(|a| match a { crate::home::BusyAction::Close => Message::CloseGame, crate::home::BusyAction::Cancel => Message::Cancel, crate::home::BusyAction::Restart => Message::RestartGame }),
-                    busy.line.to_owned(), if busy.action.is_some() { Kind::Primary } else { Kind::Play }),
+                    preparing.filter(|_| busy.label == crate::home::Play::Preparing.label()).unwrap_or(busy.line).to_owned(), if busy.action.is_some() { Kind::Primary } else { Kind::Play }),
                 None => { let (label, action, line) = self.play(); (label, action, line, Kind::Play) }
             };
             if !line.is_empty() { panel = panel.push(text(line).size(14).color(color::INK_SOFT)) }
@@ -1464,7 +1465,7 @@ mod tests {
         let _ = state.update(Message::Games(games), &ctx);
         assert_eq!(state.games.iter().map(|g| (g.user.as_str(), g.is_main())).collect::<Vec<_>>(), [("Yugi", true), ("Joey", false)]);
         // Rendered without panicking, with the list in it.
-        let _ = state.view(None);
+        let _ = state.view(None, None);
     }
 
     #[test]

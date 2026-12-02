@@ -159,3 +159,35 @@ fn the_custom_npc_slots_texts_are_free_in_every_language() {
         assert!(next.iter().any(|(id, _)| taken(id)), "{lang}: the slot after the last has free texts too");
     }
 }
+
+/// The custom NPCs drawn from a figure are kept between builds (`Build::npc_cache`): an update that changes no NPC draws
+/// none again and gives the same files, an NPC that changed is drawn again and its old drawing goes, and the progress
+/// counts every NPC.
+#[test]
+fn a_custom_npcs_drawing_is_kept_until_it_changes() {
+    use std::sync::{Arc, atomic::Ordering::Relaxed};
+    use yo3_data::added::{Build, Progress, npc_files_with};
+    let Some(ypk) = game() else { return };
+    let mut added = added();
+    let figure = added.npcs.iter().position(|n| n.figure.as_deref().is_some_and(|f| f.starts_with("avatar:"))).expect("an NPC drawn from a figure");
+    added.npcs = vec![added.npcs[figure].clone()];
+    let cache = std::env::temp_dir().join(format!("yo3-npc-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cache);
+    let read = |n: &str| ypk.read(n).unwrap();
+    let progress = Arc::new(Progress::default());
+    let build = Build { npc_cache: Some(cache.clone()), progress: Some(progress.clone()) };
+    let entries = || std::fs::read_dir(&cache).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>();
+    let drawn = npc_files_with(&read, &added, &build).unwrap();
+    assert_eq!((progress.characters.load(Relaxed), progress.characters_total.load(Relaxed)), (1, 1));
+    let first = entries();
+    assert_eq!(first.len(), 1, "one entry: {first:?}");
+    let started = std::time::Instant::now();
+    let kept = npc_files_with(&read, &added, &build).unwrap();
+    assert_eq!(kept, drawn, "the kept files are the drawn ones");
+    assert!(started.elapsed() < std::time::Duration::from_millis(200), "not drawn again: {:?}", started.elapsed());
+    added.npcs[0].name.push_str(" II");
+    npc_files_with(&read, &added, &build).unwrap();
+    let after = entries();
+    assert!(after.len() == 1 && after != first, "the changed NPC's new drawing replaced the old: {after:?}");
+    let _ = std::fs::remove_dir_all(&cache);
+}

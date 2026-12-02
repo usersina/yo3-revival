@@ -44,6 +44,18 @@ pub struct Prepared {
 /// Builds `added`'s card files from the game in `game_dir` into `base/<hash>/` (kept when complete already) and removes
 /// other lists' folders. Nothing to do when nothing is added.
 pub fn prepare(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>) -> anyhow::Result<Prepared> {
+    prepare_with(base, game_dir, added, pictures, None)
+}
+
+/// Where the custom NPCs' drawn files are kept between lists (`yo3_data::added::Build::npc_cache`): beside `base`, so a new
+/// list's folder replacing the old one keeps them, and Desktop and the helper share them.
+pub fn npc_cache_for(base: &Path) -> PathBuf {
+    base.with_file_name("added-cards-npcs")
+}
+
+/// [`prepare`], saying how far it is in `progress` (Desktop's PREPARING… line).
+pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>,
+    progress: Option<std::sync::Arc<yo3_data::added::Progress>>) -> anyhow::Result<Prepared> {
     if added.is_empty() {
         return Ok(Prepared { folder: None, written: 0 });
     }
@@ -55,7 +67,9 @@ pub fn prepare(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pic
         return Ok(Prepared { folder: Some(folder), written: 0 });
     }
     let ypk = yo3_data::Ypk::open(game_dir.join("package/data002.ypk"))?;
-    let files = yo3_data::added::extend_files(|name| ypk.read(name).ok().flatten(), added).map_err(anyhow::Error::msg)?;
+    let build = yo3_data::added::Build { npc_cache: Some(npc_cache_for(base)), progress: progress.clone() };
+    let files = yo3_data::added::extend_files_with(|name| ypk.read(name).ok().flatten(), added, &build).map_err(anyhow::Error::msg)?;
+    if let Some(p) = &progress { p.files_total.store(files.len(), std::sync::atomic::Ordering::Relaxed) }
     let staging = base.join(format!("{}.part", added.hash()));
     let _ = std::fs::remove_dir_all(&staging);
     // Two thirds of the bytes are the same file again (NPCs borrowing one body share its textures): each content is written
@@ -86,6 +100,7 @@ pub fn prepare(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pic
             std::fs::write(&to, bytes)?;
             written.entry(key).or_default().push((i, to));
         }
+        if let Some(p) = &progress { p.files.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
     }
     // The pack's picture (data/img/pack/, 145x290), with its file.
     if files.iter().any(|(name, _)| name.starts_with("data/pack/")) {
@@ -113,6 +128,34 @@ pub const NO_PICTURE: &[u8] = include_bytes!("../assets/no-picture.png");
 /// Only what changed is written: every start goes through all the added cards (1560), and on Windows each file written is
 /// scanned by the antivirus, which made rewriting them all take minutes before the game could start.
 fn copy_pictures(folder: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>) {
+    // Nothing to do when the picture folder is as the last start left it (its files' names, sizes and times): going
+    // through all 1560 cards took seconds on Windows at every Play.
+    let stamp_file = folder.join("pictures-stamp");
+    let stamp = pictures_stamp(pictures);
+    if std::fs::read_to_string(&stamp_file).is_ok_and(|s| s == stamp) && folder.join(NO_PICTURE_FILE).is_file() { return }
+    copy_every_picture(folder, added, pictures);
+    let _ = std::fs::write(stamp_file, stamp);
+}
+
+/// The picture folder's state as [`copy_pictures`] compares it: each file of its `card`, `mini` and `field` folders by name,
+/// size and time.
+fn pictures_stamp(pictures: Option<&Path>) -> String {
+    let mut files = vec![];
+    for kind in ["card", "mini", "field"] {
+        let Some(dir) = pictures.map(|p| p.join(kind)) else { continue };
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let meta = entry.metadata().ok();
+            files.push(format!("{kind}/{} {} {:?}", entry.file_name().to_string_lossy(), meta.as_ref().map_or(0, |m| m.len()),
+                meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos())));
+        }
+    }
+    files.sort();
+    let hash = files.iter().flat_map(|f| f.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    format!("{} {hash:016x}\n", files.len())
+}
+
+/// Every added card's picture into `folder` (see [`copy_pictures`]).
+fn copy_every_picture(folder: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>) {
     copy_fields(folder, added, pictures);
     for kind in ["card", "mini"] {
         if std::fs::create_dir_all(folder.join(kind)).is_err() { return }

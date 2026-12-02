@@ -43,6 +43,8 @@ pub struct Game {
     pub extras: usize,
     /// The game's card files for your own server's added cards are being built (the first start after an update).
     pub preparing: bool,
+    /// How far they are, for PREPARING…'s line (`Backend::preparing_line`), read at each tick.
+    pub preparing_line: Option<String>,
 }
 
 impl Game {
@@ -502,6 +504,7 @@ impl State {
             Message::ServerStopped(result) => if let Err(error) = result { self.fail(ctx, error) },
             Message::Banlists(list) => self.banlists = list,
             Message::Tick => {
+                if self.game.preparing && let Some(backend) = &ctx.backend { self.game.preparing_line = backend.preparing_line() }
                 // Close game that the game ignored: force it.
                 if let Some(since) = self.game.closing && since.elapsed() >= singleplayer::CLOSE_TIMEOUT && let Some(backend) = ctx.backend.clone() {
                     let settings = ctx.settings.clone();
@@ -591,6 +594,7 @@ impl State {
             }
             Message::Prepared(result) => {
                 self.game.preparing = false;
+                self.game.preparing_line = None;
                 // The helper builds them at Play instead: only slower, so it is said in the log, not in a dialog.
                 if let (Err(error), Some(backend)) = (result, &ctx.backend) { backend.diagnostics.line(&format!("Added cards not prepared ahead: {error}")) }
             }
@@ -731,7 +735,7 @@ impl State {
     pub fn view<'a>(&'a self, ctx: &'a Ctx) -> Element<'a, Message> {
         let playing = self.playing();
         let busy = Play::of(&self.game).busy(self.launching_since());
-        let side = match self.tab { Tab::Single => self.singleplayer(ctx), Tab::Multi => self.multi.view(busy).map(Message::Multi) };
+        let side = match self.tab { Tab::Single => self.singleplayer(ctx), Tab::Multi => self.multi.view(busy, self.game.preparing_line.as_deref()).map(Message::Multi) };
         let server_news = self.multi.news();
         let news = match self.tab {
             Tab::Single => news(WELCOME.iter().map(|(t, h)| (t.to_string(), h.to_string())).collect()),
@@ -763,6 +767,7 @@ impl State {
                 if busy.action.is_some() { Kind::Primary } else { Kind::Play }),
             None => (play.label(), play.action(), play.status(), Kind::Play),
         };
+        let line = self.game.preparing_line.as_deref().filter(|_| play == Play::Preparing).unwrap_or(line);
         // A start or a close that takes a while shows a waiting bar with its line; other states, the line alone.
         let status: Element<'_, Message> = if play.waiting() { yo3_skin::progress_bar(yo3_skin::Bar::Starting, line, 22.0) } else { text(line).size(14).color(color::INK_SOFT).into() };
         let choices = banlist_choices(&self.banlists);

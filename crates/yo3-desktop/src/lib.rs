@@ -337,6 +337,8 @@ pub struct Backend { pub root: PathBuf, pub runtime: Runtime, pub diagnostics: y
     clean_game: std::sync::atomic::AtomicBool,
     /// The player pressed Cancel while your own server was starting: the wait for it stops (`wait_server_ready`).
     start_cancelled: std::sync::atomic::AtomicBool,
+    /// How far preparing the added cards' files is (`prepare_added_cards`), for PREPARING…'s line.
+    added_progress: Mutex<Option<Arc<yo3_data::added::Progress>>>,
     /// More games from this launcher (#64): the extra ones running, who the main one is for, the counter of their ids and
     /// why one ended badly (said once).
     extras: Mutex<Vec<games::Extra>>, main_label: Mutex<Option<games::GameInfo>>, next_game: std::sync::atomic::AtomicU64, extra_failures: Mutex<Vec<String>>,
@@ -352,7 +354,7 @@ impl Backend {
         // This install's id for the servers' linked-account rules (#64), and the Wine prefixes a crash left behind.
         multiplayer::init_device_id(&root);
         Self::clean_stale_prefixes(&root);
-        Ok(Arc::new(Self { root, runtime: Runtime::discover()?, diagnostics, server_session: Mutex::new(None), game: Mutex::new(None), game_errors: Mutex::new(None), game_ready: Mutex::new(None), server: Mutex::new(None), server_owner: Mutex::new(None), hosted: Mutex::new(None), hosted_owner: Mutex::new(None), held: Mutex::new(None), accept_foreign: Default::default(), clean_game: Default::default(), start_cancelled: Default::default(),
+        Ok(Arc::new(Self { root, runtime: Runtime::discover()?, diagnostics, server_session: Mutex::new(None), game: Mutex::new(None), game_errors: Mutex::new(None), game_ready: Mutex::new(None), server: Mutex::new(None), server_owner: Mutex::new(None), hosted: Mutex::new(None), hosted_owner: Mutex::new(None), held: Mutex::new(None), accept_foreign: Default::default(), clean_game: Default::default(), start_cancelled: Default::default(), added_progress: Default::default(),
             extras: Default::default(), main_label: Default::default(), next_game: Default::default(), extra_failures: Default::default(), vault }))
     }
     /// The store Singleplayer's key is kept in.
@@ -813,12 +815,26 @@ impl Backend {
         let added = yo3_data::added::Added::parse(&body).map_err(anyhow::Error::msg)?;
         let listed = started.elapsed();
         let base = yo3_launcher::added::base_for(&self.root.join("profiles"));
-        let done = yo3_launcher::added::prepare(&base, game, &added, Some(&yo3_launcher::art::folder_in(&self.root)))?;
+        let progress = Arc::new(yo3_data::added::Progress::default());
+        *self.added_progress.lock().unwrap() = Some(progress.clone());
+        let done = yo3_launcher::added::prepare_with(&base, game, &added, Some(&yo3_launcher::art::folder_in(&self.root)), Some(progress));
+        *self.added_progress.lock().unwrap() = None;
+        let done = done?;
         let Some(folder) = done.folder else { let _ = std::fs::remove_file(self.added_cards_marker()); return Ok(()) };
         self.diagnostics.line(&format!("Added cards: {} card(s) prepared for the game in {:.1} s ({:.1} s for the server's list, {} file(s) written)",
             added.cards.len(), started.elapsed().as_secs_f32(), listed.as_secs_f32(), done.written));
         std::fs::write(self.added_cards_marker(), format!("{}folder {}\n", self.added_cards_key(settings), folder.display()))?;
         Ok(())
+    }
+    /// PREPARING…'s line while the added cards' files are made: the characters drawn, then the files written, of how many.
+    pub fn preparing_line(&self) -> Option<String> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let progress = self.added_progress.lock().unwrap().clone()?;
+        let (files, files_total) = (progress.files.load(Relaxed), progress.files_total.load(Relaxed));
+        let (drawn, characters) = (progress.characters.load(Relaxed), progress.characters_total.load(Relaxed));
+        Some(if files_total > 0 { format!("Preparing the new cards for your game… files {files} of {files_total}") }
+            else if characters > 0 { format!("Preparing the new cards for your game… characters {drawn} of {characters}") }
+            else { return None })
     }
     /// Setup and repair check the engine again, whatever was checked before.
     pub fn forget_engine_check(&self) { let _=std::fs::remove_file(self.root.join("engine-checked.txt")); }
@@ -1147,6 +1163,21 @@ mod tests {
         assert!(backend.added_cards_needed(&Settings{game_dir:"D:/Other".into(),..Settings::default()}),"another game folder");
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(backend.added_cards_needed(&settings),"their folder went (another server's Play replaced it)");
+        drop(backend);std::fs::remove_dir_all(root).unwrap();
+    }
+    /// PREPARING…'s line counts the characters drawn, then the files written; nothing while nothing is being prepared.
+    #[test]
+    fn the_preparing_line_counts_characters_then_files() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let root=std::env::temp_dir().join(format!("yo3-preparing-line-{}",std::process::id()));let _=std::fs::remove_dir_all(&root);
+        let backend=Backend::new(root.clone()).unwrap();
+        assert_eq!(backend.preparing_line(),None);
+        let progress=Arc::new(yo3_data::added::Progress::default());*backend.added_progress.lock().unwrap()=Some(progress.clone());
+        assert_eq!(backend.preparing_line(),None,"the server's list first: the plain line");
+        progress.characters_total.store(35,Relaxed);progress.characters.store(12,Relaxed);
+        assert_eq!(backend.preparing_line().unwrap(),"Preparing the new cards for your game… characters 12 of 35");
+        progress.files_total.store(1030,Relaxed);progress.files.store(400,Relaxed);
+        assert_eq!(backend.preparing_line().unwrap(),"Preparing the new cards for your game… files 400 of 1030");
         drop(backend);std::fs::remove_dir_all(root).unwrap();
     }
     /// A failed start shows where the server was: the messages of its newest session log's last lines.
