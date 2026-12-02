@@ -173,18 +173,22 @@ fn a_custom_npcs_drawing_is_kept_until_it_changes() {
     added.npcs = vec![added.npcs[figure].clone()];
     let cache = std::env::temp_dir().join(format!("yo3-npc-cache-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&cache);
-    let read = |n: &str| ypk.read(n).unwrap();
+    let reads = std::sync::atomic::AtomicUsize::new(0);
+    let read = |n: &str| { reads.fetch_add(1, Relaxed); ypk.read(n).unwrap() };
     let progress = Arc::new(Progress::default());
     let build = Build { npc_cache: Some(cache.clone()), progress: Some(progress.clone()) };
     let entries = || std::fs::read_dir(&cache).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>();
     let drawn = npc_files_with(&read, &added, &build).unwrap();
+    let drawing = reads.swap(0, Relaxed);
     assert_eq!((progress.characters.load(Relaxed), progress.characters_total.load(Relaxed)), (1, 1));
     let first = entries();
     assert_eq!(first.len(), 1, "one entry: {first:?}");
-    let started = std::time::Instant::now();
     let kept = npc_files_with(&read, &added, &build).unwrap();
     assert_eq!(kept, drawn, "the kept files are the drawn ones");
-    assert!(started.elapsed() < std::time::Duration::from_millis(200), "not drawn again: {:?}", started.elapsed());
+    // Not drawn again: a kept drawing reads only its body (and the game's 25 portraits, as every build), none of its parts
+    // (drawing this one read 61 files, keeping it 26).
+    let keeping = reads.load(Relaxed);
+    assert!(keeping + 20 < drawing, "not drawn again: {keeping} reads, drawing took {drawing}");
     added.npcs[0].name.push_str(" II");
     npc_files_with(&read, &added, &build).unwrap();
     let after = entries();

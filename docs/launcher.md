@@ -78,8 +78,9 @@ game** with **Fix**, which reopens Setup at the Game step. Settings → Game →
 ![The main screen: Singleplayer, with the Information panel and PLAY](../screenshots/desktop.png)
 
 After an update (or a new game folder), the launcher first prepares the new cards' files for your game, once:
-**PREPARING…** with "Preparing the new cards for your game…" takes a few seconds to about half a minute, then PLAY is
-ready.
+**PREPARING…** with "Preparing the new cards for your game…" counts the characters it draws, then the files it writes;
+it takes about half a minute the first time and a few seconds after an update (only the characters that changed are
+drawn again), then PLAY is ready.
 
 **PLAY** starts your own server, then the game, and the line above the button names each step; after 30 seconds
 without the game, the big button becomes **CANCEL**, which stops what it started: a game that appears while or just after you press it is closed, and PLAY comes back only once the start has settled. A notice about the game ("already running", a failed start) goes as soon as the game's state changes. While you play it is **CLOSE GAME**,

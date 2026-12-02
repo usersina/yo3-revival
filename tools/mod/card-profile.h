@@ -101,7 +101,8 @@ static void card_profile_patch(void *env) {
     unsigned nrows = (unsigned)((rows_end - rows) / 2), ngenre = 0;
     if (genre && genre_end > genre && card_readable(genre, (size_t)((char *)genre_end - (char *)genre))) ngenre = (unsigned)((genre_end - genre) / 2); else genre = NULL;
     size_t length = 0; char *text = card_profile_fetch(&length);
-    if (!text) { card_profile_log("[YO3 MOD] card profile: none (the game's own cards)"); return; }
+    /* An empty answer is the server pinning none (anime cards off): the game's own cards, as with no answer. */
+    if (!text || !length) { free(text); card_profile_log("[YO3 MOD] card profile: none (the game's own cards)"); return; }
     char text_copy[40]; memcpy(text_copy, text, length < sizeof text_copy ? length : sizeof text_copy);
     int ok = yo3_profile_parse(text, length, &card_profile); free(text);
     if (!ok) {

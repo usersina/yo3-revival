@@ -13,6 +13,14 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## v0.1.34 (2026-12-02)
+
+- **PREPARING… shows how far it is**: "characters 12 of 34", then "files 400 of 1030".
+- **Updates prepare in seconds.** The new characters' pictures are kept between updates, so an update only draws the
+  ones that changed: on a Windows test PC, 8 s instead of 31 s. A first install still draws them all once.
+- **Every Play starts a little sooner**: when your card pictures haven't changed, the launcher no longer goes through
+  all of them again.
+
 ## v0.1.33 (2026-12-01)
 
 - **Play no longer fails with "The server did not become ready within 10 seconds".** On some Windows PCs (an antivirus
