@@ -1029,7 +1029,7 @@ Anniversary Trial (**guess**: the line says "completed"). The CHAMPION GUNSLINGE
 Ultimate Match counts for the Evolution champion. Counters: `Player::counters` (`official_streak`, `official_trial_wins`,
 `official_stars`, `official_anniversary_wins`, `official_champion_*`). A title appears in Avatar Settings and as a chat line.
 
-What counts (ours; the client only shows numbers, see the guesses in the [roadmap](roadmap.md#open-questions-and-guesses-revisit)): a win adds one to
+What counts (ours; the client only shows numbers, see the [guesses](guesses.md#open-questions-and-guesses-revisit)): a win adds one to
 the score (a win, a streak step or a star); a loss or a draw ends a Gunslinger's streak and changes nothing else; the
 prize and the Tournament Points use the best score reached. `status` is 10 more than a day before the start, 11 within it
 (the client treats them alike), 13 while it runs and 14 after the end or a cancel (12, "running, view only", is never

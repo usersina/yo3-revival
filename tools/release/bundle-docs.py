@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The documentation a release bundle carries: README.md, docs/ and screenshots/ as in the repository, without the
-developer documents (DEV_DOCS: the protocol, client internals, history, research, roadmap, development, dashboard and
+developer documents (DEV_DOCS: the protocol, client internals, history, research, guesses, development, dashboard and
 deployment guides, which need the source anyway; DEV_DIRS: docs/3d/, the 3D characters guide, made in the repository;
 only docs/*.md is copied). A link to one of them from what stays points to the same file on GitHub, at the release's
 tag (main for a build that has none), so `tools/docs/docs-check.py --root BUNDLE` stays clean.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 GITHUB = "https://github.com/usersina/yo3-revival/blob"
-DEV_DOCS = ("protocol", "client-internals", "history", "research", "roadmap", "development", "dashboard", "deployment")
+DEV_DOCS = ("protocol", "client-internals", "history", "research", "guesses", "development", "dashboard", "deployment")
 DEV_DIRS = ("3d",)
 _LINK = re.compile(r"\]\((?:\./)?(docs/)?(" + "|".join([re.escape(d) for d in DEV_DOCS] + [re.escape(d) + r"/[\w-]+" for d in DEV_DIRS])
                    + r")\.md(#[^)\s]*)?\)")

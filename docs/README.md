@@ -33,7 +33,7 @@
 - [Code signing policy](code-signing.md): proposed signing scope, release approval, privacy and current unsigned status.
 - [Working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md): repository rules, tools and live-test safety.
 - [Features](features.md): what works today, area by area, with status and how each row was verified.
-- [Roadmap](roadmap.md): what is open and next, and the table of guesses to revisit.
+- [Guesses](guesses.md): the server's choices where the client leaves them open, to revisit. What is open and next is the [release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic) on GitHub.
 - [Launcher style guide](launcher-style.md): the beta launcher's colours, fonts and components (the `yo3-skin` kit).
 - [History](history.md): dated records of releases, investigations and milestones M0 to M6.
 - [Authentication](authentication.md): password and key accounts, how each way of playing signs in, TLS, the required

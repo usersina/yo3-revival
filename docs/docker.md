@@ -183,7 +183,7 @@ nginx overwrites forwarded client/protocol headers, clears `Forwarded` and `Auth
 host and proxies only listed staff routes. Rust checks that origin again, validates CSRF and uses the single forwarded
 client IP for its sign-in throttle. TCP management never trusts those headers. nginx adds static-file CSP/HSTS; Rust
 owns API security headers. CSP permits inline **styles** for the existing React UI library, never inline scripts.
-No automatic upstream mutation retries are enabled. The remaining security work is the final public-access review on the real VPS ([roadmap](roadmap.md#open-now)).
+No automatic upstream mutation retries are enabled. The remaining security work is the final public-access review on the real VPS ([release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic)).
 
 ## Backups, restore and updates
 

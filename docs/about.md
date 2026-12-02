@@ -9,7 +9,7 @@ Draw and the Championship, all in the original client.
 
 The server is written in Rust and reverse-engineered from the original client. Duels use EDOPro's core, built
 into the `yo3-engine` program. The [playing guide](playing.md#features-and-limitations) describes what works;
-the [roadmap](roadmap.md) records the remaining work. This is a beta, so expect bugs.
+the [release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic) on GitHub records the remaining work. This is a beta, so expect bugs.
 
 ## Game ownership and credits
 

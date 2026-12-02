@@ -467,5 +467,5 @@ row first. This works for shop rentals too. A deck that used a borrowed card is 
 Limitations: this is a beta. Computer opponents think through their turn and yours, but only plan around the
 cards you show (and the heroes, Yugi, Jaden and Yusei, always draw the card they need).
 A deck you change on one computer doesn't replace a deck of the same name another computer already has. The client has
-its original card pool and UI. Some reply fields remain inferred rather than confirmed against Konami's server; [the roadmap](roadmap.md) lists those choices
+its original card pool and UI. Some reply fields remain inferred rather than confirmed against Konami's server; [the guesses](guesses.md) list those choices
 and the remaining live checks, including play from separate friends' machines with the new launcher.

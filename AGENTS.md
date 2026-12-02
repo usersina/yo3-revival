@@ -20,8 +20,9 @@ for anyone, human or AI agent, working on the repo. The project overview is the 
 ## Where things are documented
 
 The [docs index](docs/README.md) says what each document is for. The ones you will use most:
-[docs/features.md](docs/features.md) (what works today, per feature, and how it was verified),
-[docs/roadmap.md](docs/roadmap.md) (what is open and next, the guesses table), [docs/history.md](docs/history.md) (dated records),
+[docs/features.md](docs/features.md) (what works today, per feature, and how it was verified), the release plan (what
+is open and next: the open GitHub issue labelled `epic`, with its sub-issues; there is no roadmap file),
+[docs/guesses.md](docs/guesses.md) (the guesses table), [docs/history.md](docs/history.md) (dated records),
 [docs/protocol.md](docs/protocol.md) (every request/reply pair with its client evidence),
 [docs/client-internals.md](docs/client-internals.md) (client addresses, data formats, crash history) and
 [docs/launcher.md](docs/launcher.md) (Desktop play and hosting), [docs/scripts.md](docs/scripts.md) (terminal setup), [docs/added-cards.md](docs/added-cards.md) (adding cards the game never had),
@@ -35,14 +36,14 @@ checks and releases). Keep the root README short; link to those guides for detai
    `tools/client/vclient.sh` (display `:77`, and `:78`+ for extra clients). The user asked for this explicitly.
 2. **Evidence, not invention.** Every reply shape cites client evidence (an address, a `File.cpp Lnnn` trace line,
    or a logged packet) in `docs/protocol.md` with a status: confirmed / shape / guess / open. Send only fields the
-   client reads. Label guesses and add them to the guesses table in `docs/roadmap.md`.
+   client reads. Label guesses and add them to the guesses table in `docs/guesses.md`.
 3. **Test first.** New client requirement → failing contract test → implementation → green → live check. Keep
    `cargo nextest run --workspace` green and `cargo clippy --workspace --all-targets` clean before every commit.
 4. **Keep four places in step:** `docs/protocol.md`, `crates/yo3-server/src/front.rs`, the contract tests
    (`crates/yo3-server/tests/front_contract.rs`, `chat_contract.rs`, one file per screen family) and
    `docs/features.md` (the feature's row: status and "Verified by" change with the work, and "Since" says
-   "Unreleased" until the release that ships it; `docs/roadmap.md` keeps only open items and the guesses table, and
-   `docs/history.md` the dated records). A change a host or player sees also
+   "Unreleased" until the release that ships it; open work lives in the release plan, the open `epic` issue on GitHub,
+   `docs/guesses.md` keeps the guesses table, and `docs/history.md` the dated records). A change a host or player sees also
    goes in the relevant Desktop/Scripts/playing guide; keep command details in `docs/guide.md`. Run `tools/docs/docs-check.py` after
    moving or renaming anything in the docs: it checks every relative link and anchor.
 5. **Small, logical commits** (conventional style: `feat(server): …`, `fix(…)`, `docs: …`, `refactor(…)`,
@@ -88,7 +89,7 @@ checks and releases). Keep the root README short; link to those guides for detai
 | `compose.yaml`, `deploy/`, `Taskfile.yml` | Separate server/engine and nginx/dashboard images, Unix staff transport, HTTPS lifecycle and Ansible provisioning. One-time local setup: `docs/deployment.md`; release image publishing: `.github/workflows/containers.yml`. |
 | `Taskfile.yml`, `tools/check.py`                | Every common command (`task --list`). `tools/check.py`: the checks by group, the one list CI's release job runs |
 | `tools/vm/`, `tools/dev/`                       | `vm.py` drives the Windows VMs (`vms.toml`); `scratch-server.py` makes a scratch server beside a live one |
-| `docs/`                                         | Guides for Desktop, Scripts, playing, CLI and development; authentication/protocol/internals/features/roadmap/history/research references. Index: `docs/README.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `docs/`                                         | Guides for Desktop, Scripts, playing, CLI and development; authentication/protocol/internals/features/guesses/history/research references. Index: `docs/README.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `screenshots/`                                  | Real current Desktop screenshots and game frames/crops shared by the README, guides and release bundles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `tools/logs/`                                   | `yo3log.py`: every log (yo3-log/1 and older, report ZIPs) as one timeline, filtered by level, src, user, duel, report, time; `--json` for jq. `yo3-log.lnav.json` for lnav. Schema: `docs/logs.md` |
 | `tools/docs/`                                   | `docs-check.py`: every relative link and anchor in the Markdown; a table of contents (`--toc FILE`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -328,8 +329,8 @@ by reading first: [lessons from the tag duels](docs/development.md#hooking-a-gam
 6. **Green:** implement in `front.rs` with the minimum the client reads.
 7. **Live:** restart the server, rerun the traced client, confirm the tracer now shows the fields as `found`, check
    the client's own trace line (e.g. `… recv success`), and take a screenshot.
-8. **Commit** test, code and docs together; update the feature's row in `docs/features.md` and tick or remove its
-   `docs/roadmap.md` item.
+8. **Commit** test, code and docs together; update the feature's row in `docs/features.md` and tick its item in the
+   release plan (the open `epic` issue on GitHub).
 
 ## Conventions
 

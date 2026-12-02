@@ -605,7 +605,7 @@ The cards players meet first are the preset decks' (the starter and structure de
 seeds) with the client's view checked after every step, merges their counts with the duel check's, and lists their effect
 cards by what happened to them, never-exercised ones first. A duel that stops where the player has no way to answer (a
 Tribute the client can't pick, a Special Summon from the Deck) is listed under the report, not failed
-(`YO3_DECK_COVERAGE_STRICT=1` fails on it); those are findings for docs/roadmap.md.
+(`YO3_DECK_COVERAGE_STRICT=1` fails on it); those are findings for the release plan (the open `epic` issue on GitHub).
 
 A card it lists as never activated, or resolved with nothing visible, gets a scenario test: `duelcheck::scenario`
 plays a planned duel through the real core with both seats' client models checked after every step. Decks are drawn
@@ -768,7 +768,7 @@ change to that list, build the engine folder (`tools/engine/engine-files.sh DIR`
 are cards after the game's era may fail. Game files, account profiles and server keys are not included. From the release after v0.1.22
 the bundles no longer carry the old Node sidecar's placeholder files, so Desktop 0.0.9 and older can't update to it by
 themselves (download it again). The developer documents (`tools/release/bundle-docs.py`: protocol, client internals,
-history, research, roadmap, development, dashboard and deployment) stay on GitHub: the bundles' links to them point to the
+history, research, guesses, development, dashboard and deployment) stay on GitHub: the bundles' links to them point to the
 release's tag there.
 
 Five archives are produced under `dist/`:
@@ -897,7 +897,7 @@ The separate Ed25519 update signatures remain required.
 
 Desktop checks select only the matching Desktop archive; Scripts updates stay manual. Maintainer architecture and
 protocol evidence live in [authentication](authentication.md), [protocol](protocol.md), [client internals](client-internals.md)
-and the [roadmap](roadmap.md).
+and the [release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic).
 
 ## Issues
 

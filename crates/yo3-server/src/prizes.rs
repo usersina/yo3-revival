@@ -1,6 +1,6 @@
 //! What the server hands out beyond the shop's shelves (#19, #18): the Special Pack an Official Event win earns, the
 //! rare alternate artwork of a pulled card, and the deck recipe an NPC gives for a first win. All of it comes from the
-//! client's own files (the card table, the packs, the decks); the numbers are ours (**guesses**, roadmap).
+//! client's own files (the card table, the packs, the decks); the numbers are ours (**guesses**, docs/guesses.md).
 use std::collections::{HashMap, HashSet};
 
 use crate::shop::Arts;

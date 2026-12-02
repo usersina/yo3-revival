@@ -1,7 +1,7 @@
 //! What the server hands out beyond the shelves (#19, #18): another artwork of a card as a rare pull, the Special Pack an
 //! Official Event win earns (a present like the host's gifts, `0x2774` then `0x2777`), the event titles, the deck recipe
 //! an NPC gives for a first win, and the extra Trade Card pool (pack file 232). The client's own files give the
-//! artworks, the cards and the recipes; the odds, the cap and the tiers are ours (roadmap's guesses).
+//! artworks, the cards and the recipes; the odds, the cap and the tiers are ours (docs/guesses.md).
 mod common;
 
 use std::net::{IpAddr, Ipv4Addr};

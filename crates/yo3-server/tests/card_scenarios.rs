@@ -722,7 +722,7 @@ fn offers(p: &serde_json::Value, team: u64, cid: u16) -> Option<usize> {
     p["selects"].as_array()?.iter().position(|c| c["cid"] == cid)
 }
 
-/// The class of #105 (the chain questions' levels, docs/roadmap.md): every response window where a card could be
+/// The class of #105 (the chain questions' levels, docs/protocol.md): every response window where a card could be
 /// activated is asked at the event level, which the game's default Activation Message shows. Here the Damage Step's end,
 /// the only window a "destroyed by battle" Trap gets: the core marks it 44 and sends it with no timing and no chain, and
 /// at the phase level Time Machine and Rope of Life were answered No for the player. Team 1 is the client asked; team 0

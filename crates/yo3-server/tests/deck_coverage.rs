@@ -103,7 +103,7 @@ fn preset_decks_play_with_the_client_view_matching_the_engine() {
                 }
             }
             // A prompt whose answer the client's windows can't give (a Special Summon from the Deck, a Tribute list the
-            // client can't show) is a finding to list (docs/roadmap.md), not a drift of the client's view: the duel
+            // client can't show) is a finding to list (the release plan, the open `epic` issue), not a drift of the client's view: the duel
             // stops there. `YO3_DECK_COVERAGE_STRICT=1` fails on those too.
             Err(e) if e.contains("the client can't answer") && std::env::var_os("YO3_DECK_COVERAGE_STRICT").is_none() => {
                 unanswerable.push(format!("{}: {}", decks[i].label, e.lines().take(2).collect::<Vec<_>>().join(" | ")))

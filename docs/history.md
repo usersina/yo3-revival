@@ -3,8 +3,8 @@
 Dated records of what was done, found and checked, moved here from the roadmap without rewording. Sections keep their
 original order: release preparation notes first, then the dated investigations and sessions, then the milestones M0 to
 M6. The ✅ and ▶ in a heading meant done and in progress when it was written; for what works today read
-[features](features.md), and for what is open now the [roadmap](roadmap.md). Statements such as "below", "above" and
-"open" refer to the page as it stood; unticked boxes here that are still open are repeated in the roadmap.
+[features](features.md), and for what is open now the [release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic) on GitHub. Statements such as "below", "above" and
+"open" refer to the page as it stood; unticked boxes here that are still open are repeated in the release plan.
 
 **Contents**
 
@@ -115,7 +115,7 @@ Duel?, Select Deck and janken. The fourteen game characters whose Kaiba Corporat
 doll's. A preview (Ruffle in headless Chrome) shows a screen without starting the game; the team screen has a layout for
 the 1024×600 frame. Checked live at 1024×768 and 1024×600 on the headless client.
 
-Left for later ([roadmap](roadmap.md#open-now)): phase 2, the Tag Force swap where hand and Decks slide away; tag duels
+Left for later ([release plan](https://github.com/usersina/yo3-revival/issues?q=is%3Aissue%20is%3Aopen%20label%3Aepic)): phase 2, the Tag Force swap where hand and Decks slide away; tag duels
 between players.
 
 Afterwards: the partners' Decks now take their side's uid parity (#99; `tests/tag_duel.rs` caught half a partner's cards
@@ -539,7 +539,7 @@ that fails within 2 s is tried once more after 300 ms, and a relayed answer has 
   Mode", Select Deck, the janken and a duel against Hell Kaiser with his chat lines; the bot won, the result screen showed
   the Score row, the end push carried `score_1001` 0, and the client queued again and got the next computer by itself.
   The opponent's picture is missing on the janken screen (the NPC's record carries no avatar).
-- **Guesses:** the wait, the random NPC and one duel for the match are ours ([roadmap](roadmap.md#open-questions-and-guesses-revisit)).
+- **Guesses:** the wait, the random NPC and one duel for the match are ours ([guesses](guesses.md#open-questions-and-guesses-revisit)).
 
 ## 2026-11-19 — Official Events (the Stadium) and the real leaderboard (#18, #16)
 
