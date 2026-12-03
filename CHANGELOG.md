@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.35 (2026-12-03)
 
 - **A black screen after the game's logos says why in Report a problem.** The report now shows whether the game's update
   check got its answer, whether the game could open each of Revival's files, and your Windows' language settings (its
