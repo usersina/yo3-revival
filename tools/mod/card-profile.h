@@ -185,11 +185,22 @@ static void card_added_learn(void) {
     BOOL ok = ReadFile(f, text, sizeof text - 1, &n, NULL); CloseHandle(f);
     if (!ok || !yo3_added_folder(text, n, card_added_folder, sizeof card_added_folder)) { card_added_folder[0] = 0; return; }
     card_profile_log("[YO3 MOD] added cards: files from %s", card_added_folder);
+    /* A user name in Chinese (or any non-ASCII) is in this path, in the ANSI code page the game opens files with (#108). */
+    for (const unsigned char *c = (const unsigned char *)card_added_folder; *c; ++c)
+        if (*c >= 0x80) { card_profile_log("[YO3 MOD] added cards: the folder's path has non-ASCII characters (code page %u)", GetACP()); break; }
     npc_models_point(card_added_folder);
     avatar_items_point(card_added_folder);
 }
 static void *(__attribute__((thiscall)) *card_open_original)(void *, const char *) __attribute__((used));
 static unsigned card_art_hits, card_art_asked;
+/* A file of ours the game opens in place of its own: when the game's open gives nothing back, the first few are logged
+ * (#108: a start that went black after the logos, with every replaced file only logged before it was opened). */
+static void *card_open_ours(void *self, const char *file, const char *path) {
+    void *opened = card_open_original(self, file);
+    static unsigned failures;
+    if (!opened && failures++ < 16) card_profile_log("[YO3 MOD] could not open %s in place of %s (error %lu)", file, path, (unsigned long)GetLastError());
+    return opened;
+}
 static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(void *self, const char *path) {
     char file[MAX_PATH * 2 + 32]; int mini;
     /* The item catalogue with the server's avatar items' rows: read at the start, so learn the folder here too. */
@@ -197,20 +208,20 @@ static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(v
         card_added_learn();
         if (yo3_added_catalogue_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
             card_profile_log("[YO3 MOD] avatar items: %s -> %s", path, file);
-            return card_open_original(self, file);
+            return card_open_ours(self, file, path);
         }
     }
     if (path && !strncmp(path, YO3_ADDED_PREFIX, sizeof YO3_ADDED_PREFIX - 1)) {
         card_added_learn();
         if (yo3_added_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
             card_profile_log("[YO3 MOD] added cards: %s -> %s", path, file);
-            return card_open_original(self, file);
+            return card_open_ours(self, file, path);
         }
     }
     /* A banlist with the anime-only cards Forbidden (anime cards off), read after the card files like the pictures. */
     if (card_added_folder[0] && yo3_added_regulation_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
         card_profile_log("[YO3 MOD] added cards: %s -> %s", path, file);
-        return card_open_original(self, file);
+        return card_open_ours(self, file, path);
     }
     /* The Anime Collection pack: its file, the UI text tables with its name, and its picture (only when written). */
     /* How Flash names a pack picture (seen live: the shop's first few). */
@@ -223,7 +234,7 @@ static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(v
         static unsigned pack_logs;
         if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
             if (pack_logs++ < 16) card_profile_log("[YO3 MOD] added cards: %s -> %s", path, file);
-            return card_open_original(self, file);
+            return card_open_ours(self, file, path);
         }
     }
     if (path && avi_items_added && strstr(path, "/avatar/")) { static unsigned seen; if (seen++ < 24) card_profile_log("[YO3 MOD] avatar item file asked: %s", path); }
@@ -231,22 +242,22 @@ static void *__attribute__((thiscall, force_align_arg_pointer)) card_open_hook(v
     /* Revival's screens made from the game's movies (#97): the Tag Duel Hall's team screen. */
     if (card_added_folder[0] && yo3_added_screen_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
         card_profile_log("[YO3 MOD] screen: %s -> %s", path, file);
-        return card_open_original(self, file);
+        return card_open_ours(self, file, path);
     }
     /* A custom NPC's body, skins, portrait and faces (slots 25 on). */
     if (card_added_folder[0] && yo3_added_npc_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
         static unsigned npc_logs;
         if (npc_logs++ < 16) card_profile_log("[YO3 MOD] custom NPC: %s -> %s", path, file);
-        return card_open_original(self, file);
+        return card_open_ours(self, file, path);
     }
     /* An added card's picture (the folder holds only theirs); read after the card files, so the folder is known. */
     if (card_added_folder[0] && yo3_added_art_path(card_added_folder, path, file, sizeof file) && GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES)
-        return card_open_original(self, file);
+        return card_open_ours(self, file, path);
     if (card_profile_on && card_art_folder[0] && yo3_profile_art_path(&card_profile, path, card_art_folder, file, sizeof file, &mini)) {
         ++card_art_asked;
         if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
             if (card_art_hits++ < 8) card_profile_log("[YO3 MOD] card art: %s -> %s", path, file);
-            return card_open_original(self, file);
+            return card_open_ours(self, file, path);
         }
     }
     return card_open_original(self, path);

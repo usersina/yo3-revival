@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SystemInfo { pub os: String, pub arch: String, pub wine: Option<String>,
     /// The PC's specs for a report: the processor's name, its threads, the memory in MiB and the graphics card's name.
-    #[serde(default)] pub cpu: Option<String>, #[serde(default)] pub threads: usize, #[serde(default)] pub memory_mb: Option<u64>, #[serde(default)] pub gpu: Option<String> }
+    #[serde(default)] pub cpu: Option<String>, #[serde(default)] pub threads: usize, #[serde(default)] pub memory_mb: Option<u64>, #[serde(default)] pub gpu: Option<String>,
+    /// Windows' code page for programs that aren't Unicode, as the game is (`936` on a Chinese Windows, `65001` with its
+    /// "Beta: Use Unicode UTF-8" option on): how the 2010 game reads its text and file paths (#108).
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub code_page: Option<String> }
 impl SystemInfo {
     pub fn collect() -> Self {
         #[cfg(windows)]
@@ -36,7 +39,11 @@ impl SystemInfo {
         };
         #[cfg(not(any(windows,target_os="linux")))]
         let (cpu,memory_mb,gpu)=(None,None,None);
-        Self {os,arch:std::env::consts::ARCH.into(),wine,cpu,threads,memory_mb,gpu}
+        #[cfg(windows)]
+        let code_page=registry_string_at("SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage","ACP");
+        #[cfg(not(windows))]
+        let code_page=None;
+        Self {os,arch:std::env::consts::ARCH.into(),wine,cpu,threads,memory_mb,gpu,code_page}
     }
 }
 /// The processor's name in `/proc/cpuinfo` (its first `model name`).

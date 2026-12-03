@@ -10,6 +10,17 @@
 #include "metadata.h"
 #include "game-image.h"
 #include "survey.h"
+#include <stdarg.h>
+
+/* One line on the game's log (the helper keeps the DLL's standard error): what a player's report shows. */
+static void mod_log(const char *format, ...) {
+    char line[512]; va_list args; va_start(args, format);
+    int n = vsnprintf(line, sizeof line - 2, format, args); va_end(args);
+    if (n < 0) return;
+    if ((size_t)n > sizeof line - 3) n = sizeof line - 3;
+    memcpy(line + n, "\r\n", 3);
+    DWORD written; WriteFile(GetStdHandle(STD_ERROR_HANDLE), line, (DWORD)strlen(line), &written, NULL);
+}
 
 __declspec(dllexport) const Yo3ModMetadata Yo3ModInfo __attribute__((section(".yo3"), used)) = {
     {'Y','O','3','M','O','D','0','2'}, YO3_MOD_ABI, YO3_BUILD_VERSION, YO3_BUILD_COMMIT
@@ -21,6 +32,10 @@ __declspec(dllexport) DWORD WINAPI Yo3ModReady(void *unused) {
     if (mod_ready && InterlockedCompareExchange(&reported_ready, 1, 0) == 0) {
         const char message[] = "[YO3 MOD] " YO3_BUILD_VERSION " interface ready; network hooks installed\r\n";
         DWORD written; WriteFile(GetStdHandle(STD_ERROR_HANDLE), message, sizeof message - 1, &written, NULL);
+        /* The PC's language settings: a game from 2010 reads text and paths in the ANSI code page (a Chinese Windows is
+         * 936), and its Flash screens draw with the system's fonts (#108). */
+        mod_log("[YO3 MOD] system: ANSI code page %u, OEM code page %u, UI language 0x%04x, user locale 0x%04lx",
+                GetACP(), GetOEMCP(), (unsigned)GetUserDefaultUILanguage(), (unsigned long)GetUserDefaultLCID());
         survey_run(); /* what else runs in the game (#68): outside DllMain, before the game does */
     }
     return mod_ready ? YO3_MOD_ABI : 0;
@@ -82,16 +97,34 @@ static UINT WINAPI hooked_int(LPCSTR section, LPCSTR key, INT fallback, LPCSTR f
     return profile_int(section, key, fallback, file);
 }
 
+/* The game's web requests through the launcher, the first few logged before and after (#108): the update check, the first
+ * of them, that never returns shows as an asked request without its answer. */
+static HINTERNET open_logged(HINTERNET internet, const char *url, const char *shown, LPCSTR headers, DWORD count, DWORD flags,
+                             DWORD_PTR context) {
+    static LONG asked;
+    int logged = InterlockedIncrement(&asked) <= 8;
+    if (logged) mod_log("[YO3 MOD] web request: %s, asked of the launcher", shown);
+    HINTERNET opened = open_url(internet, url, headers, count, flags, context);
+    if (logged) {
+        DWORD error = opened ? 0 : GetLastError();
+        if (opened) mod_log("[YO3 MOD] web request: %s, answered", shown);
+        else mod_log("[YO3 MOD] web request: %s, failed (WinINet error %lu)", shown, (unsigned long)error);
+        SetLastError(error);
+    }
+    return opened;
+}
+
 static HINTERNET WINAPI hooked_url(HINTERNET internet, LPCSTR url, LPCSTR headers, DWORD count, DWORD flags, DWORD_PTR context) {
     char prefix[128], replacement[4096];
     snprintf(prefix, sizeof prefix, "http://127.0.0.1:%u/session/%s/", http_port, cookie_hex);
-    if (url && !strncmp(url, prefix, strlen(prefix))) return open_url(internet, url, headers, count, flags, context);
+    /* Already the launcher's (the update check, from the INI's PatchUpdateUrl): logged without the launch's cookie. */
+    if (url && !strncmp(url, prefix, strlen(prefix))) return open_logged(internet, url, url + strlen(prefix), headers, count, flags, context);
     const char *authority = url ? strstr(url, "://") : NULL;
     const char *path = authority ? strchr(authority + 3, '/') : NULL;
     if (!path || strlen(path) > 3000) { SetLastError(ERROR_ACCESS_DENIED); return NULL; }
     if (strstr(path, "/yo3.idx")) path = "/yo3/yo3.idx";
     snprintf(replacement, sizeof replacement, "%s%s", prefix, path + 1);
-    return open_url(internet, replacement, headers, count, flags, context);
+    return open_logged(internet, replacement, path + 1, headers, count, flags, context);
 }
 
 static void login_before_front(void);

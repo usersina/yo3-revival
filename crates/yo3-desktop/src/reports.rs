@@ -190,7 +190,7 @@ mod tests {
     fn github_archive_cap_preserves_destination_and_creates_no_partial_report() {
         let root=std::env::temp_dir().join(format!("yo3-report-cap-{}",std::process::id()));let _=std::fs::remove_dir_all(&root);std::fs::create_dir_all(&root).unwrap();
         let report=Report::prepare(&root.join("sessions"),None).unwrap();let destination=root.join("report.zip");std::fs::write(&destination,b"existing report").unwrap();
-        let system=crate::system_info::SystemInfo{os:"Windows 11".into(),arch:"x86_64".into(),wine:None,cpu:None,threads:0,memory_mb:None,gpu:None};let context=serde_json::json!({"error":"Specific failure"});
+        let system=crate::system_info::SystemInfo{os:"Windows 11".into(),arch:"x86_64".into(),wine:None,cpu:None,threads:0,memory_mb:None,gpu:None,code_page:None};let context=serde_json::json!({"error":"Specific failure"});
         let error=report.export_to(&destination,false,Some((&context,"# A reviewed bug report",&system)),Some(128)).unwrap_err();
         assert!(error.to_string().contains("GitHub") && error.to_string().contains("128"),"{error:#}");
         assert_eq!(std::fs::read(&destination).unwrap(),b"existing report");assert!(!destination.with_extension(format!("{}.zip.tmp",std::process::id())).exists());
@@ -338,8 +338,9 @@ fn readme(d: &Details, s: &crate::system_info::SystemInfo, recordings: &[&str]) 
         Your sign-in secrets are never in it, and personal details (your user folder, addresses) are removed from the logs.\n\n\
         What happened:\n{}\n\nHow to reach you: {}\nError shown: {}\nPlaying: {}\n\n",
         or(&d.what, "(nothing written)"), or(&d.contact, "(not given)"), or(&d.error, "(none)"), or(&d.play, "(unknown)"));
-    text.push_str(&format!("YO3 Revival {} ({})\nSystem: {} {}{}\nProcessor: {} ({} threads)\nMemory: {}\nGraphics: {}\n\n",
+    text.push_str(&format!("YO3 Revival {} ({})\nSystem: {} {}{}{}\nProcessor: {} ({} threads)\nMemory: {}\nGraphics: {}\n\n",
         yo3_tunnel::BUILD_VERSION, yo3_tunnel::BUILD_COMMIT, s.os, s.arch, s.wine.as_ref().map(|w| format!(", {w}")).unwrap_or_default(),
+        s.code_page.as_ref().map(|c| format!(", code page {c}")).unwrap_or_default(),
         s.cpu.as_deref().unwrap_or("unknown"), s.threads, s.memory_mb.map_or("unknown".into(), |m| format!("{m} MiB")), s.gpu.as_deref().unwrap_or("unknown")));
     text.push_str("Nothing in this file was sent anywhere: this file is the report.\n");
     if !d.sent.is_empty() {

@@ -61,6 +61,7 @@ fn or_hint<'a>(value:&'a str,hint:&'a str)->&'a str {if value.trim().is_empty(){
 fn system_details(system:&SystemInfo)->String {
     let mut details=format!("OS: {}\nArchitecture: {}",system.os,system.arch);
     if let Some(wine)=&system.wine {details.push_str(&format!("\nWine: {wine}"));}
+    if let Some(code_page)=&system.code_page {details.push_str(&format!("\nCode page: {code_page}"));}
     details
 }
 fn code_block(text:&str)->String {
@@ -207,6 +208,13 @@ mod tests {
         let report=draft.markdown(&context,&system(),Some("C:\\Users\\Private\\Downloads\\yo3-report.zip"),&[]);
         for included in ["What happened","Steps to reproduce","System details","Connection","Current error","Missing files","Attachments","The game closes","1. Play","Windows 11","x86_64","203.0.113.19","v0.0.6","Windows error 126","load_mod","yo3-auth.dll","yo3.idx","yo3-report.zip"] {assert!(report.contains(included),"missing report detail: {included}");}
         assert!(!report.contains("ABCDEFGHIJKLMNOPQRST"));assert!(!report.contains("C:\\Users\\Private\\Downloads"));
+    }
+    /// A Chinese Windows reads the 2010 game's text and paths in code page 936 (#108): the report says which one.
+    #[test]
+    fn the_system_details_name_the_code_page() {
+        let chinese=SystemInfo{code_page:Some("936".into()),..system()};
+        assert!(system_details(&chinese).contains("Code page: 936"));
+        assert!(!system_details(&system()).contains("Code page"),"none known, none said");
     }
     #[test]
     fn markdown_scrubs_multiline_private_keys_and_includes_wine_when_present() {

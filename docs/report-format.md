@@ -14,7 +14,7 @@ none. The result window shows its name, with **Open folder** and **Copy path**. 
 
 | File | What it holds |
 | --- | --- |
-| `README.txt` | The report for a person: what happened, how to reach the player, the error, Singleplayer or which server, the app's version and commit, the PC (system, processor and threads, memory, graphics card, Wine), the IDs of reports the game sent hosts by itself, and the recordings included. It tells the player to send the whole ZIP. |
+| `README.txt` | The report for a person: what happened, how to reach the player, the error, Singleplayer or which server, the app's version and commit, the PC (system, processor and threads, memory, graphics card, Wine, Windows' code page), the IDs of reports the game sent hosts by itself, and the recordings included. It tells the player to send the whole ZIP. |
 | `report.json` | The same, for tools (below). |
 | `bug-report.md` | The report as the GitHub form's Markdown, for pasting into an issue. |
 | `sessions/` | This app session's log and the latest game's (the helper's, with the game's, the connection DLL's and Wine's lines), and their metadata files. Their lines are [yo3-log/1](logs.md) (a launcher from before it wrote text lines); `tools/logs/yo3log.py REPORT.zip` reads them as one timeline. |
@@ -30,7 +30,8 @@ none. The result window shows its name, with **Open folder** and **Copy path**. 
   "release": "v0.1.22", "commit": "…", "protocol": 3, "mod_abi": 3,
   "os": "windows", "arch": "x86_64",
   "system": { "os": "Windows 10 Home 22H2 (build 19045.6466)", "arch": "x86_64", "wine": null,
-              "cpu": "AMD Ryzen 5 3600 6-Core Processor", "threads": 12, "memory_mb": 16334, "gpu": "NVIDIA GeForce GTX 1660" },
+              "cpu": "AMD Ryzen 5 3600 6-Core Processor", "threads": 12, "memory_mb": 16334, "gpu": "NVIDIA GeForce GTX 1660",
+              "code_page": "1252" },
   "context": { "error": "…" },
   "report": {
     "what": "Black Brutdrago closed my game",

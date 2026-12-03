@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **A black screen after the game's logos says why in Report a problem.** The report now shows whether the game's update
+  check got its answer, whether the game could open each of Revival's files, and your Windows' language settings (its
+  code page), so problems on some PCs, like a Chinese Windows, can be found from one report.
+
 ## v0.1.34 (2026-12-02)
 
 - **PREPARING… shows how far it is**: "characters 12 of 34", then "files 400 of 1030".

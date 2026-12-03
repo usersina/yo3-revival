@@ -524,6 +524,15 @@ async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio
         // The patch check gets the game's own index, whatever the server or the sign-in: the game has nothing to update.
         // Nothing else of the patcher's (`ygoda/patch/…`) or any other path reaches a server (security review, #39).
         let index = if path == INDEX_PATH { control.index.lock().unwrap().clone() } else { None };
+        // Said once a launch (#108: a game that stayed black after its logos, where nothing showed whether its update
+        // check, the next step, was asked or answered).
+        static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if path == INDEX_PATH && !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            yo3_tunnel::diagnostics::event(&match &index {
+                Some(index) => format!("The game's update check: answered with its own yo3.idx ({} bytes)", index.len()),
+                None => "The game's update check: no yo3.idx in the game folder, answered 404 (ONLINE will say it needs the Internet)".into(),
+            });
+        }
         let (status, body) = match index { Some(index) => ("200 OK", index), None => ("404 Not Found", vec![]) };
         local.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).as_bytes()).await?;
         local.write_all(&body).await?;
