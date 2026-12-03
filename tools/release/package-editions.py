@@ -44,7 +44,8 @@ def prepare_server(destination, version="main"):
     units = destination / "systemd"
     units.mkdir()
     for source in sorted(host.iterdir()):
-        if source.name == "server.toml.example":
+        # Files only: a local test run leaves a __pycache__ folder there (a clean CI checkout has none).
+        if source.name == "server.toml.example" or not source.is_file():
             continue
         shutil.copyfile(source, units / source.name)
         (units / source.name).chmod(0o755 if source.suffix == ".sh" else 0o644)
