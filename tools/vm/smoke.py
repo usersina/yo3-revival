@@ -167,7 +167,8 @@ def smoke(args):
         vm('run', args.vm, '--', f'start "" /min cmd /c {GUEST}\\play.bat & echo started')
         time.sleep(40)
         shot('1-title')
-        for name, point, wait in (('2-menu', title, 5), ('3-select-player', online, 10), ('4-map', player, 18)):
+        # The title's menu slides in after the click: a slow first start (a restart, a Korean game) took over 5 s.
+        for name, point, wait in (('2-menu', title, 12), ('3-select-player', online, 10), ('4-map', player, 18)):
             vm('click', args.vm, *map(str, at(origin, point)))
             time.sleep(wait)
             shot(name)

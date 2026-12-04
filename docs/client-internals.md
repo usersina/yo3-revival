@@ -612,6 +612,9 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
   loses a character of the path and the short name is spelled, and logs `game folder: …` either way; with no short
   name (8.3 names turned off for the drive) the log says to move the game. Live: the same folder reached the map, the
   Lobby and the chat. A game started outside PLAY (its own shortcut, direct start's loader) isn't covered.
+- **Windows' UTF-8 option** ("Beta: Use Unicode UTF-8 for worldwide language support": ANSI and OEM code page 65001,
+  same VM after a restart): v0.1.39 and the fixed build both play from Program Files; a Chinese format falls back to
+  English as above; the Chinese-named folder plays without the short name, as UTF-8 spells it.
 - **The game's error boxes**: `MessageBoxW` (IAT `0x75873C`; the Direct3D failure at `0x40A93B`) logged with its title and
   text, and the answer.
 - **Not captured: Scaleform's own log.** The font search texts (`0x67B410`, `0x67B310`, "Searching GFxFontLib") are
