@@ -19,6 +19,9 @@ class Checks(unittest.TestCase):
         origin = smoke.client_origin((1280, 800))
         self.assertEqual(origin, (128, 112))
         self.assertEqual(smoke.at(origin, smoke.ONLINE), (425, 340))
+        # A first start without saved settings draws 1024x768: seen at (128, 28) on the same screen.
+        window, title, online, player, chat = smoke.FRAMES[768]
+        self.assertEqual(smoke.client_origin((1280, 800), window), (128, 28))
 
     def test_the_newest_windows_desktop_bundle_is_chosen(self):
         with tempfile.TemporaryDirectory() as d:

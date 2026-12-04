@@ -18,8 +18,9 @@ What it does, in order (each step's screenshot goes to --out):
   4. The game closed, the profile deleted from the guest and the shared folder, the server stopped (--keep leaves them).
 
 It drives the VM's virtual mouse and keyboard (never the host's): run it only on a VM you may drive. It assumes the VM
-is signed in at its desktop and the game draws 1024x600 (the VM's 1280x800 screen); clicks are the game's own
-coordinates placed in the centred window. Exit status 1 when a check fails.
+is signed in at its desktop and the game draws 1024x600 (the VM's 1280x800 screen, with the seeded settings), or
+1024x768 with `--frame 768` (a first start without them); clicks are the game's own coordinates placed in the centred
+window. Exit status 1 when a check fails.
 """
 import argparse
 import re
@@ -40,6 +41,10 @@ GAME = r'C:\Program Files (x86)\Konami\Yu-Gi-Oh! ONLINE 3'
 # The game's 1024x600 layout: where to click, in its own coordinates.
 TITLE, ONLINE, PLAYER, CHAT_INPUT = (512, 389), (297, 228), (657, 231), (642, 554)
 WINDOW, TITLE_BAR = (1024, 600), 25
+# A first start without saved settings draws 1024x768 (`--frame 768`): the title clicked in a corner, its menu 75 px
+# lower (vclient.sh login), Select Player where it was, the chat at the frame's bottom.
+FRAMES = {600: (WINDOW, TITLE, ONLINE, PLAYER, CHAT_INPUT),
+          768: ((1024, 768), (900, 700), (297, 301), (656, 231), (642, 722))}
 
 
 class Fail(Exception):
@@ -52,11 +57,11 @@ def newest_bundle(dist):
     return bundles[-1] if bundles else None
 
 
-def client_origin(screen):
-    """Where the game's 1024x600 client area sits on a screen of `screen` (width, height): Windows centres the window
-    (the client plus its title bar)."""
+def client_origin(screen, window=WINDOW):
+    """Where the game's client area (`window`, 1024x600 by default) sits on a screen of `screen` (width, height):
+    Windows centres the window (the client plus its title bar)."""
     w, h = screen
-    return (w - WINDOW[0]) // 2, (h - WINDOW[1] - TITLE_BAR) // 2 + TITLE_BAR
+    return (w - window[0]) // 2, max(0, (h - window[1] - TITLE_BAR) // 2) + TITLE_BAR
 
 
 def at(origin, point):
@@ -66,7 +71,9 @@ def at(origin, point):
 def play_bat(guest=GUEST, game=GAME):
     """The guest's batch file: the bundle's launcher with the profile, its injector and DLL, output to launcher.log."""
     b = guest + r'\yo3-revival-desktop'
-    return '\r\n'.join(['@echo off', f'cd /d {guest}',
+    # cmd reads a batch file in the console's code page: a game folder outside ASCII (#108's family) needs UTF-8 first.
+    utf8 = [] if (guest + game).isascii() else ['chcp 65001 >nul']
+    return '\r\n'.join(['@echo off', *utf8, f'cd /d {guest}',
                         f'"{b}\\yo3-launcher.exe" --profile {guest}\\client-1.json --game-dir "{game}" '
                         f'--injector "{b}\\yo3-auth-launch.exe" --dll "{b}\\yo3-auth.dll" > {guest}\\launcher.log 2>&1', ''])
 
@@ -101,6 +108,8 @@ def main(argv=None):
     p.add_argument('--port', type=int, default=1214, help="the server's TLS port, one the libvirt zone allows")
     p.add_argument('--http', type=int, default=18080, help="the server's loopback HTTP port")
     p.add_argument('--out', type=Path, help='where the screenshots and the server log go (default: a temporary folder)')
+    p.add_argument('--frame', type=int, choices=sorted(FRAMES), default=600,
+                   help='the game\'s frame height: 768 for a first start without saved settings')
     p.add_argument('--keep', action='store_true', help='leave the game, the server and the guest files when done')
     args = p.parse_args(argv)
     try:
@@ -129,7 +138,8 @@ def smoke(args):
         vm('start', args.vm)
         time.sleep(90)
     screen = tuple(int(n) for n in re.findall(r'\d+', vm('size', args.vm))[:2])
-    origin = client_origin(screen)
+    window, title, online, player, chat_input = FRAMES[args.frame]
+    origin = client_origin(screen, window)
 
     print(f'scratch server on {HOST}:{args.port}…')
     started = run([*SCRATCH, 'start', '--accounts', '1', '--port', str(args.port), '--http', str(args.http),
@@ -143,7 +153,7 @@ def smoke(args):
     try:
         for name, source in (('yo3-smoke-client-1.json', server_dir / 'client-1.json'), ('yo3-smoke-server.crt', server_dir / 'server.crt')):
             shutil.copy2(source, share / name)
-        (share / 'yo3-smoke-play.bat').write_text(play_bat(game=args.game_dir), newline='')
+        (share / 'yo3-smoke-play.bat').write_text(play_bat(game=args.game_dir), encoding='utf-8', newline='')
         print(f'copying {bundle.name} into {args.vm}…')
         vm('put', args.vm, str(bundle), *(str(share / n) for n in ('yo3-smoke-client-1.json', 'yo3-smoke-server.crt', 'yo3-smoke-play.bat')), timeout=600)
         z = 'Z:'
@@ -157,11 +167,11 @@ def smoke(args):
         vm('run', args.vm, '--', f'start "" /min cmd /c {GUEST}\\play.bat & echo started')
         time.sleep(40)
         shot('1-title')
-        for name, point, wait in (('2-menu', TITLE, 5), ('3-select-player', ONLINE, 10), ('4-map', PLAYER, 18)):
+        for name, point, wait in (('2-menu', title, 5), ('3-select-player', online, 10), ('4-map', player, 18)):
             vm('click', args.vm, *map(str, at(origin, point)))
             time.sleep(wait)
             shot(name)
-        vm('click', args.vm, *map(str, at(origin, CHAT_INPUT)))
+        vm('click', args.vm, *map(str, at(origin, chat_input)))
         vm('type', args.vm, f'vm smoke {nonce}')
         vm('key', args.vm, 'ret')
         time.sleep(3)
