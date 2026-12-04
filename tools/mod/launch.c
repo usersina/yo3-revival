@@ -7,6 +7,7 @@
 #include <wchar.h>
 #include <string.h>
 #include "metadata.h"
+#include "path-spell.h"
 
 static int failure(const char *stage, DWORD error, const char *help) {
     fprintf(stderr, "stage=%s windows_error=%lu: %s\n", stage, error, help);
@@ -31,27 +32,12 @@ static int game_data_directory(void) {
     return 0;
 }
 
-/* Whether Windows' ANSI code page spells `path`: the game opens its files with ANSI paths, so from a folder it can't
- * spell (Chinese letters on an English Windows) it can't find its first Flash file and crashes (0xC0000005), the
- * original game too (Windows 11, 2026-12-04). */
-static int ansi_spells(const wchar_t *path) {
-    BOOL lost = FALSE;
-    return WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, NULL, 0, NULL, &lost) > 0 && !lost;
-}
-/* The game's path as the game can open it: the folder's short (8.3) name, plain ASCII, when Windows' code page can't
- * spell the real one and the drive keeps short names (the original game started that way from a Chinese-named folder);
- * otherwise the path unchanged. */
+/* The game's path as the game can open it (path-spell.h): its short name when Windows' code page can't spell it. */
 static void game_path(const wchar_t *path, wchar_t *out, size_t size) {
-    wcsncpy(out, path, size - 1); out[size - 1] = 0;
-    if (ansi_spells(path)) return;
-    wchar_t brief[MAX_PATH]; DWORD n = GetShortPathNameW(path, brief, MAX_PATH);
-    if (n && n < MAX_PATH && ansi_spells(brief)) {
-        wcscpy(out, brief);
-        fputs("game folder: its name isn't in Windows' code page; the game starts through its short name\n", stderr);
-    } else {
-        fputs("game folder: its name isn't in Windows' code page and it has no short name; the game may not start: move it "
-              "to a folder whose name has only English letters\n", stderr);
-    }
+    int spelled = yo3_spelled_path(path, out, (DWORD)size);
+    if (spelled > 0) fputs("game folder: its name isn't in Windows' code page; the game starts through its short name\n", stderr);
+    else if (spelled < 0) fputs("game folder: its name isn't in Windows' code page and it has no short name; the game may not start: move it "
+                                "to a folder whose name has only English letters\n", stderr);
     fflush(stderr);
 }
 

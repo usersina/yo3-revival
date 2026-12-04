@@ -611,7 +611,15 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
   (`tools/mod/launch.c`, `game_path`) now starts the game through its short name when `WideCharToMultiByte(CP_ACP)`
   loses a character of the path and the short name is spelled, and logs `game folder: …` either way; with no short
   name (8.3 names turned off for the drive) the log says to move the game. Live: the same folder reached the map, the
-  Lobby and the chat. A game started outside PLAY (its own shortcut, direct start's loader) isn't covered.
+  Lobby and the chat. A game opened from its own shortcut (direct start) is restarted the same way by the loader
+  (`loader-start.h`, `short_restart`; the check in `path-spell.h`): its hook is the game's first call after every DLL
+  is loaded. The entry point (`0x6D6C87`) runs `__security_init_cookie` (`0x6D7638`), which calls nothing when the
+  loader has set the cookie (Windows and Wine do), then `__tmainCRTStartup` (`0x6D69C7`), whose first call (`0x6D69DF`)
+  is the only one of `GetStartupInfoA`. There the loader starts the game again through its short name with the game's
+  own `/waitterminate PID` (`0x404990`: the new game waits up to 10 s for this one, the restart the game does itself)
+  and exits; `YO3_SHORT_START` stops a second restart, and a drive without short names gets a message to move the game.
+  Live under Wine (code page 1252, `C:\游戏\游戏王 ONLINE 3`): the original game crashed (page fault); with the
+  loader it restarted as `C:\__~~~4ZK\____~PBN\yo3.exe /waitterminate 296` and reached the title.
 - **Windows' UTF-8 option** ("Beta: Use Unicode UTF-8 for worldwide language support": ANSI and OEM code page 65001,
   same VM after a restart): v0.1.39 and the fixed build both play from Program Files; a Chinese format falls back to
   English as above; the Chinese-named folder plays without the short name, as UTF-8 spells it.

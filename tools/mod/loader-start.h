@@ -2,6 +2,7 @@
 #define YO3_LOADER_START_H
 #include "hooks.h"
 #include "game-image.h"
+#include "path-spell.h"
 #include "resolution.h"
 /* Offline, the login skip never shows the game's form: it has no helper to sign in with. */
 static int login_decision __attribute__((used));
@@ -218,10 +219,46 @@ static void direct_resolution(void) {
     const char *refused = resolution_install_from(value);
     if (refused) res_log("[YO3 LOADER] resolution %s not used: %s", value, refused);
 }
+/* A game opened from its own shortcut in a folder Windows' code page can't spell (path-spell.h) crashes at its first
+ * Flash file: restarted once through the folder's short name before it reads anything. The hook is the game's first
+ * call after every DLL is loaded: its entry point (0x6D6C87) runs __security_init_cookie (0x6D7638, which calls nothing
+ * when the loader has set the cookie, as Windows and Wine do), then __tmainCRTStartup (0x6D69C7), whose first call
+ * (0x6D69DF) is the only one of GetStartupInfoA. The new game waits for this one to end with the game's own `/waitterminate PID`
+ * (0x404990, the restart the game does itself: up to 10 s). YO3_SHORT_START stops a second restart. */
+static VOID (WINAPI *real_startup)(LPSTARTUPINFOA);
+static volatile LONG short_checked;
+static void short_restart(void) {
+    wchar_t exe[LOADER_PATH], brief[LOADER_PATH], flag[2];
+    DWORD n = GetModuleFileNameW(NULL, exe, LOADER_PATH);
+    if (!n || n >= LOADER_PATH || GetEnvironmentVariableW(L"YO3_SHORT_START", flag, 2)) return;
+    int spelled = yo3_spelled_path(exe, brief, LOADER_PATH);
+    if (spelled < 0) MessageBoxW(NULL, L"The game can't run from this folder: Windows can't spell its name in its language "
+        L"setting, and the drive has no short names. Move the game to a folder whose name has only English letters, "
+        L"such as C:\\Games\\Yu-Gi-Oh! ONLINE 3, and choose it again in YO3 Revival.", L"YO3 Revival", MB_OK | MB_ICONWARNING);
+    if (spelled <= 0) return;
+    const wchar_t *rest = GetCommandLineW(); /* the game's own arguments, after its program name */
+    if (*rest == L'"') { rest = wcschr(rest + 1, L'"'); rest = rest ? rest + 1 : L""; }
+    else while (*rest && *rest != L' ' && *rest != L'\t') ++rest;
+    static wchar_t command[32768], directory[LOADER_PATH];
+    if (swprintf(command, 32768, L"\"%ls\"%ls /waitterminate %lu", brief, rest, GetCurrentProcessId()) < 0) return;
+    lstrcpyW(directory, brief); wchar_t *slash = wcsrchr(directory, L'\\'); if (slash) *slash = 0;
+    SetEnvironmentVariableW(L"YO3_SHORT_START", L"1");
+    STARTUPINFOW startup = {0}; startup.cb = sizeof startup; PROCESS_INFORMATION child = {0};
+    if (!CreateProcessW(brief, command, NULL, NULL, FALSE, 0, NULL, directory, &startup, &child)) {
+        SetEnvironmentVariableW(L"YO3_SHORT_START", NULL); return;
+    }
+    CloseHandle(child.hThread); CloseHandle(child.hProcess);
+    ExitProcess(0);
+}
+static VOID WINAPI short_startup(LPSTARTUPINFOA info) {
+    if (!InterlockedExchange(&short_checked, 1)) short_restart();
+    real_startup(info);
+}
 static void install_bootstrap(void) {
     wchar_t exe[LOADER_PATH]; char managed[2]; DWORD n = GetModuleFileNameW(NULL, exe, LOADER_PATH);
     if (!n || n >= LOADER_PATH || GetEnvironmentVariableA("YO3_LOCAL_COOKIE", managed, sizeof managed)) return;
     const wchar_t *name = wcsrchr(exe, L'\\'); if (!name || lstrcmpiW(name + 1, L"yo3.exe")) return;
+    hook("GetStartupInfoA", (void *)short_startup, (void **)&real_startup);
     hooks_ok = hook("GetPrivateProfileStringA", (void *)boot_string, (void **)&real_string)
         && hook("GetPrivateProfileIntA", (void *)boot_int, (void **)&real_int)
         && hook("InternetOpenUrlA", (void *)boot_url, (void **)&real_url)
