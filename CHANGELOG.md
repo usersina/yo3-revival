@@ -17,6 +17,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **A readable game when your Windows lacks your language's font.** With a Korean region format but no Korean fonts
   installed, the game's texts were empty boxes. It now plays in English then, as it does for Chinese.
+- **A game folder with Chinese, Japanese or Korean letters in its name works on a Windows in another language.** The
+  original game crashed at start there; PLAY now starts it through the folder's short name.
 
 ## v0.1.39 (2026-12-04)
 

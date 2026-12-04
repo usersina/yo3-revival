@@ -31,6 +31,30 @@ static int game_data_directory(void) {
     return 0;
 }
 
+/* Whether Windows' ANSI code page spells `path`: the game opens its files with ANSI paths, so from a folder it can't
+ * spell (Chinese letters on an English Windows) it can't find its first Flash file and crashes (0xC0000005), the
+ * original game too (Windows 11, 2026-12-04). */
+static int ansi_spells(const wchar_t *path) {
+    BOOL lost = FALSE;
+    return WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, NULL, 0, NULL, &lost) > 0 && !lost;
+}
+/* The game's path as the game can open it: the folder's short (8.3) name, plain ASCII, when Windows' code page can't
+ * spell the real one and the drive keeps short names (the original game started that way from a Chinese-named folder);
+ * otherwise the path unchanged. */
+static void game_path(const wchar_t *path, wchar_t *out, size_t size) {
+    wcsncpy(out, path, size - 1); out[size - 1] = 0;
+    if (ansi_spells(path)) return;
+    wchar_t brief[MAX_PATH]; DWORD n = GetShortPathNameW(path, brief, MAX_PATH);
+    if (n && n < MAX_PATH && ansi_spells(brief)) {
+        wcscpy(out, brief);
+        fputs("game folder: its name isn't in Windows' code page; the game starts through its short name\n", stderr);
+    } else {
+        fputs("game folder: its name isn't in Windows' code page and it has no short name; the game may not start: move it "
+              "to a folder whose name has only English letters\n", stderr);
+    }
+    fflush(stderr);
+}
+
 /* Probe only the game's known legacy runtimes, never its WINMM automatic loader or game entry point.
  * The game manifest selects the VC90 side-by-side assembly; the helper's own CRT is unrelated. */
 /* A pointer to `need` bytes at `rva` of a PE file read as data, or NULL when that range is not in one section. */
@@ -278,10 +302,11 @@ int wmain(int argc, wchar_t **argv) {
         return 1;
     }
     DWORD ready_offset = (DWORD)((BYTE *)ready_fn - (BYTE *)mapped); FreeLibrary(mapped);
-    wchar_t command[MAX_PATH + 4], directory[MAX_PATH];
+    wchar_t command[MAX_PATH + 4], directory[MAX_PATH], game[MAX_PATH];
     if (wcslen(argv[1]) >= MAX_PATH) { fputs("game path too long\n", stderr); return 2; }
-    swprintf(command, sizeof command / sizeof *command, L"\"%ls\"", argv[1]);
-    wcscpy(directory, argv[1]);
+    game_path(argv[1], game, MAX_PATH);
+    swprintf(command, sizeof command / sizeof *command, L"\"%ls\"", game);
+    wcscpy(directory, game);
     wchar_t *slash = wcsrchr(directory, L'\\'); if (slash) *slash = 0;
     STARTUPINFOW startup = {0}; PROCESS_INFORMATION child = {0}; startup.cb = sizeof startup;
     startup.dwFlags = STARTF_USESTDHANDLES;
@@ -293,7 +318,7 @@ int wmain(int argc, wchar_t **argv) {
     if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits)) {
         failure("game-job", GetLastError(), "Cannot create a protected game process. Export logs for help."); if (job) CloseHandle(job); return 1;
     }
-    if (!CreateProcessW(argv[1], command, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, slash ? directory : NULL, &startup, &child)) {
+    if (!CreateProcessW(game, command, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, slash ? directory : NULL, &startup, &child)) {
         DWORD error = GetLastError();
         failure("game-create", error, error == ERROR_ELEVATION_REQUIRED ? "Windows requires administrator permission for this original game executable. Close Revival and use Run as administrator, then try again." : "Cannot start the game. Validate its executable, required runtimes and file permissions; export logs for help.");
         CloseHandle(job); return 1;

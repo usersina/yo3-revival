@@ -604,6 +604,14 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
   font (the table's) isn't installed now answers English as well: `language: Dotum, the font of language 6 (K), is not
   installed; it plays in English`, and the same Windows reached the map, the Lobby and the chat in English. The font is
   looked up as the diagnostics do (`EnumFontFamiliesExW`); a lookup that can't run leaves the game's choice.
+- **A game folder Windows' code page can't spell** (Windows 11 VM, 2026-12-04, the game copied to `C:\游戏\游戏王 ONLINE
+  3` on an English Windows, code page 1252): the game opens its files with ANSI paths, so `gfxfontlib.swf` failed to
+  load and the game crashed (`0xC0000005`); the original `yo3.exe` started alone did the same. Started through the
+  folder's short name (`C:\DD68~1\ONLINE~1`, ASCII), the original game reached its online check. The injector
+  (`tools/mod/launch.c`, `game_path`) now starts the game through its short name when `WideCharToMultiByte(CP_ACP)`
+  loses a character of the path and the short name is spelled, and logs `game folder: …` either way; with no short
+  name (8.3 names turned off for the drive) the log says to move the game. Live: the same folder reached the map, the
+  Lobby and the chat. A game started outside PLAY (its own shortcut, direct start's loader) isn't covered.
 - **The game's error boxes**: `MessageBoxW` (IAT `0x75873C`; the Direct3D failure at `0x40A93B`) logged with its title and
   text, and the answer.
 - **Not captured: Scaleform's own log.** The font search texts (`0x67B410`, `0x67B310`, "Searching GFxFontLib") are
