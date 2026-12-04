@@ -370,7 +370,9 @@ procedure, batches, testing, pictures and how the cards reach the game: [Adding 
 
 Game output, native mod diagnostics, decoded packet traces and engine stderr are captured automatically in session
 logs. The viewer hides verbose payloads until searched; exports include them by default. Privacy filtering at export
-omits payload traces and player activity and masks common personal paths/addresses without changing local evidence.
+keeps the game's trace and the DLL's lines with personal packet values blanked ([how](client-internals.md#diagnostics-in-the-session-log-108)),
+omits packet/engine payload traces and player activity, and masks common personal paths/addresses without changing
+local evidence.
 
 **Engine messages the client doesn't see.** `ENGINE_MESSAGES` in `crates/yo3-server/src/translate/mod.rs` lists every
 message type the rules engine sends, as shown, asked (a prompt), ignored with a reason, or undecided (none are today, #52). The test

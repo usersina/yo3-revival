@@ -13,6 +13,14 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Reports show how far the game got.** Report a problem and Export logs now keep the game's own steps (each screen it
+  opens, each reply it reads) with only players' names, ids, chat, mail and profile texts blanked out; before, they left
+  the game's steps out entirely. The game's steps also reach the log as they happen, so a game that hangs or goes black
+  shows its last step. The log also says which language the game starts in, whether that language's files and font are
+  on your PC, and any error box the game shows.
+
 ## v0.1.37 (2026-12-04)
 
 - **The Tag Duel Hall's team screen has a new look**, designed for the project: a TAG DUEL title with the rules under it

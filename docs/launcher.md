@@ -409,6 +409,10 @@ hold your player names and what the game did. Untick it in Setup, or turn off Se
 something breaks**: it applies to the next game, and to a game opened [without the launcher](#open-the-game-directly)
 too. A host can refuse them all (the server's `problem-reports` setting).
 
+"Personal details removed" means players' names, ids, chat, mail and profile texts are blanked out of what the game
+logged, and your PC's paths and network addresses are masked; what the game did (each screen it opened, each reply it
+read, its language, files and errors) stays, so a report shows how far the game got.
+
 Settings → Advanced → **Export logs…** saves the logs in a ZIP of your choosing, also with personal details removed;
 The folder button beside **Export logs…** shows them. **Detailed logs** makes your servers write more (their debug level) from their next
 start; turn it on to reproduce a problem for a report, then off again.

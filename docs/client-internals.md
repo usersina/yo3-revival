@@ -558,6 +558,46 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
   opened directly: there is no window of ours to tell the player in. The DLL's own log lines go nowhere there (no console).
 - Not done: a host's "clean game" setting (the server's status naming what it refuses), the issue's slice 4.
 
+### Diagnostics in the session log (#108)
+
+`tools/mod/diagnostics.h`: what a report needs to show how far a game got. Nothing in it can refuse the game.
+
+- **The game's trace, line by line.** The trace (`0x4020C0`: `"%s L%d : "`, the message, `"\n"`) and Irrlicht's printer
+  (`0x53C9A0`: `OutputDebugStringA`, then `printf`) go through MSVCR90.DLL's `printf`/`vprintf` (IAT `0x7585C4`/`0x7585C8`).
+  The CRT is the DLL, not linked in, and stdout into the helper's pipe is fully buffered, so lines came in 4 KiB chunks,
+  and a hang lost the last ones. `Yo3ModReady` calls MSVCR90's own `fflush` and `setvbuf(_IONBF)` on its `__iob_func()[1]`
+  (a FILE is 32 bytes), resolved by name: the game imports neither `setvbuf` nor the DLL's CRT's stdout. `_IOLBF` is
+  full buffering in MSVCR.
+- **Every Flash movie**: `0x5BC830` (`__thiscall`, the loader in ecx; path, flags, a third argument; `ret 0xC`) is the
+  only caller of the real loader (`0x5BF660`) and returns 0 when it can't make the movie. Its callers: `0x4068D0`
+  (`data/gfx/gfxfontlib.swf`), the screens' `0x4EFE60` (no check of the result) and the cursor's `0x474840`. Detoured on
+  its first 6 bytes (`mov edx,[esp+4]; test edx,edx`); `flash: PATH loaded` or `FAILED to load`, the first 400, failures
+  always. A start's order: `gfxfontlib`, `mouse_cursol`, (the update check), `loading`, `intro_logo`, then at the title
+  `info_window`, `chatwindow_00`, `manu_bar00`, `title_main`.
+- **The language.** With no `lang` in its saved settings (`options.y3o`, `0x40B86A`), the game takes
+  `0x40DE50`: `GetUserDefaultLangID() & 0x3FF` Japanese 0, German 2, French 3, Italian 4, Spanish 5, Korean 6, Chinese
+  (any) 7, anything else English 1. The table `0x74E820` fills (`0x82D4B0`, `0x40` a row) gives each a letter (J E G F I S
+  K C), code page and font (MS Gothic; Arial for the European ones; Dotum; MingLiU for Chinese). The letter picks the
+  files: `txttbl_E.bin`, `CARD_Name_E.bin` … from `package/lang00N_X.ypk`; the released game has J, E, K (`lang000`) and
+  E, F, G, I, J, K, S (`lang001`), nothing for C. The font provider (`0x5C1D10`, Korean also `0x5C1AD0`) is Unicode only
+  (`CreateFontW` and `EnumFontFamiliesExW` with `DEFAULT_CHARSET`; names decoded from UTF-8 by `0x5D51C0`): the code page
+  doesn't matter, a missing face does (`0x5C22F0` makes no font). The DLL logs `system: the game's default language …`
+  with both packages present or MISSING and the font installed or not.
+- **#108 reproduced**: under Wine with `LANG=zh_CN.UTF-8` and no `options.y3o`, the game picks C, loads no `CARD_*_E`
+  files, opens `title_main.swf` and shows a black screen with the cursor. With a saved English `lang` the same locale
+  starts normally.
+- **The game's error boxes**: `MessageBoxW` (IAT `0x75873C`; the Direct3D failure at `0x40A93B`) logged with its title and
+  text, and the answer.
+- **Not captured: Scaleform's own log.** The font search texts (`0x67B410`, `0x67B310`, "Searching GFxFontLib") are
+  appended to a string builder only when a log object is present; `0x4068D0` sets loader states 1, 0x0A, 5, 3, 0x15,
+  0x13, 0x14, 0x0C, 0x21 and 0x1B, none a log (likely). ActionScript's `trace` has no route found.
+
+In a filtered report (`crates/yo3-desktop/src/reports.rs`) the game's lines and the DLL's are all kept: a personal
+packet field's value (names, players' ids, chat, mail, comments, profile texts, country) becomes `<omitted>` in the
+three shapes the trace prints (`  key = value`, `key : [value]`, `key=value` words), names learned from those fields are
+`<name>` wherever else they appear, a binary field's hex rows are left out, and free text that is neither a field nor a
+`File.cpp Lnnn :` step gets the general word check.
+
 ### How the client receives a frame (#65)
 
 The front and duel connections are non-blocking sockets read by EasyMultiPlayPacketBase::recv_nonblock (`0x535190`,
