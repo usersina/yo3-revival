@@ -597,6 +597,13 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
   and a saved Chinese setting both reach the title (`_E` files), the map, the chat Lobby and an NPC duel with English
   card texts; an English Windows is unchanged. The login's `0x1F48 {lang}` then says 1, so the server's default flag
   is the UK's ([protocol](protocol.md)).
+- **Its font too** (Windows 11 VM, 2026-12-04, each Windows format set with `Set-Culture` and no saved settings): Japanese,
+  German, French, Italian and Spanish play in their own language; both Chinese formats fall back as above. A Korean
+  format on a Windows without Korean fonts (Windows installs Dotum with the Korean language, not with the region's
+  format) started a Korean game whose every text, the server's English lines too, was an empty box. A language whose
+  font (the table's) isn't installed now answers English as well: `language: Dotum, the font of language 6 (K), is not
+  installed; it plays in English`, and the same Windows reached the map, the Lobby and the chat in English. The font is
+  looked up as the diagnostics do (`EnumFontFamiliesExW`); a lookup that can't run leaves the game's choice.
 - **The game's error boxes**: `MessageBoxW` (IAT `0x75873C`; the Direct3D failure at `0x40A93B`) logged with its title and
   text, and the answer.
 - **Not captured: Scaleform's own log.** The font search texts (`0x67B410`, `0x67B310`, "Searching GFxFontLib") are

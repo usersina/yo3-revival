@@ -7,35 +7,53 @@
  * -1 before it is saved): 0x408F50 (from 0x40B7C3, 0x40B87D, 0x4CAC14, 0x4CB0B8: startup, the files and fonts) and
  * 0x409020 (from 0x436311 the chat window, 0x49E30F, 0x4D51C5, 0x4D81A6). Both start `push -1; push 0x734AD9` (an
  * exception handler's address, relocated with the image). A "lang" read whose language has no package/lang001_X.ypk
- * answers English; the saved setting stays as it is, so a game given that language's files later uses them. Never a
+ * answers English; the saved setting stays as it is, so a game given that language's files later uses them. So does a
+ * language whose font isn't installed (the table at 0x74E820: Japanese MS Gothic, Korean Dotum, Chinese MingLiU; 0x5C22F0
+ * creates no font without it): seen on Windows 11 with a Korean format and no Korean fonts, the game in Korean with
+ * every text an empty box. Windows installs those fonts with the language itself, not with a region's format. Never a
  * reason to refuse the game. */
 #include <windows.h>
 #include <stdio.h>
 #include "detour.h"
+#include "diagnostics.h"
 #include "language-logic.h"
 
 static void mod_log(const char *format, ...);
 
-static int language_present_cache[8]; /* 0 unknown, 1 present, 2 missing */
-static int language_present(char letter, void *context) {
-    (void)context;
-    static const char letters[] = "JEGFISKC";
-    const char *at = strchr(letters, letter); int i = at ? (int)(at - letters) : -1;
-    if (i >= 0 && language_present_cache[i]) return language_present_cache[i] == 1;
+/* The face each language draws with (0x74E820's table: diagnostics.h's diag_languages). */
+static const char *language_font(char letter) {
+    for (size_t i = 0; i < sizeof diag_languages / sizeof *diag_languages; ++i)
+        if (diag_languages[i].letter == letter) return diag_languages[i].font;
+    return "Arial";
+}
+static int language_present_cache[8]; /* 0 unknown, 1 usable, 2 no files, 3 no font */
+static int language_check(char letter) {
     char path[MAX_PATH + 32]; DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
     char *slash = n && n < MAX_PATH ? strrchr(path, '\\') : NULL;
     if (!slash) return 1; /* can't tell: leave the game's choice */
     snprintf(slash + 1, sizeof path - (size_t)(slash + 1 - path), "package\\lang001_%c.ypk", letter);
-    int found = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
-    if (i >= 0) language_present_cache[i] = found ? 1 : 2;
-    return found;
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return 2;
+    return letter == 'E' || diag_font_installed(language_font(letter)) != 0 ? 1 : 3; /* unknown (-1) counts as there */
+}
+static int language_present(char letter, void *context) {
+    (void)context;
+    static const char letters[] = "JEGFISKC";
+    const char *at = strchr(letters, letter); int i = at ? (int)(at - letters) : -1;
+    if (i < 0) return 1;
+    if (!language_present_cache[i]) language_present_cache[i] = language_check(letter);
+    return language_present_cache[i] == 1;
 }
 
 static LONG language_told;
 static int language_answer(int index) {
     int usable = yo3_language_usable(index, language_present, NULL);
-    if (usable != index && InterlockedExchange(&language_told, 1) == 0)
-        mod_log("[YO3 MOD] language: the game has no files for language %d (%c); it plays in English", index, yo3_language_letter(index));
+    if (usable != index && InterlockedExchange(&language_told, 1) == 0) {
+        char letter = yo3_language_letter(index);
+        if (language_present_cache[index] == 3)
+            mod_log("[YO3 MOD] language: %s, the font of language %d (%c), is not installed; it plays in English", language_font(letter), index, letter);
+        else
+            mod_log("[YO3 MOD] language: the game has no files for language %d (%c); it plays in English", index, letter);
+    }
     return usable;
 }
 
