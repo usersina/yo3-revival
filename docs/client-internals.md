@@ -702,7 +702,11 @@ The game's own 2D figure mode (`showCharacter`, `npcFigure`) is code without a c
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's
 start), else `data/face/av%03d%1d.png` (`0x4F7FC0`), an NPC's from `data/face/np%03df%d.png`. The map has no
 `game/face00`, and `img://` of it in a movie of ours broke the movie; the team screen shows the generic `av0000.png` for
-the player. Fourteen of the game's 25 NPC portraits (`data/npc/npcsel%03d.png`, slots 3-6, 12-16, 20-24) are one shared
+the player. The janken (`duel_janken.swf`) has no partners: at `Janken.beginJanken` the DLL draws the cockpit's strip
+(tag-duel.h `tag_strip_in`, 40 px faces) under each leader's name plate (yours at 5,492, the opponent's at 775,226),
+the faces' textures loaded first, when the janken's `playerName1` is the team's leader (the names come with
+`YO3TagDuel`). `game/face00` is made by a renderer object's state machine during the duel's setup (`0x4DD640`, mode 3
+`game/face`, mode 4 `game/facel`); the map has no such object, which is why the team screen can't show your face yet. Fourteen of the game's 25 NPC portraits (`data/npc/npcsel%03d.png`, slots 3-6, 12-16, 20-24) are one shared
 "coming soon" picture; the launcher writes the doll's portrait for them (`added::placeholder_portraits`), and the DLL's
 NPC file rule serves a launcher-written `npcsel` for the game's slots too (its models stay the game's). The faces all look
 left; a computer partner on the player's side looks right, at the opponents: the launcher writes every NPC's faces

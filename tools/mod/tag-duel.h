@@ -109,13 +109,13 @@ static void tag_frame(void *movie, const char *clip, double x, double y, double 
 /* The strip under a side's portrait (#97, the owner's sketch, in the cockpit's own look): the waiting duelist's
  * framed face and their name on a Turn-box plate, side 0 under the left portrait (face then name), side 1 under the
  * right one (name then face), in the game's font ($DefaultFont, gfxfontlib.swf). */
-static void tag_strip(unsigned side, const char *url, const char *name) {
-    void *movie=tag_cockpit_movie;
+/* The strip in `movie` at x,y: `face` the face's size, `width` the whole strip's (the janken's is larger). */
+static void tag_strip_in(void *movie, unsigned side, double x, double y, double face, double width, const char *url, const char *name) {
     if(!movie) return;
     char clip[32], plate[48], path[96], line[300], html[1200]; double v; int made=0;
     snprintf(clip,sizeof clip,"_root.yo3Tag%u",side);
     if(!picture_clip(movie,"_root",clip+6,16200+side,&made)) return;
-    const double x=side?903:202, y=212, face=32, gap=4, width=116, plate_w=width-face-gap, plate_h=24;
+    const double gap=4, plate_w=width-face-gap, plate_h=face>=40?28:24, text_max=face>=40?15:13;
     const double face_x=side?width-face:0, plate_x=side?0:face+gap, plate_y=(face-plate_h)/2;
     gfx_set(movie,(snprintf(path,sizeof path,"%s._x",clip),path),gfx_num(x));
     gfx_set(movie,(snprintf(path,sizeof path,"%s._y",clip),path),gfx_num(y));
@@ -125,7 +125,7 @@ static void tag_strip(unsigned side, const char *url, const char *name) {
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.createEmptyMovieClip",clip),path),make,2);
         tag_plate(movie,plate,plate_x,plate_y,plate_w,plate_h);
         tag_frame(movie,plate,face_x,0,face,side);
-        GfxValue field[6]={gfx_text("label"),gfx_num(2),gfx_num(plate_x+4),gfx_num(plate_y+3),gfx_num(plate_w-8),gfx_num(plate_h-4)};
+        GfxValue field[6]={gfx_text("label"),gfx_num(2),gfx_num(plate_x+4),gfx_num(plate_y+3+(plate_h-24)/2),gfx_num(plate_w-8),gfx_num(plate_h-4)};
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.createTextField",clip),path),field,6);
         gfx_set(movie,(snprintf(path,sizeof path,"%s.label.html",clip),path),gfx_bool(1));
         gfx_set(movie,(snprintf(path,sizeof path,"%s.label.embedFonts",clip),path),gfx_bool(1));
@@ -134,7 +134,7 @@ static void tag_strip(unsigned side, const char *url, const char *name) {
     /* The name is a server text, already escaped for HTML (crates/yo3-server/src/duel.rs, text_message). */
     /* The name fits the plate: the size shrinks with its length (Arial's glyphs average about 0.55 of the size),
      * from 13 down to 9. */
-    int units=MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1, size=13;
+    int units=MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1, size=(int)text_max;
     while(size>9 && units*size*0.55>plate_w-10) --size;
     snprintf(html,sizeof html,"<p align=\"center\"><font face=\"$DefaultFont\" size=\"%d\" color=\"#FFFFFF\">%.900s</font></p>",size,name);
     gfx_set(movie,(snprintf(path,sizeof path,"%s.label.htmlText",clip),path),gfx_text(html));
@@ -148,6 +148,10 @@ static void tag_strip(unsigned side, const char *url, const char *name) {
     int label=gfx_number(movie,(snprintf(path,sizeof path,"%s.label._x",clip),path),&v);
     snprintf(line,sizeof line,"[YO3 MOD] tag: strip %u: %.100s, face %.60s (label %d)\r\n",side,name,url?url:"",label);
     tag_log(line);
+}
+/* The cockpit's strip: under the side's 110x110 portrait. */
+static void tag_strip(unsigned side, const char *url, const char *name) {
+    tag_strip_in(tag_cockpit_movie,side,side?903:202,212,32,116,url,name);
 }
 
 static int tag_name(unsigned slot, char *out, int size) {

@@ -164,11 +164,56 @@ static void tag_partner_model(unsigned partner) {
     char line[96]; snprintf(line,sizeof line,"[YO3 MOD] tag hall: the partner's model (ready %d)\r\n",ready);
     starter_log(line);
 }
+/* The team of the hall's last Duel, by name (YO3TagDuel's last three arguments): the leader, its partner and yours, kept
+ * for that duel's janken (one janken; another duel's leaves them alone, its opponent being someone else). */
+static char tag_janken_names[3][128];
+
+/* A name for the strip's HTML text (tag_strip_in reads it as HTML, as the server's are escaped). */
+static void tag_html_escape(const char *in, char *out, size_t size) {
+    size_t n=0;
+    for(; *in && n+7<size; ++in) {
+        const char *rep=*in=='&'?"&amp;":*in=='<'?"&lt;":*in=='>'?"&gt;":NULL;
+        if(rep) { memcpy(out+n,rep,strlen(rep)); n+=strlen(rep); } else out[n++]=*in;
+    }
+    out[n]=0;
+}
+
+/* The janken of the hall's tag duel (duel_janken.swf): each partner's strip under its leader's name, as the duel's
+ * cockpit shows the waiting duelist under each portrait. The janken's portraits are 115x115, your name's plate under
+ * yours at 5,492 (to 252, 30 high) and the opponent's under theirs at 775,226: the strips go just under the plates.
+ * Only when the janken's opponent (playerName1, from Janken.loadPlayerInfo) is the team's leader. The faces' textures
+ * are loaded first, as img:// shows only those the game has loaded (tag-duel.h's tag_texture). */
+static void tag_janken_strips(void *movie) {
+    if(!tag_janken_names[0][0]) return;
+    GfxValue value; const char *shown=gfx_get(movie,"_root.playerName1.text",&value)?yo3_gfx_string((const Yo3Gfx *)&value):NULL;
+    int same=shown && !strcmp(shown,tag_janken_names[0]);
+    char line[400];
+    snprintf(line,sizeof line,"[YO3 MOD] tag: janken against %.120s (the team's leader %.120s)\r\n",shown?shown:"?",tag_janken_names[0]);
+    gfx_release(&value);
+    tag_log(line);
+    if(!same) return;
+    for(unsigned side=0;side<2;++side) {
+        unsigned id=tag_hall_partner_id[side];
+        if(id<120) continue;
+        char path[64], url[80], name[400];
+        unsigned slot=(id-120)/3;
+        /* Your partner on the left looks right, at the opponents (the launcher's mirrored `r` copy), as in the cockpit. */
+        snprintf(path,sizeof path,side?"data/face/np%03uf0.png":"data/face/np%03uf0r.png",slot);
+        if(!tag_texture(path) && !side) snprintf(path,sizeof path,"data/face/np%03uf0.png",slot);
+        int loaded=tag_texture(path)!=NULL;
+        snprintf(url,sizeof url,"img://%s",path);
+        tag_html_escape(tag_janken_names[side?1:2],name,sizeof name);
+        tag_strip_in(movie,side,side?775:5,side?262:528,40,side?248:247,loaded?url:NULL,name);
+    }
+    tag_janken_names[0][0]=0;
+}
+
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
     /* The janken, before the duel's intro cut-ins: the talk is over. */
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
+    if(method && !strcmp(method,"Janken.beginJanken")) tag_janken_strips(movie);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
@@ -336,7 +381,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card(BYTE *p
     if(info && row>0 && row<0x4000) *(DWORD *)(info+0x44)=row;
 }
 
-/* YO3TagDuel(leader, its partner, your partner): the seats saved on the server (/web/tag/choose), which makes the next
+/* YO3TagDuel(leader, its partner, your partner, series, and their three names for the janken): the seats saved on the server (/web/tag/choose), which makes the next
  * NPC duel against that leader a tag duel. */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *params) {
     void *movie=*(void **)(params+0x14);
@@ -356,6 +401,11 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
     tag_pending_partner=(unsigned)args[1].v.number;
     tag_pending_yours=(unsigned)args[2].v.number;
     tag_pending_series=count>=4 && (args[3].type & 0x8f)==3 ? (unsigned)args[3].v.number : 0;
+    for(unsigned i=0;i<3;++i) {
+        const char *text=count>=7?yo3_gfx_string((const Yo3Gfx *)&args[4+i]):NULL;
+        snprintf(tag_janken_names[i],sizeof tag_janken_names[i],"%s",text?text:"");
+    }
+    if(!tag_janken_names[1][0] || !tag_janken_names[2][0]) tag_janken_names[0][0]=0;
     gfx_invoke(movie,"_root.goCpuDuel",NULL,0);
 }
 

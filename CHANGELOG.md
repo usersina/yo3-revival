@@ -18,6 +18,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The Tag Duel Hall's tile on the map grows and names itself when you point at it**, as the game's own places do.
   Pointing at Kaiba Corporation no longer leaves the hall's tile over its larger picture and name, and the hall dims
   with the other places.
+- **The janken of a tag duel shows both partners**: each partner's face and name under their leader's, as the duel
+  shows them under each portrait.
 
 ## v0.1.35 (2026-12-03)
 

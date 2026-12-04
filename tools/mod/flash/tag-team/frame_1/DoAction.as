@@ -436,7 +436,9 @@ duel.addEventListener("click", function () {
         return;
     }
     // The seats saved, then Kaiba Corporation opens with the leader picked (tools/mod/tag-hall.h).
-    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series]);
+    // The names follow for the janken's strips (each partner under its leader's name).
+    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series,
+        chars[a.slot].name, chars[b.slot].name, chars[p.slot].name]);
 });
 
 // A computer seat's deck: the game's Select Deck (deck_holder_d.swf, as the game shows it before a duel), listing that
