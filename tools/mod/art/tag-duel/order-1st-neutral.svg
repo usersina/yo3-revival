@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="28" viewBox="0 0 72 28" role="img"><title>1st; neutral chrome for team tint</title><defs>
+<linearGradient id="silver" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+ <stop offset="0" stop-color="#fafdfd"/><stop offset=".18" stop-color="#e0e5e6"/>
+ <stop offset=".43" stop-color="#a7afb2"/><stop offset=".49" stop-color="#f2f4f2"/>
+ <stop offset=".64" stop-color="#b8bfc0"/><stop offset="1" stop-color="#737d84"/>
+</linearGradient>
+<linearGradient id="letter" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#fff"/><stop offset=".43" stop-color="#ecf1f2"/>
+ <stop offset=".47" stop-color="#a6b2bc"/><stop offset=".68" stop-color="#f8fafa"/>
+ <stop offset="1" stop-color="#8a9baa"/>
+</linearGradient>
+<linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#3b5b91"/><stop offset=".43" stop-color="#213e73"/>
+ <stop offset=".49" stop-color="#14284f"/><stop offset="1" stop-color="#15294f"/>
+</linearGradient>
+<linearGradient id="navy-hover" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#5077af"/><stop offset=".43" stop-color="#305689"/>
+ <stop offset=".49" stop-color="#203d68"/><stop offset="1" stop-color="#223e6b"/>
+</linearGradient>
+<linearGradient id="navy-pressed" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#0b172e"/><stop offset=".55" stop-color="#162846"/>
+ <stop offset="1" stop-color="#263f62"/>
+</linearGradient>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#53616c"/><stop offset=".48" stop-color="#3b4854"/>
+ <stop offset=".51" stop-color="#293640"/><stop offset="1" stop-color="#33414d"/>
+</linearGradient>
+<linearGradient id="cyan-metal" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#dcfbff"/><stop offset=".45" stop-color="#6ee7f7"/>
+ <stop offset=".48" stop-color="#30a9c8"/><stop offset="1" stop-color="#a1f0f8"/>
+</linearGradient>
+<linearGradient id="pink-metal" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#ffe6ee"/><stop offset=".45" stop-color="#f49ab5"/>
+ <stop offset=".48" stop-color="#b65577"/><stop offset="1" stop-color="#f7b4c6"/>
+</linearGradient>
+<radialGradient id="portrait-bg" cx=".5" cy=".4" r=".72">
+ <stop offset="0" stop-color="#295573"/><stop offset=".7" stop-color="#152c47"/>
+ <stop offset="1" stop-color="#0d1c31"/>
+</radialGradient>
+<filter id="portrait-glow" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="1.7"/></filter>
+</defs><path d="M 2,2 H 57 L 70,14 57,26 H 14 Z" fill="url(#silver)" stroke="#15212c" stroke-width="1" stroke-linejoin="round" /><path d="M 5,3 H 56 L 67,14" fill="none" stroke="#fff" stroke-width="1" stroke-linejoin="round" /><g transform="translate(24.2695,20) scale(0.0092773,-0.0092773)" fill="#0b1720"><path d="M33 0 76 231H425L604 1152L223 938L270 1180L666 1409H936L706 231H1029L985 0Z" transform="translate(0,0)"/><path d="M1000 334Q1000 160 871.5 70.0Q743 -20 497 -20Q296 -20 180.0 51.0Q64 122 23 271L274 307Q295 232 351.0 199.0Q407 166 517 166Q626 166 682.5 201.0Q739 236 739 302Q739 354 697.5 381.5Q656 409 515 439Q316 484 234.5 563.5Q153 643 153 769Q153 929 278.5 1014.0Q404 1099 637 1099Q843 1099 944.0 1028.5Q1045 958 1069 811L818 782Q801 851 752.0 882.0Q703 913 618 913Q413 913 413 793Q413 760 433.0 738.0Q453 716 490.0 700.0Q527 684 668 651Q850 610 925.0 534.0Q1000 458 1000 334Z" transform="translate(1139,0)"/><path d="M376 -16Q252 -16 184.0 42.5Q116 101 116 209Q116 280 132 366L234 892H86L123 1082H285L422 1336H598L550 1082H752L717 892H512L408 357Q397 301 397 268Q397 222 420.5 199.5Q444 177 484 177Q516 177 592 190L560 8Q479 -16 376 -16Z" transform="translate(2278,0)"/></g></svg>

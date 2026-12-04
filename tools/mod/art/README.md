@@ -1,6 +1,7 @@
-# The connection DLL's pictures
+# The project's pictures in the game
 
-Pictures the connection DLL draws in the game, made for the project: original project artwork, permitted for use,
+Pictures the game shows that were made for the project: the connection DLL's "∞" pictures below, and the Tag Duel
+Hall's team screen's in [`tag-duel/`](#the-tag-duel-halls-team-screen-tag-duel). The DLL's pictures are made for the project: original project artwork, permitted for use,
 modification and distribution under the repository's MIT license. Each PNG is rendered from the editable SVG beside it
 and compiled into the DLL (nothing ships beside it), so a change here needs a new Desktop release. All are drawn at
 **four times** the size they appear on screen (the DLL shows them at 25%, centred on the digits they replace), on a
@@ -53,3 +54,30 @@ pop-up's own font.
 > - **Background it sits on:** a dark slate-grey disc (about #4A5563, a lighter rim) under a white "LP" label.
 > - **One version only:** the game's red "low LP" colour never applies to an LP this high.
 > - **Deliver:** the PNG, plus the source file (layers or vector), and a note that it may be used in the project.
+
+## The Tag Duel Hall's team screen (`tag-duel/`)
+
+The owner's design for the team screen (#97, asset kits v1 and v2 of 2026-12-04: v2 slimmed the title's accents and smoothed the silhouette): original artwork made for the project, under
+the repository's MIT license. Transparent RGBA PNGs at **1x** for the 1024×768 frame, each with its vector source (the
+lettering outlined: no fonts needed). The screen (`tools/mod/flash/tag-team`) loads them as `yo3_NAME.png`: the launcher
+writes them beside it (`yo3_data::added::TAG_TEAM_PICTURES`, so a change here needs a new Desktop release) and the DLL
+serves `data/gfx/yo3_*.png` from its folder. Placed as the owner's reference mockup (positions in
+docs/client-internals.md, "Tag duels"); in the 1024×600 frame the title shows at 70%, the portraits, badges and VS at
+80%, the button at 90%.
+
+| Picture | Canvas | Where |
+| --- | --- | --- |
+| `tag-duel-logo` | 420 × 70 | the title, centred at the top |
+| `team-header-your`, `team-header-opponents` | 248 × 32 | above each team's column |
+| `order-1st-neutral`, `order-2nd-neutral` | 72 × 28 | each seat's order badge just under its portrait frame's top edge, from inside its inner side towards the centre, tinted to the team in Flash (colours multiplied: cyan `#60DFF1`, pink `#F18CA6`) |
+| `you-tag` | 60 × 24 | inside your seat's top left corner |
+| `you-silhouette` | 110 × 110 | your seat's portrait, centred in the frame (the map has no face of yours) |
+| `start-tag-duel-{normal,hover,pressed,disabled}` | 256 × 48 | the Start Tag Duel button's states (shown at 112%), one place and hit box; disabled until all three seats are chosen |
+| `vs` | 160 × 88 | the VS between the teams (the reference's; `?vs=font` in the preview draws the game font's instead) |
+
+The kit's rendering script and its editable-text SVGs stay with the owner's originals (`logs/artwork/`, not in git).
+`added.rs` `the_team_screens_pictures_are_rgba_at_their_sizes_issue_97` checks each picture's size and transparency.
+
+Artwork refinement v2 (2026-12-04): the title uses two slim accents per side, with no underline; the player silhouette
+has a smooth head and softer cyan rim. Their canvases are unchanged. The team's partner bracket is drawn in the
+movie, attached to the first seat's deck plate and the second portrait's rim, with square nodes only at its endpoints.

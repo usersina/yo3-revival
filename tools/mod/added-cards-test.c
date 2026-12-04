@@ -40,6 +40,13 @@ int main(void) {
     assert(!yo3_added_npc_path("C:/x", "data/face/np003f0x.png", out, sizeof out));
     assert(!yo3_added_npc_path("C:/x", "data/model/np02.mdl", out, sizeof out));
     assert(!yo3_added_npc_path("C:/x", "data/model/../np025.mdl", out, sizeof out));
+    /* Our screens (#97) and the pictures they load; nothing else of data/gfx, nothing outside the folder. */
+    assert(yo3_added_screen_path("C:/x", "data/gfx/yo3_tag_team.swf", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_tag_team.swf"));
+    assert(yo3_added_screen_path("C:/x", "data/gfx/yo3_tag_logo.png", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_tag_logo.png"));
+    assert(yo3_added_screen_path("C:/x", "data/gfx/kaiba_main.swf", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_kaiba_main.swf"));
+    assert(!yo3_added_screen_path("C:/x", "data/gfx/main.swf", out, sizeof out));
+    assert(!yo3_added_screen_path("C:/x", "data/gfx/yo3_tag.txt", out, sizeof out));
+    assert(!yo3_added_screen_path("C:/x", "data/gfx/yo3_../../x.png", out, sizeof out));
     /* The item catalogue: only the game's own file name, only with a folder. */
     assert(yo3_added_catalogue_path("C:/x", "data/extra/yo3pbininfo.bin", out, sizeof out) && !strcmp(out, "C:/x/extra/yo3pbininfo.bin"));
     assert(!yo3_added_catalogue_path("C:/x", "data/extra/other.bin", out, sizeof out));

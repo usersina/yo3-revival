@@ -803,14 +803,34 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
     let Some(kaiba) = read("data/gfx/kaiba_main.swf") else { return Ok(vec![]) };
     let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
     let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
-    Ok(vec![("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)])
+    let mut out = vec![("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)];
+    out.extend(TAG_TEAM_PICTURES.iter().map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
+    Ok(out)
 }
+
+/// The team screen's pictures (#97, the owner's design: tools/mod/art/tag-duel/, the project's own art), loaded by the
+/// screen beside it as `yo3_NAME.png` (the DLL serves `data/gfx/yo3_*.png` from the launcher's folder).
+pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 12] = [
+    ("tag-duel-logo", include_bytes!("../../../tools/mod/art/tag-duel/tag-duel-logo.png")),
+    ("team-header-your", include_bytes!("../../../tools/mod/art/tag-duel/team-header-your.png")),
+    ("team-header-opponents", include_bytes!("../../../tools/mod/art/tag-duel/team-header-opponents.png")),
+    ("order-1st-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-1st-neutral.png")),
+    ("order-2nd-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-2nd-neutral.png")),
+    ("you-tag", include_bytes!("../../../tools/mod/art/tag-duel/you-tag.png")),
+    ("you-silhouette", include_bytes!("../../../tools/mod/art/tag-duel/you-silhouette.png")),
+    ("start-tag-duel-normal", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-normal.png")),
+    ("start-tag-duel-hover", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-hover.png")),
+    ("start-tag-duel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-pressed.png")),
+    ("start-tag-duel-disabled", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-disabled.png")),
+    ("vs", include_bytes!("../../../tools/mod/art/tag-duel/vs.png")),
+];
 
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
-/// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks.
-const FILES_FORMAT: &str = "files 8 ";
+/// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
+/// pictures.
+const FILES_FORMAT: &str = "files 9 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -1822,5 +1842,15 @@ mod tests {
         assert!(avatar_files(&read, &Added { avatar_items: vec![missing], ..Default::default() }).is_err(), "no such part of ours");
         let bad = AddedAvatarItem { from_model: "own:bad name".into(), ..added.avatar_items[0].clone() };
         assert!(check_avatar_items(&[bad]).is_err());
+    }
+
+    /// The team screen's pictures (#97) are transparent PNGs at the frame's 1x, the sizes the screen lays them out by.
+    #[test]
+    fn the_team_screens_pictures_are_rgba_at_their_sizes_issue_97() {
+        let sizes = [(420, 70), (248, 32), (248, 32), (72, 28), (72, 28), (60, 24), (110, 110), (256, 48), (256, 48), (256, 48), (256, 48), (160, 88)];
+        for ((name, png), size) in TAG_TEAM_PICTURES.iter().zip(sizes) {
+            let info = png::Decoder::new(*png).read_info().unwrap().info().clone();
+            assert_eq!((info.width, info.height, info.color_type), (size.0, size.1, png::ColorType::Rgba), "{name}");
+        }
     }
 }

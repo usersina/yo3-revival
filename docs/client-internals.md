@@ -636,6 +636,21 @@ serves `data/gfx/yo3_*.swf` and, for `data/gfx/kaiba_main.swf`, our copy. A movi
 over it): the hall polls `hitTest` with a Mouse listener. The map tells its movie the 1024×600 frame with `setH600(true)`,
 which moves `bg_menu` to y 38; the team screen reads that for its 600-pixel layout.
 
+**The team screen's pictures** (the owner's design, 2026-12-04: `tools/mod/art/tag-duel/`) are PNGs a movie loads by a
+relative name, as it loads faces (`../face/...`): the launcher writes them as `data/gfx/yo3_NAME.png` among the screen
+files, and the DLL's screen redirect serves `data/gfx/yo3_*.png` as it serves our `.swf`. Scaleform's `loadMovie` of a PNG
+keeps its alpha, and AS2's `Color.setTransform` multiplies its colours (the order badges are tinted to the team that way).
+The alternatives were heavier: bitmaps embedded in our SWF would need `with_timeline` to carry their definitions and
+exports, and `img://` needs a texture the game has loaded. `$DefaultFont` has the middle dot (U+00B7) for the rules line.
+Layout at 1024×768: the title (420×70) at y 64, the two-line rules under it, the teams' headers at y 96 (the right one
+just under the timer disc), the seats' frames at y 136 and 382 with the plates under them, the hint at y 544 and the
+button (112%) at y 598, above the bottom bar (y 668). At 1024×600 the title shows at 70%, the portraits and badges at
+80%, the button at 90% (y 492, above the folded chat's tabs at y 545); the name and deck plates keep their size, as a
+scaled `gfx.controls.Label` cuts its text off at the bottom. The picker (Kaiba Corporation's list, y 60 to 560 or 550)
+covers the middle, so the title, rules, VS, hint and button hide while it is open. A 1024×600 check on a private display
+needs the game's Options → Screen on the usual 1280×960 Xvfb: on a display of 1024×600 or 1024×640 Wine fits the window
+to the screen (1018×580, 1018×620) and stretches the frame, which moves every click.
+
 **Select Deck's protocol** (`deck_holder_d.swf`, frames 1 and 4), as the team screen answers it for a computer's decks:
 it calls `GameDelegate.call` with `HolderCount` → `(cnt)`, `HolderList(i, pos)` → `(num, pos, name)`, `HolderIdSet(id)` →
 `PreviweDeck(fname)`, `PrevMainDeckGet(i, 0, 0)` for i < 60, `PrevExtrDeckGet(i)` and `PrevSideDeckGet(i)` for i < 15 →

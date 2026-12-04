@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="28" viewBox="0 0 72 28" role="img"><title>2nd; neutral chrome for team tint</title><defs>
+<linearGradient id="silver" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+ <stop offset="0" stop-color="#fafdfd"/><stop offset=".18" stop-color="#e0e5e6"/>
+ <stop offset=".43" stop-color="#a7afb2"/><stop offset=".49" stop-color="#f2f4f2"/>
+ <stop offset=".64" stop-color="#b8bfc0"/><stop offset="1" stop-color="#737d84"/>
+</linearGradient>
+<linearGradient id="letter" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#fff"/><stop offset=".43" stop-color="#ecf1f2"/>
+ <stop offset=".47" stop-color="#a6b2bc"/><stop offset=".68" stop-color="#f8fafa"/>
+ <stop offset="1" stop-color="#8a9baa"/>
+</linearGradient>
+<linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#3b5b91"/><stop offset=".43" stop-color="#213e73"/>
+ <stop offset=".49" stop-color="#14284f"/><stop offset="1" stop-color="#15294f"/>
+</linearGradient>
+<linearGradient id="navy-hover" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#5077af"/><stop offset=".43" stop-color="#305689"/>
+ <stop offset=".49" stop-color="#203d68"/><stop offset="1" stop-color="#223e6b"/>
+</linearGradient>
+<linearGradient id="navy-pressed" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#0b172e"/><stop offset=".55" stop-color="#162846"/>
+ <stop offset="1" stop-color="#263f62"/>
+</linearGradient>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#53616c"/><stop offset=".48" stop-color="#3b4854"/>
+ <stop offset=".51" stop-color="#293640"/><stop offset="1" stop-color="#33414d"/>
+</linearGradient>
+<linearGradient id="cyan-metal" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#dcfbff"/><stop offset=".45" stop-color="#6ee7f7"/>
+ <stop offset=".48" stop-color="#30a9c8"/><stop offset="1" stop-color="#a1f0f8"/>
+</linearGradient>
+<linearGradient id="pink-metal" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#ffe6ee"/><stop offset=".45" stop-color="#f49ab5"/>
+ <stop offset=".48" stop-color="#b65577"/><stop offset="1" stop-color="#f7b4c6"/>
+</linearGradient>
+<radialGradient id="portrait-bg" cx=".5" cy=".4" r=".72">
+ <stop offset="0" stop-color="#295573"/><stop offset=".7" stop-color="#152c47"/>
+ <stop offset="1" stop-color="#0d1c31"/>
+</radialGradient>
+<filter id="portrait-glow" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="1.7"/></filter>
+</defs><path d="M 2,2 H 57 L 70,14 57,26 H 14 Z" fill="url(#silver)" stroke="#15212c" stroke-width="1" stroke-linejoin="round" /><path d="M 5,3 H 56 L 67,14" fill="none" stroke="#fff" stroke-width="1" stroke-linejoin="round" /><g transform="translate(21.1106,20) scale(0.0092773,-0.0092773)" fill="#0b1720"><path d="M-32 0 5 195Q54 280 118.0 351.0Q182 422 257.5 486.5Q333 551 514 677Q662 781 716.0 835.0Q770 889 799.5 945.0Q829 1001 829 1063Q829 1206 667 1206Q579 1206 525.0 1162.0Q471 1118 444 1022L178 1081Q231 1260 359.0 1345.0Q487 1430 687 1430Q897 1430 1007.5 1342.5Q1118 1255 1118 1083Q1118 987 1076.0 900.0Q1034 813 949.5 731.5Q865 650 676 523Q544 433 465.5 365.0Q387 297 343 231H997L953 0Z" transform="translate(0,0)"/><path d="M738 0 856 595Q882 719 882 760Q882 889 730 889Q629 889 543.0 807.0Q457 725 435 606L317 0H35L201 851Q217 930 239 1082H507Q507 1073 497.5 998.0Q488 923 483 897H486Q561 1001 651.5 1051.0Q742 1101 859 1101Q1011 1101 1088.0 1028.0Q1165 955 1165 817Q1165 792 1158.0 737.5Q1151 683 1144 653L1017 0Z" transform="translate(1139,0)"/><path d="M749 160Q678 67 595.5 23.0Q513 -21 392 -21Q238 -21 148.0 81.0Q58 183 58 354Q58 545 122.0 728.0Q186 911 301.5 1006.5Q417 1102 580 1102Q836 1102 894 904H899Q901 924 907.0 964.0Q913 1004 925 1066L1009 1484H1286L1048 231Q1028 119 1019 0H738Q738 63 753 160ZM515 172Q596 172 654.0 206.5Q712 241 753.0 312.5Q794 384 818.0 492.0Q842 600 842 681Q842 801 795.0 855.5Q748 910 654 910Q552 910 487.5 841.0Q423 772 389.0 639.0Q355 506 355 393Q355 172 515 172Z" transform="translate(2390,0)"/></g></svg>

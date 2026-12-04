@@ -1,4 +1,4 @@
-// The Tag Duel Hall's team screen (#97, the owner's sketch). This script is the whole timeline of a movie made on the
+// The Tag Duel Hall's team screen (#97, the owner's design: tools/mod/art/tag-duel/). This script is the whole timeline of a movie made on the
 // player's machine from the game's own kaiba_main.swf (yo3_data::swf::with_timeline): its definitions, exports and
 // classes stay, so Kaiba Corporation's character list is ours to place. The stage is the duel's versus screen
 // (duel_janken.swf, loaded beside it: its background, portrait frames and name and deck plates), your team on the left
@@ -17,7 +17,7 @@ var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|The Re
     + "180|20|0|2|Jack Atlas|King of Turbo Duels\n181|20|1|2|Jack Atlas|Red Dragon Archfiend\n182|20|2|2|Jack Atlas|Scarlight\n"
     + "150|10|0|1|Jaden Yuki|Elemental HERO\n151|10|1|1|Jaden Yuki|Neos\n152|10|2|1|Jaden Yuki|Evil HERO\n"
     + "pair|31|32\npair|3|2\nchoice|121|125|129\nyou|TestPlayer1\n"
-    + "banlist|3|Unlimited\nbanlist|4|Traditional\nbanlist|19|Season 15\nbanlist|20|Season 16\nmine|20\n";
+    + "banlist|3|Unlimited\nbanlist|4|Traditional\nbanlist|19|Season 15\nbanlist|20|Season 16\nmine|20\nlp|8000\n";
 
 // The roster: each character (slot) with its name, series and three decks (NPC ids and titles); the anime pairs.
 var chars = {};
@@ -33,6 +33,8 @@ var saved = undefined;
 var banlists = [];
 var myBanlist = 0;
 var UNLIMITED = 3;
+// Each player's LP at the start (the roster's `lp`: the server's start-lp), for the rules line.
+var startLp = 8000;
 function setRoster(text) {
     chars = {};
     order = [];
@@ -51,6 +53,8 @@ function setRoster(text) {
             banlists.push({id: Number(f[1]), name: f[2]});
         } else if (f[0] == "mine") {
             myBanlist = Number(f[1]);
+        } else if (f[0] == "lp") {
+            startLp = Number(f[1]);
         } else if (f[0] == "choice") {
             saved = [Number(f[1]), Number(f[2]), Number(f[3])];
         } else if (f.length >= 6) {
@@ -129,27 +133,72 @@ var seats = [[{slot: YOU, level: 0}, {slot: EMPTY, level: 0}], [{slot: EMPTY, le
 var picking = undefined;
 var FRAME = 126;
 // The 1024x600 frame (Options -> Screen): the map's setH600 moved its menu to y 38 (main.swf), and this screen, loaded
-// into the map, lays out in 600 pixels: the seats closer together, Duel and VS higher. (The preview: ?h600=1.)
+// into the map, lays out in 600 pixels: the title, portraits and button smaller, the seats closer together (the name and
+// deck plates keep their size: a scaled plate cuts its text off). (The preview: ?h600=1.)
 var H600 = _root.bg_menu._y == 38 || screen.h600 == "1";
 var HEIGHT = H600 ? 600 : 768;
-function seatX(side) {
-    return side == 0 ? 20 : 1024 - 20 - 250;
+// The layout (the owner's design, at the frame's 1x): the title and rules line at the top between the map's chrome bar
+// and timer disc, each team's header under the disc, the seats (portrait, name and deck plates: 204 px at 100%), the
+// hint and the Start Tag Duel button between the lower seats, above the bottom bar (y 668; in 600 pixels the folded
+// chat's tabs, y 545). S: the portraits' and their badges' scale.
+var S = H600 ? 0.8 : 1;
+var L = H600
+    ? {logoY: 40, logoScale: 70, rulesY: 86, rulesSize: 13, headerY: 96, seatY: [136, 338], hintY: 466, hintSize: 14, buttonY: 492, buttonScale: 90, vsY: 327, vsScale: 80}
+    : {logoY: 64, logoScale: 100, rulesY: 125, rulesSize: 17, headerY: 96, seatY: [136, 382], hintY: 544, hintSize: 16, buttonY: 598, buttonScale: 112, vsY: 417, vsScale: 100};
+// A seat's name plate's top, under its portrait frame (the deck plate 38 px lower, 32 high).
+function nameY(index) {
+    return seatY(index) + FRAME * S + 6;
 }
-// Low on the screen, clear of the chrome bar and its timer disc at the top (the owner's choice: the chat window over
-// the bottom can be folded away); the lower seat's plates end just above the bottom bar (y 680).
-// The upper seats (portrait, name and deck plates together) higher, the lower ones low (the owner's markup).
-// In 600 pixels: below the timer disc (y 100) and above the bottom bar (y 555).
+var PLATE = 250;
+var CYAN = 0x60DFF1;
+var PINK = 0xF18CA6;
+function seatX(side) {
+    return side == 0 ? 20 : 1024 - 20 - PLATE;
+}
 function seatY(index) {
-    if (H600) {
-        return index == 0 ? 100 : 330;
-    }
-    return index == 0 ? 130 : 380;
+    return L.seatY[index];
+}
+// A seat's portrait frame's top left.
+function frameX(side) {
+    return side == 0 ? seatX(0) : seatX(1) + PLATE - FRAME * S;
+}
+
+// A picture of ours (tools/mod/art/tag-duel/: the launcher writes them beside this movie as yo3_NAME.png and the DLL
+// serves them) in a holder clip, which keeps its place, scale and tint while the picture loads into it.
+function picture(parent, name, depth, file, x, y, scale) {
+    var holder = parent.createEmptyMovieClip(name, depth);
+    holder._x = x;
+    holder._y = y;
+    holder._xscale = holder._yscale = scale == undefined ? 100 : scale;
+    holder.createEmptyMovieClip("pic", 1).loadMovie("yo3_" + file + ".png");
+    return holder;
+}
+// A neutral picture tinted to a team: its colours multiplied by the team's (the dark lettering stays dark).
+function tint(clip, rgb) {
+    new Color(clip).setTransform({ra: (rgb >> 16 & 255) * 100 / 255, ga: (rgb >> 8 & 255) * 100 / 255, ba: (rgb & 255) * 100 / 255, aa: 100, rb: 0, gb: 0, bb: 0, ab: 0});
+}
+// A line of text of ours: the game's font, centred, light with a dark outline as the game's captions.
+function caption(parent, name, depth, y, size, color, italic, lines) {
+    parent.createTextField(name, depth, 280, y, 464, (size + 6) * (lines == undefined ? 1 : lines) + 4);
+    var t = parent[name];
+    t.embedFonts = true;
+    t.selectable = false;
+    var f = new TextFormat();
+    f.font = "$DefaultFont";
+    f.size = size;
+    f.color = color;
+    f.align = "center";
+    f.italic = italic == true;
+    t.multiline = lines > 1;
+    t.setNewTextFormat(f);
+    t.filters = [new flash.filters.GlowFilter(0x05080C, 1, 3, 3, 6, 2)];
+    return t;
 }
 
 // A seat's portrait: the one the duel shows for them (its cockpit's 128 square face): a character's
-// `data/face/np<slot>f0.png`; yours the game's generic duelist `data/face/av0000.png` (your avatar's own face is a
-// texture the duel renders at its start, `game/face00`: absent on the map, and img:// of it breaks this movie), in a
-// clip above the frame, masked to the frame's inside (the mask is on the clip, which loading leaves alone).
+// `data/face/np<slot>f0.png`; yours the owner's silhouette (your avatar's own face is a texture the duel renders at its
+// start, `game/face00`: absent on the map, and img:// of it breaks this movie), in a clip above the frame, masked to the
+// frame's inside (the mask is on the clip, which loading leaves alone).
 function pad3(n) {
     return (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
 }
@@ -158,6 +207,7 @@ function portrait(name, depth, x, y, slot, mirror) {
     var face = stage.createEmptyMovieClip(name + "face", depth);
     face._x = x;
     face._y = y;
+    face._xscale = face._yscale = 100 * S;
     // An invisible fill the frame's size: an empty seat has no picture, and a clip without one takes no clicks.
     face.beginFill(0, 0);
     face.moveTo(0, 0);
@@ -166,14 +216,18 @@ function portrait(name, depth, x, y, slot, mirror) {
     face.lineTo(0, FRAME);
     face.endFill();
     var mask = stage.createEmptyMovieClip(name + "mask", depth + 1);
+    var inset = 4 * S;
     mask.beginFill(0, 100);
-    mask.moveTo(x + 4, y + 4);
-    mask.lineTo(x + FRAME - 4, y + 4);
-    mask.lineTo(x + FRAME - 4, y + FRAME - 4);
-    mask.lineTo(x + 4, y + FRAME - 4);
+    mask.moveTo(x + inset, y + inset);
+    mask.lineTo(x + FRAME * S - inset, y + inset);
+    mask.lineTo(x + FRAME * S - inset, y + FRAME * S - inset);
+    mask.lineTo(x + inset, y + FRAME * S - inset);
     mask.endFill();
     mask._visible = false;
-    if (slot >= 0 || slot == YOU) {
+    if (slot == YOU) {
+        // The silhouette (110 px) centred in the frame.
+        picture(face, "pic", 1, "you-silhouette", (FRAME - 110) / 2, (FRAME - 110) / 2);
+    } else if (slot >= 0) {
         var pic = face.createEmptyMovieClip("pic", 1);
         pic._x = 4;
         pic._y = 4;
@@ -188,7 +242,7 @@ function portrait(name, depth, x, y, slot, mirror) {
             mask._visible = true;
             target.setMask(mask);
         }});
-        loader.loadClip(slot == YOU ? "../face/av0000.png" : "../face/np" + pad3(slot) + "f0.png", pic);
+        loader.loadClip("../face/np" + pad3(slot) + "f0.png", pic);
     }
     return face;
 }
@@ -217,19 +271,19 @@ function drawSeat(side, index) {
     var name = "seat" + side + index;
     var x = seatX(side);
     var y = seatY(index);
-    var frameX = side == 0 ? x : x + 250 - FRAME;
-    var frameY = y;
-    var face = portrait(name, 1300 + side * 20 + index * 4, frameX, frameY, seat.slot, side == 0 && index == 1);
+    var fx = frameX(side);
+    var face = portrait(name, 1300 + side * 20 + index * 4, fx, y, seat.slot, side == 0 && index == 1);
     var frame = stage["playerFlame" + side].duplicateMovieClip(name + "frame", 1100 + side * 10 + index * 4);
     var plate = seatsLayer.attachMovie("PlayerName" + side, name + "name", 201 + side * 10 + index * 4);
     var deck = seatsLayer.attachMovie("DeckName" + side, name + "deck", 202 + side * 10 + index * 4);
-    frame._x = frameX;
-    frame._y = frameY;
+    frame._x = fx;
+    frame._y = y;
+    frame._xscale = frame._yscale = 100 * S;
     frame._visible = true;
     plate._x = x;
-    plate._y = y + FRAME + 6;
+    plate._y = nameY(index);
     deck._x = x;
-    deck._y = y + FRAME + 44;
+    deck._y = nameY(index) + 38;
     var c = seat.slot >= 0 ? chars[seat.slot] : undefined;
     var label = c ? c.name : (side == 1 ? "Choose opponent" : "Choose partner");
     var title = c ? c.titles[seat.level] : "";
@@ -254,6 +308,7 @@ function drawSeat(side, index) {
     // The seat being picked for is bright while the picker is open; the others a little dimmed.
     var lit = picking == undefined || (picking[0] == side && picking[1] == index);
     frame._alpha = lit ? 100 : 60;
+    deco["badge" + side + index]._alpha = lit ? 100 : 60;
 }
 
 // The seats' layer: a clip of the loaded versus screen (its exports attach only inside it), made once it has loaded.
@@ -262,8 +317,9 @@ function ready() {
     return seats[1][0].slot >= 0 && seats[1][1].slot >= 0 && seats[0][1].slot >= 0;
 }
 function drawAll() {
-    // Duel only once both opponents and your partner are chosen.
-    duel.disabled = !ready();
+    // Start Tag Duel only once both opponents and your partner are chosen.
+    showButton();
+    drawRules();
     if (seatsLayer == undefined) {
         return;
     }
@@ -347,7 +403,9 @@ function openPicker(side, index) {
     var c = chars[seats[side][index].slot];
     showSeries(c ? c.series : 0);
     picker._visible = true;
-    vs._visible = false;
+    // The picker's list covers the middle: the VS, the title and rules line, which show through its heading, and in 600
+    // pixels the hint and the button, which its foot reaches.
+    showMiddle(false);
     drawAll();
     slide(PICKER_Y);
 }
@@ -356,8 +414,15 @@ function closePicker() {
     drawAll();
     slide(HIDDEN_Y, function () {
         picker._visible = false;
-        vs._visible = true;
+        showMiddle(true);
     });
+}
+function showMiddle(shown) {
+    vs._visible = shown;
+    deco.logo._visible = shown;
+    rules._visible = shown;
+    hint._visible = shown;
+    duel._visible = shown;
 }
 function pick(index) {
     var slot = picker.slots[index];
@@ -417,14 +482,75 @@ screen.onEnterFrame = function () {
 };
 
 // VS between the teams while no picker is open: the game's font, large and slanted, V in your team's cyan and S in the
-// opponents' pink, a dark outline and a soft white glow (Flash's own filters).
+// opponents' pink, a dark outline and a soft white glow (Flash's own filters), with ?vs=font; else, as the owner's
+// reference has it, the owner's VS picture.
+var VS_ART = screen.vs != "font";
 var vs = screen.createEmptyMovieClip("vs", 40);
-vs.createTextField("t", 1, 362, H600 ? 255 : 360, 300, 110);
-vs.t.embedFonts = true;
-vs.t.selectable = false;
-vs.t.html = true;
-vs.t.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"96\"><b><i><font color=\"#7FD0F4\">V</font><font color=\"#F08A96\">S</font></i></b></font></p>";
-vs.filters = [new flash.filters.GlowFilter(0x05080C, 1, 6, 6, 8, 2), new flash.filters.GlowFilter(0xFFFFFF, 0.55, 18, 18, 2, 2)];
+if (VS_ART) {
+    picture(vs, "art", 1, "vs", 512 - 80 * L.vsScale / 100, L.vsY - 44 * L.vsScale / 100, L.vsScale);
+} else {
+    vs.createTextField("t", 1, 362, L.vsY - 57, 300, 110);
+    vs.t.embedFonts = true;
+    vs.t.selectable = false;
+    vs.t.html = true;
+    vs.t.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"" + Math.round(96 * S) + "\"><b><i><font color=\"#7FD0F4\">V</font><font color=\"#F08A96\">S</font></i></b></font></p>";
+    vs.filters = [new flash.filters.GlowFilter(0x05080C, 1, 6, 6, 8, 2), new flash.filters.GlowFilter(0xFFFFFF, 0.55, 18, 18, 2, 2)];
+}
+
+// The design's pieces around the seats (above the versus screen, under the picker): the title, the rules line, the
+// teams' headers, each seat's order badge (1st: the leader, who opens for the team; 2nd: the partner) on its frame's top
+// edge at the corner facing the centre, the YOU tag on your seat's top left corner, the partner links and the hint.
+var deco = screen.createEmptyMovieClip("deco", 30);
+picture(deco, "logo", 1, "tag-duel-logo", 512 - 210 * L.logoScale / 100, L.logoY, L.logoScale);
+var rules = caption(deco, "rules", 2, L.rulesY, L.rulesSize, 0xF2F8FF, false, 2);
+picture(deco, "header0", 3, "team-header-your", seatX(0) + 1, L.headerY);
+picture(deco, "header1", 4, "team-header-opponents", seatX(1) + 1, L.headerY);
+for (var side = 0; side < 2; side++) {
+    var color = side == 0 ? CYAN : PINK;
+    var fx = frameX(side);
+    // The badge (the owner's reference) just under the frame's top edge, from 10 px inside its inner side out towards
+    // the centre.
+    var bx = side == 0 ? fx + (FRAME - 10) * S : fx - 62 * S;
+    var by = 5 * S;
+    for (var index = 0; index < 2; index++) {
+        tint(picture(deco, "badge" + side + index, 10 + side * 2 + index, index == 0 ? "order-1st-neutral" : "order-2nd-neutral",
+            bx, seatY(index) + by, 100 * S), color);
+    }
+    // One bracket, mirrored between teams: from under the 1st seat's deck plate (38 below the name plate, 32 high), at the
+    // portrait's middle, to the top of the 2nd seat's badge, a square node at each attached end.
+    var x0 = fx + FRAME * S / 2;
+    var cx = bx + 36 * S;
+    var y0 = nameY(0) + 38 + 32 + 1;
+    var y1 = seatY(1) + by;
+    var mid = Math.round((y0 + y1) / 2);
+    var link = deco.createEmptyMovieClip("link" + side, 20 + side);
+    link.lineStyle(2, color, 90);
+    link.moveTo(x0, y0);
+    link.lineTo(x0, mid);
+    link.lineTo(cx, mid);
+    link.lineTo(cx, y1);
+    var joints = [[x0, y0], [cx, y1]];
+    link.lineStyle();
+    for (var j = 0; j < joints.length; j++) {
+        link.beginFill(color, 100);
+        link.moveTo(joints[j][0] - 3, joints[j][1] - 3);
+        link.lineTo(joints[j][0] + 3, joints[j][1] - 3);
+        link.lineTo(joints[j][0] + 3, joints[j][1] + 3);
+        link.lineTo(joints[j][0] - 3, joints[j][1] + 3);
+        link.endFill();
+    }
+}
+// The YOU tag inside your frame's top left corner.
+picture(deco, "you", 30, "you-tag", frameX(0) + 3 * S, seatY(0) + 1, 100 * S);
+var hint = caption(deco, "hint", 31, L.hintY, L.hintSize, 0xE6F0FA, true);
+hint.text = "Partners swap in on their team's turns.";
+// The rules line: no clock against the computer, your own banlist (the characters' decks are never checked) and the LP.
+function drawRules() {
+    var name = banlistName(myBanlist);
+    rules.text = "No time limit  ·  Your banlist: " + (name != "" ? name : "-") + "\n" + startLp + " LP";
+    // Every line centred (the new format applies to the first only once the text has a line break).
+    rules.setTextFormat(rules.getNewTextFormat());
+}
 
 // The preview (tools/mod/preview-flash.sh) opens the picker when its page's address asks (?open=1, a flashvar).
 var PREVIEW_OPEN = screen.open == "1";
@@ -438,11 +564,54 @@ back.addEventListener("click", function () {
     _root.yo3TeamOpen = false;
     screen.unloadMovie();
 });
-var duel = screen.attachMovie("Button", "duel", 61, {_x: 432, _y: H600 ? 505 : 630});
-duel.label = "Duel";
-duel._xscale = 140;
-duel._yscale = 140;
-duel.addEventListener("click", function () {
+// Start Tag Duel (the owner's button: its four pictures in one place, the one for the state shown), disabled until both
+// opponents and your partner are chosen.
+var duel = screen.createEmptyMovieClip("duel", 61);
+var BUTTON_STATES = ["normal", "hover", "pressed", "disabled"];
+duel._x = 512 - 128 * L.buttonScale / 100;
+duel._y = L.buttonY;
+duel._xscale = duel._yscale = L.buttonScale;
+for (var b = 0; b < BUTTON_STATES.length; b++) {
+    picture(duel, BUTTON_STATES[b], b + 1, "start-tag-duel-" + BUTTON_STATES[b], 0, 0);
+}
+// Its hit box: the face inside the canvas's margin, the same in every state.
+duel.beginFill(0, 0);
+duel.moveTo(8, 4);
+duel.lineTo(248, 4);
+duel.lineTo(248, 44);
+duel.lineTo(8, 44);
+duel.endFill();
+function showButton() {
+    var state = !ready() ? "disabled" : duel.down ? "pressed" : duel.over ? "hover" : "normal";
+    for (var b = 0; b < BUTTON_STATES.length; b++) {
+        duel[BUTTON_STATES[b]]._visible = BUTTON_STATES[b] == state;
+    }
+    duel.useHandCursor = ready();
+}
+duel.onRollOver = function () {
+    this.over = true;
+    if (ready()) {
+        GD.call("playSE", ["SE_FOCUS"]);
+    }
+    showButton();
+};
+duel.onRollOut = function () {
+    this.over = false;
+    this.down = false;
+    showButton();
+};
+duel.onPress = function () {
+    this.down = true;
+    showButton();
+};
+duel.onReleaseOutside = function () {
+    this.over = false;
+    this.down = false;
+    showButton();
+};
+duel.onRelease = function () {
+    this.down = false;
+    showButton();
     var a = seats[1][0];
     var b = seats[1][1];
     var p = seats[0][1];
@@ -451,12 +620,14 @@ duel.addEventListener("click", function () {
         GD.call("setHelpText", ["Choose both opponents and your partner first."]);
         return;
     }
+    GD.call("playSE", ["SE_DECIDE"]);
     // The seats saved, then Kaiba Corporation opens with the leader picked (tools/mod/tag-hall.h).
     // The names follow for the janken's strips (each partner under its leader's name).
     // Your deck's name last: the game's Select Deck after the talk starts on it and confirms it (the DLL).
     GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series,
         chars[a.slot].name, chars[b.slot].name, chars[p.slot].name, youDeck]);
-});
+};
+showButton();
 
 // A computer seat's deck: the game's Select Deck (deck_holder_d.swf, as the game shows it before a duel), listing that
 // character's three decks with their cards. Its calls to the game (GameDelegate.call, a shared class's static function)
@@ -799,6 +970,7 @@ function chooseBanlist(id) {
     }
     myBanlist = id;
     holder.regName = banlistName(id);
+    drawRules();
     gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagBanlist", [id]]);
     // Your decks' marks under it.
     if (PREVIEW_DECKS_ONLY) {

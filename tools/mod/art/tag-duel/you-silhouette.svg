@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 110 110" role="img"><title>Anonymous cyan-lit player silhouette face texture</title><defs>
+<linearGradient id="silver" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+ <stop offset="0" stop-color="#fafdfd"/><stop offset=".18" stop-color="#e0e5e6"/>
+ <stop offset=".43" stop-color="#a7afb2"/><stop offset=".49" stop-color="#f2f4f2"/>
+ <stop offset=".64" stop-color="#b8bfc0"/><stop offset="1" stop-color="#737d84"/>
+</linearGradient>
+<linearGradient id="letter" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#fff"/><stop offset=".43" stop-color="#ecf1f2"/>
+ <stop offset=".47" stop-color="#a6b2bc"/><stop offset=".68" stop-color="#f8fafa"/>
+ <stop offset="1" stop-color="#8a9baa"/>
+</linearGradient>
+<linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#3b5b91"/><stop offset=".43" stop-color="#213e73"/>
+ <stop offset=".49" stop-color="#14284f"/><stop offset="1" stop-color="#15294f"/>
+</linearGradient>
+<linearGradient id="navy-hover" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#5077af"/><stop offset=".43" stop-color="#305689"/>
+ <stop offset=".49" stop-color="#203d68"/><stop offset="1" stop-color="#223e6b"/>
+</linearGradient>
+<linearGradient id="navy-pressed" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#0b172e"/><stop offset=".55" stop-color="#162846"/>
+ <stop offset="1" stop-color="#263f62"/>
+</linearGradient>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#53616c"/><stop offset=".48" stop-color="#3b4854"/>
+ <stop offset=".51" stop-color="#293640"/><stop offset="1" stop-color="#33414d"/>
+</linearGradient>
+<linearGradient id="cyan-metal" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#dcfbff"/><stop offset=".45" stop-color="#6ee7f7"/>
+ <stop offset=".48" stop-color="#30a9c8"/><stop offset="1" stop-color="#a1f0f8"/>
+</linearGradient>
+<linearGradient id="pink-metal" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#ffe6ee"/><stop offset=".45" stop-color="#f49ab5"/>
+ <stop offset=".48" stop-color="#b65577"/><stop offset="1" stop-color="#f7b4c6"/>
+</linearGradient>
+<radialGradient id="portrait-bg" cx=".5" cy=".4" r=".72">
+ <stop offset="0" stop-color="#295573"/><stop offset=".7" stop-color="#152c47"/>
+ <stop offset="1" stop-color="#0d1c31"/>
+</radialGradient>
+<filter id="portrait-glow" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="1.7"/></filter>
+</defs><path d="M 10,110 12,96 Q 13,89 27,85 L 40,79 42,72 C 36,68 32,60 31,52 C 28,51 27,46 28,42 Q 29,38 31,40 L 31,32 C 30,19 39,10 53,10 C 68,9 79,20 78,33 L 77,40 Q 81,38 82,42 C 83,47 80,52 77,53 C 75,63 71,69 66,72 L 68,79 84,85 Q 97,89 99,96 L 101,110 Z" fill="#24536b" stroke="#60dff1" stroke-width="2" stroke-linejoin="round" opacity=".30" filter="url(#portrait-glow)"/><path d="M 10,110 12,96 Q 13,89 27,85 L 40,79 42,72 C 36,68 32,60 31,52 C 28,51 27,46 28,42 Q 29,38 31,40 L 31,32 C 30,19 39,10 53,10 C 68,9 79,20 78,33 L 77,40 Q 81,38 82,42 C 83,47 80,52 77,53 C 75,63 71,69 66,72 L 68,79 84,85 Q 97,89 99,96 L 101,110 Z" fill="#102337" stroke="#659fae" stroke-width="0.8" stroke-linejoin="round" /><path d="M 40,79 54,92 68,79 65,100 69,110 H 39 L 43,99 Z" fill="#101f33" /><path d="M 14,96 39,86 49,100 M 96,96 73,86 63,100" fill="none" stroke="#19344a" stroke-width="1" stroke-linejoin="round" /></svg>

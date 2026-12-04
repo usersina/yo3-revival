@@ -95,8 +95,9 @@ pub fn slot(id: u32) -> u32 {
 /// choice (`choice|leader|leader partner|partner`) if any, the account's player in the game (`you|name`) if known, then
 /// every banlist the player may pick for duels against the computer (`banlist|id|name`, the game's, the host's and the
 /// players', as Edit Deck's Change Regulations lists them) and the account's own now (`mine|id`, `banlist` here: the
-/// login one when it has none). The team screen shows yours on your seat's Select Deck, "Unlimited" on the characters'.
-/// Plain lines, as ActionScript 2 has no JSON; `|` and line ends are taken out of names.
+/// login one when it has none), then each player's LP at the start of a duel against the computer (`lp|N`: the server's
+/// start-lp, or its testing `--duel-lp`). The team screen shows your banlist on your seat's Select Deck ("Unlimited" on the
+/// characters') and both in its rules line. Plain lines, as ActionScript 2 has no JSON; `|` and line ends are taken out of names.
 pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>, banlist: u32) -> String {
     let clean = |s: &str| s.replace(['|', '\n', '\r'], " ");
     let mut ids: Vec<u32> = world.npcs.clone();
@@ -129,6 +130,8 @@ pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>, banlist:
         out.push_str(&format!("banlist|{id}|{}\n", clean(&name)));
     }
     out.push_str(&format!("mine|{banlist}\n"));
+    // As an NPC duel starts (duel.rs): the testing LP, else the live setting.
+    out.push_str(&format!("lp|{}\n", world.test_lp.unwrap_or_else(|| world.settings.now().start_lp)));
     out
 }
 
@@ -251,7 +254,15 @@ mod tests {
         let mut world = World::new(vec![]);
         world.banlists = vec![(3, "Unlimited".into()), (20, "Season 16".into())];
         let roster = roster(&world, None, Some("Yugi"), 20);
-        assert!(roster.ends_with("you|Yugi\nbanlist|3|Unlimited\nbanlist|20|Season 16\nmine|20\n"), "{roster}");
+        assert!(roster.ends_with("you|Yugi\nbanlist|3|Unlimited\nbanlist|20|Season 16\nmine|20\nlp|8000\n"), "{roster}");
+    }
+
+    /// The team screen's rules line says the LP a duel against the computer starts with: the live start-lp setting.
+    #[test]
+    fn the_roster_says_the_starting_lp_issue_97() {
+        let world = World::new(vec![]);
+        world.settings.set("start-lp", "4000").unwrap();
+        assert!(roster(&world, None, None, 20).ends_with("mine|20\nlp|4000\n"));
     }
 
     /// The Hall's choice survives a restart (it lived in memory only before).

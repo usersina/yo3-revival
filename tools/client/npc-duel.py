@@ -30,7 +30,7 @@ DECK_OK = (393, 533)
 ROCK = (350, 470)
 FIRST, SECOND = (510, 293), (510, 380)
 CHAT_FOLD = (983, 612)
-HALL, HALL_DUEL = (880, 200), (510, 645)
+HALL, HALL_DUEL = (880, 200), (512, 625)
 
 
 class Stuck(Exception):
