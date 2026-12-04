@@ -1,7 +1,9 @@
 // The Tag Duel Hall (#97): Revival's own tile on the map, a ninth hex right of Kaiba Corporation's tower (the top
 // row's next column). The connection DLL (tools/mod/tag-hall.h) loads this movie into _root.yo3Hall when the map
-// starts (sisetuStart), so `this` is that clip, set over the map (main.swf's bg_menu, which holds btn0-btn7): inside
-// bg_menu it got no mouse events.
+// starts (sisetuStart), so `this` is that clip, over the map (main.swf's bg_menu, which holds btn0-btn7). It draws
+// nothing itself: the tile goes under bg_menu (depths below it), so that the game's hover over Kaiba Corporation (its
+// tile at 1.5 times and its name balloon, bg_menu's `sw`) covers the hall as it covers the other tiles, and the hall's
+// own hover is a copy of that `sw` inside bg_menu.
 // The game draws each tile as one hexagon (main.swf shapes 48-55) filled from one painted atlas, bitmap 47, frame and
 // scene together; the hall shows Kaiba Corporation's (shape 50) through a copy of the map, with its own picture cut to
 // the painting's opening over it. Built by tools/mod/make-flash.py.
@@ -24,13 +26,13 @@ var OUTER = [[167, 72.5], [125.25, 145], [41.8, 145], [0, 72.5], [41.8, 0], [125
 // their frames being the same painting.
 var OPENING = [[62, 12], [120, 12], [150, 63], [150, 65], [113, 126], [43, 126], [14, 76], [14, 72], [40, 29], [44, 21], [58, 20], [62, 14]];
 
-// A closed path through `pts`, in the tile's coordinates.
-function outline(mc, pts) {
-    mc.moveTo(ox + pts[0][0], oy + pts[0][1]);
+// A closed path through `pts`, in the tile's coordinates, the tile's top left at x,y.
+function outline(mc, pts, x, y) {
+    mc.moveTo(x + pts[0][0], y + pts[0][1]);
     for (var p = 1; p < pts.length; p++) {
-        mc.lineTo(ox + pts[p][0], oy + pts[p][1]);
+        mc.lineTo(x + pts[p][0], y + pts[p][1]);
     }
-    mc.lineTo(ox + pts[0][0], oy + pts[0][1]);
+    mc.lineTo(x + pts[0][0], y + pts[0][1]);
 }
 
 function box(x, y, ww, hh, angle) {
@@ -47,16 +49,29 @@ function rect(mc, x, y, ww, hh, colour, alpha) {
     mc.endFill();
 }
 
+// The tile's clips: under bg_menu (depth 198 in main.swf's timeline, -16186), in its coordinates.
+var UNDER = map.getDepth();
+function underMap(name, d) {
+    var mc = _root.createEmptyMovieClip(name, UNDER - d);
+    mc._x = map._x;
+    mc._y = map._y;
+    mc._xscale = map._xscale;
+    mc._yscale = map._yscale;
+    return mc;
+}
+
+// The picture, drawn in the tile's own coordinates (its top left at 0,0) into `mc`, cut to the painting's opening;
+// the normal tile and the hover's larger one each draw their own.
+function drawPicture(mc) {
 // The picture fills the opening's bounds (14-150 by 12-126), cut to the opening below.
-var left = ox + 14;
-var top = oy + 12;
+var left = 14;
+var top = 12;
 var iw = 136;
 var ih = 114;
 var pcx = left + iw / 2;
-
 // The placeholder picture (made for the project, until the owner's): a duel hall at dusk, its banners in the duel
 // screen's two colours, light cyan and pink, and a sign over the door.
-var pic = hall.createEmptyMovieClip("pic", 1);
+var pic = mc.createEmptyMovieClip("pic", 1);
 pic.beginGradientFill("linear", [0x1a2556, 0x5b3a85, 0xd9825a], [100, 100, 100], [0, 150, 255], box(left, top, iw, ih * 0.75, Math.PI / 2));
 pic.moveTo(left, top);
 pic.lineTo(left + iw, top);
@@ -128,30 +143,27 @@ pic.sign.html = true;
 pic.sign.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"9\" color=\"#FFE08A\"><b>TAG DUEL</b></font></p>";
 
 // The picture shows inside the frame only.
-var mask = hall.createEmptyMovieClip("mask", 2);
+var mask = mc.createEmptyMovieClip("mask", 2);
 mask.beginFill(0x000000, 100);
-outline(mask, OPENING);
+outline(mask, OPENING, 0, 0);
 mask.endFill();
 pic.setMask(mask);
+}
 
 // The frame: the game's own. Shapes can't be copied from ActionScript, but the map can: a copy of bg_menu at its last
 // frame (frame 5 stops), its buttons hidden, moved one column right and one row up so that Kaiba Corporation's tile
 // lands on the hall's place, and masked to that tile. Our picture goes over its picture, as the game lays each tile's
 // picture over its frame (main.swf: the frames at depths 1-8, the pictures at 9-16).
-var copy = map.duplicateMovieClip("yo3HallFrame", hall.getDepth() - 1);
+var copy = map.duplicateMovieClip("yo3HallFrame", UNDER - 4);
 copy.gotoAndStop(5);
 copy._x = map._x + 124.5 * map._xscale / 100;
 copy._y = map._y - 72 * map._yscale / 100;
 for (var b = 0; b < 8; b++) {
     copy["btn" + b]._visible = false;
 }
-var frameMask = _root.createEmptyMovieClip("yo3HallMask", hall.getDepth() + 1);
-frameMask._x = hall._x;
-frameMask._y = hall._y;
-frameMask._xscale = hall._xscale;
-frameMask._yscale = hall._yscale;
+var frameMask = underMap("yo3HallMask", 1);
 frameMask.beginFill(0x000000, 100);
-outline(frameMask, OUTER);
+outline(frameMask, OUTER, ox, oy);
 frameMask.endFill();
 copy.setMask(frameMask);
 // The copy's own script registered sisetuStart for itself: the map's is put back (a few frames, as the copy's script
@@ -164,11 +176,70 @@ function restoreMap() {
     }
 }
 
-// The hover glow.
-var glow = hall.createEmptyMovieClip("glow", 4);
-glow.lineStyle(3, 0x9fe6ff, 90);
-outline(glow, OUTER);
-glow._visible = false;
+var tile = underMap("yo3HallTile", 3);
+drawPicture(tile.createEmptyMovieClip("art", 1));
+tile.art._x = ox;
+tile.art._y = oy;
+// The other tiles' grey while another is pointed at (bg_menu's `gray`, sprite 58: each tile's hexagon in 0x333333,
+// fading in to half over its first eight frames).
+var GREY_STEP = 50 / 7;
+var grey = underMap("yo3HallGrey", 2);
+grey.beginFill(0x333333, 100);
+outline(grey, OUTER, ox, oy);
+grey.endFill();
+grey._alpha = 0;
+
+// The hover: the game's own (bg_menu's `sw`, sprite 98), a copy inside bg_menu just over it (below btn0 at 36). Its
+// frame "btn4" is Kaiba Corporation's: its tile at 1.5 times, centred on the tile (moved by -41,-36), and its name
+// balloon (sprites 69-97: the balloon opening, then its `comment` field). Moved one column right and one row up, its
+// tile lands on the hall's; the hall's picture goes over it at the same size, and the balloon names the hall.
+var NAME = "Tag Duel Hall";
+var big = map.sw.duplicateMovieClip("yo3HallBig", map.sw.getDepth() + 1);
+big._x = map.sw._x + 124.5;
+big._y = map.sw._y - 72;
+big.gotoAndStop(1);
+// The hall's picture over the larger tile, inside the copy (a clip made there stays when it changes frame), and the
+// balloon moved over the picture.
+var bigArt = big.createEmptyMovieClip("art", 1);
+drawPicture(bigArt);
+bigArt._x = ox - 41 - 124.5;
+bigArt._y = oy - 36 + 72;
+bigArt._xscale = 150;
+bigArt._yscale = 150;
+bigArt._visible = false;
+// The balloon, placed as Blister's Hideout's is (the map's other edge tile): over the larger tile's lower left
+// corner, 2,137 from its top left.
+var BALLOON_X = ox - 41 + 2;
+var BALLOON_Y = oy - 36 + 137;
+function balloon() {
+    return big.balloon;
+}
+function showBig(now) {
+    // Moved off the timeline, the balloon stays when the copy goes back to its first frame: removed by hand.
+    big.balloon.removeMovieClip();
+    big.gotoAndStop(now ? "btn4" : 1);
+    bigArt._visible = now;
+    if (!now) {
+        return;
+    }
+    for (var k in big) {
+        var b = big[k];
+        if (b instanceof MovieClip && b != bigArt) {
+            b.swapDepths(2);
+            b._name = "balloon";
+            b._x = BALLOON_X - big._x;
+            b._y = BALLOON_Y - big._y;
+            return;
+        }
+    }
+}
+// The balloon's text field is made on its ninth frame, with Kaiba Corporation's name: the hall's from then on.
+function nameBalloon() {
+    var b = balloon();
+    if (b.comment != undefined && b.comment.text != NAME) {
+        b.comment.text = NAME;
+    }
+}
 
 // The map's own hover and click, as sisetuStart wires the other tiles: the help line, the sounds and the other tiles
 // greyed. Nothing while the map is locked (the startup steps, another screen opening).
@@ -192,12 +263,21 @@ function setOver(now) {
         GD.call("setHelpText", [""]);
         map.gray.gotoAndStop(1);
     }
-    glow._visible = now;
+    showBig(now);
 }
 hall.onEnterFrame = function () {
     var inside = frameMask.hitTest(_root._xmouse, _root._ymouse, true);
     restoreMap();
     setOver(inside && usable());
+    if (over) {
+        nameBalloon();
+    }
+    // Greyed while another tile is pointed at, as the game greys its own.
+    if (!over && map.gray._currentframe > 1) {
+        grey._alpha = Math.min(50, grey._alpha + GREY_STEP);
+    } else {
+        grey._alpha = 0;
+    }
 };
 var listener = {};
 listener.onMouseUp = function () {

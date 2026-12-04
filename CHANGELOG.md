@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **The Tag Duel Hall's tile on the map grows and names itself when you point at it**, as the game's own places do.
+  Pointing at Kaiba Corporation no longer leaves the hall's tile over its larger picture and name, and the hall dims
+  with the other places.
+
 ## v0.1.35 (2026-12-03)
 
 - **A black screen after the game's logos says why in Report a problem.** The report now shows whether the game's update

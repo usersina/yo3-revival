@@ -623,7 +623,11 @@ says otherwise.
 
 **Our Flash screens are made on the player's machine.** The hall tile (`tools/mod/flash/tag-hall`) is our own movie,
 compiled by `tools/mod/make-flash.py` into the DLL (`flash-movies.h`) and loaded into the map's `_root.yo3Hall` on the
-map's `sisetuStart` invoke. The team screen and Kaiba Corporation's tag start are the game's own movies with our script:
+map's `sisetuStart` invoke. The tile is drawn under `bg_menu` (`_root` depths below it), so that the game's hover,
+`bg_menu.sw` (sprite 98: per tile a frame with the tile's shape at 1.5 times and its name balloon, sprites 69-97 with a
+`comment` field), covers it as it covers the other tiles; `bg_menu.gray` (sprite 58) greys only the eight tiles, so the
+hall greys its own. The hall's hover is a copy of `sw` inside `bg_menu` at frame `btn4` (Kaiba Corporation's), moved
+one column right and one row up, with our picture and the balloon's text over it. The team screen and Kaiba Corporation's tag start are the game's own movies with our script:
 `yo3_data::swf::with_timeline` keeps `kaiba_main.swf`'s definitions, exports and classes and makes our script its whole
 timeline (`data/gfx/yo3_tag_team.swf`), `with_script` appends ours to its first frame (`yo3_kaiba_main.swf`). The
 launcher writes both among its added files (`added::screen_files`); the DLL's file redirect (`yo3_added_screen_path`)
