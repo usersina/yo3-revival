@@ -162,6 +162,21 @@ pub fn decks(world: &World, slot: u32) -> String {
     out
 }
 
+/// The player's own decks' cards for the Hall's Select Deck (`/web/tag/cards?r=ROW,ROW,...`, the connection DLL reading
+/// the game's deck store): per known CARD_Prop row a `row|<cid>_<art>|kind` line, the thumbnail as in [`decks`] and the
+/// card's kind (yo3_data::Card::kind) for the counts. Unknown rows and words are left out; at most 400 rows.
+pub fn cards(world: &World, query: &str) -> String {
+    let mut out = String::new();
+    let rows = query.strip_prefix("r=").unwrap_or("");
+    for row in rows.split(',').take(400).filter_map(|r| r.parse::<u16>().ok()) {
+        let Some(card) = world.cards.get(&row) else { continue };
+        let art = world.card_arts.get(&row).copied().unwrap_or(1).max(1);
+        let kind = world.card_kinds.get(&card.cid).copied().unwrap_or(1);
+        out.push_str(&format!("{row}|{}_{art}|{kind}\n", card.cid));
+    }
+    out
+}
+
 /// A choice from `/web/tag/choose?l=ID&o=ID&p=ID` (leader, its partner, the player's partner): None unless all three are
 /// NPC ids of this server.
 pub fn parse_choice(world: &World, query: &str) -> Option<Choice> {
@@ -195,6 +210,20 @@ mod tests {
         world.npc_decks.insert(125, deck(vec![2], vec![]));
         assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|1|4007_1\nm|1|4007_1\nm|2|4041_2\nm|3|5000_1\ne|4|6000_1\ns|5|7000_1\n\
             count|4|2|1|0|1|0|1|0|1|1\ndeck|2|\nm|2|4041_2\ns|5|7000_1\ncount|1|0|1|0|0|0|0|0|0|1\n");
+    }
+
+    /// The player's own decks (#97): each known row's thumbnail and kind, unknown rows and words left out.
+    #[test]
+    fn the_players_own_cards_come_with_their_thumbnail_and_kind_issue_97() {
+        let mut world = World::new(vec![]);
+        let card = |cid| crate::translate::CardStats { cid, atk: 0, def: 0, level: 0, attribute: 0, race: 0 };
+        world.cards.insert(1, card(4007));
+        world.cards.insert(3, card(5000));
+        world.card_kinds.insert(4007, 0);
+        world.card_kinds.insert(5000, 13);
+        world.card_arts.insert(3, 2);
+        assert_eq!(cards(&world, "r=1,2,x,3"), "1|4007_1|0\n3|5000_2|13\n");
+        assert_eq!(cards(&world, "q=1"), "");
     }
 
     /// The Hall's choice survives a restart (it lived in memory only before).

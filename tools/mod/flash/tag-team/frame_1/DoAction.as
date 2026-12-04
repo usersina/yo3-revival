@@ -23,6 +23,9 @@ var chars = {};
 var order = [];
 var pairs = [];
 var youName = "You";
+// Your deck: the name of one of your own decks (the game's deck store, through the DLL), the game's own last choice
+// (cursor_deck_name, the roster's `mydeck` line) until you pick another.
+var youDeck = "";
 var saved = undefined;
 function setRoster(text) {
     chars = {};
@@ -35,6 +38,8 @@ function setRoster(text) {
             pairs.push([Number(f[1]), Number(f[2])]);
         } else if (f[0] == "you") {
             youName = f[1];
+        } else if (f[0] == "mydeck") {
+            youDeck = f[1];
         } else if (f[0] == "choice") {
             saved = [Number(f[1]), Number(f[2]), Number(f[3])];
         } else if (f.length >= 6) {
@@ -219,16 +224,16 @@ function drawSeat(side, index) {
     var title = c ? c.titles[seat.level] : "";
     if (seat.slot == YOU) {
         label = youName;
-        title = "Your deck at Select Deck";
+        title = youDeck != "" ? youDeck : "Choose your deck";
     }
     setPlate(plate, label);
     setPlate(deck, title);
     deck.onRelease = function () {
-        if (seat.slot < 0) {
+        if (seat.slot < 0 && seat.slot != YOU) {
             openPicker(side, index);
             return;
         }
-        if (seat.slot >= 0 && picking == undefined && holder == undefined) {
+        if ((seat.slot >= 0 || seat.slot == YOU) && picking == undefined && holder == undefined) {
             openDecks(side, index);
         }
     };
@@ -437,8 +442,9 @@ duel.addEventListener("click", function () {
     }
     // The seats saved, then Kaiba Corporation opens with the leader picked (tools/mod/tag-hall.h).
     // The names follow for the janken's strips (each partner under its leader's name).
+    // Your deck's name last: the game's Select Deck after the talk starts on it and confirms it (the DLL).
     GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series,
-        chars[a.slot].name, chars[b.slot].name, chars[p.slot].name]);
+        chars[a.slot].name, chars[b.slot].name, chars[p.slot].name, youDeck]);
 });
 
 // A computer seat's deck: the game's Select Deck (deck_holder_d.swf, as the game shows it before a duel), listing that
@@ -482,6 +488,14 @@ function holderAnswer(name, params) {
     case "HolderCount":
         // The seat's deck is the one shown first.
         holder.selnum = holderSeat.level;
+        if (holderSeat.slot == YOU) {
+            holder.selnum = 0;
+            for (var y = 0; y < holderDecks.length; y++) {
+                if (holderDecks[y].title == youDeck) {
+                    holder.selnum = y;
+                }
+            }
+        }
         return [holderDecks.length];
     case "HolderList":
         return [params[0], params[1], holderDecks[params[1]].title];
@@ -536,7 +550,7 @@ screen.yo3Decks = function (text) {
 var holderTitle = "";
 function openDecks(side, index) {
     holderSeat = seats[side][index];
-    holderTitle = chars[holderSeat.slot].name + "'s Deck";
+    holderTitle = holderSeat.slot == YOU ? youName + "'s Deck" : chars[holderSeat.slot].name + "'s Deck";
     // The game's card window shows the card under the pointer, as it does at the game's own Select Deck.
     GD.call("YO3TagCardWindow", [true]);
     GD.call("playSE", ["SE_DECIDE"]);
@@ -558,7 +572,7 @@ function openDecks(side, index) {
                 gameCall = _global.gfx.io.GameDelegate.call;
                 _global.gfx.io.GameDelegate.call = holderCall;
             }
-            holder.HolderUpDate(holderSeat.level);
+            holder.HolderUpDate(holder.selnum != undefined ? holder.selnum : holderSeat.level);
             this.onEnterFrame = holdOpen;
         } else if (waited > 300) {
             delete this.onEnterFrame;
@@ -567,6 +581,9 @@ function openDecks(side, index) {
     };
     if (PREVIEW_DECKS_ONLY) {
         screen.yo3Decks(PREVIEW_DECKS);
+    } else if (holderSeat.slot == YOU) {
+        // Your own decks, from the game's deck store (the DLL: YO3TagMyDecks), answered as yo3Decks too.
+        GD.call("YO3TagMyDecks", []);
     } else {
         GD.call("YO3TagDecks", [holderSeat.slot]);
     }
@@ -604,7 +621,11 @@ function closeDecks(sel) {
         return;
     }
     _global.gfx.io.GameDelegate.call = gameCall;
-    if (sel >= 0 && sel < 3) {
+    if (holderSeat.slot == YOU) {
+        if (sel >= 0 && sel < holderDecks.length) {
+            youDeck = holderDecks[sel].title;
+        }
+    } else if (sel >= 0 && sel < 3) {
         holderSeat.level = sel;
     }
     screen.holderWatch.removeMovieClip();

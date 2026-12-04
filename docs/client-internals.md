@@ -699,6 +699,17 @@ the NPC cut-in background (`cutin_bg_npc%02d`) and the frequency option stays `m
 ones too. Checked live (2026-12-01): Joey's turns play his model, motions and lines, Mai's on the player's side hers.
 The game's own 2D figure mode (`showCharacter`, `npcFigure`) is code without a clip: the movie no longer has it.
 
+**Your decks.** The game keeps the player's decks in FileManager (`*0x82D2C8`): a `std::map<std::string, YO3Deck *>`
+at `+0x1000d4` (head `+0x1000f0`, size `+0x1000f4`; nodes: left `+0`, parent `+4`, right `+8`, value `+0x28`, isnil
+`+0x2D`; the game's own walk is `0x533730`), filled at player selection by `0x52F240` from the server folder's
+`players/<pname>/decks/*.y3d` (one entry per deck id). A deck (`0xC0` bytes, vtable `0x794BEC`) has its `deck_name` in
+its map (`+0x68`) and its rows in three `std::vector<ushort>` (begin `+0xC`, end `+0x10` of the parts at `+0x6c` main,
+`+0x84` side, `+0x9c` extra). `YO3TagMyDecks` reads it on the game thread when the team screen asks, never keeping the
+pointers (the store is rebuilt when decks change), and lists the decks of 40 to 60 main and at most 15 extra and side
+cards. Select Deck (`0x44B540`, its list built by `0x44CCD0` in the map's order, without the decks the game can't duel
+with) starts on `deckInfo`'s `cursor_deck_name`, row 0 if no deck has that name; it calls the movie's `HolderUpDate`,
+and its OK is the movie's `outproc(false)`, which calls `HolderOk` (that writes `cursor_deck_name` itself).
+
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's
 start), else `data/face/av%03d%1d.png` (`0x4F7FC0`), an NPC's from `data/face/np%03df%d.png`. The map has no
 `game/face00`, and `img://` of it in a movie of ours broke the movie; the team screen shows the generic `av0000.png` for

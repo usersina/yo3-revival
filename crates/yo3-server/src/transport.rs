@@ -357,6 +357,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                                     let you = hub.locked().online_name(&players);
                                     ("200 OK", crate::tag::roster(&world, choice, you.as_deref()))
                                 }
+                                "cards" => ("200 OK", crate::tag::cards(&world, query)),
                                 "decks" => match query.strip_prefix("c=").and_then(|c| c.parse::<u32>().ok()) {
                                     Some(slot) => ("200 OK", crate::tag::decks(&world, slot)),
                                     None => ("400 Bad Request", String::new()),

@@ -226,9 +226,24 @@ static void tag_janken_strips(void *movie) {
 
 /* A hall's tag duel just ended (its showAfterDuel came), and the map should open the hall again. */
 static int tag_after_duel, tag_reopen_hall;
+/* The deck chosen on the team screen: Select Deck's HolderUpDate starts its confirm (the movie's own OK, outproc(false),
+ * which calls HolderOk), sent a moment later from the next invoke on the game thread, once its preview has loaded. */
+static int tag_deck_wanted;
+static void *tag_deck_movie;
+static DWORD tag_deck_at;
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
+    if(tag_deck_movie && (int)(GetTickCount()-tag_deck_at)>=0) {
+        void *holder=tag_deck_movie; tag_deck_movie=NULL;
+        GfxValue no=gfx_bool(0);
+        gfx_invoke(holder,"_root.outproc",&no,1);
+        starter_log("[YO3 MOD] tag hall: your deck confirmed\r\n");
+    }
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
+    if(method && !strcmp(method,"HolderUpDate") && tag_deck_wanted && tag_hall_partner_id[0]) {
+        tag_deck_wanted=0; tag_deck_movie=movie; tag_deck_at=GetTickCount()+800;
+    }
+    if(method && !strcmp(method,"Janken.beginScene")) tag_deck_movie=NULL;
     /* The janken, before the duel's intro cut-ins: the talk is over. */
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
     if(method && !strcmp(method,"Janken.beginJanken")) tag_janken_strips(movie);
@@ -293,7 +308,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_pressed(BYTE
  * body in `body`, its length, or -1. */
 static int tag_hall_get(const char *route, char *body, int size) {
     static char reply[65536];
-    char request[512];
+    static char request[4096];
     int n=snprintf(request,sizeof request,"GET /session/%s/web/tag/%s HTTP/1.0\r\nConnection: close\r\n\r\n",cookie_hex,route);
     int got=n>0 && n<(int)sizeof request ? helper_request(request,n,reply,sizeof reply,5000) : 0;
     if(got<12 || memcmp(reply+9,"200",3)) return -1;
@@ -311,6 +326,12 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_roster(BYTE 
     void *movie=*(void **)(params+0x14);
     static char body[60000];
     if(!movie || tag_hall_get("roster",body,sizeof body)<0) { starter_log("[YO3 MOD] tag hall: no roster\r\n"); return; }
+    /* The deck the game's Select Deck starts on (deckInfo's cursor_deck_name): yours on the team screen until you choose. */
+    void *deck_info=game_deck_info(); char current[65];
+    if(deck_info && game_text(game_get(deck_info,0x68),"cursor_deck_name",current,sizeof current) && *current && !strchr(current,'\n')) {
+        size_t at=strlen(body);
+        snprintf(body+at,sizeof body-at,"%smydeck|%s\n",at && body[at-1]!='\n'?"\n":"",current);
+    }
     GfxValue text=gfx_text(body);
     gfx_invoke(movie,"_root.yo3Team.yo3Roster",&text,1);
 }
@@ -326,6 +347,95 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_decks(BYTE *
     snprintf(route,sizeof route,"decks?c=%u",(unsigned)args[0].v.number);
     if(tag_hall_get(route,body,sizeof body)<0) { starter_log("[YO3 MOD] tag hall: no decks\r\n"); body[0]=0; }
     GfxValue text=gfx_text(body);
+    gfx_invoke(movie,"_root.yo3Team.yo3Decks",&text,1);
+}
+
+/* The game's deck store (FileManager *0x82D2C8, filled at player selection by 0x52F240 from players/<pname>/decks): a
+ * std::map<std::string, YO3Deck *> whose head is at +0x1000f0 (nodes: left +0, parent +4, right +8, value +0x28, isnil
+ * +0x2D; the walk is the game's own increment 0x533730). Each deck's rows: main +0x6c, side +0x84, extra +0x9c, each a
+ * std::vector<ushort> at +0xC/+0x10. Read on the game thread, never kept: the store is rebuilt when decks change. */
+#define TAG_MY_DECKS 32
+typedef struct { char name[65]; const unsigned short *rows[3]; unsigned count[3]; } TagMyDeck;
+static unsigned tag_my_decks(TagMyDeck *out) {
+    BYTE *manager=*(BYTE **)game_address(0x82d2c8);
+    if(!manager) return 0;
+    BYTE *head=*(BYTE **)(manager+0x1000f0);
+    unsigned size=*(unsigned *)(manager+0x1000f4), n=0;
+    if(!head || size>1000) return 0;
+    BYTE *node=*(BYTE **)head;
+    for(unsigned steps=0; node && node!=head && steps<=size && n<TAG_MY_DECKS; ++steps) {
+        BYTE *deck=*(BYTE **)(node+0x28);
+        TagMyDeck *d=&out[n];
+        int ok=deck && game_text(game_get(deck,0x68),"deck_name",d->name,sizeof d->name) && d->name[0];
+        static const unsigned at[3]={0x6c,0x9c,0x84}; /* main, extra, side: the holder's m, e, s */
+        for(unsigned k=0;ok && k<3;++k) {
+            DWORD begin=*(DWORD *)(deck+at[k]+0xc), end=*(DWORD *)(deck+at[k]+0x10);
+            if(end<begin || (end-begin)%2 || (end-begin)/2>60) { ok=0; break; }
+            d->rows[k]=(const unsigned short *)begin; d->count[k]=(end-begin)/2;
+        }
+        /* A deck the game could duel with: 40 to 60 main, at most 15 extra and side (its own check skips the rest). */
+        if(ok && d->count[0]>=40 && d->count[1]<=15 && d->count[2]<=15) ++n;
+        if(!*(BYTE *)(*(BYTE **)(node+8)+0x2d)) {
+            node=*(BYTE **)(node+8);
+            while(!*(BYTE *)(*(BYTE **)node+0x2d)) node=*(BYTE **)node;
+        } else {
+            BYTE *up=*(BYTE **)(node+4);
+            while(!*(BYTE *)(up+0x2d) && node==*(BYTE **)(up+8)) { node=up; up=*(BYTE **)(up+4); }
+            node=up;
+        }
+    }
+    return n;
+}
+
+/* YO3TagMyDecks(): your own decks for the team screen's Select Deck, in the format of YO3TagDecks (tag.rs `decks`), as
+ * yo3Decks(text): the rows from the game's deck store, each row's picture and kind from the server (/web/tag/cards). */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    if(!movie) return;
+    static TagMyDeck decks[TAG_MY_DECKS];
+    static unsigned short unique[400];
+    static char route[3000], known[60000], out[60000];
+    static struct { char art[24]; int kind; } info[0x4000];
+    unsigned n=tag_my_decks(decks), u=0;
+    for(unsigned i=0;i<n;++i) for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k];++j) {
+        unsigned short row=decks[i].rows[k][j];
+        unsigned seen=0;
+        for(unsigned x=0;x<u && !seen;++x) seen=unique[x]==row;
+        if(!seen && u<400 && row<0x4000) unique[u++]=row;
+    }
+    int len=snprintf(route,sizeof route,"cards?r=");
+    for(unsigned x=0;x<u && len<(int)sizeof route-8;++x) len+=snprintf(route+len,sizeof route-len,"%s%u",x?",":"",unique[x]);
+    for(unsigned x=0;x<u;++x) info[unique[x]].art[0]=0;
+    if(u && tag_hall_get(route,known,sizeof known)>=0) {
+        for(char *line=known; line && *line; ) {
+            char *next=strchr(line,'\n'); if(next) *next++=0;
+            unsigned row; char art[24]; int kind;
+            if(sscanf(line,"%u|%23[^|]|%d",&row,art,&kind)==3 && row<0x4000) { snprintf(info[row].art,sizeof info[row].art,"%s",art); info[row].kind=kind; }
+            line=next;
+        }
+    }
+    len=0; out[0]=0;
+    static const char tags[3]={'m','e','s'};
+    for(unsigned i=0;i<n && len<(int)sizeof out-200;++i) {
+        for(char *c=decks[i].name;*c;++c) if(*c=='|') *c=' ';
+        len+=snprintf(out+len,sizeof out-len,"deck|%u|%s\n",i,decks[i].name);
+        unsigned counts[10]={0};
+        for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k] && len<(int)sizeof out-200;++j) {
+            unsigned row=decks[i].rows[k][j];
+            if(row>=0x4000 || !info[row].art[0]) continue;
+            len+=snprintf(out+len,sizeof out-len,"%c|%u|%s\n",tags[k],row,info[row].art);
+            int kind=info[row].kind;
+            if(k==0) { counts[0]++; counts[kind==0?1:kind==4||kind==5?3:kind==13?4:kind==14?5:2]++; }
+            else if(k==1) { counts[6]++; counts[kind>=17&&kind<=19?8:7]++; }
+            else counts[9]++;
+        }
+        len+=snprintf(out+len,sizeof out-len,"count|%u|%u|%u|%u|%u|%u|%u|%u|%u|%u\n",counts[0],counts[1],counts[2],counts[3],
+            counts[4],counts[5],counts[6],counts[7],counts[8],counts[9]);
+    }
+    BYTE *manager=*(BYTE **)game_address(0x82d2c8);
+    char note[128]; snprintf(note,sizeof note,"[YO3 MOD] tag hall: %u own decks of %u, %u cards\r\n",n,manager?*(unsigned *)(manager+0x1000f4):0,u);
+    starter_log(note);
+    GfxValue text=gfx_text(out);
     gfx_invoke(movie,"_root.yo3Team.yo3Decks",&text,1);
 }
 
@@ -443,6 +553,18 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
         snprintf(tag_janken_names[i],sizeof tag_janken_names[i],"%s",text?text:"");
     }
     if(!tag_janken_names[1][0] || !tag_janken_names[2][0]) tag_janken_names[0][0]=0;
+    /* Your deck (its 8th argument, a name from YO3TagMyDecks): the game's Select Deck starts on it and is confirmed for you. */
+    const char *deck=count>=8?yo3_gfx_string((const Yo3Gfx *)&args[7]):NULL;
+    tag_deck_wanted=0;
+    void *deck_info=deck && *deck && strlen(deck)<65 ? game_deck_info() : NULL;
+    if(deck_info) {
+        void *map=game_get(deck_info,0x68);
+        GameString key,value; game_string(&key,"cursor_deck_name"); game_string(&value,deck);
+        ((void (__attribute__((thiscall)) *)(void *,GameString,GameString))(*(DWORD **)map)[0xc/4])(map,key,value);
+        void *config=*(void **)game_address(0x82ec10), *manager=*(void **)game_address(0x82d2c8);
+        if(config && manager) ((int (__attribute__((thiscall)) *)(void *,void *))game_address(0x52e200))(config,manager);
+        tag_deck_wanted=1;
+    }
     gfx_invoke(movie,"_root.goCpuDuel",NULL,0);
 }
 
@@ -471,6 +593,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_register(processor,"YO3TagRoster",(void *)tag_hall_roster);
     tag_hall_register(processor,"YO3TagDuel",(void *)tag_hall_duel);
     tag_hall_register(processor,"YO3TagDecks",(void *)tag_hall_decks);
+    tag_hall_register(processor,"YO3TagMyDecks",(void *)tag_hall_my_decks);
     tag_hall_register(processor,"YO3TagCard",(void *)tag_hall_card);
     tag_hall_register(processor,"YO3TagCardWindow",(void *)tag_hall_card_window);
     tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);

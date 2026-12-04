@@ -20,6 +20,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   with the other places.
 - **The janken of a tag duel shows both partners**: each partner's face and name under their leader's, as the duel
   shows them under each portrait.
+- **Choose your own deck on the Tag Duel Hall's team screen**: your seat lists your decks with their cards, as it does
+  for the characters, and the duel uses the one you chose without asking again.
 - **After a tag duel, the opposing partner stands beside their leader** for the leader's lines, and you go back to the
   Tag Duel Hall's team screen, your team kept, instead of Kaiba Corporation's character list.
 
