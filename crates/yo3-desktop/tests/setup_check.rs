@@ -1,7 +1,7 @@
 //! The setup wizard's folder checks (#28) against fake game folders: none, the wrong build, missing data, read-only
 //! and a non-ASCII path; with the real game when it is installed.
 use std::path::{Path, PathBuf};
-use yo3_desktop::setup_check::{Check, State, fingerprint, game_lines, passes};
+use yo3_desktop::setup_check::{Check, Spelling, State, fingerprint, folder_name_line, game_lines, passes};
 #[path = "../../yo3-launcher/tests/common/mod.rs"]
 #[allow(dead_code, reason = "shared fixtures; this file uses only the game image")]
 mod common;
@@ -107,4 +107,15 @@ fn a_wrong_folder_never_reads_as_our_files_needing_repair() {
     assert_eq!(state(&lines, Check::Game), Some(State::Fail));
     assert_eq!(state(&lines, Check::Ours), None, "{lines:?}");
     assert_eq!(state(&lines, Check::Runtimes), None, "nothing to check the runtimes against");
+}
+
+/// A folder Windows' code page can't spell and without a short name can't start the game (the original game crashes
+/// there too): a warning that names the fix. A spelled folder, or one with a short name PLAY uses, says nothing.
+#[test]
+fn a_folder_the_game_cant_start_from_says_how_to_fix_it() {
+    assert_eq!(folder_name_line(Spelling::Spelled), None);
+    assert_eq!(folder_name_line(Spelling::ShortName), None);
+    let line = folder_name_line(Spelling::Unspellable).expect("a warning");
+    assert_eq!((line.check, line.state), (Check::Game, State::Warn));
+    assert!(line.sentence.contains("only English letters") && line.sentence.contains("C:\\Games\\Yu-Gi-Oh! ONLINE 3"), "{}", line.sentence);
 }

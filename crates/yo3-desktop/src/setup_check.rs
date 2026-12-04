@@ -109,7 +109,43 @@ pub fn game_lines(dir: &Path) -> Vec<Line> {
         Err(error) => Line::new(Check::Data, State::Fail, "Game data can't be read. Reinstall the game, or choose a complete copy.", Some(format!("{error:#}"))),
     });
     lines.push(write_access(dir));
+    #[cfg(windows)]
+    if let Some(line) = folder_name_line(spelling(dir)) { lines.push(line) }
     lines
+}
+
+/// Whether the game can open its files from `dir`: it opens them with ANSI paths, so a folder name Windows' code page
+/// can't spell (Chinese letters on an English Windows) crashes it, the original game too. PLAY and direct start then use
+/// the folder's short (8.3) name; without one nothing can start it (`tools/mod/path-spell.h`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spelling { Spelled, ShortName, Unspellable }
+
+/// The warning for a folder the game can't be started from, none otherwise.
+pub fn folder_name_line(spelling: Spelling) -> Option<Line> {
+    (spelling == Spelling::Unspellable).then(|| Line::new(Check::Game, State::Warn,
+        "Windows can't spell this folder's name in its language setting, and the drive keeps no short names, so the game \
+         can't start from it. Move the game to a folder whose name has only English letters, such as \
+         C:\\Games\\Yu-Gi-Oh! ONLINE 3, and choose that one.", None))
+}
+
+#[cfg(windows)]
+fn spelling(dir: &Path) -> Spelling {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Globalization::{CP_ACP, WC_NO_BEST_FIT_CHARS, WideCharToMultiByte};
+    use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
+    fn spells(wide: &[u16]) -> bool {
+        let mut lost = 0;
+        // SAFETY: `wide` ends in a NUL; asking only for the length writes nothing but `lost`.
+        unsafe { WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, wide.as_ptr(), -1, std::ptr::null_mut(), 0, std::ptr::null(), &mut lost) > 0 && lost == 0 }
+    }
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+    if spells(&wide) { return Spelling::Spelled }
+    let mut short = vec![0u16; 1024];
+    // SAFETY: `wide` ends in a NUL and `short` holds its stated length.
+    let n = unsafe { GetShortPathNameW(wide.as_ptr(), short.as_mut_ptr(), short.len() as u32) } as usize;
+    if n == 0 || n >= short.len() { return Spelling::Unspellable }
+    short.truncate(n + 1);
+    if spells(&short) { Spelling::ShortName } else { Spelling::Unspellable }
 }
 
 /// Direct start puts a small loader beside `yo3.exe`: can we write there?
