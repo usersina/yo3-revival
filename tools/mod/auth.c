@@ -26,6 +26,7 @@ __declspec(dllexport) const Yo3ModMetadata Yo3ModInfo __attribute__((section(".y
     {'Y','O','3','M','O','D','0','2'}, YO3_MOD_ABI, YO3_BUILD_VERSION, YO3_BUILD_COMMIT
 };
 static int mod_ready;
+static void diagnostics_ready(void); /* diagnostics.h */
 static LONG reported_ready;
 __declspec(dllexport) DWORD WINAPI Yo3ModReady(void *unused) {
     (void)unused;
@@ -37,6 +38,7 @@ __declspec(dllexport) DWORD WINAPI Yo3ModReady(void *unused) {
         mod_log("[YO3 MOD] system: ANSI code page %u, OEM code page %u, UI language 0x%04x, user locale 0x%04lx",
                 GetACP(), GetOEMCP(), (unsigned)GetUserDefaultUILanguage(), (unsigned long)GetUserDefaultLCID());
         survey_run(); /* what else runs in the game (#68): outside DllMain, before the game does */
+        diagnostics_ready(); /* the game's trace unbuffered, its default language and font (#108) */
     }
     return mod_ready ? YO3_MOD_ABI : 0;
 }
@@ -233,6 +235,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "signout.h"
 #include "chat-filter.h"
 #include "teardown.h"
+#include "diagnostics.h"
 
 /* The automatic loader delegates the API call that triggered initialization here once, outside DllMain. */
 __declspec(dllexport) void *WINAPI Yo3ModApi(unsigned id) {
@@ -300,6 +303,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     chat_filter_install(); /* the chat's word filter off; another build keeps its filter */
     web_links_install(); /* the old website links to the host's pages; a game without ShellExecuteA has none */
     duel_numbers_install(); /* an infinite ATK shows as "\u221e"; before the UI probe, which watches the Flash calls through it */
+    diagnostics_install(); /* each Flash movie loaded and the game's error boxes in the log (#108); never a reason to refuse */
     ui_probe_install(); /* debugging aid, off unless YO3_UI_PROBE is set; never a reason to refuse the game */
     mod_ready = 1;
     return mod_ready;

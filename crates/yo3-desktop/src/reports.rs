@@ -59,7 +59,7 @@ impl Report {
         let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok();
         let mut metadata=serde_json::json!({"format":2,"created":logs::now(),"preview":self.preview,"personal_data_filtered":remove_personal,
             "release":yo3_tunnel::BUILD_VERSION,"commit":yo3_tunnel::BUILD_COMMIT,"protocol":yo3_tunnel::PROTOCOL_VERSION,"mod_abi":yo3_tunnel::MOD_ABI,
-            "os":std::env::consts::OS,"arch":std::env::consts::ARCH,"note":"User-created report. Credentials, databases, profiles and game files are excluded. Personal filtering omits client/packet/engine traces and player activity, and masks common user paths and network addresses; review remaining text before sharing. Nothing is uploaded."});
+            "os":std::env::consts::OS,"arch":std::env::consts::ARCH,"note":"User-created report. Credentials, databases, profiles and game files are excluded. Personal filtering keeps the game's trace with players' names, ids, chat, mail and profile texts omitted and its binary dumps left out, omits packet/engine traces and player activity, and masks common user paths and network addresses; review remaining text before sharing. Nothing is uploaded."});
         if let Some((context,_,system))=bug {
             metadata["context"]=clean_context(context,home.as_deref(),remove_personal);
             metadata["system"]=clean_context(&serde_json::to_value(system)?,home.as_deref(),remove_personal);
@@ -67,6 +67,13 @@ impl Report {
         add("report.json".into(),serde_json::to_string_pretty(&metadata)?)?;
         if let Some((_,markdown,_))=bug {add("bug-report.md".into(),filter_narrative(markdown,home.as_deref(),remove_personal))?;}
         let current = logs::records(&self.root)?;
+        let mut names = Vec::new();
+        if remove_personal { for record in &self.files {
+            if record.name.ends_with(".json") || !current.iter().any(|r| r.name == record.name) { continue }
+            let Ok(file) = std::fs::File::open(self.root.join(&record.name)) else { continue };
+            let mut bytes = Vec::new(); let _ = file.take(logs::PART_BYTES + 16384).read_to_end(&mut bytes);
+            learn_names(&String::from_utf8_lossy(&bytes), &mut names);
+        } }
         let mut remaining = logs::RETAIN_BYTES;
         for record in &self.files {
             // Re-inventory at export; a file removed/changed into a symlink since preview is skipped.
@@ -82,7 +89,7 @@ impl Report {
                     if let Some(text) = field.as_str() { *field = clean(text, home.as_deref(), remove_personal).into(); }
                 } }
                 serde_json::to_string_pretty(&value)?
-            } else { sanitize(&String::from_utf8_lossy(&bytes), home.as_deref(), remove_personal) };
+            } else { sanitize_with(&String::from_utf8_lossy(&bytes), home.as_deref(), remove_personal, &names) };
             add(format!("sessions/{}", record.name),text)?;
         }
         Ok(files)
@@ -132,7 +139,9 @@ fn clean_context(value: &serde_json::Value, home: Option<&str>, remove_personal:
         _=>value.clone(),
     }
 }
-fn sanitize(text: &str, home: Option<&str>, remove_personal: bool) -> String {
+fn sanitize(text: &str, home: Option<&str>, remove_personal: bool) -> String { sanitize_with(text, home, remove_personal, &[]) }
+/// A session log, `names` the players' names the game's trace showed anywhere in the report (`learn_names`).
+fn sanitize_with(text: &str, home: Option<&str>, remove_personal: bool, names: &[String]) -> String {
     let mut out = String::new(); let mut private_key = false;
     for line in text.lines() {
         if line.contains("-----BEGIN") && line.contains("PRIVATE KEY-----") { private_key = true; }
@@ -141,21 +150,131 @@ fn sanitize(text: &str, home: Option<&str>, remove_personal: bool) -> String {
         // A yo3-log/1 line: each of its texts filtered as a line would be (a JSON-escaped path wouldn't match as text),
         // the line left out when its message or a field names a person.
         else if line.starts_with('{') && let Ok(serde_json::Value::Object(mut event)) = serde_json::from_str::<serde_json::Value>(line) {
+            let src = event.get("src").and_then(|s| s.as_str()).unwrap_or_default().to_owned();
             let msg = event.get("msg").and_then(|m| m.as_str()).unwrap_or_default().to_owned();
-            let personal = remove_personal && (personal_line(&msg) || event.keys().any(|k| ["user", "player", "peer"].contains(&k.as_str()))
-                || event.get("topic").and_then(|t| t.as_str()) == Some("tls") || logs::is_trace(line));
-            if personal { continue }
+            if remove_personal {
+                let personal_fields = event.keys().any(|k| ["user", "player", "peer"].contains(&k.as_str()));
+                match src.as_str() {
+                    "client" | "dll" if !personal_fields => {
+                        let Some(kept) = game_line(&src, &msg) else { continue };
+                        event.insert("msg".into(), kept.into());
+                    }
+                    _ => if personal_fields || personal_line(&msg) || event.get("topic").and_then(|t| t.as_str()) == Some("tls") || logs::is_trace(line) { continue },
+                }
+            }
             for (key, value) in event.iter_mut() {
-                if let serde_json::Value::String(text) = value && !["ts", "level", "src", "session"].contains(&key.as_str()) { *text = clean(text, home, remove_personal) }
+                if let serde_json::Value::String(text) = value && !["ts", "level", "src", "session"].contains(&key.as_str()) { *text = scrub_names(&clean(text, home, remove_personal), names) }
             }
             out.push_str(&logs::log_line(&event)); out.push('\n');
         }
-        else if !remove_personal || !personal_line(line) { out.push_str(&clean(line, home, remove_personal)); out.push('\n'); }
+        else if !remove_personal { out.push_str(&clean(line, home, remove_personal)); out.push('\n'); }
+        else {
+            let marked = [("[YO3 MOD] ", "dll"), ("[YO3 CLIENT] ", "client")].iter().find_map(|(marker, src)| line.find(marker).map(|at| (*src, at + marker.len())));
+            let kept = match marked { Some((src, at)) => game_line(src, &line[at..]).map(|msg| format!("{}{msg}", &line[..at])), None => (!personal_line(line)).then(|| line.to_owned()) };
+            if let Some(kept) = kept { out.push_str(&scrub_names(&clean(&kept, home, remove_personal), names)); out.push('\n'); }
+        }
     }
     out
 }
+/// The game's own lines (its trace) and the connection DLL's, as a filtered report keeps them: every line, with only what
+/// names or speaks for a person taken out (#108: a report that left the game's trace out couldn't show how far a start
+/// got). The game's trace prints each packet's fields (`  pname = Yugi`, `plist pid=1001 id=0 lv=1 name=Yugi`,
+/// `uname : [Yugi]`): a personal field's value becomes `<omitted>`. A hex dump's row (a binary field: avatars, decks,
+/// names in UTF-16) is left out, and free text that is neither a field nor a step gets the general word check. The DLL's lines name no one (system, survey, files, movies); they go through as they are.
+fn game_line(src: &str, msg: &str) -> Option<String> {
+    if src != "client" { return Some(msg.to_owned()) }
+    let trimmed = msg.trim();
+    if let Some((offset, bytes)) = trimmed.split_once(": ") && !offset.is_empty() && offset.chars().all(|c| c.is_ascii_hexdigit())
+        && bytes.split(' ').all(|b| b.len() == 2 && b.chars().all(|c| c.is_ascii_hexdigit())) { return None }
+    let field = trimmed.split_once(" = ").is_some_and(|(key, _)| is_word(key));
+    let step = trimmed.split_once(".cpp L").is_some_and(|(file, rest)| is_word(file) && rest.split_once(" : ").is_some_and(|(n, _)| n.chars().all(|c| c.is_ascii_digit())));
+    // free text, neither a field nor a step (`LoginWindow.cpp L280 : connect success.`): the general word check
+    if !field && !step && personal_words(trimmed) { return None }
+    let mut line = msg.to_owned();
+    // `  key = value`: one packet field
+    if let Some((key, value)) = trimmed.split_once(" = ") && is_word(key) && personal_field(key, value) {
+        line = format!("{}{key} = <omitted>", &msg[..msg.len() - msg.trim_start().len()]);
+    }
+    // `key : [value]`
+    let mut from = 0;
+    while let Some(at) = line[from..].find(" : [").map(|n| from + n) {
+        let key = line[..at].rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or_default().to_owned();
+        let close = line[at + 4..].find(']').map_or(line.len(), |n| at + 4 + n);
+        if personal_field(&key, &line[at + 4..close]) { line.replace_range(at + 4..close, "<omitted>"); }
+        from = at + 4;
+    }
+    // `key=value` words: a name may have spaces, so a personal value runs to the next `key=` word
+    if line.contains('=') {
+        let mut out = Vec::new(); let mut omitting = false;
+        for word in line.split(' ') {
+            match word.split_once('=') {
+                Some((key, value)) if is_word(key) => { omitting = personal_field(key, value); out.push(if omitting { format!("{key}=<omitted>") } else { word.to_owned() }); }
+                _ if omitting => {}
+                _ => out.push(word.to_owned()),
+            }
+        }
+        line = out.join(" ");
+    }
+    Some(line)
+}
+fn is_word(key: &str) -> bool { !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') }
+/// A packet field that names or speaks for a person: names (`pname`, `uname`, `team_name`, `deck_name`…, a number
+/// under such a key is a text id and stays), the ids of players, chat, mail, comments, profile texts, country.
+fn personal_field(key: &str, value: &str) -> bool {
+    let key = key.to_ascii_lowercase(); let value = value.trim();
+    if value.is_empty() || value == "<omitted>" { return false }
+    if ["user_id", "player_id", "uid", "pid", "from_id", "to_id", "friend_id", "target_id", "sender_id", "receiver_id", "account_id"].contains(&key.as_str()) { return true }
+    if value.chars().all(|c| c.is_ascii_digit() || c == '-') { return false }
+    ["name", "comment", "speech", "chat", "body", "mail", "message", "msg", "subject", "description", "discription", "text", "country", "sender", "receiver", "friend", "partner", "opponent"]
+        .iter().any(|part| key.contains(part))
+}
+/// The players' names the game's trace shows in a report's logs, to scrub wherever else they appear (a name in a line
+/// whose shape `game_line` doesn't know). Three letters or more, not a number.
+fn learn_names(text: &str, names: &mut Vec<String>) {
+    for line in text.lines() {
+        let Some(msg) = (if line.starts_with('{') { serde_json::from_str::<serde_json::Value>(line).ok()
+                .filter(|e| e.get("src").and_then(|s| s.as_str()) == Some("client")).and_then(|e| e.get("msg").and_then(|m| m.as_str()).map(str::to_owned)) }
+            else { line.find("[YO3 CLIENT] ").map(|at| line[at + 13..].to_owned()) }) else { continue };
+        let mut found = Vec::new();
+        let trimmed = msg.trim();
+        if let Some((key, value)) = trimmed.split_once(" = ") && is_word(key) { found.push((key.to_owned(), value.trim().to_owned())); }
+        for (at, _) in msg.match_indices(" : [") {
+            let key = msg[..at].rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or_default();
+            if let Some(close) = msg[at + 4..].find(']') { found.push((key.to_owned(), msg[at + 4..at + 4 + close].to_owned())); }
+        }
+        let words: Vec<&str> = msg.split(' ').collect();
+        for (i, word) in words.iter().enumerate() {
+            if let Some((key, value)) = word.split_once('=') && is_word(key) {
+                let rest = words[i + 1..].iter().take_while(|w| !w.split_once('=').is_some_and(|(k, _)| is_word(k))).copied().collect::<Vec<_>>();
+                found.push((key.to_owned(), std::iter::once(value).chain(rest).collect::<Vec<_>>().join(" ").trim().to_owned()));
+            }
+        }
+        for (key, value) in found {
+            let key = key.to_ascii_lowercase();
+            let player = ["pname", "uname", "name", "player_name", "team_name", "from_name", "to_name", "sender", "receiver"].contains(&key.as_str());
+            if player && value.chars().count() >= 3 && !value.chars().all(|c| c.is_ascii_digit()) && !names.contains(&value) { names.push(value); }
+        }
+    }
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+}
+/// Each learned name, where it stands as a word of its own, as `<name>`.
+fn scrub_names(text: &str, names: &[String]) -> String {
+    let mut text = text.to_owned();
+    for name in names {
+        let mut from = 0;
+        while let Some(at) = text[from..].find(name.as_str()).map(|n| from + n) {
+            let end = at + name.len();
+            let before = text[..at].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+            let after = text[end..].chars().next().is_none_or(|c| !c.is_alphanumeric());
+            if before && after { text.replace_range(at..end, "<name>"); from = at + "<name>".len(); } else { from = end; }
+        }
+    }
+    text
+}
 fn personal_line(line: &str) -> bool {
-    if logs::is_trace(line) || line.contains("[tls]") || line.contains("] <-") || line.contains("] ->") { return true }
+    logs::is_trace(line) || line.contains("[tls]") || line.contains("] <-") || line.contains("] ->") || personal_words(line)
+}
+fn personal_words(line: &str) -> bool {
     line.split(|c:char| !c.is_alphanumeric() && c != '_').any(|word| ["player", "player_id", "user", "user_id", "username", "account", "name", "chat", "mail", "friend", "team", "trade"].iter().any(|w| word.eq_ignore_ascii_case(w)))
 }
 fn clean(text: &str, home: Option<&str>, remove_personal: bool) -> String {

@@ -30,6 +30,34 @@ fn export_can_filter_personal_data_without_destroying_the_original_diagnostics()
     let again=root.join("full-again.zip"); report.export(&again).unwrap(); assert!(archive_text(&again).contains("private chat 日本語"));
     std::fs::remove_dir_all(root).unwrap();
 }
+/// #108: a filtered report left out the game's whole trace and the DLL's language lines, so a game that went black
+/// after its logos showed nothing of how far it got. Every line stays; only what names or speaks for a person goes:
+/// personal packet fields' values, the hex rows of binary fields, the learned names wherever else they appear.
+#[test]
+fn filtered_reports_keep_the_games_trace_without_what_names_a_person() {
+    let root=std::env::temp_dir().join(format!("yo3-report-trace-{}",std::process::id())); let _=std::fs::remove_dir_all(&root);
+    let log=Session::start(&root,"game",None).unwrap();
+    for line in ["[YO3 MOD] system: ANSI code page 936, OEM code page 936, UI language 0x0804, user locale 0x0804",
+        "[YO3 MOD] Survey: Winsock provider name=\"MSAFD Tcpip [TCP/IP]\" path=C:\\Windows\\system32\\mswsock.dll microsoft=1",
+        "[YO3 MOD] flash: data/gfx/intro_logo.swf loaded",
+        "[YO3 CLIENT] Irrlicht Engine version 1.5", "[YO3 CLIENT] LoginWindow.cpp L280 : connect success.",
+        "[YO3 CLIENT]      request = 8602", "[YO3 CLIENT]      uname = Alice Smith", "[YO3 CLIENT]      user_id = 4242",
+        "[YO3 CLIENT]      dpoint = 5000", "[YO3 CLIENT]      duelRequestName = 17", "[YO3 CLIENT]      chat_str = meet me at noon",
+        "[YO3 CLIENT]      deck_name = Secret Tech", "[YO3 CLIENT]      country = GB", "[YO3 CLIENT] 10: 41 00 6c 00 69 00 63 00",
+        "[YO3 CLIENT] LoginWindow.cpp L458 : uname : [Alice Smith]",
+        "[YO3 CLIENT] LoginWindow.cpp L528 : plist pid=4242 id=0 lv=1 name=Alice Smith",
+        "[YO3 CLIENT] MapWindow.cpp L90 : Alice Smith entered the map", "[YO3 CLIENT] Alice says private chat",
+        "[YO3 CLIENT] ChatWindow.cpp L339 : front server : chat room list success!"] { log.line(line); }
+    let report=Report::prepare(&root,None).unwrap();
+    let filtered=root.join("filtered.zip"); report.export_with_privacy(&filtered,true).unwrap(); let text=archive_text(&filtered);
+    for kept in ["ANSI code page 936","user locale 0x0804","mswsock.dll","intro_logo.swf loaded","Irrlicht Engine version 1.5","connect success",
+        "request = 8602","uname = <omitted>","user_id = <omitted>","dpoint = 5000","duelRequestName = 17","chat_str = <omitted>","deck_name = <omitted>",
+        "country = <omitted>","uname : [<omitted>]","plist pid=<omitted> id=0 lv=1 name=<omitted>","<name> entered the map","chat room list success"] {
+        assert!(text.contains(kept),"{kept}: {text}");
+    }
+    for gone in ["Alice","4242","meet me","Secret Tech","GB","41 00 6c","private chat"] {assert!(!text.contains(gone),"{gone}: {text}");}
+    std::fs::remove_dir_all(root).unwrap();
+}
 #[cfg(unix)]
 #[test]
 fn private_profile_and_log_directories_protect_wine_created_files() {
