@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.37 (2026-12-04)
 
 - **The Tag Duel Hall's team screen has a new look**, designed for the project: a TAG DUEL title with the rules under it
   (no time limit, your banlist and the starting LP), YOUR TEAM and OPPONENTS headers, a 1st and 2nd badge on each seat
