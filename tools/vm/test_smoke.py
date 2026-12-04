@@ -48,6 +48,16 @@ class Checks(unittest.TestCase):
         missed = smoke.checks(log.replace('0x2136', '0x2137'), 7)
         self.assertEqual((missed['auto-join'], missed['chat']), (False, False))
 
+    def test_the_online_retry_reads_the_log_after_the_start(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d, 'server.log')
+            log.write_text('INFO [tls] launcher 1 connected conn=front\n')
+            start = log.stat().st_size
+            self.assertFalse(smoke.wait_for(log, start, 'conn=front', 0), 'an earlier connection does not count')
+            with open(log, 'a') as f:
+                f.write('INFO [tls] launcher 1 connected peer=192.168.122.71:60666 user=1001 conn=front\n')
+            self.assertTrue(smoke.wait_for(log, start, 'conn=front', 0))
+
 
 if __name__ == '__main__':
     unittest.main()

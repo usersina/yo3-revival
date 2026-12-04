@@ -168,10 +168,21 @@ def smoke(args):
         time.sleep(60)  # a first start after a restart or a new Documents folder took over 40 s to its title
         shot('1-title')
         # The title's menu slides in after the click: a slow first start (a restart, a Korean game) took over 5 s.
-        for name, point, wait in (('2-menu', title, 12), ('3-select-player', online, 10), ('4-map', player, 18)):
-            vm('click', args.vm, *map(str, at(origin, point)))
-            time.sleep(wait)
-            shot(name)
+        vm('click', args.vm, *map(str, at(origin, title)))
+        time.sleep(12)
+        shot('2-menu')
+        # ONLINE connects the game to the server. A click before the menu has slid in is lost (a slow first start after
+        # a restart): click it again, up to three times in all, until the server sees the game's connection.
+        for attempt in range(3):
+            vm('click', args.vm, *map(str, at(origin, online)))
+            if wait_for(server_dir / 'server.log', log_start, 'conn=front', 12):
+                break
+            print(f'the game has not connected after ONLINE (try {attempt + 1}); clicking it again')
+        time.sleep(4)
+        shot('3-select-player')
+        vm('click', args.vm, *map(str, at(origin, player)))
+        time.sleep(18)
+        shot('4-map')
         vm('click', args.vm, *map(str, at(origin, chat_input)))
         vm('type', args.vm, f'vm smoke {nonce}')
         vm('key', args.vm, 'ret')
@@ -201,6 +212,19 @@ def smoke(args):
         print(f'{"PASS" if ok else "FAIL"}  {name}')
     print(f'screenshots and server log: {out}')
     return 0 if results and all(results.values()) else 1
+
+
+def wait_for(log, start, text, seconds):
+    """Whether `text` shows in the server log after byte `start` within `seconds`."""
+    deadline = time.monotonic() + seconds
+    while True:
+        with open(log, errors='replace') as f:
+            f.seek(start)
+            if text in f.read():
+                return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(1)
 
 
 def guest_share():
