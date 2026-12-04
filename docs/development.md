@@ -793,6 +793,12 @@ tools/docs/docs-check.py --root /absolute/path/to/extracted/yo3-revival-scripts
 tools/docs/docs-check.py --root /absolute/path/to/extracted/yo3-revival-server
 ```
 
+The Windows archives are also checked for what their programs and DLLs load (`tools/release/check-imports.py DIR`):
+each may import only Windows' own DLLs or files in the bundle. v0.1.36 to v0.1.38 shipped a `yo3-auth.dll` that
+needed MinGW's `libgcc_s_dw2-1.dll`: 64-bit division from gcc's runtime, first used by the Tag Duel Hall's code (#97),
+and `-shared` links that runtime as a DLL by default. Wine and a machine with MinGW have it, a player's Windows doesn't,
+and the game never started. `tools/mod/build.sh` links gcc's runtime in (`-static-libgcc`).
+
 Check the real app and scripts from extracted archives, including paths with spaces and non-default ports/data
 folders. Verify Linux/Wine and native Windows separately. Native Windows 11 checks cover Desktop/Scripts hosting
 and play, starter setup, a complete NPC duel, log export and updater activation. Windows 10, protected-folder

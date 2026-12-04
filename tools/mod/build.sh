@@ -19,7 +19,8 @@ print('#define YO3_BUILD_COMMIT '+json.dumps(commit))
 source=open('../../crates/yo3-tunnel/src/lib.rs').read()
 print('#define YO3_MOD_ABI '+re.search(r'pub const MOD_ABI: u16 = (\d+);',source)[1])
 PY
-"$CC" -O2 -Wall -Wextra -Werror -shared -Wl,--kill-at -o build/yo3-auth.dll auth.c -lws2_32 -lwininet
+# -static-libgcc: gcc's runtime (64-bit division) linked in; as a DLL Windows doesn't have it (v0.1.36-v0.1.38).
+"$CC" -O2 -Wall -Wextra -Werror -shared -static-libgcc -Wl,--kill-at -o build/yo3-auth.dll auth.c -lws2_32 -lwininet
 "$CC" -O2 -Wall -Wextra -Werror -shared -Wl,--kill-at -o build/yo3-survey-fixture.dll survey-fixture.c -lws2_32
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-login-test.exe login-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-duel-snapshot-test.exe duel-snapshot-test.c
@@ -60,4 +61,4 @@ i686-w64-mingw32-dlltool -d wsock32-ordinals.def -l build/wsock32-ordinals.a
 "$CC" -O2 -Wall -Wextra -Werror -municode -o build/yo3-auth-launch.exe launch.c -lshell32
 i686-w64-mingw32-dlltool -d missing-import.def -l build/missing-import.a
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-missing-import-test.exe missing-import.c build/missing-import.a
-"$CC" -O2 -Wall -Wextra -Werror -shared -Wl,--kill-at -o build/winmm.dll loader.c winmm-forward.c -ladvapi32 -lws2_32 -lwininet -luser32
+"$CC" -O2 -Wall -Wextra -Werror -shared -static-libgcc -Wl,--kill-at -o build/winmm.dll loader.c winmm-forward.c -ladvapi32 -lws2_32 -lwininet -luser32

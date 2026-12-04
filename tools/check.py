@@ -35,6 +35,7 @@ PY = [
     'tools/client/test_ui_scenario.py',
     'tools/monkey/test_duel_report.py',
     'tools/monkey/test_duel_replay.py',
+    'tools/release/test_check_imports.py',
     'tools/release/test_package_editions.py',
     'tools/release/test_release_notes.py',
     'tools/github/test_issue_triage.py',
