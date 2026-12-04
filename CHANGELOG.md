@@ -15,6 +15,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **The game starts on a Chinese Windows** (#108). It used to stay on a black screen after the logos: on a Chinese
+  Windows the game picks Chinese, which it never had texts for. It now plays in English when your Windows language is
+  one the game has no texts for. Your flag then starts as the UK's; pick yours with `flag CN` in the chat.
 - **Reports show how far the game got.** Report a problem and Export logs now keep the game's own steps (each screen it
   opens, each reply it reads) with only players' names, ids, chat, mail and profile texts blanked out; before, they left
   the game's steps out entirely. The game's steps also reach the log as they happen, so a game that hangs or goes black

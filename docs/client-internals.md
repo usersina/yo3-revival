@@ -586,6 +586,17 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
 - **#108 reproduced**: under Wine with `LANG=zh_CN.UTF-8` and no `options.y3o`, the game picks C, loads no `CARD_*_E`
   files, opens `title_main.swf` and shows a black screen with the cursor. With a saved English `lang` the same locale
   starts normally.
+- **The fix** (`tools/mod/language.h`, rules in `language-logic.h`, tested by `language-test.c`): the setting `lang` is
+  read through two getters of the settings (`0x40A420`), both stdcall (settings, `std::string` key by value, 0x1C bytes:
+  allocator, 16 inline or a pointer, size, capacity; `ret 0x20`), the index in eax: `0x408F50` (from `0x40B7C3`,
+  `0x40B87D`, `0x4CAC14`, `0x4CB0B8`: startup, the files and fonts, the Options screen) and `0x409020` (from `0x436311`
+  the chat window, `0x49E30F`, `0x4D51C5`, `0x4D81A6`: the duel and event requests). Live: -1 before the setting is
+  saved, 7 on a Chinese Windows from both. Both are detoured on `push -1; push 0x734AD9` (the handler's address
+  relocated with the image: a fixed byte pattern failed under ASLR). A `lang` whose `package/lang001_X.ypk` is missing
+  answers English (1), when English's is there; the saved setting stays. Live under `LANG=zh_CN.UTF-8`: a first start
+  and a saved Chinese setting both reach the title (`_E` files), the map, the chat Lobby and an NPC duel with English
+  card texts; an English Windows is unchanged. The login's `0x1F48 {lang}` then says 1, so the server's default flag
+  is the UK's ([protocol](protocol.md)).
 - **The game's error boxes**: `MessageBoxW` (IAT `0x75873C`; the Direct3D failure at `0x40A93B`) logged with its title and
   text, and the answer.
 - **Not captured: Scaleform's own log.** The font search texts (`0x67B410`, `0x67B310`, "Searching GFxFontLib") are
