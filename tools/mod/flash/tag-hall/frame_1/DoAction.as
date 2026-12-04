@@ -268,6 +268,11 @@ function setOver(now) {
 hall.onEnterFrame = function () {
     var inside = frameMask.hitTest(_root._xmouse, _root._ymouse, true);
     restoreMap();
+    // Back from a tag duel: the hall opens again by itself once the map is usable (the DLL sets the flag).
+    if (_root.yo3HallReopen == true && usable()) {
+        _root.yo3HallReopen = false;
+        GD.call("YO3TagHall", []);
+    }
     setOver(inside && usable());
     if (over) {
         nameBalloon();

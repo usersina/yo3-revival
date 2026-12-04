@@ -70,8 +70,17 @@ static const float tag_far_away[3]={100000.0f,0.0f,0.0f};
 static int tag_partner_shown;
 /* The partner model's update (its +0xD0, called each frame through +0x48, 0x4E3CD0): the game's own (0x4E4180),
  * then its scene node (+0x90) placed beside the leader's (node vtable +0x6C getPosition, +0x70 setPosition: 0x4E78C0). */
+static void tag_partner_model(unsigned partner);
+/* A partner whose model was not loaded yet when it was asked for (after a duel the leader's lines come at once): set
+ * once the model is ready, as a character set before that is lost (live: the default character stood there). */
+static unsigned tag_partner_waiting;
 static int __attribute__((thiscall,force_align_arg_pointer)) tag_partner_update(void *self) {
     int r=((int (__attribute__((thiscall)) *)(void *))game_address(0x4e4180))(self);
+    if(tag_partner_waiting && ((char (__attribute__((thiscall)) *)(void *))(*(DWORD **)self)[0x6c/4])(self)) {
+        unsigned partner=tag_partner_waiting;
+        tag_partner_waiting=0;
+        tag_partner_model(partner);
+    }
     BYTE *scene=tag_npc_scene();
     BYTE *lead=scene?*(BYTE **)(scene+0x6c):NULL;
     int *mine=*(int **)((BYTE *)self+0x90), *theirs=lead?*(int **)(lead+0x90):NULL;
@@ -120,6 +129,7 @@ static void tag_partner_hide(void);
 /* The talk is over (the janken, or a tag duel's first 0x5F2 through tag-duel.h's hook): the partner's model goes and the
  * leader's stands where the game puts it, for the duel's cut-ins (the scene no longer runs the partner's update there). */
 static void tag_partner_end(void) {
+    tag_partner_waiting=0;
     if(!tag_partner_talking) return;
     tag_partner_talking=0;
     /* Kaiba Corporation's scene is gone by the janken, but not the model we made: its node stays in the 3D scene the
@@ -144,6 +154,7 @@ static void tag_partner_end(void) {
 static void tag_partner_hide(void) {
     BYTE *cut=tag_partner_alive();
     tag_partner_shown=0;
+    tag_partner_waiting=0;
     if(cut) ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)cut)[0x60/4])(cut);
     int *mine=cut?*(int **)(cut+0x90):NULL;
     if(mine) ((void (__attribute__((thiscall)) *)(void *,const float *))(*(DWORD **)mine)[0x70/4])(mine,tag_far_away);
@@ -154,6 +165,11 @@ static void tag_partner_model(unsigned partner) {
     if(!cut) return;
     DWORD *vt=*(DWORD **)cut;
     char ready=((char (__attribute__((thiscall)) *)(void *))vt[0x6c/4])(cut);
+    if(!ready) {
+        tag_partner_waiting=partner;
+        starter_log("[YO3 MOD] tag hall: the partner's model is still loading\r\n");
+        return;
+    }
     ((TagMethod)vt[0x90/4])(cut,(int)(partner-120)/3);
     /* Mode 1's wider view, (448, 0)-(1024, 593): mode 2's, the leader's, starts at x 649 and would cut the partner off. */
     ((TagMethod)vt[0x88/4])(cut,1);
@@ -208,6 +224,8 @@ static void tag_janken_strips(void *movie) {
     tag_janken_names[0][0]=0;
 }
 
+/* A hall's tag duel just ended (its showAfterDuel came), and the map should open the hall again. */
+static int tag_after_duel, tag_reopen_hall;
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
@@ -219,6 +237,23 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
     /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */
     if(method && !strcmp(method,"showAkutsu") && tag_pending_leader) gfx_invoke(movie,"_root.yo3TagSkipHost",NULL,0);
+    /* Back from a tag duel of the hall's (the game's showAfterDuel, then the leader's lines): the partner's model stands
+     * beside the leader again for them, as before the duel (made here, shown at setSpeech below). */
+    if(method && !strcmp(method,"showAfterDuel") && tag_hall_partner_id[1]) {
+        tag_after_duel=1;
+        tag_partner_cutin_make();
+        tag_talk_partner=tag_hall_partner_id[1];
+        starter_log("[YO3 MOD] tag hall: back from the tag duel\r\n");
+    }
+    /* The lines are over and the game opens the character list for a rematch: a tag duel goes back to the hall instead
+     * (Kaiba Corporation's own exit, kaiba-tag's yo3TagLeave; the map then reopens the hall, see sisetuStart below). */
+    if(method && !strcmp(method,"showNpcSelect") && !tag_pending_leader && tag_after_duel) {
+        tag_after_duel=0;
+        tag_partner_end();
+        tag_reopen_hall=1;
+        gfx_invoke(movie,"_root.yo3TagLeave",NULL,0);
+        starter_log("[YO3 MOD] tag hall: back to the hall\r\n");
+    }
     if(method && !strcmp(method,"showNpcSelect") && !tag_pending_leader) { tag_talk_partner=0; tag_hall_partner_id[0]=tag_hall_partner_id[1]=0; tag_partner_hide(); }
     /* Kaiba Corporation opened its character list: a pending tag duel picks its leader there (kaiba-tag's yo3TagPick). */
     if(method && !strcmp(method,"showNpcSelect") && tag_pending_leader) {
@@ -232,6 +267,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
         tag_pending_leader=0;
     }
     if(!method || strcmp(method,"sisetuStart")) return;
+    /* After a tag duel the hall opens again by itself (its movie reads this flag once the map is usable). */
+    if(tag_reopen_hall) { tag_reopen_hall=0; gfx_set(movie,"_root.yo3HallReopen",gfx_bool(1)); }
     double v;
     if(gfx_number(movie,"_root.yo3Hall._x",&v) || !gfx_number(movie,"_root.bg_menu.btn4._x",&v)) return;
     const char *file=tag_hall_file();

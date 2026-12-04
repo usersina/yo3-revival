@@ -44,3 +44,10 @@ kc.yo3TagPick = function (leader, series, partner) {
         }
     };
 };
+
+// After a tag duel of the hall's, its leader's lines over: back to the map (as the screen's exit button), where the hall
+// opens again. The DLL calls this when the game opens the character list for a rematch.
+kc.yo3TagLeave = function () {
+    kc.selectMonitor._visible = false;
+    _global.gfx.io.GameDelegate.call("exit", []);
+};

@@ -706,7 +706,12 @@ the player. The janken (`duel_janken.swf`) has no partners: at `Janken.beginJank
 (tag-duel.h `tag_strip_in`, 40 px faces) under each leader's name plate (yours at 5,492, the opponent's at 775,226),
 the faces' textures loaded first, when the janken's `playerName1` is the team's leader (the names come with
 `YO3TagDuel`). `game/face00` is made by a renderer object's state machine during the duel's setup (`0x4DD640`, mode 3
-`game/face`, mode 4 `game/facel`); the map has no such object, which is why the team screen can't show your face yet. Fourteen of the game's 25 NPC portraits (`data/npc/npcsel%03d.png`, slots 3-6, 12-16, 20-24) are one shared
+`game/face`, mode 4 `game/facel`); the map has no such object, which is why the team screen can't show your face yet. After the duel the game reopens Kaiba Corporation with `showAfterDuel`, the
+leader's lines (`setSpeech`) at once, then the character list for a rematch (`showNpcSelect`). After a hall's tag duel
+the DLL makes the partner's model again at `showAfterDuel` and gives it its character once the model has loaded (one
+set before that is lost: the default character stood there), and at that `showNpcSelect` leaves through the screen's
+own `exit` (kaiba-tag's `yo3TagLeave`); the map's next `sisetuStart` sets `_root.yo3HallReopen`, and the hall's movie
+opens its team screen once the map is usable. Fourteen of the game's 25 NPC portraits (`data/npc/npcsel%03d.png`, slots 3-6, 12-16, 20-24) are one shared
 "coming soon" picture; the launcher writes the doll's portrait for them (`added::placeholder_portraits`), and the DLL's
 NPC file rule serves a launcher-written `npcsel` for the game's slots too (its models stay the game's). The faces all look
 left; a computer partner on the player's side looks right, at the opponents: the launcher writes every NPC's faces
