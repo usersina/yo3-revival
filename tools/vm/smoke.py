@@ -165,7 +165,7 @@ def smoke(args):
            f'copy /y {z}\\yo3-smoke-play.bat {GUEST}\\play.bat >nul & echo unpacked', timeout=360)
         log_start = (server_dir / 'server.log').stat().st_size
         vm('run', args.vm, '--', f'start "" /min cmd /c {GUEST}\\play.bat & echo started')
-        time.sleep(40)
+        time.sleep(60)  # a first start after a restart or a new Documents folder took over 40 s to its title
         shot('1-title')
         # The title's menu slides in after the click: a slow first start (a restart, a Korean game) took over 5 s.
         for name, point, wait in (('2-menu', title, 12), ('3-select-player', online, 10), ('4-map', player, 18)):

@@ -623,6 +623,10 @@ decisions and outputs in `survey-logic.h`, tested without Windows by `survey-tes
 - **Windows' UTF-8 option** ("Beta: Use Unicode UTF-8 for worldwide language support": ANSI and OEM code page 65001,
   same VM after a restart): v0.1.39 and the fixed build both play from Program Files; a Chinese format falls back to
   English as above; the Chinese-named folder plays without the short name, as UTF-8 spells it.
+- **A Documents folder outside the code page** (same VM, English Windows, Documents moved with `SHSetKnownFolderPath` to
+  `C:\用户\文档`, as a Chinese user name puts it): v0.1.39 signed in and reached the Lobby and the chat; the game wrote
+  its settings, the player, its starter deck and the user file there. It reads Documents with `SHGetFolderPathW`
+  (`0x52B8E0`), so nothing needs a short name.
 - **The game's error boxes**: `MessageBoxW` (IAT `0x75873C`; the Direct3D failure at `0x40A93B`) logged with its title and
   text, and the answer.
 - **Not captured: Scaleform's own log.** The font search texts (`0x67B410`, `0x67B310`, "Searching GFxFontLib") are
