@@ -91,21 +91,6 @@ static void tag_plate(void *movie, const char *clip, double x, double y, double 
     for(int i=1;i<=8;++i) tag_draw(movie,clip,"lineTo",ix[i%8],iy[i%8],0,2);
 }
 
-/* A frame like the big portrait's: the side's colour (light cyan for the player's side, pink for the opponent's) with
- * a paler line inside. */
-static void tag_frame(void *movie, const char *clip, double x, double y, double size, unsigned side) {
-    const double outer=side?0xe8707e:0x7fd0f4, inner=side?0xffc4cb:0xd2f1ff;
-    for(int k=0;k<2;++k) {
-        double d=k?0.5:-1.5, c=k?inner:outer;
-        tag_draw(movie,clip,"lineStyle",k?1:3,c,100,3);
-        tag_draw(movie,clip,"moveTo",x+d,y+d,0,2);
-        tag_draw(movie,clip,"lineTo",x+size-d,y+d,0,2);
-        tag_draw(movie,clip,"lineTo",x+size-d,y+size-d,0,2);
-        tag_draw(movie,clip,"lineTo",x+d,y+size-d,0,2);
-        tag_draw(movie,clip,"lineTo",x+d,y+d,0,2);
-    }
-}
-
 /* The strip under a side's portrait (#97, the owner's sketch, in the cockpit's own look): the waiting duelist's
  * framed face and their name on a Turn-box plate, side 0 under the left portrait (face then name), side 1 under the
  * right one (name then face), in the game's font ($DefaultFont, gfxfontlib.swf). */
@@ -115,6 +100,8 @@ static void tag_strip_in(void *movie, unsigned side, double x, double y, double 
     char clip[32], plate[48], path[96], line[300], html[1200]; double v; int made=0;
     snprintf(clip,sizeof clip,"_root.yo3Tag%u",side);
     if(!picture_clip(movie,"_root",clip+6,16200+side,&made)) return;
+    /* No room for a plate (width == face): the face alone, framed. */
+    const int named=width>face;
     const double gap=4, plate_w=width-face-gap, plate_h=face>=40?28:24, text_max=face>=40?15:13;
     const double face_x=side?width-face:0, plate_x=side?0:face+gap, plate_y=(face-plate_h)/2;
     gfx_set(movie,(snprintf(path,sizeof path,"%s._x",clip),path),gfx_num(x));
@@ -123,8 +110,9 @@ static void tag_strip_in(void *movie, unsigned side, double x, double y, double 
     if(made) {
         GfxValue make[2]={gfx_text("plate"),gfx_num(0)};
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.createEmptyMovieClip",clip),path),make,2);
-        tag_plate(movie,plate,plate_x,plate_y,plate_w,plate_h);
-        tag_frame(movie,plate,face_x,0,face,side);
+        if(named) tag_plate(movie,plate,plate_x,plate_y,plate_w,plate_h);
+    }
+    if(made && named) {
         GfxValue field[6]={gfx_text("label"),gfx_num(2),gfx_num(plate_x+4),gfx_num(plate_y+3+(plate_h-24)/2),gfx_num(plate_w-8),gfx_num(plate_h-4)};
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.createTextField",clip),path),field,6);
         gfx_set(movie,(snprintf(path,sizeof path,"%s.label.html",clip),path),gfx_bool(1));
@@ -134,10 +122,12 @@ static void tag_strip_in(void *movie, unsigned side, double x, double y, double 
     /* The name is a server text, already escaped for HTML (crates/yo3-server/src/duel.rs, text_message). */
     /* The name fits the plate: the size shrinks with its length (Arial's glyphs average about 0.55 of the size),
      * from 13 down to 9. */
-    int units=MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1, size=(int)text_max;
-    while(size>9 && units*size*0.55>plate_w-10) --size;
-    snprintf(html,sizeof html,"<p align=\"center\"><font face=\"$DefaultFont\" size=\"%d\" color=\"#FFFFFF\">%.900s</font></p>",size,name);
-    gfx_set(movie,(snprintf(path,sizeof path,"%s.label.htmlText",clip),path),gfx_text(html));
+    if(named) {
+        int units=MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1, size=(int)text_max;
+        while(size>9 && units*size*0.55>plate_w-10) --size;
+        snprintf(html,sizeof html,"<p align=\"center\"><font face=\"$DefaultFont\" size=\"%d\" color=\"#FFFFFF\">%.900s</font></p>",size,name);
+        gfx_set(movie,(snprintf(path,sizeof path,"%s.label.htmlText",clip),path),gfx_text(html));
+    }
     if(url) {
         GfxValue arg=gfx_text(url);
         gfx_invoke(movie,(snprintf(path,sizeof path,"%s.pic.loadMovie",clip),path),&arg,1);
@@ -149,9 +139,49 @@ static void tag_strip_in(void *movie, unsigned side, double x, double y, double 
     snprintf(line,sizeof line,"[YO3 MOD] tag: strip %u: %.100s, face %.60s (label %d)\r\n",side,name,url?url:"",label);
     tag_log(line);
 }
-/* The cockpit's strip: under the side's 110x110 portrait. */
+/* The box around the strip's face: a copy of the side's own portrait box (the cockpit's avater0/1, sprite 118 at
+ * 197,85 and 901,85: a 128 px frame, the face 110 px inside it, and on its "active" frames the glow setActivePlayer
+ * plays for the side whose turn it is), scaled to the face, above it. It glows with its team's turn as the big one does
+ * (tag_box_active, from setActivePlayer). */
+#define TAG_STRIP_FACE 32.0
+static void tag_box(void *movie, unsigned side, double x, double y) {
+    char box[24], path[64]; double v;
+    snprintf(box,sizeof box,"yo3TagBox%u",side);
+    if(!gfx_number(movie,(snprintf(path,sizeof path,"_root.%s._x",box),path),&v)) {
+        GfxValue dup[2]={gfx_text(box),gfx_num(16210+side)};
+        gfx_invoke(movie,side?"_root.avater1.duplicateMovieClip":"_root.avater0.duplicateMovieClip",dup,2);
+        /* The copy starts at its first frame (deactive): the side's own state, as the big box shows it now. */
+        double frame=0;
+        if(gfx_number(movie,side?"_root.avater1._currentframe":"_root.avater0._currentframe",&frame) && frame>=3) {
+            GfxValue label=gfx_text("active");
+            gfx_invoke(movie,(snprintf(path,sizeof path,"_root.%s.gotoAndPlay",box),path),&label,1);
+        }
+    }
+    const double scale=TAG_STRIP_FACE/110;
+    gfx_set(movie,(snprintf(path,sizeof path,"_root.%s._x",box),path),gfx_num(x-9*scale));
+    gfx_set(movie,(snprintf(path,sizeof path,"_root.%s._y",box),path),gfx_num(y-9*scale));
+    gfx_set(movie,(snprintf(path,sizeof path,"_root.%s._xscale",box),path),gfx_num(100*scale));
+    gfx_set(movie,(snprintf(path,sizeof path,"_root.%s._yscale",box),path),gfx_num(100*scale));
+}
+/* setActivePlayer(player) on the cockpit: each strip's box plays as its side's big one does. */
+static void tag_box_active(void *movie, unsigned player) {
+    if(!movie || movie!=tag_cockpit_movie) return;
+    for(unsigned side=0;side<2;++side) {
+        char path[48]; double v;
+        snprintf(path,sizeof path,"_root.yo3TagBox%u._x",side);
+        if(!gfx_number(movie,path,&v)) continue;
+        GfxValue label=gfx_text(side==player?"active":"deactive");
+        snprintf(path,sizeof path,"_root.yo3TagBox%u.gotoAndPlay",side);
+        gfx_invoke(movie,path,&label,1);
+    }
+}
+/* The cockpit's strip: the waiting duelist's face in a copy of the side's portrait box, beside the side's 110x110
+ * portrait (at its inner edge, under the portrait's bottom). No name: the name at the top of the cockpit
+ * (playerName0/1) is whoever plays now. */
 static void tag_strip(unsigned side, const char *url, const char *name) {
-    tag_strip_in(tag_cockpit_movie,side,side?903:202,212,32,116,url,name);
+    const double x=side?987:202, y=212;
+    tag_strip_in(tag_cockpit_movie,side,x,y,TAG_STRIP_FACE,TAG_STRIP_FACE,url,name);
+    tag_box(tag_cockpit_movie,side,x,y);
 }
 
 static int tag_name(unsigned slot, char *out, int size) {

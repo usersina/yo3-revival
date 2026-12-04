@@ -18,10 +18,14 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The Tag Duel Hall's tile on the map grows and names itself when you point at it**, as the game's own places do.
   Pointing at Kaiba Corporation no longer leaves the hall's tile over its larger picture and name, and the hall dims
   with the other places.
-- **The janken of a tag duel shows both partners**: each partner's face and name under their leader's, as the duel
-  shows them under each portrait.
+- **The janken of a tag duel shows both partners**: each partner's framed face and name plate under their leader's. In
+  the duel each partner's face sits under their leader's portrait in the same box, which lights up on their team's
+  turn, and the name at the top is whoever plays the turn.
 - **Choose your own deck on the Tag Duel Hall's team screen**: your seat lists your decks with their cards, as it does
   for the characters, and the duel uses the one you chose without asking again.
+- **Pick your banlist on the Tag Duel Hall's team screen**: click the banlist at the top of your seat's Select Deck to
+  choose another, and your cards show its forbidden and limited marks. It is your banlist for every duel against the
+  computer, as Edit Deck's Change Regulations sets it. The characters' decks show Unlimited, and there is no time limit.
 - **Tag duel replays show the duel as it was played**: each partner swaps in with their own portrait, name and cut-ins,
   and the computer's side shows its own character instead of your avatar. This also fixes the computer's portrait and
   cut-ins in replays of ordinary duels against the computer. Replays saved before this update stay as they were.

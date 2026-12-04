@@ -710,6 +710,16 @@ cards. Select Deck (`0x44B540`, its list built by `0x44CCD0` in the map's order,
 with) starts on `deckInfo`'s `cursor_deck_name`, row 0 if no deck has that name; it calls the movie's `HolderUpDate`,
 and its OK is the movie's `outproc(false)`, which calls `HolderOk` (that writes `cursor_deck_name` itself).
 
+**The Select Deck's header** (`deck_holder_d.swf`'s background `mc_bg`, sprite 105 at 248,0) holds two boxes drawn as
+shapes (its depths 3 and 18): the banlist's (holder x 530-777: a forbidden sign, then the text field bound to
+`_root.regName` at 569,9) and the countdown's (778-1018: sprite 97, the counter `tcnt` and bar `tbar`, from
+`_root.lastTime`, 30 s; at 0 it calls `outproc(true)`, picking the deck). The team screen keeps `lastTime` full and
+replaces the sprite's `onEnterFrame` with one that shows 0 over a full bar: no time limit. `regName` names your banlist on your seat (the roster's `mine`), the game's Unlimited
+(regulation 3) on a character's. Your seat's box opens a list of the roster's banlists drawn by the team screen (12
+rows, the wheel scrolls): the game's own picker (Create Duel's `openRegSelect`, `0x49F770`) is an event on
+duel_kind_menu's screen queue (`+0x84`) answered by `setRegulationName`, not something another movie can open. A
+card's mark is the `kin` its `Prev*DeckGet` answer gives (sprite 22 plays `kinsi1`-`kinsi3` or `nasi`).
+
 **Replays.** A replay (the duel engine `*0x82D2C0`'s `+0` is 1) runs DuelManager's setup (`0x50F450`) and the same
 duel scene, so the DLL's `0x5F2` handler and cut-in hooks run in it. Its player blocks are the singleton `*0x82D2BC`
 (`0x46D820`; side 0 at `+0`, side 1 at `+0x408`: `+0x3C4` the name, `+0x400` the NPC id), not inside DuelManager. The
@@ -722,10 +732,15 @@ NPC block carries. The setup no longer makes the Hall's team's models in a repla
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's
 start), else `data/face/av%03d%1d.png` (`0x4F7FC0`), an NPC's from `data/face/np%03df%d.png`. The map has no
 `game/face00`, and `img://` of it in a movie of ours broke the movie; the team screen shows the generic `av0000.png` for
-the player. The janken (`duel_janken.swf`) has no partners: at `Janken.beginJanken` the DLL draws the cockpit's strip
-(tag-duel.h `tag_strip_in`, 40 px faces) under each leader's name plate (yours at 5,492, the opponent's at 775,226),
-the faces' textures loaded first, when the janken's `playerName1` is the team's leader (the names come with
-`YO3TagDuel`). `game/face00` is made by a renderer object's state machine during the duel's setup (`0x4DD640`, mode 3
+the player. The janken (`duel_janken.swf`) has no partners: at `Janken.beginJanken` the DLL copies each leader's frame
+(`playerFlame0/1`, 126 px, the face inset 8 px) and name plate (`playerName0/1`, a `gfx.controls.Label` 250×34) under
+the leader's plate, both at 60% and laid out as the leader's (`tag_janken_partner`), the partner's face in the frame, when the janken's
+`playerName1` is the team's leader (the names come with `YO3TagDuel`). The copied Label draws no text it is given
+(neither `text` set nor its `__set__text` called), so its `textField` is hidden and the name is a text field of ours
+where the Label's sits (30,7, `$DefaultFont`). In the duel the cockpit's strips show the partners' faces only, each in a
+copy of its side's portrait box (`avater0/1`, sprite 118: a 128 px frame bitmap with the face 110 px inside, and the
+glow sprite 117 on its `active` frames), scaled to the 32 px face (`tag_box`); `setActivePlayer` plays each copy as its
+side's own box (`tag_box_active`, from the DLL's invoke hook). The top name plate names whoever plays the turn. `game/face00` is made by a renderer object's state machine during the duel's setup (`0x4DD640`, mode 3
 `game/face`, mode 4 `game/facel`); the map has no such object, which is why the team screen can't show your face yet. After the duel the game reopens Kaiba Corporation with `showAfterDuel`, the
 leader's lines (`setSpeech`) at once, then the character list for a rematch (`showNpcSelect`). After a hall's tag duel
 the DLL makes the partner's model again at `showAfterDuel` and gives it its character once the model has loaded (one

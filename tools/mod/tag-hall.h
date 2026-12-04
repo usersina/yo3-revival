@@ -184,21 +184,59 @@ static void tag_partner_model(unsigned partner) {
  * for that duel's janken (one janken; another duel's leaves them alone, its opponent being someone else). */
 static char tag_janken_names[3][128];
 
-/* A name for the strip's HTML text (tag_strip_in reads it as HTML, as the server's are escaped). */
-static void tag_html_escape(const char *in, char *out, size_t size) {
-    size_t n=0;
-    for(; *in && n+7<size; ++in) {
-        const char *rep=*in=='&'?"&amp;":*in=='<'?"&lt;":*in=='>'?"&gt;":NULL;
-        if(rep) { memcpy(out+n,rep,strlen(rep)); n+=strlen(rep); } else out[n++]=*in;
-    }
-    out[n]=0;
-}
-
 /* The janken of the hall's tag duel (duel_janken.swf): each partner's strip under its leader's name, as the duel's
  * cockpit shows the waiting duelist under each portrait. The janken's portraits are 115x115, your name's plate under
  * yours at 5,492 (to 252, 30 high) and the opponent's under theirs at 775,226: the strips go just under the plates.
  * Only when the janken's opponent (playerName1, from Janken.loadPlayerInfo) is the team's leader. The faces' textures
  * are loaded first, as img:// shows only those the game has loaded (tag-duel.h's tag_texture). */
+/* A side's partner at the janken, under its leader, as the leader is shown: copies of the janken's own face frame
+ * (playerFlame0/1: 126 px, at 0,364 and 771,97) and name plate (playerName0/1, its `textField` inside: 250x34, at 3,491
+ * and 774,224), smaller: the frame at 32 % (40 px) a little below the leader's plate, its plate at 55 % right under it. */
+static void tag_janken_partner(void *movie, unsigned side, const char *url, const char *name) {
+    char path[80];
+    /* A copy of the leader's frame and plate at one scale, laid out as the leader's (the plate 3 px right of the frame's
+     * edge, 127 px below its top: playerFlame0 at 0,364 and playerName0 at 3,491; side 1 at 771,97 and 774,224), under
+     * the leader's plate. */
+    const double scale=0.6, x=side?771:0, y=(side?224:491)+34+10;
+    const char *frame=side?"yo3TagFrame1":"yo3TagFrame0", *plate=side?"yo3TagPlate1":"yo3TagPlate0";
+    GfxValue dup[2]={gfx_text(frame),gfx_num(900+side*2)};
+    gfx_invoke(movie,side?"_root.playerFlame1.duplicateMovieClip":"_root.playerFlame0.duplicateMovieClip",dup,2);
+    dup[0]=gfx_text(plate); dup[1]=gfx_num(901+side*2);
+    gfx_invoke(movie,side?"_root.playerName1.duplicateMovieClip":"_root.playerName0.duplicateMovieClip",dup,2);
+    #define TAG_AT(clip,field) (snprintf(path,sizeof path,"_root.%s.%s",clip,field),path)
+    gfx_set(movie,TAG_AT(frame,"_x"),gfx_num(x)); gfx_set(movie,TAG_AT(frame,"_y"),gfx_num(y));
+    gfx_set(movie,TAG_AT(frame,"_xscale"),gfx_num(100*scale)); gfx_set(movie,TAG_AT(frame,"_yscale"),gfx_num(100*scale));
+    gfx_set(movie,TAG_AT(plate,"_x"),gfx_num(x+3*scale)); gfx_set(movie,TAG_AT(plate,"_y"),gfx_num(y+127*scale));
+    gfx_set(movie,TAG_AT(plate,"_xscale"),gfx_num(100*scale)); gfx_set(movie,TAG_AT(plate,"_yscale"),gfx_num(100*scale));
+    /* The plate is a Scaleform Label (gfx.controls.Label) whose copy draws no text it is given: its own field hidden,
+     * the name goes in a field of ours where the Label's sits (30,9 in the plate, 16 px), drawn as the cockpit strip's. */
+    gfx_set(movie,TAG_AT(plate,"textField._visible"),gfx_bool(0));
+    GfxValue field[6]={gfx_text("yo3Name"),gfx_num(10),gfx_num(30),gfx_num(7),gfx_num(216),gfx_num(26)};
+    gfx_invoke(movie,TAG_AT(plate,"createTextField"),field,6);
+    gfx_set(movie,TAG_AT(plate,"yo3Name.html"),gfx_bool(1));
+    gfx_set(movie,TAG_AT(plate,"yo3Name.embedFonts"),gfx_bool(1));
+    gfx_set(movie,TAG_AT(plate,"yo3Name.selectable"),gfx_bool(0));
+    char html[600], escaped[400]; size_t n=0;
+    for(const char *c=name; *c && n+6<sizeof escaped; ++c) {
+        const char *rep=*c=='&'?"&amp;":*c=='<'?"&lt;":*c=='>'?"&gt;":NULL;
+        if(rep) { memcpy(escaped+n,rep,strlen(rep)); n+=strlen(rep); } else escaped[n++]=*c;
+    }
+    escaped[n]=0;
+    snprintf(html,sizeof html,"<font face=\"$DefaultFont\" size=\"16\" color=\"#FFFFFF\">%s</font>",escaped);
+    gfx_set(movie,TAG_AT(plate,"yo3Name.htmlText"),gfx_text(html));
+    if(url) {
+        /* Inside the frame's border, as the leader's face sits in its own (8 px in, 110 px of the 128 px picture). */
+        GfxValue make[2]={gfx_text("pic"),gfx_num(5)};
+        gfx_invoke(movie,TAG_AT(frame,"createEmptyMovieClip"),make,2);
+        GfxValue arg=gfx_text(url);
+        gfx_invoke(movie,TAG_AT(frame,"pic.loadMovie"),&arg,1);
+        gfx_set(movie,TAG_AT(frame,"pic._x"),gfx_num(8)); gfx_set(movie,TAG_AT(frame,"pic._y"),gfx_num(8));
+        gfx_set(movie,TAG_AT(frame,"pic._xscale"),gfx_num(100.0*110/128)); gfx_set(movie,TAG_AT(frame,"pic._yscale"),gfx_num(100.0*110/128));
+    }
+    #undef TAG_AT
+    char line[300]; snprintf(line,sizeof line,"[YO3 MOD] tag: janken partner %u: %.120s, face %.60s\r\n",side,name,url?url:"");
+    tag_log(line);
+}
 static void tag_janken_strips(void *movie) {
     if(!tag_janken_names[0][0]) return;
     GfxValue value; const char *shown=gfx_get(movie,"_root.playerName1.text",&value)?yo3_gfx_string((const Yo3Gfx *)&value):NULL;
@@ -211,15 +249,14 @@ static void tag_janken_strips(void *movie) {
     for(unsigned side=0;side<2;++side) {
         unsigned id=tag_hall_partner_id[side];
         if(id<120) continue;
-        char path[64], url[80], name[400];
+        char path[64], url[80];
         unsigned slot=(id-120)/3;
         /* Your partner on the left looks right, at the opponents (the launcher's mirrored `r` copy), as in the cockpit. */
         snprintf(path,sizeof path,side?"data/face/np%03uf0.png":"data/face/np%03uf0r.png",slot);
         if(!tag_texture(path) && !side) snprintf(path,sizeof path,"data/face/np%03uf0.png",slot);
         int loaded=tag_texture(path)!=NULL;
         snprintf(url,sizeof url,"img://%s",path);
-        tag_html_escape(tag_janken_names[side?1:2],name,sizeof name);
-        tag_strip_in(movie,side,side?775:5,side?262:528,40,side?248:247,loaded?url:NULL,name);
+        tag_janken_partner(movie,side,loaded?url:NULL,tag_janken_names[side?1:2]);
     }
     tag_janken_names[0][0]=0;
 }
@@ -249,6 +286,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
     if(method && !strcmp(method,"Janken.beginJanken") && !tag_replaying()) tag_janken_strips(movie);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
+    if(method && !strcmp(method,"setActivePlayer") && count>=2 && (((const GfxValue *)args)[1].type & 0x8f)==3)
+        tag_box_active(movie,(unsigned)((const GfxValue *)args)[1].v.number);
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
     /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */
@@ -389,15 +428,19 @@ static unsigned tag_my_decks(TagMyDeck *out) {
     return n;
 }
 
-/* YO3TagMyDecks(): your own decks for the team screen's Select Deck, in the format of YO3TagDecks (tag.rs `decks`), as
- * yo3Decks(text): the rows from the game's deck store, each row's picture and kind from the server (/web/tag/cards). */
+/* YO3TagMyDecks(banlist): your own decks for the team screen's Select Deck, in the format of YO3TagDecks (tag.rs `decks`),
+ * as yo3Decks(text): the rows from the game's deck store, each row's picture, kind and the copies that banlist allows
+ * from the server (/web/tag/cards), the last as a fourth field: the holder's forbidden/limited marks. */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYTE *params) {
     void *movie=*(void **)(params+0x14);
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned argc=*(unsigned *)(params+0x1c);
     if(!movie) return;
+    unsigned banlist=args && argc>=1 && (args[0].type & 0x8f)==3 ? (unsigned)args[0].v.number : 0;
     static TagMyDeck decks[TAG_MY_DECKS];
     static unsigned short unique[400];
     static char route[3000], known[60000], out[60000];
-    static struct { char art[24]; int kind; } info[0x4000];
+    static struct { char art[24]; int kind, limit; } info[0x4000];
     unsigned n=tag_my_decks(decks), u=0;
     for(unsigned i=0;i<n;++i) for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k];++j) {
         unsigned short row=decks[i].rows[k][j];
@@ -406,13 +449,16 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYT
         if(!seen && u<400 && row<0x4000) unique[u++]=row;
     }
     int len=snprintf(route,sizeof route,"cards?r=");
-    for(unsigned x=0;x<u && len<(int)sizeof route-8;++x) len+=snprintf(route+len,sizeof route-len,"%s%u",x?",":"",unique[x]);
+    for(unsigned x=0;x<u && len<(int)sizeof route-24;++x) len+=snprintf(route+len,sizeof route-len,"%s%u",x?",":"",unique[x]);
+    if(banlist) snprintf(route+len,sizeof route-len,"&b=%u",banlist);
     for(unsigned x=0;x<u;++x) info[unique[x]].art[0]=0;
     if(u && tag_hall_get(route,known,sizeof known)>=0) {
         for(char *line=known; line && *line; ) {
             char *next=strchr(line,'\n'); if(next) *next++=0;
-            unsigned row; char art[24]; int kind;
-            if(sscanf(line,"%u|%23[^|]|%d",&row,art,&kind)==3 && row<0x4000) { snprintf(info[row].art,sizeof info[row].art,"%s",art); info[row].kind=kind; }
+            unsigned row; char art[24]; int kind, limit=3;
+            if(sscanf(line,"%u|%23[^|]|%d|%d",&row,art,&kind,&limit)>=3 && row<0x4000) {
+                snprintf(info[row].art,sizeof info[row].art,"%s",art); info[row].kind=kind; info[row].limit=limit;
+            }
             line=next;
         }
     }
@@ -425,7 +471,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYT
         for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k] && len<(int)sizeof out-200;++j) {
             unsigned row=decks[i].rows[k][j];
             if(row>=0x4000 || !info[row].art[0]) continue;
-            len+=snprintf(out+len,sizeof out-len,"%c|%u|%s\n",tags[k],row,info[row].art);
+            len+=snprintf(out+len,sizeof out-len,"%c|%u|%s|%d\n",tags[k],row,info[row].art,info[row].limit);
             int kind=info[row].kind;
             if(k==0) { counts[0]++; counts[kind==0?1:kind==4||kind==5?3:kind==13?4:kind==14?5:2]++; }
             else if(k==1) { counts[6]++; counts[kind>=17&&kind<=19?8:7]++; }
@@ -570,6 +616,19 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
     gfx_invoke(movie,"_root.goCpuDuel",NULL,0);
 }
 
+/* YO3TagBanlist(id): the banlist picked on your seat's Select Deck, your own for duels against the computer from now, as
+ * Edit Deck's Change Regulations makes it (banlist.h): kept for the NPC duel's start and sent to the server, which saves
+ * it and checks your deck against it. The characters' decks are never checked (the screen shows them as Unlimited). */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_banlist(BYTE *params) {
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!args || count<1 || (args[0].type & 0x8f)!=3) return;
+    unsigned id=(unsigned)args[0].v.number;
+    if(id==yo3_personal_regulation) return;
+    banlist_chosen(id);
+    starter_log("[YO3 MOD] tag hall: banlist chosen\r\n");
+}
+
 /* YO3TagShown(shown): the team screen opened (true) or closed: the info window hides while it is open. */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *params) {
     const GfxValue *args=*(const GfxValue **)(params+0x18);
@@ -599,6 +658,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_register(processor,"YO3TagCard",(void *)tag_hall_card);
     tag_hall_register(processor,"YO3TagCardWindow",(void *)tag_hall_card_window);
     tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);
+    tag_hall_register(processor,"YO3TagBanlist",(void *)tag_hall_banlist);
 }
 
 static int tag_hall_install(void) {

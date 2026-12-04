@@ -16,7 +16,8 @@ var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|The Re
     + "216|32|0|0|Rex Raptor|Dinosaur Kingdom\n217|32|1|0|Rex Raptor|Jurassic Rage\n218|32|2|0|Rex Raptor|Black Tyranno\n"
     + "180|20|0|2|Jack Atlas|King of Turbo Duels\n181|20|1|2|Jack Atlas|Red Dragon Archfiend\n182|20|2|2|Jack Atlas|Scarlight\n"
     + "150|10|0|1|Jaden Yuki|Elemental HERO\n151|10|1|1|Jaden Yuki|Neos\n152|10|2|1|Jaden Yuki|Evil HERO\n"
-    + "pair|31|32\npair|3|2\nchoice|121|125|129\nyou|TestPlayer1\n";
+    + "pair|31|32\npair|3|2\nchoice|121|125|129\nyou|TestPlayer1\n"
+    + "banlist|3|Unlimited\nbanlist|4|Traditional\nbanlist|19|Season 15\nbanlist|20|Season 16\nmine|20\n";
 
 // The roster: each character (slot) with its name, series and three decks (NPC ids and titles); the anime pairs.
 var chars = {};
@@ -27,10 +28,16 @@ var youName = "You";
 // (cursor_deck_name, the roster's `mydeck` line) until you pick another.
 var youDeck = "";
 var saved = undefined;
+// The banlists you may pick for duels against the computer ({id, name}, the roster's `banlist` lines) and yours now
+// (`mine`): your seat's Select Deck shows it and picks another; the characters' decks are never checked (Unlimited).
+var banlists = [];
+var myBanlist = 0;
+var UNLIMITED = 3;
 function setRoster(text) {
     chars = {};
     order = [];
     pairs = [];
+    banlists = [];
     var lines = text.split("\n");
     for (var i = 0; i < lines.length; i++) {
         var f = lines[i].split("|");
@@ -40,6 +47,10 @@ function setRoster(text) {
             youName = f[1];
         } else if (f[0] == "mydeck") {
             youDeck = f[1];
+        } else if (f[0] == "banlist") {
+            banlists.push({id: Number(f[1]), name: f[2]});
+        } else if (f[0] == "mine") {
+            myBanlist = Number(f[1]);
         } else if (f[0] == "choice") {
             saved = [Number(f[1]), Number(f[2]), Number(f[3])];
         } else if (f.length >= 6) {
@@ -468,7 +479,8 @@ function setDecks(text) {
             d = {title: f[2], m: [], e: [], s: [], count: []};
             holderDecks.push(d);
         } else if (d != undefined && (f[0] == "m" || f[0] == "e" || f[0] == "s")) {
-            d[f[0]].push({row: Number(f[1]), fname: f[2]});
+            // A fourth field: the copies your banlist allows (your own decks), else none limited.
+            d[f[0]].push({row: Number(f[1]), fname: f[2], kin: f.length > 3 ? Number(f[3]) : 3});
         } else if (d != undefined && f[0] == "count") {
             for (var k = 1; k < f.length; k++) {
                 d.count.push(Number(f[k]));
@@ -481,8 +493,9 @@ function holderAnswer(name, params) {
     var d = holderDecks[holder.selnum];
     var card = function (list, i) {
         var f = d == undefined ? undefined : list == "m" ? d.m[i] : list == "e" ? d.e[i] : d.s[i];
-        // (id, num, fname, kin, use): num the card's row (0 none; CardSelect shows it), kin 3 unlimited, use 1.
-        return f == undefined ? [i, 0, "", 3, 0] : [i, f.row, f.fname, 3, 1];
+        // (id, num, fname, kin, use): num the card's row (0 none; CardSelect shows it), kin the copies allowed (3 none
+        // marked, 2 semi-limited, 1 limited, 0 forbidden), use 1.
+        return f == undefined ? [i, 0, "", 3, 0] : [i, f.row, f.fname, f.kin, 1];
     };
     switch (name) {
     case "HolderCount":
@@ -544,7 +557,12 @@ function holderCall(name, params, scope, callBack) {
 screen.yo3Decks = function (text) {
     setDecks(text);
     if (holder != undefined && holderDecks.length > 0) {
-        holder.loadMovie("deck_holder_d.swf");
+        if (holder.yo3Loaded) {
+            // Your decks again under another banlist: the deck shown is redrawn with its marks.
+            holder.HolderUpDate(holder.selnum);
+        } else {
+            holder.loadMovie("deck_holder_d.swf");
+        }
     }
 };
 var holderTitle = "";
@@ -573,6 +591,7 @@ function openDecks(side, index) {
                 _global.gfx.io.GameDelegate.call = holderCall;
             }
             holder.HolderUpDate(holder.selnum != undefined ? holder.selnum : holderSeat.level);
+            holder.yo3Loaded = true;
             this.onEnterFrame = holdOpen;
         } else if (waited > 300) {
             delete this.onEnterFrame;
@@ -582,13 +601,15 @@ function openDecks(side, index) {
     if (PREVIEW_DECKS_ONLY) {
         screen.yo3Decks(PREVIEW_DECKS);
     } else if (holderSeat.slot == YOU) {
-        // Your own decks, from the game's deck store (the DLL: YO3TagMyDecks), answered as yo3Decks too.
-        GD.call("YO3TagMyDecks", []);
+        // Your own decks, from the game's deck store (the DLL: YO3TagMyDecks), answered as yo3Decks too, each card
+        // marked by your banlist.
+        GD.call("YO3TagMyDecks", [myBanlist]);
     } else {
         GD.call("YO3TagDecks", [holderSeat.slot]);
     }
 }
-// No time limit: the game's countdown (a clip with the counter tcnt, which picks the deck at 0) stays full and hidden.
+// No time limit: the game's countdown (sprite 97, a clip with the counter tcnt, which picks the deck when _root.lastTime
+// reaches 0) shows 0 over a full bar, and lastTime stays full so nothing is picked for you.
 function holdOpen() {
     holder.lastTime = 30;
     // Its heading ("Deck Holder") names whose decks these are.
@@ -596,6 +617,12 @@ function holdOpen() {
         if (holder[t] instanceof TextField && holder[t]._y < 30 && holder[t].text != holderTitle) {
             holder[t].text = holderTitle;
         }
+    }
+    // The header right of the title holds the banlist's box (530-777: yours, or Unlimited for a character) and the
+    // countdown's (778-1018).
+    if (holder.mc_bg != undefined && holder.yo3Banlist == undefined) {
+        holder.yo3Banlist = true;
+        banlistBox();
     }
     // HolderUpDate's play() from another movie's call can leave it at its "load" frame: it goes on to the list.
     if (holder._currentframe == 3) {
@@ -607,14 +634,187 @@ function holdOpen() {
             continue;
         }
         if (c.tcnt != undefined) {
-            c._visible = false;
+            stopCountdown(c);
         }
         for (var j in c) {
             if (typeof c[j] == "movieclip" && c[j].tcnt != undefined) {
-                c[j]._visible = false;
+                stopCountdown(c[j]);
             }
         }
     }
+}
+// The banlist's box: its text (the holder's regName) names your banlist on your seat, which a click changes from a list
+// below it (YO3TagBanlist: your own for duels against the computer from now, as Edit Deck's Change Regulations), and
+// Unlimited on a character's, which can't be changed (their decks are never checked).
+function banlistName(id) {
+    for (var i = 0; i < banlists.length; i++) {
+        if (banlists[i].id == id) {
+            return banlists[i].name;
+        }
+    }
+    return id == UNLIMITED ? "Unlimited" : "";
+}
+var BANLIST_ROWS = 12;
+var BANLIST_ROW = 22;
+function banlistBox() {
+    var yours = holderSeat.slot == YOU;
+    holder.regName = banlistName(yours ? myBanlist : UNLIMITED);
+    if (!yours || banlists.length == 0) {
+        return;
+    }
+    var hit = holder.createEmptyMovieClip("yo3BanlistHit", 9010);
+    hit.beginFill(0xFFFFFF, 0);
+    hit.moveTo(530, 3);
+    hit.lineTo(777, 3);
+    hit.lineTo(777, 35);
+    hit.lineTo(530, 35);
+    hit.lineTo(530, 3);
+    hit.endFill();
+    hit.onRollOver = function () {
+        this._parent.yo3BanlistHover._visible = true;
+        gameCall.apply(_global.gfx.io.GameDelegate, ["setHelpText", ["Your banlist for duels against the computer: click to choose another."]]);
+    };
+    hit.onRollOut = hit.onReleaseOutside = function () {
+        this._parent.yo3BanlistHover._visible = false;
+        gameCall.apply(_global.gfx.io.GameDelegate, ["setHelpText", [""]]);
+    };
+    hit.onRelease = function () {
+        gameCall.apply(_global.gfx.io.GameDelegate, ["playSE", ["SE_CURSOR"]]);
+        if (holder.yo3BanlistList == undefined) {
+            openBanlists();
+        } else {
+            holder.yo3BanlistList.removeMovieClip();
+        }
+    };
+    var glow = holder.createEmptyMovieClip("yo3BanlistHover", 9009);
+    glow.lineStyle(2, 0x66CCFF, 100);
+    glow.moveTo(560, 6);
+    glow.lineTo(774, 6);
+    glow.lineTo(774, 32);
+    glow.lineTo(560, 32);
+    glow.lineTo(560, 6);
+    glow._visible = false;
+}
+function banlistText(clip, name, x, y, w, text, color) {
+    clip.createTextField(name, clip.getNextHighestDepth(), x, y, w, BANLIST_ROW);
+    var t = clip[name];
+    t.embedFonts = true;
+    t.selectable = false;
+    var f = new TextFormat();
+    f.font = "$DefaultFont";
+    f.size = 14;
+    f.color = color;
+    t.setNewTextFormat(f);
+    t.text = text;
+    return t;
+}
+function openBanlists() {
+    var list = holder.createEmptyMovieClip("yo3BanlistList", 9020);
+    list.first = 0;
+    for (var i = 0; i < banlists.length; i++) {
+        if (banlists[i].id == myBanlist) {
+            list.first = Math.max(0, Math.min(i - 4, banlists.length - BANLIST_ROWS));
+        }
+    }
+    drawBanlists(list);
+    list.wheel = {onMouseWheel: function (delta) {
+        var l = holder.yo3BanlistList;
+        if (l == undefined) {
+            return;
+        }
+        var first = Math.max(0, Math.min(l.first - (delta > 0 ? 1 : -1), banlists.length - BANLIST_ROWS));
+        if (first != l.first) {
+            l.first = first;
+            drawBanlists(l);
+        }
+    }};
+    Mouse.addListener(list.wheel);
+    list.onUnload = function () {
+        Mouse.removeListener(this.wheel);
+    };
+}
+function drawBanlists(list) {
+    for (var k in list) {
+        if (typeof list[k] == "movieclip" || list[k] instanceof TextField) {
+            list[k].removeMovieClip();
+            list[k].removeTextField();
+        }
+    }
+    var shown = Math.min(BANLIST_ROWS, banlists.length);
+    var x0 = 558;
+    var x1 = 776;
+    var y0 = 35;
+    var h = shown * BANLIST_ROW + 4;
+    list.clear();
+    list.lineStyle(2, 0x66CCFF, 100);
+    list.beginFill(0x001A33, 94);
+    list.moveTo(x0, y0);
+    list.lineTo(x1, y0);
+    list.lineTo(x1, y0 + h);
+    list.lineTo(x0, y0 + h);
+    list.lineTo(x0, y0);
+    list.endFill();
+    for (var r = 0; r < shown; r++) {
+        var i = list.first + r;
+        var b = banlists[i];
+        var row = list.createEmptyMovieClip("row" + r, 10 + r);
+        var mine = b.id == myBanlist;
+        row.beginFill(mine ? 0x3399CC : 0x66CCFF, mine ? 60 : 0);
+        row.moveTo(x0 + 2, y0 + 2 + r * BANLIST_ROW);
+        row.lineTo(x1 - 2, y0 + 2 + r * BANLIST_ROW);
+        row.lineTo(x1 - 2, y0 + 2 + (r + 1) * BANLIST_ROW);
+        row.lineTo(x0 + 2, y0 + 2 + (r + 1) * BANLIST_ROW);
+        row.endFill();
+        var more = (r == 0 && list.first > 0) || (r == shown - 1 && i < banlists.length - 1);
+        banlistText(row, "t", x0 + 8, y0 + 2 + r * BANLIST_ROW, x1 - x0 - 16, b.name, mine ? 0xFFFFFF : 0xCCE6FF);
+        // More above or below (the wheel scrolls): a small arrow at the row's end.
+        if (more) {
+            var cy = y0 + 2 + r * BANLIST_ROW + BANLIST_ROW / 2;
+            var up = r == 0 ? -1 : 1;
+            row.lineStyle(0, 0x66CCFF, 0);
+            row.beginFill(0x66CCFF, 100);
+            row.moveTo(x1 - 18, cy - 3 * up);
+            row.lineTo(x1 - 8, cy - 3 * up);
+            row.lineTo(x1 - 13, cy + 3 * up);
+            row.lineTo(x1 - 18, cy - 3 * up);
+            row.endFill();
+        }
+        row.banlist = b;
+        row.onRollOver = function () {
+            this.t.textColor = 0xFFFF99;
+        };
+        row.onRollOut = row.onReleaseOutside = function () {
+            this.t.textColor = this.banlist.id == myBanlist ? 0xFFFFFF : 0xCCE6FF;
+        };
+        row.onRelease = function () {
+            chooseBanlist(this.banlist.id);
+        };
+    }
+}
+function chooseBanlist(id) {
+    holder.yo3BanlistList.removeMovieClip();
+    gameCall.apply(_global.gfx.io.GameDelegate, ["playSE", ["SE_DECIDE"]]);
+    if (id == myBanlist) {
+        return;
+    }
+    myBanlist = id;
+    holder.regName = banlistName(id);
+    gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagBanlist", [id]]);
+    // Your decks' marks under it.
+    if (PREVIEW_DECKS_ONLY) {
+        return;
+    }
+    gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagMyDecks", [id]]);
+}
+function stopCountdown(clock) {
+    if (clock.yo3Stopped) {
+        return;
+    }
+    clock.yo3Stopped = true;
+    clock.onEnterFrame = function () {
+        this.tcnt.number = 0;
+        this.tbar.tbm._x = 0;
+    };
 }
 function closeDecks(sel) {
     if (holder == undefined) {

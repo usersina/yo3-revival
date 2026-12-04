@@ -352,10 +352,13 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                                 "roster" => {
                                     let choice = world.tag_choices.locked().get(identity.user_id);
                                     // The account's player in the game names the screen's own seat.
-                                    let players: Vec<u32> = accounts.locked().account_of(identity.user_id)
-                                        .map(|a| a.players.iter().map(|p| p.player_id).collect()).unwrap_or_default();
+                                    let (players, own): (Vec<u32>, Option<u32>) = accounts.locked().account_of(identity.user_id)
+                                        .map(|a| (a.players.iter().map(|p| p.player_id).collect(), a.banlist)).unwrap_or_default();
                                     let you = hub.locked().online_name(&players);
-                                    ("200 OK", crate::tag::roster(&world, choice, you.as_deref()))
+                                    // The account's own banlist for duels against the computer (#77), while the server has it.
+                                    let banlist = own.filter(|id| world.banlist_names().iter().any(|(known, _)| known == id))
+                                        .unwrap_or(world.settings.now().login_regulation);
+                                    ("200 OK", crate::tag::roster(&world, choice, you.as_deref(), banlist))
                                 }
                                 "cards" => ("200 OK", crate::tag::cards(&world, query)),
                                 "decks" => match query.strip_prefix("c=").and_then(|c| c.parse::<u32>().ok()) {

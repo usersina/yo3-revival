@@ -92,9 +92,12 @@ pub fn slot(id: u32) -> u32 {
 
 /// The roster for the Hall, one line per NPC id, ordered by slot then level: `id|slot|level|series|name|deck title`, then
 /// one `pair|leader slot|partner slot` line per anime pair whose characters this server has, then the account's saved
-/// choice (`choice|leader|leader partner|partner`) if any, and the account's player in the game (`you|name`) if known.
+/// choice (`choice|leader|leader partner|partner`) if any, the account's player in the game (`you|name`) if known, then
+/// every banlist the player may pick for duels against the computer (`banlist|id|name`, the game's, the host's and the
+/// players', as Edit Deck's Change Regulations lists them) and the account's own now (`mine|id`, `banlist` here: the
+/// login one when it has none). The team screen shows yours on your seat's Select Deck, "Unlimited" on the characters'.
 /// Plain lines, as ActionScript 2 has no JSON; `|` and line ends are taken out of names.
-pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>) -> String {
+pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>, banlist: u32) -> String {
     let clean = |s: &str| s.replace(['|', '\n', '\r'], " ");
     let mut ids: Vec<u32> = world.npcs.clone();
     ids.sort_unstable();
@@ -122,6 +125,10 @@ pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>) -> Strin
     if let Some(name) = you {
         out.push_str(&format!("you|{}\n", clean(name)));
     }
+    for (id, name) in world.banlist_names() {
+        out.push_str(&format!("banlist|{id}|{}\n", clean(&name)));
+    }
+    out.push_str(&format!("mine|{banlist}\n"));
     out
 }
 
@@ -162,17 +169,23 @@ pub fn decks(world: &World, slot: u32) -> String {
     out
 }
 
-/// The player's own decks' cards for the Hall's Select Deck (`/web/tag/cards?r=ROW,ROW,...`, the connection DLL reading
-/// the game's deck store): per known CARD_Prop row a `row|<cid>_<art>|kind` line, the thumbnail as in [`decks`] and the
-/// card's kind (yo3_data::Card::kind) for the counts. Unknown rows and words are left out; at most 400 rows.
+/// The player's own decks' cards for the Hall's Select Deck (`/web/tag/cards?r=ROW,ROW,...&b=BANLIST`, the connection DLL
+/// reading the game's deck store): per known CARD_Prop row a `row|<cid>_<art>|kind|limit` line, the thumbnail as in
+/// [`decks`], the card's kind (yo3_data::Card::kind) for the counts and the copies banlist `b` allows (0-3, the holder's
+/// forbidden/limited/semi-limited marks; 3 without a banlist the server knows). Unknown rows and words are left out; at
+/// most 400 rows.
 pub fn cards(world: &World, query: &str) -> String {
     let mut out = String::new();
-    let rows = query.strip_prefix("r=").unwrap_or("");
-    for row in rows.split(',').take(400).filter_map(|r| r.parse::<u16>().ok()) {
+    let get = |key: &str| query.split('&').find_map(|pair| pair.strip_prefix(key)?.strip_prefix('='));
+    let regulation = get("b").and_then(|b| b.parse::<u32>().ok()).and_then(|b| world.regulation(b));
+    for row in get("r").unwrap_or("").split(',').take(400).filter_map(|r| r.parse::<u16>().ok()) {
         let Some(card) = world.cards.get(&row) else { continue };
         let art = world.card_arts.get(&row).copied().unwrap_or(1).max(1);
         let kind = world.card_kinds.get(&card.cid).copied().unwrap_or(1);
-        out.push_str(&format!("{row}|{}_{art}|{kind}\n", card.cid));
+        let limit = regulation.as_ref().map_or(3, |r| {
+            if yo3_data::Regulation::NEVER_ALLOWED.contains(&card.cid) { 0 } else { r.limit(card.cid).min(3) }
+        });
+        out.push_str(&format!("{row}|{}_{art}|{kind}|{limit}\n", card.cid));
     }
     out
 }
@@ -222,8 +235,23 @@ mod tests {
         world.card_kinds.insert(4007, 0);
         world.card_kinds.insert(5000, 13);
         world.card_arts.insert(3, 2);
-        assert_eq!(cards(&world, "r=1,2,x,3"), "1|4007_1|0\n3|5000_2|13\n");
+        assert_eq!(cards(&world, "r=1,2,x,3"), "1|4007_1|0|3\n3|5000_2|13|3\n");
         assert_eq!(cards(&world, "q=1"), "");
+        // Under a banlist each card says the copies it allows: the holder marks forbidden, limited and semi-limited ones.
+        let lists = [vec![4007], vec![], vec![], vec![]];
+        let banlist = yo3_data::Regulation { id: 20, kind: 0, status: 0, name_id: 0, lists, default_limit: 3, record: yo3_proto::Message::record() };
+        world.regulations.insert(20, banlist);
+        assert_eq!(cards(&world, "r=1,3&b=20"), "1|4007_1|0|0\n3|5000_2|13|3\n");
+        assert_eq!(cards(&world, "r=1&b=99"), "1|4007_1|0|3\n", "a banlist the server doesn't know limits nothing");
+    }
+
+    /// The team screen's banlist (#97): every one the player may pick and theirs now, after the roster.
+    #[test]
+    fn the_roster_lists_the_banlists_and_the_players_own_issue_97() {
+        let mut world = World::new(vec![]);
+        world.banlists = vec![(3, "Unlimited".into()), (20, "Season 16".into())];
+        let roster = roster(&world, None, Some("Yugi"), 20);
+        assert!(roster.ends_with("you|Yugi\nbanlist|3|Unlimited\nbanlist|20|Season 16\nmine|20\n"), "{roster}");
     }
 
     /// The Hall's choice survives a restart (it lived in memory only before).
