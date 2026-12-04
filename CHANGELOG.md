@@ -19,7 +19,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   installed, the game's texts were empty boxes. It now plays in English then, as it does for Chinese.
 - **A game folder with Chinese, Japanese or Korean letters in its name works on a Windows in another language.** The
   original game crashed at start there; PLAY, and opening the game from its own shortcut, now start it through the
-  folder's short name.
+  folder's short name. Where Windows keeps no short names, Desktop's setup check says to move the game to a folder with
+  only English letters, such as `C:\Games\Yu-Gi-Oh! ONLINE 3`.
 
 ## v0.1.39 (2026-12-04)
 
