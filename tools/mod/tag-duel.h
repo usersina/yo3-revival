@@ -216,27 +216,38 @@ static int tag_speaker_id[2];
  * started once hidden (+0x58 (0x12, 0, 0, 0), as Kaiba Corporation's scene starts its own) so its body loads before its
  * first cut-in. The partners are the Tag Duel Hall's team (tag-hall.h). */
 static unsigned tag_hall_partner_id[2];
+/* A replay's partners by side, from its NPC block (npc-duel-log.h, npc_block_load), used once by the next setup. */
+static unsigned tag_replay_partner[2];
 static BYTE *tag_duel_partner[2];
 static void (__attribute__((thiscall)) *tag_setup_original)(void *);
+/* A replay: the duel engine (0x82D2C0) +0 is 1 (duel-observer.h). */
+static int tag_replaying(void) {
+    BYTE *engine=*(BYTE **)game_address(0x82d2c0);
+    return engine && engine[0]==1;
+}
+/* Side `side`'s partner's cut-in model, NPC `id`, made and added to DuelManager `manager` as its setup makes the sides'. */
+static void tag_partner_make(BYTE *manager, int side, unsigned id) {
+    BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
+    void *mem=app && id>=120 ? ((void *(__attribute__((cdecl)) *)(unsigned))game_address(0x6d67c4))(0xf4) : NULL;
+    if(!mem) return;
+    BYTE *model=tag_cutin_new_thunk(mem,*(void **)(app+0xc8),(int)(id-120)/3,0);
+    ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)manager)[0x38/4])(manager,model,0x5f2+side);
+    ((unsigned (__attribute__((thiscall)) *)(void *,int,int,int,int))(*(DWORD **)model)[0x58/4])(model,0x12,0,0,0);
+    tag_duel_partner[side]=model;
+    char line[120];
+    snprintf(line,sizeof line,"[YO3 MOD] tag: side %d's partner's cut-in model (npc %u) made\r\n",side,id);
+    tag_log(line);
+}
 static void __attribute__((thiscall,force_align_arg_pointer)) tag_setup_hook(BYTE *manager) {
     int state=*(int *)(manager+0xbc);
     tag_setup_original(manager);
     if(state!=0 || *(int *)(manager+0xbc)!=1) return;
     tag_speaker_id[0]=tag_speaker_id[1]=0;
-    BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
-    for(int side=0;side<2;++side) {
-        tag_duel_partner[side]=NULL;
-        unsigned id=tag_hall_partner_id[side];
-        void *mem=app && id>=120 ? ((void *(__attribute__((cdecl)) *)(unsigned))game_address(0x6d67c4))(0xf4) : NULL;
-        if(!mem) continue;
-        BYTE *model=tag_cutin_new_thunk(mem,*(void **)(app+0xc8),(int)(id-120)/3,0);
-        ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)manager)[0x38/4])(manager,model,0x5f2+side);
-        ((unsigned (__attribute__((thiscall)) *)(void *,int,int,int,int))(*(DWORD **)model)[0x58/4])(model,0x12,0,0,0);
-        tag_duel_partner[side]=model;
-        char line[120];
-        snprintf(line,sizeof line,"[YO3 MOD] tag: side %d's partner's cut-in model (npc %u) made with the duel's\r\n",side,id);
-        tag_log(line);
-    }
+    tag_duel_partner[0]=tag_duel_partner[1]=NULL;
+    /* A replay's partners are its own (its NPC block's), never the Hall's team. */
+    int replay=tag_replaying();
+    for(int side=0;side<2;++side) tag_partner_make(manager,side,replay?tag_replay_partner[side]:tag_hall_partner_id[side]);
+    tag_replay_partner[0]=tag_replay_partner[1]=0;
 }
 
 /* 0x505EA0 wrapped: while a side's partner plays, the partner is that side's speaker for the call. On your side the block
@@ -335,6 +346,19 @@ void tag_duel_command(const uint32_t *params, void *scene) {
             tag_partner_faces[side][i]=t?t:tag_own_faces[side][i];
         }
     }
+    /* A replay has no names (the server's texts aren't kept in its log) and no partner models from the setup: the names
+     * are the game's own (the side's player block: +0x3C4 the name, +0x400 the NPC id or 0; a partner's from its UI text,
+     * 21000 + 2 * slot, as the NPC loader 0x51C4F0 takes it). Its partners' models come from its NPC block, made with the
+     * duel's (tag_setup_hook): one made later, at a 0x5F2, started its first motion and never finished it (live). */
+    int replay=tag_replaying();
+    /* The duel's player blocks (0x46D820: the singleton *0x82D2BC, 0x408 bytes a side, as the faces' loader 0x4F8180 reads them). */
+    BYTE *blocks=replay?*(BYTE **)game_address(0x82d2bc):NULL;
+    BYTE *block=blocks?blocks+side*0x408:NULL;
+    int npc_side=block?*(int *)(block+0x400)!=0:side==1;
+    char leader[YO3_TEXT_UNITS*3]="", partner_name[YO3_TEXT_UNITS*3]="";
+    if(block) WideCharToMultiByte(CP_UTF8,0,tag_wstr(block+0x3c4),-1,leader,sizeof leader,NULL,NULL);
+    if(replay && tag_partner_face[side])
+        WideCharToMultiByte(CP_UTF8,0,tag_ui_text(21000+2*TAG_SLOT(tag_partner_face[side])),-1,partner_name,sizeof partner_name,NULL,NULL);
     int partner_plays=(face&YO3_TAG_NPC)!=0 && tag_partner_face[side];
     if(tag_partner_face[side]) {
         tag_speaker_id[side]=partner_plays ? (int)(120+3*TAG_SLOT(tag_partner_face[side])+TAG_LEVEL(tag_partner_face[side])) : 0;
@@ -348,17 +372,19 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         /* At the opening the sprite draws from the set when it is made; after that it is redrawn here. */
         if(*(void **)(faces+0x2c+side*4)) tag_redraw(faces,side);
     }
-    if(tag_name(slot,name,sizeof name) && tag_cockpit_movie) {
+    if(replay) snprintf(name,sizeof name,"%s",partner_plays?partner_name:leader);
+    if((replay ? name[0]!=0 : tag_name(slot,name,sizeof name)) && tag_cockpit_movie) {
         char path[32]; snprintf(path,sizeof path,"_root.playerName%u",side);
         gfx_set(tag_cockpit_movie,path,gfx_text(name));
     }
-    if(tag_name(wait_slot,name,sizeof name)) {
+    if(replay) snprintf(name,sizeof name,"%s",partner_plays?leader:partner_name);
+    if(replay ? name[0]!=0 : tag_name(wait_slot,name,sizeof name)) {
         /* Flash's img:// finds the game's textures by the names it loaded or registered them under: the partner's file,
          * an NPC leader's `data/game/face1<n>` (0x4F8080), the player's own `game/face0<n>` (0x4F7FC0). */
         char url[64];
         if(!partner_plays) snprintf(url,sizeof url,side?"img://data/face/np%03uf0.png":"img://data/face/np%03uf0r.png",TAG_SLOT(tag_partner_face[side]));
-        else if(side) snprintf(url,sizeof url,"img://data/game/face10");
-        else snprintf(url,sizeof url,"img://game/face00");
+        else if(npc_side) snprintf(url,sizeof url,"img://data/game/face10");
+        else snprintf(url,sizeof url,"img://game/face%u0",side);
         tag_strip(side,tag_partner_face[side]||partner_plays?url:NULL,name);
     }
     snprintf(line,sizeof line,"[YO3 MOD] tag: side %u %s plays\r\n",side,partner_plays?"the partner":"the leader");

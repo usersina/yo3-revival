@@ -244,6 +244,31 @@ pub fn lead_janken([result, theirs, mine]: [u32; 3], lead_saw_it: bool) -> [u32;
 /// (Konami's replays hide no card: no card table entry with row 0 in 227 original logs, so both hands show). `history`
 /// is every engine message of the duel.
 pub fn replay_commands(world: &World, decks: [&Deck; 2], janken: [u32; 3], lp: u32, history: &[serde_json::Value]) -> Vec<[u32; 6]> {
+    tag_replay_commands(world, decks, None, janken, lp, history)
+}
+
+/// A tag duel's partners for its replay, by replay seat (the one who went first, then the other): each partner's (main,
+/// extra) rows, and each seat's (leader's name, partner's name, partner's face) for the connection DLL's 0x5F2. Seat 1,
+/// going second, starts with its partner's cards in play, as the engine played it.
+pub struct ReplayTag {
+    pub partners: [(Vec<u16>, Vec<u16>); 2],
+    pub faces: Option<[(String, String, u32); 2]>,
+}
+
+/// What an NPC duel's engine played, by client side (the player, the NPC), kept for its replay.
+#[derive(Clone)]
+struct Played {
+    decks: [Deck; 2],
+    partners: Option<[(Vec<u16>, Vec<u16>); 2]>,
+    faces: Option<[(String, String, u32); 2]>,
+    /// The partners' NPC ids, the player's and the NPC's (0 none).
+    partner_ids: [u32; 2],
+}
+
+/// [`replay_commands`] for a duel that may be a tag duel: with `tag`, the partners' cards come in at each MSG_TAG_SWAP
+/// and the 0x5F2s say who plays, as in the duel (the names' texts are not kept: the DLL names them in a replay).
+pub fn tag_replay_commands(world: &World, decks: [&Deck; 2], tag: Option<&ReplayTag>, janken: [u32; 3], lp: u32,
+                           history: &[serde_json::Value]) -> Vec<[u32; 6]> {
     let view = world.card_view();
     let (mut translator, table) = Translator::new(CLIENT, [&decks[0].main, &decks[1].main], view.cards.clone());
     translator.tokens(world.token_rows.clone());
@@ -257,9 +282,17 @@ pub fn replay_commands(world: &World, decks: [&Deck; 2], janken: [u32; 3], lp: u
     ];
     messages.extend(table);
     messages.extend(translator.extra_decks([&decks[0].extra, &decks[1].extra]));
+    if let Some(t) = tag {
+        translator.partners([(&t.partners[0].0, &t.partners[0].1), (&t.partners[1].0, &t.partners[1].1)]);
+        translator.partner_first(1);
+        if let Some(faces) = &t.faces {
+            translator.tag_faces(faces.clone());
+        }
+    }
     messages.extend(translator.opening(lp));
     messages.extend(pile_counts(decks));
     messages.extend(piles());
+    messages.extend(translator.tag_opening());
     messages.extend(translator.events(history));
     // The match's end for the leading player, which takes a watching client's DuelResult out of the duel.
     messages.push(command(cmd::MATCH_END, [translator.result().unwrap_or(3), 0, 0, 0]));
@@ -321,6 +354,9 @@ pub struct DuelSession {
     janken_seen: [u32; 3],
     first: Option<u32>,
     history: Vec<serde_json::Value>,
+    /// What the engine played, by client side, for the replay: both decks (with --duel-field's cards, and the side going
+    /// second's with its partner's in play) and, in a tag duel, the partners' (main, extra) and faces.
+    played: Option<Played>,
     /// Debug duels (#104, `debug-duels`): the admin's `!dev` commands for this NPC duel, the player's prompt now (the
     /// engine waits on it), and this session's own handle, which the hub lends the front connection's chat.
     dev: Option<crate::devduel::Runner>,
@@ -373,6 +409,7 @@ impl DuelSession {
             janken_seen: [0; 3],
             first: None,
             history: vec![],
+            played: None,
             dev: None,
             waiting_on: None,
             handle: None,
@@ -824,6 +861,8 @@ impl DuelSession {
         translator.allow_surrender(!entry.no_surrender);
         translator.card_kinds(view.card_kinds.clone());
         table.extend(translator.extra_decks([&entry.deck.extra, &npc.extra]));
+        let mut faces = None;
+        let mut partner_ids = [0; 2];
         if let Some(t) = &tag {
             translator.partners([(&t[0].0, &t[0].1), (&t[1].0, &t[1].1)]);
             translator.partner_first(second);
@@ -837,10 +876,13 @@ impl DuelSession {
             };
             let you = self.player_id.and_then(|id| self.hub.locked().front_of(id)).map(|(n, _)| n).unwrap_or_default();
             let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned().unwrap_or_default();
+            partner_ids = [mine.unwrap_or(0), theirs.unwrap_or(0)];
             if let (Some((pn, pf)), Some((on, of))) = (mine.and_then(face), theirs.and_then(face)) {
-                translator.tag_faces([(you, pn, pf), (npc_name, on, of)]);
+                faces = Some([(you, pn, pf), (npc_name, on, of)]);
+                translator.tag_faces(faces.clone().unwrap_or_default());
             }
         }
+        self.played = Some(Played { decks: [entry.deck.clone(), npc.clone()], partners: tag.clone(), faces, partner_ids });
         let opening = translator.opening(lp);
         let tag_open = translator.tag_opening();
         self.engine = Some((engine, translator));
@@ -1044,16 +1086,31 @@ impl DuelSession {
         if self.history.is_empty() {
             return None;
         }
-        let mut theirs = hub.side(player_id, npc, 1);
+        // The decks as the engine played them (a tag duel's second side starts with its partner's), else as chosen.
+        let played = self.played.as_ref();
+        let [my_deck, npc_deck] = played.map(|p| [&p.decks[0], &p.decks[1]]).unwrap_or([&entry.deck, npc]);
+        let mut theirs = hub.side(player_id, npc_deck, 1);
         theirs.player_id = npc_id;
         theirs.name = self.world.npc_names.get(&npc_id).cloned().unwrap_or_default();
         (theirs.level, theirs.title, theirs.record, theirs.avatar, theirs.speeches) = (0, 0, [0; 3], vec![], vec![]);
-        // The NPC plays with the default card backs and no flag of the player's.
-        (theirs.protector, theirs.country) = (0, String::new());
-        let mine = hub.side(player_id, &entry.deck, 0);
+        // The NPC plays with the default card backs. Its flag is the NPC mark (duellog::NPC_MARK): the client's replay
+        // never says which side is an NPC, and the connection DLL makes this one an NPC by it (its faces and cut-ins).
+        (theirs.protector, theirs.country) = (0, crate::duellog::NPC_MARK.into());
+        // A tag duel's partners, the player's and the NPC's, in the NPC's record (its wins and losses, 0 otherwise): the
+        // DLL makes their cut-in models with the duel's, as in the duel itself (a model made later never finishes a motion).
+        if let Some(p) = played.filter(|p| p.partners.is_some()) {
+            theirs.record = [p.partner_ids[0], p.partner_ids[1], 0];
+        }
+        let mine = hub.side(player_id, my_deck, 0);
         let janken = lead_janken(self.janken_seen, first == CLIENT);
-        let (sides, decks) = if first == CLIENT { ([mine, theirs], [&entry.deck, npc]) } else { ([theirs, mine], [npc, &entry.deck]) };
-        let commands = replay_commands(&self.world, decks, janken, self.start_lp, &self.history);
+        let lead = first == CLIENT;
+        let (sides, decks) = if lead { ([mine, theirs], [my_deck, npc_deck]) } else { ([theirs, mine], [npc_deck, my_deck]) };
+        let tag = played.and_then(|p| {
+            let [a, b] = p.partners.clone()?;
+            let faces = p.faces.clone().map(|[x, y]| if lead { [x, y] } else { [y, x] });
+            Some(ReplayTag { partners: if lead { [a, b] } else { [b, a] }, faces })
+        });
+        let commands = tag_replay_commands(&self.world, decks, tag.as_ref(), janken, self.start_lp, &self.history);
         Some(crate::duellog::Replay { sides, commands })
     }
 

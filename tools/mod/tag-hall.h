@@ -246,7 +246,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"Janken.beginScene")) tag_deck_movie=NULL;
     /* The janken, before the duel's intro cut-ins: the talk is over. */
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
-    if(method && !strcmp(method,"Janken.beginJanken")) tag_janken_strips(movie);
+    /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
+    if(method && !strcmp(method,"Janken.beginJanken") && !tag_replaying()) tag_janken_strips(movie);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
@@ -254,6 +255,7 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"showAkutsu") && tag_pending_leader) gfx_invoke(movie,"_root.yo3TagSkipHost",NULL,0);
     /* Back from a tag duel of the hall's (the game's showAfterDuel, then the leader's lines): the partner's model stands
      * beside the leader again for them, as before the duel (made here, shown at setSpeech below). */
+    if(method && !strcmp(method,"showAfterDuel")) tag_janken_names[0][0]=0;
     if(method && !strcmp(method,"showAfterDuel") && tag_hall_partner_id[1]) {
         tag_after_duel=1;
         tag_partner_cutin_make();

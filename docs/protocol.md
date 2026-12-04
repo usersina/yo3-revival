@@ -2814,6 +2814,18 @@ screen to the field; without them the replay waits on it), the card table, the d
 and 1505 (the match's end for that player; without it the replay ends on the pre-duel screen). The first player's
 block comes first, so `player_1` is whoever went first.
 
+**NPC duels and tag duels in a replay (#97).** `0x524330` never sets a block's `npc_id`, so the block loader
+(`0x51BF90`, DuelManager's player block vtable slot `0x7B3864`: `npc_id` to `+0x400`, then the player loader `0x51C260`
+or the NPC loader `0x51C4F0`) loaded an NPC as a player: its portrait was the player's avatar, its cut-ins an avatar's.
+Our NPC block's `country` is `"\1N"` (`duellog::NPC_MARK`, no country's code), and the connection DLL
+(`npc-duel-log.h`) sets that block's `npc_id` from its `player_id` before the loader reads it. Status **confirmed** (live:
+Kaiba's portrait, faces and cut-ins in the replay). A tag duel's replay has its partners' swaps and the DLL's `0x5F2`s
+(`duel::tag_replay_commands`, the same translator setup as the duel, from the decks as the engine played them); the
+names' texts aren't kept, so the DLL names the sides from the blocks (`pname`) and the partners from their UI texts. The
+NPC block's `n_win` and `n_lose` are the partners' NPC ids (the player's, the NPC's; 0 in other duels), which the DLL
+reads there to make their cut-in models with the duel's (our own fields, read only by the DLL; a model made later in the
+replay started its first motion and never finished it, live).
+
 **Konami's own logs.** A player's 2010–2012 client folder (227 readable logs downloaded from the original server,
 `tools/re/dlog.py`) settles the layout: the u32 at 4 is 360 in all, the u32 at 356 the body's length, the body's first
 four u32s the offsets above, its u32 7 is 5 (4 in 6 logs, meaning unknown), the blocks' sixth u32 and deck name 0, the

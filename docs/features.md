@@ -219,6 +219,7 @@ release, and "—" a row that is not implemented or unsupported.
 | Watch Duel on a duelling player | Implemented | v0.0.1 (2026-11-09) | `duel_stream_contract.rs`, `pvp_contract.rs`; live | A duel closed to watchers cannot be watched by going around the menu (v0.0.19). A game whose card profile isn't the server's (anime cards switched since it started) is refused watching too, with the reason in its chat (v0.1.26 (2026-11-26), `profile_lifecycle.rs`). |
 | Duel logs of player duels (Latest Duel Logs, replay) | Implemented | v0.0.1 (2026-11-09) | `duel_stream_contract.rs`; live | `duellog.rs`; a match keeps its last duel only. |
 | Duel logs of NPC duels | Implemented | v0.0.13 (2026-11-14) | See NPCs | #12. |
+| Replays of NPC duels and tag duels: the NPC's own portrait, faces and cut-ins; a tag duel's partners swapping in with their portraits, names and cut-ins | Implemented | Unreleased | `duel_contract.rs` `a_tag_duels_replay_swaps_in_the_partners_and_says_who_plays_issue_97`; live (2026-12-04, headless client: a hall tag duel's replay from Kaiba's side, Kaiba's portrait with Joey's strip, Yami Yugi starting on yours, the swaps and the partners' cut-ins) | #97. Needs the DLL (`npc-duel-log.h` makes the marked NPC block an NPC, `tag-duel.h` names the sides in a replay). Replays saved before the fix keep the player's avatar on the NPC's side. |
 
 ## Social: chat, friends, mail, teams, trade, rental
 

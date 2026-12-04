@@ -62,6 +62,11 @@ fn field(out: &mut Vec<u8>, text: &str, size: usize) {
     out.extend(bytes);
 }
 
+/// The country code of an NPC's player block: the client's replay builder (`0x524330`) never sets a block's `npc_id`, so
+/// every replayed side loads as a player's (faces, cut-ins); the connection DLL (`tools/mod/npc-duel-log.h`) sets
+/// `npc_id` from `player_id` for a block with this code, which no country has.
+pub const NPC_MARK: &str = "\u{1}N";
+
 /// One player of a replay.
 #[derive(Clone, Debug, Default)]
 pub struct Side {

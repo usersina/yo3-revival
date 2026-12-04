@@ -710,6 +710,15 @@ cards. Select Deck (`0x44B540`, its list built by `0x44CCD0` in the map's order,
 with) starts on `deckInfo`'s `cursor_deck_name`, row 0 if no deck has that name; it calls the movie's `HolderUpDate`,
 and its OK is the movie's `outproc(false)`, which calls `HolderOk` (that writes `cursor_deck_name` itself).
 
+**Replays.** A replay (the duel engine `*0x82D2C0`'s `+0` is 1) runs DuelManager's setup (`0x50F450`) and the same
+duel scene, so the DLL's `0x5F2` handler and cut-in hooks run in it. Its player blocks are the singleton `*0x82D2BC`
+(`0x46D820`; side 0 at `+0`, side 1 at `+0x408`: `+0x3C4` the name, `+0x400` the NPC id), not inside DuelManager. The
+replay builder `0x524330` never sets `npc_id` (protocol, "Duel log files"), and in a replay side 0 is whoever went
+first, the NPC as often as the player: the strips' pictures follow the side's NPC id, not its index. A partner's cut-in
+model added to DuelManager during the replay (at a `0x5F2`) loaded (state 4) and started its first motion but never
+finished it, holding the replay on the cut-in's background; the models are made in the setup instead, from the ids the
+NPC block carries. The setup no longer makes the Hall's team's models in a replay (they were the last live duel's).
+
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's
 start), else `data/face/av%03d%1d.png` (`0x4F7FC0`), an NPC's from `data/face/np%03df%d.png`. The map has no
 `game/face00`, and `img://` of it in a movie of ours broke the movie; the team screen shows the generic `av0000.png` for

@@ -306,6 +306,35 @@ fn a_replay_runs_from_the_janken_to_the_matchs_end() {
 }
 
 #[test]
+fn a_tag_duels_replay_swaps_in_the_partners_and_says_who_plays_issue_97() {
+    // A tag duel's replay was a plain duel: no partner swap (MSG_TAG_SWAP found no partner's cards) and no 0x5F2, so the
+    // connection DLL (tag-duel.h) never showed a partner's portrait, strip or cut-ins. With the partners, the opening
+    // says each side's player (seat 1, going second, starts with its partner) and a swap brings the partner's Deck in.
+    use serde_json::json;
+    use yo3_server::duel::{lead_janken, tag_replay_commands, ReplayTag};
+    use yo3_server::front::Deck;
+    let world = yo3_server::front::World::new(vec![]);
+    let first = Deck { main: (100..140).collect(), ..Deck::default() };
+    let second = Deck { main: (200..240).collect(), ..Deck::default() };
+    let tag = ReplayTag {
+        partners: [((300..340).collect(), vec![]), ((400..440).collect(), vec![])],
+        faces: Some([("You".into(), "Yami Yugi".into(), 0x10000 | 3), ("Seto Kaiba".into(), "Joey Wheeler".into(), 0x10000 | 6)]),
+    };
+    let history = [json!({ "type": 161, "player": 0, "deck_size": 35, "hand": [], "extra": [] })];
+    let commands = tag_replay_commands(&world, [&first, &second], Some(&tag), lead_janken([1, 2, 0], true), 8000, &history);
+    let faces: Vec<&[u32; 6]> = commands.iter().filter(|c| c[0] == 0x5F2).collect();
+    assert!(faces.len() >= 3, "the opening's two and the swap's: {faces:?}");
+    assert_eq!((faces[0][2], faces[0][3]), (0, 0), "seat 0's leader plays first");
+    assert_eq!((faces[1][2], faces[1][3]), (1, 0x10000 | 6), "seat 1 starts with its partner, Joey");
+    assert_eq!(faces[0][5] >> 16, 3 + 1, "the waiting partner's face, for the DLL's name and cut-ins");
+    let rows: Vec<u32> = commands.iter().filter(|c| c[0] == 1000).map(|c| c[3]).collect();
+    assert!(rows.iter().any(|r| (300..340).contains(r)), "the partner's Deck comes into the card table at the swap");
+    // Without the partners, as before: no 0x5F2.
+    let plain = tag_replay_commands(&world, [&first, &second], None, lead_janken([1, 2, 0], true), 8000, &history);
+    assert!(!plain.iter().any(|c| c[0] == 0x5F2));
+}
+
+#[test]
 fn a_replay_sets_each_piles_count_before_drawing_it() {
     // #101: a replay has no setup message, so the piles' counts (the duel record 0x1C8/0x1CC, pop 0x522A50 case
     // 0x3FF) stayed 0 and both Decks and Extra Decks were drawn empty. Konami's replays send 1023 {player, place,

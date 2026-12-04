@@ -22,6 +22,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   shows them under each portrait.
 - **Choose your own deck on the Tag Duel Hall's team screen**: your seat lists your decks with their cards, as it does
   for the characters, and the duel uses the one you chose without asking again.
+- **Tag duel replays show the duel as it was played**: each partner swaps in with their own portrait, name and cut-ins,
+  and the computer's side shows its own character instead of your avatar. This also fixes the computer's portrait and
+  cut-ins in replays of ordinary duels against the computer. Replays saved before this update stay as they were.
 - **After a tag duel, the opposing partner stands beside their leader** for the leader's lines, and you go back to the
   Tag Duel Hall's team screen, your team kept, instead of Kaiba Corporation's character list.
 
