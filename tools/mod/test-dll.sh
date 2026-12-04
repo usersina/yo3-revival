@@ -42,6 +42,7 @@ wine "$MOD/yo3-chat-lobby-test.exe"
 wine "$MOD/yo3-added-cards-test.exe"
 wine "$MOD/yo3-avatar-items-test.exe"
 wine "$MOD/yo3-survey-test.exe"
+wine "$MOD/yo3-language-test.exe"
 # The higher resolution (resolution.h) is opt in: an invalid value, or a game whose drawing code isn't v1.153's (this
 # fixture has none), refuses to start; off loads as usual.
 for pair in 'banana:YO3_RESOLUTION must be' '1440x1080:drawing code is unsupported' 'auto:drawing code is unsupported'; do
