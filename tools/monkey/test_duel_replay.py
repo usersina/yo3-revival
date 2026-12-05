@@ -24,6 +24,13 @@ class ReplayTests(unittest.TestCase):
                                        data=[data.encode().hex()]))
         return result
 
+    def test_a_recording_replays_under_its_own_anime_setting_and_house_rules(self):
+        header = {'anime': True, 'identity': {'revival_rule': 'official', 'defense_summons': True}}
+        env = replay.replay_env(header, {'PATH': '/bin', 'YO3_REVIVAL': 'graveyard-is-graveyard', 'YO3_DEFENSE_SUMMONS': '1'})
+        self.assertEqual(env, {'PATH': '/bin', 'YO3_ANIME': '1', 'YO3_REVIVAL': 'official', 'YO3_DEFENSE_SUMMONS': '1'})
+        plain = replay.replay_env({'identity': {'revival_rule': 'official'}}, {'YO3_ANIME': '1', 'YO3_DEFENSE_SUMMONS': '1'})
+        self.assertEqual(plain, {'YO3_REVIVAL': 'official'}, "the shell's own variables never reach the replay")
+
     def test_incomplete_duplicate_and_missing_calls_fail(self):
         records = self.records()
         self.assertEqual(len(replay.assemble(records, 1)), 2)

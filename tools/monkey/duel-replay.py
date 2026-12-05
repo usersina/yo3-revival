@@ -121,6 +121,15 @@ def run(calls, command, env=None):
             break
     return problems
 
+def replay_env(header, environ):
+    """The engine's environment for a recording: its anime setting and house rules, from the header and its identity."""
+    env = {k: v for k, v in environ.items() if k not in ('YO3_ANIME', 'YO3_REVIVAL', 'YO3_DEFENSE_SUMMONS')}
+    identity = header.get('identity') or {}
+    if header.get('anime'): env['YO3_ANIME'] = '1'
+    if identity.get('revival_rule'): env['YO3_REVIVAL'] = identity['revival_rule']
+    if identity.get('defense_summons'): env['YO3_DEFENSE_SUMMONS'] = '1'
+    return env
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -134,8 +143,7 @@ def main():
         players = ' vs '.join(p.get('name') or '?' for p in header.get('players', []))
         print(f'Duel {header.get("id")} ({header.get("kind")}, {players}, started {header.get("started")}, server {header.get("server")}'
               + (', anime cards' if header.get('anime') else '') + f'): {len(calls)-1} engine calls')
-        env = {k: v for k, v in os.environ.items() if k != 'YO3_ANIME'}
-        if header.get('anime'): env['YO3_ANIME'] = '1'
+        env = replay_env(header, os.environ)
         problems = run(calls, [engine_program(args.engine), str(args.engine.resolve())], env)
         for problem in problems: print('FAIL:', problem)
         if not problems: print(f'PASS: all {len(calls)} recorded engine calls replay exactly, with matching dependencies.')
