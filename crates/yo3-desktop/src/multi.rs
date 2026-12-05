@@ -185,12 +185,6 @@ pub enum Message {
     Remedy(Remedy),
     /// The trust form's identity, behind Details.
     ShowIdentity,
-    /// Handled by the window: Host for friends (#37).
-    Host,
-    /// Your hosted server, added to your own list (#37).
-    Hosted(Box<Server>),
-    /// Check this server's status again now (your hosted server, just stopped).
-    Recheck(String),
     /// The server tools' menu beside the picker: open or closed.
     Menu(bool),
     /// The address typed under Add a server is checked once typing pauses (the check's number).
@@ -706,24 +700,6 @@ impl State {
             Message::Remedy(Remedy::RemoveServer) => return self.update(Message::Remove, ctx),
             Message::Remedy(Remedy::Update) | Message::Play | Message::CloseGame | Message::RestartGame => {}
             Message::ShowIdentity => self.show_identity = !self.show_identity,
-            Message::Host => self.menu = false,
-            Message::Recheck(key) => {
-                self.status.remove(&key);
-                if let Some(server) = self.servers.iter().find(|s| s.key() == key).cloned() { return self.probe(&server) }
-            }
-            Message::Hosted(server) => {
-                // Checked again a few seconds on: a first check that met the server still starting would keep Windows'
-                // retry after a refused connection (about 2 s) as its ping.
-                let key = server.key().to_string();
-                let again = Task::perform(tokio::time::sleep(std::time::Duration::from_secs(4)), move |_| Message::Recheck(key.clone()));
-                if self.servers.iter().any(|s| s.key() == server.key()) {
-                    // Known already (an earlier hosting, or its link): its address follows this hosting's port.
-                    if let Some(known) = self.servers.iter_mut().find(|s| s.key() == server.key()) { known.address = server.address.clone(); known.server_name = server.server_name.clone() }
-                    let saved = self.servers.iter().find(|s| s.key() == server.key()).cloned().unwrap_or(*server);
-                    return Task::batch([self.probe(&saved), self.save(ctx, saved), again]);
-                }
-                return Task::batch([self.add(ctx, *server), again]);
-            }
             Message::AccountForm(key, form) => {
                 self.account = form.map(|f| (key, f));
                 self.account_password.clear(); self.account_new.clear(); self.account_again.clear();
@@ -954,8 +930,6 @@ impl State {
     fn play(&self) -> (&'static str, Option<Message>, String) {
         let Some(server) = self.selected() else { return ("LOG IN", None, "Add a server first.".into()) };
         match self.status.get(server.key()) {
-            // Your own hosted server (at this PC's address) that isn't running: Retry can't start it, Host for friends can.
-            Some(Status::Offline) if is_own_hosted(server) => return ("START HOSTING", Some(Message::Host), "Your hosted server isn't running.".into()),
             Some(Status::Offline) => return ("RETRY", Some(Message::Retry), String::new()),
             Some(Status::Maintenance) => return ("RETRY", Some(Message::Retry), "The server is in maintenance.".into()),
             Some(Status::NeedsUpdate { min }) => return ("UPDATE", Some(Message::Remedy(Remedy::Update)), format!("This server needs YO3 Revival {min} or newer.")),
@@ -1011,10 +985,7 @@ impl State {
         let mut layers = iced::widget::stack![panel];
         if self.menu {
             // The tools drop down from their button; a click anywhere else closes them.
-            let mut items = vec![
-                Item { icon: Icon::Plus, label: "Add a server".into(), on_press: Message::Show(Form::Add), danger: false },
-                Item { icon: Icon::Server, label: "Host for friends".into(), on_press: Message::Host, danger: false },
-            ];
+            let mut items = vec![Item { icon: Icon::Plus, label: "Add a server".into(), on_press: Message::Show(Form::Add), danger: false }];
             if self.selected().is_some_and(|s| !s.official) { items.push(Item { icon: Icon::Trash, label: "Remove this server".into(), on_press: Message::Remove, danger: true }) }
             layers = layers.push(iced::widget::mouse_area(Space::new().width(Fill).height(Fill)).on_press(Message::Menu(false)))
                 .push(column![Space::new().height(36), row![Space::new().width(Fill), yo3_skin::menu(items, 210.0)]]);
@@ -1241,9 +1212,6 @@ fn fingerprint(identity: &str) -> String {
 /// The field the sign-in form focuses: User ID, or the password when a saved User ID is already filled in.
 fn sign_in_first_field(user: &str) -> Field { if user.trim().is_empty() { Field::User } else { Field::Password } }
 
-/// The server Host for friends made on this PC: in the list at this PC's own address (app.rs adds it as 127.0.0.1).
-fn is_own_hosted(server: &Server) -> bool { !server.official && server.address.starts_with("127.0.0.1:") }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1344,30 +1312,9 @@ mod tests {
     }
 
     #[test]
-    fn a_stopped_hosted_server_is_checked_again_at_once() {
-        let mut state = tab(online(), None);
-        let key = state.servers[0].key().to_string();
-        let _ = state.update(Message::Recheck(key.clone()), &ctx());
-        assert!(!state.status.contains_key(&key), "no last check left showing while the new one runs");
-        assert_eq!(State::row_status(state.status.get(&key)).1, State::row_status(None).1);
-    }
-
-    #[test]
     fn the_sign_in_form_focuses_user_id_first() {
         assert_eq!(sign_in_first_field(""), Field::User);
         assert_eq!(sign_in_first_field("yugi"), Field::Password, "a saved User ID is already there");
-    }
-
-    #[test]
-    fn your_own_stopped_hosted_server_offers_to_start_it() {
-        let mut state = tab(Status::Offline, None);
-        state.servers[0] = yo3_desktop::hosting::hosted_server("Friday (yours)", "127.0.0.1", 7443, &"ab".repeat(32)).unwrap();
-        let key = state.servers[0].key().to_string();
-        state.selected = Some(key.clone());
-        state.status.insert(key, Status::Offline);
-        let (label, action, _) = state.play();
-        assert_eq!(label, "START HOSTING");
-        assert!(matches!(action, Some(Message::Host)), "the same action as Host for friends");
     }
 
     #[test]

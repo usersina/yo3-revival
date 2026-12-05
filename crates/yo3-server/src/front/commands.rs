@@ -381,7 +381,7 @@ impl FrontSession {
     /// duel started while it was. Anyone else is told why nothing happens.
     fn dev_command(&mut self, arg: &str) -> Vec<String> {
         if !self.world.settings.now().debug_duels {
-            return vec!["Debug commands are off on this server. Turn on Debug duels in Settings (Singleplayer, or Host for friends), \
+            return vec!["Debug commands are off on this server. Turn on Debug duels in Settings (Singleplayer), \
                 or ask the host (yo3-server set debug-duels on).".into()];
         }
         if !self.admin() {

@@ -191,6 +191,8 @@ pub enum Message {
     ForceClose(u64),
     /// The grace period after the game exited is over (its generation).
     GraceOver(u64),
+    /// Handled by the window: the "Open to friends" part of Your own server (`host`).
+    Friends(crate::host::Message),
     ServerStopped(Result<(), String>),
     /// The problem reports the helper sent (ID, server), read when a game started (`false`: only noted) or ended
     /// (`true`: a new one goes in the bell, so the player knows a report went and where).
@@ -499,7 +501,8 @@ impl State {
                 if generation != self.grace || self.game.running || self.game.starting.is_some() || self.game.outside { return Task::none() }
                 let Some(backend) = ctx.backend.clone() else { return Task::none() };
                 let settings = ctx.settings.clone();
-                return job(move || { backend.stop_server_if_running(&settings)?; Ok(()) }, Message::ServerStopped);
+                // A server open to friends keeps running for them.
+                return job(move || backend.stop_idle_server(&settings), Message::ServerStopped);
             }
             Message::ServerStopped(result) => if let Err(error) = result { self.fail(ctx, error) },
             Message::Banlists(list) => self.banlists = list,
@@ -615,7 +618,7 @@ impl State {
             Message::Bell(open) => { self.bell_open = open; if open { self.unread = 0 } }
             Message::InboxDetails(i) => if let Some(n) = self.inbox.get_mut(i) { n.open = !n.open },
             Message::InboxDismiss(i) => if i < self.inbox.len() { self.inbox.remove(i); },
-            Message::SetUp | Message::Repair | Message::Restore | Message::Foreign(_) | Message::Settings(_) | Message::Report(_) | Message::Help(_) | Message::Copy(_) => {}
+            Message::SetUp | Message::Repair | Message::Restore | Message::Foreign(_) | Message::Settings(_) | Message::Report(_) | Message::Help(_) | Message::Copy(_) | Message::Friends(_) => {}
         }
         Task::none()
     }
@@ -627,7 +630,7 @@ impl State {
         self.game.closing = Some(Instant::now());
         job(move || {
             backend.force_stop_game(&settings)?;
-            backend.stop_server_if_running(&settings)?;
+            backend.stop_idle_server(&settings)?;
             Ok(())
         }, Message::Cancelled)
     }
@@ -732,10 +735,11 @@ impl State {
         } else { tick }
     }
 
-    pub fn view<'a>(&'a self, ctx: &'a Ctx) -> Element<'a, Message> {
+    /// `friends`: the "Open to friends" part of Your own server (the window's `host`).
+    pub fn view<'a>(&'a self, ctx: &'a Ctx, friends: Element<'a, Message>) -> Element<'a, Message> {
         let playing = self.playing();
         let busy = Play::of(&self.game).busy(self.launching_since());
-        let side = match self.tab { Tab::Single => self.singleplayer(ctx), Tab::Multi => self.multi.view(busy, self.game.preparing_line.as_deref()).map(Message::Multi) };
+        let side = match self.tab { Tab::Single => self.singleplayer(ctx, friends), Tab::Multi => self.multi.view(busy, self.game.preparing_line.as_deref()).map(Message::Multi) };
         let server_news = self.multi.news();
         let news = match self.tab {
             Tab::Single => news(WELCOME.iter().map(|(t, h)| (t.to_string(), h.to_string())).collect()),
@@ -760,7 +764,7 @@ impl State {
         page.push(panels).into()
     }
 
-    fn singleplayer<'a>(&'a self, ctx: &'a Ctx) -> Element<'a, Message> {
+    fn singleplayer<'a>(&'a self, ctx: &'a Ctx, friends: Element<'a, Message>) -> Element<'a, Message> {
         let play = Play::of(&self.game);
         let (label, action, line, kind) = match play.busy(self.launching_since()) {
             Some(busy) => (busy.label, busy.action.map(|a| match a { BusyAction::Close => Message::CloseGame, BusyAction::Cancel => Message::Cancel, BusyAction::Restart => Message::RestartGame }), busy.line,
@@ -778,6 +782,7 @@ impl State {
             text("Duel the NPCs, open packs and build decks. Cards you earn here stay on this PC.").size(15).color(color::INK),
             row![text("Banlist").font(BODY_BOLD).size(15).color(color::INK).width(74), banlist,
                 yo3_skin::link("Change", Message::Settings(crate::settings::Section::Singleplayer), false)].align_y(Center),
+            friends,
             Space::new().height(Fill),
             status,
             pill(label, action, kind, Fill, 70),

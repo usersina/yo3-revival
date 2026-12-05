@@ -19,8 +19,7 @@ pub const REVIVAL_RULE: &str = "revival-rule";
 /// The Face-up Defense summons switch's setting (docs/rules-privacy.md, "House rules"), kept the same way.
 pub const DEFENSE_SUMMONS: &str = "face-up-defense-summons";
 
-/// The Debug duels switch's setting (#104), kept the same way on your own server (Settings → Singleplayer) and on the
-/// server you host for friends (Host for friends), each its own.
+/// The Debug duels switch's setting (#104), on your own server (Settings → Singleplayer).
 pub const DEBUG_DUELS: &str = "debug-duels";
 
 impl Backend {
@@ -71,22 +70,11 @@ impl Backend {
         Ok(self.saved_settings(settings)?.now().value(name).as_str().unwrap_or_default().to_string())
     }
 
-    /// Whether debug duels (#104) are on: on your own server, or with `hosted` on the server you host for friends.
-    pub fn debug_duels(&self, settings: &Settings, hosted: bool) -> anyhow::Result<bool> {
-        let (live, data) = self.server_of(settings, hosted);
-        self.flag_at(live, &data, settings, DEBUG_DUELS)
-    }
+    /// Whether debug duels (#104) are on, on your own server.
+    pub fn debug_duels(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, DEBUG_DUELS) }
 
     /// Turns debug duels on or off (off is the default) there; it applies at the next duel, no restart.
-    pub fn set_debug_duels(&self, settings: &Settings, hosted: bool, on: bool) -> anyhow::Result<bool> {
-        let (live, data) = self.server_of(settings, hosted);
-        self.set_flag_at(live, &data, settings, DEBUG_DUELS, on)
-    }
-
-    /// Your own server's running admin API and data folder, or with `hosted` those of the one you host for friends.
-    fn server_of(&self, settings: &Settings, hosted: bool) -> (Option<yo3_server::admin::Live>, std::path::PathBuf) {
-        if hosted { (self.hosting_live(), self.hosting_dir()) } else { (self.live(settings), self.data_dir(settings)) }
-    }
+    pub fn set_debug_duels(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, DEBUG_DUELS, on) }
 
     /// An on/off setting of your own server: asked of the running server, else read from its saved settings.
     fn flag(&self, settings: &Settings, name: &str) -> anyhow::Result<bool> {
@@ -189,19 +177,14 @@ mod tests {
     }
 
     #[test]
-    fn debug_duels_are_switched_on_each_server_by_itself() {
+    fn debug_duels_are_your_own_servers_switch() {
         let root = scratch("debug");
         let backend = Backend::new(root.clone()).unwrap();
         let settings = Settings::default();
-        assert!(!backend.debug_duels(&settings, false).unwrap() && !backend.debug_duels(&settings, true).unwrap(), "off until turned on");
-        assert!(backend.set_debug_duels(&settings, true, true).unwrap());
-        assert!(!backend.debug_duels(&settings, false).unwrap(), "the hosted server's switch leaves your own server's alone");
-        let hosted = backend.hosting_dir();
-        yo3_server::store::initialize(&hosted).unwrap();
-        assert!(yo3_server::settings::Live::open(Some(&hosted.join("settings.json")), Vec::new()).unwrap().now().debug_duels, "the hosted server's start finds it on");
-        assert!(backend.set_debug_duels(&settings, false, true).unwrap());
-        assert!(!backend.set_debug_duels(&settings, true, false).unwrap());
-        assert!(backend.debug_duels(&settings, false).unwrap(), "and the other way round");
+        assert!(!backend.debug_duels(&settings).unwrap(), "off until turned on");
+        assert!(backend.set_debug_duels(&settings, true).unwrap());
+        assert!(backend.debug_duels(&settings).unwrap());
+        assert!(!backend.set_debug_duels(&settings, false).unwrap());
         let _ = std::fs::remove_dir_all(&root);
     }
 

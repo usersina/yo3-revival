@@ -246,7 +246,7 @@ impl App {
             },
             Message::Home(home::Message::WhatsNew) => self.dialog = Some(Dialog::WhatsNew),
             Message::Home(home::Message::RestartToInstall) => {
-                // Never while the game runs; hosting for friends stops, so that is asked first.
+                // Never while the game runs; a server open to friends stops, so that is asked first.
                 if self.home.playing() || self.updater.ready().is_none() { return Task::none() }
                 if self.host.hosted.is_some() { self.dialog = Some(Dialog::ConfirmRestart) } else { return self.update(Message::Restart) }
             }
@@ -261,12 +261,7 @@ impl App {
             Message::Home(home::Message::Report(error)) => return self.update(Message::OpenReport(error)),
             Message::Home(home::Message::Help(topic)) => return self.update(Message::OpenHelp(Some(topic))),
             Message::Home(home::Message::Copy(text)) => return self.update(Message::Copy(text)),
-            Message::Home(home::Message::Multi(crate::multi::Message::Host)) => {
-                self.host.open(&self.ctx);
-                self.dialog = Some(Dialog::Host);
-                // The server tools' menu it was chosen from closes.
-                return self.home.update(home::Message::Multi(crate::multi::Message::Menu(false)), &mut self.ctx).map(Message::Home);
-            }
+            Message::Home(home::Message::Friends(message)) => return self.update(Message::Host(message)),
             Message::Home(home::Message::RestoreBackup(backup)) => {
                 self.dialog = None;
                 return self.home.update(home::Message::RestoreBackup(backup), &mut self.ctx).map(Message::Home);
@@ -398,29 +393,12 @@ impl App {
             }
             Message::Copy(text) => return iced::clipboard::write(text),
             Message::Host(host::Message::Copy(text)) => return self.update(Message::Copy(text)),
-            Message::Host(host::Message::Open(url)) => return self.update(Message::OpenLink(url)),
             Message::Host(host::Message::Help(topic)) => return self.update(Message::OpenHelp(Some(topic))),
             Message::Host(host::Message::Close) => self.dialog = None,
             Message::Host(message) => {
-                // Your hosted server goes in your own Multiplayer list, at this PC's own address: 127.0.0.1, not localhost,
-                // which Windows tries as ::1 first, where the server isn't listening (a refused connection there takes
-                // Windows about 2 s, so every check of the row did).
-                let own = match &message {
-                    host::Message::Started(Ok(started)) => yo3_desktop::hosting::hosted_server(&format!("{} (yours)", started.1.server.name), "127.0.0.1",
-                        started.0.host_port, started.1.server.key()).ok(),
-                    _ => None,
-                };
-                // Stopped: its row is checked again at once, rather than showing the last check until the next.
-                let stopped = match &message {
-                    host::Message::Stopped(Ok(())) => self.host.hosted.as_ref().map(|h| h.server.key().to_string()),
-                    _ => None,
-                };
-                let task = self.host.update(message, &mut self.ctx).map(Message::Host);
-                if let Some(key) = stopped {
-                    return Task::batch([task, self.home.update(home::Message::Multi(crate::multi::Message::Recheck(key)), &mut self.ctx).map(Message::Home)]);
-                }
-                let Some(own) = own else { return task };
-                return Task::batch([task, self.home.update(home::Message::Multi(crate::multi::Message::Hosted(Box::new(own))), &mut self.ctx).map(Message::Home)]);
+                // Options opens its dialog over the main screen.
+                if matches!(message, host::Message::Options) { self.dialog = Some(Dialog::Host) }
+                return self.host.update(message, &mut self.ctx).map(Message::Host);
             }
             Message::CloseDialog => self.dialog = None,
             Message::DownloadTick => {}
@@ -428,7 +406,7 @@ impl App {
             Message::Drag => return window::latest().and_then(window::drag),
             Message::Minimize => return window::latest().and_then(|id| window::minimize(id, true)),
             Message::CloseRequested => {
-                let friends = self.host.hosted.is_some() && self.host.activity.online > 0;
+                let friends = self.host.friends_online(&self.ctx.settings.player_name) > 0;
                 if self.home.game.running || self.home.game.starting.is_some() || self.home.game.extras > 0 || friends { self.dialog = Some(Dialog::ConfirmClose) } else { return self.update(Message::Quit) }
             }
             Message::Quit => {
@@ -441,7 +419,6 @@ impl App {
                 return job(move || {
                     // Every game the launcher started closes with it, the extra ones of Play as… too (#64).
                     backend.close_all_games(&settings)?;
-                    let _ = backend.stop_hosting();
                     backend.stop_server_if_running(&settings)?;
                     Ok(())
                 }, |_| Message::Exit);
@@ -501,7 +478,6 @@ impl App {
                 let hide = window::latest().and_then(|id| window::set_mode(id, window::Mode::Hidden));
                 return Task::batch([hide, job(move || {
                     anyhow::ensure!(!backend.game_running() && !backend.game_open_elsewhere(&settings), "{GAME_OPEN}");
-                    let _ = backend.stop_hosting();
                     backend.stop_server_if_running(&settings)?;
                     // The new version opens its window, then this one exits; if it doesn't, this one stays.
                     match updates::activation::launch(&root, &installed, false, std::time::Duration::from_secs(25)) {
@@ -524,7 +500,7 @@ impl App {
                     self.home.update_ready = None;
                     self.home.update_notice(&self.ctx, updates::activation::failed_summary(&tag, yo3_tunnel::BUILD_VERSION), error);
                 }
-                if stopped { return Task::batch([show, self.host.update(host::Message::Stopped(Ok(())), &mut self.ctx).map(Message::Host)]) }
+                if stopped { return Task::batch([show, self.host.update(host::Message::Closed(Ok(())), &mut self.ctx).map(Message::Host)]) }
                 return show;
             }
             Message::OpenLink(url) => return job(move || external::open(&url), Message::LinkOpened),
@@ -674,7 +650,10 @@ impl App {
         let body: Element<'_, Message> = match (&self.setup, &self.settings) {
             (Some(setup), _) => setup.view().map(Message::Setup),
             (None, Some(settings)) => settings.view(&self.ctx, &self.home).map(Message::Settings),
-            (None, None) => self.home.view(&self.ctx).map(Message::Home),
+            (None, None) => {
+                let friends = self.host.panel(&self.ctx.settings.player_name, self.home.playing()).map(home::Message::Friends);
+                self.home.view(&self.ctx, friends).map(Message::Home)
+            }
         };
         let page = column![self.title_bar(), container(body).height(Fill), self.footer()];
         let mut screen = stack![yo3_skin::backdrop(), page];
@@ -758,10 +737,10 @@ impl App {
                 .push(yo3_skin::hint(yo3_skin::link(words, Message::ShowPictures, true), "Downloading from ProjectIgnis: open Card pictures"));
         }
         if self.host.hosted.is_some() {
-            // Hosting for friends runs while the launcher is open: the footer says so and opens its dialog.
-            let online = self.host.activity.online;
+            // Open to friends while the launcher is open: the footer says so and shows Your own server.
+            let online = self.host.friends_online(&self.ctx.settings.player_name);
             middle = middle.push(container(Space::new().width(9).height(9)).style(|_| dot(color::GOOD)))
-                .push(yo3_skin::link(format!("Hosting for friends · {online} online"), Message::Home(home::Message::Multi(crate::multi::Message::Host)), true));
+                .push(yo3_skin::link(format!("Open to friends · {online} online"), Message::Home(home::Message::Tab(home::Tab::Single)), true));
         }
         let mut right = row![yo3_skin::dock_button(Icon::Help, "Help", Message::OpenContact, matches!(self.dialog, Some(Dialog::Contact)))].spacing(8).align_y(Center);
         if self.setup.is_none() {
@@ -786,10 +765,10 @@ impl App {
         match which {
             Dialog::Help => self.help.view().map(Message::Help),
             Dialog::Report => self.report_dialog(),
-            Dialog::Host => self.host.view().map(Message::Host),
+            Dialog::Host => self.host.options().map(Message::Host),
             Dialog::Foreign => self.foreign_dialog(),
             Dialog::WhatsNew => self.whats_new(),
-            Dialog::ConfirmRestart => short("Restart to install?", None, "You are hosting for friends: restarting stops your server. Start hosting again after the update.".into(),
+            Dialog::ConfirmRestart => short("Restart to install?", None, "Your server is open to friends: restarting stops it. Open it to them again after the update.".into(),
                 row![pill("Cancel", Some(close), Kind::Secondary, 110, 38), pill("Restart", Some(Message::Restart), Kind::Primary, 120, 38)], 200.0),
             Dialog::Contact => self.contact(),
             Dialog::Support => short("Support YO3 Revival", None, "YO3 Revival is free, and nothing in it is for sale. If you enjoy it, a donation helps keep it going.".into(),
@@ -803,7 +782,7 @@ impl App {
                 // Newest first; the damaged database is kept beside the restored one, renamed.
                 let backups = self.ctx.backend.as_ref().map(|b| b.backups(&self.ctx.settings)).unwrap_or_default();
                 let mut list = column![text(if backups.is_empty() { "There is no backup yet: your server makes one each time it starts." }
-                    else { "Your server keeps a backup from each of its last starts. Choose one to put back:" }).size(15).color(color::INK)].spacing(8);
+                    else { "Your server keeps a backup from each of its last starts. Choose one to put back: everyone's accounts on it, friends' too, go back to then." }).size(15).color(color::INK)].spacing(8);
                 // Tall enough for its rows only: with no backup it is the one sentence.
                 let height = 150.0 + 44.0 * backups.len().min(5) as f32;
                 for backup in backups.into_iter().take(5) {
@@ -813,7 +792,7 @@ impl App {
                 }
                 yo3_skin::dialog("Restore a backup", None, close, 470.0, height, list)
             }
-            Dialog::ConfirmClose => short("Close YO3 Revival?", None, if self.host.hosted.is_some() && self.host.activity.online > 0 {
+            Dialog::ConfirmClose => short("Close YO3 Revival?", None, if self.host.friends_online(&self.ctx.settings.player_name) > 0 {
                     "Friends are playing on your server. Closing YO3 Revival stops it, and the game too if it is open.".into()
                 } else if self.home.game.extras > 0 {
                     "Games are open. Closing YO3 Revival also closes all of them, and your server.".into()

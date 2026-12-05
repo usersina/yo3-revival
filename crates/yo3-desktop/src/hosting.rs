@@ -1,21 +1,15 @@
-//! Host for friends (#37): a server of your own that friends join, like a game's "Open to LAN". It is the same
-//! `yo3-server` as Singleplayer's, with its own data folder (`<app data>/hosting/`), listening on every interface (or
-//! the one the host chose) on the hosting port, with password accounts made with invite codes. It lives while the launcher is open (`--owned`).
+//! Open to friends (#37, #111), like a game's "Open to LAN": your own Singleplayer server, its data and your account,
+//! also listening on every interface (or the one you chose) for friends, who make password accounts with invite codes.
+//! Your own player stays the owner and admin (a player on this PC is one). It stays open while the launcher runs.
 //! Friends get an invite link that carries the address and the server's identity (`multiplayer::invite_link`).
 use std::net::IpAddr;
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use anyhow::{Context, ensure};
 use serde_json::Value;
-use yo3_server::{admin, api::{self, Op}};
+use yo3_server::api::{self, Op};
 use crate::{Backend, Settings, multiplayer::{self, Server}};
 
 /// The hosted server's name when the host gave none.
 pub const DEFAULT_NAME: &str = "Friends' server";
-/// Where the admin panel (#36) is served on the server's loopback port: its sign-in page, which answers before any
-/// sign-in (the panel's other pages redirect there).
-pub fn panel_path() -> String { format!("{}/login", yo3_server::panel::PREFIX) }
-
 /// A hosted server, as friends and the host see it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hosted {
@@ -66,7 +60,7 @@ fn listen_rank(ip: IpAddr) -> u8 {
     }
 }
 
-/// The address the hosted server listens on now: the host's choice, its interface's current address.
+/// The address your server listens on while open to friends: the host's choice, its interface's current address.
 pub fn listen_address(settings: &Settings) -> anyhow::Result<IpAddr> {
     let chosen = if settings.host_bind.trim().is_empty() { "0.0.0.0" } else { settings.host_bind.trim() };
     if chosen.parse::<IpAddr>().is_ok_and(|ip| ip.is_unspecified()) { return Ok(chosen.parse()?) }
@@ -93,97 +87,74 @@ pub fn hosted_server(name: &str, host: &str, port: u16, identity: &str) -> anyho
 pub fn name_of(settings: &Settings) -> &str { if settings.host_name.trim().is_empty() { DEFAULT_NAME } else { settings.host_name.trim() } }
 
 impl Backend {
-    /// The hosted server's data, apart from Singleplayer's.
-    pub fn hosting_dir(&self) -> PathBuf { self.root.join("hosting") }
+    /// Whether your own server is open to friends now: it listens on the network and takes their invite links. It stays
+    /// open while this launcher runs and nothing stops the server (a stop closes it, `stop_server`).
+    pub fn open_to_friends(&self) -> bool { *self.open.lock().unwrap() }
 
-    /// The hosted server, when it runs.
-    pub fn hosting_live(&self) -> Option<admin::Live> { admin::running(&self.hosting_dir()) }
+    /// Your own server's TLS address now, as it says (`Status`'s `listen`).
+    fn listening(&self, settings: &Settings) -> Option<std::net::SocketAddr> {
+        let live = self.live(settings)?;
+        api::call(&live, &Op::Status).ok()?["listen"].as_str()?.parse().ok()
+    }
 
-    /// Starts the hosted server (or finds it running) and returns what to share.
-    pub fn start_hosting(&self, settings: &Settings) -> anyhow::Result<Hosted> {
-        self.check_server_resources()?;
-        let mut owned = self.hosted.lock().unwrap();
-        let data = self.hosting_dir();
+    /// Opens your own server to friends (Open to LAN): restarts it to listen on the chosen address, unless it already
+    /// does, and returns what to share. Your game must be closed for the restart.
+    pub fn open_server(&self, settings: &Settings) -> anyhow::Result<Hosted> {
         let (share, local_network) = share_host(settings).context("This PC has no network address to share: connect it to a network, or type the address friends use.")?;
-        if self.hosting_live().is_none() {
-            ensure!(owned.as_mut().is_none_or(|p| p.try_wait().ok().flatten().is_some()), "Your hosted server is still starting.");
-            let port = settings.host_port;
-            // Your own Singleplayer server on the same port gives way when nobody plays on it.
-            if self.live(settings).is_some() && settings.listen_port == port {
-                ensure!(!self.game_running(), "Your Singleplayer game uses port {port}. Close it first, or change the hosting port.");
-                self.stop_server(settings)?;
-            }
-            ensure!(!crate::local_port_answers(port), "Port {port} is already used by another program. Close it, or change the hosting port.");
-            crate::validate_game(std::path::Path::new(&settings.game_dir))?;
-            yo3_server::auth::maintain_identity(&data, vec!["localhost".into(), "127.0.0.1".into(), share.clone()])?;
-            yo3_server::store::initialize(&data)?;
-            let live = yo3_server::settings::Live::open(Some(&data.join("settings.json")), crate::banlists(std::path::Path::new(&settings.game_dir)))?;
-            live.set("server-name", name_of(settings)).map_err(anyhow::Error::msg)?;
-            // Accounts are made with the invite codes the host hands out: the server's default registration ("invite").
-            drop(live);
-            let mut cmd = self.hosting_command(settings)?;
-            crate::detach_server(&mut cmd);
-            cmd.arg("--owned").stdin(Stdio::piped());
-            let (mut child, errors) = crate::process::spawn(&mut cmd, &self.diagnostics, "Hosted server")?;
-            *self.hosted_owner.lock().unwrap() = child.stdin.take();
-            *owned = Some(child);
-            let (started, since) = (std::time::Instant::now(), std::time::SystemTime::now());
-            while self.hosting_live().is_none() {
-                if let Some(status) = owned.as_mut().unwrap().try_wait()? {
-                    *owned = None;
-                    anyhow::bail!("Your hosted server stopped during startup ({status}).\n{}", errors.finish());
-                }
-                // As your own server's start (`SERVER_START_LIMIT`): one still running is still starting.
-                if started.elapsed() > crate::SERVER_START_LIMIT {
-                    let _ = owned.as_mut().unwrap().kill();
-                    *owned = None;
-                    let lines = crate::server_log_tail(&self.root.join("logs/sessions"), since, 8);
-                    anyhow::bail!("Your hosted server did not become ready within {} seconds.\n{lines}\n{}", crate::SERVER_START_LIMIT.as_secs(), errors.finish());
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            self.diagnostics.line(&format!("Hosting for friends on port {port}"));
-        } else if let Some(live) = self.hosting_live() {
-            // Already running (this launcher started it): a new name applies at once, as a live setting.
-            let _ = api::call(&live, &Op::Set { name: "server-name".into(), value: name_of(settings).into() });
+        let want = listen_address(settings)?;
+        let already = self.open_to_friends() && self.listening(settings).is_some_and(|l| l.ip() == want && l.port() == settings.listen_port);
+        if !already && self.live(settings).is_some() {
+            ensure!(!self.game_running() && !self.game_open_elsewhere(settings), "Close the game first: opening your server to friends restarts it.");
+            self.stop_server(settings)?;
         }
-        let identity = yo3_tunnel::identity_from_pem(&std::fs::read(data.join("server.crt")).context("Your hosted server's identity is missing")?)?;
-        let server = hosted_server(name_of(settings), &share, settings.host_port, &identity)?;
+        *self.open.lock().unwrap() = true;
+        if self.live(settings).is_none() && let Err(error) = self.start_server(settings) {
+            *self.open.lock().unwrap() = false;
+            return Err(error);
+        }
+        let live = self.live(settings).context("Your server isn't running.")?;
+        let _ = api::call(&live, &Op::Set { name: "server-name".into(), value: name_of(settings).into() });
+        let identity = yo3_tunnel::identity_from_pem(&std::fs::read(self.data_dir(settings).join("server.crt")).context("Your server's identity is missing")?)?;
+        let server = hosted_server(name_of(settings), &share, settings.listen_port, &identity)?;
+        if !already { self.diagnostics.line(&format!("Your server is open to friends on port {}", settings.listen_port)) }
         Ok(Hosted { link: multiplayer::link_for(&server), server, local_network })
     }
 
-    /// The hosted server's command: the chosen address (every interface by default) on the hosting port, no packet
-    /// files or traces (friends' chat lines stay out of every log, #39).
-    pub fn hosting_command(&self, settings: &Settings) -> anyhow::Result<Command> {
-        let bind = listen_address(settings)?.to_string();
-        let mut cmd = Command::new(&self.runtime.server);
-        cmd.args(["--bind", &bind, "--auth-port", &settings.host_port.to_string(), "--http-port", "0", "--no-packet-log", "--no-packet-trace"])
-            .arg("--data-dir").arg(self.hosting_dir()).arg("--game-dir").arg(&settings.game_dir).arg("--log-dir").arg(self.root.join("logs/hosting"))
-            .arg("--diagnostics-dir").arg(self.root.join("logs/sessions")).arg("--diagnostic-parent").arg(self.diagnostics.id())
-            .env("YO3_ENGINE_DIR", &self.runtime.engine).env("YO3_ENGINE", &self.runtime.engine_program).env("NO_COLOR", "1")
-            .stdout(Stdio::null()).stderr(Stdio::null());
-        if crate::options::detailed(settings) { cmd.env("RUST_LOG", "debug"); }
-        Ok(cmd)
+    /// Closes your server to friends: it stops (friends' duels end as draws) and starts again on this PC only at the
+    /// next PLAY. Your game must be closed.
+    pub fn close_server(&self, settings: &Settings) -> anyhow::Result<()> {
+        if !self.open_to_friends() { return Ok(()) }
+        ensure!(!self.game_running() && !self.game_open_elsewhere(settings), "Close the game first: closing your server to friends stops it.");
+        self.stop_server_if_running(settings)?;
+        *self.open.lock().unwrap() = false;
+        Ok(())
     }
 
-    /// Stops the hosted server (friends' duels end as draws) and waits for its port to close.
-    pub fn stop_hosting(&self) -> anyhow::Result<()> {
-        let mut owned = self.hosted.lock().unwrap();
-        let Some(live) = self.hosting_live() else { *owned = None; return Ok(()) };
-        api::stop(&live).map_err(anyhow::Error::msg)?;
-        *self.hosted_owner.lock().unwrap() = None;
-        let started = std::time::Instant::now();
-        while started.elapsed() < crate::SERVER_STOP_LIMIT {
-            if let Some(child) = owned.as_mut() && child.try_wait()?.is_some() { *owned = None }
-            if owned.is_none() && self.hosting_live().is_none() { return Ok(()) }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-        anyhow::bail!("Your hosted server is still stopping. Wait a few seconds, then try again.")
+    /// Forgets that your server was open (it stopped by itself).
+    pub fn forget_open(&self) { *self.open.lock().unwrap() = false }
+
+    /// Where your own server listens while open to friends, and the names its certificate carries for them: the
+    /// address they dial and the one it listens on.
+    pub(crate) fn open_bind(&self, settings: &Settings) -> anyhow::Result<Option<(IpAddr, Vec<String>)>> {
+        if !self.open_to_friends() { return Ok(None) }
+        let bind = listen_address(settings)?;
+        let mut names: Vec<String> = share_host(settings).map(|(host, _)| host).into_iter().collect();
+        if !bind.is_unspecified() { names.push(bind.to_string()) }
+        Ok(Some((bind, names)))
     }
 
-    /// Who is on the hosted server now.
-    pub fn hosting_activity(&self) -> anyhow::Result<Activity> {
-        let live = self.hosting_live().context("Your hosted server isn't running.")?;
+    /// The address your own game dials while your server listens on one address only (not loopback): that address.
+    pub(crate) fn own_address(&self, settings: &Settings) -> Option<(String, String)> {
+        let (bind, _) = self.open_bind(settings).ok().flatten()?;
+        if bind.is_unspecified() { return None }
+        let host = if bind.is_ipv6() { format!("[{bind}]") } else { bind.to_string() };
+        Some((format!("{host}:{}", settings.listen_port), bind.to_string()))
+    }
+
+    /// Who is on your server now, while it is open to friends.
+    pub fn hosting_activity(&self, settings: &Settings) -> anyhow::Result<Activity> {
+        ensure!(self.open_to_friends(), "Your server isn't open to friends.");
+        let live = self.live(settings).context("Your server isn't running.")?;
         let status = api::call(&live, &Op::Status).map_err(anyhow::Error::msg)?;
         let players: Vec<String> = status["players"].as_array().into_iter().flatten()
             .filter_map(|p| p["name"].as_str().or_else(|| p.as_str()).map(str::to_owned)).collect();
@@ -191,32 +162,29 @@ impl Backend {
     }
 
     /// A new invite code for one friend's account, good for a week.
-    pub fn hosting_invite(&self) -> anyhow::Result<String> {
-        let live = self.hosting_live().context("Start hosting first.")?;
+    pub fn hosting_invite(&self, settings: &Settings) -> anyhow::Result<String> {
+        ensure!(self.open_to_friends(), "Open your server to friends first.");
+        let live = self.live(settings).context("Your server isn't running.")?;
         let reply: Value = api::call(&live, &Op::Invite { uses: Some(1), days: Some(7) }).map_err(anyhow::Error::msg)?;
         reply["code"].as_str().map(str::to_owned).context("The server made no invite code")
     }
 
-    /// Makes `user` (a User ID on the hosted server) an admin, so it signs in to the admin panel (#36). A host using the
-    /// launcher has no terminal open on the server's data, so this is the launcher's way to the panel's first account.
-    pub fn hosting_make_admin(&self, user: &str) -> anyhow::Result<()> {
-        let live = self.hosting_live().context("Start hosting first.")?;
-        api::call(&live, &Op::SetRole { user: user.trim().into(), role: "admin".into() }).map_err(anyhow::Error::msg)?;
-        Ok(())
-    }
-
-    /// The admin panel's address on this PC (#36), when the hosted server serves one.
-    pub fn hosting_panel(&self) -> Option<String> {
-        use std::io::{Read, Write};
-        let live = self.hosting_live()?;
-        let mut stream = std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], live.port).into(), std::time::Duration::from_secs(1)).ok()?;
-        stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok()?;
-        let path = panel_path();
-        write!(stream, "GET {path} HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").ok()?;
-        let mut head = [0u8; 64];
-        let n = stream.read(&mut head).ok()?;
-        String::from_utf8_lossy(&head[..n]).split_whitespace().nth(1).filter(|code| *code == "200")
-            .map(|_| format!("http://127.0.0.1:{}{path}", live.port))
+    /// Kicks a friend off your server (`ban`: and refuses their account from now on): the sentence to show.
+    pub fn moderate(&self, settings: &Settings, player: &str, ban: bool) -> anyhow::Result<String> {
+        let live = self.live(settings).context("Your server isn't running.")?;
+        let who = player.to_owned();
+        if ban {
+            // Friends join with password accounts (invite links); a key account is this PC's own (Play as…).
+            api::call(&live, &Op::Ban { who: who.clone(), reason: "Banned by the host".into(), days: None }).map_err(|error| match error.contains("key account") {
+                true => anyhow::anyhow!("{player} plays with an account of this PC, not a friend's: Kick them instead."),
+                false => anyhow::Error::msg(error),
+            })?;
+            let _ = api::call(&live, &Op::Kick { who });
+            Ok(format!("{player} is banned from your server."))
+        } else {
+            api::call(&live, &Op::Kick { who }).map_err(anyhow::Error::msg)?;
+            Ok(format!("{player} was kicked: they can sign in again."))
+        }
     }
 }
 
@@ -273,19 +241,32 @@ mod tests {
     }
 
     #[test]
-    fn the_hosted_server_has_its_own_data_listens_for_friends_and_keeps_no_packet_logs() {
+    fn an_open_server_is_your_own_listening_for_friends_named_for_them_and_without_packet_traces() {
         let root = std::env::temp_dir().join(format!("yo3-hosting-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         let backend = Backend::new(root.clone()).unwrap();
-        let settings = Settings { host_port: 7450, ..Settings::default() };
-        assert_ne!(backend.hosting_dir(), backend.data_dir(&settings), "apart from Singleplayer's");
-        let cmd = backend.hosting_command(&settings).unwrap();
-        let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        for pair in [["--bind", "0.0.0.0"], ["--auth-port", "7450"]] { assert!(args.windows(2).any(|w| w == pair), "{pair:?} in {args:?}") }
-        assert!(args.contains(&"--no-packet-log".to_string()));
-        // Friends' chat lines and names stay out of the session logs too (they go into Report a problem's export).
-        assert!(args.contains(&"--no-packet-trace".to_string()), "{args:?}");
-        assert!(args.windows(2).any(|w| w[0] == "--data-dir" && w[1] == backend.hosting_dir().to_string_lossy()));
+        let settings = Settings { host_share: "play.example.com".into(), listen_port: 7450, ..Settings::default() };
+        let args = |cmd: std::process::Command| cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<String>>();
+        let loopback: IpAddr = std::net::Ipv4Addr::LOCALHOST.into();
+        assert!(backend.open_bind(&settings).unwrap().is_none() && backend.own_address(&settings).is_none(), "closed: this PC only");
+        assert!(!args(backend.server_command(&settings, loopback).unwrap()).contains(&"--no-packet-trace".to_string()));
+        *backend.open.lock().unwrap() = true;
+        let (bind, names) = backend.open_bind(&settings).unwrap().unwrap();
+        assert_eq!((bind.to_string().as_str(), names), ("0.0.0.0", vec!["play.example.com".to_string()]), "every interface, the shared name in its certificate");
+        assert!(backend.own_address(&settings).is_none(), "every interface includes loopback: your game dials it as before");
+        let open = args(backend.server_command(&settings, bind).unwrap());
+        // Friends' chat lines and names stay out of the session logs (they go into Report a problem's export).
+        assert!(open.contains(&"--no-packet-trace".to_string()), "{open:?}");
+        assert!(open.windows(2).any(|w| w[0] == "--data-dir" && w[1] == backend.data_dir(&settings).to_string_lossy()), "your own server's data: {open:?}");
+        assert!(open.windows(2).any(|w| w == ["--auth-port", "7450"]), "{open:?}");
+        // Listening on one of this PC's addresses only: your own game dials that address, named in the certificate.
+        if let Some(own) = listen_choices().into_iter().find(|b| b.interface_id.is_some() && b.address.is_ipv4()) {
+            let one = Settings { host_bind: own.address.to_string(), host_bind_interface: own.interface_id.clone(), ..settings.clone() };
+            assert_eq!(backend.own_address(&one), Some((format!("{}:7450", own.address), own.address.to_string())));
+            assert!(backend.open_bind(&one).unwrap().unwrap().1.contains(&own.address.to_string()));
+        }
+        backend.forget_open();
+        assert!(!backend.open_to_friends() && backend.open_bind(&settings).unwrap().is_none());
         drop(backend);
         std::fs::remove_dir_all(root).unwrap();
     }

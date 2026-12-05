@@ -1,4 +1,4 @@
-//! The launcher's Settings (#31) and Host for friends (#37), one change at a time: each is checked, saved in
+//! The launcher's Settings (#31) and Open to friends' options (#37), one change at a time: each is checked, saved in
 //! `launcher.db`, and read again at the next Play or server start, so none needs a restart of the launcher.
 use std::path::Path;
 use anyhow::ensure;
@@ -28,13 +28,13 @@ pub enum Change {
     CardPictures(bool),
     /// A new version downloads by itself (Settings → About).
     AutoUpdates(bool),
-    /// Host for friends: the port friends connect to.
+    /// Open to friends: your server's port (`listen_port`), for you and friends.
     HostPort(u16),
-    /// Host for friends: the address friends dial ("" for this PC's network address).
+    /// Open to friends: the address friends dial ("" for this PC's network address).
     HostShare(String),
-    /// Host for friends: the server's name, as friends see it in their list.
+    /// Open to friends: the server's name, as friends see it in their list.
     HostName(String),
-    /// Host for friends: the address the server listens on ("0.0.0.0" for every interface) and its interface.
+    /// Open to friends: the address the server listens on ("0.0.0.0" for every interface) and its interface.
     HostBind(String, Option<String>),
 }
 
@@ -69,9 +69,10 @@ impl Change {
             Change::ProblemReports(on) => settings.problem_reports = *on,
             Change::CardPictures(on) => settings.card_pictures = *on,
             Change::AutoUpdates(on) => settings.auto_updates = *on,
+            // Open to friends' port is your own server's (`listen_port`): one server, one port.
             Change::HostPort(port) => {
                 ensure!(*port >= 1024, "Choose a port from 1024 to 65535.");
-                settings.host_port = *port;
+                settings.listen_port = *port;
             }
             Change::HostShare(value) => {
                 let value = value.trim();
@@ -177,7 +178,7 @@ mod tests {
 
     #[test]
     fn hosting_takes_a_port_an_address_friends_can_reach_and_a_name() {
-        assert_eq!(saved(Change::HostPort(7444)).unwrap().host_port, 7444);
+        assert_eq!(saved(Change::HostPort(7444)).unwrap().listen_port, 7444, "your own server's port");
         assert!(saved(Change::HostPort(80)).is_err(), "a privileged port");
         assert_eq!(saved(Change::HostShare(" play.example.com ".into())).unwrap().host_share, "play.example.com");
         assert_eq!(saved(Change::HostShare("203.0.113.7".into())).unwrap().host_share, "203.0.113.7");

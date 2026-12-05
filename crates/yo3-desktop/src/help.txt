@@ -23,23 +23,24 @@ Choose a server, then sign in with your User ID and password. New here? Create a
 The list under the form ticks each rule green as you type.
 Save your recovery code when you make an account (Copy, or Save as a text file): it is the only way back in if you forget your password.
 Stay signed in keeps a sign-in token in your system's password store, never your password.
-The ⋯ beside the server list adds a server (by its address, or an invite link a host sent you), hosts one, or removes one.
+The ⋯ beside the server list adds a server (by its address, or an invite link a host sent you), or removes one. To host, open your own server to friends (Singleplayer).
 Settings, Accounts signs you out, signs you out everywhere, or changes your password.
 Signed in, Decks… imports an EDOPro deck (.ydk) into your decks on that server, or exports one of them. Play as another account starts a second game signed in to a different account, for example to duel a friend on the same PC. The list Games running shows each game with a Close. Duels between accounts that play from the same PC or network pay no BP and count no record.
 
-# host | Host for friends
-Host for friends (Multiplayer, the ⋯ beside the server list) runs a server on this computer that your friends can join.
-- It has its own data, apart from Singleplayer.
+# host | Open to friends
+Open to friends (Singleplayer, under Your own server) opens your own server to your friends, like a game's Open to LAN.
+- You play as yourself: your cards, decks and record. Settings' card options (anime cards, Destiny Draw, the revival rule, face-up Defense Summons) are your server's rules.
 - Copy an invite link for each friend and send it to them. It works once, for a week, and fills in their sign-up.
 - They paste it under Multiplayer, ⋯, Add a server.
-- Your server is added to your own list too, so you play on it like everyone else.
+- Friends online are listed with Kick and Ban.
+- Options sets your server's name, its port, where it listens and the address friends dial.
+Opening or closing restarts your server, so close the game first. It stays open while YO3 Revival is open; closing YO3 Revival closes it.
 Friends outside your home network need your public address and a forwarded port. See: Friends can't reach your server.
-The server runs while YO3 Revival is open. Stop hosting ends it.
 
 # reach | Friends can't reach your server
 Friends on the same network use the address YO3 Revival shows. Friends elsewhere need more:
 - Your router must forward the port (7443 unless you changed it) to this computer. Look for Port forwarding in your router's settings page.
-- Type your public address in Host for friends' Address to share. A search for "what is my IP" shows it.
+- Type your public address in Open to friends, Options, Address to share. A search for "what is my IP" shows it.
 - When Windows asks whether YO3 Revival's server may use the network, allow it for private networks.
 - Some internet providers share one public address between many homes (it is called CGNAT). Forwarding can't work then; ask your provider for a public address, or use a virtual network such as a VPN both of you join, and pick its address under Listen on.
 Check reachability tests the port from this computer's side.
@@ -86,7 +87,7 @@ The page below shows each step:
 
 # port | Another program is using the port
 Your server needs a network port, and another program already has it: often another server, or a second YO3 Revival.
-Close the other program and try again. For Host for friends, Change port picks another one; tell your friends the new invite link.
+Close the other program and try again. Or pick another port: Open to friends, Options, Port; tell your friends the new invite link.
 
 # wine | Wine on Linux
 YO3 Revival runs the game with Wine. Install Wine from your distribution's packages.

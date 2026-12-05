@@ -67,16 +67,17 @@ pub struct Settings {
     pub wine_binary: String,
     /// Your servers' log level: "" or `options::DETAILED`.
     pub log_level: String,
-    /// Host for friends (#37): the port friends connect to.
+    /// Host for friends' own port before v0.1.42, when it was a second server: unused since Open to friends opens your
+    /// own server, on `listen_port`. Kept so older launcher.db rows still read.
     pub host_port: u16,
-    /// Host for friends: the address friends dial ("" for this PC's network address).
+    /// Open to friends: the address friends dial ("" for this PC's network address).
     pub host_share: String,
-    /// Host for friends: the server's name in friends' lists ("" for the default).
+    /// Open to friends: the server's name in friends' lists ("" for the default).
     pub host_name: String,
-    /// Host for friends: the address the server listens on, "0.0.0.0" (every interface) by default, else one of this
+    /// Open to friends: the address your server listens on, "0.0.0.0" (every interface) by default, else one of this
     /// PC's addresses (`hosting::listen_choices`).
     pub host_bind: String,
-    /// Host for friends: the interface `host_bind` belongs to, when it is one interface's address; its address may
+    /// Open to friends: the interface `host_bind` belongs to, when it is one interface's address; its address may
     /// change (DHCP), and the server then listens on the interface's new one, never on every interface.
     pub host_bind_interface: Option<String>,
     /// When a game breaks, its logs go to the server it played on, for the host (problem reports). Asked in setup; on
@@ -304,7 +305,7 @@ fn folder_fingerprint(dir: &Path) -> u64 {
 /// How long the engine check (once per engine program) waits for the engine to load its card data.
 const ENGINE_CHECK_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// How long Desktop waits for a server it asked to stop (your own, and Host for friends').
+/// How long Desktop waits for your server to stop when asked.
 pub const SERVER_STOP_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// How long Play waits for your own server to answer while it keeps running: only a server that hangs takes this long.
@@ -327,8 +328,8 @@ pub struct Backend { pub root: PathBuf, pub runtime: Runtime, pub diagnostics: y
     server_session: Mutex<Option<String>>, game: Mutex<Option<Child>>, game_errors: Mutex<Option<process::Errors>>, game_ready: Mutex<Option<PathBuf>>, server: Mutex<Option<Child>>,
     /// The write end of the server's standard input: while this launcher lives it stays open (`--owned`).
     server_owner: Mutex<Option<std::process::ChildStdin>>,
-    /// Host for friends' server (#37) and the write end of its standard input (`--owned`), like your own server's.
-    hosted: Mutex<Option<Child>>, hosted_owner: Mutex<Option<std::process::ChildStdin>>,
+    /// Your own server is open to friends (`hosting`): it listens on the network, until it stops.
+    open: Mutex<bool>,
     /// Another program's file or provider stopped the last start (#68), until the window has said so.
     held: Mutex<Option<foreign::Held>>,
     /// The player chose Continue anyway: the next start goes past what it found (#68).
@@ -354,7 +355,7 @@ impl Backend {
         // This install's id for the servers' linked-account rules (#64), and the Wine prefixes a crash left behind.
         multiplayer::init_device_id(&root);
         Self::clean_stale_prefixes(&root);
-        Ok(Arc::new(Self { root, runtime: Runtime::discover()?, diagnostics, server_session: Mutex::new(None), game: Mutex::new(None), game_errors: Mutex::new(None), game_ready: Mutex::new(None), server: Mutex::new(None), server_owner: Mutex::new(None), hosted: Mutex::new(None), hosted_owner: Mutex::new(None), held: Mutex::new(None), accept_foreign: Default::default(), clean_game: Default::default(), start_cancelled: Default::default(), added_progress: Default::default(),
+        Ok(Arc::new(Self { root, runtime: Runtime::discover()?, diagnostics, server_session: Mutex::new(None), game: Mutex::new(None), game_errors: Mutex::new(None), game_ready: Mutex::new(None), server: Mutex::new(None), server_owner: Mutex::new(None), open: Mutex::new(false), held: Mutex::new(None), accept_foreign: Default::default(), clean_game: Default::default(), start_cancelled: Default::default(), added_progress: Default::default(),
             extras: Default::default(), main_label: Default::default(), next_game: Default::default(), extra_failures: Default::default(), vault }))
     }
     /// The store Singleplayer's key is kept in.
@@ -538,7 +539,6 @@ impl Backend {
         self.check_server_resources()?;
         if let Some(live) = self.live(settings) { return api::call(&live, &Op::Status).map_err(anyhow::Error::msg) }
         ensure!(owned.as_mut().is_none_or(|p| p.try_wait().ok().flatten().is_some()), "Server is still starting.");
-        ensure!(settings.host_port != settings.listen_port || self.hosting_live().is_none(), "Stop hosting to play Singleplayer: both use the same port.");
         // No live file for this data folder, yet something answers on the port: another server (a Scripts `run.cmd` or
         // another Revival with its own data) or another program. Starting would only fail to bind, with a vaguer error.
         ensure!(!local_port_answers(settings.listen_port), "TCP port {} is already used by another program, such as a \
@@ -547,11 +547,16 @@ impl Backend {
             settings.listen_port);
         validate_game(Path::new(&settings.game_dir))?;
         let (_, name) = server_address(&settings.host_address)?;
-        let bind = network::effective_bind(settings, network::resolve_bind(settings, &network::bindings()?)?);
+        // Open to friends (`hosting`): the address they reach, and their names in its certificate; else this PC's own.
+        let open = self.open_bind(settings)?;
+        let bind = match &open { Some((bind, _)) => *bind, None => network::effective_bind(settings, network::resolve_bind(settings, &network::bindings()?)?) };
         ensure!(settings.listen_port > 0, "Port must be between 1 and 65535.");
         let mut cmd = self.server_command(settings, bind)?;
         let data = self.data_dir(settings);
-        yo3_server::auth::maintain_identity(&data, vec!["localhost".into(), "127.0.0.1".into(), name.clone()])?;
+        let mut names = vec!["localhost".to_owned(), "127.0.0.1".to_owned(), name.clone()];
+        names.extend(open.map(|(_, more)| more).unwrap_or_default());
+        names.dedup();
+        yo3_server::auth::maintain_identity(&data, names)?;
         yo3_server::store::initialize(&data)?;
         apply_banlist(&data, settings)?;
         let mut directory = yo3_server::accounts::Directory::open(vec![], &data.join("accounts.json"))?;
@@ -613,10 +618,18 @@ impl Backend {
             .env("YO3_ENGINE_DIR", &self.runtime.engine).env("YO3_ENGINE", &self.runtime.engine_program).env("NO_COLOR", "1").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         if !settings.server_options.contains_key("http-port") { cmd.args(["--http-port", "0"]); }
         if !settings.server_options.contains_key("no-packet-log") { cmd.arg("--no-packet-log"); }
+        // Open to friends: their chat lines and names stay out of the session logs (#39).
+        if self.open_to_friends() { cmd.arg("--no-packet-trace"); }
         // Settings → Advanced → Detailed logs: the server's own tracing filter, from its next start.
         if options::detailed(settings) { cmd.env("RUST_LOG", "debug"); }
         cmd.args(extra);
         Ok(cmd)
+    }
+    /// Stops your server once nobody plays here (a grace period after the game, a cancelled Play), unless it is open
+    /// to friends: then it keeps running for them.
+    pub fn stop_idle_server(&self, settings: &Settings) -> anyhow::Result<()> {
+        if self.open_to_friends() { return Ok(()) }
+        self.stop_server_if_running(settings)
     }
     /// Stops your server when it runs. A server that stops itself between the look and the stop (an owned server ends once
     /// its launcher's game is gone, as after Cancel) is what was asked for, not a failure.
@@ -627,6 +640,8 @@ impl Backend {
     pub fn stop_server(&self, settings: &Settings) -> anyhow::Result<Value> {
         let mut owned = self.server.lock().unwrap();
         let live=self.live(settings).context("Start your server first.")?;
+        // A stopped server is no longer open to friends: it starts on this PC only, unless opened again.
+        *self.open.lock().unwrap() = false;
         // Keep the captured endpoint: another app can replace the profile's live file during shutdown.
         let reply=api::stop(&live).map_err(anyhow::Error::msg)?;
         // The management response acknowledges the request before ports and data files are released.
@@ -658,7 +673,8 @@ impl Backend {
     }
     fn account_connection(&self, settings: &Settings, who: &str) -> anyhow::Result<KeyConnection> {
         let key = self.manage(settings, Op::Key { who: who.into() })?["key"].as_str().context("Missing account key")?.to_string();
-        let (address, server_name) = network::advertised(settings)?;
+        // Your server open to friends on one address only isn't on loopback: your game dials that address.
+        let (address, server_name) = match self.own_address(settings) { Some(own) => own, None => network::advertised(settings)? };
         Ok(KeyConnection { address, server_name,
             certificate: std::fs::read_to_string(settings.server_options.get("auth-cert").map(PathBuf::from)
                 .unwrap_or_else(|| self.data_dir(settings).join("server.crt")))?, identity: None, key })

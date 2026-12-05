@@ -411,7 +411,7 @@ impl State {
                 vec![pill("Delete", idle.then(|| Message::DeleteBanlist(name.clone())), Kind::Danger, 120, 38)], 470.0));
         }
         if self.confirm_reset {
-            return Some(ask("Reset your singleplayer data?", "Your collection, decks and duel record start again. The old data is kept beside it.".into(),
+            return Some(ask("Reset your singleplayer data?", "Your collection, decks and duel record start again, and the accounts friends made on your server go too. The old data is kept beside it.".into(),
                 vec![pill("Reset", idle.then_some(Message::ResetData(true)), Kind::Danger, 120, 38)], 470.0));
         }
         if self.confirm_unlock {
@@ -450,7 +450,7 @@ impl State {
     fn read_debug(&self, ctx: &Ctx) -> Task<Message> {
         let Some(backend) = ctx.backend.clone() else { return Task::none() };
         let settings = ctx.settings.clone();
-        Task::perform(async move { tokio::task::spawn_blocking(move || backend.debug_duels(&settings, false).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::DebugRead)
+        Task::perform(async move { tokio::task::spawn_blocking(move || backend.debug_duels(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::DebugRead)
     }
 
     fn read_anime(&self, ctx: &Ctx) -> Task<Message> {
@@ -816,7 +816,7 @@ impl State {
                 let Some(backend) = ctx.backend.clone() else { return Task::none() };
                 let settings = ctx.settings.clone();
                 self.busy = Some(if on { "Turning Debug duels on…" } else { "Turning Debug duels off…" });
-                return job(move || backend.set_debug_duels(&settings, false, on), move |result| Message::DebugSet(on, result));
+                return job(move || backend.set_debug_duels(&settings, on), move |result| Message::DebugSet(on, result));
             }
             Message::DebugSet(on, Ok(now)) => {
                 self.busy = None;
