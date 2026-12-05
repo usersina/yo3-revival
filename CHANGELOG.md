@@ -21,8 +21,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The finger points at the right Graveyard card.** When an effect targets a card in a Graveyard, such as Premature
   Burial or Pot of Avarice, that card now shows on top of the pile with the finger on it. Before, the finger always
   pointed at the pile's top card.
-- **Graveyards list newest first.** Looking through a Graveyard, or picking from it, now reads left to right from the
-  newest card to the oldest.
+- **Graveyards and banished cards list newest first.** Looking through a Graveyard or the banished cards, or picking
+  from them, now reads left to right from the newest card to the oldest.
 
 ## v0.1.42 (2026-12-05)
 

@@ -288,6 +288,31 @@ fn a_graveyard_lists_newest_first() {
 }
 
 #[test]
+fn a_banished_pile_lists_newest_first_too() {
+    // The player asked for banished piles too (2026-12-05): newest first in the Confirm view, and in a card choice after
+    // the Graveyards. Banished face up here (location 32, position 1).
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }, { "cid": 4103 }] })]);
+    for (i, cid) in [4100, 4101].into_iter().enumerate() {
+        t.events(&[json!({ "type": 50, "cid": cid, "from": loc(0, 2, 0, 10), "to": loc(0, 32, i as u32, 1) })]);
+    }
+    t.events(&[json!({ "type": 50, "cid": 4102, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
+    let idle = json!({ "type": 11, "player": 0, "summons": [], "special_summons": [], "pos_changes": [],
+        "monster_sets": [], "spell_sets": [], "activates": [], "to_bp": false, "to_ep": true });
+    assert!(matches!(t.prompt(&idle), Prompt::Client(_)));
+    let Some(Prompt::Client(out)) = t.command(CardCommand { command: 11, player: 0, zone: 0xF, index: 0 }) else { panic!("the list") };
+    assert_eq!(cmds(&out).iter().find(|c| c.0 == 0x3F2).map(|c| c.1), Some([101, 100, 0, 0]), "{:?}", cmds(&out));
+    assert!(matches!(t.dialog_result(0), Some(Prompt::Client(_))));
+    let engine = [card_at(0, 32, 0, 4100), card_at(0, 32, 1, 4101), card_at(0, 16, 0, 4102)];
+    let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": engine });
+    let out = client_commands(t.prompt(&select));
+    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(engine.len()).collect();
+    assert_eq!(rows, [102, 101, 100], "the Graveyard, then the banished pile from its top: {out:?}");
+    t.pick(1);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [1] }))), "the newest banished is the engine's second");
+}
+
+#[test]
 fn a_lock_on_on_a_graveyard_card_under_the_top_puts_it_on_the_pile_first() {
     // A lock-on finds a card by its object (0x4FF000 case 0x19, 0x500470) and in a Graveyard only the top card has one, so
     // Premature Burial's and Pot of Avarice's fingers pointed at the pile's top whatever they took (live, 2026-12-05).

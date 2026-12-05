@@ -1992,7 +1992,7 @@ The duel prompts keep the original's pile titles: 582/583 "Your/Opponent's Extra
 Graveyard, 588/589 "Removed Cards", next to 590 "Confirm". So the server puts Confirm on both players' Graveyards and
 banished piles and the player's own extra deck, when not empty, in every idle and battle command map. Confirm
 (`2 {CommandID 11, player, position: the pile zone, index 0}`) opens the card list of the pile, bottom card first (a
-Graveyard top card first, newest to oldest, as the player asked, 2026-12-05), with
+Graveyard or banished pile top card first, newest to oldest, as the player asked, 2026-12-05), with
 max 0 (view only: `dlg_cardlist.swf` adds no click handler when `selMax` is 0, and with no picks required a right-click
 calls `decide`), kind 1, the opponent's cards marked, under the pile's title. Closing it sends `4 {DLGResult 0}`; the
 engine is not answered and the pending prompt (command map and command 4) goes again. Kind 4 lists read a
@@ -2004,7 +2004,8 @@ listed Yugi's Spellbinding Circle, and a right-click closed each and gave the fi
 **List order.** A card choice's list shows the field's cards as they lie from the player's seat: the opponent's Spell &
 Trap row, their monsters, the player's monsters, the player's Spell & Trap row, each left to right (the opponent's
 zones mirrored: their zone 0 on the player's right), Field Spells at their rows' ends, then hand and pile cards in the
-engine's order, except the Graveyards: the player's, then the opponent's, each newest first. A pick (`7 {index}`) is the list position, which the server turns back into the engine's index. The
+engine's order, except the Graveyards and then the banished piles: the player's, then the opponent's, each newest
+first. A pick (`7 {index}`) is the list position, which the server turns back into the engine's index. The
 engine's own order (the chooser's cards first, each side by zone number) didn't match the field: in Mystical Space
 Typhoon's list two of the opponent's Set cards, both card backs, couldn't be told apart (live, 2026-11-17). The
 player's own Set cards show their faces (the player knows them), the opponent's are backs; the bar over each card
@@ -2119,8 +2120,9 @@ pointed at the pile's top whatever was targeted (Premature Burial, Pot of Avaric
 card under the top, GraveTop `0x18` {player, `0xE`, uid} goes first: it gives that card its own face-up object on the
 pile (case `0x18`), as Konami's logs do (14 of their 23 Graveyard lock-ons; the other 9 at the pile's top, by our
 reading). **Live** (2026-12-05): Morphing Jar from the middle of six, and Pot of Avarice's five, each showed face up on
-the pile with the finger, and the pile's real top showed again once they left. A target that stays (its effect negated)
-is not yet seen. **Live** (Trap Hole on the player's summoned monster: the lock-on went out between the activation and the next command; that run held the lock-ons until a link's MSG_CHAINING, so a Call of the Haunted's target, chosen after it, showed none, which is why they are sent when MSG_BECOME_TARGET comes; the fixed order was not re-run live). Negations: Konami's logs resolve a negated
+the pile with the finger, and the pile's real top showed again once they left. A target that stays: Solemn Judgment
+negating Premature Burial on Morphing Jar left the pile showing Solemn Judgment with 8 cards, no copy of the target.
+The lock-on cannot reach a banished card under the top this way: case `0x18` takes the Graveyard (`0xE`) only. **Live** (Trap Hole on the player's summoned monster: the lock-on went out between the activation and the next command; that run held the lock-ons until a link's MSG_CHAINING, so a Call of the Haunted's target, chosen after it, showed none, which is why they are sent when MSG_BECOME_TARGET comes; the fixed order was not re-run live). Negations: Konami's logs resolve a negated
 link (Seven Tools of the Bandit on a Trap) through the same ChainSet/ChainRun and then `0x23`/CardVanish/move of the
 negated card, so there is no negation display to send. `MSG_SET`: the Set is shown by its move (CardSet `0x1E`). Never
 sent by this core (a grep of `ygopro-core` for `new_message`): `MSG_REFRESH_DECK`, `MSG_BE_CHAIN_TARGET`,

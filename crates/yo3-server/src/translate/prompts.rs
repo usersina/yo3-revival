@@ -727,14 +727,16 @@ impl Translator {
     /// Where a card list puts a card: as the field lies from the player's seat, top to bottom (the opponent's Spell &
     /// Trap row, their monsters, the player's monsters, the player's Spell & Trap row), each row left to right (the
     /// opponent's zones are mirrored: their zone 0 is on the player's right), the Field Spells at their rows' ends;
-    /// then the cards off the field (hand, piles) in the engine's order, except the Graveyards: the player's, then the
-    /// opponent's, each newest first (the pile's top on the left), as the player asked (2026-12-05). The engine's order (the
+    /// then the cards off the field (hand, piles) in the engine's order, except the Graveyards and then the banished
+    /// piles: the player's, then the opponent's, each newest first (the pile's top on the left), as the player asked
+    /// (2026-12-05). The engine's order (the
     /// player's cards first, each side by zone number) didn't match the field, so two Set cards in a list couldn't be told
     /// apart.
     pub(super) fn field_order(&self, loc: &Loc, engine: usize) -> (u32, usize) {
         let place = self.engine_place(loc);
-        if let Some(p) = place.as_ref().filter(|p| p.zone == zone::GRAVE) {
-            return (5 + (p.player == CPU) as u32, usize::MAX - p.index);
+        if let Some(p) = place.as_ref().filter(|p| matches!(p.zone, zone::GRAVE | zone::REMOVED)) {
+            let pile = if p.zone == zone::GRAVE { 5 } else { 7 };
+            return (pile + (p.player == CPU) as u32, usize::MAX - p.index);
         }
         let Some(place) = place.filter(|p| p.zone <= zone::FIELD_SPELL) else { return (4, engine) };
         let theirs = place.player == CPU;

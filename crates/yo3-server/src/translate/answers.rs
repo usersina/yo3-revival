@@ -367,8 +367,8 @@ impl Translator {
     }
 
     /// A pile's view: its cards from the bottom in a card list with no picks (max 0: dlg_cardlist.swf ignores card
-    /// clicks, and a right-click closes it), under the pile's title. A Graveyard lists from its top, newest first, as card
-    /// choices do (`field_order`).
+    /// clicks, and a right-click closes it), under the pile's title. A Graveyard or banished pile lists from its top, newest
+    /// first, as card choices do (`field_order`).
     pub(super) fn pile_view(&self, player: u32, zone: u32) -> Option<Vec<Message>> {
         let title = PILE_TITLES.iter().find(|(z, _)| *z == zone)?.1 + (player != CLIENT) as u32;
         if zone == zone::EXTRA && player != CLIENT {
@@ -380,7 +380,7 @@ impl Translator {
             .enumerate()
             .map(|(index, c)| self.shown_row(&Place { player, zone, index, face_up: true, defense: false }, c.row))
             .collect();
-        if zone == zone::GRAVE {
+        if matches!(zone, zone::GRAVE | zone::REMOVED) {
             rows.reverse();
         }
         let mark = if player == CLIENT { 0 } else { list::OPPONENTS };
