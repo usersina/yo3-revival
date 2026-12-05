@@ -195,7 +195,7 @@ cargo run --release -p yo3-skin --example main_screen   # the #21 look spike
 ```
 
 The launcher has no setting for its servers' ports, so a live check beside a real setup starts from a scratch app-data
-folder whose settings already name free ports (Singleplayer's `listen_port`, Host for friends' `host_port`) and a
+folder whose settings already name free ports (Singleplayer's `listen_port`, which Open to friends uses too) and a
 private Wine prefix. Run it on a private display only:
 
 ```bash
@@ -240,7 +240,7 @@ On Xvfb there is no window manager: give the launcher keyboard focus (`xdotool w
 (`xdotool windowraise`) before clicking it while the game is open. Copy in the launcher reaches that display's
 clipboard (`DISPLAY=:88 xsel -o -b` reads it).
 
-Host for friends listens on every interface of the PC on its port: use a free scratch port. A friend's check is a
+Open to friends makes your own server listen on every interface of the PC on its port: use a free scratch port. A friend's check is a
 second launcher with its own scratch data, prefix and display (`:89`), pasting the host's invite link under Other
 servers. Avoid clicking what opens the browser or a folder (Report a problem, the logs folder button) on a private display:
 the system's opener may reach your own desktop.

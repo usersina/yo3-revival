@@ -23,7 +23,7 @@ game executable and `yo3.ini` stay unchanged; the game still writes its normal p
 
 An account holds up to four players with their in-game names, cards, decks and BP. There are two kinds.
 
-**Password accounts** are how players sign in to a server: the Multiplayer tab, Host for friends, the game's own login
+**Password accounts** are how players sign in to a server: the Multiplayer tab, a server open to friends, the game's own login
 form and the [admin panel](guide.md#the-admin-panel). They have:
 
 - a **User ID**: 3–16 letters or digits, unique ignoring case, never shown to other players;
@@ -57,7 +57,7 @@ password account by its User ID too.
 | Who | How | What is kept on the player's PC |
 | --- | --- | --- |
 | Desktop, **Multiplayer** | User ID and password on the Multiplayer tab (operation 6 `login`); the launcher hands the helper the session in a private profile | With **Stay signed in**, a device token in the system's credential store (Windows Credential Manager, the Secret Service on Linux). Never the password |
-| Desktop, **Host for friends** | Friends: as Multiplayer, with the invite link (address and identity) and an invite code the host sends. The host plays on it the same way | As Multiplayer |
+| Desktop, **Open to friends** | Friends: as Multiplayer, with the invite link (address and identity) and an invite code the host sends. The host plays with their Singleplayer key account: it is their own server | As Multiplayer |
 | Desktop, **Singleplayer** | Your local key account on your own server | The key, in the system's credential store (entry `key:<identity>`). Only on a PC without one (a Linux PC without a Secret Service) does it stay in the launcher's private profile (`profiles/`, mode 0600 on Unix), and the launcher's log says so. A key an older launcher left in a profile moves into the store at the first start |
 | **Direct start** (`yo3.exe` opened alone) | What was last played: Singleplayer's key, or Multiplayer's saved device token. With no saved sign-in, the game's own login form (User ID, password, Save Password) | `profiles/direct.json` holds the address, the identity and the credential store's entry name, never a key, token or password. On Linux the entry is copied into the Wine prefix's store, which the game's helper reads there; when that fails, the key stays in the file |
 | **Scripts**, your own PC | A key profile from `add-account` and `profile` | `client.json` and `server.crt` |
@@ -66,7 +66,7 @@ password account by its User ID too.
 
 ## Setting up a server
 
-The Desktop launcher sets up Singleplayer and Host for friends by itself ([Desktop guide](launcher.md#host-friends)).
+The Desktop launcher sets up Singleplayer and Open to friends by itself ([Desktop guide](launcher.md#host-friends)).
 For a server on its own, follow the [command-line reference](guide.md) or the [hosting guide](hosting.md); the steps
 below are the credential part.
 
@@ -93,9 +93,9 @@ the launcher's server list, and a higher `min-launcher VERSION` refuses
 launchers older than that version, which are told to update.
 
 Players find the server with an invite link (`yo3revival://server?address=HOST:PORT&identity=HEX&name=NAME`, which
-Host for friends and `yo3-server share` make) or by typing its address in Multiplayer → **⋯** → Add a server and
+Open to friends and `yo3-server share` make) or by typing its address in Multiplayer → **⋯** → Add a server and
 comparing the identity the launcher shows with the one the host gave them. A link made for one friend also carries their
-single-use invite code (`&code=ABCD-EFGH-JKLM-NPQR`): Host for friends makes one per friend, and `share --invite` prints
+single-use invite code (`&code=ABCD-EFGH-JKLM-NPQR`): Open to friends makes one per friend, and `share --invite` prints
 one; the launcher fills the code into the sign-up, and Scripts' `--register` uses it without asking.
 
 A terminal host prints what to send, and an invite code for one sign-up that works for a week:

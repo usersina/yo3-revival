@@ -105,10 +105,9 @@ The **Multiplayer** tab signs in to servers with a User ID and password ([accoun
   you added, the last one you played on first. Each shows whether it is online (the dot: green, amber or red), with how
   many players and its ping, or Maintenance, Offline, Needs a newer launcher, or Identity changed. While the tab is shown
   the statuses are asked again every 3 seconds (v0.1.17 (2026-11-22)), so a server coming back or players joining show without RETRY. The Information panel
-  shows the chosen server's news (`code` in it shows as plain words). Your own hosted server, when it isn't running, shows
-  Offline with **START HOSTING** (the same as Host for friends) in place of RETRY.
-- **Server tools** (the **⋯** beside the list): **Add a server**, **Host for friends**, and **Remove this server** for one
-  you added.
+  shows the chosen server's news (`code` in it shows as plain words).
+- **Server tools** (the **⋯** beside the list): **Add a server**, and **Remove this server** for one you added. To host,
+  open your own server to friends ([Host friends](#host-friends)).
 - **Add a server**: paste an invite link a host sent you (`yo3revival://server?…`), or type an address (`host` or
   `host:port`). The line under the box says what it found as you type: the link's server, or the name of the server
   that answers at that address; **Add** works once something is found. An invite link carries the server's identity,
@@ -170,42 +169,45 @@ rest of the launcher's notices, not lines in the server panel; a long form scrol
 
 ## Host friends
 
-**Host for friends**, on the Multiplayer tab, runs a server on this PC that your friends join, like a game's "Open to
-LAN". It is the same server as Singleplayer's, with its own data (its own accounts, cards and decks), and it runs while
-YO3 Revival is open.
+**Open to friends**, under **Your own server** on the Singleplayer tab, opens your own server to
+your friends, like a game's "Open to LAN". You play as yourself, with your own cards, decks and record, and your
+friends join the same server. Settings' card options (anime cards, Destiny Draw, the revival rule, face-up Defense
+Summons) are its rules. It stays open while YO3 Revival is open.
 
-![Host for friends: an invite link for a friend, the address and a friend online](../screenshots/host-friends.png)
+![Your own server open to friends: a friend online with Kick and Ban, an invite link and the address](../screenshots/host-friends.png)
 
-1. On the Multiplayer tab, open the server tools (**⋯**) and click **Host for friends**.
-2. Give your server a name. Keep port **7443** unless something else uses it. **Listen on** (**Since v0.1.28 (2026-11-29)**) is
-   where your server takes connections: every interface (`0.0.0.0`) by default, or one of this PC's addresses, as your
-   home network's or a VPN's (NetBird, Tailscale), to take friends only there. The list leaves out loopback and the
-   bridges of containers and virtual machines, which friends can't reach. **Address to share** is the address friends
-   dial, carried in their invite links; its box shows what it is when left empty: the address you listen on, or this
-   PC's network address (friends on your home network reach it). For friends elsewhere, type your public address or a
-   name such as `play.example.com` (see [Friends can't connect](#troubleshooting)).
-3. Click **Start hosting**. Then, for each friend, click **Copy an invite link** and send them what it copied. Each
-   friend gets their own link: it carries a single-use invite code that works for a week. The dialog lists the links
-   made this time, with a copy button each, and the **Address** with its own.
+1. Close the game if it is open: opening restarts your server.
+2. Turn **Open to friends** on. Your server now listens on your network too, and the panel shows its **Address**.
+3. For each friend, click **Copy an invite link** and send them what it copied. Each friend gets their own link: it
+   carries a single-use invite code that works for a week.
 4. Your friend pastes the link under Multiplayer → **⋯** → **Add a server**: making their account opens with the code
    filled in.
-5. Your server is in your own Multiplayer list too, as **(yours)**: make your own account there with an invite link of
-   your own, and play on it like everyone else.
+5. Press **PLAY** as usual and duel your friends.
 
-The footer says **Hosting for friends** with how many players are online; click it to open the dialog again.
-**Check reachability** asks your server at the address you share. From this PC that also needs your router to loop the
-connection back, so a failure there means "maybe", not "no". **Admin panel** opens your server's
-admin panel in your browser (accounts, moderation, news, settings, gifts). It signs in with an admin account: create
-your account on your server from Multiplayer, then type its User ID in the box under it and click **Make admin**.
-**Debug duels** (**Since v0.1.30 (2026-12-01)**) is your server's `debug-duels` switch: its admins (made with **Make admin**) can
-then use `!dev` commands in duels against the computer ([Debug duels](#debug-duels)).
-The red **Stop hosting** ends the server; friends' duels end as draws. The dialog's **?** opens this topic in Help, and
-**×** closes the dialog while your server keeps running. Closing YO3 Revival stops it too, and asks first while friends are online.
+The panel lists the friends online, each with **Kick** (they can sign in again) and **Ban** (asked first; their account
+is refused from then on). **Check reachability** asks your server at the address you share. From this PC that also needs
+your router to loop the connection back, so a failure there means "maybe", not "no". The footer says **Open to friends**
+with how many players are online; click it to come back to this panel. Turning the switch off closes your server to
+friends: it stops (friends' duels end as draws) and starts again on this PC only at the next PLAY. Closing YO3 Revival
+closes it too, and asks first while friends are online. You are your server's admin in duels (a player on this PC is
+one), so **Debug duels** in Settings → Singleplayer lets you use `!dev` there.
 
-Only the TLS port needs to be reachable. If another program has it, the dialog says so in one line with **Change
-port**. Singleplayer and hosting can't share a port at the same time: with the defaults, your Singleplayer server gives
-way when you start hosting while nobody plays on it, and PLAY in Singleplayer asks you to stop hosting first.
+**Options** (beside the switch, while closed) holds how friends reach your server; changes apply the next time you open
+it:
+- **Server name**: the name in friends' lists.
+- **Port**: your server's port (**7443** unless something else uses it), for you and your friends.
+- **Listen on** (**Since v0.1.28 (2026-11-29)**): where your server takes friends: every interface (`0.0.0.0`) by default,
+  or one of this PC's addresses, as your home network's or a VPN's (NetBird, Tailscale), to take friends only there. The
+  list leaves out loopback and the bridges of containers and virtual machines, which friends can't reach. Your own game
+  then dials that address too.
+- **Address to share**: the address friends dial, carried in their invite links. Left empty, it is the address you listen
+  on, or this PC's network address (friends on your home network reach it). For friends elsewhere, type your public
+  address or a name such as `play.example.com` (see [Friends can't connect](#troubleshooting)).
 
+Only the TLS port needs to be reachable. If another program has it, the panel says so in one line with **Change port**.
+**Reset** and **Restore a backup** in Settings → Singleplayer act on the accounts friends made on your server too.
+
+Until v0.1.41, Host for friends (on the Multiplayer tab) ran a second server with its own data in `hosting/`; that folder is left as it was.
 For a server that runs without the launcher (an always-on PC or a VPS), use the server on its own: the
 [command-line reference](guide.md) and the [Scripts edition](scripts.md#host-friends).
 
@@ -366,7 +368,7 @@ launcher that couldn't play, an update that didn't install) go to the **bell** i
 bar, which counts the new ones; click it to see them. **Help** opens the topic for that error. **Details** shows the technical text, with your
 folders written as names such as `<game>` or `<app data>`, and **Copy** puts it on the clipboard.
 
-![Help: the guide inside the launcher, at Host for friends](../screenshots/help.png)
+![Help: the guide inside the launcher](../screenshots/help.png)
 
 ## Logs and support
 
@@ -475,7 +477,7 @@ The folder buttons in Settings → Singleplayer (beside **Backups**) and Setting
 | --- | --- |
 | `launcher.db` | Settings and your Multiplayer servers (never a password) |
 | `singleplayer/` | Your own server: `server.db` (accounts, cards, decks, BP, mail, duel logs), `server.crt` and `server.key` (its identity), `backups/` |
-| `hosting/` | Host for friends' server, the same files as `singleplayer/` |
+| `hosting/` | Host for friends' second server, until v0.1.41: left as it was, no longer used |
 | `logs/`, `profiles/` | Diagnostics, and the private files the game's helper reads (no keys or passwords: those are in the system's credential store) |
 | `reports/` | Report a problem's file when this PC has no Downloads folder |
 

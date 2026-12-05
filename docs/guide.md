@@ -518,7 +518,7 @@ There is no stock-client/IP-auth fallback, browser `/join` setup or INI download
 - **Firewall/router/VPN:** manage these outside Revival. Check the address from a friend's PC; a successful host-local
   test does not prove remote reachability.
 
-Invite links (`yo3revival://server?address=…&identity=…`, from Desktop's Host for friends or `yo3-server share`) carry
+Invite links (`yo3revival://server?address=…&identity=…`, from Desktop's Open to friends or `yo3-server share`) carry
 the address and the identity; players then sign in with a password account, in Desktop or with the play script's
 `--sign-in`. Its profile, like a key profile and its adjacent public certificate, pins the host's identity. Accounts sharing a router keep separate
 identities.

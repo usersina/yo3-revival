@@ -13,6 +13,15 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Open your own server to friends, like Open to LAN.** Host for friends moved to Singleplayer: turn on **Open to
+  friends** under Your own server, and your friends join the server you play on. You keep your own cards, decks and
+  record, you are already its owner (no account to make, no Make admin), and Settings' card options, such as the anime
+  cards, are its rules. While it is open the panel lists your friends online with Kick and Ban, copies an invite link
+  for each friend and shows the address to share; Options holds the name, port and addresses. Opening or closing
+  restarts your server, so close the game first. The old hosted server's accounts aren't carried over.
+
 ## v0.1.41 (2026-12-05)
 
 - **Summon in face-up Defense Position, as in the anime.** A host can turn on Face-up Defense summons (Desktop:

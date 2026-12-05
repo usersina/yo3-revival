@@ -54,8 +54,8 @@ Antivirus warning? [Check the download and what to allow](docs/antivirus.md). So
 
 ## Host a server
 
-- **For friends, from the launcher:** **Host for friends** on the Multiplayer tab gives you an invite link per friend
-  ([hosting guide](docs/launcher.md#host-friends)).
+- **For friends, from the launcher:** turn on **Open to friends** under Singleplayer's Your own server, like Open to LAN,
+  and send each friend an invite link ([hosting guide](docs/launcher.md#host-friends)).
 - **On a Linux VPS:** [one-time setup](docs/deployment.md), or [Docker Compose with HTTPS](docs/docker.md).
 - **From a terminal:** the Scripts edition ([terminal setup](docs/scripts.md#host-friends),
   [commands](docs/guide.md)).

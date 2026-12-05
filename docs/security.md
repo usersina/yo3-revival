@@ -87,7 +87,7 @@ moves to [Fixed](#fixed) or [Known and accepted](#known-and-accepted) here when 
   `<end time>-<duel id>-<owner>.dlog`, so they can be guessed. A log is the replay the game itself offers in
   Duel Log. The newest 1,000 are kept.
 - **Packet files and traces are on by default** for the Scripts edition and development, and older runs' packet
-  files are never deleted. The hosted server's `server.toml` and Host for friends turn both off.
+  files are never deleted. The hosted server's `server.toml` and Desktop's Open to friends turn both off (Desktop's own server never writes packet files).
 - **The admin API and panel trust this PC.** They answer only on loopback, and the API needs the token in
   `data/admin.json`. Anyone with a shell on the host as the server's user is the host.
 - **Recovery and reset codes are compared as SHA-256 digests with `==`.** The digest of a guess reveals nothing
