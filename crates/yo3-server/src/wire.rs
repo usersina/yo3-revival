@@ -15,6 +15,10 @@ pub mod cmd {
         CARD_CHEAT = 0x1D,
         /// CardLockon {player, zone | index << 8, 2}: the card at that place pops up, face or not (0x4FF000 case 0x19).
         CARD_LOCKON = 0x19,
+        /// GraveTop {player, 0xE, uid}: a face-up object of that Graveyard card on the pile's top (made when the uid has
+        /// none, 0x4FF000 case 0x18). A lock-on finds only a card with an object, else it points at the pile; Konami's
+        /// logs send it before a lock-on on a Graveyard card under the top (14 of their 23 Graveyard lock-ons).
+        GRAVE_TOP = 0x18,
         /// DeckFlipTop {player, pile 0xD or 0xC}: the pile's top card (the table's index 0 of the Deck, the last of the
         /// Extra Deck) turns over, face up from its row, or back (0x4FF000 case 0x17; Konami's logs: 611 Deck, 48 Extra
         /// Deck).

@@ -88,8 +88,7 @@ pub const CLIENT_COMMANDS: &[ClientCommand] = &[
     c(0x15, "DeckShuffle", &[SCENE], 943, Sent(Presentation)),
     c(0x16, "DeckReset", &[CARDS], 2484, Sent(State)),
     c(0x17, "DeckFlipTop", &[CARDS], 659, Sent(Presentation)),
-    c(0x18, "GraveTop", &[CARDS], 737, NotSent("its separate face-up object went stale when a card left from under the top (live); \
-         the card table's face flag shows the top instead (docs/protocol.md, the Graveyard's top card)")),
+    c(0x18, "GraveTop", &[CARDS], 737, Sent(Presentation)),
     c(0x19, "CardLockon", &[CARDS], 1837, Sent(Presentation)),
     c(0x1A, "CardMove", &[CARDS, POP], 17207, Sent(State)),
     c(0x1B, "CardSwap", &[CARDS], 2, Sent(State)),

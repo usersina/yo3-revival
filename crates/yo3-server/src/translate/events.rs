@@ -414,6 +414,15 @@ impl Translator {
         let mut out = vec![];
         for loc in targets {
             let Some(place) = self.engine_place(loc).filter(|p| !matches!(p.zone, zone::DECK | zone::EXTRA)) else { continue };
+            if place.zone == zone::GRAVE
+                && let Some(pile) = self.sides[place.player as usize].zones.get(&zone::GRAVE)
+                && place.index + 1 < pile.len()
+                && let Some(card) = pile.get(place.index)
+            {
+                // Only a card with an object takes the lock-on (0x4FF000 case 0x19), and in a Graveyard only the top has
+                // one: GraveTop first gives the target its own face-up object on the pile, as Konami's server did.
+                out.push(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, card.uid, 0]));
+            }
             out.push(command(cmd::CARD_LOCKON, [place.player, place.zone | (place.index as u32) << 8, 0, 0]));
             if let (Some(c), Some(a), Some(b)) = (&link, source, uid_at(self, loc)) {
                 self.target_marks.push((c.chain_size as u32, a, b));

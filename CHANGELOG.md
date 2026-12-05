@@ -18,6 +18,11 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The anime Power Bond hurts once.** With anime cards on, Power Bond's damage now comes only at the end of the turn
   you play it, as in the later episodes and on the real card. Before, it hit you again at the end of every one of your
   turns while the Fusion Monster stayed on the field.
+- **The finger points at the right Graveyard card.** When an effect targets a card in a Graveyard, such as Premature
+  Burial or Pot of Avarice, that card now shows on top of the pile with the finger on it. Before, the finger always
+  pointed at the pile's top card.
+- **Graveyards list newest first.** Looking through a Graveyard, or picking from it, now reads left to right from the
+  newest card to the oldest.
 
 ## v0.1.42 (2026-12-05)
 

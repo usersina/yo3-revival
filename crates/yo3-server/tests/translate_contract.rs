@@ -255,6 +255,58 @@ fn the_piles_can_be_looked_through() {
     assert!(matches!(t.dialog_result(0), Some(Prompt::Client(_))));
 }
 
+/// The client's three cards sent to its Graveyard in order (4100 first), and the moves' commands.
+fn three_in_the_graveyard() -> (Translator, Vec<(u32, [u32; 4])>) {
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }, { "cid": 4103 }] })]);
+    let mut moves = vec![];
+    for (i, cid) in [4100, 4101, 4102].into_iter().enumerate() {
+        let out = t.events(&[json!({ "type": 50, "cid": cid, "from": loc(0, 2, 0, 10), "to": loc(0, 16, i as u32, 1) })]);
+        moves.extend(cmds(&out).into_iter().filter(|c| c.0 == 0x1A));
+    }
+    (t, moves)
+}
+
+#[test]
+fn a_graveyard_lists_newest_first() {
+    // The player asked (2026-12-05): a Graveyard reads left to right from its newest card (the pile's top) to its oldest,
+    // in its Confirm view and in a card choice (Premature Burial's), where the engine lists it oldest first.
+    let (mut t, _) = three_in_the_graveyard();
+    let idle = json!({ "type": 11, "player": 0, "summons": [], "special_summons": [], "pos_changes": [],
+        "monster_sets": [], "spell_sets": [], "activates": [], "to_bp": false, "to_ep": true });
+    assert!(matches!(t.prompt(&idle), Prompt::Client(_)));
+    let Some(Prompt::Client(out)) = t.command(CardCommand { command: 11, player: 0, zone: 0xE, index: 0 }) else { panic!("the list") };
+    assert_eq!(cmds(&out).iter().find(|c| c.0 == 0x3F2).map(|c| c.1), Some([102, 101, 100, 0]), "{:?}", cmds(&out));
+    assert!(matches!(t.dialog_result(0), Some(Prompt::Client(_))));
+    let engine = [card_at(0, 16, 0, 4100), card_at(0, 16, 1, 4101), card_at(0, 16, 2, 4102), card_at(0, 2, 0, 4103)];
+    let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": engine });
+    let out = client_commands(t.prompt(&select));
+    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(engine.len()).collect();
+    assert_eq!(rows, [103, 102, 101, 100], "the hand, then the Graveyard from its top: {out:?}");
+    t.pick(1);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [2] }))), "the newest is the engine's third");
+}
+
+#[test]
+fn a_lock_on_on_a_graveyard_card_under_the_top_puts_it_on_the_pile_first() {
+    // A lock-on finds a card by its object (0x4FF000 case 0x19, 0x500470) and in a Graveyard only the top card has one, so
+    // Premature Burial's and Pot of Avarice's fingers pointed at the pile's top whatever they took (live, 2026-12-05).
+    // Konami's logs: GraveTop 0x18 {player, 0xE, uid} (the card's own face-up object on the pile, case 0x18) right before
+    // the lock-on on a Graveyard card (14 of their 23); the top card needs none.
+    let (mut t, moves) = three_in_the_graveyard();
+    let uid_of_oldest = moves[0].1[0];
+    let at = |c, l, s| json!({ "controller": c, "location": l, "sequence": s, "position": 1 });
+    t.events(&[json!({ "type": 50, "cid": 4103, "reason": 0x10, "from": loc(0, 2, 0, 10), "to": at(0, 8, 0) })]);
+    let out = cmds(&t.events(&[
+        json!({ "type": 70, "controller": 0, "location": 8, "sequence": 0, "position": 1, "cid": 4103, "chain_size": 1, "description": 0 }),
+        json!({ "type": 83, "cards": [at(0, 16, 0), at(0, 16, 2)] }),
+    ]));
+    let lock = out.iter().position(|c| *c == (0x19, [0, 0xE, 0, 0])).expect("the lock-on on the oldest");
+    assert_eq!(out[lock - 1], (0x18, [0, 0xE, uid_of_oldest, 0]), "{out:?}");
+    let top = out.iter().position(|c| *c == (0x19, [0, 0xE | 2 << 8, 0, 0])).expect("the lock-on on the top card");
+    assert_ne!(out[top - 1].0, 0x18, "the top card has its object: {out:?}");
+}
+
 #[test]
 fn a_card_sent_to_the_graveyard_lies_face_up() {
     // The Graveyard pile shows its top card's face (GraveTop 0x18 draws it at 0x401C: zone 0xE, face up bit 14;
