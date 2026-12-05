@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.42 (2026-12-05)
 
 - **Open your own server to friends, like Open to LAN.** Host for friends moved to Singleplayer: turn on **Open to
   friends** under Your own server, and your friends join the server you play on. You keep your own cards, decks and
