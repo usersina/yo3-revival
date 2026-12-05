@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.41 (2026-12-05)
 
 - **Summon in face-up Defense Position, as in the anime.** A host can turn on Face-up Defense summons (Desktop:
   Settings → Singleplayer; a server: `face-up-defense-summons`). A Normal Summon, a Tribute Summon too, then asks
