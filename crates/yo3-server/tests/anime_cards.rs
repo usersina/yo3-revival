@@ -141,6 +141,24 @@ fn power_bond_keeps_its_identity_and_doubles_the_machine() {
     clean(&s);
 }
 
+/// The anime Power Bond's damage comes once, in the End Phase of the turn it was activated: the later anime card's text
+/// ("During the End Phase of this turn, the player who activated this card takes damage equal to the original ATK"), as the
+/// game's own card. ProjectIgnis scripts the early anime text ("during the End Phase of their turn") and took the damage
+/// again in every one of the player's End Phases while the monster stayed (our override `engine/overrides/c511002825.lua`).
+#[test]
+fn anime_power_bond_costs_its_original_atk_once_at_the_end_of_that_turn() {
+    let deck: Vec<u16> = [WARWOLF; 33].iter().copied().chain([POWER_BOND]).chain([CYBER_DRAGON; 6]).collect();
+    let Some(mut s) = start(true, [(&deck, &[CYBER_TWIN_DRAGON]), (&[WARWOLF; 40], &[])]) else { return };
+    s.run(&[Activate(POWER_BOND), EndTurn]).unwrap();
+    clean(&s);
+    assert_eq!(s.attack_of(0, CYBER_TWIN_DRAGON), Some(2 * 2800), "{}", s.state());
+    assert_eq!(s.lp(0), 8000 - 2800, "Cyber Twin Dragon's original 2800 in that turn's End Phase: {}", s.state());
+    s.run(&[EndTurn]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", CYBER_TWIN_DRAGON), 1, "the Dragon is still on the field: {}", s.state());
+    assert_eq!(s.lp(0), 8000 - 2800, "no damage in the player's later End Phases: {}", s.state());
+}
+
 const MULTIPLY: u16 = 4805;
 const CLONING: u16 = 5574;
 const KURIBOH: u16 = 4064;
