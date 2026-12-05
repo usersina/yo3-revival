@@ -158,6 +158,10 @@ Revivals go further than the official rules unless the host chose them: Monster 
 the Graveyard or banishment brings back a monster that must first be properly Summoned even when it never was (a
 discarded Ritual Monster), as in the anime ([the `revival-rule` house rule](rules-privacy.md#house-rules)).
 
+When the host turns on face-up Defense summons, a Normal Summon (a Tribute Summon too) asks whether the monster goes in
+Attack or Defense Position, and Defense puts it face-up, as in the anime. Set still puts it face-down. Off, the default,
+a Normal Summon is always in Attack Position ([the `face-up-defense-summons` house rule](rules-privacy.md#house-rules)).
+
 A few more rules that look like bugs and are not (each has a scenario test, `crates/yo3-server/tests/card_scenarios.rs`):
 Zero Gardna must be used when the attack is declared: used earlier in your own turn it protects only that turn.
 Mist Valley Soldier returns a monster that survived its battle without asking you. Turret Warrior gains only the ATK

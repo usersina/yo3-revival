@@ -19,6 +19,8 @@
 //!
 //! With the environment variable `YO3_ANIME=1` (the server's `anime-cards` setting) the cards `anime-cards.json` approves
 //! play as their anime versions: their data from the unofficial database, their scripts from `unofficial/` (cards.rs).
+//! The house rules come the same way: `YO3_REVIVAL` (the `revival-rule` setting, house_rules.lua) and
+//! `YO3_DEFENSE_SUMMONS=1` (the `face-up-defense-summons` setting: a Normal Summon may be in face-up Defense Position).
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
@@ -99,6 +101,8 @@ pub fn identity(vendor: &Path) -> serde_json::Value {
         "database_unofficial": if anime { file_sha256(&vendor.join("BabelCDB/cards-unofficial.cdb")) } else { String::new() },
         // The `revival-rule` house rule it plays by (house_rules.lua, built into this program).
         "revival_rule": bot::revival_rule(),
+        // The `face-up-defense-summons` house rule: the core's duel mode flag for it.
+        "defense_summons": bot::defense_summons(),
     })
 }
 

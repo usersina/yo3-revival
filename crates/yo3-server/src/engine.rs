@@ -174,8 +174,8 @@ pub struct Engine {
     partners: Option<[(Vec<u16>, Vec<u16>); 2]>,
     /// Started with the anime card versions (and they were available).
     anime: bool,
-    /// The house rule on revival it plays by.
-    revival: Revival,
+    /// The house rules it plays by.
+    house: House,
 }
 static RECORDING_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -207,9 +207,29 @@ impl Revival {
         [Revival::Official, Revival::IgnoringMeansAll, Revival::GraveyardIsGraveyard].into_iter().find(|r| r.name() == text)
     }
 }
+/// The house rules a duel's engine plays by (docs/rules-privacy.md, "House rules").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct House {
+    /// The `revival-rule` setting.
+    pub revival: Revival,
+    /// The `face-up-defense-summons` setting: a Normal Summon may be in face-up Defense Position (the anime's rule, the
+    /// core's own duel mode flag), its player asked.
+    pub defense_summons: bool,
+}
+
+impl House {
+    /// The official rules.
+    pub const OFFICIAL: House = House { revival: Revival::Official, defense_summons: false };
+
+    /// The house rules of the settings `now`.
+    pub fn of(now: &crate::settings::Settings) -> House {
+        House { revival: now.revival_rule, defense_summons: now.defense_summons }
+    }
+}
+
 /// Each engine's dependency identity, by (directory, program, anime): hashing thousands of files takes a moment, and
 /// they don't change while the server runs, so a duel's recording asks once.
-type IdentityKey = (PathBuf, PathBuf, bool, Revival);
+type IdentityKey = (PathBuf, PathBuf, bool, House);
 static IDENTITIES: std::sync::Mutex<Vec<(IdentityKey, Json)>> = std::sync::Mutex::new(Vec::new());
 
 impl Engine {
@@ -233,6 +253,11 @@ impl Engine {
 
     /// `start_with`, playing by the `revival-rule` house rule `revival`.
     pub fn start_rules(dir: &Path, anime: bool, revival: Revival) -> io::Result<Engine> {
+        Engine::start_house(dir, anime, House { revival, defense_summons: false })
+    }
+
+    /// `start_with`, playing by the house rules `house`.
+    pub fn start_house(dir: &Path, anime: bool, house: House) -> io::Result<Engine> {
         if RUNNING.load(std::sync::atomic::Ordering::Relaxed) >= HARD_CAP { return Err(io::Error::other("too many rules engines running")) }
         let anime = anime && match anime_problem(dir) {
             None => true,
@@ -243,14 +268,15 @@ impl Engine {
         command.arg(dir);
         // Always set: a variable of the server's own environment must not turn the versions on by itself.
         if anime { command.env("YO3_ANIME", "1"); } else { command.env_remove("YO3_ANIME"); }
-        command.env("YO3_REVIVAL", revival.name());
+        command.env("YO3_REVIVAL", house.revival.name());
+        if house.defense_summons { command.env("YO3_DEFENSE_SUMMONS", "1"); } else { command.env_remove("YO3_DEFENSE_SUMMONS"); }
         #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
         let mut engine = Engine::spawn(command, CALL_TIMEOUT)?;
         engine.identity_timeout = IDENTITY_TIMEOUT;
         engine.first_timeout = FIRST_CALL_TIMEOUT;
         engine.counted = true;
         engine.anime = anime;
-        engine.revival = revival;
+        engine.house = house;
         engine.started = Some((dir.to_path_buf(), program));
         RUNNING.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(engine)
@@ -275,7 +301,7 @@ impl Engine {
                 }
             }
         });
-        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, first_timeout: timeout, answered: false, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, revival: Revival::Official })
+        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, first_timeout: timeout, answered: false, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, house: House::OFFICIAL })
     }
 
     pub fn identity(&mut self) -> io::Result<Json> {
@@ -297,7 +323,7 @@ impl Engine {
     /// This engine's dependency identity, asked once per engine directory, program and anime setting (`IDENTITIES`).
     /// None for a test's stand-in or an engine that can't tell.
     pub fn cached_identity(&mut self) -> Option<Json> {
-        let key = self.started.clone().map(|(dir, program)| (dir, program, self.anime, self.revival))?;
+        let key = self.started.clone().map(|(dir, program)| (dir, program, self.anime, self.house))?;
         if let Some((_, known)) = IDENTITIES.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(k, _)| *k == key) { return Some(known.clone()) }
         let identity = self.identity().map_err(|e| tracing::warn!("duel recording: no engine identity: {e}")).ok()?;
         IDENTITIES.lock().unwrap_or_else(|e| e.into_inner()).push((key, identity.clone()));

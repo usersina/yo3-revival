@@ -34,6 +34,7 @@ use knowledge::Knowledge;
 use yo3_ocg::{Response, battle, hint, hintmsg, idle, msg};
 
 const MODE_MR2: u64 = 0xD0600;
+const DUEL_NORMAL_SUMMON_FACEUP_DEF: u64 = 0x10_0000_0000;
 
 /// At most this many options are tried at one decision.
 const MAX_OPTIONS: usize = 16;
@@ -201,6 +202,18 @@ pub fn revival_rule() -> &'static str {
     }
 }
 
+/// The duel mode the core plays: Master Rule 2, and with the `face-up-defense-summons` house rule (`YO3_DEFENSE_SUMMONS=1`,
+/// set by the server for each duel) the core's own flag for the anime's rule: a Normal or Tribute Summon puts the
+/// monster in face-up Attack or face-up Defense Position, its player's choice (EDOPro's DUEL_NORMAL_SUMMON_FACEUP_DEF).
+pub fn duel_mode() -> u64 {
+    if defense_summons() { MODE_MR2 | DUEL_NORMAL_SUMMON_FACEUP_DEF } else { MODE_MR2 }
+}
+
+/// Whether the `face-up-defense-summons` house rule is on (`YO3_DEFENSE_SUMMONS=1`).
+pub fn defense_summons() -> bool {
+    std::env::var("YO3_DEFENSE_SUMMONS").is_ok_and(|v| v == "1")
+}
+
 /// The guards every duel plays with whatever the house rules (`guards.lua`: LP amounts kept within the core's 32 bits).
 pub const GUARDS: &str = include_str!("../guards.lua");
 
@@ -320,7 +333,7 @@ fn settle(duel: &mut Duel, decode: bool) -> (Status, Vec<Json>) {
 
 /// A new copy of the duel `setup` began, after the answers `history`: None if the core refuses it.
 pub(crate) fn build(library: &Arc<Library>, setup: &Setup, history: &[Vec<u8>]) -> Option<Copy> {
-    let mut duel = Duel::new(setup.seed, MODE_MR2, setup.lp, 5, Box::new(Quiet(library.clone())))?;
+    let mut duel = Duel::new(setup.seed, duel_mode(), setup.lp, 5, Box::new(Quiet(library.clone())))?;
     for name in ["constant.lua", "utility.lua"] {
         let text = library.script(name).unwrap_or_default();
         duel.load_script(name, &text);

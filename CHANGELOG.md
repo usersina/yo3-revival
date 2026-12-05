@@ -13,6 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Summon in face-up Defense Position, as in the anime.** A host can turn on Face-up Defense summons (Desktop:
+  Settings → Singleplayer; a server: `face-up-defense-summons`). A Normal Summon, a Tribute Summon too, then asks
+  whether the monster goes in Attack or Defense Position, and Defense puts it face-up. Set still puts it face-down. Off
+  by default.
+
 ## v0.1.40 (2026-12-04)
 
 - **A readable game when your Windows lacks your language's font.** With a Korean region format but no Korean fonts

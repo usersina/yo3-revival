@@ -30,8 +30,8 @@ moderator's name and the reason.
 
 ## House rules
 
-Duels follow the official rules of the card game but one, which the `revival-rule` setting chooses
-([live settings](guide.md#live-settings)): how far reviving a monster reaches past "must first be properly Summoned".
+Duels follow the official rules of the card game but for two house rules, each a [live setting](guide.md#live-settings).
+The first, `revival-rule`, chooses how far reviving a monster reaches past "must first be properly Summoned".
 By default a revival from the Graveyard or banishment reaches past it, as in the anime; a host can choose the official
 ruling instead.
 That rule keeps Fusion, Synchro and Ritual Monsters, and monsters that "must first be Special Summoned by..." (Great
@@ -45,6 +45,13 @@ Moth...), in the Graveyard unless they were Summoned that way once.
 
 The anime often revived monsters that were never properly Summoned; the official ruling never allowed it. The rules
 engine applies the setting in `crates/yo3-engine/src/house_rules.lua`.
+
+The second, `face-up-defense-summons` (off by default), is the anime's Normal Summon: a Normal
+Summon, a Tribute Summon too, may put the monster in face-up Defense Position. The game asks in its position window, as
+it does for a Special Summon that lets you choose: Attack, or Defense with the card shown face-up. Setting a monster
+stays face-down, and a card that forces a position (one that must be Summoned in Attack Position) still does. The
+official rules always put a Normal Summon in face-up Attack Position. The rules engine plays it by the duel mode flag
+EDOPro's core has for it (`DUEL_NORMAL_SUMMON_FACEUP_DEF`), in the real duel and in the NPCs' look-ahead alike.
 
 ## What the server keeps
 

@@ -781,8 +781,8 @@ impl DuelSession {
         // with the same hand), so the decks are shuffled here.
         self.shuffle(&mut m0);
         self.shuffle(&mut m1);
-        let (anime, revival) = { let now = self.world.settings.now(); (now.anime_cards, now.revival_rule) };
-        let mut engine = Engine::start_rules(dir, anime, revival).map_err(|e| tracing::warn!("rules engine not started: {e}")).ok()?;
+        let (anime, house) = { let now = self.world.settings.now(); (now.anime_cards, crate::engine::House::of(&now)) };
+        let mut engine = Engine::start_house(dir, anime, house).map_err(|e| tracing::warn!("rules engine not started: {e}")).ok()?;
         if self.world.duel_check { engine.record(); }
         if !spawns.is_empty() { engine.spawn_at_start(spawns); }
         if let Some([mut p0, mut p1]) = tag_cids {

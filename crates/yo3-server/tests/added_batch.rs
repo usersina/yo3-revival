@@ -2,7 +2,7 @@
 //! core with both seats' client models checked after every step (`duelcheck::scenario`). Card texts: the official
 //! database for the printed cards, ProjectIgnis' anime database for the anime ones (`[Anime]` in the game).
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};
-use yo3_server::engine::{Revival, Spawn, SpawnPlace::*};
+use yo3_server::engine::{House, Revival, Spawn, SpawnPlace::*};
 
 // Added cards (rows 4836-4847; ids from engine/added-cards.json, a stand-in where the Konami id is too large or none).
 const RAS_DISCIPLE: u16 = 11169;
@@ -347,6 +347,62 @@ fn each_revival_rule_reaches_as_far_as_it_says() {
             assert_eq!(got, want, "{what}, under {}", level.name());
         }
     }
+}
+
+// The `face-up-defense-summons` house rule (docs/rules-privacy.md, "House rules"): the anime's Normal Summons in face-up
+// Defense Position, by the core's own duel mode flag.
+
+/// The game's position window for the pending prompt, as `seat`'s client gets it: its param (uid, face-up defense bit).
+fn position_window(s: &mut Scenario, seat: usize) -> Option<u32> {
+    let out = s.windows(seat)?;
+    let param = |m: &yo3_proto::Message, k: &str| m.get(k).and_then(|v| v.as_u32());
+    out.iter().find(|m| param(m, "id") == Some(0x36) && param(m, "param1") == Some(8)).and_then(|m| param(m, "param3"))
+}
+
+/// Under the rule a Normal Summon asks its position in the game's position window, whose Defense button is face-up:
+/// Gene-Warped Warwolf goes to face-up Defense; on the next turn it is the Tribute for Kairyu-Shin, whose Tribute Summon
+/// asks too, and Attack keeps it in face-up Attack. Set stays face-down, and without the rule nothing is asked.
+#[test]
+fn a_normal_summon_may_be_in_face_up_defense_under_the_house_rule() {
+    const KAIRYU_SHIN: u16 = 4079; // Level 5 WATER Sea Serpent, 1800/1500, no effect
+    const FACE_UP_ATTACK: u64 = 0x1;
+    const FACE_UP_DEFENSE: u64 = 0x4;
+    const FACE_DOWN_DEFENSE: u64 = 0x8;
+    const SELECT_POSITION: u64 = 19;
+    let Some(dir) = engine_dir() else { return };
+    let asks = |p: &serde_json::Value| p["type"] == SELECT_POSITION && p["player"] == 0;
+    let spawns = [Spawn { team: 0, place: Hand, cid: WARWOLF }, Spawn { team: 0, place: Hand, cid: KAIRYU_SHIN }];
+    let decks: [(&[u16], &[u16]); 2] = [(&[KURIBOH; 40], &[]), (&[KURIBOH; 40], &[])];
+    let house = House { revival: Revival::Official, defense_summons: true };
+
+    let mut s = Scenario::start_house(&dir, house, false, 7, 8000, decks, &spawns).unwrap();
+    s.run_to(&[Summon(WARWOLF)], asks).unwrap();
+    assert_eq!(s.prompt()["positions"], FACE_UP_ATTACK | FACE_UP_DEFENSE, "{}", s.prompt());
+    let param = position_window(&mut s, 0).expect("the player is asked in the position window");
+    assert_ne!(param & 1 << 16, 0, "its Defense button is face-up: {param:#x}");
+    s.answer_in_windows(0, &[], 1).unwrap();
+    s.run(&[]).unwrap();
+    assert_eq!(s.position_of(0, WARWOLF), Some(FACE_UP_DEFENSE), "{}", s.state());
+
+    s.prefer(&[(0, KURIBOH)]); // the End Phase's discard for hand size
+    s.run_to(&[EndTurn, Summon(KAIRYU_SHIN)], asks).unwrap();
+    assert!(position_window(&mut s, 0).is_some(), "a Tribute Summon asks too");
+    s.answer_in_windows(0, &[], 0).unwrap();
+    s.run(&[]).unwrap();
+    assert_eq!(s.position_of(0, KAIRYU_SHIN), Some(FACE_UP_ATTACK), "{}", s.state());
+    assert_eq!(s.count(0, "grave", WARWOLF), 1, "Warwolf was the Tribute");
+    clean(&s);
+
+    let mut set = Scenario::start_house(&dir, house, false, 7, 8000, decks, &spawns).unwrap();
+    set.run(&[SetMonster(WARWOLF)]).unwrap();
+    assert_eq!(set.position_of(0, WARWOLF), Some(FACE_DOWN_DEFENSE), "Set stays face-down");
+    clean(&set);
+
+    let mut official = Scenario::start_rule(&dir, Revival::Official, false, 7, 8000, decks, &spawns).unwrap();
+    official.run(&[Summon(WARWOLF)]).unwrap();
+    assert_eq!(official.position_of(0, WARWOLF), Some(FACE_UP_ATTACK), "the official rule: face-up Attack");
+    assert!(!official.messages().iter().any(|m| m["type"] == SELECT_POSITION), "and nothing asked");
+    clean(&official);
 }
 
 /// Sphere Mode with three Tributes of your own, then Tributed for Ra from the Deck ("ignoring its Summoning conditions, and

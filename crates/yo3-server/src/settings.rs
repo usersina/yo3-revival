@@ -96,6 +96,9 @@ pub const REGISTRY: &[Setting] = &[
         conditions\", such as Illusion Gate, ignores that too); graveyard-is-graveyard (any revival from the Graveyard or \
         banishment, such as Monster Reborn, does; a card's own written conditions still apply)",
         kind: Kind::Choice(&crate::engine::Revival::NAMES), applies: Applies::NextDuel, default: || json!("graveyard-is-graveyard") },
+    Setting { name: "face-up-defense-summons", help: "A Normal Summon, Tribute Summons too, may put the monster in face-up Defense \
+        Position, as in the anime: the game asks its position (off: face-up Attack Position only, the official rule; Set \
+        stays face-down either way)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "destiny-draw", help: "Casual duels against the computer (NPC duels): once per duel, at the start of your Draw Phase with \
         1000 LP or less, you may pick any card left in your Deck as the card you draw (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
@@ -217,6 +220,8 @@ pub struct Settings {
     pub debug_duels_count: bool,
     /// The house rule on reviving monsters that must first be properly Summoned.
     pub revival_rule: crate::engine::Revival,
+    /// The house rule letting a Normal Summon be in face-up Defense Position, as in the anime.
+    pub defense_summons: bool,
     pub turn_seconds: u32,
     pub total_seconds: u32,
     pub news: Vec<(String, String)>,
@@ -282,6 +287,7 @@ impl Settings {
             debug_duels: text("debug-duels") == "on",
             debug_duels_count: text("debug-duels-count") == "on",
             revival_rule: crate::engine::Revival::parse(&text("revival-rule")).unwrap_or_default(),
+            defense_summons: text("face-up-defense-summons") == "on",
             turn_seconds: number("turn-seconds"),
             total_seconds: number("total-seconds"),
             news,
@@ -509,6 +515,7 @@ mod tests {
         assert_eq!(now.limits, Limits::default());
         assert!(!now.anime_cards, "the anime card versions are off until a host turns them on");
         assert_eq!(now.revival_rule, crate::engine::Revival::GraveyardIsGraveyard, "any revival from the Graveyard until a host changes it");
+        assert!(!now.defense_summons, "Normal Summons are in Attack Position until a host turns the anime's rule on");
         for s in REGISTRY {
             let input = match (s.default)() { Json::String(v) => v, other => other.to_string() };
             parse(s, &input, &banlists()).unwrap_or_else(|e| panic!("{}: {e}", s.name));
@@ -533,6 +540,11 @@ mod tests {
         assert_eq!(live.now().revival_rule, crate::engine::Revival::Official);
         live.reset("revival-rule").unwrap();
         assert_eq!(live.now().revival_rule, crate::engine::Revival::GraveyardIsGraveyard);
+        assert!(live.set("face-up-defense-summons", "maybe").unwrap_err().contains("off, on"));
+        live.set("face-up-defense-summons", "on").unwrap();
+        assert!(live.now().defense_summons);
+        live.reset("face-up-defense-summons").unwrap();
+        assert!(!live.now().defense_summons);
         assert_eq!(live.set("anime-cards", "ON").unwrap(), "anime-cards is now on (applies at the next duel)");
         assert!(live.now().anime_cards);
         live.reset("anime-cards").unwrap();

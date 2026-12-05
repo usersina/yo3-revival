@@ -2498,7 +2498,9 @@ steps of 500 (`param3` 15 << 24 \| 5 << 20 \| 5 << 16 \| 303) and 1000 LP was pa
 Positions: the client's MSG_SELECT_POSITION {code, positions} opens the position dialog with 'Select position for
 "%s".' (327), any uid holding the card's id, and the flag when face-up defense is allowed; button 0 answers face-up
 attack (else face-down attack), button 1 face-up defense (else face-down). With more positions than the two buttons
-reach, the second window above asks the rest; one allowed position is taken without asking. Live (`--duel-deck 1149,1151`): Marauding Captain's Special Summon asked for Warrior Dai
+reach, the second window above asks the rest; one allowed position is taken without asking. Under the
+`face-up-defense-summons` house rule a Normal or Tribute Summon is asked the same way (face-up Attack or face-up
+Defense, the engine's duel mode flag; `added_batch.rs` `a_normal_summon_may_be_in_face_up_defense_under_the_house_rule`). Live (`--duel-deck 1149,1151`): Marauding Captain's Special Summon asked for Warrior Dai
 Grepher's position with the card upright and sideways; Defence sent `DLGResult 1` and the card moved face-up in
 defense (`0x1A` to `0xC004`).
 

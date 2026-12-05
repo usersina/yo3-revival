@@ -353,6 +353,20 @@ fn the_revival_rule_reaches_the_engine_and_its_identity() {
     assert_eq!(Engine::start(&dir).unwrap().identity().unwrap()["revival_rule"], "official");
 }
 
+/// The `face-up-defense-summons` house rule reaches the engine program too, and its identity names it; off unless asked for.
+#[test]
+fn the_defense_summons_rule_reaches_the_engine_and_its_identity() {
+    use yo3_server::engine::{House, Revival};
+    let Some(_) = engine() else { return };
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    for on in [false, true] {
+        let house = House { revival: Revival::GraveyardIsGraveyard, defense_summons: on };
+        let identity = Engine::start_house(&dir, false, house).unwrap().identity().unwrap();
+        assert_eq!((identity["defense_summons"].as_bool(), identity["revival_rule"].as_str()), (Some(on), Some("graveyard-is-graveyard")));
+    }
+    assert_eq!(Engine::start(&dir).unwrap().identity().unwrap()["defense_summons"], false);
+}
+
 #[test]
 fn a_bundle_without_the_anime_files_plays_the_games_cards() {
     // The engine directory without the map: asking for the anime versions changes nothing (a warning, not a failure).

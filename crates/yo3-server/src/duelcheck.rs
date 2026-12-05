@@ -1026,8 +1026,8 @@ pub mod selfplay {
         pub tuners: std::collections::HashSet<u16>,
         /// The engine plays the anime card versions (the `anime-cards` setting, #60).
         pub anime: bool,
-        /// The `revival-rule` house rule the engine plays by.
-        pub revival: crate::engine::Revival,
+        /// The house rules the engine plays by (`revival-rule`, `face-up-defense-summons`).
+        pub house: crate::engine::House,
         /// What the card profile says of its cards, by row (the duel check judges the engine's cards against it).
         pub expect: HashMap<u16, crate::profile::Expect>,
         /// Both players' start LP; None: 8000, and 2000 every fourth duel so that duels reach their end too.
@@ -1171,7 +1171,7 @@ pub mod selfplay {
             names: HashMap::new(),
             tuners: tuners(dir, &decks, false)?,
             anime: false,
-            revival: crate::engine::Revival::Official,
+            house: crate::engine::House::OFFICIAL,
             expect: HashMap::new(),
             lp: None,
             focus: None,
@@ -1196,7 +1196,7 @@ pub mod selfplay {
             names: HashMap::new(),
             tuners,
             anime: false,
-            revival: crate::engine::Revival::Official,
+            house: crate::engine::House::OFFICIAL,
             expect: HashMap::new(),
             lp: None,
             focus: None,
@@ -1209,6 +1209,12 @@ pub mod selfplay {
     /// [`play`] with the engine playing by the `revival-rule` house rule `revival`.
     pub fn play_revival(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], client_team: usize, hidden: bool,
         revival: crate::engine::Revival) -> Result<Played, String> {
+        play_house(dir, seed, decks, client_team, hidden, crate::engine::House { revival, defense_summons: false })
+    }
+
+    /// [`play`] with the engine playing by the house rules `house`.
+    pub fn play_house(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], client_team: usize, hidden: bool,
+        house: crate::engine::House) -> Result<Played, String> {
         let (cards, tokens) = plain_cards(dir, &decks);
         let data = CardData {
             cards,
@@ -1216,7 +1222,7 @@ pub mod selfplay {
             names: HashMap::new(),
             tuners: tuners(dir, &decks, false)?,
             anime: false,
-            revival,
+            house,
             expect: HashMap::new(),
             lp: None,
             focus: None,
@@ -1323,7 +1329,7 @@ pub mod selfplay {
             names: HashMap::new(),
             tuners: tuners(dir, decks, true)?,
             anime: true,
-            revival: crate::engine::Revival::Official,
+            house: crate::engine::House::OFFICIAL,
             expect: {
                 let mut expect = anime_expectations(dir, decks)?;
                 anime_card_problems(dir, decks, &expect)?;
@@ -1345,7 +1351,7 @@ pub mod selfplay {
         } else {
             let (cards, tokens) = plain_cards(dir, &decks);
             CardData { cards, tokens, names: HashMap::new(), tuners: tuners(dir, &decks, false)?, anime: false,
-                revival: crate::engine::Revival::Official, expect: HashMap::new(), lp: None, focus: None, bots: None, partners: None }
+                house: crate::engine::House::OFFICIAL, expect: HashMap::new(), lp: None, focus: None, bots: None, partners: None }
         };
         data.focus = Some(card);
         play_with(dir, seed, decks, &data, [&[card], &[]], (seed % 2) as usize, false)
@@ -1468,7 +1474,7 @@ pub mod selfplay {
         opening.extend(t.tag_opening());
         model.apply_all(&opening);
 
-        let mut engine = Engine::start_rules(dir, data.anime, data.revival).map_err(|e| format!("engine: {e}"))?;
+        let mut engine = Engine::start_house(dir, data.anime, data.house).map_err(|e| format!("engine: {e}"))?;
         let mut shuffled = [decks[0].0.to_vec(), decks[1].0.to_vec()];
         for (d, top) in shuffled.iter_mut().zip(top) {
             shuffle(&mut rng, d);

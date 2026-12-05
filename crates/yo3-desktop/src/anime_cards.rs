@@ -16,6 +16,9 @@ pub const DESTINY_DRAW: &str = "destiny-draw";
 /// The Revival rule choice's setting (docs/rules-privacy.md, "House rules"), kept the same way.
 pub const REVIVAL_RULE: &str = "revival-rule";
 
+/// The Face-up Defense summons switch's setting (docs/rules-privacy.md, "House rules"), kept the same way.
+pub const DEFENSE_SUMMONS: &str = "face-up-defense-summons";
+
 /// The Debug duels switch's setting (#104), kept the same way on your own server (Settings → Singleplayer) and on the
 /// server you host for friends (Host for friends), each its own.
 pub const DEBUG_DUELS: &str = "debug-duels";
@@ -32,6 +35,13 @@ impl Backend {
 
     /// Turns Destiny Draw on or off (off is the default) on your own server; it applies at the next duel, no restart.
     pub fn set_destiny_draw(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, DESTINY_DRAW, on) }
+
+    /// Whether your own server lets a Normal Summon be in face-up Defense Position (the anime's rule): read the same two ways.
+    pub fn defense_summons(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, DEFENSE_SUMMONS) }
+
+    /// Turns the anime's face-up Defense summons on or off (off is the default) on your own server; it applies at the next
+    /// duel, no restart.
+    pub fn set_defense_summons(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, DEFENSE_SUMMONS, on) }
 
     /// Your own server's revival rule (`official`, `ignoring-means-all` or `graveyard-is-graveyard`): read the same two ways.
     pub fn revival_rule(&self, settings: &Settings) -> anyhow::Result<String> { self.value(settings, REVIVAL_RULE) }

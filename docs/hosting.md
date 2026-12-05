@@ -311,6 +311,9 @@ time to be running at the start (a Championship the server missed by more than a
   default, at the next duel) chooses how far revival reaches past "must first be properly Summoned": the official
   ruling, cards that say "ignoring its Summoning conditions" too, or every revival from the Graveyard
   (`graveyard-is-graveyard`). [House rules](rules-privacy.md#house-rules).
+- **Face-up Defense summons.** `yo3 set face-up-defense-summons on` (a [live setting](guide.md#live-settings), off by
+  default, at the next duel) lets a Normal Summon put the monster in face-up Defense Position, as in the anime: the
+  game asks its position. [House rules](rules-privacy.md#house-rules).
 - **Prices.** `pack-cost`, `anime-pack-cost` (the Anime Collection, 300 BP), `deck-cost`, `trade-cards` and the Rental's `rental-cards`, `rental-bp` and `rental-days`
   are [live settings](guide.md#live-settings), like `yo3 set pack-cost 150`.
 

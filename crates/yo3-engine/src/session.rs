@@ -15,7 +15,6 @@ use crate::core::{Card, Duel, Host, Status};
 use crate::decode::{self, Queried, Reader};
 use yo3_ocg::{hint, msg};
 
-const MODE_MR2: u64 = 0xD0600;
 const LOCATION_DECK: u32 = 0x01;
 const LOCATION_HAND: u32 = 0x02;
 const LOCATION_MZONE: u32 = 0x04;
@@ -104,7 +103,7 @@ impl Session {
 
     fn make_duel(&self, seed: [u64; 4], lp: u32, draw: u32, log: Rc<RefCell<Log>>) -> Result<Duel, String> {
         let host = DuelHost { library: self.cards.borrow().library.clone(), log };
-        let mut duel = Duel::new(seed, MODE_MR2, lp, draw, Box::new(host)).ok_or("Error: the core refused the duel")?;
+        let mut duel = Duel::new(seed, crate::bot::duel_mode(), lp, draw, Box::new(host)).ok_or("Error: the core refused the duel")?;
         for name in ["constant.lua", "utility.lua"] {
             let text = self.cards.borrow().script(name).unwrap_or_default();
             duel.load_script(name, &text);
