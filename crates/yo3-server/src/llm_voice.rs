@@ -57,6 +57,8 @@ pub fn clean(text: &str) -> Option<String> {
     Some(format!("{}...", cut.trim_end_matches(|c: char| c.is_whitespace() || ",;:-".contains(c))))
 }
 
+const CAPPED: &str = "over the duel's call cap";
+
 /// What one duel's model calls came to, for the one log line at its end.
 #[derive(Default)]
 pub struct Stats {
@@ -80,7 +82,7 @@ impl Stats {
     fn reserve(&self, cap: u32) -> bool {
         let mut t = self.tally.locked();
         if t.calls >= cap {
-            *t.fallbacks.entry("over the duel's call cap".into()).or_default() += 1;
+            *t.fallbacks.entry(CAPPED.into()).or_default() += 1;
             return false;
         }
         t.calls += 1;
@@ -109,10 +111,14 @@ impl Stats {
             return None;
         }
         let fallbacks: u32 = t.fallbacks.values().sum();
+        // Calls whose line had not been due yet when the summary was made (the duel's last words come after its end).
+        let called_and_fell_back: u32 = t.fallbacks.iter().filter(|(why, _)| why.as_str() != CAPPED).map(|(_, n)| n).sum();
+        let waiting = t.calls.saturating_sub(t.sent + called_and_fell_back);
         let why = t.fallbacks.iter().map(|(why, n)| format!("{n} {why}")).collect::<Vec<_>>().join(", ");
         Some(format!(
-            "{} calls, {} lines sent, {fallbacks} file lines instead{}, {} prompt and {} reply tokens, {:.1} s in calls",
-            t.calls, t.sent, if why.is_empty() { String::new() } else { format!(" ({why})") }, t.prompt, t.completion, t.ms as f64 / 1000.0
+            "{} calls, {} lines sent{}, {fallbacks} file lines instead{}, {} prompt and {} reply tokens, {:.1} s in calls",
+            t.calls, t.sent, if waiting > 0 { format!(", {waiting} not due yet") } else { String::new() },
+            if why.is_empty() { String::new() } else { format!(" ({why})") }, t.prompt, t.completion, t.ms as f64 / 1000.0
         ))
     }
 
