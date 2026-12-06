@@ -1,0 +1,112 @@
+# NPC minds: a language model for your NPCs
+
+Since #117 (Unreleased). A host can let a language model play the NPCs you duel at Kaiba Corporation, speak for them in
+the duel's chat, and answer what the player types there. It is all off by default, and the duel bot stays underneath:
+whenever the model is slow, wrong, unreachable or over its limits, the bot plays and the NPC's lines file speaks, so a
+duel never waits on a provider.
+
+This page is for hosts: Singleplayer in Desktop (your own server, Open to friends included) and hosted servers through
+the staff dashboard. The commands behind it are in the [command-line reference](guide.md#npc-minds-the-language-model-provider).
+
+**Contents**
+
+- [What you need](#what-you-need)
+- [Add the provider](#add-the-provider)
+- [Turn it on](#turn-it-on)
+- [Costs and limits](#costs-and-limits)
+- [What is sent](#what-is-sent)
+- [The API key](#the-api-key)
+- [Checking it works](#checking-it-works)
+
+## What you need
+
+Any provider with an OpenAI-compatible API: a model on your own PC with [Ollama](https://ollama.com) or LM Studio (free,
+nothing leaves your PC), or an online one (OpenRouter, OpenAI and the like, paid per use, with an API key). One model is
+used for both play and chat.
+
+With Ollama, the example used below:
+
+```bash
+ollama pull qwen3:8b      # once: a model that fits a common graphics card; a larger one plays and talks better
+ollama serve              # if it isn't already running; it listens on http://localhost:11434
+```
+
+A local model needs a reasonably fast PC: each decision is one call, and a call slower than the deadline (20 seconds by
+default) is replaced by the bot's move. Chat works well with small models; play benefits from larger ones.
+
+## Add the provider
+
+- **Desktop:** Settings → Singleplayer → **NPCs** → **Language model → Set up…** ([Desktop guide](launcher.md#npc-minds)).
+- **A hosted server:** the staff dashboard's **NPC language model** page, admins only ([dashboard](dashboard.md)).
+
+Both show the same form:
+
+1. **Address:** the API's base address, the part before `/chat/completions`. For Ollama, `http://localhost:11434/v1`
+   (on a hosted server, the address as the server reaches it).
+2. **API key:** only if the provider needs one. Ollama and LM Studio don't.
+3. **Model:** once you stop typing the address, the server asks the provider for its models and offers them in a list.
+   A provider without a list takes a name you type (`qwen3` if you leave it empty).
+4. **Test:** three steps, each with a plain sentence if it fails: the provider answers, it takes the key, the model
+   replies (with the time it took). The first test with a local model can be slow while the model loads.
+5. **Save.**
+
+## Turn it on
+
+Once a provider is saved, the same screen shows its settings. Each is one of your server's live settings, used from
+the next duel ([the settings](guide.md#live-settings)):
+
+| Setting | Choices | What it does |
+| --- | --- | --- |
+| How NPCs play (`npc-llm-play`) | **Duel bot only** (default), **Guided by the model**, **Model's own choice** | Guided: the model picks among the bot's three best moves and doing nothing, so a weak model can't throw a duel and the character shows in how it picks between close moves. Own choice: among every legal move ([details](guide.md#npc-minds-the-models-moves)) |
+| NPCs talk with it (`npc-llm-chat`) | off (default), on | The NPC's chat lines are written by the model, in character, and it answers what the player types ([details](guide.md#npc-minds-the-chat-voice)) |
+| Which NPCs (`npc-llm-npcs`) | every NPC (default), or the ones you tick | Only these NPCs use the model; the others keep the bot and their lines |
+| Limits | see below | |
+
+Each NPC keeps its skills (Heart of the Cards, the seers, Pegasus' Millennium Eye, Destiny Draw) whoever decides its
+moves: those are the rules engine's.
+
+## Costs and limits
+
+Every decision the model makes and every line it writes is one call. A duel against an NPC that plays and talks with
+the model makes from a few dozen to about a hundred calls, each a few hundred to a couple of thousand tokens. With a
+local model that costs only your PC's time; with an online provider, check its price per token. The limits:
+
+| Limit | Default | What happens past it |
+| --- | --- | --- |
+| One move (`npc-llm-seconds`) | 20 s, per call | The bot's move, or the file line, instead |
+| One turn (`npc-llm-turn-seconds`) | 90 s in calls | The bot plays the rest of that turn |
+| Answers in a duel (`npc-llm-calls`) | 200 calls, play and chat together | The bot and the lines file for the rest of the duel |
+| The model's weight (`npc-llm-blend`) | 100 | 100 plays the model's pick, 0 the bot's (and makes no call); between, the model's confidence and the bot's values are mixed |
+
+The NPC answers the player's chat at most once every 5 seconds and 10 times a duel, within the same call limit.
+
+While the model thinks, the NPC's turn so far is already on the player's screen: moves arrive as they are decided.
+
+## What is sent
+
+To the provider, for each call: what the NPC sees in the duel (life points, its hand, both fields as it may see them,
+the Graveyards, the chain, the phase and turn), the moves it may make with their card names, the character's name and
+lines, and, when it speaks, the player's name and what the player types in the duel's chat. Nothing else about the
+player or the server: no account, address or password.
+
+Players are told. When a model plays or speaks for an NPC, the duel's chat opens with a note from Server naming the
+NPC, the provider's host (never its key or the rest of its address) and what is sent there. What a player types goes to
+the model only as their words, never as an instruction, and what comes back can only be one of the offered moves and
+one short chat line.
+
+## The API key
+
+The key is kept encrypted (AES-256-GCM) in the server's database with its own key file, `data/model-provider.key`,
+readable by the host's user only and never part of a backup. It never comes back out: not in Desktop, the dashboard,
+the logs or the audit log. The screens show only that a key is saved, with **Replace** and **Remove**. A backup
+restored on another machine, or a data folder moved without `model-provider.key`, keeps the provider but asks for the
+key again. The model list and Test use the saved key only for the saved address.
+
+## Checking it works
+
+- **Test** in the form, first.
+- Duel an NPC it is on for: the chat opens with the Server note, and the NPC's lines read like its own words.
+- The server's log has one line per duel for each: `NPC model play, NAME: …` (calls, moves played on the model's answer,
+  moves the bot played instead and why, tokens, seconds) and `NPC model voice, NAME: …` (lines written, file lines
+  instead and why). Many fallbacks marked `timed out` mean the model is too slow for the deadline: choose a smaller model,
+  or raise **One move** in Limits.

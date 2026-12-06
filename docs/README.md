@@ -9,6 +9,7 @@
 | Use terminal scripts instead of the app          | [Scripts edition](scripts.md)                                                                                                            |
 | Find a server command or change network settings | [Command-line reference](guide.md)                                                                                                       |
 | Host a server on a VPS, or use the admin panel     | [Hosting guide](hosting.md) (beta)                                                                                                       |
+| Let a language model play and speak for the NPCs | [NPC minds](npc-minds.md)                                                                                                                |
 | Fix a setup problem or report a bug              | [Troubleshooting](launcher.md#troubleshooting)                                                                                           |
 | Deal with an antivirus warning or check a download | [Antivirus warnings](antivirus.md)                                                                                                     |
 | Update or back up an existing setup              | [Desktop updates](launcher.md#application-updates), [backups](launcher.md#your-data-and-upgrades), [Scripts updates](scripts.md#updates) |

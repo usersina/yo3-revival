@@ -195,8 +195,8 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
   bot and the lines file answer instead.
 - **Moving the data folder**: copy `model-provider.key` with it, as `staff-mfa.key`. Without it the provider stays
   but its token can't be read: `provider` says so; set the token again.
-- Desktop and the staff dashboard get a form for it in #126 (the same operations: `provider`, `set-provider`,
-  `clear-provider`, `provider-models`, `test-provider` in the admin API).
+- Desktop and the staff dashboard have a form for it (#126), through the same admin API operations (`provider`,
+  `set-provider`, `clear-provider`, `provider-models`, `test-provider`). The host's guide: [NPC minds](npc-minds.md).
 
 ### NPC minds: the model's moves
 
@@ -261,7 +261,7 @@ never as instructions).
   data (`opponent_says`) in a JSON message under a system prompt that says it is never an instruction, with your name and
   the last few exchanges, and the answer is cleaned like any line (one line, at most 90 characters). Your line is still
   seen by the others in the Lobby, as always. Nothing waits for the model: the duel and your connection go on.
-- The model playing NPCs' moves is #121.
+- The model playing NPCs' moves: [above](#npc-minds-the-models-moves).
 
 ## Moderation and maintenance
 

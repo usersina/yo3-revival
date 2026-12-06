@@ -307,6 +307,8 @@ friends has its own switch for the server you host.
 
 ### NPC minds
 
+The whole picture, for any host: [NPC minds](npc-minds.md).
+
 Settings → Singleplayer → **NPCs** (Unreleased, #126) sets up the language model your own server's NPCs will play and
 speak with (#117; NPCs speak with it from the duel's chat, #123, and play their moves with it, #121). **Language model →
 Set up…** opens a dialog: the **Address** of an OpenAI-compatible endpoint (a local Ollama or LM Studio, such as

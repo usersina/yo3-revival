@@ -31,11 +31,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Those NPCs answer what you type.** In a duel against an NPC that speaks with a model, type in the chat window and the
   NPC answers in character, at most once every few seconds and ten times a duel. The note at the start of the duel now
   says your chat is sent to the model too. Lines starting with `!` or `/` are commands and are never sent.
-- **For hosts: a language-model provider for NPCs (groundwork).** `yo3-server set-provider URL --model NAME` saves one
-  OpenAI-compatible endpoint (a local Ollama or LM Studio, or an online one) for NPCs to play and speak with later;
-  `provider-models` lists its models and `test-provider` checks it answers. An API token is read from piped stdin,
-  kept encrypted and never shown again. The new `npc-llm-*` settings are all off, and NPCs don't use the model yet:
-  that comes with the next steps of NPC minds ([guide](docs/guide.md#npc-minds-the-language-model-provider)).
+- **For hosts: the language-model provider from the command line.** `yo3-server set-provider URL --model NAME` saves one
+  OpenAI-compatible endpoint (a local Ollama or LM Studio, or an online one); `provider-models` lists its models and
+  `test-provider` checks it answers. An API token is read from piped stdin, kept encrypted and never shown again. The
+  `npc-llm-*` settings are all off by default ([guide](docs/guide.md#npc-minds-the-language-model-provider)).
 - **Set up the NPCs' language model in the launcher.** Settings → Singleplayer → **NPCs** sets up your own server's
   model: type its address, pick one of the models it lists, add a key if it needs one and **Test** it step by step.
   Then choose how NPCs play with it, whether they talk with it, which NPCs (tick them in a list) and its limits
@@ -44,6 +43,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   server: the same form (address, key, model list, step-by-step test, remove) and the same settings beside it. The key
   is kept encrypted on the server and never shown again; the model list and each test are in the audit log
   ([guide](docs/dashboard.md)).
+- **A guide for hosts on NPC minds**: adding a language model (Ollama as the example), its settings, costs and limits,
+  and what is sent ([NPC minds](docs/npc-minds.md)).
 
 ## v0.1.45 (2026-12-06)
 

@@ -94,6 +94,9 @@ host removes it.
   password or your recovery code.
 - **Moderators and the host** can read problem reports (the dashboard's Problem reports page, `problem-reports`).
 - **The host** runs the machine and can read everything the server keeps, including the logs and backups.
+- **A language-model provider**, if the host lets one play or speak for an NPC ([NPC minds](npc-minds.md), off by
+  default): in a duel against that NPC, what the NPC sees of the duel, your player name and what you type in the
+  duel's chat go to the provider the host chose. The duel's chat says so at its start, with the provider's host.
 
 ## Deleting your account
 
