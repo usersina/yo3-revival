@@ -110,33 +110,44 @@ fn aad(user_id: u32) -> Vec<u8> { [b"yo3-staff-mfa-v1:".as_slice(), &user_id.to_
 
 /// Seals a seed for `user_id`: `v1.<nonce>.<ciphertext and tag>` in hex. The account is authenticated data, so a
 /// sealed seed copied onto another account does not open.
-pub fn seal(key: &[u8; 32], user_id: u32, seed: &[u8]) -> String {
+pub fn seal(key: &[u8; 32], user_id: u32, seed: &[u8]) -> String { seal_with(key, &aad(user_id), seed) }
+
+/// Seals `plain` with `aad` as authenticated data: `v1.<nonce>.<ciphertext and tag>` in hex (also the model provider's
+/// token, `model.rs`).
+pub fn seal_with(key: &[u8; 32], aad: &[u8], plain: &[u8]) -> String {
     let mut nonce = [0u8; 12];
     getrandom::fill(&mut nonce).expect("OS randomness unavailable");
     let sealing = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, key).expect("a 32-byte key"));
-    let mut buffer = seed.to_vec();
-    sealing.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(aad(user_id)), &mut buffer).expect("sealing a short seed");
+    let mut buffer = plain.to_vec();
+    sealing.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(aad), &mut buffer).expect("sealing a short secret");
     format!("v1.{}.{}", hex(&nonce), hex(&buffer))
 }
 
 /// The seed `sealed` holds for `user_id`, if the key is the one that sealed it.
-pub fn open(key: &[u8; 32], user_id: u32, sealed: &str) -> Option<Vec<u8>> {
+pub fn open(key: &[u8; 32], user_id: u32, sealed: &str) -> Option<Vec<u8>> { open_with(key, &aad(user_id), sealed) }
+
+/// What `sealed` holds, if `key` and `aad` are the ones that sealed it.
+pub fn open_with(key: &[u8; 32], aad: &[u8], sealed: &str) -> Option<Vec<u8>> {
     let mut parts = sealed.split('.');
     (parts.next()? == "v1").then_some(())?;
     let nonce: [u8; 12] = unhex(parts.next()?)?.try_into().ok()?;
     let mut buffer = unhex(parts.next()?)?;
     let opening = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, key).ok()?);
-    let plain = opening.open_in_place(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(aad(user_id)), &mut buffer).ok()?;
+    let plain = opening.open_in_place(aead::Nonce::assume_unique_for_key(nonce), aead::Aad::from(aad), &mut buffer).ok()?;
     Some(plain.to_vec())
 }
 
 /// The key file of a data folder: read, or created with the host's user as its only reader.
-pub fn load_key(dir: &Path) -> std::io::Result<[u8; 32]> {
+pub fn load_key(dir: &Path) -> std::io::Result<[u8; 32]> { load_key_file(dir, "staff-mfa.key") }
+
+/// A data folder's key file `name` (32 random bytes in hex, never part of a backup): read, or created with the host's
+/// user as its only reader.
+pub fn load_key_file(dir: &Path, name: &str) -> std::io::Result<[u8; 32]> {
     use std::io::Write;
-    let path = dir.join("staff-mfa.key");
+    let path = dir.join(name);
     let read = || -> std::io::Result<[u8; 32]> {
         unhex(std::fs::read_to_string(&path)?.trim()).and_then(|b| b.try_into().ok())
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "staff-mfa.key is not 64 hex digits"))
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{name} is not 64 hex digits")))
     };
     if path.exists() { return read() }
     std::fs::create_dir_all(dir)?;
