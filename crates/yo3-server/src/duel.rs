@@ -370,6 +370,11 @@ pub struct DuelSession {
     handle: Option<std::sync::Weak<Mutex<DuelSession>>>,
     /// The pause marker the server's own timeout was set for (`PAUSE_TIMEOUT`), so one timer a pause.
     pause_timer: Option<u32>,
+    /// A test aid (#122): every NPC decision waits this long and is called slow (`mind::SlowBrain`).
+    slow_decisions: Option<Duration>,
+    /// Commands of the reply being built that go before what the engine's opening brings (`advance_after` sends them
+    /// first when it sends a piece early): the janken's result, the turn order.
+    lead: Vec<Message>,
 }
 
 /// How long the server waits for the client's answer to a pause marker (`translate::PAUSE`) before the empty chance
@@ -423,6 +428,8 @@ impl DuelSession {
             waiting_on: None,
             handle: None,
             pause_timer: None,
+            slow_decisions: crate::mind::slow_from_env(),
+            lead: vec![],
         }
     }
 
@@ -490,6 +497,12 @@ impl DuelSession {
 
     pub fn with_identity(mut self, identity: crate::auth::Identity) -> DuelSession {
         self.identity = Some(identity);
+        self
+    }
+
+    /// Every NPC decision of this duel waits `delay` and counts as slow, so its turn is sent in pieces (#122).
+    pub fn with_slow_decisions(mut self, delay: Duration) -> DuelSession {
+        self.slow_decisions = Some(delay);
         self
     }
 
@@ -589,7 +602,15 @@ impl DuelSession {
     /// With the duel check on, the client's view follows `out` (what goes to the client now, whatever started it: a
     /// packet, or a debug duel's command) and is compared with the engine.
     fn checked(&mut self, out: &mut Vec<Message>) {
-        if let (Some(model), Some((engine, _))) = (self.check.as_mut(), self.engine.as_mut()) {
+        if self.check.is_none() { return }
+        let Some((mut engine, translator)) = self.engine.take() else { return };
+        self.check_step(&mut engine, out);
+        self.engine = Some((engine, translator));
+    }
+
+    /// `checked` with the engine at hand (the engine is not in `self.engine` while `advance` runs).
+    fn check_step(&mut self, engine: &mut Engine, out: &mut Vec<Message>) {
+        if let Some(model) = self.check.as_mut() {
             model.apply_all(out.iter());
             model.checkpoint_into(out);
             match engine.state() {
@@ -716,7 +737,9 @@ impl DuelSession {
             1 => out.push(command(cmd::FIRST_BEGIN, [1, 0, 0, 0])),
             _ => {
                 out.push(command(cmd::FIRST_BEGIN, [0; 4]));
-                out.extend(self.turn_order(SECOND));
+                // These go out first, whatever the engine sends in pieces after them (`lead`).
+                self.lead = out;
+                return self.turn_order(SECOND);
             }
         }
         out
@@ -730,19 +753,21 @@ impl DuelSession {
             Some(team) => if team == 0 { FIRST } else { SECOND },
             None => order,
         };
-        let mut out = vec![command(cmd::FIRST_RESOLVE, [order, 0, 0, 0])];
+        self.lead.push(command(cmd::FIRST_RESOLVE, [order, 0, 0, 0]));
         let first = if order == FIRST { CLIENT } else { CPU };
         let opening = match self.world.engine_dir.clone() {
             Some(dir) => self.engine_opening(first, &dir),
             None => None,
         };
         match opening {
-            Some(opening) => out.extend(opening),
+            // The opening carries the commands before it (`lead`).
+            Some(opening) => opening,
             // Without the rules engine (not fetched, or its program missing) nothing can play the duel: the scripted opening
             // would stop at the first Draw Phase forever (issue #2), so the duel ends at once as a draw, as a table's
             // does and as the startup error says.
             // (No opening at all without a duel entry or the NPC's deck.)
             None => {
+                let mut out = std::mem::take(&mut self.lead);
                 let scripted = self.opening(first);
                 if !scripted.is_empty() {
                     tracing::warn!("NPC duel: the rules engine can't run, so the duel ends as a draw");
@@ -750,9 +775,9 @@ impl DuelSession {
                     out.push(command(cmd::DUEL_END, [result::DRAW, 0, 0, 0]));
                     self.report(result::DRAW);
                 }
+                out
             }
         }
-        out
     }
 
     /// The player's engine team in the duel `--duel-replay` replays (None: no replay, or the recording can't say).
@@ -856,7 +881,11 @@ impl DuelSession {
         let base = entry.npc_id.and_then(|id| self.world.npc_styles.get(&id)).cloned().unwrap_or_default();
         let npc_style = crate::npc::against(&base, &avatar);
         let blind = base["sees"] == true && npc_style["sees"] == false;
-        self.mind = Mind { brain: mind::brain(&npc_style), banter: None };
+        let mut brain = mind::brain(&npc_style);
+        if let Some(delay) = self.slow_decisions {
+            brain = Box::new(mind::SlowBrain { inner: brain, delay });
+        }
+        self.mind = Mind { brain, banter: None };
         let style = Some(&npc_style);
         let mut skills: Vec<(u32, String)> = style.and_then(|s| s["skills"].as_array()).into_iter().flatten()
             .filter_map(|s| s.as_str()).map(|s| (npc_team, s.to_string())).collect();
@@ -981,8 +1010,9 @@ impl DuelSession {
         out.extend(opening);
         out.extend(piles());
         out.extend(tag_open);
-        out.extend(self.advance(answer));
-        Some(out)
+        let mut lead = std::mem::take(&mut self.lead);
+        lead.extend(out);
+        Some(self.advance_after(lead, answer))
     }
 
     /// Runs the engine from `answer`: its events become client commands, the CPU's prompts (and those the client
@@ -1014,10 +1044,22 @@ impl DuelSession {
         }
     }
 
-    fn advance(&mut self, mut answer: std::io::Result<Answer>) -> Vec<Message> {
-        let Some((engine, translator)) = self.engine.as_mut() else { return vec![] };
+    fn advance(&mut self, answer: std::io::Result<Answer>) -> Vec<Message> {
+        self.advance_after(vec![], answer)
+    }
+
+    /// `advance` after `lead`, the commands before the engine's (a duel's opening), which go out first. A brain that
+    /// says its decision is slow (`Brain::slow`) gets the steps decided so far sent before it is asked (#122), the
+    /// lead with the first piece: the player sees the NPC's turn as it is decided, not after all of it.
+    fn advance_after(&mut self, lead: Vec<Message>, mut answer: std::io::Result<Answer>) -> Vec<Message> {
+        // The engine is the loop's own while it runs (a piece sent early needs the session's other parts).
+        let Some((mut engine_own, mut translator_own)) = self.engine.take() else { return lead };
+        let (engine, translator) = (&mut engine_own, &mut translator_own);
         let mut out = vec![];
         let mut said: Vec<Said> = vec![];
+        // The moment the client will have played what was sent so far (a piece's lines count from there).
+        let mut client_free = Instant::now();
+        let mut lead = Some(lead);
         if let Some((b, ..)) = self.mind.banter.as_mut() { b.begin(); }
         let mut failed = false;
         let mut repeats = Repeats::default();
@@ -1057,6 +1099,9 @@ impl DuelSession {
             // Tag duels (#97): the player's partner's prompts are the bot's.
             let team = last["player"].as_u64().unwrap_or(0);
             if translator.prompted(last) && translator.partner_playing(team) {
+                if self.mind.brain.slow(last) {
+                    self.send_piece(engine, &mut lead, &mut out, &mut said, &mut client_free);
+                }
                 let response = self.mind.brain.decide(engine, last).unwrap_or_default();
                 answer = engine.respond(response);
                 continue;
@@ -1074,6 +1119,9 @@ impl DuelSession {
                     let response = if translator.prompted(last) {
                         response
                     } else {
+                        if self.mind.brain.slow(last) {
+                            self.send_piece(engine, &mut lead, &mut out, &mut said, &mut client_free);
+                        }
                         self.mind.brain.decide(engine, last).unwrap_or_else(|e| {
                             tracing::warn!("duel bot ({}): {e}; the NPC plays by the simple rules", self.mind.brain.name());
                             response
@@ -1092,6 +1140,9 @@ impl DuelSession {
             }
         }
         crate::translate::settle_positions(&mut out);
+        if let Some(lead) = lead.take().filter(|l| !l.is_empty()) {
+            out.splice(0..0, lead);
+        }
         // An engine that died or hung can't be asked again: the duel ends as a draw (a no-result end the client shows).
         let result = if failed {
             out.push(command(cmd::DUEL_END, [result::DRAW, 0, 0, 0]));
@@ -1099,23 +1150,49 @@ impl DuelSession {
         } else {
             translator.result()
         };
-        if failed {
-            self.engine = None;
-        }
+        self.engine = if failed { None } else { Some((engine_own, translator_own)) };
         if let Some(result) = result {
             self.report(result);
         }
-        self.speak(said);
+        self.speak_from(said, client_free.max(Instant::now()));
         self.notes();
         out
+    }
+
+    /// Sends the steps decided so far (`out`, after the opening `lead` the first time) through the connection's outbox
+    /// before a slow decision (#122). Replies of the request being handled leave through the same outbox after
+    /// the handler returns, so they follow the pieces in order. `settle_positions` and the duel check see each piece
+    /// as they would the whole, and the NPC's lines are paced from when the client will have played the pieces before.
+    fn send_piece(&mut self, engine: &mut Engine, lead: &mut Option<Vec<Message>>, out: &mut Vec<Message>, said: &mut Vec<Said>, client_free: &mut Instant) {
+        let Some(outbox) = self.outbox.clone() else { return };
+        crate::translate::settle_positions(out);
+        let mut piece = lead.take().unwrap_or_default();
+        piece.append(out);
+        if piece.is_empty() && said.is_empty() { return }
+        self.check_step(engine, &mut piece);
+        let base = (*client_free).max(Instant::now());
+        let mut played = 0.0;
+        if let Some((b, ..)) = self.mind.banter.as_mut() {
+            played = b.clock();
+            b.restart();
+        }
+        self.speak_from(std::mem::take(said), base);
+        *client_free = base + Duration::from_secs_f64(played * banter::PACE);
+        for m in piece {
+            if outbox.send(m).is_err() { break }
+        }
     }
 
     /// Sends the NPC's lines to the player's chat window, each when the client should be showing its moment (and
     /// some time after the one before).
     fn speak(&mut self, said: Vec<Said>) {
+        self.speak_from(said, Instant::now());
+    }
+
+    /// `speak` with the lines' times counted from `now` (the moment the client starts on the commands they belong to).
+    fn speak_from(&mut self, said: Vec<Said>, now: Instant) {
         let (Some(player_id), Some((_, npc_id, name)), false) = (self.player_id, self.mind.banter.as_ref(), said.is_empty()) else { return };
         let Some((_, outbox)) = self.hub.locked().front_of(player_id) else { return };
-        let now = Instant::now();
         let mut lines = vec![];
         for s in said {
             let at = (now + Duration::from_secs_f64(s.after * banter::PACE)).max(self.chat_free);

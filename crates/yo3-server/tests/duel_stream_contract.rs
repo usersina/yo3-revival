@@ -350,3 +350,64 @@ fn an_npc_duel_hides_the_npcs_cards_like_a_player_opponents() {
         "prev_position": 8, "position": 1 }));
     assert!(flipped.iter().any(|(id, p)| *id == 1000 && p[1] == 200), "turned face-up, it shows: {flipped:?}");
 }
+
+/// A session for `seed` with an outbox (what is pushed before a reply), and a slow brain when `slow`.
+fn seated_npc(dir: &std::path::Path, seed: u64, slow: bool) -> (DuelSession, tokio::sync::mpsc::UnboundedReceiver<Message>) {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::translate::CardStats;
+    let mut world = World::new((1..=20).collect());
+    world.npc_decks.insert(124, deck(1000, 41, 0));
+    world.engine_dir = Some(dir.to_path_buf());
+    // The engine needs the cards the rows stand for: a few plain monsters (and spells) spread over both decks.
+    let pool = ["Giant Orc", "Marauding Captain", "Mystical Elf", "Dark Hole", "Axe Raider"].map(card);
+    for row in (100..140).chain(1000..1041) {
+        let cid = pool[row as usize % pool.len()];
+        world.cards.insert(row, CardStats { cid, atk: 1000, def: 1000, level: 4, attribute: 1, race: 1 });
+    }
+    let mut hub = Hub::default();
+    hub.enter_duel(1002, DuelEntry { deck: deck(100, 40, 0), npc_id: Some(124), ..DuelEntry::default() });
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut s = DuelSession::new(Arc::new(world), Arc::new(Mutex::new(hub)), seed).with_outbox(tx);
+    if slow {
+        s = s.with_slow_decisions(std::time::Duration::ZERO);
+    }
+    (s, rx)
+}
+
+/// What the client gets for `packet`: the pieces pushed while the request was handled, then its reply (the connection
+/// sends the reply through the same outbox once the handler returns).
+fn sent_for(s: &mut DuelSession, rx: &mut tokio::sync::mpsc::UnboundedReceiver<Message>, packet: &Packet) -> (Vec<(u32, [u32; 4])>, usize) {
+    let reply = s.handle(packet);
+    let mut all: Vec<Message> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+    let pushed = all.len();
+    all.extend(reply);
+    (commands(&all), pushed)
+}
+
+#[test]
+fn an_npc_turn_sent_in_pieces_is_the_batch_sent_whole_issue_122() {
+    // A brain that calls its decisions slow gets the steps decided so far sent before each one (#122): the pieces and
+    // the reply, put together, are what one batch holds for the duel bot. The NPC goes first: after the janken's
+    // result, or the player choosing second.
+    let Some(dir) = yo3_server::duelcheck::scenario::engine_dir() else { return };
+    let mut pieces_seen = 0;
+    for seed in 1..=6 {
+        let runs = [false, true].map(|slow| {
+            let (mut s, mut rx) = seated_npc(&dir, seed, slow);
+            enter(&mut s);
+            let (mut got, mut pushed) = sent_for(&mut s, &mut rx, &duel_msg(0xC, &[("selectHand", 0)]));
+            if got.iter().any(|(id, p)| *id == 1502 && p[0] == 1) {
+                let (more, n) = sent_for(&mut s, &mut rx, &duel_msg(0xD, &[("choice", 2)]));
+                got.extend(more);
+                pushed += n;
+            }
+            (got, pushed)
+        });
+        let (whole, whole_pushed) = runs[0].clone();
+        let (pieces, pieces_pushed) = runs[1].clone();
+        assert_eq!(whole_pushed, 0, "the duel bot's turn goes out whole");
+        assert_eq!(pieces, whole, "seed {seed}: the pieces put together are the whole batch");
+        pieces_seen += pieces_pushed;
+    }
+    assert!(pieces_seen > 0, "a slow brain's turn was sent in pieces at least once");
+}

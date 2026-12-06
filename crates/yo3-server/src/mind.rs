@@ -32,6 +32,44 @@ pub trait Brain: Send {
     /// The engine's messages of each step, in order, before its prompt is answered: for a brain that follows the duel
     /// beyond what the engine's state query says (the turn, the chain: `decision::Track`). Nothing for the duel bot.
     fn observe(&mut self, _messages: &[Json]) {}
+    /// Whether deciding `prompt` may take long enough for the player to notice (a language model's call): the duel
+    /// session then sends what the NPC has done so far before asking (#122). Never for the duel bot, which answers in
+    /// moments, so its turns go out whole.
+    fn slow(&self, _prompt: &Json) -> bool {
+        false
+    }
+}
+
+/// A brain that waits before every decision of its inner brain and calls each one slow: the way to see an NPC's turn
+/// sent as it is decided (#122) before a language model plays. `YO3_NPC_SLOW_MS` makes every NPC's brain one (a test
+/// aid: docs/development.md); tests build one with a delay of 0.
+pub struct SlowBrain {
+    pub inner: Box<dyn Brain>,
+    pub delay: std::time::Duration,
+}
+
+impl Brain for SlowBrain {
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+
+    fn decide(&mut self, engine: &mut Engine, prompt: &Json) -> io::Result<Json> {
+        std::thread::sleep(self.delay);
+        self.inner.decide(engine, prompt)
+    }
+
+    fn observe(&mut self, messages: &[Json]) {
+        self.inner.observe(messages);
+    }
+
+    fn slow(&self, _prompt: &Json) -> bool {
+        true
+    }
+}
+
+/// The delay `YO3_NPC_SLOW_MS` asks of every NPC decision (the test aid above), if set.
+pub fn slow_from_env() -> Option<std::time::Duration> {
+    std::env::var("YO3_NPC_SLOW_MS").ok()?.parse().ok().map(std::time::Duration::from_millis)
 }
 
 /// The duel bot (crates/yo3-engine/src/bot): the engine's `think` with the character's style, which also names the

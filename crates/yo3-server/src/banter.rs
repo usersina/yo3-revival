@@ -232,6 +232,16 @@ impl Banter {
         self.clock = if self.turns == 0 { OPENING } else { 0.0 };
     }
 
+    /// Seconds of events the client has yet to play, as the messages read so far.
+    pub fn clock(&self) -> f64 {
+        self.clock
+    }
+
+    /// A piece of the same batch went to the client (#122): the next piece's times start again.
+    pub fn restart(&mut self) {
+        self.clock = 0.0;
+    }
+
     /// The lines for the engine's `messages`.
     pub fn observe(&mut self, messages: &[Json], duel: &mut dyn Duel) -> Vec<Said> {
         let mut out = vec![];
