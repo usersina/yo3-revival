@@ -180,7 +180,8 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
 ```
 
 - **The URL** is the API's base, the part before `/chat/completions`: `http` or `https` only, without a user name,
-  password, query or fragment. **The model** is one of the names `provider-models` lists; a provider without a list
+  password, query or fragment. For Claude, `https://api.anthropic.com/v1`: that address is called on Anthropic's own
+  Messages API (its schema enforcement, its `x-api-key`, the model asked not to think), not its OpenAI-compatible layer. **The model** is one of the names `provider-models` lists; a provider without a list
   takes any name, `qwen3` by default.
 - **The token** comes only from piped stdin (`--token-stdin`), never from the command line: pipe it from a password
   manager or a private file. `set-provider` without `--token-stdin` keeps the saved token; `--clear-token` removes it.

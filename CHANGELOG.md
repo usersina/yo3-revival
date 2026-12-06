@@ -37,6 +37,11 @@ Older entries describe their release at the time. For current setup, use the [RE
   `npc-llm-*` settings are all off by default. Models are asked not to think before answering, so a thinking model
   such as qwen3 answers in seconds; on a PC without a graphics card, a local model is best kept to chat
   ([guide](docs/guide.md#npc-minds-the-language-model-provider), [NPC minds](docs/npc-minds.md)).
+- **Claude for NPC minds, and a benchmark.** A provider at `https://api.anthropic.com/v1` is now asked on Anthropic's own
+  API, so Claude's answers always fit and come in seconds. Models that think before answering get room to finish, an
+  answer written twice or missing its last brace is still read, and a line never shows the model's JSON. Measured with
+  13 online models playing Kaiba against the duel bot: all quick and reliable enough, the small ones about a cent a duel
+  ([choosing a model](docs/npc-minds.md#choosing-a-model)).
 - **Set up the NPCs' language model in the launcher.** Settings → Singleplayer → **NPCs** sets up your own server's
   model: type its address, pick one of the models it lists, add a key if it needs one and **Test** it step by step.
   Then choose how NPCs play with it, whether they talk with it, which NPCs (tick them in a list) and its limits

@@ -72,6 +72,35 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-06 — NPC minds benchmark: 13 online models
+
+How the NPC minds (#117) play with online models: DeepSeek's two (`deepseek-flash`, `deepseek-v4-pro`) and every Claude
+model but the Fable ones (Opus 5.5, 5, 4.8, 4.7, 4.6, 4.5; Sonnet 5.5, 5, 4.6; Haiku 5.5, 4.5). The benchmark
+(`tests/npc_minds_bench.rs`, run by `tools/engine/minds-bench.py`, `task bench:minds`): the model plays Seto Kaiba's NPC
+deck through the model's brain, the duel bot the same deck and style on the other seat, seats alternating, under the
+duel check and the live limits (20 s a call, 90 s a turn, 200 calls). 4 duels guided and 4 on the model's own choice
+per model; each call's time, tokens, why the bot played instead, and what the model said. The table and what it shows:
+[Choosing a model](npc-minds.md#choosing-a-model).
+
+- **Found and fixed:** through Anthropic's OpenAI-compatible layer, Claude 5 models think whatever `reasoning_effort`
+  says, and the thinking used up the move's cap of about 400 tokens: up to 69% of Haiku 5.5's answers were cut off or
+  never began, and the bot played. Every call now has 2,048 tokens more room (`model::THINKING_ROOM`; providers bill
+  what is used). The layer also didn't enforce the schema: Opus 4.6 answered, wrote "Wait, let me reconsider." and
+  answered again; Sonnet 5 left off the closing brace (up to 20% of answers each). The JSON reader now takes the last
+  whole object in an answer and closes one cut short of its brackets only. Anthropic calls that layer one for tests, so
+  Claude is now asked on its own Messages API when the address is `api.anthropic.com` (`model::anthropic`): the schema
+  as `output_config.format`, which Anthropic enforces, its key as `x-api-key`, thinking off the way each model takes it
+  (from what Anthropic's refusal says, remembered per model). With it, 2,509 of 2,510 Claude moves came from the
+  model's answer (the one miss: Sonnet 5.5 wrote newlines until its cap), against 92–99% for some models before, and
+  Opus 5's slowest tenth of calls fell from about 10 s to 5 s. Listing Anthropic's models needs its `anthropic-version`
+  header (HTTP 400 without it): sent to every provider, which ignore it. Sonnet 5.5 writes its answer's closing syntax
+  into about a quarter of its lines (`Kneel.}`, `Know your place."}  ,`): a line now ends at the first JSON bracket.
+- **Measured:** every online model answered in 1–3 s (median; 5 s at the 90th percentile for the slowest), well inside
+  the limit. None played better than the bot: in guided play they chose the bot's own move 77–99% of the time, on their
+  own choice about as often, and the duels came out even (3–5 to 5–3 over 8, within chance). Every model's lines were in
+  character. A duel cost about a cent with Claude Haiku 5.5, 5 cents with Haiku 4.5, 10–15 with the Sonnets and 20–36
+  with the Opus models, at the day's list prices.
+
 ## 2026-12-06 — NPC minds with a real model: qwen3:4b on a CPU
 
 The epic's (#117) end-to-end check with a real model: Ollama's Linux release and `qwen3:4b` (2.5 GB), on this PC's CPU

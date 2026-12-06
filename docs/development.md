@@ -690,6 +690,18 @@ prompts. The trace gives each decision's time. A decision has a budget (`bot::BU
 try already under way): late in a duel with a full field each engine step costs up to 80 ms (every idle prompt checks
 the Extra Deck's summons), so copies rebuilt from the start are slow, and the bot keeps one ready copy per thread.
 
+The NPC minds' language-model brain (#121) is measured against the bot with real models: the model plays Kaiba's NPC
+deck, the bot the same deck on the other seat (`tests/npc_minds_bench.rs`, skipped without `YO3_BENCH_MODEL`). Each duel
+is paid calls to the provider (40–90 calls of 1,000–1,600 tokens). `tools/engine/minds-bench.py` runs it for several
+models side by side, keys from `providers.env` (gitignored, `DEEPSEEK_API_KEY=`, `ANTHROPIC_API_KEY=`), and prints the
+table ([the 2026-12-06 run](history.md#2026-12-06--npc-minds-benchmark-13-online-models)):
+
+```bash
+task bench:minds -- run --out /tmp/bench.jsonl --duels 4 --play guided deepseek:deepseek-flash anthropic:claude-haiku-5-5
+task bench:minds -- run --out /tmp/bench.jsonl --duels 4 --play free deepseek:deepseek-flash anthropic:claude-haiku-5-5
+task bench:minds -- table /tmp/bench.jsonl
+```
+
 #### The duel bot
 
 How it is built (`crates/yo3-engine/src/bot`):

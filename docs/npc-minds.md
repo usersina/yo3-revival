@@ -13,6 +13,7 @@ the staff dashboard. The commands behind it are in the [command-line reference](
 - [What you need](#what-you-need)
 - [Add the provider](#add-the-provider)
 - [Turn it on](#turn-it-on)
+- [Choosing a model](#choosing-a-model)
 - [Costs and limits](#costs-and-limits)
 - [What is sent](#what-is-sent)
 - [The API key](#the-api-key)
@@ -21,8 +22,9 @@ the staff dashboard. The commands behind it are in the [command-line reference](
 ## What you need
 
 Any provider with an OpenAI-compatible API: a model on your own PC with [Ollama](https://ollama.com) or LM Studio (free,
-nothing leaves your PC), or an online one (OpenRouter, OpenAI and the like, paid per use, with an API key). One model is
-used for both play and chat.
+nothing leaves your PC), or an online one (DeepSeek, OpenRouter, OpenAI and the like, paid per use, with an API key).
+Anthropic's Claude works too, with its own address `https://api.anthropic.com/v1`: the server sees the address and
+speaks Anthropic's own API, nothing else to set. One model is used for both play and chat.
 
 With Ollama, the example used below:
 
@@ -70,6 +72,39 @@ the next duel ([the settings](guide.md#live-settings)):
 
 Each NPC keeps its skills (Heart of the Cards, the seers, Pegasus' Millennium Eye, Destiny Draw) whoever decides its
 moves: those are the rules engine's.
+
+## Choosing a model
+
+Measured on 2026-12-06 ([how](history.md#2026-12-06--npc-minds-benchmark-13-online-models)): each model played Seto Kaiba's
+deck against the duel bot with the same deck, 8 duels (4 guided, 4 own choice), at the default limits. Claude through
+its own address; the prices are the providers' list prices that day.
+
+| Model | Won–lost vs the bot | Moves on the model's answer | Of them the bot's own | Seconds a call, median / p90 | US$ a duel |
+| --- | --- | --- | --- | --- | --- |
+| deepseek-flash | 4–4 | 212/212 | 95% | 0.8 / 1.0 | not measured |
+| claude-haiku-5-5 | 4–4 | 212/212 | 90% | 1.5 / 2.1 | 0.01 |
+| claude-sonnet-5 | 4–4 | 249/249 | 99% | 1.8 / 2.4 | 0.12 |
+| deepseek-v4-pro | 4–4 | 213/213 | 88% | 1.8 / 2.3 | not measured |
+| claude-opus-4-5 | 4–4 | 365/365 | 77% | 2.0 / 2.8 | 0.36 |
+| claude-haiku-4-5 | 4–4 | 253/253 | 96% | 2.1 / 2.7 | 0.05 |
+| claude-sonnet-4-6 | 5–3 | 268/268 | 98% | 2.1 / 2.9 | 0.15 |
+| claude-opus-4-7 | 5–3 | 223/223 | 92% | 2.3 / 3.4 | 0.28 |
+| claude-opus-4-8 | 3–5 | 205/205 | 96% | 2.4 / 2.9 | 0.25 |
+| claude-opus-5-5 | 3–5 | 236/236 | 97% | 2.5 / 5.0 | 0.23 |
+| claude-opus-5 | 4–4 | 198/198 | 94% | 2.6 / 5.2 | 0.24 |
+| claude-sonnet-5-5 | 4–4 | 199/200 | 96% | 2.7 / 4.0 | 0.10 |
+| claude-opus-4-6 | 5–3 | 213/213 | 86% | 3.0 / 4.7 | 0.20 |
+| qwen3:4b, 12-core CPU | – | 5 of 22 | 3 of 5 | 20–30 | free |
+
+What it shows:
+
+- **Every online model is fast and reliable enough**: well inside the 20-second limit, and the bot almost never had to
+  step in. A small model on a CPU is not (see [What you need](#what-you-need)).
+- **No model plays better than the bot.** They mostly choose the bot's own move, and the wins are even; a few duels
+  can't tell a 5–3 from luck. What a model adds is the character: which of close moves it picks, and its lines.
+- **For the price, start with a small one**: Claude Haiku 5.5 or DeepSeek Flash cost about a cent a duel or less and
+  answer in one to two seconds. Every model's lines were in character; whether a larger one's (10–35 cents a duel) are
+  worth it is a matter of taste: try a few duels with each.
 
 ## Costs and limits
 

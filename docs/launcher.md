@@ -312,7 +312,7 @@ The whole picture, for any host: [NPC minds](npc-minds.md).
 Settings → Singleplayer → **NPCs** (Unreleased, #126) sets up the language model your own server's NPCs will play and
 speak with (#117; NPCs speak with it from the duel's chat, #123, and play their moves with it, #121). **Language model →
 Set up…** opens a dialog: the **Address** of an OpenAI-compatible endpoint (a local Ollama or LM Studio, such as
-`http://localhost:11434/v1`, or an online one), its **API key** if it needs one, and the **Model**: once you stop
+`http://localhost:11434/v1`, or an online one; Claude's is `https://api.anthropic.com/v1`), its **API key** if it needs one, and the **Model**: once you stop
 typing the address, the launcher asks the endpoint for its models and offers them in a list (an endpoint without a list
 takes a name you type). **Test** checks, step by step, that the endpoint answers, accepts the key and that the model
 replies, with a plain sentence for the first step that fails. A saved key is never shown again: the dialog says

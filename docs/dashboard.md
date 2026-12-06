@@ -114,7 +114,7 @@ list it, but its own browser test is not written yet ([guide](guide.md#the-champ
 
 **NPC language model** (`/npcs`, Unreleased, #126; admins only, a moderator sees a note) sets up the model NPCs will
 play and speak with (#117; NPCs speak with it in the duel's chat, #123, and play their moves with it, #121). **Set up…** (or **Change…**) opens the form: the
-**Address** of an OpenAI-compatible endpoint, the **API key** and the **Model**. Once the address is typed and typing
+**Address** of an OpenAI-compatible endpoint (or Claude's, `https://api.anthropic.com/v1`), the **API key** and the **Model**. Once the address is typed and typing
 stops (about 0.7 s), the server asks it for its models and the form offers them in a list; an endpoint with no list
 gets a text field showing the default model. **Test** shows, as plain sentences, that it's reachable, takes the key
 and the model answers (with the time), and names the first step that failed. A saved key shows only as **Saved**, with
