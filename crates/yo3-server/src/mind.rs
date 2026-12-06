@@ -38,6 +38,11 @@ pub trait Brain: Send {
     fn slow(&self, _prompt: &Json) -> bool {
         false
     }
+    /// A line the brain wants said in the duel's chat after its last decision (a language model's `say`, #121), taken
+    /// once; the voice's rules (a few lines a turn, cleaned) decide whether it goes. Nothing for the duel bot.
+    fn take_say(&mut self) -> Option<String> {
+        None
+    }
 }
 
 /// A brain that waits before every decision of its inner brain and calls each one slow: the way to see an NPC's turn
@@ -64,6 +69,10 @@ impl Brain for SlowBrain {
 
     fn slow(&self, _prompt: &Json) -> bool {
         true
+    }
+
+    fn take_say(&mut self) -> Option<String> {
+        self.inner.take_say()
     }
 }
 

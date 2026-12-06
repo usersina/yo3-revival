@@ -337,6 +337,12 @@ impl Scenario {
         self.engine.think(style).map_err(|e| e.to_string())
     }
 
+    /// A brain's answer to the prompt (`Brain::decide` on this duel's engine), without playing it.
+    pub fn decide(&mut self, brain: &mut dyn crate::mind::Brain) -> Result<Json, String> {
+        let prompt = self.prompt().clone();
+        brain.decide(&mut self.engine, &prompt).map_err(|e| e.to_string())
+    }
+
     /// [`think`](Self::think) and what the bot's look-ahead tried (`"explain": true`).
     pub fn think_explained(&mut self, style: Json) -> Result<(Json, crate::engine::Explained), String> {
         self.engine.think_explained(style).map_err(|e| e.to_string())

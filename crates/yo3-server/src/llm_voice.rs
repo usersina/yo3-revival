@@ -73,12 +73,12 @@ pub fn clean(text: &str) -> Option<String> {
 const CAPPED: &str = "over the duel's call cap";
 
 /// What one duel's model calls came to, for the one log line at its end.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct Stats {
     tally: Mutex<Tally>,
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 struct Tally {
     calls: u32,
     sent: u32,
@@ -88,13 +88,32 @@ struct Tally {
     /// Lines the file said instead, by why.
     fallbacks: BTreeMap<String, u32>,
     logged: bool,
+    /// What the model's moves came to (#121): the brain's side of the same duel.
+    play: Play,
+}
+
+/// The brain's tally of one duel (`llm_brain`): decisions that reached the model's turn at all, calls made, moves played
+/// by whose choice, and why the bot played instead.
+#[derive(Default, Debug)]
+struct Play {
+    calls: u32,
+    /// The model's choice played as it was, or the bot's answer after a blend.
+    chosen: u32,
+    /// The blend changed the model's pick to another option.
+    blended: u32,
+    /// The move played was the bot's own answer anyway (the model agreed, or the blend went back to it).
+    agreed: u32,
+    fallbacks: BTreeMap<String, u32>,
+    prompt: u64,
+    completion: u64,
+    ms: u64,
 }
 
 impl Stats {
     /// Takes one of the duel's `cap` calls; false when they are used.
     fn reserve(&self, cap: u32) -> bool {
         let mut t = self.tally.locked();
-        if t.calls >= cap {
+        if t.calls + t.play.calls >= cap {
             *t.fallbacks.entry(CAPPED.into()).or_default() += 1;
             return false;
         }
@@ -104,6 +123,60 @@ impl Stats {
 
     fn fell_back(&self, why: &str) {
         *self.tally.locked().fallbacks.entry(why.into()).or_default() += 1;
+    }
+
+    /// The calls this duel has made so far (the voice's and the brain's).
+    pub fn calls_used(&self) -> u32 {
+        let t = self.tally.locked();
+        t.calls + t.play.calls
+    }
+
+    /// Takes one of the duel's `cap` calls (shared with the lines) for a move; false when they are used (counted).
+    pub fn reserve_play(&self, cap: u32) -> bool {
+        let mut t = self.tally.locked();
+        if t.calls + t.play.calls >= cap {
+            *t.play.fallbacks.entry(CAPPED.into()).or_default() += 1;
+            return false;
+        }
+        t.play.calls += 1;
+        true
+    }
+
+    /// The bot played a move the model could have: why (a failed call, the turn's budget, the cap...).
+    pub fn play_fell_back(&self, why: &str) {
+        *self.tally.locked().play.fallbacks.entry(why.into()).or_default() += 1;
+    }
+
+    /// A call for a move came back: its tokens and time.
+    pub fn play_spent(&self, usage: model::Usage, ms: u64) {
+        let mut t = self.tally.locked();
+        t.play.prompt += usage.prompt;
+        t.play.completion += usage.completion;
+        t.play.ms += ms;
+    }
+
+    /// A move was played on the model's answer: `blended` when the blend changed the model's pick, `agreed` when the
+    /// move is the bot's own answer.
+    pub fn play_played(&self, blended: bool, agreed: bool) {
+        let mut t = self.tally.locked();
+        t.play.chosen += 1;
+        t.play.blended += u32::from(blended);
+        t.play.agreed += u32::from(agreed);
+    }
+
+    /// The summary of the model's moves: None when it never played.
+    pub fn play_summary(&self) -> Option<String> {
+        let t = self.tally.locked();
+        let p = &t.play;
+        if p.calls == 0 && p.fallbacks.is_empty() {
+            return None;
+        }
+        let bot: u32 = p.fallbacks.values().sum();
+        let why = p.fallbacks.iter().map(|(why, n)| format!("{n} {why}")).collect::<Vec<_>>().join(", ");
+        Some(format!(
+            "{} calls, {} moves played on the model's answer ({} the bot's own, {} changed by the blend), {bot} by the bot instead{}, {} prompt and {} reply tokens, {:.1} s in calls",
+            p.calls, p.chosen, p.agreed, p.blended, if why.is_empty() { String::new() } else { format!(" ({why})") }, p.prompt, p.completion, p.ms as f64 / 1000.0
+        ))
     }
 
     fn sent(&self) {
@@ -138,7 +211,13 @@ impl Stats {
     /// Logs the summary once (the duel's end, or its session's drop when it never reported one).
     pub fn log_once(&self, npc: &str) {
         let first = !std::mem::replace(&mut self.tally.locked().logged, true);
-        if let (true, Some(summary)) = (first, self.summary()) {
+        if !first {
+            return;
+        }
+        if let Some(summary) = self.play_summary() {
+            tracing::info!("NPC model play, {npc}: {summary}");
+        }
+        if let Some(summary) = self.summary() {
             tracing::info!("NPC model voice, {npc}: {summary}");
         }
     }
@@ -231,7 +310,7 @@ impl Pending {
 }
 
 /// Why a call gave no line, in a few words for the log.
-fn why(e: &ModelError) -> &'static str {
+pub(crate) fn why(e: &ModelError) -> &'static str {
     match e {
         ModelError::Timeout => "timed out",
         ModelError::Unreachable(_) => "provider unreachable",
@@ -266,26 +345,47 @@ fn meaning(kind: &str) -> &str {
 /// The language model's call for one duel's NPC: the provider, the caps, the character, and the duel's [`Stats`].
 #[derive(Clone)]
 pub struct Llm {
-    endpoint: Endpoint,
+    pub(crate) endpoint: Endpoint,
     /// `npc-llm-seconds`, `npc-llm-calls`.
-    wait: Duration,
-    calls: u32,
+    pub(crate) wait: Duration,
+    pub(crate) calls: u32,
     npc: String,
-    persona: Option<String>,
+    pub(crate) persona: Option<String>,
     pub stats: Arc<Stats>,
+    /// The model speaks for the NPC (`npc-llm-chat`) and/or plays its moves (`npc-llm-play`, #121).
+    pub speaks: bool,
+    pub plays: crate::settings::LlmPlay,
+    /// `npc-llm-turn-seconds` and `npc-llm-blend`.
+    pub(crate) turn_wait: Duration,
+    pub(crate) blend: u32,
 }
 
 impl Llm {
     /// The model's voice for the NPC named `npc` if the settings and the saved provider allow it: `npc-llm-chat` on, the
     /// NPC named by `npc-llm-npcs`, a provider whose token opens.
     pub fn of(settings: &crate::settings::Settings, provider: Option<&Provider>, npc: &str) -> Option<Llm> {
+        Llm::for_duel(settings, provider, npc).filter(|l| l.speaks)
+    }
+
+    /// A model for tests and the duel check: the provider, what it does, the caps, the stats to count into.
+    pub fn custom(endpoint: Endpoint, npc: &str, plays: crate::settings::LlmPlay, speaks: bool, calls: u32, wait: Duration, turn_wait: Duration, blend: u32, stats: Arc<Stats>) -> Llm {
+        let persona = crate::npc::character(npc).and_then(|c| c.persona.clone());
+        Llm { endpoint, wait, calls, npc: npc.to_string(), persona, stats, speaks, plays, turn_wait, blend: blend.min(100) }
+    }
+
+    /// The model for the NPC named `npc` in a duel, speaking (`npc-llm-chat`) and/or playing (`npc-llm-play`) as the
+    /// settings say, the NPC named by `npc-llm-npcs`, a provider whose token opens. One [`Stats`] for both.
+    pub fn for_duel(settings: &crate::settings::Settings, provider: Option<&Provider>, npc: &str) -> Option<Llm> {
         let s = &settings.npc_llm;
-        if !s.chat || !s.for_npc(npc) {
+        if !s.for_npc(npc) {
             return None;
         }
         let endpoint = provider?()?;
         let persona = crate::npc::character(npc).and_then(|c| c.persona.clone());
-        Some(Llm { endpoint, wait: Duration::from_secs(s.seconds.max(1).into()), calls: s.calls, npc: npc.to_string(), persona, stats: Arc::new(Stats::default()) })
+        Some(Llm {
+            endpoint, wait: Duration::from_secs(s.seconds.max(1).into()), calls: s.calls, npc: npc.to_string(), persona, stats: Arc::new(Stats::default()),
+            speaks: s.chat, plays: s.play, turn_wait: Duration::from_secs(s.turn_seconds.max(1).into()), blend: s.blend.min(100),
+        })
     }
 
     pub fn npc(&self) -> &str {
@@ -296,10 +396,21 @@ impl Llm {
     /// path), and what is sent there.
     pub fn notice(&self) -> Vec<String> {
         let host = model::host_of(&self.endpoint.base);
-        vec![
-            format!("{} speaks here with a language model at {host}.", self.npc),
-            "What happens here, what you type in chat and your name are sent there.".to_string(),
-        ]
+        let plays = self.plays != crate::settings::LlmPlay::Off;
+        match (plays, self.speaks) {
+            (true, true) => vec![
+                format!("{} plays and speaks here with a language model at {host}.", self.npc),
+                "What happens here, what you type in chat and your name are sent there.".to_string(),
+            ],
+            (true, false) => vec![
+                format!("{} plays here with a language model at {host}.", self.npc),
+                "What happens in this duel and your name are sent there.".to_string(),
+            ],
+            _ => vec![
+                format!("{} speaks here with a language model at {host}.", self.npc),
+                "What happens here, what you type in chat and your name are sent there.".to_string(),
+            ],
+        }
     }
 
     /// The question for a moment: the system prompt, the moment's facts as JSON data, and the schema.
@@ -340,6 +451,14 @@ impl Llm {
         std::thread::Builder::new().name("npc-line".into()).spawn(move || slot.fill(model::chat(&endpoint, &chat, wait))).ok()?;
         Some(pending)
     }
+}
+
+/// A few of a character's own file lines (greetings, remarks) as samples of how it talks, plain ones only.
+pub fn own_lines(npc: &str, n: usize) -> Vec<String> {
+    crate::banter::table().get(npc).into_iter()
+        .flat_map(|l| ["greet", "turn", "ace"].into_iter().filter_map(move |k| l.get(k)).flatten())
+        .filter(|l| !l.contains('|') && !l.contains('{'))
+        .take(n).map(|l| l.to_string()).collect()
 }
 
 impl Llm {
@@ -843,6 +962,32 @@ mod tests {
         chat.said("hello??");
         std::thread::sleep(Duration::from_millis(600));
         assert_eq!(f.requests.lock().unwrap().len(), 2, "not stuck busy");
+    }
+
+    #[test]
+    fn the_notice_says_when_the_model_plays_and_when_it_does_both() {
+        let f = fake::start(fake::Behaviour::default());
+        let p = provider(&f, "m");
+        let live = crate::settings::Live::open(None, vec![]).unwrap();
+        live.set("npc-llm-play", "guided").unwrap();
+        let play_only = Llm::for_duel(&live.now(), Some(&p), "Seto Kaiba").unwrap();
+        assert!(Llm::of(&live.now(), Some(&p), "Seto Kaiba").is_none(), "no voice without the chat");
+        let notice = play_only.notice().join(" ");
+        assert!(notice.contains("plays here") && !notice.contains("speaks") && !notice.contains("in chat"), "{notice}");
+        live.set("npc-llm-chat", "on").unwrap();
+        let both = Llm::for_duel(&live.now(), Some(&p), "Seto Kaiba").unwrap().notice().join(" ");
+        assert!(both.contains("plays and speaks") && both.contains("what you type in chat"), "{both}");
+        assert!(Llm::of(&live.now(), Some(&p), "Seto Kaiba").is_some());
+    }
+
+    #[test]
+    fn the_calls_cap_is_shared_by_the_voice_and_the_moves() {
+        let stats = Stats::default();
+        assert!(stats.reserve_play(2) && stats.reserve(2));
+        assert!(!stats.reserve_play(2) && !stats.reserve(2));
+        assert_eq!(stats.calls_used(), 2);
+        assert!(stats.play_summary().unwrap().contains("1 over the duel's call cap"));
+        assert!(stats.summary().unwrap().contains("1 over the duel's call cap"));
     }
 
     #[test]

@@ -38,6 +38,7 @@ pub mod banter;
 pub mod mind;
 pub mod decision;
 pub mod llm_voice;
+pub mod llm_brain;
 pub mod model;
 pub mod translate;
 mod card_options;

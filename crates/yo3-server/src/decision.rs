@@ -62,6 +62,19 @@ pub struct Choice {
     pub value: Option<f64>,
 }
 
+impl Choice {
+    /// Whether this answer does nothing more: moving on to the next phase or ending the turn, not chaining, choosing
+    /// nothing or cancelling (what a guided model may always pick, #121).
+    pub fn is_pass(&self) -> bool {
+        match &self.response {
+            Response::IdleCmd { action, .. } => *action == idle::TO_BP || *action == idle::TO_EP,
+            Response::BattleCmd { action, .. } => *action == battle::TO_M2 || *action == battle::TO_EP,
+            Response::Chain(None) | Response::Card(None) => true,
+            _ => false,
+        }
+    }
+}
+
 /// A decision at the NPC's seat: every legal answer of its kind, named.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decision {

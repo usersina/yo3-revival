@@ -498,11 +498,23 @@ pub(crate) mod fake {
         pub delay_ms: u64,
         /// The models it has (none: any).
         pub has: Option<Vec<&'static str>>,
+        /// Makes the reply text from each chat request instead of `content` (a fake model that reads the schema).
+        pub script: Option<Script>,
+    }
+
+    /// A reply made from the request.
+    #[derive(Clone)]
+    pub struct Script(pub Arc<dyn Fn(&Json) -> String + Send + Sync>);
+
+    impl std::fmt::Debug for Script {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Script(..)")
+        }
     }
 
     impl Default for Behaviour {
         fn default() -> Behaviour {
-            Behaviour { token: None, models: Some(vec!["qwen3:8b", "llama3.2"]), refuses: vec![], content: r#"{"ok": true}"#.into(), status: None, delay_ms: 0, has: None }
+            Behaviour { token: None, models: Some(vec!["qwen3:8b", "llama3.2"]), refuses: vec![], content: r#"{"ok": true}"#.into(), status: None, delay_ms: 0, has: None, script: None }
         }
     }
 
@@ -551,7 +563,10 @@ pub(crate) mod fake {
                         if b.refuses.contains(&mode) {
                             return (StatusCode::BAD_REQUEST, format!(r#"{{"error":{{"message":"response_format type {mode} is not supported"}}}}"#));
                         }
-                        let content = b.content.replace("{mode}", mode);
+                        let content = match &b.script {
+                            Some(script) => (script.0)(&request),
+                            None => b.content.replace("{mode}", mode),
+                        };
                         (StatusCode::OK, json!({ "choices": [{ "message": { "role": "assistant", "content": content } }], "usage": { "prompt_tokens": 42, "completion_tokens": 7 } }).to_string())
                     }))
                     .with_state(shared);

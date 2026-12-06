@@ -351,8 +351,9 @@ pub struct DuelSession {
     mind: Mind,
     /// When the NPC's next line may go.
     chat_free: Instant,
-    /// The language model speaking for the NPC this duel (crate::llm_voice): what its calls came to, for the log line at the end.
-    llm: Option<Arc<crate::llm_voice::Stats>>,
+    /// The language model playing or speaking for the NPC this duel (crate::llm_voice, crate::llm_brain): what its calls
+    /// came to, and the NPC's name, for the log line at the end.
+    llm: Option<(Arc<crate::llm_voice::Stats>, String)>,
     /// The player's chat with that NPC (#124), lent to the front connection through the hub while the duel lasts.
     npc_chat: Option<Arc<crate::llm_voice::NpcChat>>,
     /// For the NPC duel's log: the janken as the player saw it {result, the NPC's hand, the player's}, who went first,
@@ -881,7 +882,16 @@ impl DuelSession {
         let base = entry.npc_id.and_then(|id| self.world.npc_styles.get(&id)).cloned().unwrap_or_default();
         let npc_style = crate::npc::against(&base, &avatar);
         let blind = base["sees"] == true && npc_style["sees"] == false;
-        let mut brain = mind::brain(&npc_style);
+        // The language model for this NPC (#121, #123), if the host turned one on for it: it plays its moves (the bot under it,
+        // and answering whenever the model can't), and speaks for it, by the settings and the saved provider.
+        let names = Arc::new(self.world.card_names.clone());
+        let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned();
+        let llm = npc_name.as_deref().and_then(|name| Llm::for_duel(&self.world.settings.now(), self.world.llm_provider.as_ref(), name));
+        self.llm = llm.as_ref().map(|l| (l.stats.clone(), l.npc().to_string()));
+        let mut brain: Box<dyn mind::Brain> = match &llm {
+            Some(l) if l.plays != crate::settings::LlmPlay::Off => Box::new(crate::llm_brain::LlmBrain::new(l.clone(), npc_style.clone(), names.clone(), npc_team as usize)),
+            _ => mind::brain(&npc_style),
+        };
         if let Some(delay) = self.slow_decisions {
             brain = Box::new(mind::SlowBrain { inner: brain, delay });
         }
@@ -914,7 +924,7 @@ impl DuelSession {
         let view = self.world.card_view();
         let (mut translator, mut table) = npc_translator(first, [&entry.deck.main, &npc.main], view.cards.clone());
         translator.field_pictures = self.world.field_pictures.clone();
-        translator.card_names = std::sync::Arc::new(self.world.card_names.clone());
+        translator.card_names = names;
         translator.lang = self.player_id.and_then(|id| self.hub.locked().lang_of(id)).unwrap_or(1);
         if self.world.duel_check {
             // The NPC's hidden cards' rows, from a translator that hides nothing (the same uids in the same order).
@@ -978,21 +988,19 @@ impl DuelSession {
         self.history.clear();
         let player = self.player_id.and_then(|id| self.hub.locked().front_of(id));
         let you = player.as_ref().map(|(name, _)| name.clone()).unwrap_or_default();
-        let world = self.world.clone();
-        self.llm = None;
         self.end_chat();
+        // Players are told when a model plays or speaks for the NPC (#125).
+        if let (Some(llm), Some((_, outbox))) = (&llm, &player) {
+            for line in llm.notice() {
+                let _ = outbox.send(banter::line_from("Server", &line));
+            }
+        }
         self.mind.banter = entry.npc_id.and_then(|id| {
             let name = self.world.npc_names.get(&id)?;
             let mut banter = Banter::of(name, npc_team as u64, &you, seed.rotate_left(17))?;
             if blind { banter = banter.blind(); }
-            // The language model's voice (#123) over the lines file, for the NPCs the host named; players are told (#125).
-            if let Some(llm) = Llm::of(&world.settings.now(), world.llm_provider.as_ref(), name) {
-                if let Some((_, outbox)) = &player {
-                    for line in llm.notice() {
-                        let _ = outbox.send(banter::line_from("Server", &line));
-                    }
-                }
-                self.llm = Some(llm.stats.clone());
+            // The language model's voice (#123) over the lines file, for the NPCs the host named.
+            if let Some(llm) = llm.filter(|l| l.speaks) {
                 // And what the player types in the duel's chat window is theirs to answer (#124).
                 if let (Some(id), Some((_, outbox))) = (self.player_id, &player) {
                     let chat = Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), id, &you, outbox.clone()));
@@ -1122,10 +1130,15 @@ impl DuelSession {
                         if self.mind.brain.slow(last) {
                             self.send_piece(engine, &mut lead, &mut out, &mut said, &mut client_free);
                         }
-                        self.mind.brain.decide(engine, last).unwrap_or_else(|e| {
+                        let decided = self.mind.brain.decide(engine, last).unwrap_or_else(|e| {
                             tracing::warn!("duel bot ({}): {e}; the NPC plays by the simple rules", self.mind.brain.name());
                             response
-                        })
+                        });
+                        // A line the model gave with its move (#121) goes to the chat where the events so far end.
+                        if let (Some(text), Some((b, ..))) = (self.mind.brain.take_say(), self.mind.banter.as_mut()) {
+                            said.extend(b.inject(&text));
+                        }
+                        decided
                     };
                     answer = engine.respond(response)
                 }
@@ -1234,7 +1247,7 @@ impl DuelSession {
 
     /// The one log line of the language model's calls this duel (#125), once.
     fn log_llm(&self) {
-        if let (Some(stats), Some((_, _, name))) = (&self.llm, &self.mind.banter) {
+        if let Some((stats, name)) = &self.llm {
             stats.log_once(name);
         }
     }
