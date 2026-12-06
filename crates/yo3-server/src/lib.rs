@@ -35,6 +35,7 @@ pub mod profile;
 pub mod banlists;
 pub mod player_banlists;
 pub mod banter;
+pub mod mind;
 pub mod translate;
 mod card_options;
 pub mod front;

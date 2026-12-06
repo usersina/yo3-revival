@@ -694,6 +694,10 @@ the Extra Deck's summons), so copies rebuilt from the start are slow, and the bo
 
 How it is built (`crates/yo3-engine/src/bot`):
 
+- **The NPC's mind** (`crates/yo3-server/src/mind.rs`, #117): the server's side of an NPC. Its `Brain` answers the
+  engine's prompts for the NPC's seat (`EngineBrain`: the engine's `think` with the character's style, so every brain
+  below is one engine brain to the server) and its `Voice` gives the words at the moments `banter.rs` finds
+  (`LinesVoice`: `npc_lines.txt`). A character names them (`brain`, `voice` in `npc_characters.json`).
 - **Brains** (`brain.rs`): one interface, `Brain::decide`, for every way an NPC decides. `search` (the default) tries
   each option that matters in a copy of the duel; `rules` answers by the rules of thumb alone (`policy.rs`);
   `placeholder` is the first legal choice (`yo3_ocg::placeholder`, the same code the server's duel check plays with).

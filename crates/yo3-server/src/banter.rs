@@ -9,6 +9,9 @@
 //!
 //! The engine runs a whole turn at once and the client then plays it out, so each line carries how far into those
 //! events it belongs (`Said::after`, a rough pace per event), and the session sends it then.
+//!
+//! [`Banter`] finds the moments and decides when the NPC may speak; the words are its voice's (crate::mind::Voice):
+//! [`LinesVoice`], the lines file, unless the character names another.
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -17,6 +20,7 @@ use yo3_proto::{Message, Value};
 
 use crate::engine::Engine;
 use crate::front::World;
+use crate::mind::{Dice, Moment, Voice};
 use crate::ocg::message::{Event, Loc};
 use crate::ocg::msg;
 
@@ -130,20 +134,19 @@ pub fn line_from(speaker: &str, text: &str) -> Message {
     Message::reply(0x2455).item(line)
 }
 
-/// One NPC's voice through one duel.
+/// When one NPC speaks through one duel: the moments in the engine's messages, the chance and the turn's allowance at
+/// each, and how far into the client's events each line belongs. Its voice gives the words.
 pub struct Banter {
-    lines: &'static Lines,
+    voice: Box<dyn Voice>,
     you: String,
     /// The NPC's engine team.
     npc: u64,
-    rng: u64,
+    dice: Dice,
     turns: u32,
     turn_player: Option<u64>,
     said_this_turn: u32,
     /// Kinds said this turn: one line of a kind a turn.
     kinds_this_turn: HashSet<&'static str>,
-    /// Each kind's last line, not said twice in a row.
-    last: HashMap<&'static str, usize>,
     /// Kinds said at least once: the first time a moment comes, the NPC always speaks.
     said_once: HashSet<&'static str>,
     aces: HashSet<u16>,
@@ -155,25 +158,28 @@ pub struct Banter {
 }
 
 impl Banter {
-    /// The banter of the NPC named `npc_name` (none if it has no lines) for engine team `npc`, to the player `you`.
-    pub fn new(npc_name: &str, npc: u64, you: &str, seed: u64) -> Option<Banter> {
-        let lines = table().get(npc_name)?;
-        Some(Banter {
-            lines,
+    /// The banter of an NPC speaking with `voice` for engine team `npc`, to the player `you`.
+    pub fn new(voice: Box<dyn Voice>, npc: u64, you: &str, seed: u64) -> Banter {
+        Banter {
+            voice,
             you: you.to_string(),
             npc,
-            rng: seed | 1,
+            dice: Dice::new(seed),
             turns: 0,
             turn_player: None,
             said_this_turn: 0,
             kinds_this_turn: HashSet::new(),
-            last: HashMap::new(),
             said_once: HashSet::new(),
             aces: HashSet::new(),
             clock: 0.0,
             over: false,
             blind: false,
-        })
+        }
+    }
+
+    /// The banter of the NPC named `npc_name` with its own voice (crate::mind::voice; none if it has nothing to say).
+    pub fn of(npc_name: &str, npc: u64, you: &str, seed: u64) -> Option<Banter> {
+        Some(Banter::new(crate::mind::voice(npc_name)?, npc, you, seed))
     }
 
     /// This NPC can't read the player (they wear the Millennium Eye): its `blind_greet`, `blind` and `blind_lose`
@@ -237,7 +243,7 @@ impl Banter {
                 // an ace), once a duel, when the NPC activates or summons it.
                 Some(Event::Chaining(c)) if c.loc.controller == self.npc => self.trump(cid(&c.loc), duel),
                 Some(Event::Summoning(a) | Event::SpSummoning(a) | Event::FlipSummoning(a)) if a.loc.controller == self.npc
-                    && self.trump_line(cid(&a.loc), duel).is_some() => self.trump(cid(&a.loc), duel),
+                    && self.is_trump(cid(&a.loc), duel) => self.trump(cid(&a.loc), duel),
                 Some(Event::Summoning(a) | Event::SpSummoning(a) | Event::FlipSummoning(a)) if a.loc.controller == self.npc => {
                     let ace = cid(&a.loc).filter(|&c| duel.card_atk(c) >= ACE_ATK && !self.aces.contains(&c));
                     let card = ace.and_then(|c| duel.card_name(c).map(|n| (c, n.to_string())));
@@ -269,31 +275,31 @@ impl Banter {
         out
     }
 
-    /// The `trump` line for this card, if it is one of the character's trump cards and not hailed yet this duel.
-    fn trump_line(&self, cid: Option<u16>, duel: &(impl Duel + ?Sized)) -> Option<&'static str> {
-        let cid = cid.filter(|c| !self.aces.contains(c))?;
-        let name = duel.card_name(cid)?;
-        self.lines.get("trump")?.iter().find_map(|l| l.split_once('|').filter(|(card, _)| card.trim().eq_ignore_ascii_case(name)).map(|(_, said)| said.trim()))
+    /// Whether this card is one of the character's trump cards (its voice's) and not hailed yet this duel.
+    fn is_trump(&self, cid: Option<u16>, duel: &(impl Duel + ?Sized)) -> bool {
+        let name = cid.filter(|c| !self.aces.contains(c)).and_then(|c| duel.card_name(c));
+        name.is_some_and(|name| self.voice.trump(name))
     }
 
-    /// Hails a trump card (`trump_line`), as a reaction, once a duel.
+    /// Hails a trump card, as a reaction, once a duel.
     fn trump(&mut self, cid: Option<u16>, duel: &(impl Duel + ?Sized)) -> Option<String> {
-        let said = self.trump_line(cid, duel)?;
-        if self.said_this_turn >= PER_TURN {
+        if !self.is_trump(cid, duel) || self.said_this_turn >= PER_TURN {
             return None;
         }
+        let card = duel.card_name(cid?)?;
+        let said = self.voice.say(&Moment { kind: "trump", card: Some(card), you: &self.you }, &mut self.dice)?;
         self.aces.insert(cid?);
         self.said_this_turn += 1;
-        Some(said.replace("{you}", &self.you))
+        Some(said)
     }
 
     fn has(&self, kind: &str) -> bool {
-        self.lines.get(kind).is_some_and(|l| !l.is_empty())
+        self.voice.speaks(kind)
     }
 
     /// Whether to speak at this moment: always the first time, then by `p`.
     fn chance(&mut self, kind: &'static str, p: f64) -> bool {
-        let roll = (self.next() % 1000) as f64 / 1000.0;
+        let roll = (self.dice.roll() % 1000) as f64 / 1000.0;
         !self.said_once.contains(kind) || roll < p
     }
 
@@ -312,27 +318,64 @@ impl Banter {
         Some(text)
     }
 
-    /// One of the `kind` lines with its names filled in.
+    /// The voice's words at a `kind` moment about `card`.
     fn say(&mut self, kind: &'static str, card: Option<&str>) -> Option<String> {
-        let lines = self.lines.get(kind).filter(|l| !l.is_empty())?;
-        let mut i = (self.next() % lines.len() as u64) as usize;
+        self.voice.say(&Moment { kind, card, you: &self.you }, &mut self.dice)
+    }
+
+    fn pick(&mut self, cards: &[u16]) -> Option<u16> {
+        (!cards.is_empty()).then(|| cards[(self.dice.roll() % cards.len() as u64) as usize])
+    }
+}
+
+/// The lines file's voice (`npc_lines.txt`): one of the character's lines of the moment's kind, never the same one
+/// twice running, with `{card}` and `{you}` filled in; a `trump: Card | line` for each trump card.
+pub struct LinesVoice {
+    lines: &'static Lines,
+    /// Each kind's last line, not said twice in a row.
+    last: HashMap<&'static str, usize>,
+}
+
+impl LinesVoice {
+    /// The voice of the character named `name`, if the file has lines for it.
+    pub fn of(name: &str) -> Option<LinesVoice> {
+        Some(LinesVoice { lines: table().get(name)?, last: HashMap::new() })
+    }
+
+    /// The trump line for `card`, if it is one of the character's trump cards.
+    fn trump_line(&self, card: &str) -> Option<&'static str> {
+        self.lines.get("trump")?.iter().find_map(|l| l.split_once('|').filter(|(c, _)| c.trim().eq_ignore_ascii_case(card)).map(|(_, said)| said.trim()))
+    }
+}
+
+impl Voice for LinesVoice {
+    fn name(&self) -> &'static str {
+        "lines"
+    }
+
+    fn speaks(&self, kind: &str) -> bool {
+        self.lines.get(kind).is_some_and(|l| !l.is_empty())
+    }
+
+    fn trump(&self, card: &str) -> bool {
+        self.trump_line(card).is_some()
+    }
+
+    fn say(&mut self, moment: &Moment, dice: &mut Dice) -> Option<String> {
+        if moment.kind == "trump" {
+            return self.trump_line(moment.card?).map(|said| said.replace("{you}", moment.you));
+        }
+        let (&kind, lines) = self.lines.get_key_value(moment.kind).filter(|(_, l)| !l.is_empty())?;
+        let mut i = (dice.roll() % lines.len() as u64) as usize;
         if lines.len() > 1 && self.last.get(kind) == Some(&i) {
             i = (i + 1) % lines.len();
         }
         self.last.insert(kind, i);
         let pick = lines[i];
-        if pick.contains("{card}") && card.is_none() {
+        if pick.contains("{card}") && moment.card.is_none() {
             return None;
         }
-        Some(pick.replace("{card}", card.unwrap_or_default()).replace("{you}", &self.you))
-    }
-
-    fn pick(&mut self, cards: &[u16]) -> Option<u16> {
-        (!cards.is_empty()).then(|| cards[(self.next() % cards.len() as u64) as usize])
-    }
-
-    fn next(&mut self) -> u64 {
-        crate::duel::next(&mut self.rng)
+        Some(pick.replace("{card}", moment.card.unwrap_or_default()).replace("{you}", moment.you))
     }
 }
 
@@ -422,7 +465,7 @@ mod tests {
 
     #[test]
     fn pegasus_reads_your_hand_and_sees_what_you_set() {
-        let mut b = Banter::new("Maximillion Pegasus", 1, "Tester", 7).unwrap();
+        let mut b = Banter::of("Maximillion Pegasus", 1, "Tester", 7).unwrap();
         let greet = b.greet();
         assert!(greet[0].text.contains("Tester") || !greet[0].text.contains("{you}"));
         let mut d = duel();
@@ -439,13 +482,13 @@ mod tests {
     fn dartz_hails_the_seal_of_orichalcos_once() {
         // A trump card no ATK makes an ace (a Field Spell): `trump: Card | line`, said when the NPC activates it, once.
         let mut d = duel();
-        let mut b = Banter::new("Dartz", 1, "Tester", 7).unwrap();
+        let mut b = Banter::of("Dartz", 1, "Tester", 7).unwrap();
         let seal = json!({ "type": msg::CHAINING, "cid": 5, "controller": 1, "location": 8, "sequence": 5, "position": 5, "chain_size": 1 });
         let said = b.observe(std::slice::from_ref(&seal), &mut d);
         assert_eq!(said.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), ["The Seal is cast! Your soul is the price, Tester."]);
         assert!(b.observe(&[json!({ "type": msg::NEW_TURN, "player": 1 }), seal.clone()], &mut d).iter().all(|s| !s.text.contains("Seal is cast")));
         let theirs = json!({ "type": msg::CHAINING, "cid": 5, "controller": 0, "location": 8, "sequence": 5, "position": 5, "chain_size": 1 });
-        let mut fresh = Banter::new("Dartz", 1, "Tester", 7).unwrap();
+        let mut fresh = Banter::of("Dartz", 1, "Tester", 7).unwrap();
         assert!(fresh.observe(&[theirs], &mut d).is_empty(), "the player's Seal is no trump of his");
     }
 
@@ -453,7 +496,7 @@ mod tests {
     fn the_millennium_eye_leaves_pegasus_blind() {
         // A player wearing the Millennium Eye (crate::npc::wears_millennium_eye): Pegasus can't read them, and says so.
         let mut d = duel();
-        let mut b = Banter::new("Maximillion Pegasus", 1, "Tester", 7).unwrap().blind();
+        let mut b = Banter::of("Maximillion Pegasus", 1, "Tester", 7).unwrap().blind();
         let peg = &table()["Maximillion Pegasus"];
         let greet = b.greet();
         assert!(peg["blind_greet"].iter().any(|l| l.replace("{you}", "Tester") == greet[0].text), "{greet:?}");
@@ -466,21 +509,21 @@ mod tests {
         assert!(said.iter().any(|s| peg["blind"].contains(&s.text.as_str())), "he notices he can't see: {said:?}");
         let said = b.observe(&[json!({ "type": msg::WIN, "player": 0, "reason": 1 })], &mut d);
         assert!(peg["blind_lose"].contains(&said[0].text.as_str()), "{said:?}");
-        let kaiba = Banter::new("Seto Kaiba", 1, "Tester", 7).unwrap().blind();
+        let kaiba = Banter::of("Seto Kaiba", 1, "Tester", 7).unwrap().blind();
         assert!(!kaiba.blind, "only a character who sees can be blinded");
     }
 
     #[test]
     fn only_pegasus_sees_and_only_the_heroes_call_on_their_cards() {
         let mut d = duel();
-        let mut kaiba = Banter::new("Seto Kaiba", 1, "Tester", 7).unwrap();
+        let mut kaiba = Banter::of("Seto Kaiba", 1, "Tester", 7).unwrap();
         let set = json!({ "type": msg::SET, "cid": 1, "controller": 0, "location": 8, "sequence": 0, "position": 10 });
         let turn = json!({ "type": msg::NEW_TURN, "player": 1 });
         let draw = json!({ "type": msg::DRAW, "player": 1, "drawn": [{ "cid": 4 }] });
         let said = kaiba.observe(&[set.clone(), turn.clone(), draw.clone()], &mut d);
         assert!(said.iter().all(|s| !s.text.contains("Mirror Force") && !s.text.contains("Dark Magician")), "{said:?}");
         assert!(said.is_empty(), "Kaiba has nothing to say about a draw: {said:?}");
-        let mut yugi = Banter::new("Yami Yugi", 1, "Tester", 7).unwrap();
+        let mut yugi = Banter::of("Yami Yugi", 1, "Tester", 7).unwrap();
         let said = yugi.observe(&[turn, draw], &mut d);
         assert_eq!(said.len(), 1, "his first draw: {said:?}");
         assert!(table()["Yami Yugi"]["heart"].contains(&said[0].text.as_str()));
@@ -489,7 +532,7 @@ mod tests {
     #[test]
     fn an_ace_is_named_once_and_the_end_speaks_for_the_winner() {
         let mut d = duel();
-        let mut kaiba = Banter::new("Seto Kaiba", 0, "Tester", 3).unwrap();
+        let mut kaiba = Banter::of("Seto Kaiba", 0, "Tester", 3).unwrap();
         let summon = json!({ "type": msg::SPSUMMONING, "cid": 3, "controller": 0, "location": 4, "sequence": 2, "position": 1 });
         let said = kaiba.observe(&[json!({ "type": msg::NEW_TURN, "player": 0 }), summon.clone()], &mut d);
         assert!(said.iter().any(|s| s.text.contains("Blue-Eyes White Dragon")), "{said:?}");
@@ -500,7 +543,7 @@ mod tests {
         let said = kaiba.observe(&[json!({ "type": msg::WIN, "player": 0, "reason": 1 })], &mut d);
         assert!(table()["Seto Kaiba"]["win"].contains(&said[0].text.as_str()), "{said:?}");
         assert!(kaiba.observe(&[json!({ "type": msg::NEW_TURN, "player": 0 })], &mut d).is_empty(), "nothing after the end");
-        let mut lost = Banter::new("Seto Kaiba", 0, "Tester", 3).unwrap();
+        let mut lost = Banter::of("Seto Kaiba", 0, "Tester", 3).unwrap();
         let said = lost.observe(&[json!({ "type": msg::WIN, "player": 1, "reason": 1 })], &mut d);
         assert!(table()["Seto Kaiba"]["lose"].contains(&said[0].text.replace("Tester", "{you}").as_str()), "{said:?}");
     }
@@ -508,7 +551,7 @@ mod tests {
     #[test]
     fn a_kind_speaks_once_a_turn_and_never_the_same_line_twice_running() {
         let mut d = duel();
-        let mut b = Banter::new("Maximillion Pegasus", 1, "Tester", 5).unwrap();
+        let mut b = Banter::of("Maximillion Pegasus", 1, "Tester", 5).unwrap();
         let set = |c: u16| json!({ "type": msg::SET, "cid": c, "controller": 0, "location": 8, "sequence": 0, "position": 10 });
         let said = b.observe(&[json!({ "type": msg::NEW_TURN, "player": 0 }), set(1), set(4)], &mut d);
         assert_eq!(said.len(), 1, "one Set named a turn: {said:?}");
@@ -526,7 +569,7 @@ mod tests {
         // Live: Yami Yugi's taunt and his Heart of the Cards draw used the turn's two lines, and his winning direct
         // attack went unsaid.
         let mut d = duel();
-        let mut b = Banter::new("Yami Yugi", 1, "Tester", 9).unwrap();
+        let mut b = Banter::of("Yami Yugi", 1, "Tester", 9).unwrap();
         b.observe(&[json!({ "type": msg::NEW_TURN, "player": 1 }), json!({ "type": msg::NEW_TURN, "player": 0 })], &mut d);
         let batch = [
             json!({ "type": msg::NEW_TURN, "player": 1 }),
@@ -540,10 +583,74 @@ mod tests {
         assert_eq!(said.len(), 3, "the taunt and two reactions; the third reaction waits: {said:?}");
     }
 
+    /// A long duel's engine messages for the golden test: turns both ways, draws, Sets, small and big summons, a trump
+    /// card, direct attacks, heavy damage, then the end.
+    fn long_duel(npc: u64) -> Vec<Vec<Json>> {
+        let you = 1 - npc;
+        let mut batches = vec![];
+        for turn in 0..14u64 {
+            let player = if turn % 2 == 0 { you } else { npc };
+            let mut batch = vec![json!({ "type": msg::NEW_TURN, "player": player })];
+            batch.push(json!({ "type": msg::DRAW, "player": player, "drawn": [{ "cid": 4 }] }));
+            let card = [2u16, 3, 4, 5][(turn % 4) as usize];
+            if player == you {
+                batch.push(json!({ "type": msg::SET, "cid": 1, "controller": you, "location": 8, "sequence": 0, "position": 10 }));
+                batch.push(json!({ "type": msg::SUMMONING, "cid": card, "controller": you, "location": 4, "sequence": 0, "position": 1 }));
+                batch.push(json!({ "type": msg::DAMAGE, "player": npc, "amount": 1000 * (turn % 3 + 1) }));
+            } else {
+                batch.push(json!({ "type": msg::CHAINING, "cid": 5, "controller": npc, "location": 8, "sequence": 5, "position": 5, "chain_size": 1 }));
+                let summon = if turn % 3 == 0 { msg::SPSUMMONING } else { msg::SUMMONING };
+                batch.push(json!({ "type": summon, "cid": card, "controller": npc, "location": 4, "sequence": 1, "position": 1 }));
+                batch.push(json!({ "type": msg::ATTACK, "card": { "controller": npc }, "target": null }));
+                batch.push(json!({ "type": msg::DAMAGE, "player": you, "amount": 2500 }));
+            }
+            batches.push(batch);
+        }
+        batches.push(vec![json!({ "type": msg::WIN, "player": you, "reason": 1 })]);
+        batches
+    }
+
+    /// Every line of a long duel for a few characters and seeds, as `NAME seed: after | text` lines.
+    fn long_duels() -> String {
+        let mut out = String::new();
+        for (name, blind) in [("Maximillion Pegasus", false), ("Maximillion Pegasus", true), ("Yami Yugi", false), ("Seto Kaiba", false), ("Dartz", false), ("Joey Wheeler", false)] {
+            for (npc, seed) in [(1u64, 7u64), (0, 12345)] {
+                let mut d = Fake { hand: vec![2, 3] };
+                let b = Banter::of(name, npc, "Tester", seed).unwrap();
+                let mut b = if blind { b.blind() } else { b };
+                let mut said = b.greet();
+                for batch in long_duel(npc) {
+                    b.begin();
+                    said.extend(b.observe(&batch, &mut d));
+                }
+                for s in said {
+                    out.push_str(&format!("{name}{} {seed}: {:.1} | {}\n", if blind { " (blind)" } else { "" }, s.after, s.text));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_lines_of_a_long_duel_stay_the_same() {
+        // The words NPCs say for a given seed, kept through changes to how moments and voices are split (#118).
+        // `YO3_BLESS=1` rewrites the golden file after a deliberate change.
+        let got = long_duels();
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/banter_golden.txt");
+        if std::env::var_os("YO3_BLESS").is_some() {
+            std::fs::write(path, &got).unwrap();
+        }
+        let want = std::fs::read_to_string(path).unwrap();
+        for (i, (g, w)) in got.lines().zip(want.lines()).enumerate() {
+            assert_eq!(g, w, "line {}", i + 1);
+        }
+        assert_eq!(got.lines().count(), want.lines().count());
+    }
+
     #[test]
     fn a_turn_says_at_most_two_lines() {
         let mut d = duel();
-        let mut b = Banter::new("Maximillion Pegasus", 1, "Tester", 11).unwrap();
+        let mut b = Banter::of("Maximillion Pegasus", 1, "Tester", 11).unwrap();
         let mut batch = vec![json!({ "type": msg::NEW_TURN, "player": 1 })];
         for c in [2u16, 3] {
             batch.push(json!({ "type": msg::SUMMONING, "cid": c, "controller": 1, "location": 4, "sequence": 0, "position": 1 }));

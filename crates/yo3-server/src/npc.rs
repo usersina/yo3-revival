@@ -4,7 +4,7 @@
 //! attacks whenever it can), `caution` 0..1 (weighs threats, needs more to spend a card), `sees`: the opponent's
 //! face-down monsters and Set cards (not a player wearing the Millennium Eye, `against`). Each era's hero has the Heart
 //! of the Cards (`skills`: the engine's skills.lua): before each draw, the card he needs most goes on top of his Deck.
-//! Each character is one record of `npc_characters.json` (its numbers, skills, brain and plan); its lines are in
+//! Each character is one record of `npc_characters.json` (its numbers, skills, brain, voice and plan); its lines are in
 //! `npc_lines.txt` (banter.rs).
 use serde_json::{Value as Json, json};
 
@@ -29,6 +29,9 @@ pub struct Character {
     /// How it decides, when not by the look-ahead (the engine's bot::brain: `rules`, `placeholder`).
     #[serde(default)]
     pub brain: Option<String>,
+    /// What it says (crate::mind::VOICES; none: the lines file, `npc_lines.txt`).
+    #[serde(default)]
+    pub voice: Option<String>,
     /// Its decks' game plan (the engine's bot::plan): the bosses it plays toward and the cards that bring them out.
     #[serde(default)]
     pub plan: Option<Json>,
@@ -105,6 +108,7 @@ mod tests {
             assert!(names.insert(&c.name), "{} twice", c.name);
             assert!((-1.0..=1.0).contains(&c.aggression) && (0.0..=1.0).contains(&c.caution), "{}", c.name);
             assert!(c.skills.iter().all(|s| ["heart_of_the_cards", "destiny_draw"].contains(&s.as_str())), "{}", c.name);
+            assert!(c.voice.as_deref().is_none_or(|v| crate::mind::VOICES.contains(&v)), "{}", c.name);
         }
         assert_eq!(characters().len(), 59);
     }

@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use yo3_proto::{Message, Packet, Value};
 
 use crate::banter::{self, Banter, Said};
+use crate::mind::{self, Mind};
 use crate::engine::{Answer, Engine};
 use crate::front::{Deck, DuelEntry, Ended, Hub, Outbox, SINGLE_MODE, World};
 use crate::table::Table;
@@ -344,10 +345,10 @@ pub struct DuelSession {
     closed: bool,
     /// The duel check (`--duel-check`): the client's view of the NPC duel, compared with the engine after each step.
     check: Option<crate::duelcheck::ClientModel>,
-    /// The NPC's lines in the chat window (crate::banter), its npc_id and name, and when the next line may go.
-    banter: Option<(Banter, u32, String)>,
-    /// The NPC's duel bot style for this duel (crate::npc::against: Pegasus can't see a Millennium Eye wearer).
-    npc_style: serde_json::Value,
+    /// The NPC's mind (crate::mind): its brain, with this duel's style (crate::npc::against: Pegasus can't see a
+    /// Millennium Eye wearer), and its lines in the chat window (crate::banter) with its npc_id and name.
+    mind: Mind,
+    /// When the NPC's next line may go.
     chat_free: Instant,
     /// For the NPC duel's log: the janken as the player saw it {result, the NPC's hand, the player's}, who went first,
     /// and every engine message of the duel.
@@ -403,8 +404,7 @@ impl DuelSession {
             peer: None,
             closed: false,
             check: None,
-            banter: None,
-            npc_style: serde_json::Value::Null,
+            mind: Mind::default(),
             chat_free: Instant::now(),
             janken_seen: [0; 3],
             first: None,
@@ -845,9 +845,10 @@ impl DuelSession {
         let npc_team = if first == CLIENT { 1 } else { 0 };
         let avatar = self.player_id.and_then(|id| self.hub.locked().avatar_of(id)).unwrap_or_default();
         let base = entry.npc_id.and_then(|id| self.world.npc_styles.get(&id)).cloned().unwrap_or_default();
-        self.npc_style = crate::npc::against(&base, &avatar);
-        let blind = base["sees"] == true && self.npc_style["sees"] == false;
-        let style = Some(&self.npc_style);
+        let npc_style = crate::npc::against(&base, &avatar);
+        let blind = base["sees"] == true && npc_style["sees"] == false;
+        self.mind = Mind { brain: mind::brain(&npc_style), banter: None };
+        let style = Some(&npc_style);
         let mut skills: Vec<(u32, String)> = style.and_then(|s| s["skills"].as_array()).into_iter().flatten()
             .filter_map(|s| s.as_str()).map(|s| (npc_team, s.to_string())).collect();
         // Destiny Draw (#71): the host's option, for the player in a casual duel against the computer only (not an
@@ -939,12 +940,12 @@ impl DuelSession {
         self.history.clear();
         let player = self.player_id.and_then(|id| self.hub.locked().front_of(id));
         let you = player.map(|(name, _)| name).unwrap_or_default();
-        self.banter = entry.npc_id.and_then(|id| {
+        self.mind.banter = entry.npc_id.and_then(|id| {
             let name = self.world.npc_names.get(&id)?;
-            let banter = Banter::new(name, npc_team as u64, &you, seed.rotate_left(17))?;
+            let banter = Banter::of(name, npc_team as u64, &you, seed.rotate_left(17))?;
             Some((if blind { banter.blind() } else { banter }, id, name.clone()))
         });
-        let greet = self.banter.as_mut().map(|(b, ..)| b.greet()).unwrap_or_default();
+        let greet = self.mind.banter.as_mut().map(|(b, ..)| b.greet()).unwrap_or_default();
         self.speak(greet);
         let mut out = vec![setup(first, &entry.deck, &npc)];
         out.extend(table);
@@ -985,11 +986,10 @@ impl DuelSession {
     }
 
     fn advance(&mut self, mut answer: std::io::Result<Answer>) -> Vec<Message> {
-        let style = self.npc_style.clone();
         let Some((engine, translator)) = self.engine.as_mut() else { return vec![] };
         let mut out = vec![];
         let mut said: Vec<Said> = vec![];
-        if let Some((b, ..)) = self.banter.as_mut() { b.begin(); }
+        if let Some((b, ..)) = self.mind.banter.as_mut() { b.begin(); }
         let mut failed = false;
         let mut repeats = Repeats::default();
         // Each round answers one prompt; a duel needs far fewer between two of the client's choices.
@@ -1014,7 +1014,7 @@ impl DuelSession {
             if let Some(model) = self.check.as_mut() { model.observe_engine(&a.messages); }
             self.history.extend(a.messages.iter().cloned());
             out.extend(translator.events(&a.messages));
-            if let Some((b, ..)) = self.banter.as_mut() {
+            if let Some((b, ..)) = self.mind.banter.as_mut() {
                 said.extend(b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world }));
             }
             let last = a.messages.last();
@@ -1027,7 +1027,7 @@ impl DuelSession {
             // Tag duels (#97): the player's partner's prompts are the bot's.
             let team = last["player"].as_u64().unwrap_or(0);
             if translator.prompted(last) && translator.partner_playing(team) {
-                let response = engine.think(style.clone()).unwrap_or_default();
+                let response = self.mind.brain.decide(engine, last).unwrap_or_default();
                 answer = engine.respond(response);
                 continue;
             }
@@ -1038,13 +1038,14 @@ impl DuelSession {
                         failed = true;
                         break;
                     }
-                    // The NPC's own choices come from the duel bot (crates/yo3-engine/src/bot); the translator's
-                    // answer stays for the prompts the client has no window for, and if the engine can't think.
+                    // The NPC's own choices come from its brain (crate::mind: the duel bot, crates/yo3-engine/src/bot);
+                    // the translator's answer stays for the prompts the client has no window for, and if the brain
+                    // can't answer.
                     let response = if translator.prompted(last) {
                         response
                     } else {
-                        engine.think(style.clone()).unwrap_or_else(|e| {
-                            tracing::warn!("duel bot: {e}; the NPC plays by the simple rules");
+                        self.mind.brain.decide(engine, last).unwrap_or_else(|e| {
+                            tracing::warn!("duel bot ({}): {e}; the NPC plays by the simple rules", self.mind.brain.name());
                             response
                         })
                     };
@@ -1082,7 +1083,7 @@ impl DuelSession {
     /// Sends the NPC's lines to the player's chat window, each when the client should be showing its moment (and
     /// some time after the one before).
     fn speak(&mut self, said: Vec<Said>) {
-        let (Some(player_id), Some((_, npc_id, name)), false) = (self.player_id, self.banter.as_ref(), said.is_empty()) else { return };
+        let (Some(player_id), Some((_, npc_id, name)), false) = (self.player_id, self.mind.banter.as_ref(), said.is_empty()) else { return };
         let Some((_, outbox)) = self.hub.locked().front_of(player_id) else { return };
         let now = Instant::now();
         let mut lines = vec![];

@@ -159,7 +159,7 @@ fn pegasus_reads_a_real_duel_and_says_so() {
     let theirs: Vec<&str> = kaiba.0.iter().chain(&kaiba.1).filter_map(|c| world.card_names.get(c)).map(String::as_str).collect();
     let mut engine = Engine::start(&engine_dir).expect("the engine program runs");
     let mut answer = engine.new_duel_with(5, 8000, [(&kaiba.0, &kaiba.1), (&pegasus.0, &pegasus.1)], &world.card_names, &[]).unwrap();
-    let mut banter = Banter::new("Maximillion Pegasus", 1, "Tester", 5).expect("his lines");
+    let mut banter = Banter::of("Maximillion Pegasus", 1, "Tester", 5).expect("his lines");
     let mut said: Vec<String> = banter.greet().into_iter().map(|s| s.text).collect();
     for _ in 0..6000 {
         said.extend(banter.observe(&answer.messages, &mut Live { engine: &mut engine, world: &world }).into_iter().map(|s| s.text));
