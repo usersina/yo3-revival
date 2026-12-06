@@ -14,6 +14,8 @@ __pycache__/
 /engine/node_modules/
 
 /.env
+# Language-model provider keys for live NPC minds checks (docs/npc-minds.md)
+/providers.env
 
 /deploy/ansible/inventory.ini
 /deploy/ansible/config.yml
