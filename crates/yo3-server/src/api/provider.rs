@@ -16,7 +16,10 @@ use crate::store::{self, AuditRow, Receipt};
 /// How long the model list may take.
 const MODELS_WAIT: Duration = Duration::from_secs(10);
 /// How long each step of the test may take (a local model's first answer loads it).
-const TEST_WAIT: Duration = Duration::from_secs(60);
+const TEST_WAIT: Duration = Duration::from_secs(55);
+/// The longest a test takes: its two steps (the model list, then the chat with its JSON fallbacks) and a margin. The
+/// admin API's callers wait this long for it (a cold qwen3:4b on a CPU took over 30 s), within nginx's 120 s.
+pub const TEST_LONGEST: Duration = Duration::from_secs(2 * TEST_WAIT.as_secs() + 5);
 /// The longest model name taken.
 const MODEL_MAX: usize = 200;
 
@@ -322,6 +325,14 @@ fn hmac(key: &[u8; 32], text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_test_is_waited_for_within_nginxs_proxy_timeout() {
+        assert!(TEST_LONGEST > Duration::from_secs(30), "a cold local model takes longer than the other operations' 30 s");
+        let nginx = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy/nginx/proxy.conf")).unwrap();
+        let read: u64 = nginx.lines().find_map(|l| l.strip_prefix("proxy_read_timeout ")?.strip_suffix("s;")?.parse().ok()).unwrap();
+        assert!(TEST_LONGEST < Duration::from_secs(read), "the dashboard's Test must answer before nginx gives up");
+    }
     use crate::model::fake::{self, Behaviour};
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};

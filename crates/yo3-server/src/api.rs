@@ -892,7 +892,9 @@ pub fn call_as_request(live: &Live, op: &Op, actor: &str, request_id: &str) -> R
     let actor: String = actor.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').take(40).collect();
     let send = || -> anyhow::Result<Value> {
         let mut stream = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], live.port)), Duration::from_secs(3))?;
-        stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+        // A provider test may wait on a local model loading (provider::TEST_LONGEST); everything else answers in seconds.
+        let within = if matches!(op, Op::TestProvider { .. }) { provider::TEST_LONGEST } else { Duration::from_secs(30) };
+        stream.set_read_timeout(Some(within))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         let body = serde_json::to_vec(op)?;
         write!(stream, "POST {PREFIX}{} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\nX-YO3-Actor: {actor}\r\nIdempotency-Key: {request_id}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
