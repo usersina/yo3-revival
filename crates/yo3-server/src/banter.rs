@@ -76,7 +76,16 @@ fn parse(text: &'static str) -> HashMap<&'static str, Lines> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Said {
     pub after: f64,
+    /// The line, or with `pending` its fallback.
     pub text: String,
+    /// The language model's line for this moment, still being written (crate::llm_voice): sent instead of `text` when it is in
+    /// by the time the client shows the moment (`deliver`).
+    pub pending: Option<crate::llm_voice::Pending>,
+}
+
+/// What goes to the chat window for `said` at `at`: the model's line if it is in by `at` (or `LATE` after), else `text`.
+pub fn deliver(said: &Said, at: std::time::Instant) -> String {
+    said.pending.as_ref().and_then(|p| p.wait_until(at + crate::llm_voice::LATE)).unwrap_or_else(|| said.text.clone())
 }
 
 /// What the banter needs to know about the duel beyond the engine's messages.
@@ -155,6 +164,9 @@ pub struct Banter {
     over: bool,
     /// The player wears the Millennium Eye (crate::npc::wears_millennium_eye): a character who sees can't, and says so.
     blind: bool,
+    /// The language model's line for the line just chosen, taken into its `Said`; and the damage a `hurt` moment is about.
+    pending: Option<crate::llm_voice::Pending>,
+    amount: Option<u64>,
 }
 
 impl Banter {
@@ -174,12 +186,31 @@ impl Banter {
             clock: 0.0,
             over: false,
             blind: false,
+            pending: None,
+            amount: None,
         }
     }
 
     /// The banter of the NPC named `npc_name` with its own voice (crate::mind::voice; none if it has nothing to say).
     pub fn of(npc_name: &str, npc: u64, you: &str, seed: u64) -> Option<Banter> {
         Some(Banter::new(crate::mind::voice(npc_name)?, npc, you, seed))
+    }
+
+    /// This NPC speaks with the language model (crate::llm_voice) over its lines file, which stays its fallback.
+    pub fn llm(mut self, llm: crate::llm_voice::Llm) -> Banter {
+        self.voice = Box::new(crate::llm_voice::LlmVoice::new(self.voice, llm));
+        self
+    }
+
+    /// A ready line (the brain's `say`, #121) at the next moment as a reaction: cleaned, within the turn's allowance,
+    /// said where the events read so far end. None when it is empty or the turn has said enough.
+    pub fn inject(&mut self, text: &str) -> Option<Said> {
+        let text = crate::llm_voice::clean(text)?;
+        if self.over || self.said_this_turn >= PER_TURN {
+            return None;
+        }
+        self.said_this_turn += 1;
+        Some(Said { after: self.clock, text, pending: None })
     }
 
     /// This NPC can't read the player (they wear the Millennium Eye): its `blind_greet`, `blind` and `blind_lose`
@@ -192,7 +223,7 @@ impl Banter {
     /// The opening line.
     pub fn greet(&mut self) -> Vec<Said> {
         let kind = if self.blind { "blind_greet" } else { "greet" };
-        self.line(kind, None).map(|text| vec![Said { after: 1.0, text }]).unwrap_or_default()
+        self.line(kind, None).map(|text| vec![Said { after: 1.0, text, pending: self.pending.take() }]).unwrap_or_default()
     }
 
     /// The client is about to play a new batch of events: the times start again (after the opening's setup, the
@@ -206,6 +237,8 @@ impl Banter {
         let mut out = vec![];
         for m in messages {
             let Some(kind) = m["type"].as_u64() else { continue };
+            self.pending = None;
+            self.amount = None;
             let event = Event::lenient(m).ok().flatten();
             self.clock += pace(kind, event.as_ref());
             if self.over {
@@ -256,6 +289,7 @@ impl Banter {
                     self.chance("direct", 0.3).then(|| self.line("direct", None)).flatten()
                 }
                 Some(Event::Damage(d)) if d.player == self.npc && d.amount >= HURT => {
+                    self.amount = Some(d.amount);
                     self.chance("hurt", 0.6).then(|| self.line("hurt", None)).flatten()
                 }
                 Some(Event::Win(w)) => {
@@ -269,7 +303,7 @@ impl Banter {
                 _ => None,
             };
             if let Some(text) = said {
-                out.push(Said { after: self.clock, text });
+                out.push(Said { after: self.clock, text, pending: self.pending.take() });
             }
         }
         out
@@ -287,7 +321,7 @@ impl Banter {
             return None;
         }
         let card = duel.card_name(cid?)?;
-        let said = self.voice.say(&Moment { kind: "trump", card: Some(card), you: &self.you }, &mut self.dice)?;
+        let said = self.say("trump", Some(card))?;
         self.aces.insert(cid?);
         self.said_this_turn += 1;
         Some(said)
@@ -320,7 +354,10 @@ impl Banter {
 
     /// The voice's words at a `kind` moment about `card`.
     fn say(&mut self, kind: &'static str, card: Option<&str>) -> Option<String> {
-        self.voice.say(&Moment { kind, card, you: &self.you }, &mut self.dice)
+        let moment = Moment { kind, card, you: &self.you, amount: self.amount.take() };
+        let text = self.voice.say(&moment, &mut self.dice)?;
+        self.pending = self.voice.ask(&moment);
+        Some(text)
     }
 
     fn pick(&mut self, cards: &[u16]) -> Option<u16> {

@@ -32,6 +32,10 @@ pub struct Character {
     /// What it says (crate::mind::VOICES; none: the lines file, `npc_lines.txt`).
     #[serde(default)]
     pub voice: Option<String>,
+    /// A few words on who the character is, for the language model's voice (crate::llm_voice; it knows the well-known ones,
+    /// so this is only a nudge). None: the name alone.
+    #[serde(default)]
+    pub persona: Option<String>,
     /// Its decks' game plan (the engine's bot::plan): the bosses it plays toward and the cards that bring them out.
     #[serde(default)]
     pub plan: Option<Json>,

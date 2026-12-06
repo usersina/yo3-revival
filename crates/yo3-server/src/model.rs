@@ -133,6 +133,22 @@ pub fn base_url(url: &str) -> Result<Url, String> {
     Ok(parsed)
 }
 
+/// The URL's host and port (`localhost:11434`): all a player or a log is told of the provider's address.
+pub fn host_of(base: &Url) -> String {
+    format!("{}{}", base.host_str().unwrap_or_default(), base.port().map(|p| format!(":{p}")).unwrap_or_default())
+}
+
+/// The provider saved in a data folder, ready to call: its token opened under the folder's key file. None when there is
+/// none, or its token can't be opened (the key file changed).
+pub fn saved_endpoint(dir: &Path) -> Option<Endpoint> {
+    let stored = load(dir).ok()??;
+    let token = match &stored.token {
+        Some(sealed) => Some(Secret(open_token(&crate::staff_mfa::load_key_file(dir, KEY_FILE).ok()?, sealed)?)),
+        None => None,
+    };
+    Some(Endpoint { base: base_url(&stored.url).ok()?, model: stored.model, token, json_mode: stored.json_mode.unwrap_or_default() })
+}
+
 /// `base` with `tail` appended to its path (`.../v1` + `models`).
 fn endpoint(base: &Url, tail: &str) -> Url {
     let mut url = base.clone();

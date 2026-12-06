@@ -54,6 +54,8 @@ pub struct Moment<'a> {
     pub kind: &'static str,
     pub card: Option<&'a str>,
     pub you: &'a str,
+    /// The damage the NPC took (a `hurt` moment).
+    pub amount: Option<u64>,
 }
 
 /// What an NPC says. `banter` decides when it may speak (the first time a moment comes, then by chance, at most a few
@@ -67,6 +69,11 @@ pub trait Voice: Send {
     fn trump(&self, card: &str) -> bool;
     /// Its words at `moment`, if any; `dice` for any choice it makes.
     fn say(&mut self, moment: &Moment, dice: &mut Dice) -> Option<String>;
+    /// Right after `say` gave its line for `moment`: words still being written for it (a language model's), which go
+    /// instead of the line when they are in by the moment's time (crate::llm_voice). None for a voice that has them all.
+    fn ask(&mut self, _moment: &Moment) -> Option<crate::llm_voice::Pending> {
+        None
+    }
 }
 
 /// The brain a character's `style` asks for (crate::npc::style; null for an NPC with none).
@@ -76,9 +83,11 @@ pub fn brain(style: &Json) -> Box<dyn Brain> {
 
 /// The voices a character may name (`voice` in `npc_characters.json`; none names the lines file).
 pub const VOICES: &[&str] = &["lines"];
+// The language model's voice (`llm_voice::LlmVoice`) is not a character's own choice: a host turns it on for the NPCs
+// it names (`npc-llm-npcs`), and the lines file stays under it as its fallback.
 
-/// The voice of the NPC named `name`, if it has one. Every voice is the lines file's today ([`VOICES`]); the language
-/// model's comes with #123.
+/// The voice of the NPC named `name`, if it has one: the lines file's ([`VOICES`]); `Banter::llm` puts the language
+/// model's over it.
 pub fn voice(name: &str) -> Option<Box<dyn Voice>> {
     crate::banter::LinesVoice::of(name).map(|v| Box::new(v) as Box<dyn Voice>)
 }

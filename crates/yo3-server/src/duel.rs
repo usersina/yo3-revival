@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use yo3_proto::{Message, Packet, Value};
 
 use crate::banter::{self, Banter, Said};
+use crate::llm_voice::Llm;
 use crate::mind::{self, Mind};
 use crate::engine::{Answer, Engine};
 use crate::front::{Deck, DuelEntry, Ended, Hub, Outbox, SINGLE_MODE, World};
@@ -350,6 +351,8 @@ pub struct DuelSession {
     mind: Mind,
     /// When the NPC's next line may go.
     chat_free: Instant,
+    /// The language model speaking for the NPC this duel (crate::llm_voice): what its calls came to, for the log line at the end.
+    llm: Option<Arc<crate::llm_voice::Stats>>,
     /// For the NPC duel's log: the janken as the player saw it {result, the NPC's hand, the player's}, who went first,
     /// and every engine message of the duel.
     janken_seen: [u32; 3],
@@ -374,6 +377,7 @@ const PAUSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl Drop for DuelSession {
     fn drop(&mut self) {
+        self.log_llm();
         if let Some(id) = self.player_id {
             let mut hub = self.hub.locked();
             if hub.dev_duels.get(&id).is_some_and(|w| w.strong_count() == 0) { hub.dev_duels.remove(&id); }
@@ -396,6 +400,7 @@ impl DuelSession {
             player_id: None,
             engine: None,
             reported: false,
+            llm: None,
             rng: seed | 1,
             outbox: None,
             table: None,
@@ -939,11 +944,24 @@ impl DuelSession {
         self.first = Some(first);
         self.history.clear();
         let player = self.player_id.and_then(|id| self.hub.locked().front_of(id));
-        let you = player.map(|(name, _)| name).unwrap_or_default();
+        let you = player.as_ref().map(|(name, _)| name.clone()).unwrap_or_default();
+        let world = self.world.clone();
+        self.llm = None;
         self.mind.banter = entry.npc_id.and_then(|id| {
             let name = self.world.npc_names.get(&id)?;
-            let banter = Banter::of(name, npc_team as u64, &you, seed.rotate_left(17))?;
-            Some((if blind { banter.blind() } else { banter }, id, name.clone()))
+            let mut banter = Banter::of(name, npc_team as u64, &you, seed.rotate_left(17))?;
+            if blind { banter = banter.blind(); }
+            // The language model's voice (#123) over the lines file, for the NPCs the host named; players are told (#125).
+            if let Some(llm) = Llm::of(&world.settings.now(), world.llm_provider.as_ref(), name) {
+                if let Some((_, outbox)) = &player {
+                    for line in llm.notice() {
+                        let _ = outbox.send(banter::line_from("Server", &line));
+                    }
+                }
+                self.llm = Some(llm.stats.clone());
+                banter = banter.llm(llm);
+            }
+            Some((banter, id, name.clone()))
         });
         let greet = self.mind.banter.as_mut().map(|(b, ..)| b.greet()).unwrap_or_default();
         self.speak(greet);
@@ -1090,12 +1108,14 @@ impl DuelSession {
         for s in said {
             let at = (now + Duration::from_secs_f64(s.after * banter::PACE)).max(self.chat_free);
             self.chat_free = at + banter::GAP;
-            lines.push((at, banter::chat_line(*npc_id, name, &s.text)));
+            lines.push((at, s, *npc_id));
         }
+        let name = name.clone();
         std::thread::spawn(move || {
-            for (at, line) in lines {
+            for (at, said, npc_id) in lines {
                 std::thread::sleep(at.saturating_duration_since(Instant::now()));
-                if outbox.send(line).is_err() {
+                // The language model's line if it is in, else the file's (`banter::deliver`).
+                if outbox.send(banter::chat_line(npc_id, &name, &banter::deliver(&said, at))).is_err() {
                     break;
                 }
             }
@@ -1111,10 +1131,18 @@ impl DuelSession {
         out
     }
 
+    /// The one log line of the language model's calls this duel (#125), once.
+    fn log_llm(&self) {
+        if let (Some(stats), Some((_, _, name))) = (&self.llm, &self.mind.banter) {
+            stats.log_once(name);
+        }
+    }
+
     /// Tells the hub the NPC duel ended with `result`, once.
     fn report(&mut self, result: u32) {
         if let (Some(player_id), false) = (self.player_id, self.reported) {
             self.reported = true;
+            self.log_llm();
             let opponent = self.entry.as_ref().and_then(|e| e.npc_id).unwrap_or(0);
             let duel_id = self.entry.as_ref().and_then(|e| e.cpu_match.or(e.duel_id)).unwrap_or(0);
             let mut hub = self.hub.locked();

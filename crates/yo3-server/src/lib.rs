@@ -36,6 +36,7 @@ pub mod banlists;
 pub mod player_banlists;
 pub mod banter;
 pub mod mind;
+pub mod llm_voice;
 pub mod model;
 pub mod translate;
 mod card_options;
@@ -833,6 +834,7 @@ pub async fn start(cfg: Config) -> anyhow::Result<Running> {
     }
     world.settings = Arc::new(settings);
     world.recordings = cfg.data_dir.as_deref().map(|dir| Arc::new(recordings::Recordings::at(dir)));
+    world.llm_provider = cfg.data_dir.clone().map(|dir| Arc::new(move || model::saved_endpoint(&dir)) as llm_voice::Provider);
     if let Some(dir) = &cfg.data_dir {
         world.tag_choices = std::sync::Mutex::new(tag::Choices::load(&dir.join("tag_teams.json")));
     }

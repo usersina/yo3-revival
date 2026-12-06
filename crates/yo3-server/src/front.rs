@@ -692,6 +692,8 @@ pub struct World {
     pub prizes: Arc<crate::prizes::Prizes>,
     /// Every duel's engine traffic, in the data folder (`crate::recordings`); None without one (tests).
     pub recordings: Option<Arc<crate::recordings::Recordings>>,
+    /// The saved language-model provider, read at each NPC duel's start (`crate::llm_voice`); None without a data folder.
+    pub llm_provider: Option<crate::llm_voice::Provider>,
     /// The cards the game never had (#75, `engine/added-cards.json`): already in `cards` and the other tables; served to
     /// the launcher at `/web/added-cards`, which extends the game's card files with them before the game loads them.
     pub added: Arc<yo3_data::added::Added>,
@@ -895,6 +897,7 @@ impl World {
             card_sources: vec![],
             prizes: Default::default(),
             recordings: None,
+            llm_provider: None,
             added: Default::default(),
         }
     }
