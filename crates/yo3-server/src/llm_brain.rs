@@ -149,6 +149,8 @@ pub struct Plan {
     pub turn_wait: Duration,
     pub blend: u32,
     pub stats: Arc<crate::llm_voice::Stats>,
+    /// The engine teams the model plays in self-play (`duelcheck::selfplay::play_llm_brains`); the bot plays the others.
+    pub teams: [bool; 2],
 }
 
 impl Plan {
@@ -292,7 +294,7 @@ impl LlmBrain {
             required.push("say");
         }
         let schema = json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false });
-        Chat { system, user: facts.to_string(), name: "npc_move", schema, max_tokens: Some(300 + 25 * numbers.len() as u32) }
+        Chat { system, user: facts.to_string(), name: "npc_move", schema, max_tokens: Some(300 + 25 * numbers.len() as u32 + model::THINKING_ROOM) }
     }
 
     /// The move the model gives for `d`, if it is asked and answers in time with an offered option; None leaves the
@@ -319,6 +321,7 @@ impl LlmBrain {
         let answer = match result {
             Ok(answer) => answer,
             Err(e) => {
+                tracing::debug!("NPC model move failed, the bot plays: {e}");
                 stats.play_fell_back(why(&e));
                 return None;
             }
@@ -544,7 +547,7 @@ mod tests {
 
     fn plan(f: &fake::Fake, play: LlmPlay, blend: u32) -> Plan {
         let endpoint = model::Endpoint { base: model::base_url(&f.base).unwrap(), model: "m".into(), token: None, json_mode: Default::default() };
-        Plan { endpoint, plays: play, speaks: false, calls: 1000, wait: Duration::from_secs(5), turn_wait: Duration::from_secs(60), blend, stats: Arc::new(Default::default()) }
+        Plan { endpoint, plays: play, speaks: false, calls: 1000, wait: Duration::from_secs(5), turn_wait: Duration::from_secs(60), blend, stats: Arc::new(Default::default()), teams: [true, true] }
     }
 
     fn kaiba(plan: &Plan) -> LlmBrain {

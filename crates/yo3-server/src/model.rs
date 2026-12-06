@@ -10,6 +10,9 @@
 //!   with `strict` (structured outputs), so the provider constrains the model to it. A provider that refuses that gets
 //!   `json_object`, then plain text, the schema written into the prompt either way; reading JSON out of the text is
 //!   the last resort. The provider's test records which of the three the endpoint honours ([`JsonMode`]).
+//! - **Anthropic** (`https://api.anthropic.com/v1`) is called on its own Messages API ([`anthropic`]), not its
+//!   OpenAI-compatible layer: that layer is for tests (Anthropic's words), doesn't enforce the schema and can't turn a
+//!   Claude model's thinking off, which #117's benchmark measured as cut-off and doubled answers.
 //! - **Calls** run on one worker thread with its own runtime; a caller waits with a hard deadline ([`run`]), so a hung
 //!   provider can't stall a duel or an admin request.
 use std::future::Future;
@@ -199,6 +202,12 @@ impl std::fmt::Display for ModelError {
     }
 }
 
+/// Tokens added to every call's own cap for a model that thinks before it answers whatever it is asked (Claude 5 models
+/// through Anthropic's OpenAI-compatible layer ignore `reasoning_effort`): without it, thinking used up a cap of a few
+/// hundred tokens and the answer was cut off or never began (the NPC minds benchmark, #117). Providers bill the tokens
+/// used, not the cap, and the call's deadline still bounds the time.
+pub const THINKING_ROOM: u32 = 2048;
+
 /// Tokens a call used, as the provider counts them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Usage {
@@ -274,9 +283,12 @@ fn excerpt(text: &str) -> String {
     }
 }
 
+/// A request with the token as the provider takes it: Anthropic's own API as `x-api-key`, every other as a bearer token.
 fn request(method: reqwest::Method, url: Url, token: Option<&Secret>) -> reqwest::RequestBuilder {
+    let anthropic = is_anthropic(&url);
     let request = HTTP.request(method, url);
     match token {
+        Some(t) if !t.0.is_empty() && anthropic => request.header("x-api-key", &t.0),
         Some(t) if !t.0.is_empty() => request.bearer_auth(&t.0),
         _ => request,
     }
@@ -299,7 +311,10 @@ fn unreachable(e: &reqwest::Error) -> ModelError {
 pub fn models(base: &Url, token: Option<&Secret>, wait: Duration) -> Result<Option<Vec<String>>, ModelError> {
     let (url, token) = (endpoint(base, "models"), token.cloned());
     run(wait, async move {
-        let response = request(reqwest::Method::GET, url, token.as_ref()).send().await.map_err(|e| unreachable(&e))?;
+        // Anthropic's OpenAI-compatible layer lists its models only on its own API, which asks for its version header
+        // (HTTP 400 without it); other providers ignore the header.
+        let response = request(reqwest::Method::GET, url, token.as_ref()).header("anthropic-version", anthropic::VERSION).send().await
+            .map_err(|e| unreachable(&e))?;
         let status = response.status().as_u16();
         let body = response.text().await.map_err(|e| unreachable(&e))?;
         match status {
@@ -316,7 +331,6 @@ pub fn models(base: &Url, token: Option<&Secret>, wait: Duration) -> Result<Opti
     })
 }
 
-/// The body of a chat request in `mode`.
 /// The providers (their chat URL) that refused `reasoning_effort`: asked without it from then on, for this run.
 static THINKING: LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = LazyLock::new(Default::default);
 
@@ -360,13 +374,49 @@ fn unknown_model(body: &str) -> bool {
     body.contains("model") && ["not found", "does not exist", "unknown", "invalid model", "no such", "not available", "model_not_found"].iter().any(|w| body.contains(w))
 }
 
-/// The JSON object a reply's text holds: the whole text, else from its first `{` to its last `}` (code fences, words
-/// around it).
+/// The JSON object a reply's text holds: the whole text; else the last whole object in it (words or code fences around
+/// it, or a model that answered, reconsidered in words and answered again: Claude Opus 4.6); else one object cut short
+/// only of its closing brackets, closed (Claude Sonnet 5 through Anthropic's OpenAI-compatible layer sometimes ends its
+/// answer without the last `}`, #117's benchmark).
 fn json_in(text: &str) -> Option<Json> {
     let text = text.trim();
     if let Ok(v @ Json::Object(_)) = serde_json::from_str(text) { return Some(v) }
-    let (start, end) = (text.find('{')?, text.rfind('}')?);
-    match serde_json::from_str(text.get(start..=end)?) {
+    let mut last = None;
+    let mut at = 0;
+    while let Some(start) = text[at..].find('{').map(|i| at + i) {
+        let mut objects = serde_json::Deserializer::from_str(&text[start..]).into_iter::<Json>();
+        match objects.next() {
+            Some(Ok(v @ Json::Object(_))) => {
+                last = Some(v);
+                at = start + objects.byte_offset();
+            }
+            // An object the text ends inside: the objects in it are its parts, not answers.
+            Some(Err(e)) if e.is_eof() => break,
+            _ => at = start + 1,
+        }
+    }
+    last.or_else(|| closed(&text[text.find('{')?..]))
+}
+
+/// `text`, one JSON object missing only its closing brackets (no string left open), with them added.
+fn closed(text: &str) -> Option<Json> {
+    let (mut open, mut in_string, mut escaped) = (Vec::new(), false, false);
+    for c in text.chars() {
+        match (in_string, c) {
+            (true, _) if escaped => escaped = false,
+            (true, '\\') => escaped = true,
+            (true, '"') => in_string = false,
+            (true, _) => {}
+            (false, '"') => in_string = true,
+            (false, '{') => open.push('}'),
+            (false, '[') => open.push(']'),
+            (false, '}' | ']') if open.pop() != Some(c) => return None,
+            _ => {}
+        }
+    }
+    if in_string || open.is_empty() { return None }
+    let whole: String = text.chars().chain(open.into_iter().rev()).collect();
+    match serde_json::from_str(&whole) {
         Ok(v @ Json::Object(_)) => Some(v),
         _ => None,
     }
@@ -381,6 +431,9 @@ fn shaped(answer: &Json, schema: &Json) -> Result<(), ModelError> {
 /// Asks `chat` of `endpoint`, starting with its JSON mode and falling back while the provider refuses one, within
 /// `wait` for all of it.
 pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, ModelError> {
+    if is_anthropic(&endpoint.base) {
+        return anthropic::chat(endpoint, chat, wait);
+    }
     let (url, token, model, mode, chat) = (self::endpoint(&endpoint.base, "chat/completions"), endpoint.token.clone(), endpoint.model.clone(), endpoint.json_mode, chat.clone());
     run(wait, async move {
         let started = Instant::now();
@@ -414,12 +467,143 @@ pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, 
             if content.trim().is_empty() && value["choices"][0]["finish_reason"] == "length" {
                 return Err(ModelError::Garbage("no answer: the model used up its tokens before answering (thinking, perhaps)".into()));
             }
-            let json = json_in(content).ok_or_else(|| ModelError::Garbage(excerpt(if content.is_empty() { &text } else { content })))?;
+            let Some(json) = json_in(content) else {
+                tracing::debug!("an answer that is not JSON ({:?}): {content:?}", value["choices"][0]["finish_reason"]);
+                return Err(ModelError::Garbage(excerpt(if content.is_empty() { &text } else { content })));
+            };
             shaped(&json, &chat.schema)?;
             let usage = Usage { prompt: value["usage"]["prompt_tokens"].as_u64().unwrap_or(0), completion: value["usage"]["completion_tokens"].as_u64().unwrap_or(0) };
             return Ok(Answer { json, mode, usage, ms: started.elapsed().as_millis() as u64 });
         }
     })
+}
+
+/// Whether `base` is Anthropic's own API: its calls go to the Messages API ([`anthropic`]).
+fn is_anthropic(base: &Url) -> bool {
+    base.host_str() == Some("api.anthropic.com")
+}
+
+pub(crate) mod anthropic {
+    //! Anthropic's Messages API (`POST {base}/messages`): the schema as `output_config.format`, which Anthropic enforces,
+    //! and the model asked not to think. Which thinking settings a model takes differs (Claude Opus 5 and Haiku 5.5 take
+    //! `disabled`, Sonnet 5.5 asks for `between_tools`, Opus 5.5 always thinks, older models think only when asked), so
+    //! a call starts with the quietest and follows what Anthropic's refusal says, remembered per model for the run.
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+    use std::time::{Duration, Instant};
+
+    use serde_json::{Value as Json, json};
+
+    use super::{Answer, Chat, Endpoint, JsonMode, ModelError, Usage, excerpt, json_in, run, shaped, unknown_model, unreachable};
+
+    /// The API version every request names.
+    pub const VERSION: &str = "2023-06-01";
+
+    /// How a model is asked not to think: `thinking` (none: the field left out) and `effort: low`.
+    #[derive(Clone, Debug, PartialEq)]
+    struct Quiet {
+        thinking: Option<Json>,
+        effort: bool,
+    }
+
+    impl Default for Quiet {
+        fn default() -> Quiet {
+            Quiet { thinking: Some(json!({ "type": "disabled" })), effort: true }
+        }
+    }
+
+    impl Quiet {
+        /// What to try after Anthropic refused this with `body`; None when the refusal is about something else.
+        fn after(&self, body: &str) -> Option<Quiet> {
+            let body = body.to_ascii_lowercase();
+            if body.contains("between_tools") && self.thinking.as_ref().is_some_and(|t| t["type"] != "between_tools") {
+                return Some(Quiet { thinking: Some(json!({ "type": "between_tools" })), ..self.clone() });
+            }
+            if body.contains("thinking") && self.thinking.is_some() {
+                return Some(Quiet { thinking: None, ..self.clone() });
+            }
+            if body.contains("effort") && self.effort {
+                return Some(Quiet { effort: false, ..self.clone() });
+            }
+            None
+        }
+    }
+
+    /// What each model (by base URL and model) took, for this run.
+    static QUIET: LazyLock<Mutex<HashMap<String, Quiet>>> = LazyLock::new(Default::default);
+
+    /// The schema without the keywords Anthropic's structured outputs refuse (string, number and array bounds): the
+    /// callers check those themselves (a line is cut to its cap, a confidence clamped).
+    pub fn schema(schema: &Json) -> Json {
+        match schema {
+            Json::Object(map) => Json::Object(map.iter()
+                .filter(|(k, _)| !["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems"].contains(&k.as_str()))
+                .map(|(k, v)| (k.clone(), self::schema(v))).collect()),
+            Json::Array(items) => Json::Array(items.iter().map(self::schema).collect()),
+            other => other.clone(),
+        }
+    }
+
+    fn body(model: &str, chat: &Chat, quiet: &Quiet) -> Json {
+        let mut output = json!({ "format": { "type": "json_schema", "schema": schema(&chat.schema) } });
+        if quiet.effort {
+            output["effort"] = json!("low");
+        }
+        let mut body = json!({ "model": model, "max_tokens": chat.max_tokens.unwrap_or(1024), "system": chat.system,
+            "messages": [{ "role": "user", "content": chat.user }], "output_config": output });
+        if let Some(thinking) = &quiet.thinking {
+            body["thinking"] = thinking.clone();
+        }
+        body
+    }
+
+    pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, ModelError> {
+        let url = super::endpoint(&endpoint.base, "messages");
+        let (token, model, chat) = (endpoint.token.clone(), endpoint.model.clone(), chat.clone());
+        let key = format!("{url} {model}");
+        run(wait, async move {
+            let started = Instant::now();
+            let mut quiet = QUIET.lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned().unwrap_or_default();
+            loop {
+                let request = super::request(reqwest::Method::POST, url.clone(), token.as_ref()).header("anthropic-version", VERSION)
+                    .header("content-type", "application/json");
+                let response = request.body(body(&model, &chat, &quiet).to_string()).send().await.map_err(|e| unreachable(&e))?;
+                let status = response.status().as_u16();
+                let text = response.text().await.map_err(|e| unreachable(&e))?;
+                match status {
+                    200..=299 => {}
+                    401 | 403 => return Err(ModelError::KeyRefused),
+                    404 => return Err(ModelError::NoSuchModel(excerpt(&text))),
+                    400 if unknown_model(&text) => return Err(ModelError::NoSuchModel(excerpt(&text))),
+                    400 => match quiet.after(&text) {
+                        Some(next) => {
+                            QUIET.lock().unwrap_or_else(|e| e.into_inner()).insert(key.clone(), next.clone());
+                            quiet = next;
+                            continue;
+                        }
+                        None => return Err(ModelError::Status(status, excerpt(&text))),
+                    },
+                    _ => return Err(ModelError::Status(status, excerpt(&text))),
+                }
+                let value: Json = serde_json::from_str(&text).map_err(|_| ModelError::Garbage(excerpt(&text)))?;
+                let content: String = value["content"].as_array().into_iter().flatten().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect();
+                match value["stop_reason"].as_str() {
+                    Some("refusal") => return Err(ModelError::Garbage("the model refused to answer".into())),
+                    Some("max_tokens") if content.trim().is_empty() => {
+                        return Err(ModelError::Garbage("no answer: the model used up its tokens before answering (thinking, perhaps)".into()));
+                    }
+                    _ => {}
+                }
+                let Some(json) = json_in(&content) else {
+                    tracing::debug!("an answer that is not JSON ({:?}): {content:?}", value["stop_reason"]);
+                    return Err(ModelError::Garbage(excerpt(if content.is_empty() { &text } else { &content })));
+                };
+                shaped(&json, &chat.schema)?;
+                let usage = Usage { prompt: value["usage"]["input_tokens"].as_u64().unwrap_or(0), completion: value["usage"]["output_tokens"].as_u64().unwrap_or(0) };
+                return Ok(Answer { json, mode: JsonMode::JsonSchema, usage, ms: started.elapsed().as_millis() as u64 });
+            }
+        })
+    }
 }
 
 /// What a provider's test found, step by step: reachable, then the token accepted, then the model answering a
@@ -447,7 +631,7 @@ fn test_chat() -> Chat {
         user: "Reply with ok set to true.".into(),
         name: "check",
         schema: json!({ "type": "object", "properties": { "ok": { "type": "boolean" } }, "required": ["ok"], "additionalProperties": false }),
-        max_tokens: Some(256),
+        max_tokens: Some(256 + THINKING_ROOM),
     }
 }
 
@@ -525,6 +709,10 @@ pub(crate) mod fake {
         pub script: Option<Script>,
         /// Refuses `reasoning_effort` with HTTP 400, as a provider without it does.
         pub refuses_reasoning: bool,
+        /// Lists its models only with Anthropic's `anthropic-version` header (HTTP 400 without it), as Anthropic does.
+        pub wants_version: bool,
+        /// On the Messages API, refuses `thinking: disabled` and asks for `between_tools`, as Claude Sonnet 5.5 does.
+        pub between_tools: bool,
     }
 
     /// A reply made from the request.
@@ -539,7 +727,7 @@ pub(crate) mod fake {
 
     impl Default for Behaviour {
         fn default() -> Behaviour {
-            Behaviour { token: None, models: Some(vec!["qwen3:8b", "llama3.2"]), refuses: vec![], content: r#"{"ok": true}"#.into(), status: None, delay_ms: 0, has: None, script: None, refuses_reasoning: false }
+            Behaviour { token: None, models: Some(vec!["qwen3:8b", "llama3.2"]), refuses: vec![], content: r#"{"ok": true}"#.into(), status: None, delay_ms: 0, has: None, script: None, refuses_reasoning: false, wants_version: false, between_tools: false }
         }
     }
 
@@ -568,6 +756,9 @@ pub(crate) mod fake {
                 let app = axum::Router::new()
                     .route("/v1/models", get(|State(s): State<Arc<Shared>>, headers: HeaderMap| async move {
                         if !authorised(&s.behaviour, &headers) { return (StatusCode::UNAUTHORIZED, "bad key".to_string()) }
+                        if s.behaviour.wants_version && headers.get("anthropic-version").is_none() {
+                            return (StatusCode::BAD_REQUEST, r#"{"type":"error","error":{"type":"invalid_request_error","message":"anthropic-version: header is required"}}"#.to_string());
+                        }
                         match &s.behaviour.models {
                             Some(list) => (StatusCode::OK, json!({ "object": "list", "data": list.iter().map(|id| json!({ "id": id, "object": "model" })).collect::<Vec<_>>() }).to_string()),
                             None => (StatusCode::NOT_FOUND, "404 page not found".to_string()),
@@ -597,6 +788,21 @@ pub(crate) mod fake {
                         };
                         (StatusCode::OK, json!({ "choices": [{ "message": { "role": "assistant", "content": content } }], "usage": { "prompt_tokens": 42, "completion_tokens": 7 } }).to_string())
                     }))
+                    .route("/v1/messages", post(|State(s): State<Arc<Shared>>, headers: HeaderMap, body: String| async move {
+                        let b = &s.behaviour;
+                        let request: Json = serde_json::from_str(&body).unwrap_or_default();
+                        s.requests.lock().unwrap().push(request.clone());
+                        if headers.get("anthropic-version").is_none() { return (StatusCode::BAD_REQUEST, "anthropic-version: header is required".to_string()) }
+                        if b.between_tools && request["thinking"]["type"] == "disabled" {
+                            return (StatusCode::BAD_REQUEST, r#"{"type":"error","error":{"type":"invalid_request_error","message":"To turn thinking off on this model, send \"thinking\": {\"type\": \"between_tools\"} instead of {\"type\": \"disabled\"}."}}"#.to_string());
+                        }
+                        let content = match &b.script {
+                            Some(script) => (script.0)(&request),
+                            None => b.content.clone(),
+                        };
+                        (StatusCode::OK, json!({ "content": [{ "type": "thinking", "thinking": "" }, { "type": "text", "text": content }], "stop_reason": "end_turn",
+                            "usage": { "input_tokens": 40, "output_tokens": 6 } }).to_string())
+                    }))
                     .with_state(shared);
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 tx.send(listener.local_addr().unwrap()).unwrap();
@@ -621,6 +827,50 @@ mod tests {
 
     fn ask() -> Chat {
         Chat { system: "Pick.".into(), user: "Which?".into(), name: "pick", schema: json!({ "type": "object", "properties": { "choice": { "type": "integer", "enum": [1, 2] } }, "required": ["choice"], "additionalProperties": false }), max_tokens: None }
+    }
+
+    #[test]
+    fn the_json_in_an_answer_is_found_as_models_write_it() {
+        let found = |text: &str| json_in(text).map(|v| v["choice"].clone());
+        assert_eq!(found(r#"{"choice": 1}"#), Some(json!(1)));
+        assert_eq!(found("Here you are:\n```json\n{\"choice\": 2, \"say\": \"a {brace}\"}\n```"), Some(json!(2)));
+        // Claude Opus 4.6: an answer, a second thought in words, another answer: the last one counts.
+        assert_eq!(found("{\"choice\":2,\"say\":\"x\"}\n\nWait, let me reconsider. Option {3} is worse.\n\n{\"choice\":1,\"say\":\"y\"}"), Some(json!(1)));
+        // Claude Sonnet 5: the last brace missing.
+        assert_eq!(found(r#"{"choice":1,"confidence":[{"option":1,"p":0.8}],"say":"Setting the stage."#), None, "a string left open is not closed");
+        assert_eq!(found(r#"{"choice":1,"confidence":[{"option":1,"p":0.8}],"say":"Setting the stage.""#), Some(json!(1)));
+        assert_eq!(found(r#"{"choice":3,"confidence":[{"option":1,"p":0.8}"#), Some(json!(3)));
+        assert_eq!(found("I would end the turn"), None);
+        assert_eq!(found(r#"{"choice": 1]"#), None, "a wrong bracket is not mended");
+    }
+
+    #[test]
+    fn anthropic_is_asked_on_its_own_api_with_the_schema_enforced_and_no_thinking() {
+        assert!(is_anthropic(&base_url("https://api.anthropic.com/v1").unwrap()) && !is_anthropic(&base_url("https://api.deepseek.com").unwrap()));
+        let f = fake::start(Behaviour { content: r#"{"ok": true}"#.into(), ..Behaviour::default() });
+        let mut asked = ask_ok();
+        asked.schema["properties"]["note"] = json!({ "type": "string", "maxLength": 90 });
+        asked.max_tokens = Some(300);
+        let answer = anthropic::chat(&endpoint(&f.base, Some("sk-ant"), "claude-haiku-5-5"), &asked, WAIT).unwrap();
+        assert_eq!((answer.json["ok"].clone(), answer.usage), (json!(true), Usage { prompt: 40, completion: 6 }), "the text block, not the thinking one");
+        let sent = f.requests.lock().unwrap()[0].clone();
+        assert_eq!(sent["output_config"], json!({ "format": { "type": "json_schema", "schema": anthropic::schema(&asked.schema) }, "effort": "low" }));
+        assert!(sent["output_config"]["format"]["schema"]["properties"]["note"].get("maxLength").is_none(), "bounds Anthropic refuses are left out");
+        assert_eq!((sent["thinking"].clone(), sent["system"].clone(), sent["max_tokens"].clone()), (json!({ "type": "disabled" }), json!(asked.system), json!(300)));
+        assert_eq!(sent["messages"], json!([{ "role": "user", "content": asked.user }]));
+        // A model that turns thinking off another way says so: asked again its way, and remembered.
+        let picky = fake::start(Behaviour { between_tools: true, ..Behaviour::default() });
+        let e = endpoint(&picky.base, None, "claude-sonnet-5-5");
+        assert!(anthropic::chat(&e, &ask_ok(), WAIT).is_ok());
+        assert!(anthropic::chat(&e, &ask_ok(), WAIT).is_ok());
+        let thinking: Vec<Json> = picky.requests.lock().unwrap().iter().map(|r| r["thinking"]["type"].clone()).collect();
+        assert_eq!(thinking, [json!("disabled"), json!("between_tools"), json!("between_tools")]);
+    }
+
+    #[test]
+    fn anthropics_models_are_listed_with_its_version_header() {
+        let anthropic = fake::start(Behaviour { wants_version: true, ..Behaviour::default() });
+        assert_eq!(models(&base_url(&anthropic.base).unwrap(), None, WAIT).unwrap(), Some(vec!["llama3.2".to_string(), "qwen3:8b".to_string()]));
     }
 
     #[test]

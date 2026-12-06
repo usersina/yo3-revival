@@ -40,8 +40,8 @@ pub const REPLY_CAP: u32 = 10;
 const SAID_CAP: usize = 200;
 /// How many of the last exchanges (the player's line and the NPC's answer) the model sees.
 const MEMORY: usize = 4;
-/// Tokens a line may use (a line is a sentence; the rest is room for a model that thinks aloud first).
-const MAX_TOKENS: u32 = 200;
+/// Tokens a line may use (a line is a sentence; the rest is room for a model that thinks first).
+const MAX_TOKENS: u32 = 200 + model::THINKING_ROOM;
 /// How many of the character's own file lines go in as samples.
 const SAMPLES: usize = 4;
 
@@ -50,8 +50,11 @@ const SAMPLES: usize = 4;
 pub type Provider = Arc<dyn Fn() -> Option<Endpoint> + Send + Sync>;
 
 /// A line made fit for the chat window: one line, control characters gone, quotes around it dropped, at most
-/// [`LINE_CAP`] characters (cut at a word, with "..." when it was cut). None when nothing is left.
+/// [`LINE_CAP`] characters (cut at a word, with "..." when it was cut). None when nothing is left. JSON's brackets end
+/// it: a line never needs them, and a model writing its answer inside the line's string leaves its closing syntax
+/// there (Claude Sonnet 5.5 in about a quarter of its lines: `Kneel.}`, `Know your place."}  ,`, #117's benchmark).
 pub fn clean(text: &str) -> Option<String> {
+    let text = text.split(['{', '}', '[', ']']).next().unwrap_or_default();
     let one: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let one = one.split_whitespace().collect::<Vec<_>>().join(" ");
     let one = one.trim_matches(|c| matches!(c, '"' | '\u{201C}' | '\u{201D}')).trim();
@@ -107,6 +110,8 @@ struct Play {
     prompt: u64,
     completion: u64,
     ms: u64,
+    /// Each call's time in milliseconds, in order.
+    times: Vec<u64>,
 }
 
 impl Stats {
@@ -153,6 +158,18 @@ impl Stats {
         t.play.prompt += usage.prompt;
         t.play.completion += usage.completion;
         t.play.ms += ms;
+        t.play.times.push(ms);
+    }
+
+    /// The brain's tally as numbers (the benchmark, `tests/npc_minds_bench.rs`): calls, each call's time, moves by whose
+    /// choice, fallbacks by why, tokens.
+    pub fn play_report(&self) -> serde_json::Value {
+        let t = self.tally.locked();
+        let p = &t.play;
+        serde_json::json!({
+            "calls": p.calls, "chosen": p.chosen, "agreed": p.agreed, "blended": p.blended, "fallbacks": p.fallbacks,
+            "prompt": p.prompt, "completion": p.completion, "ms": p.ms, "times": p.times,
+        })
     }
 
     /// A move was played on the model's answer: `blended` when the blend changed the model's pick, `agreed` when the
@@ -745,6 +762,12 @@ mod tests {
         assert_eq!(clean("  \"Hello\nthere,\tworld\"  ").as_deref(), Some("Hello there, world"));
         assert_eq!(clean("a\u{7}b\u{0}c").as_deref(), Some("a b c"));
         assert_eq!(clean("\n \t "), None);
+        // A model's JSON syntax inside the line (Claude Sonnet 5.5) is cut off.
+        assert_eq!(clean("Kneel.}").as_deref(), Some("Kneel."));
+        assert_eq!(clean("Know your place.\"}  ,").as_deref(), Some("Know your place."));
+        assert_eq!(clean("It ends here, amateur.}]}\u{f0}\u{9f}").as_deref(), Some("It ends here, amateur."));
+        assert_eq!(clean("Witness real power.\n\n\n\n").as_deref(), Some("Witness real power."));
+        assert_eq!(clean("{\"say\": 1}"), None);
         let long = clean(&"word ".repeat(60)).unwrap();
         assert!(long.chars().count() <= LINE_CAP && long.ends_with("..."), "{long}");
         let one_word = clean(&"x".repeat(500)).unwrap();
