@@ -72,6 +72,32 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-06 — NPC minds playing as the character
+
+The play mode of #129, `npc-llm-play own` ("Plays as the character"): the model picks among every legal move with no
+ranking, value or pick from the bot, and reads the cards' texts as the server plays them, its deck and what is left in
+it, a duel log that keeps the opponent's hidden cards hidden, and the plan it gave earlier that turn; it may think first
+(`reasoning_effort: low`, Claude's adaptive thinking at low effort). The benchmark of the day before
+([below](#2026-12-06--npc-minds-benchmark-13-online-models)), `YO3_BENCH_PLAY=own`, 8 duels a model: Claude Haiku
+5.5, Sonnet 5.5 and Opus 5.5, DeepSeek Flash and v4-pro, at the live limits (20 s a call, 90 s a turn), then the two
+DeepSeek models again at 60 s a call and 300 s a turn. The table and the recommendation:
+[Playing as the character](npc-minds.md#playing-as-the-character).
+
+- **Found and fixed:** a blend of 0 (`npc-llm-blend`) stopped the calls in this mode too, although the blend is the
+  bot's and not used there; the model now plays regardless. The duel log read "attacked the opponent's a face-down
+  monster": it now says "attacked a face-down monster".
+- **Measured:** the models played the bot's own move 55–71% of the time (77–99% in the other modes). Results against
+  the bot: Haiku 4–4, Sonnet 3–5, Opus 6–2, Flash 4–4 (5–3 at the longer limits), v4-pro 3–5 (2–5): within chance over 8
+  duels. A Claude call carried about 4,400 prompt tokens and took 2.5–3.3 s (median); a duel cost 2 cents with Haiku,
+  62 with Sonnet and a dollar with Opus at the day's list prices, about $13 in all. DeepSeek thinks longer than the 20 s
+  limit allows: v4-pro answered in time for 68 of 246 moves and Flash 362 of 436; at 60 s Flash answered 96% of moves
+  (3.8 s median), v4-pro 84% (17.7 s median, 34.6 s at the 90th percentile), most of its misses answers cut short by its
+  thinking (about 2,000 tokens out a call). Recommended for this mode: Haiku 5.5 at the default limits, or Flash at 60 s
+  a call and 300 s a turn.
+- **Live:** a scratch server with `--duel-check`, Claude Haiku 5.5 as the provider, `npc-llm-play own` and the chat on,
+  and the headless client duelling Seto Kaiba: 30 calls, every move on the model's answer, no drift, Kaiba won in five
+  turns, and its lines followed its plan ("Manju will fetch what I need to summon my dragon").
+
 ## 2026-12-06 — NPC minds benchmark: 13 online models
 
 How the NPC minds (#117) play with online models: DeepSeek's two (`deepseek-flash`, `deepseek-v4-pro`) and every Claude

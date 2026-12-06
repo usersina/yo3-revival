@@ -22,6 +22,10 @@ Older entries describe their release at the time. For current setup, use the [RE
   means it picks among the bot's best few moves; the bot's special abilities and Pegasus' Millennium Eye work as before.
   The duel's chat note says when a model plays, and hosts see a summary line per duel. For hosts, `npc-llm-blend` mixes
   the model's confidence with the bot's own rating ([guide](docs/guide.md#npc-minds-the-models-moves)).
+- **NPCs can play as themselves.** *Plays as the character*, the fourth choice of **How NPCs play**, lets the model decide
+  every move on its own: it reads the cards' texts as this server plays them, knows its deck and what is left in it,
+  remembers what both players did this duel (your face-down cards stay hidden from it) and keeps a plan through its turn.
+  It thinks before it moves, so its turns are slower and cost more; the duel bot still steps in if it fails.
 - **NPCs can speak with a language model.** With a model set up and **NPCs talk with it** on (Settings → Singleplayer →
   NPCs in the launcher, or the host's dashboard), the NPCs you choose write their duel chat lines themselves, in
   character, instead of picking one from their lines. A line that is late or fails is replaced by their usual one, so a

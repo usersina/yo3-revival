@@ -65,7 +65,7 @@ the next duel ([the settings](guide.md#live-settings)):
 
 | Setting | Choices | What it does |
 | --- | --- | --- |
-| How NPCs play (`npc-llm-play`) | **Duel bot only** (default), **Guided by the model**, **Model's own choice** | Guided: the model picks among the bot's three best moves and doing nothing, so a weak model can't throw a duel and the character shows in how it picks between close moves. Own choice: among every legal move ([details](guide.md#npc-minds-the-models-moves)) |
+| How NPCs play (`npc-llm-play`) | **Duel bot only** (default), **Guided by the model**, **Model's own choice**, **Plays as the character** | Guided: the model picks among the bot's three best moves and doing nothing, so a weak model can't throw a duel and the character shows in how it picks between close moves. Own choice: among every legal move, with the bot's ratings to go by. Plays as the character: among every legal move with no word from the bot, from the cards' texts, its deck, the duel so far and its plan for the turn; the model thinks first, so it is slower and costs more ([details](guide.md#npc-minds-the-models-moves)) |
 | NPCs talk with it (`npc-llm-chat`) | off (default), on | The NPC's chat lines are written by the model, in character, and it answers what the player types ([details](guide.md#npc-minds-the-chat-voice)) |
 | Which NPCs (`npc-llm-npcs`) | every NPC (default), or the ones you tick | Only these NPCs use the model; the others keep the bot and their lines |
 | Limits | see below | |
@@ -106,6 +106,40 @@ What it shows:
   answer in one to two seconds. Every model's lines were in character; whether a larger one's (10–35 cents a duel) are
   worth it is a matter of taste: try a few duels with each.
 
+### Playing as the character
+
+The same benchmark with **Plays as the character** ([how](history.md#2026-12-06--npc-minds-playing-as-the-character)),
+8 duels a model. The model sees no rating from the bot, reads the cards' texts, its deck and the duel so far, and thinks
+before each move, so a call carries about 4,500 tokens (Claude) and takes longer.
+
+| Model | Won–lost vs the bot | Moves on the model's answer | Same move as the bot | Seconds a call, median / p90 | US$ a duel |
+| --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | 4–4 | 245/245 | 56% | 3.0 / 5.6 | 0.02 |
+| claude-sonnet-5-5 | 3–5 | 490/492 | 55% | 2.5 / 4.1 | 0.62 |
+| claude-opus-5-5 | 6–2 | 361/368 | 61% | 3.3 / 6.5 | 1.00 |
+| deepseek-flash | 4–4 | 362/436 | 71% | 3.4 / 8.8 | not measured |
+| deepseek-v4-pro | 3–5 | 68/246 | 67% | 11.6 / 18.3 | not measured |
+| deepseek-flash, 60 s a move, 300 s a turn | 5–3 | 326/338 | 67% | 3.8 / 11.2 | not measured |
+| deepseek-v4-pro, 60 s a move, 300 s a turn | 2–5 | 173/204 | 65% | 17.7 / 34.6 | not measured |
+
+What it shows:
+
+- **The model decides for itself.** It plays the bot's own move about 55–70% of the time, against 77–99% in the other
+  modes: the rest is the character's judgement, not a pick among the bot's favourites.
+- **It is not clearly stronger than the bot.** Opus 5.5's 6–2 is the best result yet, but 8 duels can't tell skill from
+  luck; the others came out even or a little behind.
+- **It costs more**: about twice the tokens of the other modes for Haiku, and far more for the larger models (62 cents a
+  duel with Sonnet 5.5, a dollar with Opus 5.5).
+- **DeepSeek thinks past the default limits.** At 20 s a move v4-pro ran out of time on most calls and the bot played
+  instead; Flash on about one in ten. With 60 s a move and 300 s a turn Flash is fine, while v4-pro still keeps the player
+  waiting (35 s at the 90th percentile) and some of its long thinking leaves no usable answer.
+
+**Our recommendation for Plays as the character: Claude Haiku 5.5.** It answered every move inside the default limits,
+in about 3 seconds, for 2 cents a duel. DeepSeek Flash is a good alternative if you raise **One move** to 60 seconds and
+**One turn** to 300 (Settings → Singleplayer → NPCs → Limits, or `npc-llm-seconds` and `npc-llm-turn-seconds`).
+Use Opus 5.5 if you want the strongest play we have measured and the dollar a duel is worth it to you; avoid
+deepseek-v4-pro here. For the guided modes the advice above stands.
+
 ## Costs and limits
 
 Every decision the model makes and every line it writes is one call. A duel against an NPC that plays and talks with
@@ -117,7 +151,7 @@ local model that costs only your PC's time; with an online provider, check its p
 | One move (`npc-llm-seconds`) | 20 s, per call | The bot's move, or the file line, instead |
 | One turn (`npc-llm-turn-seconds`) | 90 s in calls | The bot plays the rest of that turn |
 | Answers in a duel (`npc-llm-calls`) | 200 calls, play and chat together | The bot and the lines file for the rest of the duel |
-| The model's weight (`npc-llm-blend`) | 100 | 100 plays the model's pick, 0 the bot's (and makes no call); between, the model's confidence and the bot's values are mixed |
+| The model's weight (`npc-llm-blend`) | 100 | 100 plays the model's pick, 0 the bot's (and makes no call); between, the model's confidence and the bot's values are mixed. Not used when the model plays as the character: its pick is played |
 
 The NPC answers the player's chat at most once every 5 seconds and 10 times a duel, within the same call limit.
 
@@ -127,7 +161,8 @@ While the model thinks, the NPC's turn so far is already on the player's screen:
 
 To the provider, for each call: what the NPC sees in the duel (life points, its hand, both fields as it may see them,
 the Graveyards, the chain, the phase and turn), the moves it may make with their card names, the character's name and
-lines, and, when it speaks, the player's name and what the player types in the duel's chat. Nothing else about the
+lines (when it plays as the character, also the texts of the cards in sight and in its deck, its deck list, what both
+players did so far as the NPC saw it, and the plan it gave earlier that turn), and, when it speaks, the player's name and what the player types in the duel's chat. Nothing else about the
 player or the server: no account, address or password.
 
 Players are told. When a model plays or speaks for an NPC, the duel's chat opens with a note from Server naming the

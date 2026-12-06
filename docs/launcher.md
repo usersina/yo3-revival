@@ -320,7 +320,7 @@ replies, with a plain sentence for the first step that fails. A saved key is nev
 kept encrypted by your own server, never by the launcher.
 
 Once a model is set up, the group shows **How NPCs play** (Duel bot only, the default; Guided by the model; Model's own
-choice), **NPCs talk with it**, **Which NPCs** (**Choose…**: every NPC, those an update adds too, or the ones you
+choice; Plays as the character), **NPCs talk with it**, **Which NPCs** (**Choose…**: every NPC, those an update adds too, or the ones you
 tick in a list) and **Limits** (**Change…**: how long one answer and one turn may take, how many calls a duel may make,
 and the model's weight against the duel bot). Each is your own server's `npc-llm-*` setting
 ([the settings](guide.md#live-settings)), kept the same way as the switches above, from the next duel.

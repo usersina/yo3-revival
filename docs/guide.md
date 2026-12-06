@@ -144,7 +144,7 @@ while the server runs or stopped, and each applies at its own moment:
 | `recording-days` | 14 | At once | Days every duel's rules-engine recording is kept (`recordings/` in the data folder, about 10 KB a duel); older days are removed at start and daily, pinned ones (a player's `bug`) stay; 0: duels aren't recorded |
 | `audit-keep-days` | 365 | At once | Days the audit log keeps a row; older rows are removed at start, daily and when this changes (0: for ever) |
 | `maintenance-at`, `maintenance-message` | (none) | At once | Set by `maintenance` ([moderation](#moderation-and-maintenance)) |
-| `npc-llm-play` | `off` | At the next duel | How NPCs play with the [language-model provider](#npc-minds-the-language-model-provider): `off` (the duel bot), `guided` (the model picks among the bot's best moves) or `free` (among every legal move). The bot takes over whenever the model fails or is late ([how](#npc-minds-the-models-moves), #121) |
+| `npc-llm-play` | `off` | At the next duel | How NPCs play with the [language-model provider](#npc-minds-the-language-model-provider): `off` (the duel bot), `guided` (the model picks among the bot's best moves), `free` (among every legal move) or `own` (among every legal move on its own judgement, as the character, #129). The bot takes over whenever the model fails or is late ([how](#npc-minds-the-models-moves), #121) |
 | `npc-llm-chat` | `off` | At the next duel | `on`: NPCs speak in the duel's chat window with the model, in character; their lines file when it fails ([how](#npc-minds-the-chat-voice)) |
 | `npc-llm-npcs` | `all` | At the next duel | The NPCs the model plays and speaks for: `all`, or names separated by commas (`Dartz, Seto Kaiba`) |
 | `npc-llm-seconds`, `npc-llm-turn-seconds`, `npc-llm-calls` | 20, 90, 200 | At the next duel | How long one call may take, how long the model may spend on one NPC turn in all, and how many calls one duel may make (play and chat together); past any of them the bot and the lines file answer |
@@ -201,7 +201,7 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
 
 ### NPC minds: the model's moves
 
-Since #121 (Unreleased). With `npc-llm-play guided` (or `free`), a provider saved and the NPC named by `npc-llm-npcs`, a
+Since #121 (Unreleased). With `npc-llm-play guided` (or `free`, or `own`), a provider saved and the NPC named by `npc-llm-npcs`, a
 language model picks the NPC's moves at the decisions that matter: a Main Phase action, a battle command, a chain, a yes or no,
 an effect's option, one target. Every other prompt (zones, positions, costs, sums, counters, many-card picks) stays the duel
 bot's, as does a decision with one real option. **The model never replaces the bot**: the bot thinks at every such decision
@@ -218,6 +218,16 @@ first, its answer plays whenever the model is not asked or can't answer, and its
   legal option.
 - **Guided** offers the bot's best three options by value, its own answer and every option that does nothing more (the next
   phase, the end of the turn, not chaining, cancelling); **free** offers every option.
+- **Own** (#129, "Plays as the character") offers every option in the engine's order with no value and no pick of the bot's, and
+  the model's choice is played as it is (`npc-llm-blend` is not used, and 0 does not stop the calls). The user message adds
+  `card_texts` (the text of every card in sight, in the NPC's deck, in the chain or named in the decision, as the duel plays
+  it: the client's 2010–2012 wording, an added card's own, the anime version's when `anime-cards` is on), `your_deck` (the
+  Main and Extra Deck lists, what is still in the Deck as far as the NPC knows, the Extra Deck now, the Deck's count),
+  `duel_log` (the last 80 facts: turns, summons, Sets, activations, attacks, cards sent, banished, added or returned, LP
+  changes; the opponent's Set cards, searches and face-down cards stay "a card" or "a monster" unless the NPC sees them) and
+  `your_plan` (what it answered as `plan` earlier the same turn, at most 400 characters; dropped at the next turn). The
+  schema adds `plan`. The model may think first: `reasoning_effort: low` (Claude: adaptive thinking at low effort), with
+  room for it in the call's token cap. The bot still thinks at every decision, for the fallbacks.
 - **The blend** (`npc-llm-blend`): the move played is the best of `w·model + (1−w)·bot`, `w` the blend over 100. The model's side is
   its `confidence` read leniently (an option it never names counts 0, a repeated one its highest `p`, entries naming no offered
   option are dropped, then scaled to sum to 1); the bot's is a softmax over its values with a temperature of one card (700 LP),
