@@ -207,6 +207,8 @@ the account's password, then a six-digit code from an authenticator app (Aegis, 
    enroll again. A forgotten password is `reset-code USER`, as before.
 5. **Back up `data/staff-mfa.key`** with your other secrets (it is in the data folder, mode 0600, and not in `server.db`
    backups). It seals the authenticator seeds; without it every enrolled account needs `staff-mfa-reset`.
+   `data/model-provider.key` likewise seals the language-model provider's API token, if one is set
+   ([guide](guide.md#npc-minds-the-language-model-provider)); without it the token must be set again.
 
 **The local boundary stays.** `staff-mfa-reset`, the admin API with its host token (`data/admin.json`) and this HTML panel
 are reachable only on the server's loopback port: the dashboard and nginx never proxy them, and no staff session, even

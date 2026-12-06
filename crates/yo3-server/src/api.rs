@@ -38,6 +38,7 @@ pub mod profiles;
 pub mod credentials;
 pub mod keys;
 pub mod gifts;
+pub mod provider;
 pub mod decks;
 pub mod settings;
 pub mod moderation;
@@ -187,11 +188,24 @@ pub enum Op {
     CancelChampionship { id: u32 },
     /// The server's newest log lines (`problems`: only warnings and errors), newest first.
     Logs { #[serde(default)] limit: Option<u32>, #[serde(default)] problems: bool },
+    /// The language-model provider NPCs may play and speak with (#120, `api/provider.rs`): its URL and model, whether a
+    /// token is saved, never the token.
+    Provider,
+    /// Sets the provider: an OpenAI-compatible URL (http or https) and the model; `token` replaces the saved token
+    /// (empty removes it, left out keeps it). The token is kept sealed and never shown.
+    SetProvider { url: String, model: String, #[serde(default)] token: Option<crate::model::Secret> },
+    /// No provider: NPCs play and speak as the duel bot and their lines file.
+    ClearProvider,
+    /// The models the provider lists (`{url}/models`): the URL given, else the saved one. The saved token goes only to the
+    /// saved URL.
+    ProviderModels { #[serde(default)] url: Option<String>, #[serde(default)] token: Option<crate::model::Secret> },
+    /// Tests the provider: reachable, the token accepted, the model answering; records which JSON mode works.
+    TestProvider { #[serde(default)] url: Option<String>, #[serde(default)] model: Option<String>, #[serde(default)] token: Option<crate::model::Secret> },
 }
 
 impl Op {
     /// Operations migrated to a committed change/audit/receipt boundary.
-    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. }) }
+    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider) }
     /// Its name in the API's path and the audit log.
     pub fn name(&self) -> String {
         serde_json::to_value(self).ok().and_then(|v| v["op"].as_str().map(str::to_owned)).unwrap_or_default()
@@ -200,7 +214,7 @@ impl Op {
     /// Whether it changes anything (and so writes an audit row).
     pub fn changes(&self) -> bool {
         !matches!(self, Op::Status | Op::Accounts | Op::Countries | Op::Titles | Op::Recipes | Op::Collection { .. } | Op::Decks { .. } | Op::ExportDeck { .. } | Op::PlayerBanlist { .. } | Op::Codes | Op::Invites | Op::Settings | Op::Audit { .. }
-            | Op::Account { .. } | Op::Backups | Op::Logs { .. } | Op::Reports { .. } | Op::Banlists | Op::Events | Op::ProblemReports { .. } | Op::ProblemReport { .. })
+            | Op::Account { .. } | Op::Backups | Op::Logs { .. } | Op::Reports { .. } | Op::Banlists | Op::Events | Op::ProblemReports { .. } | Op::ProblemReport { .. } | Op::Provider)
     }
 
     /// Whether a moderator may run it (the admin panel, #36): looking, moderation, invites and reset codes. Settings,
@@ -246,6 +260,7 @@ impl Op {
             Op::EditChampionship { id, .. } | Op::CancelChampionship { id } => format!("Championship {id}"),
             Op::CreateChampionship { name, .. } => name.clone(),
             Op::CreateEvent { name, .. } => name.clone(),
+            Op::SetProvider { url, .. } => url.clone(),
             _ => String::new(),
         }
     }
@@ -257,6 +272,7 @@ impl Op {
         fields.remove("op");
         fields.remove("hash");
         if matches!(self, Self::AddUser { .. } | Self::ResetCode { .. }) { fields.remove("code"); }
+        fields.remove("token");
         (!fields.is_empty()).then_some(v)
     }
 }
@@ -314,6 +330,10 @@ pub struct Api {
     receipts: Mutex<std::collections::HashMap<(String, String), crate::store::Receipt>>,
     /// The key that seals staff authenticator seeds, read at first use (`staff_mfa.rs`).
     pub(crate) mfa_key: Mutex<Option<[u8; 32]>>,
+    /// The key that seals the language-model provider's token, read at first use (`api/provider.rs`).
+    provider_key: Mutex<Option<[u8; 32]>>,
+    /// The provider when there is no data folder (tests).
+    provider_memory: Mutex<Option<crate::model::Stored>>,
     /// The official events when there is neither a hub nor a data folder (tests).
     official_memory: Mutex<crate::official::Official>,
     /// The Championships when there is neither a hub nor a data folder (tests).
@@ -324,7 +344,7 @@ type Done = Result<(Value, Option<Value>, Option<Value>), String>;
 
 impl Api {
     pub fn new(accounts: Arc<Mutex<Directory>>, settings: Arc<crate::settings::Live>, data_dir: Option<PathBuf>, game_dir: PathBuf, origin: &'static str) -> Api {
-        Api { accounts, settings, hub: None, sessions: None, shutdown: None, status: Status::default(), data_dir, game_dir, titles: None, world: None, gifts: Default::default(), card_images: Default::default(), origin, run_id: crate::logins::new_token(), memory: Mutex::default(), effects: Mutex::default(), receipts: Mutex::default(), mfa_key: Mutex::default(), official_memory: Mutex::default(), championship_memory: Mutex::default() }
+        Api { accounts, settings, hub: None, sessions: None, shutdown: None, status: Status::default(), data_dir, game_dir, titles: None, world: None, gifts: Default::default(), card_images: Default::default(), origin, run_id: crate::logins::new_token(), memory: Mutex::default(), effects: Mutex::default(), receipts: Mutex::default(), mfa_key: Mutex::default(), provider_key: Mutex::default(), provider_memory: Mutex::default(), official_memory: Mutex::default(), championship_memory: Mutex::default() }
     }
 
     /// Runs `op` for `actor` and writes its audit row: its result, or why it was refused.
@@ -352,6 +372,13 @@ impl Api {
             }
         }
         if let Some(done) = self.player_feature(op, actor, origin, role) { return done }
+        if matches!(op, Op::Provider | Op::ProviderModels { .. } | Op::TestProvider { .. }) {
+            let caller = if role.is_none() { Actor::Host { by: actor } } else {
+                let id = self.accounts.locked().login_of(actor).map(|(id, _)| id).ok_or("only an admin may do that")?;
+                Actor::Staff { user_id: id }
+            };
+            return self.provider_feature(op, caller, origin).expect("a provider operation")
+        }
         if op.receipted() {
             let caller = if role.is_none() { Actor::Host { by: actor } } else {
                 let id = self.accounts.locked().login_of(actor).map(|(id, _)| id).ok_or("only an admin may do that")?;
@@ -516,6 +543,7 @@ impl Api {
             Op::GiveCards { .. } | Op::GiveRecipe { .. } | Op::GrantTitle { .. } => self.named_gift(op, id, actor, origin),
             Op::UnlockCards { player } => self.unlock_cards(player.as_deref(), id, actor, origin),
             Op::ImportDeck { player, name, ydk } => self.import_deck(player.as_deref(), name, ydk, id, actor, origin),
+            Op::SetProvider { .. } | Op::ClearProvider => self.named_provider(op, id, actor, origin),
             _ => Err(MutationError::new(MutationErrorCode::InvalidRequest, "This operation has not migrated to the typed mutation boundary.")),
         }
     }
@@ -727,6 +755,7 @@ impl Api {
             }
             Op::Rename { .. } | Op::SetCountry { .. } | Op::SetRole { .. } => Err("profile edits require the typed mutation boundary".into()),
             Op::StaffMfaReset { user } => self.reset_staff_mfa(user).map(|v| (v, None, None)),
+            Op::Provider | Op::SetProvider { .. } | Op::ClearProvider | Op::ProviderModels { .. } | Op::TestProvider { .. } => Err("provider operations run through api/provider.rs".into()),
             _ => self.accounts_op(op),
         }
     }

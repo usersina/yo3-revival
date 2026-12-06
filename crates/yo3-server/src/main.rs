@@ -108,6 +108,12 @@ fn operation(command: &Admin) -> anyhow::Result<Option<Op>> {
         Admin::ResetCode { user, .. } => Op::ResetCode { user: user.clone(), code: String::new().into() },
         Admin::SetRole { user, role, .. } => Op::SetRole { user: user.clone(), role: role.clone() },
         Admin::StaffMfaReset { user } => Op::StaffMfaReset { user: user.clone() },
+        Admin::Provider => Op::Provider,
+        // The token comes from stdin in `admin`, never from the arguments; none keeps the saved one, empty removes it.
+        Admin::SetProvider { url, model, clear_token, .. } => Op::SetProvider { url: url.clone(), model: model.clone(), token: clear_token.then(|| yo3_server::model::Secret(String::new())) },
+        Admin::ClearProvider { .. } => Op::ClearProvider,
+        Admin::ProviderModels { url, .. } => Op::ProviderModels { url: url.clone(), token: None },
+        Admin::TestProvider { url, model, .. } => Op::TestProvider { url: url.clone(), model: model.clone(), token: None },
         // The caller creates the setup code before the operation, for a stable, secret-free receipt.
         Admin::AddUser { user, .. } => Op::AddUser { user: user.clone(), code: String::new().into() },
         Admin::Settings | Admin::Share { .. } => Op::Settings,
@@ -209,6 +215,13 @@ fn admin(a: &Args, command: Admin, game_dir: PathBuf) -> anyhow::Result<()> {
         let result = call_request(a, &op, &game_dir, &id)?;
         return show(a, &command, &result, None)
     }
+    if let Admin::SetProvider { token_stdin: true, .. } | Admin::ProviderModels { token_stdin: true, .. } | Admin::TestProvider { token_stdin: true, .. } = &command {
+        anyhow::ensure!(!std::io::stdin().is_terminal(), "pipe the API token from a private file or a password manager; do not type it into an echoing terminal");
+        let mut token = String::new(); std::io::stdin().take(4096).read_to_string(&mut token)?;
+        let token = token.trim().to_string();
+        anyhow::ensure!(!token.is_empty(), "stdin held no token");
+        match &mut op { Op::SetProvider { token: t, .. } | Op::ProviderModels { token: t, .. } | Op::TestProvider { token: t, .. } => *t = Some(yo3_server::model::Secret(token)), _ => unreachable!() }
+    }
     if let Admin::Share { .. } = &command {
         // Before any request: what friends dial is the host's to say.
         anyhow::ensure!(a.advertise.is_some(), "pass --advertise ADDRESS: the address friends reach this server at (an IP or a name in its certificate)");
@@ -219,7 +232,8 @@ fn admin(a: &Args, command: Admin, game_dir: PathBuf) -> anyhow::Result<()> {
         | Admin::Set { request_id, .. } | Admin::Reset { request_id, .. } | Admin::Maintenance { request_id, .. }
         | Admin::GiveCards { request_id, .. } | Admin::UnlockCards { request_id, .. } | Admin::ImportDeck { request_id, .. } | Admin::GiveRecipe { request_id, .. } | Admin::GrantTitle { request_id, .. }
         | Admin::AddAccount { request_id, .. } | Admin::Key { request_id, .. } | Admin::Profile { request_id, .. }
-        | Admin::AddPlayer { request_id, .. } | Admin::Rename { request_id, .. } | Admin::SetCountry { request_id, .. } | Admin::SetRole { request_id, .. } = &command {
+        | Admin::AddPlayer { request_id, .. } | Admin::Rename { request_id, .. } | Admin::SetCountry { request_id, .. } | Admin::SetRole { request_id, .. }
+        | Admin::SetProvider { request_id, .. } | Admin::ClearProvider { request_id } = &command {
         let id = request_id.clone().unwrap_or_else(yo3_server::logins::new_token);
         anyhow::ensure!(api::mutation::valid_request_id(&id), "invalid request ID (16–128 letters, digits, hyphens or underscores)");
         eprintln!("Request ID: {id} (reuse with --request-id if the answer is lost)");

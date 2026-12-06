@@ -117,6 +117,7 @@ choice and why it is uncertain. When a reply shape is a guess (AGENTS.md, rule 2
 | Surrender/draw dialog threshold                                           | before the fifth turn (either player's): the original's text only says "5th" ([protocol](protocol.md)) |
 | Draw and Shuffle commands' place                                          | beside Konami's menu entries Draw (12) and Shuffle (13): which place Konami used is a guess ([protocol](protocol.md)) |
 | An NPC's duel-log block                                                   | its npc_id as `player_id`, its name, level 0, no avatar, record or speeches ([protocol](protocol.md)) |
+| The language-model provider's defaults (#120) | `qwen3` as the model a provider without a list takes; `npc-llm-seconds` 20, `npc-llm-turn-seconds` 90, `npc-llm-calls` 200; 10 s for the model list and 60 s for each test step; the test's chat may use 256 tokens, not one (a strict JSON answer, and a reasoning model's thinking, need more); a 400, 404 or 422 whose text names `response_format`, `json_schema` or the like means the provider doesn't take that JSON mode and the next is tried | Chosen by hand for a local 8B model on a desktop GPU; providers word their refusals differently, so a refusal we don't recognise fails the call instead of trying the next mode; to be measured with #121 |
 
 ### Settled by the client's own code (no longer guesses)
 

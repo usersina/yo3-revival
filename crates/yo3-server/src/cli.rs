@@ -258,6 +258,25 @@ pub enum Admin {
     /// recovery codes and ends its staff sessions, audited. Only the host runs it (never a route of the staff dashboard);
     /// USER enrolls again at the next dashboard sign-in. Works while the server runs.
     StaffMfaReset { user: String },
+    /// Show the language-model provider NPCs may play and speak with (#120): its URL, its model and whether a token is
+    /// saved (never the token). Admins only.
+    Provider,
+    /// Set the language-model provider: an OpenAI-compatible URL (http or https, e.g. http://localhost:11434/v1) and the
+    /// model. --token-stdin reads a new API token from piped stdin (never an argument), --clear-token removes the saved
+    /// one, neither keeps it. The token is kept sealed in the database and never shown again. Works while the server runs.
+    SetProvider { url: String, #[arg(long)] model: String,
+        /// Read the API token from piped stdin (also for a retry with --request-id).
+        #[arg(long, conflicts_with = "clear_token")] token_stdin: bool,
+        #[arg(long)] clear_token: bool,
+        #[arg(long)] request_id: Option<String> },
+    /// Remove the language-model provider: NPCs play and speak as the duel bot and their lines file.
+    ClearProvider { #[arg(long)] request_id: Option<String> },
+    /// List the models a provider offers (its `/models`): URL, else the saved provider's. The saved token goes only to
+    /// the saved URL; --token-stdin reads another from piped stdin. Audited (the host, never the token).
+    ProviderModels { url: Option<String>, #[arg(long)] token_stdin: bool },
+    /// Test a provider: reachable, then the token accepted, then the model answering a short chat; testing the saved
+    /// provider records which JSON mode it takes. URL and --model default to the saved ones; --token-stdin as above.
+    TestProvider { url: Option<String>, #[arg(long)] model: Option<String>, #[arg(long)] token_stdin: bool },
     /// Print what a friend needs to join: the address (`--advertise`, with `--auth-port`), the server's identity and the
     /// invite link that carries both, for Desktop's Add a server or the Scripts helper's `--sign-in`. --invite also makes
     /// an invite code for one sign-up, working for a week. Works while the server runs.

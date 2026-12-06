@@ -144,6 +144,11 @@ while the server runs or stopped, and each applies at its own moment:
 | `recording-days` | 14 | At once | Days every duel's rules-engine recording is kept (`recordings/` in the data folder, about 10 KB a duel); older days are removed at start and daily, pinned ones (a player's `bug`) stay; 0: duels aren't recorded |
 | `audit-keep-days` | 365 | At once | Days the audit log keeps a row; older rows are removed at start, daily and when this changes (0: for ever) |
 | `maintenance-at`, `maintenance-message` | (none) | At once | Set by `maintenance` ([moderation](#moderation-and-maintenance)) |
+| `npc-llm-play` | `off` | At the next duel | How NPCs play with the [language-model provider](#npc-minds-the-language-model-provider): `off` (the duel bot), `guided` (the model picks among the bot's best moves) or `free` (among every legal move). The bot takes over whenever the model fails or is late (#121; until it ships, NPCs play as the bot whatever this says) |
+| `npc-llm-chat` | `off` | At the next duel | `on`: NPCs speak in the duel's chat window with the model, in character; their lines file when it fails (#123; until it ships, the lines file) |
+| `npc-llm-npcs` | `all` | At the next duel | The NPCs the model plays and speaks for: `all`, or names separated by commas (`Dartz, Seto Kaiba`) |
+| `npc-llm-seconds`, `npc-llm-turn-seconds`, `npc-llm-calls` | 20, 90, 200 | At the next duel | How long one call may take, how long the model may spend on one NPC turn in all, and how many calls one duel may make (play and chat together); past any of them the bot and the lines file answer |
+| `npc-llm-blend` | 100 | At the next duel | 0–100: how much the model's choice counts against the bot's. 100 plays the model's pick, 0 the bot's; between, the model's confidence decides (#121) |
 
 A value that doesn't pass its check is refused and changes nothing. Desktop writes its Banlist choice as
 `login-regulation` before it starts its server. The testing aids (`--duel-lp`, `--duel-time`, `--duel-deck` and the
@@ -152,6 +157,46 @@ like) stay flags and win over the settings.
 `yo3-server card-profile FILE [--profile anime]` writes the card profile's client file (what `anime-cards on` makes each game
 fetch at start, [how it works](anime-cards.md#the-card-profile)); it needs the game's files and the engine folder, and works on
 the files, so a running server is not touched.
+
+## NPC minds: the language-model provider
+
+Since #120 (Unreleased). NPCs can play and speak with a language model (#117): one OpenAI-compatible endpoint for the
+whole server (Ollama, LM Studio, llama.cpp's server, vLLM, OpenRouter, OpenAI and the like). The server keeps one
+provider: its URL, its model and its API token. The token is sealed (AES-256-GCM) with `data/model-provider.key`
+(made at first use, readable by the host's user only, never in a backup), and it never comes back out: not in the
+answers, the panel, the logs or the audit log. It can only be replaced or removed. Admins only; each command is
+audited, by the provider's address and never its token.
+
+```bash
+./yo3-server provider                                                # the URL, the model, whether a token is saved
+./yo3-server provider-models http://localhost:11434/v1               # the models it lists (its /models)
+./yo3-server test-provider http://localhost:11434/v1 --model qwen3:8b   # reachable? token accepted? does the model answer?
+./yo3-server set-provider http://localhost:11434/v1 --model qwen3:8b # a local model: no token
+pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --model qwen/qwen3-32b --token-stdin
+./yo3-server set-provider https://openrouter.ai/api/v1 --model another/model     # another model, the same token
+./yo3-server set-provider http://localhost:11434/v1 --model qwen3:8b --clear-token
+./yo3-server clear-provider                                          # none: the duel bot and the lines files
+./yo3-server set npc-llm-play guided                                 # then turn it on (Live settings above)
+```
+
+- **The URL** is the API's base, the part before `/chat/completions`: `http` or `https` only, without a user name,
+  password, query or fragment. **The model** is one of the names `provider-models` lists; a provider without a list
+  takes any name, `qwen3` by default.
+- **The token** comes only from piped stdin (`--token-stdin`), never from the command line: pipe it from a password
+  manager or a private file. `set-provider` without `--token-stdin` keeps the saved token; `--clear-token` removes it.
+  `provider-models` and `test-provider` use the saved token only for the saved URL: a URL you type for them gets none
+  unless you pipe one.
+- **`test-provider`** checks three steps and names the first that fails: the provider answers (`unreachable`), it
+  takes the token (`token`), the model answers a short chat (`model`). It asks for JSON the strictest way first
+  (`json_schema`), then `json_object`, then plain text it reads the JSON from; testing the saved provider records the
+  mode that worked, and later calls start from it. URL and `--model` default to the saved ones.
+- **Every call runs on a worker with a hard deadline** (`npc-llm-seconds` for a duel's calls; 10 s for the model list
+  and 60 s for each test step, so a local model has time to load). A late or failed answer never holds a duel up: the
+  bot and the lines file answer instead.
+- **Moving the data folder**: copy `model-provider.key` with it, as `staff-mfa.key`. Without it the provider stays
+  but its token can't be read: `provider` says so; set the token again.
+- Desktop and the staff dashboard get a form for it in #126 (the same operations: `provider`, `set-provider`,
+  `clear-provider`, `provider-models`, `test-provider` in the admin API).
 
 ## Moderation and maintenance
 

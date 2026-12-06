@@ -108,6 +108,20 @@ pub const REGISTRY: &[Setting] = &[
     Setting { name: "debug-duels-count", help: "Whether a duel where debug commands were used (debug-duels) still counts: its record, \
         BP, titles and prizes (off: it counts for nothing, and the player is told so)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
+    // NPC minds (#117, #120): all off by default; the provider itself is `set-provider`, kept sealed in the database.
+    Setting { name: "npc-llm-play", help: "How NPCs play with the language-model provider (set-provider): off (the duel bot), guided         (the model picks among the bot's best moves) or free (the model picks among every legal move); the bot takes over when it fails",
+        kind: Kind::Choice(&["off", "guided", "free"]), applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "npc-llm-chat", help: "on: NPCs speak in the duel's chat window with the language model, in their own character         (their lines file when it fails); off: their lines file", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "npc-llm-npcs", help: "The NPCs the language model plays and speaks for: all, or their names separated by commas",
+        kind: Kind::Text { max: 1000 }, applies: Applies::NextDuel, default: || json!("all") },
+    // Guesses (docs/guesses.md): a local model's answer within 20 s, an NPC's turn within 90 s, 200 calls a duel.
+    Setting { name: "npc-llm-seconds", help: "Seconds one call to the language model may take before the bot or the lines file answers instead",
+        kind: Kind::Number { min: 1, max: 300 }, applies: Applies::NextDuel, default: || json!(20) },
+    Setting { name: "npc-llm-turn-seconds", help: "Seconds the language model may spend on one NPC turn in all; the bot plays the rest of the turn",
+        kind: Kind::Number { min: 1, max: 3600 }, applies: Applies::NextDuel, default: || json!(90) },
+    Setting { name: "npc-llm-calls", help: "Calls to the language model one duel may make (play and chat together); then the bot and the lines file",
+        kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextDuel, default: || json!(200) },
+    Setting { name: "npc-llm-blend", help: "How much the language model's choice counts against the duel bot's (0-100): 100 plays the model's pick,         0 the bot's; between, the model's confidence decides", kind: Kind::Number { min: 0, max: 100 }, applies: Applies::NextDuel, default: || json!(100) },
     Setting { name: "pack-cost", help: "BP a booster pack costs in Blister's shop (the game shows it when you pick the pack)",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::PACK_COST) },
     Setting { name: "anime-pack-cost", help: "BP the Anime Collection pack costs in Blister's shop (the anime-only cards; on sale while anime-cards is on)",
@@ -200,6 +214,46 @@ pub struct Shop {
     pub rental_days: u32,
 }
 
+/// How NPCs play with the language model (`npc-llm-play`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LlmPlay {
+    /// The duel bot alone.
+    #[default]
+    Off,
+    /// The model picks among the bot's best moves.
+    Guided,
+    /// The model picks among every legal move.
+    Free,
+}
+
+/// The NPC minds' language-model settings (#120; the provider is `api/provider.rs`'s).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NpcLlm {
+    pub play: LlmPlay,
+    pub chat: bool,
+    /// The NPCs it is for, by name (none: every NPC).
+    pub npcs: Option<Vec<String>>,
+    /// One call's deadline, one NPC turn's, and the calls one duel may make.
+    pub seconds: u32,
+    pub turn_seconds: u32,
+    pub calls: u32,
+    /// How much the model's choice counts against the bot's, 0-100 (#121).
+    pub blend: u32,
+}
+
+impl NpcLlm {
+    /// Whether the model plays or speaks for the NPC named `name` at all.
+    pub fn for_npc(&self, name: &str) -> bool {
+        (self.play != LlmPlay::Off || self.chat) && self.npcs.as_ref().is_none_or(|names| names.iter().any(|n| n.eq_ignore_ascii_case(name.trim())))
+    }
+}
+
+/// `npc-llm-npcs`: "all" (or empty) for every NPC, else names separated by commas.
+fn npc_names(value: &str) -> Option<Vec<String>> {
+    let names: Vec<String> = value.split(',').map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).collect();
+    (!names.is_empty() && !names.iter().any(|n| n.eq_ignore_ascii_case("all"))).then_some(names)
+}
+
 /// The settings at one moment, typed.
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -255,6 +309,8 @@ pub struct Settings {
     pub clean_game: bool,
     /// Players' launchers may send problem reports (`problems.rs`).
     pub problem_reports: bool,
+    /// NPC minds' language model (#120).
+    pub npc_llm: NpcLlm,
     /// Every setting's value by name, defaults included.
     values: Map<String, Json>,
 }
@@ -309,6 +365,11 @@ impl Settings {
             linked_fair: text("linked-accounts") != "off",
             clean_game: text("clean-game") == "on",
             problem_reports: text("problem-reports") != "off",
+            npc_llm: NpcLlm {
+                play: match text("npc-llm-play").as_str() { "guided" => LlmPlay::Guided, "free" => LlmPlay::Free, _ => LlmPlay::Off },
+                chat: text("npc-llm-chat") == "on", npcs: npc_names(&text("npc-llm-npcs")),
+                seconds: number("npc-llm-seconds"), turn_seconds: number("npc-llm-turn-seconds"), calls: number("npc-llm-calls"), blend: number("npc-llm-blend"),
+            },
             pace: crate::net::Pace { burst: number("request-burst"), per_second: number("requests-per-second"), outbox_max: number("outbox-max") as usize },
             limits: Limits { burst: number("address-burst"), refill_seconds: number("address-refill-seconds"), max_backoff_seconds: number("backoff-max-seconds") },
             values,
@@ -520,6 +581,23 @@ mod tests {
             let input = match (s.default)() { Json::String(v) => v, other => other.to_string() };
             parse(s, &input, &banlists()).unwrap_or_else(|e| panic!("{}: {e}", s.name));
         }
+    }
+
+    #[test]
+    fn the_npc_language_model_is_off_until_a_host_turns_it_on_and_names_its_npcs() {
+        let live = Live::open(None, banlists()).unwrap();
+        let now = live.now().npc_llm.clone();
+        assert_eq!((now.play, now.chat, now.npcs.clone(), now.blend), (LlmPlay::Off, false, None, 100));
+        assert!(!now.for_npc("Dartz"), "off for every NPC");
+        assert!(live.set("npc-llm-play", "clever").unwrap_err().contains("off, guided, free"));
+        assert!(live.set("npc-llm-blend", "101").is_err());
+        live.set("npc-llm-play", "guided").unwrap();
+        live.set("npc-llm-npcs", " Dartz, seto kaiba ,").unwrap();
+        let now = live.now().npc_llm.clone();
+        assert_eq!(now.npcs, Some(vec!["Dartz".to_string(), "seto kaiba".to_string()]));
+        assert!(now.for_npc("Seto Kaiba") && now.for_npc("dartz") && !now.for_npc("Yugi Muto"));
+        live.set("npc-llm-npcs", "All").unwrap();
+        assert!(live.now().npc_llm.for_npc("Yugi Muto"));
     }
 
     #[test]

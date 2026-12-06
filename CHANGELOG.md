@@ -13,6 +13,14 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **For hosts: a language-model provider for NPCs (groundwork).** `yo3-server set-provider URL --model NAME` saves one
+  OpenAI-compatible endpoint (a local Ollama or LM Studio, or an online one) for NPCs to play and speak with later;
+  `provider-models` lists its models and `test-provider` checks it answers. An API token is read from piped stdin,
+  kept encrypted and never shown again. The new `npc-llm-*` settings are all off, and NPCs don't use the model yet:
+  that comes with the next steps of NPC minds ([guide](docs/guide.md#npc-minds-the-language-model-provider)).
+
 ## v0.1.45 (2026-12-06)
 
 - **Check the field means look at the field.** After your three quick clicks, answering **Yes** to "Check the field?"
