@@ -658,6 +658,9 @@ pub struct World {
     pub test_times: Option<(u32, u32)>,
     /// Testing aid: cards every duel between players starts with in the hand or on the field (`--duel-field`).
     pub test_field: Option<Vec<crate::engine::Spawn>>,
+    /// A testing aid (`--duel-replay FILE`): duels against the computer replay this recording (`crate::recordings::Recorded`):
+    /// its start, its turn order and the computer's answers, while the player answers again on the client.
+    pub test_replay: Option<std::sync::Arc<crate::recordings::Recorded>>,
     /// Testing aid: check every duel's client view against the rules engine after each step (`duelcheck.rs`).
     pub duel_check: bool,
     /// The rules engine's directory (engine/, once fetched); without it the server deals the opening itself.
@@ -794,11 +797,12 @@ impl World {
 
     /// Records the duel `engine` plays between `seats` (`kind`: "npc" or "pvp") in the data folder's recordings, unless
     /// there is none or `recording-days` is 0. A recording that can't start is logged; the duel goes on.
-    pub fn record_duel(&self, engine: &mut crate::engine::Engine, kind: &str, seats: &[crate::recordings::Seat]) {
+    /// `teams`: each seat's engine team.
+    pub fn record_duel(&self, engine: &mut crate::engine::Engine, kind: &str, seats: &[crate::recordings::Seat], teams: [u32; 2]) {
         let Some(recordings) = &self.recordings else { return };
         if self.settings.now().recording_days == 0 { return }
         let identity = engine.cached_identity();
-        match recordings.start(kind, seats, engine.plays_anime(), identity) {
+        match recordings.start_with(kind, seats, Some(teams), engine.plays_anime(), identity) {
             Ok(recorder) => engine.record_to(recorder),
             Err(e) => tracing::warn!("duel not recorded: {e}"),
         }
@@ -869,6 +873,7 @@ impl World {
             test_extra: None,
             test_tag: None,
             test_field: None,
+            test_replay: None,
             test_times: None,
             duel_check: false,
             duel_server: ("127.0.0.1".into(), 0),

@@ -176,6 +176,8 @@ pub struct Engine {
     anime: bool,
     /// The house rules it plays by.
     house: House,
+    /// A replayed duel's recorded answers (`--duel-replay`, [`Engine::replay`]) and the next one's index.
+    replay: Option<(Vec<Json>, usize)>,
 }
 static RECORDING_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -301,7 +303,7 @@ impl Engine {
                 }
             }
         });
-        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, first_timeout: timeout, answered: false, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, house: House::OFFICIAL })
+        Ok(Engine { child, stdin, lines, timeout, identity_timeout: timeout, first_timeout: timeout, answered: false, recording: None, recorder: None, started: None, counted: false, field: vec![], partners: None, anime: false, house: House::OFFICIAL, replay: None })
     }
 
     pub fn identity(&mut self) -> io::Result<Json> {
@@ -420,8 +422,44 @@ impl Engine {
         Ok(self.line(json!({ "op": "cards", "cards": [] }))?["anime"] == true)
     }
 
+    /// Starts recorded duel `r` as it started (`--duel-replay`): its seed, LP, decks in their dealt order, field and skills,
+    /// as the recording's `new` request had them. Give its answers with [`Engine::replay`].
+    pub fn new_duel_replayed(&mut self, r: &crate::recordings::Recorded, names: &HashMap<u16, String>) -> io::Result<Answer> {
+        let used: std::collections::BTreeMap<String, &String> = r.decks.iter()
+            .flat_map(|(main, extra)| main.iter().chain(extra.iter()))
+            .filter_map(|cid| names.get(cid).map(|name| (cid.to_string(), name)))
+            .collect();
+        let decks: Vec<Json> = r.decks.iter().map(|(main, extra)| json!({ "main": main, "extra": extra })).collect();
+        self.call(json!({ "op": "new", "seed": r.seed, "lp": r.lp, "decks": decks, "names": used, "skills": r.skills, "field": r.field }))
+    }
+
+    /// Plays a recorded duel's `answers` back (`--duel-replay`): [`think`](Engine::think) gives the next recorded answer
+    /// instead of the bot's, and each [`respond`](Engine::respond) is checked against it. The first answer that differs
+    /// ends the replay (logged): the duel goes on, and the bot thinks again.
+    pub fn replay(&mut self, answers: Vec<Json>) {
+        self.replay = Some((answers, 0));
+    }
+
+    /// The recorded answer to the pending prompt, while a replay lasts.
+    pub fn replay_next(&self) -> Option<&Json> {
+        self.replay.as_ref().and_then(|(answers, next)| answers.get(*next))
+    }
+
     /// Answers the core's prompt (an OcgResponse object).
     pub fn respond(&mut self, response: Json) -> io::Result<Answer> {
+        if let Some((answers, next)) = &mut self.replay {
+            match answers.get(*next) {
+                Some(recorded) if *recorded == response => *next += 1,
+                Some(recorded) => {
+                    tracing::warn!("duel replay: answer {} differs from the recording's ({recorded}): {response}; the replay ends here", *next + 1);
+                    self.replay = None;
+                }
+                None => {
+                    tracing::info!("duel replay: all {} recorded answers given; the duel goes on", answers.len());
+                    self.replay = None;
+                }
+            }
+        }
         self.call(json!({ "op": "respond", "response": response }))
     }
 
@@ -429,6 +467,7 @@ impl Engine {
     /// aggression, caution, whether it sees the opponent's cards; null for the default), or with `{"policy":"simple"}`
     /// the old placeholder CPU's, a baseline to measure the bot by. Give it with [`Engine::respond`].
     pub fn think(&mut self, style: Json) -> io::Result<Json> {
+        if let Some(recorded) = self.replay_next() { return Ok(recorded.clone()) }
         let request = if style["policy"] == "simple" { json!({ "op": "think", "policy": "simple" }) } else { json!({ "op": "think", "style": style }) };
         let mut v = self.line(request)?;
         match v.get("status").and_then(Json::as_str) {

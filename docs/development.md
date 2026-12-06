@@ -317,6 +317,7 @@ the [working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md#
 | `vclient.sh shot`, `pixel` | The rendered frame, or one pixel's colour | Final visual checks, Flash-only prompts, animations | Needs reading an image; a pixel is only a colour |
 | Duel check (`--duel-check`), native checkpoints, `duel-report.py` | The server's model of each client, the engine, and the client's own card manager, compared after every step; the summon commands' order (`duelcheck/summon.rs`) | State drift between engine, server and client; summon commands in an order the client's animations crash on | Rendering, menus, animations themselves |
 | Duel replay (`duel-replay.py`) | The engine run again on the recorded inputs: any duel's recording (`--recording`, every duel writes one; a player's `bug` pins it) or a `--duel-check` session's log | Reproducing an engine-side problem exactly, a player's reported duel included | Mouse input and the client |
+| Live duel replay (`--duel-replay FILE`) | An NPC duel's recording dealt again on the real client: the seed, dealt decks, field, LP, turn order and the NPC's answers | Bringing a client-side problem back in the same duel state (a crash, a wrong screen) | The player's own clicks and their timing: made by hand; NPC duels only |
 | Self-play tests (`duel_check.rs`, card sweep, real-deck sweep, `npc_bot.rs`) | Thousands of duel steps through translator and engine, offline | Regressions after translator, engine or bot changes | The real client; situations random play rarely reaches (`tools/engine/coverage.py` lists the cards it never exercised) |
 | Scenario tests (`duelcheck::scenario`: `card_scenarios.rs`, `junk_warrior.rs`) | One card's situation played by plan through the real core, both seats' client models checked every step | That an effect does what its text says, and the client sees it | The real client's screen |
 | UI scenarios (`ui-scenario.py`) | What the UI probe reports after scripted clicks and typing on the headless client | Screens that don't involve the server (the deck editor's search) | Anything the probe doesn't report; needs a running, logged-in client |
@@ -460,6 +461,15 @@ The report fails on missing/failed checkpoints and reports coverage gaps. Replay
 scripts, database and card-ID mapping; it compares exact recorded answers and state queries (card and player hints in
 any order: see [the rules engine](#the-rules-engine)). The duel bot's `think` calls are skipped: the bot stops trying
 options after a time budget, so its answer depends on the machine, and the answer it gave is replayed by `respond`.
+
+To bring a client-side problem back in a recorded NPC duel, replay it live: start a scratch server with
+`--duel-replay FILE` (`task dev:server -- --accounts 1 -- --duel-check --duel-time 0,0 --duel-replay $PWD/FILE`, an
+absolute path) and start a duel against any NPC. The server deals it from the recording and, while the replay lasts,
+gives the NPC's recorded answers instead of thinking. Each prompt the player gets logs `duel replay: the recording
+answered …`: make that move on the client. The first answer that differs ends the replay with a warning (`answer N
+differs from the recording's`) and the bot plays on. The header's `teams` (since this aid) says which side was the
+player; for older recordings the server tells by which side's cards are not the NPC's deck. Tested by
+`tests/duel_replay.rs`.
 Replay exercises the engine, not mouse input or pixels. Use focused live checks for remaining UI behavior.
 
 After translator or engine changes, run the full duel check: its 240 self-played duels compare modeled client and

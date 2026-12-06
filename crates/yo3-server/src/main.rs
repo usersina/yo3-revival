@@ -411,6 +411,8 @@ async fn run(mut a: Args) -> anyhow::Result<()> {
         duel_extra: a.duel_extra,
         duel_tag: a.duel_tag,
         duel_field: a.duel_field.as_deref().map(yo3_server::engine::Spawn::parse_list).transpose().map_err(|e| anyhow::anyhow!("--duel-field: {e}"))?,
+        duel_replay: a.duel_replay.as_deref().map(yo3_server::recordings::Recorded::load).transpose()
+            .map_err(|e| anyhow::anyhow!("--duel-replay: {e}"))?.map(std::sync::Arc::new),
         duel_time: a.duel_time.map(|t| (t.first().copied().unwrap_or(0), t.get(1).copied().unwrap_or(0))),
         data_dir: Some(a.data_dir),
         idle_timeout: yo3_server::IDLE_TIMEOUT,

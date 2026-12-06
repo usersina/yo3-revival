@@ -59,6 +59,7 @@ storage. Select the complete installation with `--game-dir` and retry; keep exis
 | `--dashboard-public-backups` | Let the socket router serve backup downloads to a proxy that forwards them (the shipped nginx never does). Off by default. TOML: `dashboard_public_backups` |
 | `--auth-cert`, `--auth-key` | Explicit TLS certificate/key files                                                                   |
 | `--duel-check`              | Compare each player's modeled client state with the rules engine after each step                     |
+| `--duel-replay FILE`        | Testing aid: every NPC duel replays this NPC duel's recording on the client (the same deal, field, LP, turn order and the NPC's moves); see [duel problems](#player-reports-and-banlists) |
 | `--no-packet-log`           | Disable separate raw packet files; decoded packet traces remain in bounded session diagnostics       |
 | `--no-packet-trace`         | Keep decoded packet traces out of the session diagnostics too (beta; `packet_log = false` sets both) |
 | `--config`                  | The [server file](#the-server-file) (beta); default `server.toml` in the current folder when it is there |
@@ -304,6 +305,12 @@ python3 tools/monkey/duel-replay.py --recording recordings/pinned/20261122-07533
 
 It replays the duel call by call and says PASS when every answer matches; from there the problem gets a scenario test
 ([development](development.md#which-tool-sees-what)). Delete pinned recordings by hand once their reports are closed.
+
+To see an NPC duel's recording on the game's screen, start a test server with `--duel-replay FILE` and start a duel
+against any NPC: the duel is dealt from the recording (seed, both decks in their dealt order, the field, LP, who goes
+first) and the NPC makes its recorded moves. Make the player's recorded moves by hand; the server log's `duel replay:
+the recording answered …` lines say what each one was. The replay ends, with a warning, at the first answer that differs,
+and the duel goes on with the NPC's own bot. Duels between players and tag duels can't be replayed this way.
 
 ## The admin panel
 

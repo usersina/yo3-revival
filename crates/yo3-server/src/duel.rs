@@ -707,6 +707,11 @@ impl DuelSession {
     /// The player's turn order, then the duel's opening.
     fn turn_order(&mut self, order: u32) -> Vec<Message> {
         self.ordered = true;
+        // A replay (--duel-replay) keeps the recorded duel's turn order, whatever the janken said.
+        let order = match self.replay_player_team() {
+            Some(team) => if team == 0 { FIRST } else { SECOND },
+            None => order,
+        };
         let mut out = vec![command(cmd::FIRST_RESOLVE, [order, 0, 0, 0])];
         let first = if order == FIRST { CLIENT } else { CPU };
         let opening = match self.world.engine_dir.clone() {
@@ -732,6 +737,17 @@ impl DuelSession {
         out
     }
 
+    /// The player's engine team in the duel `--duel-replay` replays (None: no replay, or the recording can't say).
+    fn replay_player_team(&self) -> Option<u32> {
+        let r = self.world.test_replay.as_ref()?;
+        let npc = self.entry.as_ref()?.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(d));
+        let cids = |rows: &[u16]| rows.iter().filter_map(|r| self.world.cards.get(r).map(|c| c.cid)).collect::<Vec<u16>>();
+        let npc: Vec<u16> = npc.map(|d| [cids(&d.main), cids(&d.extra)].concat()).unwrap_or_default();
+        let team = r.player_team(&npc);
+        if team.is_none() { tracing::warn!("--duel-replay {}: which side was the player's? (a recording before v0.1.44 of a mirror match)", r.id) }
+        team
+    }
+
     /// The opening with the rules engine: setup, both decks in the card table, start and LP, then whatever the
     /// engine does up to the client's first choice (its draws, turns and phases). None if the engine won't start.
     fn engine_opening(&mut self, first: u32, dir: &std::path::Path) -> Option<Vec<Message>> {
@@ -747,6 +763,17 @@ impl DuelSession {
             if self.world.extra_deck_rows.contains(&row) { deck.extra.push(row) } else { deck.main.insert(0, row) }
             s.team = if s.team == 0 { player_team } else { 1 - player_team };
         }
+        // A replay (--duel-replay): both sides' decks are the recording's, their spawned cards included; the field comes
+        // from the recording too.
+        let replay = self.world.test_replay.clone().filter(|_| self.replay_player_team().is_some());
+        if let Some(r) = &replay {
+            let rows = |ids: &[u16]| ids.iter().filter_map(|c| self.world.row_of(*c)).collect::<Vec<u16>>();
+            let (mine, theirs) = (&r.decks[player_team as usize], &r.decks[1 - player_team as usize]);
+            (entry.deck.main, entry.deck.extra) = (rows(&mine.0), rows(&mine.1));
+            (npc.main, npc.extra) = (rows(&theirs.0), rows(&theirs.1));
+            spawns.clear();
+            tracing::info!("--duel-replay: duel {} replays, the player as team {player_team}", r.id);
+        }
         // Tag duels (#97; --duel-tag for now): each side's partner deck, by client side (the player's partner plays
         // --duel-tag's rows, the NPC's a copy of the NPC's). EDOPro swaps team 1 at its first turn, so the side going
         // second starts with its partner's cards in play and its leader's waiting: both leaders play first, as in Tag
@@ -758,6 +785,7 @@ impl DuelSession {
         let deck_of = |id: u32| self.world.npc_deck(id).map(|d| { let d = self.world.place_deck(d); (d.main, d.extra) });
         let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> = match hall {
             Some(c) => deck_of(c.partner).zip(deck_of(c.leader_partner)).map(|(mine, theirs)| [mine, theirs]),
+            None if replay.is_some() => None,
             None => self.world.test_tag.as_ref()
                 .map(|rows| [(rows.iter().copied().cycle().take(40).collect(), vec![]), (npc.main.clone(), vec![])]),
         };
@@ -779,8 +807,13 @@ impl DuelSession {
         });
         // The core deals in the order the cards were added (each new card goes on top; live, every duel opened
         // with the same hand), so the decks are shuffled here.
-        self.shuffle(&mut m0);
-        self.shuffle(&mut m1);
+        if let Some(r) = &replay {
+            // As dealt: the recording's order, not shuffled again.
+            [(m0, _), (m1, _)] = r.decks.clone();
+        } else {
+            self.shuffle(&mut m0);
+            self.shuffle(&mut m1);
+        }
         let (anime, house) = { let now = self.world.settings.now(); (now.anime_cards, crate::engine::House::of(&now)) };
         let mut engine = Engine::start_house(dir, anime, house).map_err(|e| tracing::warn!("rules engine not started: {e}")).ok()?;
         if self.world.duel_check { engine.record(); }
@@ -793,7 +826,7 @@ impl DuelSession {
         let player = self.player_id.map(|id| self.hub.locked().recording_seat(id))
             .unwrap_or(crate::recordings::Seat { player_id: None, name: String::new() });
         let npc_name = entry.npc_id.and_then(|id| self.world.npc_names.get(&id)).cloned().unwrap_or_else(|| "the computer".into());
-        self.world.record_duel(&mut engine, "npc", &[player, crate::recordings::Seat { player_id: None, name: npc_name }]);
+        self.world.record_duel(&mut engine, "npc", &[player, crate::recordings::Seat { player_id: None, name: npc_name }], [player_team, 1 - player_team]);
         let seed = self.next();
         // The LP at this duel's start (the `start-lp` setting now, #24), kept for the whole duel.
         let lp = self.world.test_lp.unwrap_or_else(|| self.world.settings.now().start_lp);
@@ -822,7 +855,13 @@ impl DuelSession {
                 self.hub.locked().dev_duels.insert(id, handle);
             }
         }
-        let answer = engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);
+        let answer = match &replay {
+            Some(r) => {
+                engine.replay(r.answers.clone());
+                engine.new_duel_replayed(r, &self.world.card_names)
+            }
+            None => engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills),
+        };
         let view = self.world.card_view();
         let (mut translator, mut table) = npc_translator(first, [&entry.deck.main, &npc.main], view.cards.clone());
         translator.field_pictures = self.world.field_pictures.clone();
@@ -1002,6 +1041,9 @@ impl DuelSession {
                     answer = engine.respond(response)
                 }
                 Prompt::Client(messages) => {
+                    if let Some(recorded) = engine.replay_next() {
+                        tracing::info!("duel replay: the recording answered {recorded} to {last}");
+                    }
                     self.waiting_on = Some(last.clone());
                     out.extend(messages);
                     break;

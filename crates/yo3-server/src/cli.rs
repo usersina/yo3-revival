@@ -94,6 +94,12 @@ pub struct Args {
     /// (to test a card without summoning it first, or without waiting to draw it).
     #[arg(long)]
     pub duel_field: Option<String>,
+    /// Duels against the computer replay this duel recording (`data/recordings/…/ID.jsonl.gz`, or a pinned one): its seed,
+    /// decks in their dealt order, field, LP and turn order, and the computer's recorded answers, while the player answers
+    /// on the client. The same answers bring the same field, turn by turn (to bring a client crash or a display fault back);
+    /// an answer that differs is logged, and the computer then thinks for itself. Needs the same engine program and files.
+    #[arg(long, value_name = "FILE")]
+    pub duel_replay: Option<PathBuf>,
     /// Every duel between players' turn and total clocks in seconds, 0 for off: `--duel-time 0,0` (to test slowly).
     #[arg(long, value_delimiter = ',')]
     pub duel_time: Option<Vec<u32>>,

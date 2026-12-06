@@ -10,6 +10,9 @@
 //! The `bug` chat command pins a player's current or last duel: `recordings/pinned/<id>.jsonl.gz`, a hard link (a copy
 //! where the file system has none), which the daily pruning leaves alone. The file holds decks, moves and the engine's
 //! answers: no account, password or address.
+//!
+//! [`Recorded`] reads an NPC duel's recording back for `--duel-replay`, a testing aid that deals the duel again on the
+//! client and gives the NPC's recorded answers.
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
@@ -68,6 +71,12 @@ impl Recordings {
     /// A new recording of a duel between `seats` (`kind`: "npc" or "pvp"), whose engine reports `identity`. Each seat's
     /// player has it as their latest duel. Its header is written at once.
     pub fn start(&self, kind: &str, seats: &[Seat], anime: bool, identity: Option<Json>) -> io::Result<Recorder> {
+        self.start_with(kind, seats, None, anime, identity)
+    }
+
+    /// [`start`](Self::start), with each seat's engine team (`teams`, in the header): which side a replay
+    /// (`--duel-replay`, [`Recorded`]) gives the player.
+    pub fn start_with(&self, kind: &str, seats: &[Seat], teams: Option<[u32; 2]>, anime: bool, identity: Option<Json>) -> io::Result<Recorder> {
         let id = self.next_id();
         let day = self.dir.join(format!("{}-{}-{}", &id[0..4], &id[4..6], &id[6..8]));
         std::fs::create_dir_all(&day)?;
@@ -76,7 +85,7 @@ impl Recordings {
         let mut recorder = Recorder { id: id.clone(), out: Some(GzEncoder::new(BufWriter::new(file), Compression::default())), calls: 0 };
         let players: Vec<Json> = seats.iter().map(|s| json!({ "player_id": s.player_id, "name": s.name })).collect();
         let header = json!({ "format": FORMAT, "version": 1, "id": id, "kind": kind, "started": chrono::Utc::now().to_rfc3339(),
-            "server": env!("CARGO_PKG_VERSION"), "players": players, "anime": anime, "identity": identity });
+            "server": env!("CARGO_PKG_VERSION"), "players": players, "teams": teams, "anime": anime, "identity": identity });
         recorder.line(&header.to_string());
         let mut latest = self.latest.lock().unwrap_or_else(|e| e.into_inner());
         for (i, seat) in seats.iter().enumerate() {
@@ -142,6 +151,67 @@ pub fn read(path: &Path) -> io::Result<Vec<Json>> {
     Ok(lines)
 }
 
+/// A recorded duel against the computer, as a replay needs it (the testing aid `--duel-replay FILE`): its engine's start
+/// (seed, LP, both teams' decks in their dealt order, the spawned field, skills) and every answer given, both sides',
+/// in order. With the same engine program and files, the same start and answers give the same duel.
+#[derive(Clone, Debug)]
+pub struct Recorded {
+    pub id: String,
+    pub seed: u64,
+    pub lp: u32,
+    /// By engine team (team 0 went first): (main, extra) as Konami ids, as the engine got them.
+    pub decks: [(Vec<u16>, Vec<u16>); 2],
+    /// The `new` request's `field` and `skills`, as sent.
+    pub field: Json,
+    pub skills: Json,
+    /// The player's engine team, when the header says (recordings from v0.1.44 on): else a replay infers it.
+    pub player_team: Option<u32>,
+    /// Every `respond` request's answer, in order.
+    pub answers: Vec<Json>,
+}
+
+impl Recorded {
+    /// Reads recording `path` (a `.jsonl.gz` of [`Recordings`]). Refuses a duel between players or one with tag partners.
+    pub fn load(path: &Path) -> Result<Recorded, String> {
+        let lines = read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let header = lines.first().ok_or("an empty recording")?;
+        if header["format"] != FORMAT { return Err(format!("{}: not a duel recording", path.display())) }
+        if header["kind"] != "npc" { return Err(format!("a {} duel: only duels against the computer replay", header["kind"])) }
+        let new = lines.iter().skip(1).map(|l| &l["request"]).find(|r| r["op"] == "new").ok_or("the recording has no duel start")?;
+        let ids = |v: &Json| -> Vec<u16> { v.as_array().into_iter().flatten().filter_map(|c| c.as_u64().map(|c| c as u16)).collect() };
+        let deck = |t: usize| -> Result<(Vec<u16>, Vec<u16>), String> {
+            let d = &new["decks"][t];
+            if !d["partner"].is_null() { return Err("a tag duel: not replayed".into()) }
+            Ok((ids(&d["main"]), ids(&d["extra"])))
+        };
+        let player = header["players"].as_array().and_then(|p| p.iter().position(|s| !s["player_id"].is_null()));
+        let player_team = header["teams"].as_array().zip(player).and_then(|(t, p)| t.get(p)?.as_u64()).map(|t| t as u32);
+        Ok(Recorded {
+            id: header["id"].as_str().unwrap_or_default().to_string(),
+            seed: new["seed"].as_u64().ok_or("the duel start has no seed")?,
+            lp: new["lp"].as_u64().unwrap_or(8000) as u32,
+            decks: [deck(0)?, deck(1)?],
+            field: new["field"].clone(),
+            skills: new["skills"].clone(),
+            player_team,
+            answers: lines.iter().skip(1).filter(|l| l["request"]["op"] == "respond").map(|l| l["request"]["response"].clone()).collect(),
+        })
+    }
+
+    /// The player's engine team: the header's, else the team whose decks don't hold the computer's deck `npc` (Konami
+    /// ids, main and extra together: the field's cards joined the decks, so a team's cards hold its deck). None when
+    /// both or neither do (a mirror match: give a recording with `teams`).
+    pub fn player_team(&self, npc: &[u16]) -> Option<u32> {
+        if self.player_team.is_some() { return self.player_team }
+        let holds = |t: usize| {
+            let mut cards: HashMap<u16, i32> = HashMap::new();
+            for c in self.decks[t].0.iter().chain(&self.decks[t].1) { *cards.entry(*c).or_default() += 1 }
+            npc.iter().all(|c| { let n = cards.entry(*c).or_default(); *n -= 1; *n >= 0 })
+        };
+        match (holds(0), holds(1)) { (true, false) => Some(1), (false, true) => Some(0), _ => None }
+    }
+}
+
 /// A recording id: `YYYYMMDD-HHMMSS-NNN` (digits and dashes only, so it can't name another path).
 pub fn valid_id(id: &str) -> bool {
     let b = id.as_bytes();
@@ -196,6 +266,47 @@ mod tests {
     }
 
     fn lines(path: &Path) -> Vec<Json> { read(path).unwrap() }
+
+    /// `--duel-replay`'s reading: the start as the engine got it, every answer in order (the bot's thinking is not in the
+    /// file), and the player's team from the header's `teams`.
+    #[test]
+    fn a_recording_reads_back_as_a_replay_with_the_players_team() {
+        let dir = scratch("replay");
+        let recordings = Recordings::at(&dir);
+        let seats = [Seat { player_id: Some(1001), name: "Yugi".into() }, Seat { player_id: None, name: "Kaiba".into() }];
+        let mut r = recordings.start_with("npc", &seats, Some([1, 0]), false, None).unwrap();
+        let field = json!([{ "player": 1, "location": 4, "position": 1, "cid": 4054 }]);
+        r.call(&json!({ "op": "new", "seed": 99, "lp": 4000, "decks": [{ "main": [1, 2], "extra": [3] }, { "main": [4], "extra": [] }],
+            "names": {}, "skills": [{ "player": 0, "skill": "x" }], "field": field }), r#"{"status":"await","messages":[]}"#);
+        r.call(&json!({ "op": "respond", "response": { "type": 8, "index": null } }), r#"{"status":"await","messages":[]}"#);
+        r.call(&json!({ "op": "state" }), r#"{"status":"state","teams":[]}"#);
+        r.call(&json!({ "op": "respond", "response": { "type": 1, "index": 2 } }), r#"{"status":"await","messages":[]}"#);
+        let path = recordings.find(r.id()).unwrap();
+        drop(r);
+        let replay = Recorded::load(&path).unwrap();
+        assert_eq!((replay.seed, replay.lp, replay.player_team), (99, 4000, Some(1)));
+        assert_eq!(replay.decks, [(vec![1, 2], vec![3]), (vec![4], vec![])]);
+        assert_eq!((replay.field.clone(), replay.skills[0]["skill"].clone()), (field, json!("x")));
+        assert_eq!(replay.answers, vec![json!({ "type": 8, "index": null }), json!({ "type": 1, "index": 2 })]);
+
+        let pvp = recordings.start("pvp", &[seats[0].clone(), Seat { player_id: Some(2), name: "B".into() }], false, None).unwrap();
+        let pvp_path = recordings.find(pvp.id()).unwrap();
+        drop(pvp);
+        assert!(Recorded::load(&pvp_path).unwrap_err().contains("only duels against the computer"));
+    }
+
+    /// A recording from before `teams` (v0.1.43 and older): the player is the side whose cards don't hold the computer's
+    /// deck; a mirror match can't tell.
+    #[test]
+    fn an_older_recording_finds_the_player_by_the_computers_deck() {
+        let mut replay = Recorded { id: String::new(), seed: 1, lp: 8000, decks: [(vec![5, 5, 6, 9], vec![7]), (vec![1, 2, 2], vec![])],
+            field: Json::Null, skills: Json::Null, player_team: None, answers: vec![] };
+        assert_eq!(replay.player_team(&[5, 6, 5, 7]), Some(1), "the computer's deck (the field's card 9 joined it) is team 0's");
+        assert_eq!(replay.player_team(&[2, 1]), Some(0));
+        assert_eq!(replay.player_team(&[5, 5, 5]), None, "neither holds three 5s");
+        replay.decks[1] = replay.decks[0].clone();
+        assert_eq!(replay.player_team(&[5, 6]), None, "a mirror match");
+    }
 
     #[test]
     fn a_duel_is_recorded_call_by_call_and_readable_while_it_runs() {

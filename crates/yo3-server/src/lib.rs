@@ -134,6 +134,8 @@ pub struct Config {
     pub duel_tag: Vec<u16>,
     /// Testing aid: cards every duel between players starts with in place (`--duel-field`).
     pub duel_field: Option<Vec<engine::Spawn>>,
+    /// Testing aid: duels against the computer replay this recording (`--duel-replay`).
+    pub duel_replay: Option<std::sync::Arc<recordings::Recorded>>,
     /// Testing aid: every duel between players' turn and total clocks in seconds, 0 for off (none: the duel's own).
     pub duel_time: Option<(u32, u32)>,
     /// Where accounts and duel records are kept (none: in memory only).
@@ -175,6 +177,7 @@ impl Config {
             duel_extra: vec![],
             duel_tag: vec![],
             duel_field: None,
+            duel_replay: None,
             duel_time: None,
             data_dir: Some(log_dir.join("test-auth/data")),
             idle_timeout: net::IDLE_TIMEOUT,
@@ -680,6 +683,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
             test_extra: (!cfg.duel_extra.is_empty()).then(|| cfg.duel_extra.clone()),
             test_tag: (!cfg.duel_tag.is_empty()).then(|| cfg.duel_tag.clone()),
             test_field: cfg.duel_field.clone(),
+            test_replay: cfg.duel_replay.clone(),
             test_times: cfg.duel_time,
             duel_check: cfg.duel_check,
             npcs: data.npc_ids(),
@@ -778,7 +782,7 @@ pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::pa
         staff_mfa: staff_mfa::StaffMfaPolicy::Required, dashboard_public_backups: false,
         game_dir: game_dir.to_path_buf(), allow_missing_game_data: false, log_dir: std::env::temp_dir(),
         packet_logging: false, packet_traces: false, diagnostic_id: None, players: vec![],
-        duel_lp: None, duel_regulation: None, duel_deck: vec![], duel_extra: vec![], duel_tag: vec![], duel_field: None, duel_time: None,
+        duel_lp: None, duel_regulation: None, duel_deck: vec![], duel_extra: vec![], duel_tag: vec![], duel_field: None, duel_replay: None, duel_time: None,
         data_dir: data_dir.map(std::path::Path::to_path_buf), idle_timeout: net::IDLE_TIMEOUT, engine_problem: None,
         duel_check: false, settings: vec![], identity_check: IDENTITY_CHECK,
     };

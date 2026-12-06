@@ -181,6 +181,8 @@ ss -ltnp | rg ':7443 '                          # the server's pid, to stop it
 #   against the computer TEAM 0 is the player; PLACE hand|mzone|mzone-def|mzone-set|szone|szone-set|grave|banished|deck|extra
 #   (deck: on top, the first given on top), Konami ids; a card's effects without summoning or drawing it first; scenario tests: `Scenario::start_field`),
 #   --duel-check (compare model/engine state; the required DLL also logs native checkpoints; ERROR duel check on drift)
+#   --duel-replay FILE (an NPC duel's recording replayed on the client: same deal, field, LP, turn order, the NPC's moves;
+#   make the player's by hand, the log's `duel replay: the recording answered` lines name them; ends at the first difference)
 #   Detailed diagnostics also records exact engine inputs/answers and dependency fingerprints for replay.
 #   state: server.db (SQLite, WAL, schema 6: one row per account, record, mail…) in data/ (ignored; --data-dir), backed up
 #   into data/backups/ at start, hourly and at stop (`backups` lists, `restore latest|NAME` puts one back, server stopped)
