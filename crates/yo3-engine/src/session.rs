@@ -486,13 +486,15 @@ impl Session {
         if req["policy"] == "simple" {
             style.brain = crate::bot::brain::Placeholder.name();
         }
+        let mut explained = None;
         let response = if style.brain == crate::bot::brain::Placeholder.name() {
             crate::bot::policy::simple(&prompt)
         } else {
             let library = self.cards.borrow().library.clone();
             let deadline = std::time::Instant::now() + crate::bot::BUDGET;
             let knowledge = if req["style"]["knowledge"] == false { Knowledge::none() } else { self.knowledge_of(me, &req["style"]["plan"]) };
-            let thinker = Thinker { library: &library, setup: &self.setup, history: &self.history, pool: &self.pool, style, knowledge, deadline };
+            let thinker = Thinker { library: &library, setup: &self.setup, history: &self.history, pool: &self.pool, style, knowledge, deadline,
+                explain: (req["explain"] == true).then(Default::default) };
             let duel = self.duel.as_mut().ok_or("TypeError: no duel")?;
             let (response, declared) = thinker.think(duel, &prompt, self.hints[me], self.attacker);
             // Copies for the next decision, built while the duel goes on.
@@ -507,9 +509,16 @@ impl Session {
                 _ => response,
             };
             self.thought = Some((prompt, response.clone()));
+            explained = thinker.explain.as_ref().map(|e| e.lock().unwrap_or_else(|e| e.into_inner()).json());
             response
         };
-        Ok(json!({ "status": "thought", "response": response, "ms": started.elapsed().as_millis() as u64 }))
+        let mut thought = json!({ "status": "thought", "response": response, "ms": started.elapsed().as_millis() as u64 });
+        // `"explain": true` adds what the look-ahead tried (`{"now", "options": [{"response", "value"}]}`: no options
+        // when the rules decided, or the brain doesn't look ahead). Without it the reply is as it always was.
+        if req["explain"] == true {
+            thought["explain"] = explained.unwrap_or_else(|| json!({ "now": null, "options": [] }));
+        }
+        Ok(thought)
     }
 
     /// What player `team`'s bot knows of its deck with the game plan `plan` (`{"bosses": [names], "pieces": [names]}`,
@@ -1293,6 +1302,41 @@ mod tests {
             }
         }
         assert_eq!(first, [Some(8), Some(8)], "each side's first Morphing Jar, face-down Defense (8), not face-up Attack (1)");
+    }
+
+    #[test]
+    fn think_explains_what_it_tried_only_when_asked() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Team 0's first prompts: the empty chain window (rules), then the Main Phase (look-ahead over Warwolf and Mirror Force).
+        let deck: Vec<u32> = [6960u32, 4887].iter().copied().cycle().take(40).collect();
+        let new = json!({ "op": "new", "seed": 5, "lp": 8000, "decks": [{ "main": deck, "extra": [] }, { "main": deck, "extra": [] }], "names": {} });
+        let start = |session: &mut Session| -> Json {
+            let mut answer: Json = serde_json::from_str(&session.handle(&new.to_string())).unwrap();
+            while answer["messages"].as_array().and_then(|m| m.last()).is_some_and(|p| p["type"] != msg::SELECT_IDLECMD) {
+                let thought: Json = serde_json::from_str(&session.handle(&json!({ "op": "think" }).to_string())).unwrap();
+                answer = serde_json::from_str(&session.handle(&json!({ "op": "respond", "response": thought["response"] }).to_string())).unwrap();
+            }
+            answer
+        };
+        let (mut plain, mut explaining) = (Session::new(Cards::open(&vendor).expect("the card data")), Session::new(Cards::open(&vendor).expect("the card data")));
+        start(&mut plain);
+        start(&mut explaining);
+        let think = |session: &mut Session, request: Json| -> Json { serde_json::from_str(&session.handle(&request.to_string())).unwrap() };
+        let mut without = think(&mut plain, json!({ "op": "think" }));
+        let with = think(&mut explaining, json!({ "op": "think", "explain": true }));
+        // Without the flag the reply is what it always was: no `explain`; with it, only that is added.
+        assert!(without.get("explain").is_none(), "{without}");
+        let mut with_stripped = with.clone();
+        let explain = with_stripped.as_object_mut().unwrap().remove("explain").expect("an explanation");
+        for reply in [&mut without, &mut with_stripped] {
+            reply.as_object_mut().unwrap().remove("ms");
+        }
+        assert_eq!(without, with_stripped);
+        let options = explain["options"].as_array().unwrap();
+        assert!(options.len() >= 3 && explain["now"].is_number(), "{explain}");
+        assert!(options.iter().all(|o| o["response"]["type"] == yo3_ocg::resp::IDLECMD && o["value"].is_number()), "{explain}");
+        // Doing nothing more is the last option, and the answer given is one of the options.
+        assert!(options.iter().any(|o| o["response"] == with["response"]), "{explain} vs {}", with["response"]);
     }
 
     #[test]

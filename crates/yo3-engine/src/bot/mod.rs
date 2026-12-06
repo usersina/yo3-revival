@@ -418,6 +418,27 @@ pub struct Thinker<'a> {
     pub knowledge: Arc<Knowledge>,
     /// When to stop trying more options ([`BUDGET`] from the start of the decision).
     pub deadline: std::time::Instant,
+    /// With `"explain": true` in the think request: what the look-ahead tried at this decision ([`Explained`]), for the
+    /// server to show next to its own list of options (docs/development.md). None otherwise: nothing is kept.
+    pub explain: Option<Mutex<Explained>>,
+}
+
+/// What a look-ahead decision tried: the position's value as it stands and each option with what it came to (the data
+/// `YO3_BOT_TRACE` writes). An option the look-ahead cut off unjudged has no value; a decision the rules made has no
+/// options.
+#[derive(Default)]
+pub struct Explained {
+    pub now: Option<f64>,
+    pub options: Vec<(Json, Option<f64>)>,
+}
+
+impl Explained {
+    /// `{"now": value, "options": [{"response": answer, "value": value|null}, ...]}`, the think reply's `explain`.
+    pub fn json(&self) -> Json {
+        let number = |v: Option<f64>| v.filter(|v| v.is_finite()).map_or(Json::Null, |v| json!(v.round()));
+        let options: Vec<Json> = self.options.iter().map(|(response, value)| json!({ "response": response, "value": number(*value) })).collect();
+        json!({ "now": number(self.now), "options": options })
+    }
 }
 
 impl Thinker<'_> {
@@ -623,6 +644,11 @@ impl Thinker<'_> {
             }
         }
         trace(m, board, tried, &values, started.elapsed());
+        if let Some(explain) = &self.explain {
+            let mut e = explain.lock().unwrap_or_else(|e| e.into_inner());
+            e.now = Some(board.value());
+            e.options = tried.iter().cloned().zip(values.iter().map(|v| Some(*v))).collect();
+        }
         let (mut best, mut best_value) = (None, f64::NEG_INFINITY);
         for (i, v) in values.iter().enumerate() {
             if *v > best_value {
@@ -633,6 +659,10 @@ impl Thinker<'_> {
             // Doing nothing more, unless its own line was cut off unjudged: the position as it is.
             let stay = if deep && values[values.len() - 1].is_finite() { values[values.len() - 1] } else { board.value() };
             let margin = self.style.weights.margin * (1.0 + 4.0 * self.style.caution);
+            if let Some(explain) = &self.explain {
+                // Doing nothing more is worth the position as it stays.
+                explain.lock().unwrap_or_else(|e| e.into_inner()).options.push((options[options.len() - 1].clone(), Some(stay)));
+            }
             return match best {
                 Some(i) if i < options.len() - 1 && best_value > stay + margin => options[i].clone(),
                 _ => options[options.len() - 1].clone(),

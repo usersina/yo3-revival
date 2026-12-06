@@ -25,6 +25,31 @@ pub struct Answer {
     pub errors: Vec<String>,
 }
 
+/// What the bot's look-ahead tried at one decision (`think_explained`): the position's value as it stands and each
+/// option it tried, as the engine answer that plays it, with the value it came to. A value is None where the
+/// look-ahead ran out of time before judging the option. An idle prompt's last option is doing nothing more (battle,
+/// or the end of the turn), valued as the position as it stays. Empty where the rules decided without trying.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Explained {
+    pub now: Option<f64>,
+    pub options: Vec<(Json, Option<f64>)>,
+}
+
+impl Explained {
+    /// From the think reply's `explain`.
+    pub fn of(v: &Json) -> Explained {
+        Explained {
+            now: v["now"].as_f64(),
+            options: v["options"].as_array().into_iter().flatten().map(|o| (o["response"].clone(), o["value"].as_f64())).collect(),
+        }
+    }
+
+    /// The value the look-ahead gave the option that answers `response`.
+    pub fn value_of(&self, response: &Json) -> Option<f64> {
+        self.options.iter().find(|(r, _)| r == response).and_then(|(_, v)| *v)
+    }
+}
+
 /// How long one call may take (a step takes milliseconds).
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long an engine's first call may take: it loads the card database and the base scripts, which on a Windows PC with an
@@ -472,6 +497,20 @@ impl Engine {
         let mut v = self.line(request)?;
         match v.get("status").and_then(Json::as_str) {
             Some("thought") => Ok(v.get_mut("response").map(Json::take).unwrap_or_default()),
+            _ => Err(io::Error::other(format!("engine: no answer ({})", v.get("error").and_then(Json::as_str).unwrap_or("unknown")))),
+        }
+    }
+
+    /// [`think`](Engine::think) with `"explain": true`: the bot's answer and what its look-ahead tried at this decision
+    /// ([`Explained`]). The answer is the one `think` gives (the same request but for the flag). A replay's recorded
+    /// answer comes with nothing tried.
+    pub fn think_explained(&mut self, style: Json) -> io::Result<(Json, Explained)> {
+        if let Some(recorded) = self.replay_next() { return Ok((recorded.clone(), Explained::default())) }
+        let mut request = if style["policy"] == "simple" { json!({ "op": "think", "policy": "simple" }) } else { json!({ "op": "think", "style": style }) };
+        request["explain"] = json!(true);
+        let mut v = self.line(request)?;
+        match v.get("status").and_then(Json::as_str) {
+            Some("thought") => Ok((v.get_mut("response").map(Json::take).unwrap_or_default(), Explained::of(&v["explain"]))),
             _ => Err(io::Error::other(format!("engine: no answer ({})", v.get("error").and_then(Json::as_str).unwrap_or("unknown")))),
         }
     }
