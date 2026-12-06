@@ -707,6 +707,25 @@ How it is built (`crates/yo3-engine/src/bot`):
   them out (cards a boss's script names or that name it, by code, `CARD_*` or archetype). The score
   (`Board::value`) counts a boss on the field (`boss`) and each piece held, on the field or in the Graveyard (`piece`);
   in a copy the bot Special Summons a boss when it can and activates pieces first.
+- **Explaining a decision** (#119): `{"op":"think","explain":true}` also returns `explain`: `{"now": the position's
+  value, "options": [{"response": the engine answer that plays the option, "value": its value or null}]}`, the data
+  `YO3_BOT_TRACE` writes. At an idle prompt the last option is doing nothing more (battle, or end the turn), valued as
+  the position as it stays; a value is the best line through that action when the two-step lines were tried, null where
+  the deadline cut the try off, and for an option past the sixteenth (the bot tries at most 16). A prompt the rules answer has no options. `answer` and everything else in the reply are
+  as without the flag (`Engine::think_explained` in the server, `engine::Explained::value_of(response)` finds an
+  option's value). The reply is no part of a duel's recording, as `think` never is.
+- **Decisions and views** (`crates/yo3-server/src/decision.rs`, #119): `Decision::of(prompt, view)` is a Main Phase
+  action, a battle command, a chain, a yes or no, an effect's option or one target (a one-card selection among several),
+  each option with the exact `Response` and a name in the client's card names ("Normal Summon Dark Magician", "Set
+  Mirror Force", "Attack Blue-Eyes White Dragon (3000 ATK) with Dark Magician", "Don't chain", "Go to the Battle Phase");
+  every other prompt is the bot's alone and gives None. `View::of(state, seat, sees, track, names)` is what the seat
+  sees as compact JSON (LP, its hand, the opponent's hand size, both fields, Graveyards, banished cards, the chain, phase,
+  turn): the opponent's face-down cards and hand stay hidden unless the style `sees` (Pegasus, unless the player wears the
+  Millennium Eye: `npc::against` has already turned it off). `Track` follows the messages the state query lacks, fed by
+  `Brain::observe`. `Decision::explained(&explained, &answer)` puts the look-ahead's values next to the options and marks
+  the bot's own pick. `RandomBrain` plays a random option of every decision: `tests/duel_check.rs`'s `random_decisions_0`
+  to `_3` run it through the duel check (`YO3_CHECK_DECISIONS=n` duels per part, 75 by default), proving each named
+  option is an answer the engine accepts and the client's view follows.
 - **Characters** (`crates/yo3-server/src/npc_characters.json`): one record per NPC with its numbers, skills, brain and
   game plan (`"plan": {"bosses": [names], "pieces": [names]}`, for what scripts don't say: an Earthbound Immortal's
   Field Spell), and a note on how a change was measured.
