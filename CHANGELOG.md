@@ -34,7 +34,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **For hosts: the language-model provider from the command line.** `yo3-server set-provider URL --model NAME` saves one
   OpenAI-compatible endpoint (a local Ollama or LM Studio, or an online one); `provider-models` lists its models and
   `test-provider` checks it answers. An API token is read from piped stdin, kept encrypted and never shown again. The
-  `npc-llm-*` settings are all off by default ([guide](docs/guide.md#npc-minds-the-language-model-provider)).
+  `npc-llm-*` settings are all off by default. Models are asked not to think before answering, so a thinking model
+  such as qwen3 answers in seconds; on a PC without a graphics card, a local model is best kept to chat
+  ([guide](docs/guide.md#npc-minds-the-language-model-provider), [NPC minds](docs/npc-minds.md)).
 - **Set up the NPCs' language model in the launcher.** Settings → Singleplayer → **NPCs** sets up your own server's
   model: type its address, pick one of the models it lists, add a key if it needs one and **Test** it step by step.
   Then choose how NPCs play with it, whether they talk with it, which NPCs (tick them in a list) and its limits

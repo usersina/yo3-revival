@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-06 — NPC minds with a real model: qwen3:4b on a CPU](#2026-12-06--npc-minds-with-a-real-model-qwen34b-on-a-cpu)
 - [2026-12-01 — Play on a slow Windows PC: "did not become ready within 10 seconds"](#2026-12-01--play-on-a-slow-windows-pc-did-not-become-ready-within-10-seconds)
 - [2026-12-01 — Tag duels against the computer, phase 1: the Tag Duel Hall (#97)](#2026-12-01--tag-duels-against-the-computer-phase-1-the-tag-duel-hall-97)
 - [2026-11-29 — Release CI back on the home runner, built once and tested once](#2026-11-29--release-ci-back-on-the-home-runner-built-once-and-tested-once)
@@ -70,6 +71,28 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-06 — NPC minds with a real model: qwen3:4b on a CPU
+
+The epic's (#117) end-to-end check with a real model: Ollama's Linux release and `qwen3:4b` (2.5 GB), on this PC's CPU
+(12 cores; the GPU was unavailable), a scratch server with `npc-llm-play guided`, `npc-llm-chat on`, `npc-llm-seconds`
+30, and a headless client duelling Seto Kaiba.
+
+- **Found and fixed:** the provider test took over 30 s while the model loaded, past the admin API client's read
+  timeout: Desktop's and the CLI's Test said the server didn't answer. A test is now waited for
+  (`provider::TEST_LONGEST`, 115 s, inside nginx's 120 s). qwen3 thinks before it answers: about 20 s of thinking on the
+  CPU before a one-word reply that took 1.2 s without, and once its 256 test tokens ran out before any answer ("not
+  JSON"). Every call now asks `reasoning_effort: none` (a provider that refuses it is asked without it from then on), and
+  an answer cut off before it began says so. The model's `say` was once the move's own name ("Set Heavy Storm."):
+  such a line is dropped and the prompt asks for a remark instead.
+- **Worked:** the Server note named the model's host; Kaiba's lines and his reply to the player's chat were the
+  model's, in character; the turn arrived move by move; the duel check found no drift.
+- **Measured:** a move decision (about 700 prompt tokens) took 20–30 s on the CPU, a chat line 5–10 s, and Ollama
+  answers one request at a time, so lines wait behind moves. The duel's log: `NPC model play, Seto Kaiba: 10 calls, 5
+  moves played on the model's answer (3 the bot's own, 0 changed by the blend), 17 by the bot instead (5 timed out, 12
+  turn budget spent), 3435 prompt and 462 reply tokens, 118.3 s in calls`; `NPC model voice, Seto Kaiba: 3 calls, 2
+  lines sent, 1 file lines instead (1 late)`. On a CPU a small model can speak for NPCs; playing them needs a GPU or an
+  online provider ([NPC minds](npc-minds.md#what-you-need)).
 
 ## 2026-12-01 — Play on a slow Windows PC: "did not become ready within 10 seconds"
 

@@ -31,8 +31,13 @@ ollama pull qwen3:8b      # once: a model that fits a common graphics card; a la
 ollama serve              # if it isn't already running; it listens on http://localhost:11434
 ```
 
-A local model needs a reasonably fast PC: each decision is one call, and a call slower than the deadline (20 seconds by
-default) is replaced by the bot's move. Chat works well with small models; play benefits from larger ones.
+How fast it must be: each move the model decides is one call of about 700 tokens, and a call slower than the deadline
+(20 seconds by default) is replaced by the bot's move. Measured with `qwen3:4b` on a 12-core CPU without a graphics card:
+a move took 20–30 s, a chat line 5–10 s, so the bot played most moves and the model spoke. **On a CPU, use the model for
+chat** and leave How NPCs play on Duel bot only; for play, run the model on a graphics card or use an online provider.
+Ollama answers one request at a time by default, so the NPC's lines wait behind its moves: `OLLAMA_NUM_PARALLEL=2` lets
+them run side by side. The server asks every model not to think before it answers (`reasoning_effort: none`): a thinking
+model such as qwen3 otherwise spends tens of seconds thinking first.
 
 ## Add the provider
 
@@ -47,7 +52,8 @@ Both show the same form:
 3. **Model:** once you stop typing the address, the server asks the provider for its models and offers them in a list.
    A provider without a list takes a name you type (`qwen3` if you leave it empty).
 4. **Test:** three steps, each with a plain sentence if it fails: the provider answers, it takes the key, the model
-   replies (with the time it took). The first test with a local model can be slow while the model loads.
+   replies (with the time it took). The first test with a local model can take half a minute or more while the model
+   loads; the form waits up to about two minutes.
 5. **Save.**
 
 ## Turn it on
