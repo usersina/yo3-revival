@@ -761,6 +761,19 @@ duels between bots this close; a skill change needs a reported situation as a sc
 Protocol and UI monkeys are documented in the
 [working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md#commands).
 
+### A slow NPC (#122)
+
+A brain that may take seconds to decide (a language model's, #121) says so through `Brain::slow(&prompt)`. Before such a
+decision `DuelSession::advance_after` sends the steps decided so far through the duel connection's outbox, then goes on;
+the rest leaves as the reply to the request being handled. Both go through the same outbox in order (`net.rs` sends the
+handler's replies after it returns), so the pieces and the reply put together are what one batch would have been.
+`settle_positions` and the duel check run per piece, and `banter`'s times count from when the client will have played the
+pieces sent before (`send_piece`). The duel bot is never slow, so nothing changes for it.
+
+To see it with the bot, start the server with `YO3_NPC_SLOW_MS=3000`: every NPC decision waits that long and counts as
+slow (`mind::SlowBrain`). A private scratch server with `--duel-lp 1000 --duel-check` and the headless client show the NPC's
+turn arriving in pieces. Tests use `DuelSession::with_slow_decisions`.
+
 ### The rules engine
 
 `yo3-engine` (`crates/yo3-engine`, AGPL-3.0-or-later like the core it links) is EDOPro's core and its Lua, compiled from
