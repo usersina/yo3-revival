@@ -244,7 +244,7 @@ impl LlmBrain {
              think it is, from 0 to 1 (they need not add up to 1)."
         );
         if speaks {
-            system.push_str(&format!(" \"say\" is one short sentence {name} says aloud now, at most {LINE_CAP} characters, in character, plain text with no quotes or emoji; an empty string says nothing."));
+            system.push_str(&format!(" \"say\" is one short sentence {name} says aloud now, at most {LINE_CAP} characters, in character, plain text with no quotes or emoji: a taunt or a remark as {name} would make it, never the option's name or a description of the move; an empty string says nothing."));
         }
         let ranked = {
             let mut order = offered.to_vec();
@@ -336,8 +336,14 @@ impl LlmBrain {
         let values: Vec<Option<f64>> = offered.iter().map(|&i| d.options[i].value).collect();
         let at = blended(choice, pick_at, model.as_deref(), &bot_shares(&values, pick_at), self.blend);
         stats.play_played(at != choice, at == pick_at);
-        if self.llm.speaks {
-            self.say = answer.json["say"].as_str().map(str::to_string);
+        // The line goes with the move the model chose (none when the blend played another), and never one that only
+        // names a move: a small model (qwen3:4b, live) answered "Set Heavy Storm." for a say.
+        if self.llm.speaks && at == choice {
+            let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+            self.say = answer.json["say"].as_str().filter(|say| {
+                let said = plain(say);
+                !said.is_empty() && !d.options.iter().any(|o| plain(&o.name) == said)
+            }).map(str::to_string);
         }
         Some(d.options[offered[at]].response.json())
     }
@@ -702,6 +708,24 @@ mod tests {
             crate::npc::style("Seto Kaiba"), Arc::new(Default::default()), 1);
         assert_eq!(s.decide(&mut other).unwrap(), bot);
         assert!(f.requests.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_say_that_only_names_a_move_is_not_said() {
+        let Some(_) = engine_dir() else { return };
+        // As qwen3:4b did live: the option's name for a line.
+        let reply = |user: &Json, numbers: &[u64]| {
+            let end = user["decision"]["options"].as_array().unwrap().iter().find(|o| o["name"].as_str().unwrap().contains("End the turn"));
+            let (n, name) = end.map_or((numbers[0], "x".to_string()), |o| (o["n"].as_u64().unwrap(), o["name"].as_str().unwrap().to_string()));
+            json!({ "choice": n, "confidence": [], "say": format!("{name}.") })
+        };
+        let f = fake::start(scripted(reply));
+        let p = Plan { speaks: true, ..plan(&f, LlmPlay::Guided, 100) };
+        let (mut brain, mut s) = (kaiba(&p), main_phase(&warwolf()).unwrap());
+        s.decide(&mut brain).unwrap();
+        assert_eq!(brain.take_say(), None);
+        let system = f.requests.lock().unwrap()[0]["messages"][0]["content"].as_str().unwrap().to_string();
+        assert!(system.contains("never the option's name"), "and the model is told");
     }
 
     #[test]
