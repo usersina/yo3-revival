@@ -515,6 +515,18 @@ impl Engine {
         }
     }
 
+    /// Tells the bot what was played at the pending prompt when it was not the bot's own answer (a language model's
+    /// choice, #121), so its memory of its last decision (the attacker whose target comes next) follows the duel. Call
+    /// it before [`respond`](Engine::respond). Not recorded, like `think`; nothing in a replay (its answers are the bot's).
+    pub fn played(&mut self, response: &Json) -> io::Result<()> {
+        if self.replay_next().is_some() { return Ok(()) }
+        let v = self.line(json!({ "op": "played", "response": response }))?;
+        match v.get("status").and_then(Json::as_str) {
+            Some("played") => Ok(()),
+            _ => Err(io::Error::other(format!("engine: played not taken ({})", v.get("error").and_then(Json::as_str).unwrap_or("unknown")))),
+        }
+    }
+
     /// Where every card is now, by engine team: `[{hand, mzone, szone, grave, removed, extra, deck}]` (see the sidecar's
     /// `state()`). Read only: the duel goes on as it was. For the duel check (`crate::duelcheck`).
     pub fn state(&mut self) -> io::Result<Json> {

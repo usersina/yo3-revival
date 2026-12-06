@@ -237,9 +237,9 @@ impl Recorder {
         }
     }
 
-    /// One engine call: its request and the engine's answer line (JSON, written as it came). `think` is left out.
+    /// One engine call: its request and the engine's answer line (JSON, written as it came). `think` and `played` are left out.
     pub fn call(&mut self, request: &Json, answer: &str) {
-        if request["op"] == "think" || request["op"] == "identity" { return }
+        if matches!(request["op"].as_str(), Some("think" | "played" | "identity")) { return }
         self.calls += 1;
         let answer = if serde_json::from_str::<Json>(answer).is_ok() { answer.to_string() } else { Json::String(answer.into()).to_string() };
         self.line(&format!("{{\"call\":{},\"request\":{request},\"answer\":{answer}}}", self.calls));

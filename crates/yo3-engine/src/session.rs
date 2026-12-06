@@ -159,6 +159,7 @@ impl Session {
             }
             Some("state") => self.state(),
             Some("think") => self.think(req),
+            Some("played") => self.played(req),
             other => Err(format!("Error: unknown op {}", other.map_or_else(|| req["op"].to_string(), String::from))),
         }
     }
@@ -519,6 +520,29 @@ impl Session {
             thought["explain"] = explained.unwrap_or_else(|| json!({ "now": null, "options": [] }));
         }
         Ok(thought)
+    }
+
+    /// Tells the bot what was played at the pending prompt when it was not the bot's own answer (a language model's
+    /// choice, `{"op":"played","response":{…}}`): the bot's memory of its last decision follows the duel as it went. The
+    /// attacker it remembers for the target's choice is the one that declared this attack (and none after another
+    /// battle command), and the prompt-and-answer it compares a prompt straight back with is this one. Nothing is
+    /// played: the server gives the answer with `respond` as always.
+    fn played(&mut self, req: &Json) -> Answer {
+        let prompt = self.pending.clone().ok_or("Error: no prompt to answer")?;
+        let response = req["response"].clone();
+        let me = prompt["player"].as_u64().unwrap_or(0) as u8 & 1;
+        let declared = if prompt["type"] == msg::SELECT_BATTLECMD {
+            let library = self.cards.borrow().library.clone();
+            let duel = self.duel.as_mut().ok_or("TypeError: no duel")?;
+            let hidden = crate::bot::board::Board::hidden_monsters(duel, me);
+            let board = crate::bot::board::Board::observe(duel, me, &library, &hidden, Style::default(), &Knowledge::none());
+            crate::bot::policy::declared_attacker(&prompt, &response, me, &board)
+        } else {
+            None
+        };
+        self.attacker = declared.or(self.attacker.filter(|_| prompt["type"] != msg::SELECT_BATTLECMD));
+        self.thought = Some((prompt, response));
+        Ok(json!({ "status": "played" }))
     }
 
     /// What player `team`'s bot knows of its deck with the game plan `plan` (`{"bosses": [names], "pieces": [names]}`,
@@ -1337,6 +1361,52 @@ mod tests {
         assert!(options.iter().all(|o| o["response"]["type"] == yo3_ocg::resp::IDLECMD && o["value"].is_number()), "{explain}");
         // Doing nothing more is the last option, and the answer given is one of the options.
         assert!(options.iter().any(|o| o["response"] == with["response"]), "{explain} vs {}", with["response"]);
+    }
+
+    #[test]
+    fn what_was_played_instead_of_the_bots_answer_is_what_the_bot_remembers() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Team 1's Battle Phase with two attackers (different ATK) against an empty field: whichever the bot's
+        // `think` chose, `played` says the other one attacked, and the bot's attacker follows.
+        let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
+        let deck: Vec<u32> = [BLUE_EYES, SUMMONED_SKULL].iter().copied().cycle().take(40).collect();
+        let field = [json!({ "player": 1, "location": 4, "position": 1, "cid": BLUE_EYES }), json!({ "player": 1, "location": 4, "position": 1, "cid": SUMMONED_SKULL })];
+        let new = json!({ "op": "new", "seed": 7, "lp": 8000, "decks": [{ "main": deck, "extra": [] }, { "main": deck, "extra": [] }], "names": {}, "field": field });
+        let mut answer: Json = serde_json::from_str(&session.handle(&new.to_string())).unwrap();
+        let mut found = None;
+        for _ in 0..200 {
+            let prompt = answer["messages"].as_array().and_then(|m| m.last()).cloned().unwrap_or_default();
+            if prompt["type"] == msg::SELECT_BATTLECMD && prompt["player"] == 1 && prompt["attacks"].as_array().is_some_and(|a| a.len() == 2) {
+                found = Some(prompt);
+                break;
+            }
+            if answer["status"] != "await" {
+                break;
+            }
+            let thought: Json = serde_json::from_str(&session.handle(&json!({ "op": "think" }).to_string())).unwrap();
+            answer = serde_json::from_str(&session.handle(&json!({ "op": "respond", "response": thought["response"] }).to_string())).unwrap();
+        }
+        let prompt = found.expect("team 1's Battle Phase with both monsters able to attack");
+        let mut atk_of = |i: usize| -> i32 {
+            let state: Json = serde_json::from_str(&session.handle(&json!({ "op": "state" }).to_string())).unwrap();
+            let seq = prompt["attacks"][i]["sequence"].as_u64().unwrap() as usize;
+            state["teams"][1]["mzone"][seq]["attack"].as_i64().unwrap() as i32
+        };
+        let (a0, a1) = (atk_of(0), atk_of(1));
+        assert_ne!(a0, a1);
+        let attack = |i: usize| json!({ "type": yo3_ocg::resp::BATTLECMD, "action": yo3_ocg::battle::ATTACK, "index": i });
+        for (i, atk) in [(1, a1), (0, a0)] {
+            let reply: Json = serde_json::from_str(&session.handle(&json!({ "op": "played", "response": attack(i) }).to_string())).unwrap();
+            assert_eq!(reply["status"], "played", "{reply}");
+            assert_eq!(session.attacker, Some(atk));
+            assert_eq!(session.thought.as_ref().map(|(p, r)| (p["type"].clone(), r.clone())), Some((prompt["type"].clone(), attack(i))));
+        }
+        // A move on the model's own that is no attack forgets the attacker.
+        let end = json!({ "type": yo3_ocg::resp::BATTLECMD, "action": yo3_ocg::battle::TO_EP });
+        session.handle(&json!({ "op": "played", "response": end }).to_string());
+        assert_eq!(session.attacker, None);
+        let none: Json = serde_json::from_str(&Session::new(Cards::open(&vendor).unwrap()).handle(&json!({ "op": "played", "response": end }).to_string())).unwrap();
+        assert_eq!(none["status"], "error", "no prompt, nothing to say was played");
     }
 
     #[test]
