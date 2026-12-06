@@ -9,7 +9,7 @@ NPC deck through the model's brain, the duel bot the same deck on the other seat
 JSON line per duel to FILE. PROVIDER is one of:
 
     deepseek   https://api.deepseek.com, key in $DEEPSEEK_API_KEY
-    anthropic  https://api.anthropic.com/v1 (the OpenAI-compatible layer), key in $ANTHROPIC_API_KEY
+    anthropic  https://api.anthropic.com/v1 (asked on its own Messages API), key in $ANTHROPIC_API_KEY
     ollama     http://127.0.0.1:11434/v1, no key ($OLLAMA_URL overrides the address)
 
 Keys come from the environment only (`set -a; . ./providers.env; set +a`) and are never printed. Models run side by
@@ -141,7 +141,7 @@ def main() -> int:
     r.add_argument("--out", required=True, help="JSON lines file, one line per duel (appended)")
     r.add_argument("--duels", type=int, default=4)
     r.add_argument("--seed", type=int, default=0)
-    r.add_argument("--play", choices=["guided", "free"], default="guided")
+    r.add_argument("--play", choices=["guided", "free", "own"], default="guided")
     r.add_argument("--par", type=int, default=13, help="models at a time")
     r.add_argument("models", nargs="+", metavar="PROVIDER:MODEL")
     t = sub.add_parser("table", help="the Markdown table of results")

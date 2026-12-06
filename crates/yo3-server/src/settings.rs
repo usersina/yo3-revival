@@ -109,8 +109,9 @@ pub const REGISTRY: &[Setting] = &[
         BP, titles and prizes (off: it counts for nothing, and the player is told so)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     // NPC minds (#117, #120): all off by default; the provider itself is `set-provider`, kept sealed in the database.
-    Setting { name: "npc-llm-play", help: "How NPCs play with the language-model provider (set-provider): off (the duel bot), guided         (the model picks among the bot's best moves) or free (the model picks among every legal move); the bot takes over when it fails",
-        kind: Kind::Choice(&["off", "guided", "free"]), applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "npc-llm-play", help: "How NPCs play with the language-model provider (set-provider): off (the duel bot), guided         (the model picks among the bot's best moves) free (the model picks among every legal move, the bot's advice beside them) or own (the model plays as the character on its own \
+        judgement: the cards' texts, its deck and the duel so far, no advice from the bot, #129); the bot takes over when it fails",
+        kind: Kind::Choice(&["off", "guided", "free", "own"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "npc-llm-chat", help: "on: NPCs speak in the duel's chat window with the language model, in their own character         (their lines file when it fails); off: their lines file", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "npc-llm-npcs", help: "The NPCs the language model plays and speaks for: all, or their names separated by commas",
         kind: Kind::Text { max: 1000 }, applies: Applies::NextDuel, default: || json!("all") },
@@ -222,8 +223,11 @@ pub enum LlmPlay {
     Off,
     /// The model picks among the bot's best moves.
     Guided,
-    /// The model picks among every legal move.
+    /// The model picks among every legal move, the bot's ranking and values beside them.
     Free,
+    /// The model plays as the character on its own judgement (#129): every legal move, no advice from the bot, the cards'
+    /// texts, its deck, the duel so far and its plan for the turn.
+    Own,
 }
 
 /// The NPC minds' language-model settings (#120; the provider is `api/provider.rs`'s).
@@ -366,7 +370,7 @@ impl Settings {
             clean_game: text("clean-game") == "on",
             problem_reports: text("problem-reports") != "off",
             npc_llm: NpcLlm {
-                play: match text("npc-llm-play").as_str() { "guided" => LlmPlay::Guided, "free" => LlmPlay::Free, _ => LlmPlay::Off },
+                play: match text("npc-llm-play").as_str() { "guided" => LlmPlay::Guided, "free" => LlmPlay::Free, "own" => LlmPlay::Own, _ => LlmPlay::Off },
                 chat: text("npc-llm-chat") == "on", npcs: npc_names(&text("npc-llm-npcs")),
                 seconds: number("npc-llm-seconds"), turn_seconds: number("npc-llm-turn-seconds"), calls: number("npc-llm-calls"), blend: number("npc-llm-blend"),
             },
@@ -589,8 +593,10 @@ mod tests {
         let now = live.now().npc_llm.clone();
         assert_eq!((now.play, now.chat, now.npcs.clone(), now.blend), (LlmPlay::Off, false, None, 100));
         assert!(!now.for_npc("Dartz"), "off for every NPC");
-        assert!(live.set("npc-llm-play", "clever").unwrap_err().contains("off, guided, free"));
+        assert!(live.set("npc-llm-play", "clever").unwrap_err().contains("off, guided, free, own"));
         assert!(live.set("npc-llm-blend", "101").is_err());
+        live.set("npc-llm-play", "own").unwrap();
+        assert_eq!(live.now().npc_llm.play, LlmPlay::Own);
         live.set("npc-llm-play", "guided").unwrap();
         live.set("npc-llm-npcs", " Dartz, seto kaiba ,").unwrap();
         let now = live.now().npc_llm.clone();

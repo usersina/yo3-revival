@@ -1531,7 +1531,11 @@ pub mod selfplay {
         });
         let mut llm_brains: Option<[crate::llm_brain::LlmBrain; 2]> = data.llm_plan.as_ref().zip(data.bots.as_ref()).map(|(plan, styles)| {
             let names = std::sync::Arc::new(crate::duelcheck::scenario::card_names());
-            [0, 1].map(|team| plan.brain("Seto Kaiba", styles[team].clone(), names.clone(), team))
+            [0, 1].map(|team| {
+                let brain = plan.brain("Seto Kaiba", styles[team].clone(), names.clone(), team);
+                let (main, extra) = if team == 0 { (&m0, &e0) } else { (&m1, &e1) };
+                brain.knowing(crate::llm_brain::Know { texts: plan.texts.clone(), main: main.clone(), extra: extra.clone() })
+            })
         });
         let mut given: Json = Json::Null;
         let mut prompt: Option<Json> = None;

@@ -640,6 +640,9 @@ pub struct World {
     pub titles: Arc<crate::titles::TitleData>,
     /// Each Konami id's English name, for the rules engine to find another print of a card (`Engine::new_duel`).
     pub card_names: HashMap<u16, String>,
+    /// Each card's text by its English name, as the client shows it (2010–2012 wording; added cards their own): what an NPC
+    /// playing on its own judgement reads (#129, `llm_brain::Know`).
+    pub card_texts: Arc<HashMap<String, String>>,
     /// The CARD_Prop rows of Fusion and Synchro Monsters, which belong in the Extra Deck (the deck check).
     pub extra_deck_rows: std::collections::HashSet<u16>,
     /// The card profiles the server can pin (`profile.rs`, issue #60): `card_view` is what duels and decks read.
@@ -865,6 +868,7 @@ impl World {
             card_arts: HashMap::new(),
             titles: Default::default(),
             card_names: HashMap::new(),
+            card_texts: Default::default(),
             extra_deck_rows: Default::default(),
             profiles: Default::default(),
             engine_dir: None,

@@ -795,8 +795,9 @@ export function ConnectedNpcs({ session }: { session: StaffSession }) {
                   <strong>How NPCs play</strong>
                   <p>
                     Guided by the model, it picks among the moves the duel bot rates best; with the
-                    model’s own choice, among every legal move. The duel bot plays a move whenever
-                    the model is slow or fails.
+                    model’s own choice, among every legal move; playing as the character, it decides
+                    from the cards’ texts, its deck and the duel so far, with no word from the bot.
+                    The duel bot plays a move whenever the model is slow or fails.
                   </p>
                 </div>
                 <Field id="npc-llm-play" label="How NPCs play">

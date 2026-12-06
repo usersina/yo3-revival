@@ -21,10 +21,11 @@ const SENT: &str = "NPCs send each duel and its chat to this model. One on this 
 pub struct Play { pub value: &'static str, pub label: &'static str }
 impl std::fmt::Display for Play { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(self.label) } }
 
-pub const PLAY_CHOICES: [Play; 3] = [
+pub const PLAY_CHOICES: [Play; 4] = [
     Play { value: "off", label: "Duel bot only" },
     Play { value: "guided", label: "Guided by the model" },
     Play { value: "free", label: "Model's own choice" },
+    Play { value: "own", label: "Plays as the character" },
 ];
 
 /// The models the address lists, as asked so far.
@@ -436,7 +437,8 @@ impl State {
                 pick_list(&PLAY_CHOICES[..], selected, Message::Play).style(yo3_skin::choice).menu_style(yo3_skin::choice_menu).width(230).padding([6, 10]).into()
             } else { text(selected.map_or("", |c| c.label)).size(15).color(color::INK).into() };
             rows.push(yo3_skin::setting_tip("How NPCs play", "Guided by the model, it picks among the moves the duel bot rates best; with the model's own choice, \
-                among every legal move. The duel bot plays a move whenever the model is slow or fails. From your next duel.", "Who picks the NPCs' moves.", Some(play), None));
+                among every legal move; playing as the character, it decides from the cards' texts, its deck and the duel so far, with \
+                no word from the bot. The duel bot plays a move whenever the model is slow or fails. From your next duel.", "Who picks the NPCs' moves.", Some(play), None));
             let chat = toggler(m.chat).on_toggle_maybe(idle.then_some(Message::Chat)).style(yo3_skin::switch).size(22);
             rows.push(yo3_skin::setting_tip("NPCs talk with it", "NPCs speak in the duel's chat in their own words and in character, and their usual \
                 lines when the model is slow or fails. From your next duel; the duel's chat tells you when a model is speaking and where it is.", "In their own words, in character.", Some(chat.into()), None));

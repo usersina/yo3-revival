@@ -224,6 +224,9 @@ pub struct Chat {
     pub name: &'static str,
     pub schema: Json,
     pub max_tokens: Option<u32>,
+    /// The model may think before it answers, at low effort (a move played on its own judgement, #129); otherwise it is
+    /// asked not to (`reasoning_effort: none`, Anthropic's thinking off).
+    pub think: bool,
 }
 
 /// A structured answer.
@@ -352,7 +355,7 @@ fn chat_body(model: &str, chat: &Chat, mode: JsonMode, quiet: bool) -> Json {
         body["max_tokens"] = json!(max);
     }
     if quiet {
-        body["reasoning_effort"] = json!("none");
+        body["reasoning_effort"] = json!(if chat.think { "low" } else { "none" });
     }
     match mode {
         JsonMode::JsonSchema => body["response_format"] = json!({ "type": "json_schema", "json_schema": { "name": chat.name, "strict": true, "schema": chat.schema } }),
@@ -506,9 +509,10 @@ pub(crate) mod anthropic {
         effort: bool,
     }
 
-    impl Default for Quiet {
-        fn default() -> Quiet {
-            Quiet { thinking: Some(json!({ "type": "disabled" })), effort: true }
+    impl Quiet {
+        /// The first try: thinking off, or adaptive (the model decides how much, at low effort) when it may `think`.
+        fn first(think: bool) -> Quiet {
+            Quiet { thinking: Some(json!({ "type": if think { "adaptive" } else { "disabled" } })), effort: true }
         }
     }
 
@@ -516,7 +520,7 @@ pub(crate) mod anthropic {
         /// What to try after Anthropic refused this with `body`; None when the refusal is about something else.
         fn after(&self, body: &str) -> Option<Quiet> {
             let body = body.to_ascii_lowercase();
-            if body.contains("between_tools") && self.thinking.as_ref().is_some_and(|t| t["type"] != "between_tools") {
+            if body.contains("between_tools") && self.thinking.as_ref().is_some_and(|t| t["type"] == "disabled") {
                 return Some(Quiet { thinking: Some(json!({ "type": "between_tools" })), ..self.clone() });
             }
             if body.contains("thinking") && self.thinking.is_some() {
@@ -560,10 +564,10 @@ pub(crate) mod anthropic {
     pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, ModelError> {
         let url = super::endpoint(&endpoint.base, "messages");
         let (token, model, chat) = (endpoint.token.clone(), endpoint.model.clone(), chat.clone());
-        let key = format!("{url} {model}");
+        let key = format!("{url} {model} {}", chat.think);
         run(wait, async move {
             let started = Instant::now();
-            let mut quiet = QUIET.lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned().unwrap_or_default();
+            let mut quiet = QUIET.lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned().unwrap_or_else(|| Quiet::first(chat.think));
             loop {
                 let request = super::request(reqwest::Method::POST, url.clone(), token.as_ref()).header("anthropic-version", VERSION)
                     .header("content-type", "application/json");
@@ -632,6 +636,7 @@ fn test_chat() -> Chat {
         name: "check",
         schema: json!({ "type": "object", "properties": { "ok": { "type": "boolean" } }, "required": ["ok"], "additionalProperties": false }),
         max_tokens: Some(256 + THINKING_ROOM),
+        think: false,
     }
 }
 
@@ -826,7 +831,7 @@ mod tests {
     }
 
     fn ask() -> Chat {
-        Chat { system: "Pick.".into(), user: "Which?".into(), name: "pick", schema: json!({ "type": "object", "properties": { "choice": { "type": "integer", "enum": [1, 2] } }, "required": ["choice"], "additionalProperties": false }), max_tokens: None }
+        Chat { system: "Pick.".into(), user: "Which?".into(), name: "pick", schema: json!({ "type": "object", "properties": { "choice": { "type": "integer", "enum": [1, 2] } }, "required": ["choice"], "additionalProperties": false }), max_tokens: None, think: false }
     }
 
     #[test]
@@ -886,8 +891,20 @@ mod tests {
         assert_eq!(sent, [true, false, false], "remembered: one refusal, then never sent to that provider");
     }
 
+    #[test]
+    fn a_chat_that_may_think_asks_for_low_effort_thinking() {
+        let thinking = Chat { think: true, ..ask_ok() };
+        let open = fake::start(Behaviour::default());
+        chat(&endpoint(&open.base, None, "m"), &thinking, WAIT).unwrap();
+        assert_eq!(open.requests.lock().unwrap()[0]["reasoning_effort"], "low");
+        let claude = fake::start(Behaviour { content: r#"{"ok": true}"#.into(), ..Behaviour::default() });
+        anthropic::chat(&endpoint(&claude.base, Some("sk-ant"), "claude-haiku-5-5"), &thinking, WAIT).unwrap();
+        let sent = claude.requests.lock().unwrap()[0].clone();
+        assert_eq!((sent["thinking"].clone(), sent["output_config"]["effort"].clone()), (json!({ "type": "adaptive" }), json!("low")));
+    }
+
     fn ask_ok() -> Chat {
-        Chat { system: "Check.".into(), user: "ok?".into(), name: "check", schema: json!({ "type": "object", "properties": { "ok": { "type": "boolean" } }, "required": ["ok"] }), max_tokens: None }
+        Chat { system: "Check.".into(), user: "ok?".into(), name: "check", schema: json!({ "type": "object", "properties": { "ok": { "type": "boolean" } }, "required": ["ok"] }), max_tokens: None, think: false }
     }
 
     #[test]

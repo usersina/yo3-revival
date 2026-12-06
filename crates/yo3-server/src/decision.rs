@@ -9,7 +9,7 @@
 //! Millennium Eye, `style["sees"]`, which [`crate::npc::against`] has already turned off for a player wearing the
 //! Eye). The engine's `think` with `"explain": true` says what the bot's look-ahead made of each option
 //! ([`crate::engine::Explained`]): [`Decision::explained`] puts a value next to each.
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::sync::Arc;
 
@@ -159,9 +159,85 @@ pub struct Track {
     pub chain: Vec<Link>,
     hints: [Option<u64>; 2],
     attacker: Option<Loc>,
+    /// What happened in the duel, the last [`LOG_CAP`] facts (#129): [`Track::told`] writes them out for one seat.
+    pub log: VecDeque<Fact>,
+}
+
+/// How many facts the duel's log keeps (a guess, docs/guesses.md: a few turns of an ordinary duel).
+pub const LOG_CAP: usize = 80;
+
+/// One thing that happened in the duel, as the engine reported it (#129). Player numbers are engine teams; what a seat
+/// may not see (the opponent's Set cards, its searches, a card banished face-down) is hidden when it is written out.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fact {
+    Turn { turn: u32, player: usize },
+    Summon { player: usize, cid: u16, how: &'static str },
+    Set { player: usize, cid: u16, monster: bool },
+    Activate { player: usize, cid: u16 },
+    /// The attacker, and its target: (controller, card, face-down), none for a direct attack.
+    Attack { player: usize, cid: u16, target: Option<(usize, u16, bool)> },
+    /// A card moved between places other than the field (or off it): `player` is the side it ends on, `hidden` whether
+    /// only that side may know which card it was.
+    Moved { player: usize, cid: u16, from: u64, to: u64, hidden: bool },
+    Life { player: usize, amount: u64, how: &'static str },
 }
 
 impl Track {
+    fn note(&mut self, fact: Fact) {
+        if self.log.len() == LOG_CAP {
+            self.log.pop_front();
+        }
+        self.log.push_back(fact);
+    }
+
+    /// The log as sentences for seat `me` (an engine team): its own cards by name, the other side's as far as it may see
+    /// them (all if it `sees`), `names` the client's card names.
+    pub fn told(&self, me: usize, sees: bool, names: &HashMap<u16, String>) -> Vec<String> {
+        let me = me & 1;
+        let who = |p: usize| if p & 1 == me { "You" } else { "The opponent" };
+        let whose = |p: usize| if p & 1 == me { "Your" } else { "The opponent's" };
+        let name = |cid: u16| names.get(&cid).cloned().unwrap_or_else(|| "a card".into());
+        let place = |l: u64| match l & !loc::OVERLAY {
+            loc::GRAVE => "Graveyard",
+            loc::REMOVED => "banished cards",
+            loc::HAND => "hand",
+            loc::DECK => "Deck",
+            loc::EXTRA => "Extra Deck",
+            _ => "field",
+        };
+        self.log.iter().map(|fact| match *fact {
+            Fact::Turn { turn, player } => format!("Turn {turn}: {} turn", if player & 1 == me { "your" } else { "the opponent's" }),
+            Fact::Summon { player, cid, how } => format!("{} {how} {}", who(player), name(cid)),
+            Fact::Set { player, cid, monster } => match (player & 1 == me || sees, monster) {
+                (true, _) => format!("{} Set {}", who(player), name(cid)),
+                (false, true) => "The opponent Set a monster".into(),
+                (false, false) => "The opponent Set a Spell or Trap card".into(),
+            },
+            Fact::Activate { player, cid } => format!("{} activated {}", who(player), name(cid)),
+            Fact::Attack { player, cid, target } => match target {
+                None => format!("{} {} attacked directly", whose(player), name(cid)),
+                Some((side, target, face_down)) => {
+                    let target = if face_down && side & 1 != me && !sees {
+                        "a face-down monster".to_string()
+                    } else {
+                        format!("{} {}", if side & 1 == me { "your" } else { "the opponent's" }, name(target))
+                    };
+                    format!("{} {} attacked {target}", whose(player), name(cid))
+                }
+            },
+            Fact::Moved { player, cid, from, to, hidden } => {
+                let card = if hidden && player & 1 != me && !sees { "a card".to_string() } else { name(cid) };
+                match (to & !loc::OVERLAY, from & !loc::OVERLAY) {
+                    (loc::HAND, loc::DECK) => format!("{} added {card} from the Deck to the hand", who(player)),
+                    (loc::GRAVE, from) => format!("{} {card} went from the {} to the Graveyard", whose(player), place(from)),
+                    (loc::REMOVED, from) => format!("{} {card} was banished from the {}", whose(player), place(from)),
+                    (to, from) => format!("{} {card} returned from the {} to the {}", whose(player), place(from), place(to)),
+                }
+            }
+            Fact::Life { player, amount, how } => format!("{} {how} {amount}", who(player)),
+        }).collect()
+    }
+
     /// One step's messages, in order.
     pub fn observe(&mut self, messages: &[Json]) {
         self.hints = [None; 2];
@@ -172,16 +248,48 @@ impl Track {
                     self.turn_player = Some(t.player as usize & 1);
                     self.chain.clear();
                     self.attacker = None;
+                    self.note(Fact::Turn { turn: self.turn, player: t.player as usize & 1 });
                 }
                 Ok(Some(Event::NewPhase(p))) => {
                     self.phase = Some(p.phase);
                     self.attacker = None;
                 }
-                Ok(Some(Event::Chaining(c))) => self.chain.push(Link { controller: c.loc.controller, cid: c.loc.cid.unwrap_or(0) as u16 }),
+                Ok(Some(Event::Chaining(c))) => {
+                    self.chain.push(Link { controller: c.loc.controller, cid: c.loc.cid.unwrap_or(0) as u16 });
+                    self.note(Fact::Activate { player: c.loc.controller as usize, cid: c.loc.cid.unwrap_or(0) as u16 });
+                }
+                Ok(Some(Event::Summoning(a))) => self.note(Fact::Summon { player: a.loc.controller as usize, cid: a.loc.cid.unwrap_or(0) as u16, how: "Normal Summoned" }),
+                Ok(Some(Event::SpSummoning(a))) => self.note(Fact::Summon { player: a.loc.controller as usize, cid: a.loc.cid.unwrap_or(0) as u16, how: "Special Summoned" }),
+                Ok(Some(Event::FlipSummoning(a))) => self.note(Fact::Summon { player: a.loc.controller as usize, cid: a.loc.cid.unwrap_or(0) as u16, how: "Flip Summoned" }),
+                Ok(Some(Event::Set(a))) => self.note(Fact::Set { player: a.loc.controller as usize, cid: a.loc.cid.unwrap_or(0) as u16,
+                    monster: a.loc.location & loc::MZONE != 0 }),
+                Ok(Some(Event::Move(m))) => {
+                    let (from, to) = (m.from.location & !loc::OVERLAY, m.to.location & !loc::OVERLAY);
+                    let face_down = |p: Option<u64>| p.is_some_and(|p| p & (pos::FACEDOWN_ATTACK | pos::FACEDOWN_DEFENSE) != 0);
+                    // Onto the field is a summon or a Set (their own facts); a card off the table's places is not one.
+                    let logged = from != to && matches!(to, loc::GRAVE | loc::REMOVED | loc::HAND | loc::DECK | loc::EXTRA)
+                        && matches!(from, loc::MZONE | loc::SZONE | loc::HAND | loc::GRAVE | loc::REMOVED | loc::DECK | loc::EXTRA);
+                    if logged {
+                        let hidden = matches!((from, to), (loc::DECK | loc::HAND | loc::EXTRA, loc::HAND | loc::DECK | loc::EXTRA))
+                            || to == loc::REMOVED && face_down(m.to.position)
+                            || matches!(to, loc::HAND | loc::DECK | loc::EXTRA) && face_down(m.from.position);
+                        let cid = m.cid.or(m.to.cid).or(m.from.cid).unwrap_or(0) as u16;
+                        self.note(Fact::Moved { player: m.to.controller as usize, cid, from, to, hidden });
+                    }
+                }
+                Ok(Some(Event::Damage(l))) => self.note(Fact::Life { player: l.player as usize, amount: l.amount, how: "took damage:" }),
+                Ok(Some(Event::Recover(l))) => self.note(Fact::Life { player: l.player as usize, amount: l.amount, how: "gained LP:" }),
+                Ok(Some(Event::PayLpCost(l))) => self.note(Fact::Life { player: l.player as usize, amount: l.amount, how: "paid LP:" }),
                 Ok(Some(Event::ChainSolved(c))) => self.chain.truncate((c.chain_size as usize).saturating_sub(1)),
                 Ok(Some(Event::ChainEnd)) => self.chain.clear(),
                 Ok(Some(Event::Hint(h))) if h.hint_type == hint::SELECTMSG => self.hints[h.player as usize & 1] = Some(h.hint),
-                Ok(Some(Event::Attack(_) | Event::AttackDisabled)) => self.attacker = None,
+                Ok(Some(Event::Attack(a))) => {
+                    self.attacker = None;
+                    let target = a.target.as_ref().map(|t| (t.controller as usize, t.cid.unwrap_or(0) as u16,
+                        t.position.is_some_and(|p| p & (pos::FACEDOWN_ATTACK | pos::FACEDOWN_DEFENSE) != 0)));
+                    self.note(Fact::Attack { player: a.card.controller as usize, cid: a.card.cid.unwrap_or(0) as u16, target });
+                }
+                Ok(Some(Event::AttackDisabled)) => self.attacker = None,
                 _ => {}
             }
         }
@@ -646,6 +754,51 @@ mod tests {
     fn names() -> Arc<HashMap<u16, String>> {
         Arc::new(HashMap::from([(1, "Dark Magician".to_string()), (2, "Blue-Eyes White Dragon".into()), (3, "Mirror Force".into()),
             (4, "Gene-Warped Warwolf".into()), (5, "Pot of Greed".into())]))
+    }
+
+    #[test]
+    fn the_duel_log_hides_what_the_seat_may_not_see() {
+        let mut t = Track::default();
+        t.observe(&[json!({ "type": msg::NEW_TURN, "player": 1 })]);
+        for fact in [
+            Fact::Set { player: 1, cid: 3, monster: false },
+            Fact::Set { player: 1, cid: 2, monster: true },
+            Fact::Set { player: 0, cid: 4, monster: true },
+            Fact::Moved { player: 1, cid: 5, from: loc::DECK, to: loc::HAND, hidden: true },
+            Fact::Moved { player: 0, cid: 5, from: loc::DECK, to: loc::HAND, hidden: true },
+            Fact::Attack { player: 0, cid: 4, target: Some((1, 2, true)) },
+            Fact::Moved { player: 1, cid: 2, from: loc::MZONE, to: loc::GRAVE, hidden: false },
+            Fact::Activate { player: 1, cid: 3 },
+            Fact::Life { player: 0, amount: 1000, how: "paid LP:" },
+        ] {
+            t.note(fact);
+        }
+        let names = names();
+        assert_eq!(t.told(0, false, &names), [
+            "Turn 1: the opponent's turn",
+            "The opponent Set a Spell or Trap card",
+            "The opponent Set a monster",
+            "You Set Gene-Warped Warwolf",
+            "The opponent added a card from the Deck to the hand",
+            "You added Pot of Greed from the Deck to the hand",
+            "Your Gene-Warped Warwolf attacked a face-down monster",
+            "The opponent's Blue-Eyes White Dragon went from the field to the Graveyard",
+            "The opponent activated Mirror Force",
+            "You paid LP: 1000",
+        ]);
+        // Pegasus' sight: the opponent's Sets and searches by name.
+        let seen = t.told(0, true, &names);
+        assert_eq!(seen[1], "The opponent Set Mirror Force");
+        assert_eq!(seen[4], "The opponent added Pot of Greed from the Deck to the hand");
+        // The other seat sees its own cards and not ours.
+        let theirs = t.told(1, false, &names);
+        assert_eq!((theirs[0].as_str(), theirs[1].as_str(), theirs[3].as_str()), ("Turn 1: your turn", "You Set Mirror Force", "The opponent Set a monster"));
+        // The log keeps the last LOG_CAP facts.
+        for _ in 0..LOG_CAP {
+            t.note(Fact::Activate { player: 0, cid: 5 });
+        }
+        assert_eq!(t.log.len(), LOG_CAP);
+        assert!(t.told(0, false, &names).iter().all(|l| l == "You activated Pot of Greed"));
     }
 
     fn card(cid: u64, position: u64, attack: i64, level: u64) -> Json {

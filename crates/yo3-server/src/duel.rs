@@ -845,6 +845,8 @@ impl DuelSession {
         // Engine team 0 goes first.
         let teams = if first == CLIENT { [decks[0], decks[1]] } else { [decks[1], decks[0]] };
         let (mut m0, e0, mut m1, e1) = (cids(&teams[0].main), cids(&teams[0].extra), cids(&teams[1].main), cids(&teams[1].extra));
+        // The NPC's own deck as Konami ids, for a model playing it on its own judgement (#129).
+        let npc_deck = (cids(&npc.main), cids(&npc.extra));
         // The partners by engine team: (main, extra) as Konami ids.
         let tag_cids = tag.as_ref().map(|t| {
             let side = |c: usize| (cids(&t[c].0), cids(&t[c].1));
@@ -889,6 +891,22 @@ impl DuelSession {
         let llm = npc_name.as_deref().and_then(|name| Llm::for_duel(&self.world.settings.now(), self.world.llm_provider.as_ref(), name));
         self.llm = llm.as_ref().map(|l| (l.stats.clone(), l.npc().to_string()));
         let mut brain: Box<dyn mind::Brain> = match &llm {
+            Some(l) if l.plays == crate::settings::LlmPlay::Own => {
+                // On its own judgement (#129) it reads the cards' texts as this duel plays them (the anime versions' when
+                // the server plays those) and knows its deck.
+                let mut texts = self.world.card_texts.clone();
+                if let Some(view) = self.world.profiles.selected(anime) {
+                    let mut t = (*texts).clone();
+                    for target in view.profile.targets.values() {
+                        if let (Some(text), Some(name)) = (&target.text, self.world.card_names.get(&target.cid)) {
+                            t.insert(name.clone(), text.clone());
+                        }
+                    }
+                    texts = Arc::new(t);
+                }
+                let know = crate::llm_brain::Know { texts, main: npc_deck.0.clone(), extra: npc_deck.1.clone() };
+                Box::new(crate::llm_brain::LlmBrain::new(l.clone(), npc_style.clone(), names.clone(), npc_team as usize).knowing(know))
+            }
             Some(l) if l.plays != crate::settings::LlmPlay::Off => Box::new(crate::llm_brain::LlmBrain::new(l.clone(), npc_style.clone(), names.clone(), npc_team as usize)),
             _ => mind::brain(&npc_style),
         };

@@ -456,7 +456,7 @@ impl Llm {
             "required": ["line"],
             "additionalProperties": false,
         });
-        Chat { system, user: facts.to_string(), name: "npc_line", schema, max_tokens: Some(MAX_TOKENS) }
+        Chat { system, user: facts.to_string(), name: "npc_line", schema, max_tokens: Some(MAX_TOKENS), think: false }
     }
 
     /// Starts the call for `moment` and returns its line to come; None when the duel's calls are used.
@@ -507,7 +507,7 @@ impl Llm {
             "required": ["line"],
             "additionalProperties": false,
         });
-        Chat { system, user: facts.to_string(), name: "npc_reply", schema, max_tokens: Some(MAX_TOKENS) }
+        Chat { system, user: facts.to_string(), name: "npc_reply", schema, max_tokens: Some(MAX_TOKENS), think: false }
     }
 }
 

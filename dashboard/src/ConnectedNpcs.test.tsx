@@ -40,7 +40,7 @@ const setting = (name: string, value: string, input: object) => ({
 const settings = () => ({
   checked_at: new Date().toISOString(),
   settings: [
-    setting('npc-llm-play', 'off', { kind: 'choice', choices: ['off', 'guided', 'free'] }),
+    setting('npc-llm-play', 'off', { kind: 'choice', choices: ['off', 'guided', 'free', 'own'] }),
     setting('npc-llm-chat', 'off', { kind: 'choice', choices: ['off', 'on'] }),
     setting('npc-llm-npcs', 'all', { kind: 'text', max_length: 1000 }),
     setting('npc-llm-seconds', '20', { kind: 'number', min: 1, max: 300 }),

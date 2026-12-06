@@ -11,6 +11,7 @@ export const PLAY: Record<string, string> = {
   off: 'Duel bot only',
   guided: 'Guided by the model',
   free: 'Model’s own choice',
+  own: 'Plays as the character',
 }
 
 /** The address is one the server takes: http or https, something after it. */
