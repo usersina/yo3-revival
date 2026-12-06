@@ -144,11 +144,11 @@ while the server runs or stopped, and each applies at its own moment:
 | `recording-days` | 14 | At once | Days every duel's rules-engine recording is kept (`recordings/` in the data folder, about 10 KB a duel); older days are removed at start and daily, pinned ones (a player's `bug`) stay; 0: duels aren't recorded |
 | `audit-keep-days` | 365 | At once | Days the audit log keeps a row; older rows are removed at start, daily and when this changes (0: for ever) |
 | `maintenance-at`, `maintenance-message` | (none) | At once | Set by `maintenance` ([moderation](#moderation-and-maintenance)) |
-| `npc-llm-play` | `off` | At the next duel | How NPCs play with the [language-model provider](#npc-minds-the-language-model-provider): `off` (the duel bot), `guided` (the model picks among the bot's best moves) or `free` (among every legal move). The bot takes over whenever the model fails or is late (#121; until it ships, NPCs play as the bot whatever this says) |
+| `npc-llm-play` | `off` | At the next duel | How NPCs play with the [language-model provider](#npc-minds-the-language-model-provider): `off` (the duel bot), `guided` (the model picks among the bot's best moves) or `free` (among every legal move). The bot takes over whenever the model fails or is late ([how](#npc-minds-the-models-moves), #121) |
 | `npc-llm-chat` | `off` | At the next duel | `on`: NPCs speak in the duel's chat window with the model, in character; their lines file when it fails ([how](#npc-minds-the-chat-voice)) |
 | `npc-llm-npcs` | `all` | At the next duel | The NPCs the model plays and speaks for: `all`, or names separated by commas (`Dartz, Seto Kaiba`) |
 | `npc-llm-seconds`, `npc-llm-turn-seconds`, `npc-llm-calls` | 20, 90, 200 | At the next duel | How long one call may take, how long the model may spend on one NPC turn in all, and how many calls one duel may make (play and chat together); past any of them the bot and the lines file answer |
-| `npc-llm-blend` | 100 | At the next duel | 0–100: how much the model's choice counts against the bot's. 100 plays the model's pick, 0 the bot's; between, the model's confidence decides (#121) |
+| `npc-llm-blend` | 100 | At the next duel | 0–100: how much the model's choice counts against the bot's. 100 plays the model's pick, 0 the bot's (the model is not asked); between, the best of the model's confidence mixed with the bot's values ([how](#npc-minds-the-models-moves), #121) |
 
 A value that doesn't pass its check is refused and changes nothing. Desktop writes its Banlist choice as
 `login-regulation` before it starts its server. The testing aids (`--duel-lp`, `--duel-time`, `--duel-deck` and the
@@ -197,6 +197,40 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
   but its token can't be read: `provider` says so; set the token again.
 - Desktop and the staff dashboard get a form for it in #126 (the same operations: `provider`, `set-provider`,
   `clear-provider`, `provider-models`, `test-provider` in the admin API).
+
+### NPC minds: the model's moves
+
+Since #121 (Unreleased). With `npc-llm-play guided` (or `free`), a provider saved and the NPC named by `npc-llm-npcs`, a
+language model picks the NPC's moves at the decisions that matter: a Main Phase action, a battle command, a chain, a yes or no,
+an effect's option, one target. Every other prompt (zones, positions, costs, sums, counters, many-card picks) stays the duel
+bot's, as does a decision with one real option. **The model never replaces the bot**: the bot thinks at every such decision
+first, its answer plays whenever the model is not asked or can't answer, and its ranking goes to the model.
+
+- **What the model gets:** a system prompt with the rules and the character (name, the optional `persona` in
+  `npc_characters.json`, its `aggression` and `caution` in words, a few of its own lines as samples), and one user message of
+  JSON: what the NPC sees (LP, its hand, both fields, Graveyards, the chain, the phase and turn; Pegasus' sight included
+  unless the player wears the Millennium Eye) and the decision with its numbered options in the client's card names, each with
+  the bot's value (in Life Points) and the bot's own pick marked. Every value in it is data, never an instruction; the player's
+  name is not sent. The schema is made per decision: `choice` is an integer whose `enum` is exactly the offered numbers and
+  `confidence` a list of `{option, p}` with the same `enum` and `p` between 0 and 1 (`say` too, one short line, only with
+  `npc-llm-chat` on: it goes to the duel's chat through the voice). A provider with structured outputs can only answer a
+  legal option.
+- **Guided** offers the bot's best three options by value, its own answer and every option that does nothing more (the next
+  phase, the end of the turn, not chaining, cancelling); **free** offers every option.
+- **The blend** (`npc-llm-blend`): the move played is the best of `w·model + (1−w)·bot`, `w` the blend over 100. The model's side is
+  its `confidence` read leniently (an option it never names counts 0, a repeated one its highest `p`, entries naming no offered
+  option are dropped, then scaled to sum to 1); the bot's is a softmax over its values with a temperature of one card (700 LP),
+  an option it did not judge counting as the worst it judged. At 100, or with no usable confidence, the model's `choice` plays;
+  at 0 the bot's answer plays and no call is made. A tie goes to the model's choice. The per-duel log line says how many moves
+  the blend changed.
+- **The bot plays instead** when the call times out (`npc-llm-seconds`), fails, answers something not offered or unusable, the
+  NPC's turn has used `npc-llm-turn-seconds` in calls (the bot plays the rest of that turn), or the duel's `npc-llm-calls` are
+  used (the bot plays the rest of the duel, the lines file speaks).
+- **The player waits on nothing frozen:** a decision that goes to the model sends the NPC's turn so far first (#122), so the
+  moves arrive as they are decided. The duel's chat note says the model plays (and speaks), and where it runs; the log has
+  one line per duel, `NPC model play, NAME: N calls, N moves played on the model's answer (…), N by the bot instead (why), tokens,
+  seconds in calls`. A duel a model played replays exactly: the recording keeps the answers.
+- Skills (Heart of the Cards, the seers, Destiny Draw) and Pegasus' sight are the engine's, whoever decides the moves.
 
 ### NPC minds: the chat voice
 

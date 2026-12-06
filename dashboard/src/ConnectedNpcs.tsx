@@ -672,8 +672,7 @@ export function ConnectedNpcs({ session }: { session: StaffSession }) {
   const play = find(rows, 'npc-llm-play')
   const chat = find(rows, 'npc-llm-chat')
   const which = find(rows, 'npc-llm-npcs')
-  const soon =
-    ' NPCs speak with it now; playing with it comes with a later update, until then they play as the duel bot.'
+  const soon = ' The duel bot plays a move whenever the model is slow or fails.'
   return (
     <section aria-label="NPC language model" className="connected-npcs">
       {notice && (

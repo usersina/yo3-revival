@@ -15,6 +15,13 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **NPCs can play with a language model.** With a model set up and **How NPCs play** set to *Guided by the model* or *Model's
+  own choice* (Settings → Singleplayer → NPCs, or the host's dashboard), the NPCs you choose let the model pick their
+  moves: what to summon, whether to attack, whether to chain. The duel bot still thinks at every move and plays instead
+  whenever the model is slow, fails, or the turn's or the duel's limits are used, so a duel never waits for it. Guided
+  means it picks among the bot's best few moves; the bot's special abilities and Pegasus' Millennium Eye work as before.
+  The duel's chat note says when a model plays, and hosts see a summary line per duel. For hosts, `npc-llm-blend` mixes
+  the model's confidence with the bot's own rating ([guide](docs/guide.md#npc-minds-the-models-moves)).
 - **NPCs can speak with a language model.** With a model set up and **NPCs talk with it** on (Settings → Singleplayer →
   NPCs in the launcher, or the host's dashboard), the NPCs you choose write their duel chat lines themselves, in
   character, instead of picking one from their lines. A line that is late or fails is replaced by their usual one, so a
