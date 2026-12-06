@@ -242,11 +242,19 @@ fn without_the_rules_engine_an_npc_duel_ends_at_once_as_a_draw() {
 }
 
 #[test]
-fn a_player_without_a_duel_entry_gets_no_opening() {
+fn a_duel_with_nothing_to_open_is_cancelled_before_the_janken() {
+    // Without a duel entry, or against an NPC the server has no deck for (a server without the game's data: Select Deck
+    // refuses an unknown NPC otherwise), the janken and turn order were played and then nothing came: the client sat on
+    // the duel field for good. Now the duel connection is cancelled as one that comes after its match ended: command 2
+    // {1, 14}, and the front's 0x2009 (duel_end 3), which the pre-janken screen answers. Later requests get nothing.
     let mut s = DuelSession::new(Arc::new(World::new(vec![])), Arc::new(Mutex::new(Hub::default())), 7);
-    enter(&mut s);
-    let replies = s.handle(&duel_msg(0xD, &[("choice", 1)]));
-    assert_eq!(commands(&replies), [(1503, [1, 0, 0, 0])]);
+    assert_eq!(commands(&enter(&mut s)), [(2, [1, 14, 0, 0])], "no duel entry");
+    assert!(s.handle(&duel_msg(0xC, &[("selectHand", 0)])).is_empty());
+    let mut hub = Hub::default();
+    hub.enter_duel(1002, DuelEntry { deck: deck(100, 40, 0), npc_id: Some(999), ..DuelEntry::default() });
+    let mut s = DuelSession::new(Arc::new(World::new((1..=20).collect())), Arc::new(Mutex::new(hub)), 7);
+    assert_eq!(commands(&enter(&mut s)), [(2, [1, 14, 0, 0])], "an NPC with no deck");
+    assert!(s.handle(&duel_msg(0xD, &[("choice", 1)])).is_empty());
 }
 
 #[test]

@@ -648,6 +648,15 @@ impl DuelSession {
                 {
                     return self.sit(duel_id, entry);
                 }
+                // Nothing to open after the janken (no duel entry, or an NPC the server has no deck for: a server
+                // without the game's data, as Select Deck refuses an unknown NPC otherwise): cancelled now, as a duel
+                // connection that comes after its match ended, rather than a janken and turn order with no duel after.
+                if !entry.as_ref().is_some_and(|e| e.npc_id.and_then(|id| self.world.npc_deck(id)).is_some()) {
+                    tracing::warn!("duel connection of player {:?}: no NPC deck to duel against; cancelled", self.player_id);
+                    if let Some(id) = self.player_id { self.hub.locked().cancel_for(id); }
+                    self.closed = true;
+                    return vec![command(cmd::DUEL_END, [result::WON, 14, 0, 0])];
+                }
                 self.entry = entry;
                 vec![command(cmd::JANKEN_BEGIN, [0; 4])]
             }
