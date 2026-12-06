@@ -145,7 +145,7 @@ while the server runs or stopped, and each applies at its own moment:
 | `audit-keep-days` | 365 | At once | Days the audit log keeps a row; older rows are removed at start, daily and when this changes (0: for ever) |
 | `maintenance-at`, `maintenance-message` | (none) | At once | Set by `maintenance` ([moderation](#moderation-and-maintenance)) |
 | `npc-llm-play` | `off` | At the next duel | How NPCs play with the [language-model provider](#npc-minds-the-language-model-provider): `off` (the duel bot), `guided` (the model picks among the bot's best moves) or `free` (among every legal move). The bot takes over whenever the model fails or is late (#121; until it ships, NPCs play as the bot whatever this says) |
-| `npc-llm-chat` | `off` | At the next duel | `on`: NPCs speak in the duel's chat window with the model, in character; their lines file when it fails (#123; until it ships, the lines file) |
+| `npc-llm-chat` | `off` | At the next duel | `on`: NPCs speak in the duel's chat window with the model, in character; their lines file when it fails ([how](#npc-minds-the-chat-voice)) |
 | `npc-llm-npcs` | `all` | At the next duel | The NPCs the model plays and speaks for: `all`, or names separated by commas (`Dartz, Seto Kaiba`) |
 | `npc-llm-seconds`, `npc-llm-turn-seconds`, `npc-llm-calls` | 20, 90, 200 | At the next duel | How long one call may take, how long the model may spend on one NPC turn in all, and how many calls one duel may make (play and chat together); past any of them the bot and the lines file answer |
 | `npc-llm-blend` | 100 | At the next duel | 0–100: how much the model's choice counts against the bot's. 100 plays the model's pick, 0 the bot's; between, the model's confidence decides (#121) |
@@ -197,6 +197,29 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
   but its token can't be read: `provider` says so; set the token again.
 - Desktop and the staff dashboard get a form for it in #126 (the same operations: `provider`, `set-provider`,
   `clear-provider`, `provider-models`, `test-provider` in the admin API).
+
+### NPC minds: the chat voice
+
+Since #123 (Unreleased). With `npc-llm-chat on`, a provider saved and the NPC named by `npc-llm-npcs`, an NPC's lines in the
+duel's chat window are written by the model instead of picked from its lines file (`npc_lines.txt`). The moments are the
+same (the greeting, its turns, a big monster, a direct attack, heavy damage, a hero's draw, Pegasus' Millennium Eye, the
+end) and so are the limits (at most two reactions a turn, a pause between lines); only the words change. For each moment
+the server asks the model for `{"line": "…"}` (native JSON, the schema capping the line at 90 characters) from the
+character (its name, an optional `persona` in `npc_characters.json`, and a few of its own file lines of that kind as
+samples of its voice) and the moment's facts (what happened, the card, the damage, the player's name, all passed as data,
+never as instructions).
+
+- **A duel never waits for it.** The question goes out when the moment is found, the line is sent when the client shows
+  that moment, and one not in 3 seconds after that is replaced by the NPC's file line, as is the line of every failed,
+  refused, empty or unusable call and every line past `npc-llm-calls` (a call's own deadline is `npc-llm-seconds`).
+  Each line is cleaned: one line, control characters gone, quotes around it dropped, cut at a word at 90 characters (the
+  length one chat row shows whole; a longer one wraps onto a second row).
+- **Players are told.** The duel's chat opens with two notes from Server: which NPC speaks with a model, the provider's host
+  (never its token or the path of its URL), and that what happens in the duel and the player's name are sent there.
+- **One log line a duel**, when it ends: `NPC model voice, NAME: 12 calls, 11 lines sent, 1 file lines instead (1 timed out),
+  1180 prompt and 160 reply tokens, 9.4 s in calls`, with the reasons lines fell back (`late`, `timed out`, `provider
+  unreachable`, `key refused`, `answer not usable`, `over the duel's call cap`).
+- NPCs answering the player's chat is #124; the model playing NPCs' moves is #121.
 
 ## Moderation and maintenance
 

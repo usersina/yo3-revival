@@ -113,7 +113,7 @@ operations; the page itself is checked by typecheck and lint, and `dashboard/e2e
 list it, but its own browser test is not written yet ([guide](guide.md#the-championship-the-maps-tournament-tile)).
 
 **NPC language model** (`/npcs`, Unreleased, #126; admins only, a moderator sees a note) sets up the model NPCs will
-play and speak with (#117; they start using it with a coming update). **Set up…** (or **Change…**) opens the form: the
+play and speak with (#117; NPCs speak with it in the duel's chat now, #123; playing with it comes later). **Set up…** (or **Change…**) opens the form: the
 **Address** of an OpenAI-compatible endpoint, the **API key** and the **Model**. Once the address is typed and typing
 stops (about 0.7 s), the server asks it for its models and the form offers them in a list; an endpoint with no list
 gets a text field showing the default model. **Test** shows, as plain sentences, that it's reachable, takes the key

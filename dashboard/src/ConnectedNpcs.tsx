@@ -673,7 +673,7 @@ export function ConnectedNpcs({ session }: { session: StaffSession }) {
   const chat = find(rows, 'npc-llm-chat')
   const which = find(rows, 'npc-llm-npcs')
   const soon =
-    ' NPCs start using it with a coming update; until then they play and speak as before.'
+    ' NPCs speak with it now; playing with it comes with a later update, until then they play as the duel bot.'
   return (
     <section aria-label="NPC language model" className="connected-npcs">
       {notice && (
@@ -820,7 +820,8 @@ export function ConnectedNpcs({ session }: { session: StaffSession }) {
                   <strong>NPCs talk with it</strong>
                   <p>
                     NPCs speak in the duel’s chat in their own words and in character, and with
-                    their usual lines when the model is slow or fails.
+                    their usual lines when the model is slow or fails. Players see a note from
+                    Server in the duel’s chat naming the NPC and the model’s host.
                   </p>
                 </div>
                 <label className="profile-role-confirm">

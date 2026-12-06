@@ -308,7 +308,7 @@ friends has its own switch for the server you host.
 ### NPC minds
 
 Settings → Singleplayer → **NPCs** (Unreleased, #126) sets up the language model your own server's NPCs will play and
-speak with (#117; NPCs start using it with a coming update, until then they play as the duel bot). **Language model →
+speak with (#117; NPCs speak with it from the duel's chat now, #123; playing with it comes later, until then they play as the duel bot). **Language model →
 Set up…** opens a dialog: the **Address** of an OpenAI-compatible endpoint (a local Ollama or LM Studio, such as
 `http://localhost:11434/v1`, or an online one), its **API key** if it needs one, and the **Model**: once you stop
 typing the address, the launcher asks the endpoint for its models and offers them in a list (an endpoint without a list
