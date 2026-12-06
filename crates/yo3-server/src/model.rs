@@ -385,7 +385,7 @@ pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, 
 
 /// What a provider's test found, step by step: reachable, then the token accepted, then the model answering a
 /// schema-bound question.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TestReport {
     pub reachable: bool,
     /// How many models the provider listed (none: it has no list).

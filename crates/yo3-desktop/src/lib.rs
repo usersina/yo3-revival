@@ -32,6 +32,7 @@ pub mod words;
 pub mod hosting;
 pub mod pictures;
 pub mod anime_cards;
+pub mod npc_minds;
 mod game_data_platform;
 mod process;
 mod github_http;

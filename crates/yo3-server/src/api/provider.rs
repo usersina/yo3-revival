@@ -79,7 +79,7 @@ pub struct TestRequest {
     #[serde(default)] #[schema(value_type = Option<String>)] pub token: Option<Secret>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct TestResult {
     #[serde(flatten)]
     pub report: model::TestReport,
