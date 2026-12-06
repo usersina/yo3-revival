@@ -1776,6 +1776,7 @@ pub mod selfplay {
         play_brains(dir, seed, decks, anime, styles, client_team, None, Some(plan))
     }
 
+    #[allow(clippy::too_many_arguments, reason = "each argument is one setting or input of the check")]
     fn play_brains(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], anime: bool, styles: [Json; 2], client_team: usize,
         random: Option<u64>, plan: Option<crate::llm_brain::Plan>) -> Result<Played, String> {
         let mut data = if anime {

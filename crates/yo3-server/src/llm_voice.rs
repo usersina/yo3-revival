@@ -368,6 +368,7 @@ impl Llm {
     }
 
     /// A model for tests and the duel check: the provider, what it does, the caps, the stats to count into.
+    #[allow(clippy::too_many_arguments, reason = "each argument is one setting or input of the check")]
     pub fn custom(endpoint: Endpoint, npc: &str, plays: crate::settings::LlmPlay, speaks: bool, calls: u32, wait: Duration, turn_wait: Duration, blend: u32, stats: Arc<Stats>) -> Llm {
         let persona = crate::npc::character(npc).and_then(|c| c.persona.clone());
         Llm { endpoint, wait, calls, npc: npc.to_string(), persona, stats, speaks, plays, turn_wait, blend: blend.min(100) }

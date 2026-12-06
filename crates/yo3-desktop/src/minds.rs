@@ -435,8 +435,8 @@ impl State {
             let play: Element<'_, Message> = if idle {
                 pick_list(&PLAY_CHOICES[..], selected, Message::Play).style(yo3_skin::choice).menu_style(yo3_skin::choice_menu).width(230).padding([6, 10]).into()
             } else { text(selected.map_or("", |c| c.label)).size(15).color(color::INK).into() };
-            rows.push(yo3_skin::setting_tip("How NPCs play", format!("Guided by the model, it picks among the moves the duel bot rates best; with the model's own choice, \
-                among every legal move. The duel bot plays a move whenever the model is slow or fails. From your next duel."), "Who picks the NPCs' moves.", Some(play), None));
+            rows.push(yo3_skin::setting_tip("How NPCs play", "Guided by the model, it picks among the moves the duel bot rates best; with the model's own choice, \
+                among every legal move. The duel bot plays a move whenever the model is slow or fails. From your next duel.", "Who picks the NPCs' moves.", Some(play), None));
             let chat = toggler(m.chat).on_toggle_maybe(idle.then_some(Message::Chat)).style(yo3_skin::switch).size(22);
             rows.push(yo3_skin::setting_tip("NPCs talk with it", "NPCs speak in the duel's chat in their own words and in character, and their usual \
                 lines when the model is slow or fails. From your next duel; the duel's chat tells you when a model is speaking and where it is.", "In their own words, in character.", Some(chat.into()), None));
