@@ -1407,6 +1407,10 @@ say) ends after `front::NO_JOIN` (3 minutes) with no winner, so an event's round
 refused (`0x22CB`) when its rule's `cpu_id` names no NPC the server has, with a deck: the duel connection would have had
 nothing to open (live before the check, the client sat after the janken). A server without the client's NPC data (no
 game files, as in CI) knows no NPCs and skips the check, keeping its placeholder opponent. `0x200A {player_id}` is claimed only from the address of the front connection that picked the deck.
+A table opened on a server with no rules engine (no engine folder found) ends at once as a draw for both seats
+(command 2 {3, 0}, `Table::abandon`) instead of leaving them on the janken. An NPC duel connection whose duel entry is
+missing or names an NPC with no deck is cancelled at `0x200A`: command 2 {1, 14} and the front's `0x2009` (`duel_end`
+3), instead of a janken with nothing behind it.
 The turn order `0xD` counts once per janken.
 
 Every message is key/value (tag 4) with a `duelRequestName`. The client sends request `0x200C` (header built by
@@ -1454,6 +1458,17 @@ We send request `0x200D` (**guess**: no reader).
 | 1505    | param1 the match result (MainGamen `+0x820`; the other's at `+0x84C`, `0x504D00`); param2 100 or param3 3 take other paths | **not part of the janken**: the match's end before another duel (`0x5185A3`): a DuelResult, or with param3 3 text `0x2918`, then the scene leaves. DuelScene drops it unless param3 is 3 (`0x515183`). We sent it after 1503 until traced: `0x5185A3` never ran, DuelScene took it. A spectator's DuelResult takes it as the match result (`0x512070`); the server sends it there |
 
 The server plays the CPU: a random hand; when the CPU wins it goes first (**guess**).
+
+**The janken's countdown** (between players; **server choice**, the original's limits are unknown). The janken scene
+shows the engine's clock slot 4 (`0x518446` → `0x448E50`, the timers message's `other`) on its dial; at 0 it only clears
+a flag of its movie (`+0x41`): it picks no hand and sends nothing. So the server keeps the time itself: with each 1500
+(and after a drawn janken) it sends both seats `clock::countdown(table::JANKEN_TIME)` (`0x14 {timerKind 4, start 1,
+other 30, other_max 30}`, 30 s, **guess**) and, 3 s after it runs out, picks a random hand for every seat that sent no
+`0xC` (`Table::decide_late`, logged `picked no janken hand in time`). The winner's FIRST TO GO / SECOND TO GO gets a
+new countdown with its 1502; a winner who doesn't choose goes first. The server decides one step per second, so each
+step gets its full time. Live (2026-12-06, two clients, neither clicking): the dial counted down from 30, both hands
+were picked, the winner's turn-order dial counted down, it went first and the duel field opened, with `--duel-check` on.
+Against the computer the slot stays 0 (the player is the only one waiting).
 
 **Against another player** (a matched duel: both entries carry the `duel_id`): both duel connections sit at one table
 (`table.rs`). 1500 goes to both once the second `0x200A` arrives; with both hands in, each client gets its own 1501
@@ -2700,8 +2715,9 @@ janken (`0x50F690`), which needs 1500. The server sends 1504 to a player whose d
 other (**guess**: who the original sent 1504 to is unknown), keeps the swapped deck as the player's entry for the match,
 and answers `0xE` with 1500; the next duel uses the swapped deck if it holds the same cards (else the deck as it was).
 Card Swap's countdown (`0x4496C0` → `timeSet`) reads the engine's clock slot 4 (`0x448E50`, the timers message's
-`other`); at 0 the swap ends by itself. The janken scene shows the same slot (`0x518446`) and at 0 clears a flag of its
-movie (`+0x41`), so the server leaves slot 4 at 0: no time limit, and the screen shows 00:00. Live (`--duel-lp 1000`,
+`other`); when it changes to 0 the swap ends by itself (a constant 0 does nothing). The server sends a swapping seat
+`clock::countdown(table::SWAP_TIME)` (90 s, **guess**) with its 1504, and ends the swap for any seat still swapping
+15 s after that (`Table::decide_late`, as if it had sent `0xE`), so a frozen game doesn't hold the other player. Live (`--duel-lp 1000`,
 Yugi with a 2-card side deck): Yugi lost duel 1 on time, got Card Swap while Kaiba went to the janken, swapped Danipon
 in for Crass Clown, the client sent `0x1F4F` update_type 2 → `0x22CA` → `0xE` → 1500, and duel 2 was dealt from the
 swapped deck.

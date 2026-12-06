@@ -164,6 +164,20 @@ fn the_winner_picks_the_turn_order_for_both() {
 }
 
 #[test]
+fn without_the_rules_engine_the_duel_ends_as_a_draw_after_the_turn_order() {
+    // The startup error says duels end at once as draws when the engine can't run, as an NPC duel's does
+    // (`duel_stream_contract.rs`). With no engine folder the table sent the turn order (1503) and nothing after it, and
+    // both clients waited on the duel field for good.
+    let (mut a, mut b, _) = after_janken(false).unwrap();
+    let mine = commands(&a.send(0xD, &[("choice", 1)]));
+    let theirs = commands(&b.pushed());
+    assert_eq!(mine.first(), Some(&(1503, [1, 0, 0, 0])));
+    assert_eq!(theirs.first(), Some(&(1503, [2, 0, 0, 0])));
+    assert!(mine.contains(&(2, [3, 0, 0, 0])), "a draw for the chooser: {mine:?}");
+    assert!(theirs.contains(&(2, [3, 0, 0, 0])), "a draw for the other: {theirs:?}");
+}
+
+#[test]
 fn each_client_sees_its_own_side_and_the_first_player_gets_the_prompt() {
     // Setup 0x15: PlayerNum 0 and the client's own deck first; FirstPlayer from the client's side. Each card table
     // lists the client's deck as player 0. The first player's client gets the input wait (command 4), the other none.
@@ -756,4 +770,105 @@ fn an_admins_debug_command_runs_in_a_duel_between_players_and_both_see_it() {
     drop(a);
     let _ = b.pushed();
     assert_eq!(hub.lock().unwrap().record_result(1001, 1002, 0), [0, 0, 0], "a debug duel counts no record (result 0 adds none)");
+}
+
+/// Clock slot 4 in `out`'s timers messages (0x14): (timerKind, start, other, other_max).
+fn slot4(out: &[Message]) -> Vec<(u32, u32, u32, u32)> {
+    let int = |m: &Message, k| m.get(k).and_then(Value::as_u32).unwrap_or(0);
+    out.iter()
+        .filter(|m| m.get("duelRequestName") == Some(&Value::U32(0x14)) && int(m, "timerKind") == 4)
+        .map(|m| (int(m, "timerKind"), int(m, "start"), int(m, "other"), int(m, "other_max")))
+        .collect()
+}
+
+fn tick_after(hub: &Arc<Mutex<Hub>>, secs: u64) {
+    yo3_server::duel::tick_tables(hub, std::time::Instant::now() + std::time::Duration::from_secs(secs));
+}
+
+#[test]
+fn an_opponent_who_never_picks_a_hand_gets_one_picked_when_the_janken_clock_runs_out() {
+    // The janken screen shows a countdown (JankenScene 0x518446: the engine's clock slot 4, the timers message's
+    // `other`) which at 0 only stops its hands taking clicks: it picks nothing. Without a clock an opponent who never
+    // picked (away, or a game frozen on a crash dialog with its connection open) held the other on the janken screen
+    // for good, a screen with no way back (and leaving an event's janken loses). Now both screens count down
+    // `JANKEN_TIME`, and once it has run out (with a grace) the server picks a random hand for whoever hasn't.
+    let (mut a, mut b, hub) = table(false).unwrap();
+    enter(&mut a, 1001);
+    let to_b = enter(&mut b, 1002);
+    let to_a = a.pushed();
+    let secs = yo3_server::table::JANKEN_TIME.as_secs() as u32;
+    for out in [&to_a, &to_b] {
+        assert_eq!(commands(out), [(1500, [0; 4])]);
+        assert_eq!(slot4(out), [(4, 1, secs, secs)], "the janken's countdown runs");
+    }
+    a.send(0xC, &[("selectHand", 0)]);
+    tick_after(&hub, secs as u64 - 1);
+    assert!(commands(&b.pushed()).is_empty(), "not before the clock runs out");
+    tick_after(&hub, secs as u64 + 10);
+    let (to_a, to_b) = (commands(&a.pushed()), commands(&b.pushed()));
+    let (Some(&(1501, [ra, their_a, mine_a, _])), Some(&(1501, [rb, their_b, mine_b, _]))) = (to_a.first(), to_b.first()) else {
+        panic!("both resolved: {to_a:?} {to_b:?}")
+    };
+    assert_eq!((mine_a, their_b), (0, 0), "1001's own rock");
+    assert_eq!(their_a, mine_b, "1002's hand, picked for it, as each sees it");
+    assert!(mine_b < 3);
+    match ra {
+        0 => assert_eq!(rb, 0),
+        1 => assert_eq!(rb, 2),
+        _ => assert_eq!((ra, rb), (2, 1)),
+    }
+}
+
+#[test]
+fn a_drawn_janken_restarts_its_clock_and_a_winner_who_never_chooses_goes_first() {
+    let (mut a, mut b, hub) = table(false).unwrap();
+    enter(&mut a, 1001);
+    enter(&mut b, 1002);
+    a.pushed();
+    let secs = yo3_server::table::JANKEN_TIME.as_secs() as u32;
+    a.send(0xC, &[("selectHand", 0)]);
+    let drawn = b.send(0xC, &[("selectHand", 0)]);
+    assert_eq!(commands(&drawn), [(1501, [0, 0, 0, 0])]);
+    assert_eq!(slot4(&drawn), [(4, 1, secs, secs)], "the screens ask again, with a new countdown");
+    assert_eq!(slot4(&a.pushed()), [(4, 1, secs, secs)]);
+    a.send(0xC, &[("selectHand", 0)]);
+    let won = b.send(0xC, &[("selectHand", 1)]);
+    assert_eq!(commands(&won), [(1501, [2, 0, 1, 0]), (1502, [0; 4])]);
+    assert_eq!(slot4(&won), [(4, 1, secs, secs)], "the turn order's countdown, on the loser's screen too");
+    let to_a = a.pushed();
+    assert_eq!(commands(&to_a), [(1501, [1, 1, 0, 0]), (1502, [1, 0, 0, 0])]);
+    assert_eq!(slot4(&to_a), [(4, 1, secs, secs)]);
+    tick_after(&hub, secs as u64 + 10);
+    assert_eq!(commands(&a.pushed()).first(), Some(&(1503, [1, 0, 0, 0])), "the winner goes first");
+    assert_eq!(commands(&b.pushed()).first(), Some(&(1503, [2, 0, 0, 0])));
+    tick_after(&hub, 3 * secs as u64);
+    assert!(a.pushed().is_empty() && b.pushed().is_empty(), "decided once");
+}
+
+#[test]
+fn card_swap_counts_down_and_a_seat_that_never_finishes_goes_on_to_the_janken() {
+    // Card Swap's countdown reads the same slot 4 (0x4496C0), and at 0 the client ends the swap by itself (0x1F4F,
+    // then 0xE). A client that never does (frozen) is moved on by the server after `SWAP_TIME` and a grace, with the
+    // deck it had; the janken's clock starts once both seats are at the janken.
+    let Some((mut a, mut b, hub)) = side_decked_match() else { return };
+    let (to_a, to_b) = second_wins(&mut a, &mut b);
+    // What came after the duel's end (command 2): the janken's own clocks came before it.
+    let after_end = |out: &[Message]| -> Vec<Message> {
+        let end = out.iter().rposition(|m| m.get("id") == Some(&Value::U32(2))).expect("the duel's end");
+        out[end..].to_vec()
+    };
+    let (to_a, to_b) = (after_end(&to_a), after_end(&to_b));
+    let swap_secs = yo3_server::table::SWAP_TIME.as_secs() as u32;
+    assert_eq!(commands(&to_a).last(), Some(&(1504, [0; 4])), "1001 swaps");
+    assert_eq!(slot4(&to_a), [(4, 1, swap_secs, swap_secs)], "with Card Swap's countdown");
+    assert_eq!(commands(&to_b).last(), Some(&(1500, [0; 4])), "1002 goes to the janken");
+    assert!(slot4(&to_b).is_empty(), "whose clock waits for 1001");
+    tick_after(&hub, swap_secs as u64 - 1);
+    assert!(a.pushed().is_empty());
+    tick_after(&hub, swap_secs as u64 + 30);
+    let secs = yo3_server::table::JANKEN_TIME.as_secs() as u32;
+    let to_a = a.pushed();
+    assert_eq!(commands(&to_a), [(1500, [0; 4])], "1001 is moved on to the janken");
+    assert_eq!(slot4(&to_a), [(4, 1, secs, secs)]);
+    assert_eq!(slot4(&b.pushed()), [(4, 1, secs, secs)], "both janken clocks start together");
 }

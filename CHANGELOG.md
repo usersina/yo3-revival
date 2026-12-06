@@ -19,6 +19,13 @@ Older entries describe their release at the time. For current setup, use the [RE
   now closes the question and keeps the duel paused, so you can look over the whole field and open the piles.
   Right-click the field when you're done and the question comes back; **No** carries on. Before, Yes put the same
   question straight back up.
+- **The janken and the turn order don't wait forever.** Between players, the dial at the top right now counts down 30
+  seconds for rock, paper or scissors and for FIRST TO GO / SECOND TO GO. If someone doesn't pick in time, a hand is
+  picked for them, and a winner who doesn't choose goes first. Card Swap between match duels counts down 90 seconds.
+  Before, a player whose game froze or who walked away kept the other waiting on that screen.
+- **A duel that can't start says so.** A duel against a computer opponent the server has no deck for is cancelled
+  straight away instead of hanging after Select Deck, and a server missing its rules engine ends a duel between players
+  as a draw instead of leaving both on the janken.
 
 ## v0.1.44 (2026-12-06)
 

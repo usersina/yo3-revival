@@ -74,6 +74,11 @@ pub struct Table {
     played: u32,
     /// The turn order was taken for the duel to come (once per janken).
     ordered: bool,
+    /// When the janken's, the turn order's or Card Swap's countdown has run out (with a grace): `tick` then decides for
+    /// whoever hasn't (a random hand, going first, the deck as it was).
+    janken_by: Option<Instant>,
+    order_by: Option<Instant>,
+    swap_by: Option<Instant>,
     over: bool,
     rng: u64,
     /// When the table was made (its first player connected), for [`NO_SHOW`].
@@ -88,6 +93,19 @@ pub struct Table {
 /// client closed or crashed after Select Deck). Select Deck's own timer is 30 s and a cold Wine client takes about 20 s
 /// to open the duel, so this leaves room for a slow one.
 pub const NO_SHOW: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// The janken's and the turn order's countdown between players (clock slot 4 on both screens), after which the server
+/// picks for whoever hasn't: an opponent away, or a game frozen on a crash dialog with its connection open, held the
+/// other on a screen with no way back. **Guess**: the original's length is unknown; Select Deck's own timer is 30 s.
+pub const JANKEN_TIME: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Card Swap's countdown between a match's duels, at whose 0 the client ends the swap by itself. **Guess** as above.
+pub const SWAP_TIME: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// How long after a countdown's 0 the server decides (the client's 0 comes first; a pick sent at the last moment wins).
+const DECIDE_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+/// The same for Card Swap, whose end at 0 sends the deck to the front first (0x1F4F, then 0xE).
+const SWAP_GRACE: std::time::Duration = std::time::Duration::from_secs(15);
 
 impl Table {
     pub fn new(world: Arc<World>, hub: Arc<Mutex<Hub>>, duel_id: u32, seed: u64) -> Table {
@@ -114,6 +132,9 @@ impl Table {
             swapping: [false; 2],
             played: 0,
             ordered: false,
+            janken_by: None,
+            order_by: None,
+            swap_by: None,
             over: false,
             rng: seed | 1,
             opened: Instant::now(),
@@ -133,8 +154,17 @@ impl Table {
         let mut out = Out::default();
         if self.seats.len() == 2 {
             out = [vec![command(cmd::JANKEN_BEGIN, [0; 4])], vec![command(cmd::JANKEN_BEGIN, [0; 4])]];
+            self.janken_clock(&mut out);
         }
         Some((seat, out))
+    }
+
+    /// Both screens' janken countdown (or the turn order's: `order`) starts now.
+    fn janken_clock(&mut self, out: &mut Out) {
+        self.janken_by = Some(Instant::now() + JANKEN_TIME + DECIDE_GRACE);
+        for part in out.iter_mut() {
+            part.push(crate::clock::countdown(JANKEN_TIME.as_secs() as u32));
+        }
     }
 
     /// A janken hand (0 rock, 1 scissors, 2 paper). With both in, each client gets {its result: 0 draw (it asks for
@@ -147,6 +177,7 @@ impl Table {
         self.hands[seat] = Some(hand);
         let [Some(h0), Some(h1)] = self.hands else { return out };
         self.hands = [None; 2];
+        self.janken_by = None;
         for (s, (mine, theirs)) in [(h0, h1), (h1, h0)].into_iter().enumerate() {
             // Each hand beats the next one: rock > scissors > paper > rock.
             let result = if theirs == mine { 0 } else if theirs == (mine + 1) % 3 { 1 } else { 2 };
@@ -163,6 +194,11 @@ impl Table {
                 _ => out[s].push(command(cmd::FIRST_BEGIN, [0; 4])),
             }
         }
+        // A draw: both screens ask again, with a new countdown. A winner: the turn order's, on the loser's screen too.
+        self.janken_clock(&mut out);
+        if self.picker.is_some() {
+            self.order_by = std::mem::take(&mut self.janken_by);
+        }
         out
     }
 
@@ -173,6 +209,7 @@ impl Table {
             return out;
         }
         self.ordered = true;
+        self.order_by = None;
         let first = if choice == SECOND { 1 - seat } else { seat };
         for (s, part) in out.iter_mut().enumerate() {
             part.push(command(cmd::FIRST_RESOLVE, [if s == first { FIRST } else { SECOND }, 0, 0, 0]));
@@ -185,9 +222,13 @@ impl Table {
     }
 
     /// The engine's duel, team 0 the first player: each client's setup, card table, start and LP, then the engine up
-    /// to its first prompt. Nothing without the engine.
+    /// to its first prompt. Without the engine (no folder, or its program won't start) the duel ends at once as a draw,
+    /// as an NPC duel's does and the startup error says: nothing else would ever come after the turn order.
     fn open(&mut self, first: usize) -> Out {
-        let Some(dir) = self.world.engine_dir.clone() else { return Out::default() };
+        let Some(dir) = self.world.engine_dir.clone() else {
+            tracing::warn!("duel {}: no rules engine, so the duel ends as a draw", self.duel_id);
+            return self.abandon();
+        };
         // A testing aid (--duel-field): the spawned cards join their player's deck (team 0 is the player who goes first),
         // so both games' card tables have them, and the engine moves them to their places as the duel starts.
         let spawns = self.world.test_field.clone().unwrap_or_default();
@@ -518,6 +559,56 @@ impl Table {
         out
     }
 
+    /// A countdown before the duel that has run out (`JANKEN_TIME`, `SWAP_TIME`, with their grace): the server decides
+    /// for whoever hasn't, as the client would have: Card Swap done with the deck as it was, a random hand, going first.
+    fn decide_late(&mut self, now: Instant) {
+        if self.over || self.seats.len() < 2 {
+            return;
+        }
+        let late = |by: Option<Instant>| by.is_some_and(|by| now >= by);
+        let add = |out: &mut Out, more: Out| for (part, more) in out.iter_mut().zip(more) { part.extend(more) };
+        let mut out = Out::default();
+        // One step per check, and the next countdown's end counted from this check's `now`.
+        if late(self.swap_by) {
+            self.swap_by = None;
+            for seat in 0..2 {
+                if self.swapping[seat] {
+                    tracing::info!("duel {}: seat {seat} never finished Card Swap; moved on to the janken", self.duel_id);
+                    let more = self.swapped(seat);
+                    add(&mut out, more);
+                }
+            }
+        } else if late(self.janken_by) {
+            self.janken_by = None;
+            for seat in 0..2 {
+                if self.hands[seat].is_none() {
+                    let hand = (crate::duel::next(&mut self.rng) % 3) as u32;
+                    tracing::info!("duel {}: seat {seat} picked no janken hand in time; picked {hand}", self.duel_id);
+                    let more = self.hand(seat, hand);
+                    add(&mut out, more);
+                }
+            }
+        } else if late(self.order_by) && let Some(picker) = self.picker {
+            self.order_by = None;
+            tracing::info!("duel {}: seat {picker} chose no turn order in time; it goes first", self.duel_id);
+            let more = self.choose(picker, FIRST);
+            add(&mut out, more);
+        }
+        if out.iter().all(Vec::is_empty) {
+            return;
+        }
+        // The countdown a decision started (the janken's after Card Swap, the turn order's after the janken).
+        for by in [&mut self.janken_by, &mut self.order_by] {
+            if by.is_some() {
+                *by = Some(now + JANKEN_TIME + DECIDE_GRACE);
+            }
+        }
+        let mine = self.deliver(0, out);
+        for m in mine {
+            let _ = self.seats[0].outbox.send(m);
+        }
+    }
+
     /// The server's clock check: once the player waited on is out of time, the duel ends with them losing by time out
     /// (command 2 {result, 11}), and the match goes on or ends as after any duel.
     pub fn tick(&mut self, now: Instant) {
@@ -532,6 +623,7 @@ impl Table {
             hub.end_match(self.duel_id, Some(waiting));
             return;
         }
+        self.decide_late(now);
         // The animations' allowance has passed: the clients' clocks run from here.
         if !self.over
             && let Some(c) = self.clocks.as_mut()
@@ -598,6 +690,15 @@ impl Table {
         for (s, part) in out.iter_mut().enumerate() {
             self.swapping[s] = !self.seats[s].entry.deck.side.is_empty();
             part.push(command(if self.swapping[s] { cmd::SWAP_BETWEEN_DUELS } else { cmd::JANKEN_BEGIN }, [0; 4]));
+            if self.swapping[s] {
+                part.push(crate::clock::countdown(SWAP_TIME.as_secs() as u32));
+            }
+        }
+        // The janken's countdown starts once both seats are at the janken.
+        if self.swapping.contains(&true) {
+            self.swap_by = Some(Instant::now() + SWAP_TIME + SWAP_GRACE);
+        } else {
+            self.janken_clock(&mut out);
         }
         out
     }
@@ -621,6 +722,10 @@ impl Table {
             _ => tracing::warn!("duel {}: seat {seat}'s swapped deck isn't its deck; kept the one it had", self.duel_id),
         }
         out[seat].push(command(cmd::JANKEN_BEGIN, [0; 4]));
+        if !self.swapping.contains(&true) {
+            self.swap_by = None;
+            self.janken_clock(&mut out);
+        }
         out
     }
 

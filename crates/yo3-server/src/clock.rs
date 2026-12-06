@@ -217,3 +217,15 @@ impl Clocks {
         fields.into_iter().fold(m, |m, (k, v)| m.with(k, Value::U32(v)))
     }
 }
+
+/// The timers message that runs clock slot 4 alone (`other`, timerKind 4) from `secs`: the janken's countdown
+/// (JankenScene `0x518446`) and Card Swap's (`0x4496C0`), which at 0 ends the swap by itself. The duel's clock slots
+/// read 0 (no duel is under way: the next duel's clocks message sets them).
+pub fn countdown(secs: u32) -> Message {
+    let fields = [
+        ("timerKind", 4), ("start", 1), ("count1", 0), ("total1", 0), ("count2", 0), ("total2", 0), ("other", secs),
+        ("count1_max", 0), ("total1_max", 0), ("count2_max", 0), ("total2_max", 0), ("other_max", secs),
+    ];
+    let m = Message::reply(SERVER_DUEL).with("duelRequestName", Value::U32(TIMERS));
+    fields.into_iter().fold(m, |m, (k, v)| m.with(k, Value::U32(v)))
+}
