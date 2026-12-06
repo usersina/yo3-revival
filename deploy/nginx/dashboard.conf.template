@@ -52,7 +52,7 @@ server {
     location = /panel/openapi.json { include /etc/nginx/yo3-proxy.conf; }
     # No public backup downloads; a snapshot contains every password hash.
     location = /panel/api/v1/backups/download { return 404; }
-    location ~ ^/(accounts|invites|news|moderation|reports|problem-reports|npcs|audit|logs|backups|settings)?$ {
+    location ~ ^/(accounts|invites|news|moderation|reports|events|championship|problem-reports|npcs|audit|logs|backups|settings)?$ {
         try_files /index.html =404;
         include /etc/nginx/yo3-security.conf;
         add_header Cache-Control no-cache always;

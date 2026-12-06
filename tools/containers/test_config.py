@@ -46,6 +46,17 @@ class DeploymentConfig(unittest.TestCase):
         missing = [p for p in paths if p not in blocked and not any(r.match(sample(p)) for r in allowed)]
         self.assertEqual(missing, [], 'add these routes to deploy/nginx/dashboard.conf.template')
 
+    def test_nginx_serves_every_dashboard_page(self):
+        """Each page in the dashboard's navigation loads from its own address behind nginx (a reload of Events or
+        Championship gave 404 when the page list missed them)."""
+        import re
+        nav = (ROOT / 'dashboard/src/ConnectedShell.tsx').read_text()
+        conf = (ROOT / 'deploy/nginx/dashboard.conf.template').read_text()
+        pages = [re.compile(m.strip('"')) for m in re.findall(r'location ~ (\S+) \{', conf) if not m.strip('"').startswith('^/panel')]
+        paths = re.findall(r"path: '(/[^']*)'", nav)
+        self.assertTrue(paths)
+        self.assertEqual([p for p in paths if not any(r.match(p) for r in pages)], [], 'add these pages to dashboard.conf.template')
+
     def test_nginx_location_regexes_need_no_quotes(self):
         """nginx ends an unquoted location regex at `{` (v0.1.10's deployment failed on `{1,16}`: pcre2 "missing closing
         parenthesis", the dashboard unhealthy and rolled back). Keep braces out of them, or quote the whole regex."""
