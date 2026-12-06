@@ -948,6 +948,9 @@ pub struct Hub {
     pub(crate) tables: HashMap<u32, Arc<Mutex<crate::table::Table>>>,
     /// Debug duels (#104): the NPC duel each player plays with `!dev` commands on, by player_id.
     pub(crate) dev_duels: HashMap<u32, std::sync::Weak<Mutex<crate::duel::DuelSession>>>,
+    /// The chat of each player's NPC duel whose NPC speaks with the language model (#124), by player_id: what the duel's
+    /// chat window sends goes to it (`Hub::npc_said`).
+    pub(crate) npc_chats: HashMap<u32, Arc<crate::llm_voice::NpcChat>>,
     /// Friends, ignore lists and friend requests.
     social: Social,
     /// D-Mail waiting for its recipients.
@@ -3115,6 +3118,19 @@ impl Hub {
         self.online.values().find(|o| o.player_id == player_id).map(|o| (o.name.clone(), o.outbox.clone()))
     }
 
+    /// Lends the chat of `player_id`'s NPC duel to the front connection (the duel session does, at its start).
+    pub fn lend_npc_chat(&mut self, player_id: u32, chat: Arc<crate::llm_voice::NpcChat>) {
+        self.npc_chats.insert(player_id, chat);
+    }
+
+    /// The player's line in the duel's chat window reaches the NPC they duel (#124), if it speaks with the language model.
+    /// Returns at once: the model's answer comes later, to the player's outbox.
+    pub fn npc_said(&self, player_id: u32, text: &str) {
+        if let Some(chat) = self.npc_chats.get(&player_id) {
+            chat.said(text);
+        }
+    }
+
     /// An online player's game language (0x1F48 lang: 0 Japanese, 1 English, then German, French, Italian, Spanish, Korean,
     /// Chinese).
     pub fn lang_of(&self, player_id: u32) -> Option<u32> {
@@ -4669,6 +4685,7 @@ impl FrontSession {
         let push = Message::reply(0x2455).item(line);
         let to_id = body.get("to_id").and_then(Value::as_u32);
         let to_name = body.get("to_name").and_then(Value::as_str);
+        let whispered = to_name.is_some();
         let hub = self.hub();
         let delivered = match (chat_type, to_id, to_name) {
             (_, _, Some(name)) => hub.send_player(None, Some(&name), &push),
@@ -4692,6 +4709,11 @@ impl FrontSession {
         };
         if !delivered {
             return vec![Message::reply(0x2457)];
+        }
+        // In an NPC duel the chat window's tab is the Lobby's (chat type 1, live 2026-12-06): the line is also the player's
+        // words to an NPC that speaks with the language model (#124).
+        if chat_type == ROOM_CHAT && !whispered {
+            hub.npc_said(player.player_id, &chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default()));
         }
         vec![Message::reply(0x2456), push]
     }

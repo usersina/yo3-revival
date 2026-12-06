@@ -188,3 +188,78 @@ fn the_opponent_tab_reaches_the_matched_opponent() {
     assert_eq!(b.send(partner("you too"))[0].request(), Some(0x2456));
     assert_eq!(a.pushed()[0].items[0].get("chat_str"), Some(&Value::text("you too")));
 }
+
+/// What the duel's chat window sends in an NPC duel (live, 2026-12-06, a scratch server's packet log): the Lobby tab is the
+/// only one, so a line is room chat, `chat_type` 1 with `to_id` the Lobby (the connection DLL puts the player there at
+/// sign-in), and the server answers it as ever: `0x2456` and the echo `0x2455`. When the NPC speaks with the language model
+/// (#124) the same line is also the player's words to it, and its answer comes later as a `0x2455` of chat type 0 from the
+/// NPC's id; commands (`!`) and other tabs' lines are not. A second line within the reply gap gets none.
+#[test]
+fn the_duel_chat_window_line_is_echoed_and_the_npc_answers_it() {
+    use std::io::{Read, Write};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+    use yo3_server::llm_voice::{Llm, NpcChat};
+    use yo3_server::model::{self, Endpoint, Secret};
+
+    // A provider that answers every chat completion with one line, and keeps what it was asked.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = asked.clone();
+    std::thread::spawn(move || {
+        for mut conn in listener.incoming().flatten() {
+            let mut buf = vec![0u8; 65536];
+            let mut got = 0;
+            while let Ok(n) = conn.read(&mut buf[got..]) {
+                got += n;
+                let text = String::from_utf8_lossy(&buf[..got]).to_string();
+                let Some((head, body)) = text.split_once("\r\n\r\n") else { continue };
+                let want = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+                if body.len() >= want {
+                    log.lock().unwrap().push(body.to_string());
+                    break;
+                }
+                if n == 0 { break }
+            }
+            let content = serde_json::json!({ "line": "Your move, Yugi." }).to_string();
+            let reply = serde_json::json!({ "choices": [{ "message": { "content": content } }], "usage": { "prompt_tokens": 1, "completion_tokens": 1 } }).to_string();
+            let _ = write!(conn, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+        }
+    });
+
+    let s = Server::new();
+    let mut a = s.join(1001, "Yugi");
+    enter(&mut a, 1);
+    let live = yo3_server::settings::Live::open(None, vec![]).unwrap();
+    live.set("npc-llm-chat", "on").unwrap();
+    let endpoint = Endpoint { base: model::base_url(&base).unwrap(), model: "m".into(), token: Some(Secret("sk-test".into())), json_mode: Default::default() };
+    let provider: yo3_server::llm_voice::Provider = Arc::new(move || Some(endpoint.clone()));
+    let llm = Llm::of(&live.now(), Some(&provider), "Seto Kaiba").unwrap();
+    // The session's outbox is the front connection's: the push reaches the client `a` through it.
+    let outbox = s.hub.lock().unwrap().front_of(1001).expect("online").1;
+    s.hub.lock().unwrap().lend_npc_chat(1001, Arc::new(NpcChat::new(llm, 7, "Yugi", outbox)));
+
+    // The line is echoed as ever.
+    let got = a.send(say(1, "hello Kaiba"));
+    assert_eq!(got[0].request(), Some(0x2456));
+    assert_eq!(got[1].items[0].get("chat_str"), Some(&Value::text("hello Kaiba")));
+    // And answered by the NPC, in its own name.
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut reply = None;
+    while reply.is_none() && Instant::now() < until {
+        reply = a.pushed().into_iter().find(|m| m.items.first().and_then(|l| l.get("from_id")) == Some(&Value::U32(7)));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let line = &reply.expect("the NPC's answer").items[0];
+    assert_eq!((line.get("chat_str"), line.get("chat_type"), line.get("pname")), (Some(&Value::text("Your move, Yugi.")), Some(&Value::U32(0)), Some(&Value::text("Seto Kaiba"))));
+    let sent = asked.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].contains("hello Kaiba"), "the player's words are in the model's question");
+    // Commands, whispers and the partner tab stay out of it; the reply gap (five seconds) holds a second line back.
+    a.send(say(1, "!draw5"));
+    a.send(chat_request(&[("chat_str", Value::text("psst")), ("chat_type", Value::U32(0)), ("to_name", Value::text("Nobody"))]));
+    a.send(say(1, "again so soon"));
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}

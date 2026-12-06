@@ -353,6 +353,8 @@ pub struct DuelSession {
     chat_free: Instant,
     /// The language model speaking for the NPC this duel (crate::llm_voice): what its calls came to, for the log line at the end.
     llm: Option<Arc<crate::llm_voice::Stats>>,
+    /// The player's chat with that NPC (#124), lent to the front connection through the hub while the duel lasts.
+    npc_chat: Option<Arc<crate::llm_voice::NpcChat>>,
     /// For the NPC duel's log: the janken as the player saw it {result, the NPC's hand, the player's}, who went first,
     /// and every engine message of the duel.
     janken_seen: [u32; 3],
@@ -378,6 +380,7 @@ const PAUSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 impl Drop for DuelSession {
     fn drop(&mut self) {
         self.log_llm();
+        self.end_chat();
         if let Some(id) = self.player_id {
             let mut hub = self.hub.locked();
             if hub.dev_duels.get(&id).is_some_and(|w| w.strong_count() == 0) { hub.dev_duels.remove(&id); }
@@ -401,6 +404,7 @@ impl DuelSession {
             engine: None,
             reported: false,
             llm: None,
+            npc_chat: None,
             rng: seed | 1,
             outbox: None,
             table: None,
@@ -947,6 +951,7 @@ impl DuelSession {
         let you = player.as_ref().map(|(name, _)| name.clone()).unwrap_or_default();
         let world = self.world.clone();
         self.llm = None;
+        self.end_chat();
         self.mind.banter = entry.npc_id.and_then(|id| {
             let name = self.world.npc_names.get(&id)?;
             let mut banter = Banter::of(name, npc_team as u64, &you, seed.rotate_left(17))?;
@@ -959,6 +964,12 @@ impl DuelSession {
                     }
                 }
                 self.llm = Some(llm.stats.clone());
+                // And what the player types in the duel's chat window is theirs to answer (#124).
+                if let (Some(id), Some((_, outbox))) = (self.player_id, &player) {
+                    let chat = Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), id, &you, outbox.clone()));
+                    self.hub.locked().lend_npc_chat(id, chat.clone());
+                    self.npc_chat = Some(chat);
+                }
                 banter = banter.llm(llm);
             }
             Some((banter, id, name.clone()))
@@ -1131,6 +1142,18 @@ impl DuelSession {
         out
     }
 
+    /// The duel's chat with the player stops (#124): no more replies, and the hub forgets it (unless a newer duel's).
+    fn end_chat(&mut self) {
+        let Some(chat) = self.npc_chat.take() else { return };
+        chat.end();
+        if let Some(id) = self.player_id {
+            let mut hub = self.hub.locked();
+            if hub.npc_chats.get(&id).is_some_and(|c| Arc::ptr_eq(c, &chat)) {
+                hub.npc_chats.remove(&id);
+            }
+        }
+    }
+
     /// The one log line of the language model's calls this duel (#125), once.
     fn log_llm(&self) {
         if let (Some(stats), Some((_, _, name))) = (&self.llm, &self.mind.banter) {
@@ -1143,6 +1166,7 @@ impl DuelSession {
         if let (Some(player_id), false) = (self.player_id, self.reported) {
             self.reported = true;
             self.log_llm();
+            self.end_chat();
             let opponent = self.entry.as_ref().and_then(|e| e.npc_id).unwrap_or(0);
             let duel_id = self.entry.as_ref().and_then(|e| e.cpu_match.or(e.duel_id)).unwrap_or(0);
             let mut hub = self.hub.locked();
