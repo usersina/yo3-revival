@@ -104,6 +104,10 @@ tasks:
     desc: "Whether cards can be added, their table lines and the script lines to read (-- \"Card Name\" ... | --find-file FILE)"
     cmds:
       - python3 tools/engine/added-cards.py --find {{.CLI_ARGS}}
+  bench:minds:
+    desc: "NPC minds benchmark, paid calls (-- run --out FILE [--play free] deepseek:deepseek-flash anthropic:claude-haiku-5-5 ... | table FILE...): models playing Kaiba against the duel bot, keys from providers.env"
+    cmds:
+      - set -a; [ -f providers.env ] && . ./providers.env; set +a; python3 tools/engine/minds-bench.py {{.CLI_ARGS}}
   npcs:
     desc: "The NPC files in engine/added/npcs/ (-- check | list | new SLOT \"Name\"): one file per NPC, checked against engine/added/schemas/"
     cmds:

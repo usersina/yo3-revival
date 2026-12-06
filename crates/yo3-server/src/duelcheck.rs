@@ -928,6 +928,8 @@ pub mod selfplay {
         /// The decisions the random brains made by kind (`decision::Kind::name`), and the prompts they left to the bot.
         pub decisions: BTreeMap<&'static str, u32>,
         pub bot_prompts: u32,
+        /// What the language model's brain said with its moves ([`play_llm_brains`]).
+        pub says: Vec<String>,
     }
 
     /// Follows the chain to the card whose effect resolves, for the effect coverage. A result is visible when, while a
@@ -1713,8 +1715,12 @@ pub mod selfplay {
                     let team = Ask::lenient(&last).ok().flatten().map_or(0, |a| a.player() as usize & 1);
                     let json = match (brains.as_mut(), llm_brains.as_mut()) {
                         (Some(brains), _) => crate::mind::Brain::decide(&mut brains[team], &mut engine, &last),
-                        (None, Some(brains)) => crate::mind::Brain::decide(&mut brains[team], &mut engine, &last),
-                        (None, None) => engine.think(style),
+                        (None, Some(brains)) if data.llm_plan.as_ref().is_some_and(|p| p.teams[team]) => {
+                            let json = crate::mind::Brain::decide(&mut brains[team], &mut engine, &last);
+                            played.says.extend(crate::mind::Brain::take_say(&mut brains[team]));
+                            json
+                        }
+                        _ => engine.think(style),
                     }.map_err(|e| format!("seed {seed}, step {}: the bot: {e}", played.steps))?;
                     given = json.clone();
                     played.longest_thought_ms = played.longest_thought_ms.max(started.elapsed().as_millis() as u64);
