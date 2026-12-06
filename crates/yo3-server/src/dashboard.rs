@@ -1101,6 +1101,7 @@ async fn change_provider(State(state): State<Dashboard>, Extension(viewer): Exte
 
 #[utoipa::path(post, path = "/panel/api/v1/provider/models", operation_id = "listProviderModels", tag = "Language model",
     security(("staffSession" = [], "csrfToken" = [])), request_body = ModelsRequest,
+    params(("Idempotency-Key" = String, Header, min_length = 16, max_length = 128, pattern = "^[A-Za-z0-9_-]+$", description = "Every staff POST carries one; this call changes nothing kept, so it is not receipted.")),
     responses((status = 200, description = "The models the provider lists; the saved token goes only to the saved URL. The call is audited (its host, never the token)", body = ModelList),
         (status = 400, description = "Invalid request, or the provider could not be asked", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Admins only", body = ApiError),
         (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),
@@ -1113,6 +1114,7 @@ async fn provider_models(State(state): State<Dashboard>, Extension(viewer): Exte
 
 #[utoipa::path(post, path = "/panel/api/v1/provider/test", operation_id = "testProvider", tag = "Language model",
     security(("staffSession" = [], "csrfToken" = [])), request_body = TestRequest,
+    params(("Idempotency-Key" = String, Header, min_length = 16, max_length = 128, pattern = "^[A-Za-z0-9_-]+$", description = "Every staff POST carries one; this call changes nothing kept, so it is not receipted.")),
     responses((status = 200, description = "The test, step by step (a failed step is named in the result, not an error); the call is audited (its host, never the token)", body = TestResult),
         (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Admins only", body = ApiError),
         (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),

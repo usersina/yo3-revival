@@ -93,6 +93,7 @@ import type {
   KeyAccountResult,
   ListGiftChoicesParams,
   ListProblemReportsParams,
+  ListProviderModelsHeaders,
   ListReportsParams,
   LogPage,
   ManageAccountKeyHeaders,
@@ -133,6 +134,7 @@ import type {
   StopRequest,
   StopResponse,
   StopServerHeaders,
+  TestProviderHeaders,
   TestRequest,
   TestResult,
   VerifyStaffCodeHeaders
@@ -3497,13 +3499,14 @@ export const getListProviderModelsUrl = () => {
   return `/panel/api/v1/provider/models`
 }
 
-export const listProviderModels = async (modelsRequest: ModelsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ModelList> => {
+export const listProviderModels = async (modelsRequest: ModelsRequest,
+    headers: ListProviderModelsHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<ModelList> => {
 
   return apiFetch<ModelList>(getListProviderModelsUrl(),
   {
     ...options,
     method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
     body: JSON.stringify(modelsRequest)
   }
 );}
@@ -3529,9 +3532,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof listProviderModels>>, ListProviderModelsMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,headers} = props ?? {};
 
-          return  listProviderModels(data,requestOptions)
+          return  listProviderModels(data,headers,requestOptions)
         }
 
 
@@ -3544,7 +3547,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ListProviderModelsMutationResult = NonNullable<Awaited<ReturnType<typeof listProviderModels>>>
     export type ListProviderModelsMutationBody = ModelsRequest
     export type ListProviderModelsMutationError = ErrorType<ApiError>
-    export type ListProviderModelsMutationVariables = {data: ModelsRequest}
+    export type ListProviderModelsMutationVariables = {data: ModelsRequest;headers: ListProviderModelsHeaders}
 
     export const useListProviderModels = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listProviderModels>>, TError,ListProviderModelsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -3565,13 +3568,14 @@ export const getTestProviderUrl = () => {
   return `/panel/api/v1/provider/test`
 }
 
-export const testProvider = async (testRequest: TestRequest, options?: Parameters<typeof apiFetch>[1]): Promise<TestResult> => {
+export const testProvider = async (testRequest: TestRequest,
+    headers: TestProviderHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<TestResult> => {
 
   return apiFetch<TestResult>(getTestProviderUrl(),
   {
     ...options,
     method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
     body: JSON.stringify(testRequest)
   }
 );}
@@ -3597,9 +3601,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof testProvider>>, TestProviderMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,headers} = props ?? {};
 
-          return  testProvider(data,requestOptions)
+          return  testProvider(data,headers,requestOptions)
         }
 
 
@@ -3612,7 +3616,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TestProviderMutationResult = NonNullable<Awaited<ReturnType<typeof testProvider>>>
     export type TestProviderMutationBody = TestRequest
     export type TestProviderMutationError = ErrorType<ApiError>
-    export type TestProviderMutationVariables = {data: TestRequest}
+    export type TestProviderMutationVariables = {data: TestRequest;headers: TestProviderHeaders}
 
     export const useTestProvider = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testProvider>>, TError,TestProviderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

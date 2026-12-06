@@ -5537,6 +5537,20 @@
           "Language model"
         ],
         "operationId": "listProviderModels",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Every staff POST carries one; this call changes nothing kept, so it is not receipted.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5653,6 +5667,20 @@
           "Language model"
         ],
         "operationId": "testProvider",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Every staff POST carries one; this call changes nothing kept, so it is not receipted.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

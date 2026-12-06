@@ -64,6 +64,8 @@ fn committed_openapi_matches_the_router_without_starting_a_server() {
         ("/panel/api/v1/championships/cancel", "post", "cancelChampionship"),
         ("/panel/api/v1/provider", "get", "getProvider"),
         ("/panel/api/v1/provider", "post", "changeProvider"),
+        ("/panel/api/v1/provider/models", "post", "listProviderModels"),
+        ("/panel/api/v1/provider/test", "post", "testProvider"),
         ("/panel/api/v1/npcs", "get", "listNpcs"),
     ];
     assert_eq!(paths.len(), 49);
@@ -73,7 +75,7 @@ fn committed_openapi_matches_the_router_without_starting_a_server() {
         for status in ["400", "401", "403", "405", "413", "415", "500"] {
             assert_eq!(op["responses"][status]["content"]["application/json"]["schema"]["$ref"], "#/components/schemas/ApiError", "{path} {status}");
         }
-        if method == "post" && !path.ends_with("/models") && !path.ends_with("/test") {
+        if method == "post" {
             assert!(op["parameters"].as_array().unwrap().iter().any(|p| p["name"] == "Idempotency-Key" && p["in"] == "header" && p["required"] == true));
         }
     }

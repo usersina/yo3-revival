@@ -3182,6 +3182,17 @@ export const ChangeProvider500Response = ApiError
 export const ChangeProvider503Response = ApiError
 
 
+export const listProviderModelsHeaderIdempotencyKeyMin = 16;
+export const listProviderModelsHeaderIdempotencyKeyMax = 128;
+
+
+export const listProviderModelsHeaderIdempotencyKeyRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const ListProviderModelsHeader = zod.object({
+  "Idempotency-Key": zod.string().min(listProviderModelsHeaderIdempotencyKeyMin).max(listProviderModelsHeaderIdempotencyKeyMax).regex(listProviderModelsHeaderIdempotencyKeyRegExp).describe('Every staff POST carries one; this call changes nothing kept, so it is not receipted.')
+})
+
 export const ListProviderModelsBody = ModelsRequest
 
 export const ListProviderModels200Response = ModelList
@@ -3202,6 +3213,17 @@ export const ListProviderModels500Response = ApiError
 
 export const ListProviderModels503Response = ApiError
 
+
+export const testProviderHeaderIdempotencyKeyMin = 16;
+export const testProviderHeaderIdempotencyKeyMax = 128;
+
+
+export const testProviderHeaderIdempotencyKeyRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const TestProviderHeader = zod.object({
+  "Idempotency-Key": zod.string().min(testProviderHeaderIdempotencyKeyMin).max(testProviderHeaderIdempotencyKeyMax).regex(testProviderHeaderIdempotencyKeyRegExp).describe('Every staff POST carries one; this call changes nothing kept, so it is not receipted.')
+})
 
 export const TestProviderBody = TestRequest
 
