@@ -21,6 +21,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   duel never waits. The duel's chat starts with a note from Server saying which NPC speaks with a model and where it
   runs, and what is sent there. Hosts see one summary line per duel in the log
   ([guide](docs/guide.md#npc-minds-the-chat-voice)).
+- **Those NPCs answer what you type.** In a duel against an NPC that speaks with a model, type in the chat window and the
+  NPC answers in character, at most once every few seconds and ten times a duel. The note at the start of the duel now
+  says your chat is sent to the model too. Lines starting with `!` or `/` are commands and are never sent.
 - **For hosts: a language-model provider for NPCs (groundwork).** `yo3-server set-provider URL --model NAME` saves one
   OpenAI-compatible endpoint (a local Ollama or LM Studio, or an online one) for NPCs to play and speak with later;
   `provider-models` lists its models and `test-provider` checks it answers. An API token is read from piped stdin,

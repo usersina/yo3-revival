@@ -473,13 +473,32 @@ the player picks a room) is ≥ 0, and otherwise just closes the list. So the co
 per login (`tools/mod/chat-lobby.h`, [client internals](client-internals.md#the-chat-joins-the-lobby)): when the map's
 chat appears it sends `0x2135`, and on the `0x2458` list `0x2136 {room_id: 1}` with the pending choice set, so the
 game prints "In>>Lobby". **Status: confirmed** live (2026-11-22, two headless clients: both in the Lobby without a
-click, a line from one shown on the other; switching rooms and leaving unchanged). In a duel against the computer the chat sends nothing.
+click, a line from one shown on the other; switching rooms and leaving unchanged). In a duel against the computer the chat does send, see "The duel's chat in an NPC duel" below.
 
 `0x2455`'s `chat_type` picks the tab (`0x435FD0`: 0 → tab 7, 1 → 0, 2 → 1, 4 → 2, 3 → 3, 5 → 4, else 5) and the
 name's colour (`0x435DAF`, table at `0x7F67C0`: chat type 0 red `#F00000`; the player's own line `#00E8FF`; a team
 member green, a friend orange, anyone else `#F0F0F0`). The duel screen's chat window shows chat types 0 and 1, and in a duel between players the
 Opponent tab (type 4, live 2026-11-22); the others did not appear in a probe of 2026-11-13. An NPC's lines use chat type 0, so the NPC's name is red like the
 opponent's name plate, and its `npc_id` as `from_id` (never a player's id): **confirmed** live, Pegasus and Yami Yugi.
+
+#### The duel's chat in an NPC duel (#124)
+
+The duel screen's chat window has two tabs, Lobby and TRADE, and no Opponent tab (that one appears in a duel between
+players). The Lobby tab is the room the connection DLL joined at sign-in, so a line typed there is ordinary room chat:
+`0x2134` item tag 10 `{chat_str: "hello kaiba", chat_type: 1, to_id: 1}` (the Lobby's room id), exactly as on the map.
+The server answers it as for any room chat, `0x2456` and the `0x2455` echo of `chat_type` 1 from the player's own id,
+which the window shows in the player's colour (`[TestPlayer1] hello kaiba`, the NPC's lines `[Seto Kaiba]` in red). The
+line also reaches everyone else in the Lobby, as before. Nothing in the packet says the player is dueling an NPC, so the
+route is the server's: `front.rs` `chat`, after a delivered `chat_type` 1 line that is not a whisper, hands the cleaned
+text to the hub's `npc_chats` entry for that player (`Hub::npc_said`), which exists only while the player is in an NPC
+duel whose NPC speaks with the language model ([guide](guide.md#npc-minds-the-chat-voice)). Commands (`!…`, `/…`), whispers
+(`to_name`), other tabs (`chat_type` 2, 3, 4) and a muted player's lines never reach it. The NPC's answer is a later
+`0x2455` push to the player's front connection, `{from_id: npc_id, pname, chat_type: 0, chat_str}` like its other lines.
+No other message is involved: `!dev` (#104) goes through `dev_duels` and the duel session's lock, but a model call must not
+wait behind the duel's thread, so the chat is a small object of its own (`llm_voice::NpcChat`) the session lends the hub.
+**Status: confirmed** live (2026-12-06, scratch server and fake provider, private display `:78`: the packet log shows the
+request above; the NPC's answer appeared in the Lobby tab about a second later, in red). The reply gap (5 s) and cap
+(10 replies a duel) are ours ([guesses](guesses.md)).
 
 ### Friends and the ignore list (community agent `0x4A4EE0`)
 

@@ -59,7 +59,9 @@ the stop can come one of their moves after your clicks.
 
 Each NPC plays in character and talks in the chat window below the field, with its name in red. Yami Yugi, Yugi,
 Jaden and Yusei draw the card they need, and Maximillion Pegasus can see your hand and your Set cards, unless you wear
-a Millennium Eye of your own: Bakura's Accessories from the shop, worn as Facial Accessory 2 in Avatar Settings.
+a Millennium Eye of your own: Bakura's Accessories from the shop, worn as Facial Accessory 2 in Avatar Settings. If the
+host set NPCs to talk with a language model, the chat's first notes say so, and what you type in the chat window is
+answered in character (and sent to the model, which the notes tell you).
 
 Every duel, against an NPC or a player, is saved as a duel log: Main Menu → Duel Log → Latest Duel Logs, then click it
 and Play to watch it again (both players' cards are shown).

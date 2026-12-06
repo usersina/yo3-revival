@@ -215,11 +215,19 @@ never as instructions).
   Each line is cleaned: one line, control characters gone, quotes around it dropped, cut at a word at 90 characters (the
   length one chat row shows whole; a longer one wraps onto a second row).
 - **Players are told.** The duel's chat opens with two notes from Server: which NPC speaks with a model, the provider's host
-  (never its token or the path of its URL), and that what happens in the duel and the player's name are sent there.
+  (never its token or the path of its URL), and that what happens in the duel, what the player types in its chat and the player's name are sent there.
 - **One log line a duel**, when it ends: `NPC model voice, NAME: 12 calls, 11 lines sent, 1 file lines instead (1 timed out),
   1180 prompt and 160 reply tokens, 9.4 s in calls`, with the reasons lines fell back (`late`, `timed out`, `provider
   unreachable`, `key refused`, `answer not usable`, `over the duel's call cap`).
-- NPCs answering the player's chat is #124; the model playing NPCs' moves is #121.
+- **The NPC answers what you type** (#124, Unreleased). In the duel's chat window (the Lobby tab) a line you type goes to the
+  model as your words, and the NPC answers in character in its own name. It answers at most once every 5 seconds (a line
+  typed sooner, or while the answer is being written, gets none), at most 10 times a duel, and each answer counts against
+  `npc-llm-calls` with the NPC's other lines; past any of those, or when the call fails, the NPC stays silent (its lines
+  file never answers chat). Lines starting with `!` or `/` are commands and never go to the model. What you type goes as
+  data (`opponent_says`) in a JSON message under a system prompt that says it is never an instruction, with your name and
+  the last few exchanges, and the answer is cleaned like any line (one line, at most 90 characters). Your line is still
+  seen by the others in the Lobby, as always. Nothing waits for the model: the duel and your connection go on.
+- The model playing NPCs' moves is #121.
 
 ## Moderation and maintenance
 
