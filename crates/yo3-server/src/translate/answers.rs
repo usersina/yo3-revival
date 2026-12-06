@@ -83,7 +83,7 @@ impl Translator {
         if (cmd.command == menu::CONFIRM || (cmd.command == menu::DETAILS && cmd.zone == zone::EXTRA))
             && let Some(out) = self.pile_view(cmd.player, cmd.zone)
         {
-            self.asking = Asking::PileView;
+            self.asking = Asking::PileView { looking: self.asking == Asking::Looking };
             return Some(Prompt::Client(out));
         }
         if cmd.zone >= zone::EXTRA {
@@ -245,6 +245,13 @@ impl Translator {
     /// The field's right-click (duelRequestName 5): while an attack target is picked on the field, the attack taken
     /// back when the engine allows it; while an effect's target is, the card list instead.
     pub fn finish(&mut self) -> Option<Prompt> {
+        if self.asking == Asking::Looking {
+            // The look at the field is over: the stop's question again.
+            self.asking = Asking::Prompt;
+            let m = self.pending.clone()?;
+            let again = self.prompt(&m);
+            return Some(self.with_ids(again));
+        }
         if let Asking::EffectTarget(hint) = self.asking {
             let m = self.pending.clone()?;
             let choice: SelectCard = typed(&m);

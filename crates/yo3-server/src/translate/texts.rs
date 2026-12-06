@@ -490,6 +490,19 @@ pub(super) fn stop_words(lang: u32) -> (&'static str, &'static str) {
     }
 }
 
+/// The chat window's line while the stop's look at the field lasts (`look_at_field`), in the game's language.
+pub(super) fn look_words(lang: u32) -> &'static str {
+    match lang {
+        0 => "場を確認したら、右クリックで進みます。",
+        2 => "Sieh dir das Spielfeld an und klicke dann mit der rechten Maustaste, um fortzufahren.",
+        3 => "Regardez le Terrain, puis faites un clic droit pour continuer.",
+        4 => "Controlla il Terreno, poi fai clic con il pulsante destro per continuare.",
+        5 => "Revisa el Campo y luego haz clic derecho para continuar.",
+        6 => "필드를 확인한 뒤 오른쪽 클릭으로 진행합니다.",
+        _ => "Look over the field, then right-click it to go on.",
+    }
+}
+
 /// How many characters fit on one of the Select dialog's labels (one line; live, 57 of Pyramid Energy's 61 showed).
 pub(super) const LABEL_CHARS: usize = 56;
 

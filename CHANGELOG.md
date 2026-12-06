@@ -13,6 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Check the field means look at the field.** After your three quick clicks, answering **Yes** to "Check the field?"
+  now closes the question and keeps the duel paused, so you can look over the whole field and open the piles.
+  Right-click the field when you're done and the question comes back; **No** carries on. Before, Yes put the same
+  question straight back up.
+
 ## v0.1.44 (2026-12-06)
 
 - **Nothing changes for players.** This release is for hosts and testers.

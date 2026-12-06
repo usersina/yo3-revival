@@ -2590,8 +2590,14 @@ player are answers and start the count over; not in a replay). Three within 1.5 
 as the settle answer, from the next scene update; then quiet for a second; `chain-stop-logic.h`). The server's next
 chain chance for that player asks whatever it holds: with cards, at level 4; with none, a Yes/No (kind 2, which no
 option hides) with the two texts in the game's language through the DLL (`0x7A12`; the client's text tables have no such
-line) and the piles' command map under it. Yes asks again, No passes; a pile's view closing asks again, and the stop
-lasts until a chance asked under it is answered (the DLL sends no stop while a question is up).
+line) and the piles' command map under it. No passes. Yes is EDOPro's look at the field (`duelclient.cpp`: the
+question closes and the duel stays paused): the piles' command map with the field's right-click on (other flag 6, as
+for an attack's target picked on the field) and the main input wait, no dialog, and a line in the chat window saying
+to right-click; the right-click (duelRequestName 5) asks the question again, so only No goes on (until v0.1.44 Yes
+asked again at once, which read as the dialog reopening). A pile's view closing asks again, or, opened while looking,
+goes back to the look; the stop lasts until a chance asked under it is answered (the DLL sends no stop while a question
+is up). Live 2026-12-06 (headless NPC duel, an empty field): Yes closed the question with Kaiba's attack waiting, the
+duel stayed paused, a right-click asked again and No let the attack through.
 DUEL OPTIONS' three Activation Message descriptions (UI texts 13145 Auto Cancel, 13146 Semi Auto Cancel, 13147 Manual)
 gain a paragraph telling of the clicks, in all seven languages: the launcher's copy of the text tables
 (`yo3_data::added::text_files`, served by the DLL in place of the game's, `yo3_added_pack_path`), so only with a server

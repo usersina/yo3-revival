@@ -439,8 +439,11 @@ enum Asking {
     Choice { kind: u64, action: u64, candidates: Vec<usize> },
     /// A direct attack waiting for the client's Yes: its engine response.
     DirectAttack(Json),
-    /// A pile's view: closing it sends the prompt again.
-    PileView,
+    /// A pile's view: closing it sends the prompt again, or the look at the field it was opened from (`looking`).
+    PileView { looking: bool },
+    /// The stop's look at the field (EDOPro's Yes to "Check the field?", `look_at_field`): the duel waits with the piles
+    /// clickable; the field's right-click asks the question again.
+    Looking,
     /// A zone choice's clicks once its OK dialog closed: the zones picked so far.
     Zones(Vec<Json>),
     /// An attack's target, picked on the field (#51, see `target_on_field`).

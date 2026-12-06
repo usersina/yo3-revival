@@ -220,6 +220,19 @@ impl Translator {
         if map.is_empty() { vec![] } else { vec![command_data(&map, &[]), command(cmd::INPUT, [mode::MAIN, CLIENT, 0, 0])] }
     }
 
+    /// The stop's look at the field, EDOPro's Yes to "Check the field?" (duelclient.cpp: the question closes, the duel
+    /// stays paused): the piles' views and the field's right-click (the command map's other flag 6, duelRequestName 5,
+    /// as an attack's target picked on the field takes it back), in the main input wait with no dialog. The right-click
+    /// asks the question again (`finish`), so only its No goes on.
+    pub(super) fn look_at_field(&mut self) -> Vec<Message> {
+        let mut map = vec![];
+        self.add_pile_views(&mut map);
+        map.retain(|(place, _)| place >> 8 & 0xFF != zone::EXTRA);
+        self.asking = Asking::Looking;
+        self.note(look_words(self.lang));
+        vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::MAIN, CLIENT, 0, 0])]
+    }
+
     /// A zone prompt (MSG_SELECT_DISFIELD, or MSG_SELECT_PLACE with auto card placing off): the client's own prompt in
     /// an OK dialog, then the zones as click targets (`zone_map`).
     pub(super) fn zone_prompt(&mut self, m: &Json) -> Prompt {
@@ -559,7 +572,7 @@ impl Translator {
         self.stopping = stop;
         if selects.is_empty() && stop && !forced {
             // EDOPro's "always chain", asked for: system strings 201 and 202, as a Yes/No no Activation Message option
-            // hides, the piles clickable under it. Yes asks again (another look), No goes on.
+            // hides, the piles clickable under it. Yes is a look at the field (`look_at_field`), No goes on.
             let mut out = self.pile_views_under_question();
             let (nothing, look) = stop_words(self.lang);
             let nothing = self.text(&mut out, nothing);
@@ -800,7 +813,12 @@ impl Translator {
             Asking::Steps(steps) => return self.step_result(steps, count),
             Asking::Surrender => return self.surrender_answer(count == 1),
             Asking::SurrenderEarly => return self.surrender_answer(false),
-            Asking::PileView => {
+            Asking::PileView { looking: true } => {
+                // A pile's view opened while looking at the field closed: the look again.
+                self.picks.clear();
+                return Some(Prompt::Client(self.look_at_field()));
+            }
+            Asking::PileView { looking: false } => {
                 // A pile's view closed: the prompt it was opened from, again.
                 self.picks.clear();
                 let m = self.pending.clone()?;
@@ -851,9 +869,10 @@ impl Translator {
             Ask::Option(o) if (count as usize) < o.options.len() => self.chosen_option(o, count as usize),
             Ask::Option(o) => self.chosen_option(o, 0),
             Ask::Chain(c) if c.selects.is_empty() => {
-                // The stop's question (`chain_chance`): Yes is another look, No goes on.
+                // The stop's question (`chain_chance`): Yes is a look at the field, No goes on.
                 if count == 1 {
-                    return Some(self.prompt(&m));
+                    self.pending = Some(m);
+                    return Some(Prompt::Client(self.look_at_field()));
                 }
                 self.stop &= !std::mem::take(&mut self.stopping);
                 Response::Chain(None).json()

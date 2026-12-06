@@ -211,6 +211,13 @@ fn command_bits(out: &[Message]) -> Vec<(u32, u32)> {
     }).collect()
 }
 
+/// The command map's other flags {key, value}.
+fn command_flags(out: &[Message]) -> Vec<(u8, u8)> {
+    let data = out[0].get("COMIDDATA").and_then(Value::as_bytes).expect("a command map");
+    let n = out[0].get("comIDsize").and_then(Value::as_u32).expect("its size") as usize;
+    data[8 * n..].chunks(2).map(|f| (f[0], f[1])).collect()
+}
+
 #[test]
 fn the_piles_can_be_looked_through() {
     // The field highlights a pile of either player (zones 0xC-0xF at index 0) whose bits have Activate Effect or
@@ -1880,7 +1887,9 @@ fn a_player_who_asks_to_stop_gets_the_next_chance_even_with_nothing_to_activate(
     // right now." and 202 "Check the field?"), on request only: the connection DLL sends duelRequestName 0x7A17 when the
     // player holds the left button or clicks repeatedly while the duel plays (tools/mod/chain-stop.h). The next chance
     // asks always: an empty one as a Yes/No (which no Activation Message option hides) with the piles clickable under
-    // it, Yes asking again (another look), No going on; one with cards at level 4. Never sent without the request.
+    // it, No going on; one with cards at level 4. Never sent without the request. Yes is EDOPro's look at the field: the
+    // question closes and the duel stays paused with only the piles clickable and the field's right-click (the command
+    // map's other flag 6, duelRequestName 5), which asks the question again, so only No goes on.
     use yo3_server::duel::ClientRequest;
     let mut t = with_cards();
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4201 }] }),
@@ -1899,8 +1908,22 @@ fn a_player_who_asks_to_stop_gets_the_next_chance_even_with_nothing_to_activate(
     assert_eq!(commands.last().map(|&(id, p)| (id, p[0])), Some((0x36, 2)), "a Yes/No question: {commands:?}");
     assert_eq!(commands.first().map(|&(id, p)| (id, p[0])), Some((4, 2)), "the piles can be clicked under it (the input wait after their command map): {commands:?}");
     assert_eq!(server_texts(&t.prompt(&empty)).len(), 2, "a pile's view closing asks again: the question again");
-    assert!(matches!(t.dialog_result(1), Some(Prompt::Client(_))), "Yes: another look");
+    let Some(Prompt::Client(look)) = t.dialog_result(1) else { panic!("Yes: a look at the field") };
+    assert!(server_texts(&Prompt::Client(look.clone())).iter().all(|(_, text)| !text.contains("Check the field")), "no question");
+    let commands = client_commands(Prompt::Client(look.clone()));
+    assert!(!commands.iter().any(|&(id, _)| id == 0x36), "no dialog while looking: {commands:?}");
+    assert_eq!(commands.last().map(|&(id, p)| (id, p[0])), Some((4, 2)), "the duel waits on the player: {commands:?}");
+    assert!(command_bits(&look).contains(&(0xE << 8, 1 << 11)), "the player's Graveyard can be looked through");
+    assert_eq!(command_flags(&look), [(6, 1)], "the field's right-click is on");
+    // A pile's view opened while looking closes back to the look, not the question.
+    let Some(Prompt::Client(_)) = t.command(CardCommand { command: 11, player: 0, zone: 0xE, index: 0 }) else { panic!("the pile's view") };
+    let Some(Prompt::Client(back)) = t.dialog_result(0) else { panic!("closed: the look again") };
+    assert!(!client_commands(Prompt::Client(back)).iter().any(|&(id, _)| id == 0x36), "still looking, no question");
+    // The right-click: the question again; No goes on.
+    let Some(again) = t.request(ClientRequest::RightClick) else { panic!("the right-click asks again") };
+    assert_eq!(server_texts(&again).len(), 2, "the question again: {again:?}");
     assert_eq!(t.dialog_result(0), Some(Prompt::Answer(passed.clone())), "No goes on");
+    assert_eq!(t.request(ClientRequest::RightClick), None, "a right-click with no look does nothing");
     assert_eq!(t.prompt(&empty), Prompt::Answer(passed), "one stop per request");
     // A stop that comes while a question is up waits for the next chance: that question was asked before it.
     let card = json!({ "type": 16, "player": 0, "spe_count": 1, "forced": false, "hint_timing": 0x40, "hint_timing_other": 0,
