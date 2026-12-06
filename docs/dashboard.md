@@ -6,7 +6,7 @@ Implementation plan agreed on 2026-11-16. For deployment and HTTPS, see [Docker 
 ## Current state
 
 - The React/Vite/SWC/Tailwind dashboard in `dashboard/` opens on real staff sign-in and has separate Overview, Accounts,
-  Invites & codes, News & maintenance, Moderation, Audit log, Server logs, Backups and Settings pages. It uses the local API for staff sign-in/out, account summaries/details, player edits, staff roles, password-account setup/reset codes and explicit key-account creation/disclosure, card/recipe/title gifts, Give BP, registration invites, BOOSTERPASS code management, live settings, news, maintenance, moderation, account deletion, live server status/stop, audit history, captured server logs and audited database backups.
+  Invites & codes, News & maintenance, Moderation, NPC language model, Audit log, Server logs, Backups and Settings pages. It uses the local API for staff sign-in/out, account summaries/details, player edits, staff roles, password-account setup/reset codes and explicit key-account creation/disclosure, card/recipe/title gifts, Give BP, registration invites, BOOSTERPASS code management, live settings, news, maintenance, moderation, account deletion, live server status/stop, audit history, captured server logs and audited database backups.
   It never falls back to fixtures. The sample design is development-only at `/design/`; `/connected` is a
   development integration view. Neither preview is a production route. Page code loads on demand.
 - Axum handles HTTP on separate sockets. Host-token operations, assets and the old HTML panel stay on `--http-port`.
@@ -111,6 +111,23 @@ browser's time zone and within one day, the minimum duels and the BP prizes), ed
 a moderator only looks. Each change is audited. `championship_admin_contract.rs` and `dashboard_contract.rs` check the same
 operations; the page itself is checked by typecheck and lint, and `dashboard/e2e/navigation.spec.ts` and `ergonomics.spec.ts`
 list it, but its own browser test is not written yet ([guide](guide.md#the-championship-the-maps-tournament-tile)).
+
+**NPC language model** (`/npcs`, Unreleased, #126; admins only, a moderator sees a note) sets up the model NPCs will
+play and speak with (#117; they start using it with a coming update). **Set up…** (or **Change…**) opens the form: the
+**Address** of an OpenAI-compatible endpoint, the **API key** and the **Model**. Once the address is typed and typing
+stops (about 0.7 s), the server asks it for its models and the form offers them in a list; an endpoint with no list
+gets a text field showing the default model. **Test** shows, as plain sentences, that it's reachable, takes the key
+and the model answers (with the time), and names the first step that failed. A saved key shows only as **Saved**, with
+**Replace** and **Remove key**; it is sealed on the server and no response, audit row or log holds it. **Remove…**
+(after a confirmation) forgets the provider. The form says what is sent: each duel's state and the player's chat in
+it. Once a model is set up the page shows **How NPCs play**, **NPCs talk with it**, **Which NPCs** (every NPC, or a
+ticked list of names) and **Limits**, which save the `npc-llm-*` settings one change at a time (limits only when they
+changed). Setting or removing the provider asks for a recent authenticator check like other sensitive changes; the
+models list and the test are audited by the provider's host. `POST /panel/api/v1/provider` (`kind` `set` or
+`clear`), `GET /panel/api/v1/provider`, `/provider/models`, `/provider/test` and `GET /panel/api/v1/npcs`
+(`api/provider.rs`); `dashboard_contract.rs` (`only_an_admin_sets_lists_and_tests_the_language_model_provider_…`),
+`ConnectedNpcs.test.tsx` and `dashboard/e2e/npcs.spec.ts` (against a fake provider) check them. Desktop's form is the
+same for your own server ([guide](launcher.md#npc-minds)).
 
 **Give a gift → Cards** searches the host's catalogue and lists each artwork separately, with keyboard-selectable
 rows and original 50×72 thumbnails. A separate **Preview** button opens the original 200×290 card and readable

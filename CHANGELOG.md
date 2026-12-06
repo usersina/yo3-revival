@@ -24,6 +24,10 @@ Older entries describe their release at the time. For current setup, use the [RE
   model: type its address, pick one of the models it lists, add a key if it needs one and **Test** it step by step.
   Then choose how NPCs play with it, whether they talk with it, which NPCs (tick them in a list) and its limits
   ([guide](docs/launcher.md#npc-minds)).
+- **Set up the NPCs' language model in the dashboard.** Admins get an **NPC language model** page for a hosted
+  server: the same form (address, key, model list, step-by-step test, remove) and the same settings beside it. The key
+  is kept encrypted on the server and never shown again; the model list and each test are in the audit log
+  ([guide](docs/dashboard.md)).
 
 ## v0.1.45 (2026-12-06)
 
