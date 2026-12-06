@@ -13,6 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## v0.1.44 (2026-12-06)
+
+- **Nothing changes for players.** This release is for hosts and testers.
+- **Replay an NPC duel on the game's screen.** A test server started with `--duel-replay FILE` deals a recorded duel
+  against the computer again, such as one a player sent with `bug`: the same hands, field, LP and turn order, with the
+  NPC making its recorded moves. You make the player's moves; the server log says what each one was.
+
 ## v0.1.43 (2026-12-05)
 
 - **The anime Power Bond hurts once.** With anime cards on, Power Bond's damage now comes only at the end of the turn
