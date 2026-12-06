@@ -468,8 +468,9 @@ absolute path) and start a duel against any NPC. The server deals it from the re
 gives the NPC's recorded answers instead of thinking. Each prompt the player gets logs `duel replay: the recording
 answered …`: make that move on the client. The first answer that differs ends the replay with a warning (`answer N
 differs from the recording's`) and the bot plays on. The header's `teams` (since this aid) says which side was the
-player; for older recordings the server tells by which side's cards are not the NPC's deck. Tested by
-`tests/duel_replay.rs`.
+player; for older recordings the server tells by which side's cards are not the NPC's deck. A replayed duel takes no
+tag partners: the player's Tag Duel Hall choice and `--duel-tag` are ignored while it runs. Tested by
+`tests/duel_replay.rs` and `duel.rs` `a_replayed_duel_takes_no_tag_partners`.
 Replay exercises the engine, not mouse input or pixels. Use focused live checks for remaining UI behavior.
 
 After translator or engine changes, run the full duel check: its 240 self-played duels compare modeled client and

@@ -310,7 +310,8 @@ To see an NPC duel's recording on the game's screen, start a test server with `-
 against any NPC: the duel is dealt from the recording (seed, both decks in their dealt order, the field, LP, who goes
 first) and the NPC makes its recorded moves. Make the player's recorded moves by hand; the server log's `duel replay:
 the recording answered …` lines say what each one was. The replay ends, with a warning, at the first answer that differs,
-and the duel goes on with the NPC's own bot. Duels between players and tag duels can't be replayed this way.
+and the duel goes on with the NPC's own bot. Duels between players and tag duels can't be replayed this way, and while
+a replay is loaded, a duel against a Tag Duel Hall leader is played as the replayed duel, without partners.
 
 ## The admin panel
 

@@ -783,12 +783,13 @@ impl DuelSession {
         let hall = self.identity.and_then(|i| self.world.tag_choices.locked().get(i.user_id))
             .filter(|c| Some(c.leader) == entry.npc_id);
         let deck_of = |id: u32| self.world.npc_deck(id).map(|d| { let d = self.world.place_deck(d); (d.main, d.extra) });
-        let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> = match hall {
-            Some(c) => deck_of(c.partner).zip(deck_of(c.leader_partner)).map(|(mine, theirs)| [mine, theirs]),
-            None if replay.is_some() => None,
-            None => self.world.test_tag.as_ref()
-                .map(|rows| [(rows.iter().copied().cycle().take(40).collect(), vec![]), (npc.main.clone(), vec![])]),
-        };
+        let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> =
+            match (tag_partners(hall.is_some(), replay.is_some(), self.world.test_tag.is_some()), hall, &self.world.test_tag) {
+                (TagPartners::Hall, Some(c), _) => deck_of(c.partner).zip(deck_of(c.leader_partner)).map(|(mine, theirs)| [mine, theirs]),
+                (TagPartners::Test, _, Some(rows)) =>
+                    Some([(rows.iter().copied().cycle().take(40).collect(), vec![]), (npc.main.clone(), vec![])]),
+                _ => None,
+            };
         let second = if first == CLIENT { 1 } else { 0 };
         if let Some(t) = &mut tag {
             let deck = if second == 0 { &mut entry.deck } else { &mut npc };
@@ -1208,6 +1209,16 @@ pub fn destiny_draw_applies(on: bool, entry: &DuelEntry) -> bool {
     on && entry.npc_id.is_some() && entry.cpu_match.is_none() && entry.duel_id.is_none() && entry.opponent.is_none()
 }
 
+/// Where an NPC duel's tag partners come from.
+#[derive(Debug, PartialEq)]
+enum TagPartners { Hall, Test, None }
+
+/// An NPC duel's tag partners: the Tag Duel Hall's choice (`hall`, when the duel is against its leader), else the
+/// testing aid `--duel-tag`. A replayed duel (`--duel-replay`) takes neither: it plays the recording's duel, which had none.
+fn tag_partners(hall: bool, replaying: bool, test_tag: bool) -> TagPartners {
+    if replaying { TagPartners::None } else if hall { TagPartners::Hall } else if test_tag { TagPartners::Test } else { TagPartners::None }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1222,6 +1233,16 @@ mod tests {
         assert!(!destiny_draw_applies(true, &DuelEntry { duel_id: Some(9), ..npc.clone() }), "an event's duel");
         assert!(!destiny_draw_applies(true, &DuelEntry { opponent: Some(2), ..DuelEntry::default() }), "a duel between players");
         assert!(!destiny_draw_applies(true, &DuelEntry::default()), "Auto Duel");
+    }
+
+    #[test]
+    fn a_replayed_duel_takes_no_tag_partners() {
+        assert_eq!(tag_partners(true, false, true), TagPartners::Hall, "the Tag Duel Hall's choice before --duel-tag");
+        assert_eq!(tag_partners(false, false, true), TagPartners::Test);
+        assert_eq!(tag_partners(false, false, false), TagPartners::None);
+        // --duel-replay replays a duel without partners: neither the Hall's choice nor --duel-tag joins it.
+        assert_eq!(tag_partners(true, true, true), TagPartners::None);
+        assert_eq!(tag_partners(false, true, true), TagPartners::None);
     }
 
     fn message(id: u32, fields: &[(&str, u32)]) -> Packet {
