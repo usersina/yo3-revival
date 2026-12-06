@@ -317,7 +317,18 @@ pub fn models(base: &Url, token: Option<&Secret>, wait: Duration) -> Result<Opti
 }
 
 /// The body of a chat request in `mode`.
-fn chat_body(model: &str, chat: &Chat, mode: JsonMode) -> Json {
+/// The providers (their chat URL) that refused `reasoning_effort`: asked without it from then on, for this run.
+static THINKING: LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = LazyLock::new(Default::default);
+
+/// Whether an error body says the provider doesn't take `reasoning_effort` (or its value `none`).
+fn refuses_reasoning(body: &str) -> bool {
+    body.to_ascii_lowercase().contains("reasoning")
+}
+
+/// The chat request. `quiet` asks the model not to think first (`reasoning_effort: none`): a thinking model such as
+/// qwen3 spent about 20 s thinking on a CPU before a one-word answer that took 1.2 s without, and a duel's calls have
+/// seconds; a provider that refuses the field is asked without it.
+fn chat_body(model: &str, chat: &Chat, mode: JsonMode, quiet: bool) -> Json {
     let mut system = chat.system.clone();
     if mode != JsonMode::JsonSchema {
         system.push_str(&format!("\n\nReply with one JSON object only, matching this JSON schema:\n{}", chat.schema));
@@ -325,6 +336,9 @@ fn chat_body(model: &str, chat: &Chat, mode: JsonMode) -> Json {
     let mut body = json!({ "model": model, "messages": [{ "role": "system", "content": system }, { "role": "user", "content": chat.user }] });
     if let Some(max) = chat.max_tokens {
         body["max_tokens"] = json!(max);
+    }
+    if quiet {
+        body["reasoning_effort"] = json!("none");
     }
     match mode {
         JsonMode::JsonSchema => body["response_format"] = json!({ "type": "json_schema", "json_schema": { "name": chat.name, "strict": true, "schema": chat.schema } }),
@@ -371,8 +385,9 @@ pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, 
     run(wait, async move {
         let started = Instant::now();
         let mut mode = mode;
+        let mut quiet = !THINKING.lock().unwrap_or_else(|e| e.into_inner()).contains(url.as_str());
         loop {
-            let body = chat_body(&model, &chat, mode).to_string();
+            let body = chat_body(&model, &chat, mode, quiet).to_string();
             let response = request(reqwest::Method::POST, url.clone(), token.as_ref()).header("content-type", "application/json").body(body)
                 .send().await.map_err(|e| unreachable(&e))?;
             let status = response.status().as_u16();
@@ -380,6 +395,11 @@ pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, 
             match status {
                 200..=299 => {}
                 401 | 403 => return Err(ModelError::KeyRefused),
+                400 | 422 if quiet && refuses_reasoning(&text) => {
+                    THINKING.lock().unwrap_or_else(|e| e.into_inner()).insert(url.to_string());
+                    quiet = false;
+                    continue;
+                }
                 400 | 404 | 422 if refuses_format(&text) && mode.next().is_some() => {
                     mode = mode.next().expect("a next mode");
                     continue;
@@ -391,6 +411,9 @@ pub fn chat(endpoint: &Endpoint, chat: &Chat, wait: Duration) -> Result<Answer, 
             }
             let value: Json = serde_json::from_str(&text).map_err(|_| ModelError::Garbage(excerpt(&text)))?;
             let content = value["choices"][0]["message"]["content"].as_str().unwrap_or_default();
+            if content.trim().is_empty() && value["choices"][0]["finish_reason"] == "length" {
+                return Err(ModelError::Garbage("no answer: the model used up its tokens before answering (thinking, perhaps)".into()));
+            }
             let json = json_in(content).ok_or_else(|| ModelError::Garbage(excerpt(if content.is_empty() { &text } else { content })))?;
             shaped(&json, &chat.schema)?;
             let usage = Usage { prompt: value["usage"]["prompt_tokens"].as_u64().unwrap_or(0), completion: value["usage"]["completion_tokens"].as_u64().unwrap_or(0) };
@@ -500,6 +523,8 @@ pub(crate) mod fake {
         pub has: Option<Vec<&'static str>>,
         /// Makes the reply text from each chat request instead of `content` (a fake model that reads the schema).
         pub script: Option<Script>,
+        /// Refuses `reasoning_effort` with HTTP 400, as a provider without it does.
+        pub refuses_reasoning: bool,
     }
 
     /// A reply made from the request.
@@ -514,7 +539,7 @@ pub(crate) mod fake {
 
     impl Default for Behaviour {
         fn default() -> Behaviour {
-            Behaviour { token: None, models: Some(vec!["qwen3:8b", "llama3.2"]), refuses: vec![], content: r#"{"ok": true}"#.into(), status: None, delay_ms: 0, has: None, script: None }
+            Behaviour { token: None, models: Some(vec!["qwen3:8b", "llama3.2"]), refuses: vec![], content: r#"{"ok": true}"#.into(), status: None, delay_ms: 0, has: None, script: None, refuses_reasoning: false }
         }
     }
 
@@ -559,6 +584,9 @@ pub(crate) mod fake {
                         if b.has.as_ref().is_some_and(|h| !h.contains(&model)) {
                             return (StatusCode::NOT_FOUND, format!(r#"{{"error":{{"message":"model '{model}' not found"}}}}"#));
                         }
+                        if b.refuses_reasoning && request.get("reasoning_effort").is_some() {
+                            return (StatusCode::BAD_REQUEST, r#"{"error":{"message":"Unrecognized request argument supplied: reasoning_effort"}}"#.to_string());
+                        }
                         let mode = request["response_format"]["type"].as_str().unwrap_or("text");
                         if b.refuses.contains(&mode) {
                             return (StatusCode::BAD_REQUEST, format!(r#"{{"error":{{"message":"response_format type {mode} is not supported"}}}}"#));
@@ -593,6 +621,23 @@ mod tests {
 
     fn ask() -> Chat {
         Chat { system: "Pick.".into(), user: "Which?".into(), name: "pick", schema: json!({ "type": "object", "properties": { "choice": { "type": "integer", "enum": [1, 2] } }, "required": ["choice"], "additionalProperties": false }), max_tokens: None }
+    }
+
+    #[test]
+    fn the_model_is_asked_not_to_think_unless_the_provider_refuses_it() {
+        let quiet = fake::start(Behaviour::default());
+        chat(&endpoint(&quiet.base, None, "m"), &ask_ok(), WAIT).unwrap();
+        assert_eq!(quiet.requests.lock().unwrap()[0]["reasoning_effort"], "none");
+        let refusing = fake::start(Behaviour { refuses_reasoning: true, ..Behaviour::default() });
+        let e = endpoint(&refusing.base, None, "m");
+        assert!(chat(&e, &ask_ok(), WAIT).is_ok(), "asked again without it");
+        assert!(chat(&e, &ask_ok(), WAIT).is_ok());
+        let sent: Vec<bool> = refusing.requests.lock().unwrap().iter().map(|r| r.get("reasoning_effort").is_some()).collect();
+        assert_eq!(sent, [true, false, false], "remembered: one refusal, then never sent to that provider");
+    }
+
+    fn ask_ok() -> Chat {
+        Chat { system: "Check.".into(), user: "ok?".into(), name: "check", schema: json!({ "type": "object", "properties": { "ok": { "type": "boolean" } }, "required": ["ok"] }), max_tokens: None }
     }
 
     #[test]
