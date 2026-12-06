@@ -1,0 +1,34 @@
+/**
+ * Generated from Rust endpoints by Orval. DO NOT EDIT.
+ * Regenerate: npm run api:generate
+ */
+import type { JsonMode } from './jsonMode';
+
+/**
+ * What a provider's test found, step by step: reachable, then the token accepted, then the model answering a
+ * schema-bound question.
+ */
+export interface TestReport {
+  /**
+     * The step that failed: `unreachable`, `token` or `model`.
+     * @nullable
+     */
+  failed?: string | null;
+  json_mode?: JsonMode | null;
+  message: string;
+  model_answered: boolean;
+  /**
+     * How many models the provider listed (none: it has no list).
+     * @minimum 0
+     * @nullable
+     */
+  models?: number | null;
+  /**
+     * The model's answer time, in milliseconds.
+     * @minimum 0
+     * @nullable
+     */
+  ms?: number | null;
+  reachable: boolean;
+  token_accepted: boolean;
+}

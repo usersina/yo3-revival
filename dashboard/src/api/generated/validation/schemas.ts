@@ -1281,6 +1281,11 @@ export const IssueAccountCodeRequest = zod.union([zod.object({
 export type IssueAccountCodeRequest = zod.input<typeof IssueAccountCodeRequest>;
 export type IssueAccountCodeRequestOutput = zod.output<typeof IssueAccountCodeRequest>;
 
+export const JsonMode = zod.enum(['json_schema', 'json_object', 'text']).describe('How an endpoint takes a structured reply, best first.');
+
+export type JsonMode = zod.input<typeof JsonMode>;
+export type JsonModeOutput = zod.output<typeof JsonMode>;
+
 export const keyAccountRequestOneNamesMax = 4;
 
 export const keyAccountRequestTwoUserIdMin = 0;
@@ -1397,6 +1402,24 @@ export const MfaEnrollmentStart = zod.object({
 export type MfaEnrollmentStart = zod.input<typeof MfaEnrollmentStart>;
 export type MfaEnrollmentStartOutput = zod.output<typeof MfaEnrollmentStart>;
 
+export const ModelList = zod.object({
+  "default_model": zod.string(),
+  "listed": zod.boolean().describe('Whether the provider has a list (when not, the form offers `default_model` to change).'),
+  "message": zod.string(),
+  "models": zod.array(zod.string())
+});
+
+export type ModelList = zod.input<typeof ModelList>;
+export type ModelListOutput = zod.output<typeof ModelList>;
+
+export const ModelsRequest = zod.object({
+  "token": zod.string().nullish(),
+  "url": zod.string().nullish()
+}).describe('The models a provider lists: the URL and token given, or the saved ones.');
+
+export type ModelsRequest = zod.input<typeof ModelsRequest>;
+export type ModelsRequestOutput = zod.output<typeof ModelsRequest>;
+
 export const moderationRequestOneUserIdMin = 0;
 export const moderationRequestOneUserIdMax = 4294967295;
 
@@ -1488,6 +1511,13 @@ export const ModerationResponse = zod.object({
 export type ModerationResponse = zod.input<typeof ModerationResponse>;
 export type ModerationResponseOutput = zod.output<typeof ModerationResponse>;
 
+export const NpcList = zod.object({
+  "names": zod.array(zod.string())
+}).describe('The NPCs\' names, for the picker of the NPCs the model plays and speaks for (the game\'s and ours).');
+
+export type NpcList = zod.input<typeof NpcList>;
+export type NpcListOutput = zod.output<typeof NpcList>;
+
 export const onlinePlayerPlayerIdMin = 0;
 export const onlinePlayerPlayerIdMax = 4294967295;
 
@@ -1543,6 +1573,41 @@ export const ProblemReportList = zod.object({
 
 export type ProblemReportList = zod.input<typeof ProblemReportList>;
 export type ProblemReportListOutput = zod.output<typeof ProblemReportList>;
+
+export const ProviderRequest = zod.union([zod.object({
+  "kind": zod.enum(['set']),
+  "model": zod.string(),
+  "token": zod.string().nullish(),
+  "url": zod.string()
+}).describe('The provider\'s URL and model; `token` replaces the saved token (empty: removes it; left out: keeps it).'),zod.object({
+  "kind": zod.enum(['clear'])
+}).describe('No provider.')]).describe('A change to the provider.');
+
+export type ProviderRequest = zod.input<typeof ProviderRequest>;
+export type ProviderRequestOutput = zod.output<typeof ProviderRequest>;
+
+export const ProviderView = zod.object({
+  "configured": zod.boolean(),
+  "default_model": zod.string().describe('The model the form shows when the provider lists none.'),
+  "json_mode": zod.union([JsonMode.describe('How the endpoint takes JSON, as its last test found.'),zod.null()]).optional(),
+  "message": zod.string(),
+  "model": zod.string(),
+  "token_saved": zod.boolean(),
+  "token_unreadable": zod.boolean().describe('A token is kept but the key file can\'t open it (a backup restored elsewhere): enter it again.'),
+  "url": zod.string()
+}).describe('The provider as the API shows it: never its token, only whether one is saved.');
+
+export type ProviderView = zod.input<typeof ProviderView>;
+export type ProviderViewOutput = zod.output<typeof ProviderView>;
+
+export const ProviderResult = zod.object({
+  "message": zod.string(),
+  "provider": ProviderView,
+  "request_id": zod.string()
+});
+
+export type ProviderResult = zod.input<typeof ProviderResult>;
+export type ProviderResultOutput = zod.output<typeof ProviderResult>;
 
 export const RecoveryCodes = zod.object({
   "recovery_codes": zod.array(zod.string())
@@ -1815,6 +1880,42 @@ export const StopResponse = zod.object({
 
 export type StopResponse = zod.input<typeof StopResponse>;
 export type StopResponseOutput = zod.output<typeof StopResponse>;
+
+export const testReportModelsMin = 0;
+
+export const testReportMsMin = 0;
+
+
+
+export const TestReport = zod.object({
+  "failed": zod.string().nullish().describe('The step that failed: `unreachable`, `token` or `model`.'),
+  "json_mode": zod.union([JsonMode.describe('How the endpoint takes JSON (json_schema, json_object or text), once the model answered.'),zod.null()]).optional(),
+  "message": zod.string(),
+  "model_answered": zod.boolean(),
+  "models": zod.int().min(testReportModelsMin).nullish().describe('How many models the provider listed (none: it has no list).'),
+  "ms": zod.int().min(testReportMsMin).nullish().describe('The model\'s answer time, in milliseconds.'),
+  "reachable": zod.boolean(),
+  "token_accepted": zod.boolean()
+}).describe('What a provider\'s test found, step by step: reachable, then the token accepted, then the model answering a\nschema-bound question.');
+
+export type TestReport = zod.input<typeof TestReport>;
+export type TestReportOutput = zod.output<typeof TestReport>;
+
+export const TestRequest = zod.object({
+  "model": zod.string().nullish(),
+  "token": zod.string().nullish(),
+  "url": zod.string().nullish()
+}).describe('A provider\'s test: the URL, model and token given, or the saved ones.');
+
+export type TestRequest = zod.input<typeof TestRequest>;
+export type TestRequestOutput = zod.output<typeof TestRequest>;
+
+export const TestResult = TestReport.and(zod.object({
+  "recorded": zod.boolean().describe('The saved provider was tested and its JSON mode recorded.')
+}));
+
+export type TestResult = zod.input<typeof TestResult>;
+export type TestResultOutput = zod.output<typeof TestResult>;
 export const ListAccounts200Response = AccountList
 
 export const ListAccounts400Response = ApiError
@@ -2947,6 +3048,23 @@ export const ModerateAccount500Response = ApiError
 export const ModerateAccount503Response = ApiError
 
 
+export const ListNpcs200Response = NpcList
+
+export const ListNpcs400Response = ApiError
+
+export const ListNpcs401Response = ApiError
+
+export const ListNpcs403Response = ApiError
+
+export const ListNpcs405Response = ApiError
+
+export const ListNpcs413Response = ApiError
+
+export const ListNpcs415Response = ApiError
+
+export const ListNpcs500Response = ApiError
+
+
 export const listProblemReportsQueryWhoMax = 64;
 
 export const listProblemReportsQueryLimitMax = 500;
@@ -3009,6 +3127,101 @@ export const GetProblemReport415Response = ApiError
 export const GetProblemReport500Response = ApiError
 
 export const GetProblemReport503Response = ApiError
+
+
+export const GetProvider200Response = ProviderView
+
+export const GetProvider400Response = ApiError
+
+export const GetProvider401Response = ApiError
+
+export const GetProvider403Response = ApiError
+
+export const GetProvider405Response = ApiError
+
+export const GetProvider413Response = ApiError
+
+export const GetProvider415Response = ApiError
+
+export const GetProvider500Response = ApiError
+
+export const GetProvider503Response = ApiError
+
+
+export const changeProviderHeaderIdempotencyKeyMin = 16;
+export const changeProviderHeaderIdempotencyKeyMax = 128;
+
+
+export const changeProviderHeaderIdempotencyKeyRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const ChangeProviderHeader = zod.object({
+  "Idempotency-Key": zod.string().min(changeProviderHeaderIdempotencyKeyMin).max(changeProviderHeaderIdempotencyKeyMax).regex(changeProviderHeaderIdempotencyKeyRegExp).describe('One ID per change; the same change again is answered as done. The token is sealed on the server and never returned.')
+})
+
+export const ChangeProviderBody = ProviderRequest
+
+export const ChangeProvider200Response = ProviderResult
+
+export const ChangeProvider400Response = ApiError
+
+export const ChangeProvider401Response = ApiError
+
+export const ChangeProvider403Response = ApiError
+
+export const ChangeProvider405Response = ApiError
+
+export const ChangeProvider409Response = ApiError
+
+export const ChangeProvider413Response = ApiError
+
+export const ChangeProvider415Response = ApiError
+
+export const ChangeProvider500Response = ApiError
+
+export const ChangeProvider503Response = ApiError
+
+
+export const ListProviderModelsBody = ModelsRequest
+
+export const ListProviderModels200Response = ModelList
+
+export const ListProviderModels400Response = ApiError
+
+export const ListProviderModels401Response = ApiError
+
+export const ListProviderModels403Response = ApiError
+
+export const ListProviderModels405Response = ApiError
+
+export const ListProviderModels413Response = ApiError
+
+export const ListProviderModels415Response = ApiError
+
+export const ListProviderModels500Response = ApiError
+
+export const ListProviderModels503Response = ApiError
+
+
+export const TestProviderBody = TestRequest
+
+export const TestProvider200Response = TestResult
+
+export const TestProvider400Response = ApiError
+
+export const TestProvider401Response = ApiError
+
+export const TestProvider403Response = ApiError
+
+export const TestProvider405Response = ApiError
+
+export const TestProvider413Response = ApiError
+
+export const TestProvider415Response = ApiError
+
+export const TestProvider500Response = ApiError
+
+export const TestProvider503Response = ApiError
 
 
 export const listReportsQueryLimitMax = 500;

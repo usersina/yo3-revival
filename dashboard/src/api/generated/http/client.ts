@@ -40,6 +40,7 @@ import type {
   CardImageSize,
   ChampionshipList,
   ChampionshipResult,
+  ChangeProviderHeaders,
   ChangeSettingsHeaders,
   CodeRequest,
   ConfirmMfaEnrollmentHeaders,
@@ -97,11 +98,17 @@ import type {
   ManageAccountKeyHeaders,
   MfaEnrolled,
   MfaEnrollmentStart,
+  ModelList,
+  ModelsRequest,
   ModerateAccountHeaders,
   ModerationRequest,
   ModerationResponse,
+  NpcList,
   ProblemReport,
   ProblemReportList,
+  ProviderRequest,
+  ProviderResult,
+  ProviderView,
   RecoveryCodes,
   RegenerateRecoveryCodesHeaders,
   RemoveBpCodeHeaders,
@@ -126,6 +133,8 @@ import type {
   StopRequest,
   StopResponse,
   StopServerHeaders,
+  TestRequest,
+  TestResult,
   VerifyStaffCodeHeaders
 } from './models';
 
@@ -3028,6 +3037,100 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getModerateAccountMutationOptions(options), queryClient);
     }
 
+export const getListNpcsUrl = () => {
+
+
+
+
+  return `/panel/api/v1/npcs`
+}
+
+export const listNpcs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<NpcList> => {
+
+  return apiFetch<NpcList>(getListNpcsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNpcsQueryKey = () => {
+    return [
+    `/panel/api/v1/npcs`
+    ] as const;
+    }
+
+
+export const getListNpcsQueryOptions = <TData = Awaited<ReturnType<typeof listNpcs>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNpcs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNpcsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNpcs>>> = ({ signal }) => listNpcs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNpcs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListNpcsQueryResult = NonNullable<Awaited<ReturnType<typeof listNpcs>>>
+export type ListNpcsQueryError = ErrorType<ApiError>
+
+
+export function useListNpcs<TData = Awaited<ReturnType<typeof listNpcs>>, TError = ErrorType<ApiError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNpcs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNpcs>>,
+          TError,
+          Awaited<ReturnType<typeof listNpcs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNpcs<TData = Awaited<ReturnType<typeof listNpcs>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNpcs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNpcs>>,
+          TError,
+          Awaited<ReturnType<typeof listNpcs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNpcs<TData = Awaited<ReturnType<typeof listNpcs>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNpcs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNpcs<TData = Awaited<ReturnType<typeof listNpcs>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNpcs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListNpcsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListProblemReportsUrl = (params?: ListProblemReportsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -3222,6 +3325,305 @@ export function useGetProblemReport<TData = Awaited<ReturnType<typeof getProblem
 
 
 
+
+export const getGetProviderUrl = () => {
+
+
+
+
+  return `/panel/api/v1/provider`
+}
+
+export const getProvider = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ProviderView> => {
+
+  return apiFetch<ProviderView>(getGetProviderUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProviderQueryKey = () => {
+    return [
+    `/panel/api/v1/provider`
+    ] as const;
+    }
+
+
+export const getGetProviderQueryOptions = <TData = Awaited<ReturnType<typeof getProvider>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProvider>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProviderQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProvider>>> = ({ signal }) => getProvider({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProvider>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProviderQueryResult = NonNullable<Awaited<ReturnType<typeof getProvider>>>
+export type GetProviderQueryError = ErrorType<ApiError>
+
+
+export function useGetProvider<TData = Awaited<ReturnType<typeof getProvider>>, TError = ErrorType<ApiError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProvider>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProvider>>,
+          TError,
+          Awaited<ReturnType<typeof getProvider>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProvider<TData = Awaited<ReturnType<typeof getProvider>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProvider>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProvider>>,
+          TError,
+          Awaited<ReturnType<typeof getProvider>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProvider<TData = Awaited<ReturnType<typeof getProvider>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProvider>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProvider<TData = Awaited<ReturnType<typeof getProvider>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProvider>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProviderQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getChangeProviderUrl = () => {
+
+
+
+
+  return `/panel/api/v1/provider`
+}
+
+export const changeProvider = async (providerRequest: ProviderRequest,
+    headers: ChangeProviderHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<ProviderResult> => {
+
+  return apiFetch<ProviderResult>(getChangeProviderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(providerRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeProviderMutationKey = () => ['changeProvider'] as const;
+
+export const getChangeProviderMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProvider>>, TError,ChangeProviderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeProvider>>, TError,ChangeProviderMutationVariables, TContext> => {
+
+const mutationKey = getChangeProviderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeProvider>>, ChangeProviderMutationVariables> = (props) => {
+          const {data,headers} = props ?? {};
+
+          return  changeProvider(data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeProviderMutationResult = NonNullable<Awaited<ReturnType<typeof changeProvider>>>
+    export type ChangeProviderMutationBody = ProviderRequest
+    export type ChangeProviderMutationError = ErrorType<ApiError>
+    export type ChangeProviderMutationVariables = {data: ProviderRequest;headers: ChangeProviderHeaders}
+
+    export const useChangeProvider = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProvider>>, TError,ChangeProviderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeProvider>>,
+        TError,
+        ChangeProviderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeProviderMutationOptions(options), queryClient);
+    }
+
+export const getListProviderModelsUrl = () => {
+
+
+
+
+  return `/panel/api/v1/provider/models`
+}
+
+export const listProviderModels = async (modelsRequest: ModelsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ModelList> => {
+
+  return apiFetch<ModelList>(getListProviderModelsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(modelsRequest)
+  }
+);}
+
+
+
+
+
+export const getListProviderModelsMutationKey = () => ['listProviderModels'] as const;
+
+export const getListProviderModelsMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listProviderModels>>, TError,ListProviderModelsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof listProviderModels>>, TError,ListProviderModelsMutationVariables, TContext> => {
+
+const mutationKey = getListProviderModelsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof listProviderModels>>, ListProviderModelsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  listProviderModels(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ListProviderModelsMutationResult = NonNullable<Awaited<ReturnType<typeof listProviderModels>>>
+    export type ListProviderModelsMutationBody = ModelsRequest
+    export type ListProviderModelsMutationError = ErrorType<ApiError>
+    export type ListProviderModelsMutationVariables = {data: ModelsRequest}
+
+    export const useListProviderModels = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listProviderModels>>, TError,ListProviderModelsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof listProviderModels>>,
+        TError,
+        ListProviderModelsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getListProviderModelsMutationOptions(options), queryClient);
+    }
+
+export const getTestProviderUrl = () => {
+
+
+
+
+  return `/panel/api/v1/provider/test`
+}
+
+export const testProvider = async (testRequest: TestRequest, options?: Parameters<typeof apiFetch>[1]): Promise<TestResult> => {
+
+  return apiFetch<TestResult>(getTestProviderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(testRequest)
+  }
+);}
+
+
+
+
+
+export const getTestProviderMutationKey = () => ['testProvider'] as const;
+
+export const getTestProviderMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testProvider>>, TError,TestProviderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof testProvider>>, TError,TestProviderMutationVariables, TContext> => {
+
+const mutationKey = getTestProviderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testProvider>>, TestProviderMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  testProvider(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestProviderMutationResult = NonNullable<Awaited<ReturnType<typeof testProvider>>>
+    export type TestProviderMutationBody = TestRequest
+    export type TestProviderMutationError = ErrorType<ApiError>
+    export type TestProviderMutationVariables = {data: TestRequest}
+
+    export const useTestProvider = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testProvider>>, TError,TestProviderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof testProvider>>,
+        TError,
+        TestProviderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTestProviderMutationOptions(options), queryClient);
+    }
 
 export const getListReportsUrl = (params?: ListReportsParams,) => {
   const normalizedParams = new URLSearchParams();

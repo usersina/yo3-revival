@@ -29,6 +29,7 @@ use crate::api::reports::{HandleReportRequest, HandleReportResult, ReportList, R
 use crate::api::banlist::{AccountBanlist, BanlistChoices, SetBanlistRequest};
 use crate::api::championship::{CancelChampionshipRequest, ChampionshipList, ChampionshipResult, CreateChampionshipRequest, EditChampionshipRequest};
 use crate::api::official::{CancelEventRequest, CreateEventRequest, EditEventRequest, EventList, EventResult};
+use crate::api::provider::{ModelList, ModelsRequest, NpcList, ProviderRequest, ProviderResult, ProviderView, TestRequest, TestResult};
 use crate::api::codes::{BpCodeList, CreateBpCodeRequest, CreateBpCodeResult, RemoveBpCodeRequest, RemoveBpCodeResult};
 
 #[derive(Clone)]
@@ -173,6 +174,7 @@ fn documented_routes() -> OpenApiRouter<Dashboard> {
         .routes(routes!(accounts)).routes(routes!(give_bp)).routes(routes!(list_bp_codes))
         .routes(routes!(create_bp_code)).routes(routes!(remove_bp_code)).routes(routes!(list_invites)).routes(routes!(create_invite))
         .routes(routes!(get_account)).routes(routes!(edit_account)).routes(routes!(country_choices)).routes(routes!(issue_account_code)).routes(routes!(key_account)).routes(routes!(give_gift)).routes(routes!(gift_choices)).routes(routes!(card_image)).routes(routes!(moderate)).routes(routes!(delete_account)).routes(routes!(server_status)).routes(routes!(audit_history)).routes(routes!(server_logs)).routes(routes!(backups)).routes(routes!(create_backup)).routes(routes!(download_backup)).routes(routes!(stop_server)).routes(routes!(live_settings)).routes(routes!(change_settings).layer(DefaultBodyLimit::max(256 * 1024))).routes(routes!(list_reports)).routes(routes!(handle_report)).routes(routes!(list_problem_reports)).routes(routes!(get_problem_report)).routes(routes!(banlist_choices)).routes(routes!(set_banlist)).routes(routes!(list_events)).routes(routes!(create_event)).routes(routes!(edit_event)).routes(routes!(cancel_event)).routes(routes!(list_championships)).routes(routes!(create_championship)).routes(routes!(edit_championship)).routes(routes!(cancel_championship))
+        .routes(routes!(read_provider)).routes(routes!(change_provider)).routes(routes!(provider_models)).routes(routes!(test_provider)).routes(routes!(list_npcs))
 }
 
 pub fn openapi() -> OpenApi {
@@ -1069,3 +1071,60 @@ async fn cancel_championship(State(state): State<Dashboard>, Extension(viewer): 
     tokio::task::spawn_blocking(move || state.api.cancel_championship(&request, Actor::Staff { user_id: viewer.user_id }, "dashboard"))
         .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The Championship could not be cancelled."))?.map(Json).map_err(Into::into)
 }
+
+#[utoipa::path(get, path = "/panel/api/v1/provider", operation_id = "getProvider", tag = "Language model",
+    security(("staffSession" = [])), responses((status = 200, description = "The language-model provider NPCs may use: its URL and model, and only whether a token is saved", body = ProviderView),
+        (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Admins only", body = ApiError),
+        (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),
+        (status = 503, description = "Stored data could not be read", body = ApiError), (status = 500, description = "Internal error", body = ApiError)))]
+async fn read_provider(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>) -> Result<Json<ProviderView>, ApiError> {
+    tokio::task::spawn_blocking(move || state.api.read_provider(Actor::Staff { user_id: viewer.user_id }))
+        .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The provider could not be read."))?.map(Json).map_err(Into::into)
+}
+
+#[utoipa::path(post, path = "/panel/api/v1/provider", operation_id = "changeProvider", tag = "Language model",
+    security(("staffSession" = [], "csrfToken" = [])), request_body = ProviderRequest,
+    params(("Idempotency-Key" = String, Header, min_length = 16, max_length = 128, pattern = "^[A-Za-z0-9_-]+$", description = "One ID per change; the same change again is answered as done. The token is sealed on the server and never returned.")),
+    responses((status = 200, description = "The provider saved or removed, as the server shows it (never its token)", body = ProviderResult),
+        (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Admins only", body = ApiError),
+        (status = 405, description = "Method not allowed", body = ApiError), (status = 409, description = "Request ID conflict", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),
+        (status = 503, description = "Commit could not be confirmed; retry the same request", body = ApiError), (status = 500, description = "Internal error; outcome may be unknown", body = ApiError)))]
+async fn change_provider(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>, headers: HeaderMap,
+    body: Result<Json<ProviderRequest>, JsonRejection>) -> Result<Json<ProviderResult>, ApiError> {
+    let Json(request) = body?;
+    sensitive(&viewer)?;
+    let id = one(&headers, "idempotency-key").unwrap_or_default().to_string();
+    tokio::task::spawn_blocking(move || state.api.change_provider(&request, &id, Actor::Staff { user_id: viewer.user_id }, "dashboard"))
+        .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The result could not be confirmed. Retry with the same request ID."))?
+        .map(Json).map_err(Into::into)
+}
+
+#[utoipa::path(post, path = "/panel/api/v1/provider/models", operation_id = "listProviderModels", tag = "Language model",
+    security(("staffSession" = [], "csrfToken" = [])), request_body = ModelsRequest,
+    responses((status = 200, description = "The models the provider lists; the saved token goes only to the saved URL. The call is audited (its host, never the token)", body = ModelList),
+        (status = 400, description = "Invalid request, or the provider could not be asked", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Admins only", body = ApiError),
+        (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),
+        (status = 503, description = "Stored data could not be read", body = ApiError), (status = 500, description = "Internal error", body = ApiError)))]
+async fn provider_models(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>, body: Result<Json<ModelsRequest>, JsonRejection>) -> Result<Json<ModelList>, ApiError> {
+    let Json(request) = body?;
+    tokio::task::spawn_blocking(move || state.api.provider_models(&request, Actor::Staff { user_id: viewer.user_id }, "dashboard"))
+        .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The models could not be listed."))?.map(Json).map_err(Into::into)
+}
+
+#[utoipa::path(post, path = "/panel/api/v1/provider/test", operation_id = "testProvider", tag = "Language model",
+    security(("staffSession" = [], "csrfToken" = [])), request_body = TestRequest,
+    responses((status = 200, description = "The test, step by step (a failed step is named in the result, not an error); the call is audited (its host, never the token)", body = TestResult),
+        (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Admins only", body = ApiError),
+        (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),
+        (status = 503, description = "Stored data could not be read or written", body = ApiError), (status = 500, description = "Internal error", body = ApiError)))]
+async fn test_provider(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>, body: Result<Json<TestRequest>, JsonRejection>) -> Result<Json<TestResult>, ApiError> {
+    let Json(request) = body?;
+    tokio::task::spawn_blocking(move || state.api.test_provider(&request, Actor::Staff { user_id: viewer.user_id }, "dashboard"))
+        .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The provider could not be tested."))?.map(Json).map_err(Into::into)
+}
+
+#[utoipa::path(get, path = "/panel/api/v1/npcs", operation_id = "listNpcs", tag = "Language model",
+    security(("staffSession" = [])), responses((status = 200, description = "The NPCs' names, for choosing which NPCs the model plays and speaks for", body = NpcList),
+        (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Forbidden", body = ApiError),
+        (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError), (status = 500, description = "Internal error", body = ApiError)))]
+async fn list_npcs(Extension(_viewer): Extension<Viewer>) -> Json<NpcList> { Json(NpcList::all()) }

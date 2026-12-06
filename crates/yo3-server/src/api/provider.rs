@@ -87,6 +87,16 @@ pub struct TestResult {
     pub recorded: bool,
 }
 
+/// The NPCs' names, for the picker of the NPCs the model plays and speaks for (the game's and ours).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct NpcList {
+    pub names: Vec<String>,
+}
+
+impl NpcList {
+    pub fn all() -> NpcList { NpcList { names: crate::npc::characters().iter().map(|c| c.name.clone()).collect() } }
+}
+
 fn invalid(e: impl ToString) -> MutationError { MutationError::new(MutationErrorCode::InvalidRequest, e.to_string()) }
 fn now() -> String { chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true) }
 

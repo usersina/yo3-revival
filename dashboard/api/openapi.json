@@ -4926,6 +4926,101 @@
         ]
       }
     },
+    "/panel/api/v1/npcs": {
+      "get": {
+        "tags": [
+          "Language model"
+        ],
+        "operationId": "listNpcs",
+        "responses": {
+          "200": {
+            "description": "The NPCs' names, for choosing which NPCs the model plays and speaks for",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ]
+      }
+    },
     "/panel/api/v1/problem-reports": {
       "get": {
         "tags": [
@@ -5188,6 +5283,481 @@
         },
         "security": [
           {
+            "staffSession": []
+          }
+        ]
+      }
+    },
+    "/panel/api/v1/provider": {
+      "get": {
+        "tags": [
+          "Language model"
+        ],
+        "operationId": "getProvider",
+        "responses": {
+          "200": {
+            "description": "The language-model provider NPCs may use: its URL and model, and only whether a token is saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Stored data could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Language model"
+        ],
+        "operationId": "changeProvider",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "One ID per change; the same change again is answered as done. The token is sealed on the server and never returned.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The provider saved or removed, as the server shows it (never its token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error; outcome may be unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Commit could not be confirmed; retry the same request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "staffSession": []
+          }
+        ]
+      }
+    },
+    "/panel/api/v1/provider/models": {
+      "post": {
+        "tags": [
+          "Language model"
+        ],
+        "operationId": "listProviderModels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The models the provider lists; the saved token goes only to the saved URL. The call is audited (its host, never the token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the provider could not be asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Stored data could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "staffSession": []
+          }
+        ]
+      }
+    },
+    "/panel/api/v1/provider/test": {
+      "post": {
+        "tags": [
+          "Language model"
+        ],
+        "operationId": "testProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The test, step by step (a failed step is named in the result, not an error); the call is audited (its host, never the token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Stored data could not be read or written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
             "staffSession": []
           }
         ]
@@ -8890,6 +9460,15 @@
           }
         ]
       },
+      "JsonMode": {
+        "type": "string",
+        "description": "How an endpoint takes a structured reply, best first.",
+        "enum": [
+          "json_schema",
+          "json_object",
+          "text"
+        ]
+      },
       "KeyAccountRequest": {
         "oneOf": [
           {
@@ -9128,6 +9707,52 @@
             "type": "string"
           }
         }
+      },
+      "ModelList": {
+        "type": "object",
+        "required": [
+          "models",
+          "listed",
+          "default_model",
+          "message"
+        ],
+        "properties": {
+          "default_model": {
+            "type": "string"
+          },
+          "listed": {
+            "type": "boolean",
+            "description": "Whether the provider has a list (when not, the form offers `default_model` to change)."
+          },
+          "message": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ModelsRequest": {
+        "type": "object",
+        "description": "The models a provider lists: the URL and token given, or the saved ones.",
+        "properties": {
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "ModerationRequest": {
         "oneOf": [
@@ -9374,6 +9999,21 @@
             "format": "int32",
             "maximum": 4294967295,
             "minimum": 0
+          }
+        }
+      },
+      "NpcList": {
+        "type": "object",
+        "description": "The NPCs' names, for the picker of the NPCs the model plays and speaks for (the game's and ours).",
+        "required": [
+          "names"
+        ],
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -9664,6 +10304,123 @@
             "format": "int32",
             "maximum": 4294967295,
             "minimum": 0
+          }
+        }
+      },
+      "ProviderRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The provider's URL and model; `token` replaces the saved token (empty: removes it; left out: keeps it).",
+            "required": [
+              "url",
+              "model",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "set"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "token": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No provider.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "clear"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A change to the provider."
+      },
+      "ProviderResult": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "message",
+          "provider"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderView"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ProviderView": {
+        "type": "object",
+        "description": "The provider as the API shows it: never its token, only whether one is saved.",
+        "required": [
+          "configured",
+          "url",
+          "model",
+          "token_saved",
+          "token_unreadable",
+          "default_model",
+          "message"
+        ],
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "default_model": {
+            "type": "string",
+            "description": "The model the form shows when the provider lists none."
+          },
+          "json_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonMode",
+                "description": "How the endpoint takes JSON, as its last test found."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "token_saved": {
+            "type": "boolean"
+          },
+          "token_unreadable": {
+            "type": "boolean",
+            "description": "A token is kept but the key file can't open it (a backup restored elsewhere): enter it again."
+          },
+          "url": {
+            "type": "string"
           }
         }
       },
@@ -10514,6 +11271,109 @@
             "type": "string"
           }
         }
+      },
+      "TestReport": {
+        "type": "object",
+        "description": "What a provider's test found, step by step: reachable, then the token accepted, then the model answering a\nschema-bound question.",
+        "required": [
+          "reachable",
+          "token_accepted",
+          "model_answered",
+          "message"
+        ],
+        "properties": {
+          "failed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The step that failed: `unreachable`, `token` or `model`."
+          },
+          "json_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonMode",
+                "description": "How the endpoint takes JSON (json_schema, json_object or text), once the model answered."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "model_answered": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many models the provider listed (none: it has no list).",
+            "minimum": 0
+          },
+          "ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The model's answer time, in milliseconds.",
+            "minimum": 0
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "token_accepted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TestRequest": {
+        "type": "object",
+        "description": "A provider's test: the URL, model and token given, or the saved ones.",
+        "properties": {
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "TestResult": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TestReport"
+          },
+          {
+            "type": "object",
+            "required": [
+              "recorded"
+            ],
+            "properties": {
+              "recorded": {
+                "type": "boolean",
+                "description": "The saved provider was tested and its JSON mode recorded."
+              }
+            }
+          }
+        ]
       },
       "TitleChoice": {
         "type": "object",

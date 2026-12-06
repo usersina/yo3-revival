@@ -62,15 +62,18 @@ fn committed_openapi_matches_the_router_without_starting_a_server() {
         ("/panel/api/v1/championships/create", "post", "createChampionship"),
         ("/panel/api/v1/championships/edit", "post", "editChampionship"),
         ("/panel/api/v1/championships/cancel", "post", "cancelChampionship"),
+        ("/panel/api/v1/provider", "get", "getProvider"),
+        ("/panel/api/v1/provider", "post", "changeProvider"),
+        ("/panel/api/v1/npcs", "get", "listNpcs"),
     ];
-    assert_eq!(paths.len(), 45);
+    assert_eq!(paths.len(), 49);
     for (path, method, id) in expected {
         let op = &generated["paths"][path][method];
         assert_eq!(op["operationId"], id);
         for status in ["400", "401", "403", "405", "413", "415", "500"] {
             assert_eq!(op["responses"][status]["content"]["application/json"]["schema"]["$ref"], "#/components/schemas/ApiError", "{path} {status}");
         }
-        if method == "post" {
+        if method == "post" && !path.ends_with("/models") && !path.ends_with("/test") {
             assert!(op["parameters"].as_array().unwrap().iter().any(|p| p["name"] == "Idempotency-Key" && p["in"] == "header" && p["required"] == true));
         }
     }
@@ -877,4 +880,74 @@ async fn staff_read_the_logs_players_launchers_sent() {
     assert!(one.body["text"].as_str().unwrap().contains("server saw it"));
     assert_eq!(b.call("GET", "/panel/api/v1/problem-reports/R-AAAA-BBBB", json!(null)).await.status, 404);
     assert_eq!(b.call("GET", "/panel/api/v1/problem-reports/not-an-id", json!(null)).await.status, 400);
+}
+
+/// A fake OpenAI-compatible provider on its own thread: it takes only the bearer token `sk-dashboard-secret`.
+fn fake_provider() -> String {
+    use axum::{Router, http::{HeaderMap, StatusCode}, routing::{get, post}};
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async move {
+            let ok = |h: &HeaderMap| h.get("authorization").and_then(|v| v.to_str().ok()) == Some("Bearer sk-dashboard-secret");
+            let app = Router::new()
+                .route("/v1/models", get(move |h: HeaderMap| async move { if !ok(&h) { return (StatusCode::UNAUTHORIZED, "bad key".to_string()) }
+                    (StatusCode::OK, json!({ "data": [{ "id": "qwen3:8b" }, { "id": "llama3.2" }] }).to_string()) }))
+                .route("/v1/chat/completions", post(move |h: HeaderMap, _body: String| async move { if !ok(&h) { return (StatusCode::UNAUTHORIZED, "bad key".to_string()) }
+                    (StatusCode::OK, json!({ "choices": [{ "message": { "role": "assistant", "content": "{\"ok\": true}" } }] }).to_string()) }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            tx.send(listener.local_addr().unwrap()).unwrap();
+            axum::serve(listener, app).await.unwrap();
+        });
+    });
+    format!("http://{}/v1", rx.recv().unwrap())
+}
+
+#[tokio::test]
+async fn only_an_admin_sets_lists_and_tests_the_language_model_provider_and_its_token_never_comes_back() {
+    let mut b = Browser::new("provider").await;
+    let (provider, models, test, npcs) = ("/panel/api/v1/provider", "/panel/api/v1/provider/models", "/panel/api/v1/provider/test", "/panel/api/v1/npcs");
+    for (method, path) in [("GET", provider), ("POST", models), ("POST", test), ("GET", npcs)] { assert_eq!(b.call(method, path, json!({})).await.status, 401, "{path}: no session"); }
+    // Pegasus is the admin, Croquet a moderator.
+    b.sign_in("Croquet").await;
+    let fake = fake_provider();
+    let set = json!({ "kind": "set", "url": fake, "model": "qwen3:8b", "token": "sk-dashboard-secret" });
+    assert_eq!(b.call("GET", provider, json!(null)).await.status, 403);
+    assert_eq!(b.call("POST", provider, set.clone()).await.status, 403);
+    assert_eq!(b.call("POST", provider, json!({ "kind": "clear" })).await.status, 403);
+    assert_eq!(b.call("POST", models, json!({ "url": fake })).await.status, 403);
+    assert_eq!(b.call("POST", test, json!({ "url": fake })).await.status, 403);
+    let names = b.call("GET", npcs, json!(null)).await;
+    assert!(names.status == 200 && names.body["names"].as_array().unwrap().iter().any(|n| n == "Dartz"), "any staff may read the NPCs' names: {}", names.body);
+
+    b.sign_in("Pegasus").await;
+    let none = b.call("GET", provider, json!(null)).await;
+    assert_eq!((none.status, none.body["configured"].as_bool(), none.body["token_saved"].as_bool()), (200, Some(false), Some(false)), "{}", none.body);
+    assert_eq!(b.raw("POST", provider, &set.to_string(), "").await.status, 400, "a change needs its request ID");
+    assert_eq!(b.call("POST", provider, json!({ "kind": "set", "url": "ftp://x", "model": "m" })).await.status, 400);
+    assert_eq!(b.call("POST", provider, json!({ "kind": "set", "url": fake, "model": "m", "extra": 1 })).await.status, 400);
+    let saved = b.call("POST", provider, set.clone()).await;
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    assert_eq!((saved.body["provider"]["configured"].as_bool(), saved.body["provider"]["token_saved"].as_bool(), saved.body["provider"]["model"].as_str()), (Some(true), Some(true), Some("qwen3:8b")));
+    assert_eq!(b.call("POST", provider, set.clone()).await.body, saved.body, "a retry is answered as done");
+    assert_eq!(b.call("POST", provider, json!({ "kind": "set", "url": fake, "model": "other" })).await.status, 409, "the same request ID with other input");
+    let read = b.call("GET", provider, json!(null)).await;
+    assert_eq!((read.status, read.body["token_saved"].as_bool(), read.body["url"].as_str()), (200, Some(true), Some(fake.as_str())));
+
+    // The saved token goes only to the saved address: the model list and the test work for it, not for another one.
+    let listed = b.call("POST", models, json!({})).await;
+    assert_eq!((listed.status, listed.body["listed"].as_bool(), listed.body["models"].as_array().map(Vec::len)), (200, Some(true), Some(2)), "{}", listed.body);
+    let other = fake.replacen("127.0.0.1", "localhost", 1);
+    assert_eq!(b.call("POST", models, json!({ "url": other })).await.status, 400, "another address never gets the saved token");
+    let tested = b.call("POST", test, json!({})).await;
+    assert_eq!((tested.status, tested.body["failed"].is_null(), tested.body["model_answered"].as_bool(), tested.body["recorded"].as_bool()), (200, true, Some(true), Some(true)), "{}", tested.body);
+    let refused = b.call("POST", test, json!({ "token": "wrong" })).await;
+    assert_eq!((refused.status, refused.body["failed"].as_str()), (200, Some("token")), "{}", refused.body);
+
+    let audit = b.call("GET", "/panel/api/v1/audit", json!(null)).await;
+    let ops: Vec<&str> = audit.body["entries"].as_array().unwrap().iter().filter_map(|e| e["operation"].as_str()).filter(|o| o.contains("provider")).collect();
+    assert_eq!(ops, ["provider-test", "provider-test", "provider-models", "provider-models", "set-provider"], "every call out is audited: {}", audit.body);
+    let cleared = b.raw("POST", provider, &json!({ "kind": "clear" }).to_string(), "Idempotency-Key: dashboard-clear-00000001\r\n").await;
+    assert_eq!((cleared.status, cleared.body["provider"]["configured"].as_bool()), (200, Some(false)), "{}", cleared.body);
+    let everything = [&none.body, &saved.body, &read.body, &listed.body, &tested.body, &refused.body, &cleared.body, &b.call("GET", "/panel/api/v1/audit", json!(null)).await.body].map(Value::to_string).join("\n");
+    assert!(!everything.contains("sk-dashboard-secret") && !everything.contains("wrong"), "no answer or audit row holds a token");
 }
