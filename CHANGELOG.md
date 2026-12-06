@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.45 (2026-12-06)
 
 - **Check the field means look at the field.** After your three quick clicks, answering **Yes** to "Check the field?"
   now closes the question and keeps the duel paused, so you can look over the whole field and open the piles.
