@@ -165,6 +165,7 @@ test('every workspace keeps table data and actions readable without sideways scr
       '/reports',
       '/events',
       '/championship',
+      '/npcs',
       '/audit',
       '/logs',
       '/backups',

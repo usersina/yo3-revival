@@ -17,6 +17,7 @@ const pages = [
   ['Reports', '/reports'],
   ['Events', '/events'],
   ['Championship', '/championship'],
+  ['NPC language model', '/npcs'],
   ['Audit log', '/audit'],
   ['Server logs', '/logs'],
   ['Problem reports', '/problem-reports'],

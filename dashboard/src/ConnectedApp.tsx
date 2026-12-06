@@ -39,6 +39,9 @@ const ConnectedEvents = lazy(() =>
 const ConnectedChampionships = lazy(() =>
   import('./ConnectedChampionships').then((m) => ({ default: m.ConnectedChampionships })),
 )
+const ConnectedNpcs = lazy(() =>
+  import('./ConnectedNpcs').then((m) => ({ default: m.ConnectedNpcs })),
+)
 const ConnectedAudit = lazy(() =>
   import('./ConnectedAudit').then((m) => ({ default: m.ConnectedAudit })),
 )
@@ -163,6 +166,10 @@ function Workspace() {
         'Championship',
         'Schedule the map’s Championship and see who entered and who won.',
       ],
+      '/npcs': [
+        'NPC language model',
+        'Let an AI model play and talk for the NPCs, and choose which NPCs and how far.',
+      ],
       '/audit': ['Audit log', 'Persisted administrative changes and saved outcomes.'],
       '/logs': ['Server logs', 'Recent output from this server process.'],
       '/problem-reports': [
@@ -218,6 +225,7 @@ function Workspace() {
               {pathname === '/reports' && <ConnectedReports session={user} />}
               {pathname === '/events' && <ConnectedEvents session={user} />}
               {pathname === '/championship' && <ConnectedChampionships session={user} />}
+              {pathname === '/npcs' && <ConnectedNpcs session={user} />}
               {pathname === '/audit' && <ConnectedAudit />}
               {pathname === '/logs' && <ConnectedLogs />}
               {pathname === '/problem-reports' && <ConnectedProblemReports />}
