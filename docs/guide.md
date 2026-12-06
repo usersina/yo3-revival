@@ -160,7 +160,7 @@ the files, so a running server is not touched.
 
 ## NPC minds: the language-model provider
 
-Since #120 (Unreleased). NPCs can play and speak with a language model (#117): one OpenAI-compatible endpoint for the
+Since #120 (Unreleased). Desktop sets up your own server's provider and these settings in Settings → Singleplayer → NPCs ([guide](launcher.md#npc-minds)). NPCs can play and speak with a language model (#117): one OpenAI-compatible endpoint for the
 whole server (Ollama, LM Studio, llama.cpp's server, vLLM, OpenRouter, OpenAI and the like). The server keeps one
 provider: its URL, its model and its API token. The token is sealed (AES-256-GCM) with `data/model-provider.key`
 (made at first use, readable by the host's user only, never in a backup), and it never comes back out: not in the

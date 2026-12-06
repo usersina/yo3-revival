@@ -20,6 +20,10 @@ Older entries describe their release at the time. For current setup, use the [RE
   `provider-models` lists its models and `test-provider` checks it answers. An API token is read from piped stdin,
   kept encrypted and never shown again. The new `npc-llm-*` settings are all off, and NPCs don't use the model yet:
   that comes with the next steps of NPC minds ([guide](docs/guide.md#npc-minds-the-language-model-provider)).
+- **Set up the NPCs' language model in the launcher.** Settings → Singleplayer → **NPCs** sets up your own server's
+  model: type its address, pick one of the models it lists, add a key if it needs one and **Test** it step by step.
+  Then choose how NPCs play with it, whether they talk with it, which NPCs (tick them in a list) and its limits
+  ([guide](docs/launcher.md#npc-minds)).
 
 ## v0.1.45 (2026-12-06)
 

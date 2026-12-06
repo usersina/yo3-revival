@@ -5,6 +5,7 @@ mod app;
 mod error_presentation;
 mod external;
 mod help;
+mod minds;
 mod home;
 mod host;
 mod multi;

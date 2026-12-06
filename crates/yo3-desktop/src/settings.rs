@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 use yo3_desktop::{Settings, direct, pictures, updates};
 use yo3_skin::{BODY_BOLD, Bar, DISPLAY, Icon, Kind, color, pill};
 use crate::app::{Ctx, dot, job};
-use crate::{error_presentation, home, multi};
+use crate::{error_presentation, home, minds, multi};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Section { #[default] Game, Accounts, Singleplayer, Advanced, About }
@@ -92,6 +92,8 @@ pub enum Message {
     ShortcutDone(Result<(), String>),
     /// Handled by the window: Settings → Accounts' messages go to the Multiplayer tab.
     Account(multi::Message),
+    /// Settings → Singleplayer → NPCs (#126).
+    Minds(minds::Message),
     BackUp,
     BackedUp(Result<(), String>),
     /// Handled by the window: the backups dialog.
@@ -282,6 +284,8 @@ pub struct State {
     dialog: Option<Dialog>,
     /// The switch went on before the pictures were counted: offer them when the count is in.
     offer_when_counted: bool,
+    /// The NPCs group: your own server's language model and the settings that use it (#126).
+    minds: minds::State,
 }
 
 /// One choice of the Revival list: the server's `revival-rule` value and what the list shows (docs/rules-privacy.md,
@@ -306,7 +310,7 @@ impl State {
     pub fn new(ctx: &Ctx, section: Section) -> Self {
         Self { section, note: None, busy: None, direct: Direct::Unknown, prefix: ctx.settings.wine_prefix.clone(), wine: ctx.settings.wine_binary.clone(),
             confirm_reset: false, confirm_game_reset: false, confirm_unlock: false, collection: None, decks: vec![], banlists: vec![], confirm_banlist: None, show_decks: false, show_banlists: false, licences: false, update: None, shortcut: yo3_desktop::shortcut::exists(),
-            moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, destiny: None, defense: None, debug: None, revival: None, dialog: None, offer_when_counted: false }
+            moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, destiny: None, defense: None, debug: None, revival: None, dialog: None, offer_when_counted: false, minds: minds::State::default() }
     }
 
     /// The pictures download in progress, taken out as Settings closes: the window keeps it (and its messages) until
@@ -318,11 +322,11 @@ impl State {
 
     /// Whether Settings' own dialog is open: Escape closes it before it leaves Settings.
     /// A dialog of Settings' own is open: the card pictures' offer, or a question before something that can't be undone.
-    pub fn has_dialog(&self) -> bool { self.dialog.is_some() || self.confirming() }
+    pub fn has_dialog(&self) -> bool { self.dialog.is_some() || self.confirming() || self.minds.dialog.is_some() }
     fn confirming(&self) -> bool { self.confirm_reset || self.confirm_unlock || self.confirm_game_reset || self.confirm_banlist.is_some() }
 
     /// The first tasks: what direct start is like now, and how many anime pictures there are.
-    pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_anime(ctx), self.read_destiny(ctx), self.read_defense(ctx), self.read_debug(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx)]) }
+    pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_anime(ctx), self.read_destiny(ctx), self.read_defense(ctx), self.read_debug(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx), self.minds.start(ctx).map(Message::Minds)]) }
 
     /// Unlock all cards' count (your cards out of all) and its button: Unlock… until every card was unlocked once, then
     /// All cards unlocked (greyed out) until an update adds cards, which Unlock N new gives.
@@ -842,8 +846,14 @@ impl State {
             Message::RevivalSet(Err(error)) => { self.busy = None; self.fail(ctx, &error) }
             // Closing the offer never stops a download: it goes on with its bar in Settings and its toast at the end.
             // Cancel, the ×, Escape: whichever dialog is open closes.
+            Message::Minds(message) => {
+                let (task, outcome) = self.minds.update(message, ctx);
+                match outcome { Some(minds::Outcome::Good(sentence)) => self.good(sentence), Some(minds::Outcome::Fail(error)) => self.told(error), None => {} }
+                return task.map(Message::Minds);
+            }
             Message::PicturesDialogClose => {
                 self.dialog = None;
+                self.minds.dialog = None;
                 (self.confirm_reset, self.confirm_unlock, self.confirm_game_reset, self.confirm_banlist) = (false, false, false, None);
             }
             Message::GetPictures => {
@@ -954,6 +964,7 @@ impl State {
         let mut layers = iced::widget::Stack::new().push(screen);
         if let Some(dialog) = &self.dialog { layers = layers.push(yo3_skin::modal_layer(self.pictures_dialog(dialog), Message::PicturesDialogClose)) }
         else if let Some(confirm) = self.confirm_dialog() { layers = layers.push(yo3_skin::modal_layer(confirm, Message::PicturesDialogClose)) }
+        else if let Some(dialog) = self.minds.dialog() { layers = layers.push(yo3_skin::modal_layer(dialog.map(Message::Minds), Message::Minds(minds::Message::Close))) }
         else if self.section == Section::Accounts && let Some((dialog, close)) = home.multi.account_dialog() {
             layers = layers.push(yo3_skin::modal_layer(dialog.map(Message::Account), Message::Account(close)));
         }
@@ -1164,6 +1175,7 @@ impl State {
                 yo3_skin::setting_tip("Banlist", "One of your own banlists, picked in the game's Edit Deck → Change Regulations, replaces it for your duels against the computer. From the next PLAY.",
                     if playing { "Change it while the game is closed." } else { "Your own server checks decks against it." }, Some(banlist), None),
             ]),
+            self.minds.group().map(Message::Minds),
             yo3_skin::setting_group("Your data", vec![
                 yo3_skin::setting("Backups", "One from each of your server's last starts.",
                     Some(row![yo3_skin::icon_button(Icon::Folder, Some(Message::OpenData), "Open the data folder", false),
