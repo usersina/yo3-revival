@@ -29,6 +29,9 @@ pub trait Brain: Send {
     fn name(&self) -> &'static str;
     /// The answer to the engine's pending `prompt` for the NPC's seat, given back to the engine with `respond`.
     fn decide(&mut self, engine: &mut Engine, prompt: &Json) -> io::Result<Json>;
+    /// The engine's messages of each step, in order, before its prompt is answered: for a brain that follows the duel
+    /// beyond what the engine's state query says (the turn, the chain: `decision::Track`). Nothing for the duel bot.
+    fn observe(&mut self, _messages: &[Json]) {}
 }
 
 /// The duel bot (crates/yo3-engine/src/bot): the engine's `think` with the character's style, which also names the

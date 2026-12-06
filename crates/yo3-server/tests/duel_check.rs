@@ -3,6 +3,7 @@
 //! view (a model of its card manager, fed the commands the translator sends) compared with the engine after every engine
 //! step. A difference fails with the seed, the step and the engine messages before it. Skipped unless engine/fetch.sh
 //! has run. `YO3_CHECK_DUELS=n` plays n duels per test instead of 30 (8 tests); `YO3_CHECK_SEED=s` replays seed s alone.
+//! The random brain (#119): `YO3_CHECK_DECISIONS=n` duels per part (4 parts, 75 by default: 300 duels).
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -388,4 +389,54 @@ fn a_profile_that_differs_from_the_engine_fails_the_duel_check() {
         selfplay::play_anime(&dir, seed, decks, 0, false).unwrap_or_else(|e| panic!("seed {seed} with the right profile:\n{e}"));
     }
     assert!(caught > 0, "no duel put a profile monster on the field, or the check does not look at them");
+}
+
+/// The random brain (#119, `decision::RandomBrain`): at every decision of the kinds `decision::Decision` names (a Main
+/// Phase action, a battle command, a chain, a yes or no, an effect's option, one target) each team plays a random option
+/// of the Decision, so every option the NPC could be offered is played through the engine and the client's view, which
+/// must follow it (no refused answer, no drift). Even seeds put Pegasus' sight on one side. The bot answers the rest.
+fn random_decisions(part: u64) {
+    let Some(dir) = engine_dir() else { return };
+    let per: u64 = std::env::var("YO3_CHECK_DECISIONS").ok().and_then(|n| n.parse().ok()).unwrap_or(75);
+    let pegasus = yo3_server::npc::style("Maximillion Pegasus");
+    let (mut failures, mut kinds, mut bot_prompts) = (vec![], BTreeMap::<&str, u32>::new(), 0);
+    for seed in part * per..(part + 1) * per {
+        let (a, b) = (selfplay::deck(seed * 2), selfplay::deck(seed * 2 + 1));
+        let decks = [(&a.0[..], &a.1[..]), (&b.0[..], &b.1[..])];
+        let styles = [serde_json::Value::Null, if seed % 2 == 0 { pegasus.clone() } else { serde_json::Value::Null }];
+        match selfplay::play_random_brains(&dir, seed, decks, false, styles, (seed % 2) as usize) {
+            Ok(played) => {
+                bot_prompts += played.bot_prompts;
+                for (k, n) in played.decisions {
+                    *kinds.entry(k).or_default() += n;
+                }
+            }
+            Err(e) => failures.push(e),
+        }
+    }
+    eprintln!("random decisions of part {part}: {kinds:?}, {bot_prompts} prompts left to the bot");
+    assert!(failures.is_empty(), "{} of {per} duel(s) failed:\n{}", failures.len(), failures.join("\n\n"));
+    for kind in yo3_server::decision::Kind::ALL {
+        assert!(kinds.get(kind.name()).copied().unwrap_or(0) > 0 || per < 20, "no {} decision was made in {per} duels: {kinds:?}", kind.name());
+    }
+}
+
+#[test]
+fn random_decisions_0() {
+    random_decisions(0);
+}
+
+#[test]
+fn random_decisions_1() {
+    random_decisions(1);
+}
+
+#[test]
+fn random_decisions_2() {
+    random_decisions(2);
+}
+
+#[test]
+fn random_decisions_3() {
+    random_decisions(3);
 }

@@ -1043,6 +1043,7 @@ impl DuelSession {
             if let Some(model) = self.check.as_mut() { model.observe_engine(&a.messages); }
             self.history.extend(a.messages.iter().cloned());
             out.extend(translator.events(&a.messages));
+            self.mind.brain.observe(&a.messages);
             if let Some((b, ..)) = self.mind.banter.as_mut() {
                 said.extend(b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world }));
             }

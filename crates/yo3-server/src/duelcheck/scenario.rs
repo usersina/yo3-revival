@@ -103,6 +103,23 @@ pub fn card(name: &str) -> u16 {
     }
 }
 
+/// The client's card names by id (the inverse of [`card`]'s table): what the duel's prompts for a model name cards by.
+pub fn card_names() -> HashMap<u16, String> {
+    let engine = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    let mut names: HashMap<u16, String> = HashMap::new();
+    let table = std::fs::read_to_string(engine.join("anime/cards.tsv")).expect("engine/anime/cards.tsv");
+    for line in table.lines().skip(1) {
+        let mut cols = line.split('\t');
+        if let (Some(Ok(cid)), Some(name)) = (cols.next().map(str::parse::<u16>), cols.next()) {
+            names.insert(cid, name.to_string());
+        }
+    }
+    for added in yo3_data::added::Added::load(&engine).expect("engine/added-cards.json").cards {
+        names.insert(added.cid, added.name);
+    }
+    names
+}
+
 /// The engine's card type of a Konami id (its card data, asked before the duel starts), for where a spawned card is
 /// kept first. The scenario's own engine answers: a second engine for it cost each scenario test an engine start.
 fn engine_type(engine: &mut Engine, cid: u16) -> Option<u64> {
@@ -313,6 +330,16 @@ impl Scenario {
             })
             .collect();
         format!("{}\nmessage types of the last steps: [{}]", teams.join("\n"), self.trail.join(" | "))
+    }
+
+    /// The duel bot's answer to the prompt (the engine's `think` with `style`), without playing it.
+    pub fn think(&mut self, style: Json) -> Result<Json, String> {
+        self.engine.think(style).map_err(|e| e.to_string())
+    }
+
+    /// [`think`](Self::think) and what the bot's look-ahead tried (`"explain": true`).
+    pub fn think_explained(&mut self, style: Json) -> Result<(Json, crate::engine::Explained), String> {
+        self.engine.think_explained(style).map_err(|e| e.to_string())
     }
 
     /// The engine's last message: the prompt waiting for an answer.

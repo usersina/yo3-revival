@@ -36,6 +36,7 @@ pub mod banlists;
 pub mod player_banlists;
 pub mod banter;
 pub mod mind;
+pub mod decision;
 pub mod llm_voice;
 pub mod model;
 pub mod translate;

@@ -925,6 +925,9 @@ pub mod selfplay {
         pub winner: Option<u64>,
         /// The duel bot's longest answer, in milliseconds ([`play_bots`]).
         pub longest_thought_ms: u64,
+        /// The decisions the random brains made by kind (`decision::Kind::name`), and the prompts they left to the bot.
+        pub decisions: BTreeMap<&'static str, u32>,
+        pub bot_prompts: u32,
     }
 
     /// Follows the chain to the card whose effect resolves, for the effect coverage. A result is visible when, while a
@@ -1038,6 +1041,9 @@ pub mod selfplay {
         /// The duel bot answers for each engine team with this style (an NPC's, `crate::npc::style`; null the default)
         /// instead of the random player: the custom NPCs' self-play ([`play_bots`]).
         pub bots: Option<[Json; 2]>,
+        /// With `bots`: each team's choices at the decisions of `crate::decision` are random options of the Decision, by
+        /// this seed (`decision::RandomBrain`), the bot's for every other prompt (#119). A refused answer fails the duel.
+        pub random_brain: Option<u64>,
         /// Tag duels (#97): each engine team's partner's (main, extra) as CARD_Prop rows.
         pub partners: Option<[(Vec<u16>, Vec<u16>); 2]>,
     }
@@ -1175,7 +1181,7 @@ pub mod selfplay {
             expect: HashMap::new(),
             lp: None,
             focus: None,
-            bots: None,
+            bots: None, random_brain: None,
             partners: None,
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
@@ -1200,7 +1206,7 @@ pub mod selfplay {
             expect: HashMap::new(),
             lp: None,
             focus: None,
-            bots: None,
+            bots: None, random_brain: None,
             partners: Some(partners),
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
@@ -1226,7 +1232,7 @@ pub mod selfplay {
             expect: HashMap::new(),
             lp: None,
             focus: None,
-            bots: None,
+            bots: None, random_brain: None,
             partners: None,
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
@@ -1338,7 +1344,7 @@ pub mod selfplay {
             },
             lp,
             focus: None,
-            bots: None,
+            bots: None, random_brain: None,
             partners: None,
         })
     }
@@ -1351,7 +1357,7 @@ pub mod selfplay {
         } else {
             let (cards, tokens) = plain_cards(dir, &decks);
             CardData { cards, tokens, names: HashMap::new(), tuners: tuners(dir, &decks, false)?, anime: false,
-                house: crate::engine::House::OFFICIAL, expect: HashMap::new(), lp: None, focus: None, bots: None, partners: None }
+                house: crate::engine::House::OFFICIAL, expect: HashMap::new(), lp: None, focus: None, bots: None, random_brain: None, partners: None }
         };
         data.focus = Some(card);
         play_with(dir, seed, decks, &data, [&[card], &[]], (seed % 2) as usize, false)
@@ -1513,6 +1519,12 @@ pub mod selfplay {
         let mut played = Played::default();
         let mut links = super::promises::Links::default();
         let mut effects = Effects::default();
+        // The random brains (#119): one for each team, each following the engine's messages as the live duel's brain does.
+        let mut brains: Option<[crate::decision::RandomBrain; 2]> = data.random_brain.zip(data.bots.as_ref()).map(|(dice, styles)| {
+            let names = std::sync::Arc::new(crate::duelcheck::scenario::card_names());
+            [0, 1].map(|team| crate::decision::RandomBrain::new(styles[team].clone(), names.clone(), dice ^ (team as u64 + 1) << 32))
+        });
+        let mut given: Json = Json::Null;
         let mut prompt: Option<Json> = None;
         let mut retries = 0;
         let mut actions = 0;
@@ -1534,6 +1546,9 @@ pub mod selfplay {
                 return Err(format!("seed {seed}, step {}: the engine reported {:?}", played.steps, a.errors));
             }
             model.observe_engine(&a.messages);
+            for brain in brains.iter_mut().flatten() {
+                crate::mind::Brain::observe(brain, &a.messages);
+            }
             if std::env::var_os("YO3_CHECK_TRACE").is_some() {
                 for m in &a.messages {
                     eprintln!("step {}: {m}", played.steps);
@@ -1602,10 +1617,13 @@ pub mod selfplay {
             }
             if a.status != "await" || played.turns > MAX_TURNS {
                 played.ended = a.status == "end";
+                tally(&brains, &mut played);
                 return Ok(played);
             }
             let last = a.messages.last().cloned().unwrap_or(Json::Null);
-            let response = if last["type"].as_u64() == Some(msg::RETRY) {
+            let response = if last["type"].as_u64() == Some(msg::RETRY) && brains.is_some() {
+                return Err(fail(vec![format!("the engine refused the answer {given} to {}", prompt.as_ref().map(short).unwrap_or_default())]));
+            } else if last["type"].as_u64() == Some(msg::RETRY) {
                 // The core refused the last answer: the safe one this time, a few times at most.
                 retries += 1;
                 if retries > 4 {
@@ -1682,7 +1700,12 @@ pub mod selfplay {
             let thought = match style {
                 Some(style) => {
                     let started = std::time::Instant::now();
-                    let json = engine.think(style).map_err(|e| format!("seed {seed}, step {}: the bot: {e}", played.steps))?;
+                    let team = Ask::lenient(&last).ok().flatten().map_or(0, |a| a.player() as usize & 1);
+                    let json = match brains.as_mut() {
+                        Some(brains) => crate::mind::Brain::decide(&mut brains[team], &mut engine, &last),
+                        None => engine.think(style),
+                    }.map_err(|e| format!("seed {seed}, step {}: the bot: {e}", played.steps))?;
+                    given = json.clone();
                     played.longest_thought_ms = played.longest_thought_ms.max(started.elapsed().as_millis() as u64);
                     Some(json)
                 }
@@ -1706,7 +1729,18 @@ pub mod selfplay {
                 }
             }
         }
+        tally(&brains, &mut played);
         Ok(played)
+    }
+
+    /// What the random brains decided, into `played`.
+    fn tally(brains: &Option<[crate::decision::RandomBrain; 2]>, played: &mut Played) {
+        for brain in brains.iter().flatten() {
+            for (kind, n) in &brain.tally {
+                *played.decisions.entry(kind.name()).or_default() += n;
+            }
+            played.bot_prompts += brain.bot_prompts;
+        }
     }
 
     /// A duel the bot plays on both sides, each with its own style (`styles`, by engine team; team 0 goes first), under
@@ -1714,6 +1748,18 @@ pub mod selfplay {
     /// self-play (`tests/custom_npc_selfplay.rs`).
     pub fn play_bots(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], anime: bool, styles: [Json; 2], client_team: usize)
         -> Result<Played, String> {
+        play_brains(dir, seed, decks, anime, styles, client_team, None)
+    }
+
+    /// [`play_bots`] with random decisions (#119): at every decision of `crate::decision` each team plays a random option
+    /// of the Decision (`decision::RandomBrain`, dice from `dice`), the bot answers the rest. A refused answer fails the duel.
+    pub fn play_random_brains(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], anime: bool, styles: [Json; 2], client_team: usize)
+        -> Result<Played, String> {
+        play_brains(dir, seed, decks, anime, styles, client_team, Some(seed))
+    }
+
+    fn play_brains(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], anime: bool, styles: [Json; 2], client_team: usize,
+        random: Option<u64>) -> Result<Played, String> {
         let mut data = if anime {
             anime_data(dir, &decks, |_| {}, Some(8000))?
         } else {
@@ -1725,6 +1771,7 @@ pub mod selfplay {
             CardData { cards, tokens, tuners: tuners(dir, &decks, false)?, lp: Some(8000), ..CardData::default() }
         };
         data.bots = Some(styles);
+        data.random_brain = random;
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, false)
     }
 
