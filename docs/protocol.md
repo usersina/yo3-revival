@@ -2646,7 +2646,12 @@ effect at its monster's zone; a place the client lacks at the centre, **guess**)
 MSG_CHAIN_SOLVING {chain_size}, which the engine sends link by link from the last. Live (two Set Trap Holes
 chained to the CPU's summon, twice): ChainSet `{0, 5, 1}` and `{0, 6, 2}` showed the numbered links 1 and 2 over
 both cards, ChainRun `{0, 0, 2}` and `{0, 0, 1}` played the chain banner and faded each number, Trap Hole destroyed
-the monster, and the duel went on.
+the monster, and the duel went on. The link list grows as needed (`0x501640` appends), and the numbers are drawn from the ten digit pictures
+`data/effect/chain_num0.png`–`chain_num9.png`. **Live** (2026-12-06, `--duel-check`): 11-link chains, with D.D. Crows'
+links in the hand (zone `0xB`) and free-chain Traps Set beside Dark Hole, showed "10" and "11" whole and resolved last
+link first, with no drift. The trigger chain after (Dandylion, Witch of the Black Forest and Sangan in the Graveyard)
+put its links over the Graveyards, under each pile's count. The scenario test
+`card_scenarios.rs` `a_twelve_link_chain_resolves_last_link_first` builds 12 links under the duel check.
 
 The duel's end: ocgcore's WIN {winning team, reason} becomes command 2 {result, reason}. DuelScene keeps the result at
 MainGamen `+0x81C` and its 1 ↔ 2 swap as the opponent's, and adds a DuelEndEffect (`0x5083A0`) that plays

@@ -791,3 +791,55 @@ fn two_optional_triggers_at_the_turns_start_are_asked_at_the_event_level() {
     assert_eq!(chain_level(&mut s, 1), Some(3), "the dialog at the event level, which the default option asks: {}", s.context());
     clean(&s);
 }
+
+/// The longest chain one player can build here: Dark Hole, then the four free-chain Traps Set beside it and seven
+/// D.D. Crows from the hand on top (12 links, numbers past 9, links in the hand), each Crow aimed at the opponent's
+/// Graveyard. The chain resolves link 12 first: the first Crow banishes, the rest find their target gone, the Traps draw,
+/// and Dark Hole's destroyed monsters start the next chain. Both clients' models follow every step. Live (2026-12-06):
+/// the client showed 11-link chains ("10" and "11" drawn whole) and resolved them in order.
+#[test]
+fn a_twelve_link_chain_resolves_last_link_first() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::Spawn;
+    let Some(dir) = engine_dir() else { return };
+    let (hole, crow) = (card("Dark Hole"), card("D.D. Crow"));
+    // Threatening Roar would not do: its script offers it only in the opponent's turn.
+    let traps = [card("Jar of Greed"), card("Reckless Greed"), card("Waboku"), card("Jar of Greed")];
+    let mut field: Vec<String> = traps.iter().map(|t| format!("0:szone-set:{t}")).collect();
+    field.push(format!("0:hand:{hole}"));
+    field.extend((0..7).map(|_| format!("0:hand:{crow}")));
+    for name in ["Sangan", "Witch of the Black Forest", "Card Trooper", "Dandylion"] {
+        field.push(format!("0:mzone:{}", card(name)));
+    }
+    field.push(format!("1:mzone:{}", card("Sangan")));
+    for name in ["Kuriboh", "Mystic Tomato", "Pyramid Turtle", "Celtic Guardian", "Giant Germ", "Shining Angel"] {
+        field.push(format!("1:grave:{}", card(name)));
+    }
+    let spawns = Spawn::parse_list(&field.join(",")).unwrap();
+    let mut s = Scenario::start_field(&dir, 3, 8000, [(&[KURIBOH; 40], &[]), (&[KURIBOH; 40], &[])], &spawns).unwrap();
+    let mut plan = vec![Activate(hole)];
+    plan.extend(traps.iter().map(|&t| Chain(t)));
+    plan.extend((0..7).map(|_| Chain(crow)));
+    // Stopped at the chance after the last Crow: all twelve links are still on the chain.
+    let armed = std::cell::Cell::new(false);
+    let last_crow = |p: &serde_json::Value| p["selects"].as_array().is_some_and(|v| v.iter().filter(|c| c["cid"] == crow).count() == 1);
+    s.run_to(&plan, |p| {
+        let chance = p["type"] == 16;
+        if chance && armed.get() { return true }
+        if chance && p["player"] == 0 && last_crow(p) { armed.set(true) }
+        false
+    }).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "hand", crow), 0, "{}", s.context());
+    let on_chain = s.state()[0]["szone"].as_array().map_or(0, |z| z.iter().filter(|c| c["position"] == 5 || c["position"] == 1).count());
+    assert_eq!(on_chain, 5, "the four Traps and Dark Hole face up, none resolved yet: {}", s.context());
+    s.run(&[]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "grave", crow), 7, "every Crow went as its cost: {}", s.context());
+    for (t, n) in [(traps[0], 2), (traps[1], 1), (traps[2], 1), (hole, 1)] {
+        assert_eq!(s.count(0, "grave", t), n, "{t} resolved: {}", s.context());
+    }
+    let tokens = s.state()[0]["mzone"].as_array().map_or(0, |m| m.iter().filter(|c| c["name"] == "Fluff Token").count());
+    assert_eq!(tokens, 2, "Dandylion's trigger, the chain after: {}", s.context());
+    assert!(s.state()[1]["removed"].as_array().is_some_and(|r| !r.is_empty()), "a Crow banished: {}", s.context());
+}
