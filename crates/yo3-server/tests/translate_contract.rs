@@ -643,7 +643,8 @@ fn an_lp_change_beyond_99999_reaches_the_client_as_99999() {
     // The client counts its LP display through every change it is shown (DuelCockpit 0x502EB0), about 7,500 LP a
     // second, and the duel waits for it: Mystik Wok on an infinite ATK (+9,999,999) froze a live duel for about 20
     // minutes, Soul Energy Max at 8000 LP (-800,000) for nearly 2. Its LP stays within 0..99999 anyway, so a finite
-    // change is shown as at most 99,999 either way, and an ∞ one as 100,000.
+    // change is shown as at most 99,999 either way, and an ∞ one as 100,000. The change applied is what the LP moves:
+    // counting 99,999 down from 8000 still held the duel's end for about 35 s (live, 2026-12-06), 8000 is counted.
     let (mut t, _) = translator();
     t.opening(8000);
     let out: Vec<_> = t.events(&[
@@ -661,7 +662,25 @@ fn an_lp_change_beyond_99999_reaches_the_client_as_99999() {
             (0xF, [0, 100_000, 0, 0]),
             (0x10, [1, (-99_999i32) as u32, 1, 0]),
             (0x4D, [1, (-99_999i32) as u32, 0, 0]),
-            (0x10, [1, (-99_999i32) as u32, 0, 0]),
+            (0x10, [1, (-8000i32) as u32, 0, 0]),
+        ]
+    );
+}
+
+#[test]
+fn infinite_damage_to_a_finite_lp_counts_only_what_the_lp_loses() {
+    // Obelisk's Soul Energy Max (∞ ATK) or the anime Geh attacking at 8000 LP: the pop-up shows "-∞" (−100,000, the
+    // connection DLL's), the counter counts the 8000 the LP loses. Counting 99,999 held the duel's end for about 35 s
+    // (live, 2026-12-06).
+    let (mut t, _) = translator();
+    t.opening(8000);
+    let out: Vec<_> = t.events(&[json!({ "type": 91, "player": 1, "amount": 19_999_998 })]).iter().map(cmd).collect();
+    assert_eq!(
+        out,
+        [
+            (0x10, [1, (-100_000i32) as u32, 1, 0]),
+            (0x4D, [1, (-100_000i32) as u32, 0, 0]),
+            (0x10, [1, (-8000i32) as u32, 0, 0]),
         ]
     );
 }

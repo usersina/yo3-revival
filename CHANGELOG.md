@@ -15,6 +15,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **An infinite attack no longer holds the duel's end.** After an ∞ attack (the anime Obelisk's Soul Energy Max, the
+  anime Divine Serpent Geh) the LP counted down 99,999 points and the result came about 40 s later; it now counts what
+  the LP actually lose and the result follows in seconds.
 - **NPCs can play with a language model.** With a model set up and **How NPCs play** set to *Guided by the model* or *Model's
   own choice* (Settings → Singleplayer → NPCs, or the host's dashboard), the NPCs you choose let the model pick their
   moves: what to summon, whether to attack, whether to chain. The duel bot still thinks at every move and plays instead

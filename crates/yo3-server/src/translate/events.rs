@@ -242,7 +242,10 @@ impl Translator {
                     // counter moves). Between finite LPs above 99,999 it moves by what it shows.
                     self.set_lp(team, after);
                     if before <= LP_SHOWN_MAX && after <= LP_SHOWN_MAX {
-                        out.push(command(cmd::CHANGE_LP, [p, clamped as u32, damage << 8, 0]));
+                        // A change beyond 99,999 (an ∞ ATK's damage) counts only what the LP moves: 8000 to 0 counts 8000,
+                        // not 99,999, which held the duel's end for about 35 s (live, 2026-12-06: Soul Energy Max).
+                        let applied = if clamped == change { clamped as i64 } else { after - before };
+                        out.push(command(cmd::CHANGE_LP, [p, applied as i32 as u32, damage << 8, 0]));
                     } else if after >= INFINITY_FROM {
                         let up = INFINITE_COUNT.min(LP_SHOWN_MAX - shown_lp(before));
                         out.push(command(cmd::CHANGE_LP, [p, up as u32, damage << 8, 0]));

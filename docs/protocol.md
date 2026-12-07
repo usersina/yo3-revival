@@ -2125,7 +2125,7 @@ counter clamps 100000 to 99999, as before. **Confirmed** live under Wine (2026-1
 A change itself is sent as at most ±99999 (`translate_contract.rs` `an_lp_change_beyond_99999_reaches_the_client_as_99999`):
 a larger one froze the duel (live, 2026-11-24: Mystik Wok's +9,999,999 froze an NPC duel for over three minutes). The
 LP counter runs at most 240 frames, so it was not the count but the shown change's damage display (`showDamage`) that
-held the duel ([client internals](client-internals.md#numbers-in-the-duel-lp-and-atk-investigated-2026-11-24)). Live: a direct attack took the CPU from 8000 to 5700 LP. Attack animations use
+held the duel ([client internals](client-internals.md#numbers-in-the-duel-lp-and-atk-investigated-2026-11-24)). The applied change of an ∞ amount to a finite LP is what the LP moves (8000 to 0 counts −8000, not −99999): the counter's 99,999 held a duel's end for about 35 s after an ∞ attack (live, 2026-12-06, the anime Obelisk's Soul Energy Max: 42 s from the attack to the result, 13 s since; `translate_contract.rs` `infinite_damage_to_a_finite_lp_counts_only_what_the_lp_loses`). **Confirmed**. Live: a direct attack took the CPU from 8000 to 5700 LP. Attack animations use
 DuelBattle commands `0xA`–`0xE`, mapped in the battle-command table above.
 
 **Surrender** (#57). The client's card menu has the entry (bit 10, text "Surrender") and the dialog texts exist in the duel
