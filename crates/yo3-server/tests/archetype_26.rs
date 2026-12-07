@@ -88,11 +88,14 @@ fn gb(name: &str) -> u16 { card(&format!("Gladiator Beast {name}")) }
 
 /// "Gladiator Beast Gistel": "You can reveal this card and 1 "Gladiator Beast" monster in your hand; Special Summon both." The
 /// other monster is then Special Summoned by the effect of a "Gladiator Beast" monster, which the Gladiator Beasts below wait for.
+/// The `deck` cards lie in the Deck under eight Feral Imps, so the opening hand and turn 1's draw don't take them.
 fn gistel_and(other: &str, hand_extra: &[u16], deck: &[u16], answer: &[Action]) -> Option<Scenario> {
     let [gistel, other] = [gb("Gistel"), gb(other)];
-    let mut spawns = vec![hand(0, gistel), hand(0, other)];
+    let mut spawns: Vec<Spawn> = std::iter::repeat_with(|| Spawn { team: 0, place: Deck, cid: FILLER }).take(8).collect();
+    spawns.extend(deck.iter().map(|&cid| Spawn { team: 0, place: Deck, cid }));
+    spawns.extend([hand(0, gistel), hand(0, other)]);
     spawns.extend(hand_extra.iter().map(|&c| hand(0, c)));
-    let mut s = duel(deck, [&[], &[]], &spawns)?;
+    let mut s = field(&spawns)?;
     s.prefer(&[(0, other), (0, FILLER), (1, FILLER)]);
     let mut plan = vec![Activate(gistel)];
     plan.extend_from_slice(answer);
@@ -103,11 +106,13 @@ fn gistel_and(other: &str, hand_extra: &[u16], deck: &[u16], answer: &[Action]) 
 }
 
 /// Gladiator Beast Tygerius: "When this card is Special Summoned by the effect of a "Gladiator Beast" monster, you can discard 1
-/// "Gladiator Beast" card to add 1 "Gladiator Beast" monster from your Deck to your hand." Noxious is added (the discard cost is paid from the hand).
+/// "Gladiator Beast" card to add 1 "Gladiator Beast" monster from your Deck to your hand." Attorix is discarded and Noxious
+/// comes from the Deck.
 #[test]
 fn gladiator_beast_tygerius_discards_for_a_gladiator_beast() {
     let [attorix, noxious] = [gb("Attorix"), gb("Noxious")];
     let Some(s) = gistel_and("Tygerius", &[attorix], &[noxious], &[]) else { return };
+    assert_eq!((s.count(0, "grave", attorix), s.count(0, "hand", attorix)), (1, 0), "Attorix paid the cost: {}", s.context());
     assert_eq!(s.count(0, "hand", noxious), 1, "{}", s.context());
 }
 
