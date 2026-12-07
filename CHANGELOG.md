@@ -13,14 +13,15 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.46 (2026-12-07)
 
 - **About 1,380 more cards: the newer cards of the Duel Monsters, GX and 5D's archetypes and characters.** Every printed
   card of an archetype the game already had, whatever year it came out: Blue-Eyes Alternative White Dragon, Elemental
   HERO Brave Neos, Red-Eyes Dark Dragoon, Assault Blackwing, Accel Synchro Stardust Dragon, the newer Cyber Dragons and
   Gladiator Beast cards, and many more, in Edit Deck and in duels. Also the cards made for a game card by name: Dark
   Magical Circle, Kaibaman the Legend, Absolute Powerforce, Timaeus the United Dragon, the Destruction Swordsman cards.
-  Nothing from ZEXAL on (no Xyz, Pendulum or Link).
+  Nothing from ZEXAL on (no Xyz, Pendulum or Link). The card list is now too big for older launchers: Desktop updates
+  itself, and Scripts users need this release's bundle.
 - **An infinite attack no longer holds the duel's end.** After an ∞ attack (the anime Obelisk's Soul Energy Max, the
   anime Divine Serpent Geh) the LP counted down 99,999 points and the result came about 40 s later; it now counts what
   the LP actually lose and the result follows in seconds.

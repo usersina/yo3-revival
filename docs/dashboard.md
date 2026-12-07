@@ -112,7 +112,7 @@ a moderator only looks. Each change is audited. `championship_admin_contract.rs`
 operations; the page itself is checked by typecheck and lint, and `dashboard/e2e/navigation.spec.ts` and `ergonomics.spec.ts`
 list it, but its own browser test is not written yet ([guide](guide.md#the-championship-the-maps-tournament-tile)).
 
-**NPC language model** (`/npcs`, Unreleased, #126; admins only, a moderator sees a note) sets up the model NPCs will
+**NPC language model** (`/npcs`, v0.1.46 (2026-12-07), #126; admins only, a moderator sees a note) sets up the model NPCs will
 play and speak with (#117; NPCs speak with it in the duel's chat, #123, and play their moves with it, #121). **Set up…** (or **Change…**) opens the form: the
 **Address** of an OpenAI-compatible endpoint (or Claude's, `https://api.anthropic.com/v1`), the **API key** and the **Model**. Once the address is typed and typing
 stops (about 0.7 s), the server asks it for its models and the form offers them in a list; an endpoint with no list

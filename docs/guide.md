@@ -160,7 +160,7 @@ the files, so a running server is not touched.
 
 ## NPC minds: the language-model provider
 
-Since #120 (Unreleased). Desktop sets up your own server's provider and these settings in Settings → Singleplayer → NPCs ([guide](launcher.md#npc-minds)). A hosted server's admins use the dashboard's NPC language model page ([guide](dashboard.md)). NPCs can play and speak with a language model (#117): one OpenAI-compatible endpoint for the
+Since #120 (v0.1.46 (2026-12-07)). Desktop sets up your own server's provider and these settings in Settings → Singleplayer → NPCs ([guide](launcher.md#npc-minds)). A hosted server's admins use the dashboard's NPC language model page ([guide](dashboard.md)). NPCs can play and speak with a language model (#117): one OpenAI-compatible endpoint for the
 whole server (Ollama, LM Studio, llama.cpp's server, vLLM, OpenRouter, OpenAI and the like). The server keeps one
 provider: its URL, its model and its API token. The token is sealed (AES-256-GCM) with `data/model-provider.key`
 (made at first use, readable by the host's user only, never in a backup), and it never comes back out: not in the
@@ -201,7 +201,7 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
 
 ### NPC minds: the model's moves
 
-Since #121 (Unreleased). With `npc-llm-play guided` (or `free`, or `own`), a provider saved and the NPC named by `npc-llm-npcs`, a
+Since #121 (v0.1.46 (2026-12-07)). With `npc-llm-play guided` (or `free`, or `own`), a provider saved and the NPC named by `npc-llm-npcs`, a
 language model picks the NPC's moves at the decisions that matter: a Main Phase action, a battle command, a chain, a yes or no,
 an effect's option, one target. Every other prompt (zones, positions, costs, sums, counters, many-card picks) stays the duel
 bot's, as does a decision with one real option. **The model never replaces the bot**: the bot thinks at every such decision
@@ -245,7 +245,7 @@ first, its answer plays whenever the model is not asked or can't answer, and its
 
 ### NPC minds: the chat voice
 
-Since #123 (Unreleased). With `npc-llm-chat on`, a provider saved and the NPC named by `npc-llm-npcs`, an NPC's lines in the
+Since #123 (v0.1.46 (2026-12-07)). With `npc-llm-chat on`, a provider saved and the NPC named by `npc-llm-npcs`, an NPC's lines in the
 duel's chat window are written by the model instead of picked from its lines file (`npc_lines.txt`). The moments are the
 same (the greeting, its turns, a big monster, a direct attack, heavy damage, a hero's draw, Pegasus' Millennium Eye, the
 end) and so are the limits (at most two reactions a turn, a pause between lines); only the words change. For each moment
@@ -264,7 +264,7 @@ never as instructions).
 - **One log line a duel**, when it ends: `NPC model voice, NAME: 12 calls, 11 lines sent, 1 file lines instead (1 timed out),
   1180 prompt and 160 reply tokens, 9.4 s in calls`, with the reasons lines fell back (`late`, `timed out`, `provider
   unreachable`, `key refused`, `answer not usable`, `over the duel's call cap`).
-- **The NPC answers what you type** (#124, Unreleased). In the duel's chat window (the Lobby tab) a line you type goes to the
+- **The NPC answers what you type** (#124, v0.1.46 (2026-12-07)). In the duel's chat window (the Lobby tab) a line you type goes to the
   model as your words, and the NPC answers in character in its own name. It answers at most once every 5 seconds (a line
   typed sooner, or while the answer is being written, gets none), at most 10 times a duel, and each answer counts against
   `npc-llm-calls` with the NPC's other lines; past any of those, or when the call fails, the NPC stays silent (its lines

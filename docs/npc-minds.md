@@ -1,6 +1,6 @@
 # NPC minds: a language model for your NPCs
 
-Since #117 (Unreleased). A host can let a language model play the NPCs you duel at Kaiba Corporation, speak for them in
+Since #117 (v0.1.46 (2026-12-07)). A host can let a language model play the NPCs you duel at Kaiba Corporation, speak for them in
 the duel's chat, and answer what the player types there. It is all off by default, and the duel bot stays underneath:
 whenever the model is slow, wrong, unreachable or over its limits, the bot plays and the NPC's lines file speaks, so a
 duel never waits on a provider.
