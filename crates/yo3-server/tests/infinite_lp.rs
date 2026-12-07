@@ -416,3 +416,43 @@ fn soul_energy_max_has_no_attack_to_answer_but_its_activation_can_be() {
     clean(&s);
 }
 
+
+/// The DM/GX/5D's archetypes' newer cards that read an LP difference, halve LP, pay LP down to a number or deal damage equal
+/// to an ATK (rows 6394-7766).
+#[test]
+fn generation_next_against_infinite_lp_brings_a_monster() {
+    // Team 1 (8000) is behind ∞: the difference is ∞, so a Kuriboh (300 ATK) qualifies; ∞ stays ∞.
+    let next = card("Generation Next");
+    let Some(mut s) = infinite(&[hand(1, next)]) else { return };
+    let before = s.count(1, "hand", KURIBOH) + s.count(1, "mzone", KURIBOH);
+    s.run_both([&[EndTurn], &[Activate(next)]]).unwrap();
+    // its turn's draw adds one Kuriboh to the hand besides the one Generation Next brings
+    assert_eq!(s.count(1, "hand", KURIBOH) + s.count(1, "mzone", KURIBOH), before + 2, "{}", s.context());
+    assert_eq!((s.lp(0), s.lp(1)), (INFINITE, 8000), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn riryoku_guardian_halves_infinite_lp_to_infinity_and_gives_it() {
+    // Team 1 (8000, behind) halves team 0's ∞ (∞ stays) and its Gate Guardian gains ATK equal to those LP: ∞.
+    let guardian = card("Riryoku Guardian");
+    let Some(mut s) = infinite(&[hand(1, guardian), mon(1, GATE_GUARDIAN)]) else { return };
+    s.run_both([&[EndTurn], &[Activate(guardian)]]).unwrap();
+    assert_eq!((s.lp(0), s.attack_of(1, GATE_GUARDIAN)), (INFINITE, Some(INFINITE)), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn gandora_x_destroying_an_infinite_atk_inflicts_infinity() {
+    // Gandora-X destroys team 1's anime Divine Serpent Geh (a printed ∞ ATK): the damage, the highest original ATK, is ∞
+    // and takes every LP.
+    let gandora = card("Gandora-X the Dragon of Demolition");
+    let Some(mut s) = infinite(&[hand(0, gandora), mon(0, WARWOLF), mon(0, WARWOLF), mon(1, GEH)]) else { return };
+    let r = s.run(&[Summon(gandora), Activate(gandora)]);
+    assert!(r.is_err_and(|e| e.contains("the duel is over")), "{}", s.context());
+    assert_eq!(s.lp(1), 0, "{}", s.context());
+    clean(&s);
+}
+
+// Sun God Unification (pay LP down to 100, Ra gains the amount: ∞ from ∞) is left out: it needs a Ra that was Special
+// Summoned, and a Ra placed in the Graveyard by a scenario was never properly Summoned, so nothing can revive it.
