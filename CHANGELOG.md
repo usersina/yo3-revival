@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.47 (2026-12-07)
 
 - **Three new monster Types: Illusion, Creator God and Wyrm.** The game never had them, so their cards couldn't be
   added; now 12 more Duel Monsters cards are in: Maiden of the Millennium Moon, Fiend Reflection of the Millennium,
@@ -25,6 +25,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   on, **Big Bang Dragon Blow** (The Claw of Hermos' Fusion with Big Bang Blow). The game shows them as a Fusion, a
   Token and a Fusion Monster, and they play by their own rules; the Token's text starts with "[Tuner]" and the
   Dragon's with "[Toon]".
+- With the anime cards on, **T.G. Catapult Dragon** no longer hits a script error when its effect starts before there
+  is anything to target.
 
 ## v0.1.46 (2026-12-07)
 
