@@ -31,7 +31,14 @@ So a card can be added when:
   Effect, Tuner and Normal monsters work, and every kind of Spell and Trap the game has (Normal, Quick-Play, Continuous,
   Equip, Field and Ritual Spells; Normal, Continuous and Counter Traps); **Xyz, Link and Pendulum cards can't be added**
   (the client has no such kind and no place on the field for them). ATK and DEF go up to 5100 (or `?`), in tens;
-  Levels 1 to 12.
+  Levels 1 to 12. Three Types no game card has are taught to the client by the connection DLL (`tools/mod/new-types.h`,
+  [client internals](client-internals.md#types-the-game-never-had)): **Illusion, Creator God and Wyrm** are its races
+  25, 26 and 27 (`NEW_RACES` in the tool). Cyberse is not one (no Duel Monsters, GX or 5D's card is). A few kinds the
+  client lacks are **shown as one it has** while the engine, which reads the database, plays the real one (`shown_type`
+  and `FUSION_SPELL_SHOWN`): a Toon Fusion as a Fusion (Blue-Eyes Toon Ultimate Dragon), a Tuner Token as a Token
+  (Sudri's Phantom Glimmer Token: the Synchro takes its Tuner from the engine), a Fusion Spell as a Fusion Effect
+  Monster, as the game shows the printed Hermos Fusions (the anime's Big Bang Dragon Blow, LIGHT Warrior Level 1 with
+  `?` ATK and DEF), and, as before, an Armor monster or a Magnet Warrior as an Effect Monster.
 - **The game doesn't have it already** (a card the game has keeps its row and is only changed through the
   [anime versions](anime-cards.md)).
 - **Its script works under the rules the duels use.** Duels run EDOPro's core in Master Rule 2 mode (no Extra Monster

@@ -13,6 +13,18 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Three new monster Types: Illusion, Creator God and Wyrm.** The game never had them, so their cards couldn't be
+  added; now 12 more Duel Monsters cards are in: Maiden of the Millennium Moon, Fiend Reflection of the Millennium,
+  Chimera the Illusion Beast, Nightmare-Eyes Restrict, Cornfield Coatl, Mirror Swordknight, Dark-Eyes Illusionist
+  Faceless Mage, Holactie the Creator of Light and the four Metaphys cards. Each Type shows its name and its own
+  picture wherever a card's Type shows, can be declared (DNA Surgery) and has its button in Edit Deck's Filter by Type.
+  The pictures are temporary until the real ones are drawn.
+- **Blue-Eyes Toon Ultimate Dragon, Blackwing - Sudri the Phantom Glimmer and its Token,** and, with the anime cards
+  on, **Big Bang Dragon Blow** (The Claw of Hermos' Fusion with Big Bang Blow). The game shows them as a Fusion, a
+  Token and a Fusion Monster, and they play by their own rules.
+
 ## v0.1.46 (2026-12-07)
 
 - **About 1,380 more cards: the newer cards of the Duel Monsters, GX and 5D's archetypes and characters.** Every printed

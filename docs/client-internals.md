@@ -22,6 +22,7 @@ export, see [AGENTS.md](https://github.com/usersina/yo3-revival/blob/main/AGENTS
   - [The UI probe](#the-ui-probe)
   - [Rendering, the window and the mouse](#rendering-the-window-and-the-mouse)
     - [Higher resolution](#higher-resolution)
+    - [Types the game never had](#types-the-game-never-had)
   - [Data formats](#data-formats)
   - [Behaviours worth knowing](#behaviours-worth-knowing)
   - [Crash history (and the rule each one taught)](#crash-history-and-the-rule-each-one-taught)
@@ -1117,6 +1118,50 @@ at 100000 doesn't move the counter and the pop-up went at once (live: about a qu
 server counts 7,500 LP beside it (protocol). Live under Wine, 2026-11-25, anime cards on: the anime Geh destroying a
 Warwolf showed a red "-∞" beside it while the CPU's 8000 counted down to 0; Mystik Wok on Geh showed a cyan "∞" while
 the counter counted up from 8000, then the disc ∞; the game's digits hidden both times.
+
+### Types the game never had
+
+Illusion, Creator God and Wyrm (2026-12-07, `tools/mod/new-types.h`, rules in `new-types-logic.h`, tested by
+`new-types-test.c`; live under Wine on 2026-12-07). The game knows 22 monster Types, numbered 1 (Dragon) to 22
+(Divine-Beast) in its own order, and gives Spells 23 and Traps 24. A card row keeps the race in 5 bits (`CARD_Prop`'s
+word `b` >> 19), so 25 to 31 fit, and the server's `TYPES` (translate) and `RACES` (profile) give Illusion 25, Creator
+God 26 and Wyrm 27 (EDOPro's `RACE_ILLUSION` 0x2000000, `RACE_CREATORGOD` 0x400000, `RACE_WYRM` 0x800000). What the
+client does with a race of 23 or more, and what the DLL changes (each patch checks the game's bytes first and leaves the
+code alone when they differ):
+
+- **The card panels treat 23 and above as a Spell or Trap.** The duel panel (`0x453740`) branches at `0x453D06`
+  (`cmp [esp+0x34],0x17; jge`), the hover panel (`0x455E00`, Edit Deck, the shop, gifts) rewrites the race to 23 +
+  subtype at `0x4553B8` and hides ATK/DEF at `0x4565A5`, and the Trunk's list (`0x464500`) does the same at
+  `0x464654`. Patched: 25 to 27 stay monsters. The Flash movies (`rac < 23`) still read 25 to 27 as a Spell's subtype
+  pictures (25 is a Continuous Spell's ∞), so the hook passes them race 0 (the empty frame the game's Type-less Tokens
+  show) and draws our picture inside the movie's own race clip: `_root.infwin.race`, the Trunk row's
+  `_root.kaban.kbpnl.l0<pos>.race` (its `respond` has 18 arguments, the race tenth) and the field label's
+  `_root.mcCard<side × 11 + slot>.mcMonstType`.
+- **The Type's name** comes from the duel text bank, entry 500 + race, which ends at 527: 525 is "[", 526 "]" and 527
+  "?". The hover panel pushes it at `0x4560B6` and the duel panel looks it up through `0x5375D0`; both patched to give
+  our name in the game's language (`language.h`: Japanese, English, German, French, Italian, Spanish, Korean; Chinese
+  shows English).
+- **The field label** (`duel_fieldinfo.swf`'s `setProp(2, race)`) is only sent when a monster's Type differs from its
+  printed one (`0x4FBC75`, `0x4FD7C3`; 0 otherwise): DNA Surgery declaring Wyrm shows it on every monster but Metaphys
+  Armed Dragon.
+- **The attack effect** is chosen by race from a table at `0x4F8A60`: patched so Illusion plays Spellcaster's,
+  Creator God Divine-Beast's and Wyrm Dragon's.
+- **The declare-a-Type dialog** (`dlg_seltype.swf`): `_root.dialog` holds `labelList` (23 labels, indexed by element),
+  `typeMax` 23 and `typeFlag`, the mask the server sends (kind 5's param3: bit n for Type n); a row's `elem` is the
+  answer. The client passes the whole 32-bit mask. At `showDialog` the hook adds two empty labels and the three names,
+  sets `typeMax` to 28, and loads our helper movie (`flash/type-list`) beside it, which swaps each new row's picture
+  (`dialog.list.renderers[i].elemSimbol`) for ours. The answer is the element, 25 to 27.
+- **Edit Deck's Filter by Type** (`deck_sort_syuzoku.swf`): 22 `listbtn` buttons `_root.swin.lis.klis.l0..l21`; Filter
+  sends RaceSearchExecute (`0x467BA0`, and `0x495460` on the other screen) a string of 22 "0"/"1", which the game keeps
+  as `GenreFlag` and the movie reads back. The filter itself is `0x417F80` (called only from those two), whose test at
+  `0x41805E` (`cmp edx,0x17; jge`) keeps a card when `flags[race - 1]` is set. Our helper movie (`flash/type-filter`,
+  loaded when the movie's `setHelpText` (`0x4F08D0`) runs with the buttons on screen) adds three buttons l22-l24 with
+  the names and pictures, lengthens the scroll and sends 25 characters; the detours of RaceSearchExecute read
+  characters 22-24 and the patched test keeps a card of Type 25-27 when its character is set.
+
+Our pictures (`tools/mod/art/type-*.svg` for the panels and lists, `field-*.svg` for the field label) are drawn at
+64x64 and shown at 25%, written to `%TEMP%` as the ∞ pictures are. The Types never reach a Spell or Trap: their rows
+keep 23 and 24.
 
 ## Data formats
 
