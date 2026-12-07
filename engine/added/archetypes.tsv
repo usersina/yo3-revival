@@ -1,0 +1,242 @@
+setcode	decision	example	reason
+0x0001	in	Ally of Justice Catastor	
+0x0002	in	Genex Army	
+0x0003	in	Dark Horus	
+0x0004	in	Amazoness Archer	
+0x0005	in	Arcana Force 0 - The Fool	
+0x0006	in	Beiige, Vanguard of Dark World	
+0x0007	in	Ancient Gear	
+0x0008	in	HERO's Bond	
+0x0009	in	Darkness Neosphere	
+0x000b	in	Infernity Archfiend	
+0x000c	in	Alien Ammonite	
+0x000d	out	Saber Beetle	generic: Saber (X-Saber and XX-Saber are their own)
+0x000e	in	Wattberyx	
+0x000f	in	Ojama Black	
+0x0010	in	Blessings for Gusto	
+0x0011	in	Karakuri Anatomy	
+0x0012	in	Beelze Frog	
+0x0013	in	Meklord Fortress	
+0x0014	in	Allure Queen LV3	
+0x0015	in	B.E.S. Big Core	
+0x0016	in	Ambulance Rescueroid	
+0x0017	out	De-Synchro	generic: Synchro cards (Synchron and Stardust are their own)
+0x0018	in	Cloudian - Acid Cloud	
+0x0019	in	Gladiator Lash	
+0x001a	in	Dark Scorpion - Chick the Yellow	
+0x001b	in	Candelato, the Beast of Light	
+0x001c	in	Spirit Message "A"	
+0x001d	in	Iron Core of Koa'ki Meiru	
+0x001e	in	Chrysalis Chicky	
+0x001f	in	Neo-Spacian Air Hummingbird	
+0x0020	in	Enishi, Shien's Chancellor	
+0x0021	in	Call of the Earthbound	
+0x0022	in	Jurrac Aeolo	
+0x0023	in	Malefic Blue-Eyes White Dragon	
+0x0024	in	Atomic Scrap Dragon	
+0x0025	in	Iron Chain Blaster	
+0x0026	in	Gadget Box	
+0x0027	in	T.G. Blade Blaster	
+0x0028	in	Batteryman AA	
+0x0029	in	Dragunity Aklys	
+0x002a	in	Naturia Antjaw	
+0x002b	in	Armed Ninja	
+0x002c	in	Ancient Flamvell Deity	
+0x002d	in	Nitro Synchron	
+0x002e	in	Gravekeeper's Assailant	
+0x002f	in	Blizzed, Defender of the Ice Barrier	
+0x0030	in	Vylon Alpha	
+0x0031	in	Fortune Lady Dark	
+0x0032	in	Volcanic Blaster	
+0x0033	in	Blackwing - Abrolhos the Megaquake	
+0x0034	in	Crystal Abundance	
+0x0035	in	Fabled Ashenveil	
+0x0036	in	Machina Armored Unit	
+0x0037	in	Divine Wind of Mist Valley	
+0x0038	in	Aurkus, Lightsworn Druid	
+0x0039	in	Laval Burner	
+0x003a	in	Evigishki Mind Augus	
+0x003b	in	Malefic Red-Eyes Black Dragon	
+0x003c	in	Reptilianne Gardna	
+0x003d	in	Asceticism of the Six Samurai	
+0x003e	out	Aztekipede, the Worm Warrior	generic: Worm
+0x003f	in	Majestic Dragon	
+0x0040	in	Exodia the Forbidden One	
+0x0041	in	Allure Queen LV3	
+0x0042	in	Fenrir the Nordic Wolf	
+0x0043	in	Junk Archer	
+0x0044	in	The Agent of Creation - Venus	
+0x0045	in	A Deal with Dark Ruler	
+0x0046	out	Anti-Fusion Device	generic: Fusion cards
+0x0047	out	Counter Gem	generic: Gem (Gem-Knight is its own)
+0x0049	out	Phantom Skyblaster	later: Magikey
+0x004a	in	Gabrion, the Timelord	
+0x004b	in	Loki, Lord of the Aesir	
+0x004c	out	Acid Trap Hole	staples: Trap Holes
+0x004d	in	Gladiator Beast's Battle Archfiend Shield	
+0x004f	out	Dark Lucius LV4	generic: a name group (Assault Mode is its own)
+0x0050	out	Venom Boa	later: Venom Fusion Dragons (ARC-V)
+0x0051	out	Gadget Arms	generic: Gadget (Cyberse)
+0x0052	out	Fairy Guardian	generic: Guardian
+0x0055	out	Photon Generator Unit	later: Photon (ZEXAL)
+0x0057	in	Barrier Resonator	
+0x005a	out	Bolt Penguin	generic: Penguin
+0x005b	in	Cherry Inmato	
+0x005c	out	Andro Sphinx	later: Chronomaly (ZEXAL)
+0x005d	in	Ultimate Insect LV1	
+0x005e	in	Dark Mimic LV1	
+0x005f	in	Mystic Swordsman LV2	
+0x0060	in	Broken Bamboo Sword	
+0x0061	in	Ninjitsu Art of Decoy	
+0x0062	in	Blue-Eyes Toon Dragon	
+0x0063	in	Spell Reactor ・RE	
+0x0064	in	Harpie Girl	
+0x0065	out	First Step Towards Infestation	later: Infestation (ZEXAL)
+0x0067	in	Big Koala	
+0x006d	out	Battle Steer	generic: a name group
+0x006e	out	Ancient Sorcerer	generic: Magician/Prophecy (ZEXAL)
+0x0075	out	Abyss Soldier	generic: Abyss (ZEXAL sharks)
+0x0077	out	Atlantean Pikeman	later: Atlanteans (ZEXAL)
+0x0078	in	Nimble Momonga	
+0x007f	out	Fifth Hope	later: Utopia (ZEXAL)
+0x0083	out	Puppet King	later: Gimmick Puppet (ZEXAL)
+0x0089	out	Chaos Trap Hole	generic: Hole
+0x008e	in	Vampire Baby	
+0x0091	in	Necrovalley	
+0x0093	in	Armored Cybern	
+0x0094	in	Cybernetic Cyclopean	
+0x0096	in	Fishborg Blaster	
+0x00a0	in	Legendary Knight Critias	
+0x00a1	in	The Claw of Hermos	
+0x00a3	in	Malefic Stardust Dragon	
+0x00a4	in	Kuribah	
+0x00a5	out	A/D Changer	generic: Change
+0x00ac	out	Blindly Loyal Goblin	later: Goblin Bikers
+0x00b0	in	Commander Gottoms, Swordmaster	
+0x00b9	in	Blaze Accelerator	
+0x00bc	in	Jinzo	
+0x00bd	in	Gaia The Fierce Knight	
+0x00be	in	Emperor of the Land and Sea	
+0x00bf	in	Aussa the Earth Charmer	
+0x00c0	in	Possessed Dark Soul	
+0x00c2	in	Power Tool Dragon	
+0x00c5	out	Blast Magician	later: Void
+0x00cd	out	Aqua Chorus	generic: Aqua
+0x00cf	out	Black Luster Ritual	generic: Chaos cards (Black Luster Soldier and Blue-Eyes are their own)
+0x00d7	in	Buster Blader	
+0x00db	out	Clear Phantom	later: Phantom Knights (ARC-V)
+0x00dd	in	Blue-Eyes Chaos MAX Dragon	
+0x00de	in	Contract with Exodia	
+0x00e3	in	Blade Garoodia the Cubic Beast	
+0x00e4	out	Celtic Guardian	later: Noble Arms
+0x00e5	out	Cipher Soldier	later: Cipher (ARC-V)
+0x00e7	in	Silent Swordsman LV3	
+0x00e8	in	Silent Magician LV4	
+0x00e9	in	Plasma Warrior Eitom	
+0x00ef	in	Darklord Asmodeus	
+0x00f2	out	Cosmic Compass	later: Pendulum (ARC-V)
+0x00f5	in	Gandora the Dragon of Destruction	
+0x00f6	in	Skyscraper	
+0x00f8	out	King of Yamimakai	later: Supreme King (D/D/D, ARC-V)
+0x0100	in	Bonding - H2O	
+0x010a	in	Airknight Parshath	
+0x010d	in	Mythical Beast Cerberus	
+0x010e	in	Big Evolution Pill	
+0x0110	in	Byroad Sacrifice	
+0x0111	in	Armed Dragon LV10	
+0x011c	in	Thunder Dragon	
+0x011d	out	Forbidden Chalice	staples: Forbidden
+0x011f	in	Dark Nephthys	
+0x0122	out	Fortune Chariot	later: Valkyrie
+0x0123	out	Fallen Angel of Roses	generic: Rose (Aromage is ARC-V; the Rose Dragons are their own)
+0x0124	in	Machine Angel Ritual	
+0x012a	in	Crusader of Endymion	
+0x012d	in	Dark Simorgh	
+0x012e	in	Fortune Fairy Ann	
+0x013e	in	Beast King Barbaros	
+0x0145	in	Armityle the Chaos Phantasm	
+0x0148	out	Black Potan	one card
+0x014c	in	Fossil Dragon Skullgar	
+0x014d	in	Dark Spirit Art - Greed	
+0x0171	in	Master Hyperion	
+0x0179	in	Kairyu-Shin	
+0x0184	in	Mokey Mokey	
+0x0185	in	Elemental HERO Flame Wingman	
+0x018c	out	ALERT!	later: Rescue-ACE
+0x018f	in	Aquamirror Meditation	
+0x0194	in	Labyrinth Wall	
+0x0198	out	Hamburger Recipe	later: Nouvelles
+0x019d	in	Yubel	
+0x01a0	out	Light Laser	generic: Toy
+0x01a4	in	Salamandra	
+0x01a6	in	Millennium Golem	
+0x01ae	out	Abyssal Kingshark	later: Sharks (ZEXAL)
+0x01af	out	Grief Tablet	later: Wedju
+0x01b1	out	Six Strike - Triple Impact	generic: Six Strike
+0x01b2	in	Metalmorph	
+0x01c2	in	Embodiment of Apophis	
+0x01c3	in	Mystical Beast of Serket	
+0x01c5	out	Assault Teleport	generic: Teleport
+0x01d1	in	End of the World	
+0x01d5	in	Dark Tuner Catastrogue	
+0x01d9	in	White Knight Lord	
+0x01da	in	Levia-Dragon - Daedalus	
+0x01e7	in	The Winged Dragon of Ra	
+0x0200	out	Assault Counter	generic: Counter
+0x1002	in	Locomotion R-Genex	
+0x1003	in	Horus the Black Flame Dragon LV4	
+0x100a	in	Steelswarm Caller	
+0x100d	in	X-Saber Airbellum	
+0x1016	in	Super Vehicroid - Stealth Union	
+0x1017	in	Bri Synchron	
+0x1019	in	Colosseum - Cage of the Gladiator Beasts	
+0x1021	in	Earthbound Immortal Aslla piscu	
+0x1034	in	Crystal Beast Amber Mammoth	
+0x1045	in	Red Dragon Archfiend	
+0x1047	in	Gem-Knight Alexandrite	
+0x104f	in	Arcanite Magician/Assault Mode	
+0x1052	in	Dark Guardian	
+0x1064	in	Harpie Lady	
+0x1066	in	Magnet Circle LV2	
+0x106e	out	Hidden Spellbook	later: Spellbook (ZEXAL)
+0x107a	out	Noble Knight Joan	later: Noble Knights (ZEXAL)
+0x1093	in	Cyber Dragon	
+0x10a2	in	Dark Magician	
+0x10a4	in	Winged Kuriboh	
+0x10af	block		later: D/D (ARC-V)
+0x10c0	in	Familiar-Possessed - Aussa	
+0x10cf	in	Black Luster Soldier	
+0x10db	block		later: Phantom Knights (ARC-V)
+0x1110	in	Thousand-Eyes Restrict	
+0x1123	in	Black Rose Dragon	
+0x2002	in	Genex Ally Axel	
+0x2016	block		later: Speedroid (ARC-V)
+0x2034	in	Rainbow Dark Dragon	
+0x2052	in	Skull Guardian	
+0x2066	out	Alien Warrior	generic: Warrior
+0x207a	out	Celestial Sword - Eatos	later: Noble Arms (ZEXAL)
+0x2093	in	Cyber Angel Benten	
+0x2178	in	Lava Battleguard	
+0x3008	in	Elemental HERO Absolute Zero	
+0x300d	in	XX-Saber Emmersblade	
+0x3013	in	Boon of the Meklord Emperor	
+0x3042	in	Mimir of the Nordic Ascendant	
+0x3066	in	Alpha The Magnet Warrior	
+0x30a2	in	Dark Magician Girl	
+0x314d	in	Spiritual Earth Art - Kurogane	
+0x4093	in	Cyberdark Dragon	
+0x5008	in	Vision HERO Adoration	
+0x5034	in	Advanced Crystal Beast Amber Mammoth	
+0x5042	in	Nordic Relic Brisingamen	
+0x514d	in	Spiritual Fire Art - Kurenai	
+0x6008	in	Evil HERO Dark Gaia	
+0x6013	in	Meklord Army of Granel	
+0x6042	in	Garmr of the Nordic Beasts	
+0x6066	out	Symphonic Warrior Basses	later: Symphonic Warriors
+0x614d	in	Spiritual Water Art - Aoi	
+0x9013	in	Meklord Astro Dragon Asterisk	
+0xa008	in	Masked HERO Goka	
+0xa042	in	Dverg of the Nordic Alfar	
+0xa14d	in	Spiritual Wind Art - Miyabi	
+0xb066	in	Magnet Warrior Sigma Minus	
+0xc008	in	Destiny HERO - Blade Master	

@@ -14,6 +14,7 @@ The first is **Shooting Quasar Dragon** (#75). This guide is for whoever adds th
 - [Anime-only cards](#anime-only-cards)
 - [Infinite ATK and LP](#infinite-atk-and-lp)
 - [Give it to players](#give-it-to-players)
+- [The archetypes' newer cards](#the-archetypes-newer-cards)
 - [Add a batch](#add-a-batch)
 - [How it reaches the game](#how-it-reaches-the-game)
 - [Rules that never bend](#rules-that-never-bend)
@@ -329,6 +330,21 @@ out from LP, or makes an ∞ of its own (9,999,999), and a card whose ATK is "?"
 
 No pack holds an added card yet. A host gives it: `yo3-server give-cards PLAYER "Card Name" [--count N]` (or the admin
 panel's Accounts page); the player sees it at their next map visit.
+
+## The archetypes' newer cards
+
+The owner's scope for printed cards (2026-12-07): every card of the Duel Monsters, GX and 5D's archetypes, printed in any
+year (Blue-Eyes Alternative White Dragon, Elemental HERO Brave Neos, Assault Blackwing), and none from ZEXAL on. An
+archetype is an EDOPro set code one of the game's cards carries; `engine/added/archetypes.tsv` decides each: `in`, `out`
+(a generic name group such as Fusion or Synchro, or a later series the game's cards only share a name with: Photon,
+Pendulum, Noble Knights) or `block` (a later series inside an `in` one: Speedroid inside -roid). `task cards:archetypes`
+(`tools/engine/archetype-cards.py`) lists the candidates, the game's own and the added cards left out, as a `--find-file`;
+`-- --by-archetype` groups them. It notes an archetype of the game's cards the table doesn't decide yet (after a data
+update): decide it. A card that is in no archetype (Tour Guide From the Underworld) is outside this scope.
+
+On 2026-12-07: 1,118 candidates in 157 archetypes; `--find` passes 1,069, 29 more need their Tokens in the same batch,
+and 20 have a Type the client has no card of (Cyberse, Wyrm). They leave 654 stand-in ids free. They are added in
+batches, as below.
 
 ## Add a batch
 
