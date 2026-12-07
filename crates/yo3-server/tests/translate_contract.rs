@@ -1347,6 +1347,29 @@ fn several_types_are_declared_one_dialog_each() {
     assert_eq!(client_commands(t.prompt(&one)).last(), Some(&(0x36, [5, 1, 1 << 1 | 1 << 15, 0])));
 }
 
+#[test]
+fn the_types_the_game_never_had_are_declared_as_25_to_27() {
+    // The connection DLL (tools/mod/new-types.h) adds Illusion, Creator God and Wyrm to the type dialog (dlg_seltype.swf)
+    // as its elements 25, 26 and 27, after the Spells' and Traps' unused 23 and 24: the mask carries them as bits 25-27
+    // and the answer is the element, EDOPro's RACE_ILLUSION (0x2000000), RACE_CREATORGOD (0x400000), RACE_WYRM (0x800000).
+    let mut t = with_cards();
+    let race = json!({ "type": 140, "player": 0, "count": 1, "available": 0x2000 | 0x2000000 | 0x400000 | 0x800000 });
+    let out = client_commands(t.prompt(&race));
+    assert_eq!(out.last(), Some(&(0x36, [5, 1, 1 << 1 | 1 << 25 | 1 << 26 | 1 << 27, 0])), "Dragon, Illusion, Creator God, Wyrm");
+    assert!(t.unreachable_answers().is_empty(), "{:?}", t.unreachable_answers());
+    assert_eq!(t.dialog_result(27), Some(Prompt::Answer(json!({ "type": 16, "races": [0x800000] }))), "Wyrm");
+    // Several: each its own dialog, without the one declared.
+    let two = json!({ "type": 140, "player": 0, "count": 2, "available": 0x2000000 | 0x400000 | 0x800000 });
+    assert_eq!(client_commands(t.prompt(&two)).last(), Some(&(0x36, [5, 1, 1 << 25 | 1 << 26 | 1 << 27, 0])));
+    let Some(next) = t.dialog_result(25) else { panic!("the second type") };
+    assert_eq!(client_commands(next).last(), Some(&(0x36, [5, 1, 1 << 26 | 1 << 27, 0])), "Illusion is not offered twice");
+    assert_eq!(t.dialog_result(26), Some(Prompt::Answer(json!({ "type": 16, "races": [0x2000000, 0x400000] }))));
+    // 23 and 24 (the Spells' and Traps' places) are never an answer: a stray one gets the CPU's choice, never race 0.
+    assert!(matches!(t.prompt(&race), Prompt::Client(_)));
+    let Some(Prompt::Answer(cpu)) = t.dialog_result(23) else { panic!("the CPU's choice") };
+    assert_ne!(cpu["races"], json!([0]));
+}
+
 /// Plays the stepped number question for `target`: at each step the label whose range holds it. The answer, the
 /// number of steps and the labels the first step showed.
 fn declare_number(t: &mut Translator, ask: &serde_json::Value, target: u64) -> (serde_json::Value, usize, Vec<String>) {

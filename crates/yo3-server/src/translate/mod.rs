@@ -225,10 +225,12 @@ const SELECT_MAX: usize = 4;
 const OPTION_PAGE: usize = SELECT_MAX - 1;
 const NUMBER_FORMATS: [(u64, u32); 3] = [(1000, 302), (100, 303), (1, 283)];
 /// The client's types (UI texts 1031-1052) and attributes (1061-1067) in its order, as EDOPro's RACE_* and
-/// ATTRIBUTE_* bits.
-const TYPES: [u64; 22] = [
+/// ATTRIBUTE_* bits. 23 and 24 are the Spells' and Traps' (no bits); 25-27 are the Types the connection DLL teaches the
+/// client (Illusion, Creator God, Wyrm: `tools/mod/new-types.h`, which also gives the declare-a-Type dialog their
+/// labels, so a Type mask's bit n + 1 is `TYPES[n]` throughout).
+const TYPES: [u64; 27] = [
     0x2000, 0x10, 0x8, 0x80, 0x40000, 0x100, 0x20, 0x20000, 0x10000, 0x800, 0x4000, 0x8000, 0x400, 0x40, 0x1, 0x200, 0x4,
-    0x2, 0x1000, 0x80000, 0x100000, 0x200000,
+    0x2, 0x1000, 0x80000, 0x100000, 0x200000, 0, 0, 0x2000000, 0x400000, 0x800000,
 ];
 const ATTRIBUTES: [u64; 7] = [0x10, 0x20, 0x2, 0x4, 0x1, 0x8, 0x40];
 /// A position prompt's attack and defense positions in the order the dialogs list them (face-up first). The position
