@@ -1189,7 +1189,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,723 of 6,549 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1368,6 +1368,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Blackwing - Oroshi the Squall | added card (#75) |
 | Blackwing - Shamal the Sandstorm | added card (#75) |
 | Blackwing - Simoon the Poison Wind | added card (#75) |
+| Blackwing - Sudri the Phantom Glimmer | added card (#75) |
 | Blackwing - Twin Shadow | added card (#75) |
 | Blackwing - Vata the Emblem of Wandering | added card (#75) |
 | Blackwing - Zonda the Dusk | added card (#75) |
@@ -1383,6 +1384,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Blue-Eyes Jet Dragon | added card (#75) |
 | Blue-Eyes Solid Dragon | added card (#75) |
 | Blue-Eyes Spirit Dragon | added card (#75) |
+| Blue-Eyes Toon Ultimate Dragon | added card (#75) |
 | Blue-Eyes Twin Burst Dragon | added card (#75) |
 | Blue-Eyes Tyrant Dragon | added card (#75) |
 | Blue-Eyes Ultimate Spirit Dragon | added card (#75) |
@@ -1427,6 +1429,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Charging Gaia the Fierce Knight | added card (#75) |
 | Charmers of the Grand Circle | added card (#75) |
 | Chimera Fusion | added card (#75) |
+| Chimera the Illusion Beast | added card (#75) |
 | Chimera the King of Phantom Beasts | added card (#75) |
 | Chimeratech Megafleet Dragon | added card (#75) |
 | Chimeratech Rampage Dragon | added card (#75) |
@@ -1448,6 +1451,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Contrast HERO Chaos | added card (#75) |
 | Converging Wills Dragon | added card (#75) |
 | Core Overclock | added card (#75) |
+| Cornfield Coatl | added card (#75) |
 | Cosmos Channelling | added card (#75) |
 | Counterforce | added card (#75) |
 | Court of Cards | added card (#75) |
@@ -1545,6 +1549,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Dark World Brainwashing | added card (#75) |
 | Dark World Punishment | added card (#75) |
 | Dark World Puppetry | added card (#75) |
+| Dark-Eyes Illusionist Faceless Mage | added card (#75) |
 | Darklord Amdusc | added card (#75) |
 | Darklord Contact | added card (#75) |
 | Darklord Dance | added card (#75) |
@@ -1703,6 +1708,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Felis, Lightsworn Archer | added card (#75) |
 | Fenrir the Nordic Wolf | added card (#75) |
 | Fiend Piece Golem | added card (#75) |
+| Fiend Reflection of the Millennium | added card (#75) |
 | Fiendish Golem | added card (#75) |
 | Fighting Flame Dragon | added card (#75) |
 | Fighting Flame Sword | added card (#75) |
@@ -1859,6 +1865,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | High Rate Draw | added card (#75) |
 | Highness Archfiend | added card (#75) |
 | Hiita the Fire Channeler | added card (#75) |
+| Holactie the Creator of Light | added card (#75) |
 | Horned Saurus | added card (#75) |
 | Horus the Black Flame Deity | added card (#75) |
 | Hot Red Dragon Archfiend Abyss | added card (#75) |
@@ -2012,6 +2019,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Magnetic Field | added card (#75) |
 | Magnificent Machine Angel | added card (#75) |
 | Maiden in Love | added card (#75) |
+| Maiden of the Millennium Moon | added card (#75) |
 | Maiden of White | added card (#75) |
 | Maiden with Eyes of Blue | added card (#75) |
 | Majestic Absorption | added card (#75) |
@@ -2058,6 +2066,10 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Merciless Scorpion of Serket | added card (#75) |
 | Metal Illusionist | added card (#75) |
 | Metalzoa X | added card (#75) |
+| Metaphys Armed Dragon | added card (#75) |
+| Metaphys Daedalus | added card (#75) |
+| Metaphys Horus | added card (#75) |
+| Metaphys Nephthys | added card (#75) |
 | Meteor Dragon Red-Eyes Impact | added card (#75) |
 | Meteor Rush - Monochroid | added card (#75) |
 | Michael, the Arch-Lightsworn | added card (#75) |
@@ -2076,6 +2088,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Mirror Force Launcher | added card (#75) |
 | Mirror Mage of the Ice Barrier | added card (#75) |
 | Mirror Resonator | added card (#75) |
+| Mirror Swordknight | added card (#75) |
 | Mitsu the Insect Ninja | added card (#75) |
 | Mixeroid | added card (#75) |
 | Moissa Wight | added card (#75) |
@@ -2112,6 +2125,7 @@ Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no
 | Night's End Administrator | added card (#75) |
 | Nightmare Pain | added card (#75) |
 | Nightmare Throne | added card (#75) |
+| Nightmare-Eyes Restrict | added card (#75) |
 | Nightwinged Cleric | added card (#75) |
 | Nimble Angler | added card (#75) |
 | Nimble Beaver | added card (#75) |

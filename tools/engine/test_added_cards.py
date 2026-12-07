@@ -225,8 +225,7 @@ class AddedCards(unittest.TestCase):
 
     def test_an_armor_monster_is_an_effect_monster_to_the_client(self):
         # Psychic Armor Head (Valon's, TYPE_ARMOR 0x80000000 on an Effect Monster): the client's row is an Effect
-        # Monster's, the engine plays the Armor rules from the database. A Fusion Equip Spell (Big Bang Dragon Blow)
-        # still has no row the client can show.
+        # Monster's, the engine plays the Armor rules from the database.
         ctx = added.load()
         found = {n: (l, w) for n, l, w in added.find(['anime:110000104', 'anime:170000196'], ctx)}
         armor = found['Psychic Armor Head']
@@ -236,7 +235,25 @@ class AddedCards(unittest.TestCase):
         self.assertEqual(why, [])
         effect = dict(d, type=d['type'] & ~added.TYPE_ARMOR)
         self.assertEqual(b, added.encode(effect, 7022, ctx['learned'])[1], 'the same row as an Effect Monster')
-        self.assertTrue(any('no game card has its type' in w for w in found['Big Bang Dragon Blow'][1]))
+
+    def test_a_kind_the_client_lacks_is_shown_as_one_it_has(self):
+        # A Toon Fusion is a Fusion's row, a Tuner Token a Token's, a Fusion Spell (the anime's Hermos Fusions) a Fusion
+        # Effect Monster's, LIGHT Warrior Level 1 with ATK and DEF "?"; the engine plays each as the database has it.
+        ctx = added.load()
+        learned = ctx['learned']
+        toon = ctx['data'][71808988]  # Blue-Eyes Toon Ultimate Dragon
+        fusion = dict(toon, type=toon['type'] & ~added.TYPE_TOON)
+        self.assertEqual(added.encode(toon, 13080, learned), added.encode(fusion, 13080, learned))
+        self.assertEqual(added.encode(toon, 13080, learned)[2], [])
+        token = ctx['tokens'][70465811]  # Blackwing - Sudri the Phantom Glimmer's Phantom Glimmer Token
+        plain = dict(token, type=token['type'] & ~added.TYPE_TUNER)
+        self.assertEqual(added.encode(token, 13054, learned), added.encode(plain, 13054, learned))
+        a, b, why = added.encode(ctx['anime'][170000196], 13082, learned)  # Big Bang Dragon Blow
+        self.assertEqual(why, [])
+        shown = added.encode(dict(ctx['anime'][170000196], **added.FUSION_SPELL_SHOWN), 13082, learned)
+        self.assertEqual((a, b), shown[:2])
+        self.assertEqual((a >> 14 & 0x1FF, a >> 23 & 0x1FF, b >> 12 & 0xF), (0x1FF, 0x1FF, 1), 'ATK and DEF "?", Level 1')
+        self.assertEqual(b >> 3 & 0x1F, added.encode(ctx['data'][10960419], 13082, learned)[1] >> 3 & 0x1F, "Time Magic Hammer's kind")
 
     def test_a_token_named_by_a_constant_is_found(self):
         # Volcanic Mine makes its Bomb Token by ProjectIgnis' TOKEN_BOMB (card_counter_constants.lua), not by a number.

@@ -19,7 +19,7 @@ rather than Anime (their texts are the Tag Force games'), added in batches 30-34
 | [Riding Duels](#riding-duels) | 47 | v0.2.0 | Speed Spells and the cards around them count Speed Counters, which only Speed World puts on a card: a Riding Duel's Field Spell, a duel the game never had | Riding Duels (Speed Duels) as a duel of their own: Speed World in both Field Zones from the start (as `--duel-field` places cards) with its rules for other Spells, the client showing Speed Counters (it shows Spell Counters; whether it can show another kind is open), the tool accepting Speed Counter scripts, and where players meet them (an NPC's Riding Duel, a Create Duel option) |
 | [Placeholder scripts](#placeholder-scripts) | 14 | v0.2.0 | ProjectIgnis has the card but its script registers no effect | A script of our own per card in `engine/overrides/`, from the episodes |
 | [Not in ProjectIgnis](#not-in-projectignis) | 42 | later | No database row and no script | A row (stats, text) and a script of our own per card: a source for added cards the tool does not have yet |
-| [Other](#other) | 4 | v0.2.0 | A kind or stats the client can't show, or a data gap | Per card, below |
+| [Other](#other) | 3 | v0.2.0 | Stats the client can't show, or a data gap | Per card, below |
 
 Each card here needs a stand-in id. On 2026-11-27 the added cards hold 1,269 and 1,008 are free (100 of them kept
 back), counting the Konami ids of the Xyz, Link and Pendulum Monsters the client never shows: enough for all of them.
@@ -156,7 +156,6 @@ our own, from a source the added-cards tool doesn't have yet.
 
 | Card | Series | Passcodes | Why | What it would take |
 | --- | --- | --- | --- | --- |
-| Big Bang Dragon Blow | DM | 170000196 | A Fusion that is an Equip Spell (Hermos' Fusion): no game card has that kind. The five printed Hermos cards (Time Magic Hammer and the others) play their anime Spells through their printed rows ([anime versions](anime-cards.md)) | A row of a kind the client has (a Spell in the Extra Deck, as those five are shown), with the tool allowing it for an anime-only card |
 | Seven-Armed Fiend | DM | 511001076 | ATK and DEF 666: the client keeps both in tens, so it would show 660 or 670 | A stand-in shown with the nearest value and the text saying 666, if the owner accepts that |
 | Card of Last Will | DM | 450000130, 513000037 | ProjectIgnis marks the card Illegal (scope 0x8) and the anime one is its alias, so the tool finds neither | The tool accepting an anime card whose base is Illegal |
 | Chaos Form (GX) | GX | 100000258 | A second anime version of Chaos Form: the printed card is added (The Dark Side of Dimensions' cards) and plays the movie's anime version (511002984), and a card has one | Choosing this one instead, or a way for one card to have two anime versions |

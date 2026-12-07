@@ -173,7 +173,27 @@ COPY_TOKEN_RACE, COPY_TOKEN_ATTRIBUTE = 0x8, 0x20
 RARITY = {'': 0, 'common': 0, 'rare': 4, 'super': 3, 'ultra': 2}
 UNSHOWN_TYPES = 0x800000 | 0x1000000 | 0x4000000  # TYPE_XYZ, TYPE_PENDULUM, TYPE_LINK
 TYPE_ARMOR = 0x80000000  # the anime's Armor monsters (ProjectIgnis' constant.lua)
+# The Types no game card has, as the client's numbers the connection DLL teaches it (tools/mod/new-types.h): Illusion,
+# Creator God, Wyrm. 23 and 24 are the Spells' and Traps'; Cyberse stays out (no DM/GX/5D card is one).
+NEW_RACES = {0x2000000: 25, 0x400000: 26, 0x800000: 27}
 CLIENT_HIDDEN_TYPES = TYPE_ARMOR | 0x20000000 | 0x40000000  # and TYPE_PLUS, TYPE_MINUS (the Magnet Warriors' poles)
+TYPE_FUSION, TYPE_TUNER, TYPE_TOON = 0x40, 0x1000, 0x400000
+# A Fusion Spell (the anime's Hermos Fusions: Big Bang Dragon Blow, "always treated as an Equip Spell") is shown as the game
+# shows the printed Hermos Fusions (Time Magic Hammer...), a Fusion Effect Monster in the Extra Deck; the engine plays the
+# Spell. It has no stats of its own: LIGHT Warrior (Legendary Knight Hermos' own, as all the printed Hermos Fusions are
+# LIGHT), Level 1, ATK and DEF "?" (a guess, docs/guesses.md).
+FUSION_SPELL_SHOWN = {'type': 0x61, 'attribute': 0x10, 'race': 0x1, 'level': 1, 'atk': -2, 'def': -2}
+
+
+def shown_type(t):
+    """The type the client is shown for a monster of kind `t` it has no kind for, the engine (which reads the database)
+    playing the real one: a Toon Fusion (Blue-Eyes Toon Ultimate Dragon) as a Fusion, a Tuner Token (Sudri's Phantom
+    Glimmer Token) as a Token (the duel's Synchro takes the Tuner from the engine's field types, translate's `moves`)."""
+    if t & TYPE_FUSION:
+        t &= ~TYPE_TOON
+    if t & TYPE_TOKEN:
+        t &= ~TYPE_TUNER
+    return t
 
 
 EFFECT_WORD = re.compile(r'\b(?:CATEGORY|EFFECT)_[A-Z_]+')
@@ -377,6 +397,8 @@ def encode(d, cid, learned):
     why = []
     if not 0 < cid <= 0x3FFF:
         why.append(f'id {cid} does not fit the client\'s 14 bits')
+    if not d['type'] & 1 and d['type'] & TYPE_FUSION:
+        d = dict(d, **FUSION_SPELL_SHOWN)
     if not d['type'] & 1:
         st = learned['spell_trap'].get(d['type'])
         if st is None:
@@ -393,7 +415,7 @@ def encode(d, cid, learned):
     # An Armor monster (Valon's, the anime's TYPE_ARMOR) and a Magnet Warrior's plus or minus (TYPE_PLUS, TYPE_MINUS) are an
     # Effect Monster to the client: its text says what it is, and the engine, which reads the database itself, plays their
     # rules (`Armor.AddProcedure`, the magnets' attraction).
-    kind, attribute, race = (learned['kind'].get(d['type'] & ~CLIENT_HIDDEN_TYPES), learned['attribute'].get(d['attribute']), learned['race'].get(d['race']))
+    kind, attribute, race = (learned['kind'].get(shown_type(d['type'] & ~CLIENT_HIDDEN_TYPES)), learned['attribute'].get(d['attribute']), learned['race'].get(d['race'], NEW_RACES.get(d['race'])))
     for what, value, given in (('type', d['type'], kind), ('attribute', d['attribute'], attribute), ('race', d['race'], race)):
         if given is None:
             why.append(f'no game card has its {what} ({value:#x}), so the client can\'t show it (Xyz, Link, Pendulum and newer kinds)')
