@@ -280,7 +280,7 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
 - **An Armor monster** (Valon's Psychic Armor Head and the others, the database's `TYPE_ARMOR`) is an Effect Monster to
   the client, its text saying it is an Armor monster; the engine reads the database itself and plays the Armor rules
   (one Armor attacker a turn, an attack moved to another Armor monster). A Fusion that is an Equip Spell (Big Bang Dragon
-  Blow, The Claw of Hermos's) has no kind the client can show and waits. The line has an
+  Blow, The Claw of Hermos's) is shown as a Fusion Effect Monster (`FUSION_SPELL_SHOWN`, above). The line has an
   empty Konami id, a stand-in id and the passcode in the `anime` column. The Magnet Warriors' poles (Σ+, Ω−) are
   hidden the same way: the client shows an Effect Monster, the engine keeps the pole.
 - **The cards still to add**, with why and what each takes (most planned for v0.2.0): [Anime cards still to add](anime-left-out.md).
@@ -357,7 +357,8 @@ batches in era order (each archetype by its first card's Konami id, so Duel Mons
 batch ("DM/GX/5D's archetype batch N"); the scenario tests follow per batch, as for the anime-only batches below.
 Left out: Astral Kuriboh, Galactikuriboh, Sacrifice Level-Up and Cybersal Cyclone (their scripts are about Xyz or Link
 Monsters), Blackwing - Sudri the Phantom Glimmer (its Token is a Tuner, a kind the client has no card of) and the
-Mecha Phantom Beasts (ZEXAL, blocked in the table).
+Mecha Phantom Beasts (ZEXAL, blocked in the table). Later that day the Wyrm cards (the four Metaphys) went in as batch 47
+and Sudri with its Token as batch 48, once the client learnt the new Types and the shown kinds (above); Cyberse stays out.
 
 The archetypes miss the cards that support one of the game's cards by its name alone: Dark Magical Circle, Kaibaman the
 Legend, Absolute Powerforce. `task cards:archetypes -- --named` lists them: printed cards whose text names a game card
@@ -366,7 +367,8 @@ Mystical Space Typhoon, whose namers are mostly later series; `skip` for one nam
 the client can't show stay out, as above. On 2026-12-07: 293 candidates naming 118 of the game's cards; `--find`
 passes 288 (Chimera the Illusion Beast, Cornfield Coatl, Mirror Swordknight and Dark-Eyes Illusionist Faceless Mage
 are Illusion, Holactie the Creator of Light a Creator God). All 288 were added the same day as rows 7479-7766, in
-batches 37-45 ("DM/GX/5D's support batch N"), each card under the oldest game card it names.
+batches 37-45 ("DM/GX/5D's support batch N"), each card under the oldest game card it names. The five of the new Types
+followed in batch 47 (rows 7775-7786, with the Millennium Illusions and the Metaphys cards).
 
 The batch tests (`crates/yo3-server/tests/archetype_01.rs` to `archetype_46.rs`, about 1,100 scenarios, the tiers of
 the anime-only batches below) found eight cards that only another card can Summon or play, and that card was missing:

@@ -72,6 +72,24 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-07 — Illusion, Creator God and Wyrm, and the kinds the client lacks
+
+The cards the add tool refused for a Type or kind no game card has: 12 of a new Type (the Millennium Illusions, Chimera
+the Illusion Beast, Holactie, the four Metaphys), Blue-Eyes Toon Ultimate Dragon (Toon Fusion), Sudri's Phantom Glimmer
+Token (Tuner Token) and the anime Big Bang Dragon Blow (Fusion Equip Spell). Cyberse stays out (no DM/GX/5D card). A
+research pass first, then a throwaway DLL on the private display, showed real Types work: the card row's race has room
+for 25-31, and the client treats 23 and above as a Spell or Trap in a handful of places, each patched by the connection
+DLL with its bytes checked first ([client internals](client-internals.md#types-the-game-never-had)). The kinds are shown
+as ones the client has, the engine playing the real one, with "[Tuner]" or "[Toon]" starting the text.
+
+- **Checked live (Wine, private display):** the duel, hover and Trunk panels with ATK/DEF and the Type's picture; an
+  attack by an Illusion; DNA Surgery's dialog listing the three and declaring Wyrm, the field labels following; Edit
+  Deck's Filter by Type keeping only the Wyrm card and remembering it; the Toon Fusion and Big Bang Dragon Blow panels;
+  Sudri's Token as Goyo Guardian's Tuner, the duel check clean.
+- **Found and fixed:** the per-card fuzz, its decks reshuffled by the new rows, hit a Lua error in the anime T.G.
+  Catapult Dragon's script (a chain's targets read before there were any): an override (`engine/overrides/c513000035.lua`).
+- **Open:** the Types' pictures are placeholders until the owner draws them (`tools/mod/art/README.md`).
+
 ## 2026-12-07 — The DM/GX/5D's archetypes' newer cards
 
 The owner's scope for printed cards: every card of the Duel Monsters, GX and 5D's archetypes, printed in any year
