@@ -72,6 +72,22 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-07 — The DM/GX/5D's archetypes' newer cards
+
+The owner's scope for printed cards: every card of the Duel Monsters, GX and 5D's archetypes, printed in any year
+(docs/added-cards.md, "The archetypes' newer cards"). `engine/added/archetypes.tsv` rules on each EDOPro archetype the game's
+cards carry, `tools/engine/archetype-cards.py` lists their newer cards, and 1,085 rows went in (6394-7478, 36 batches in
+era order, 11 Tokens). `task check:added` and the full suite pass; the per-batch scenario tests and the per-card fuzz
+follow in parallel sessions.
+
+- **Found and fixed:** the self-play without anime versions knew only four of the game's Tokens, so an added card making
+  another (Ojama Duo's Ojama Tokens) showed nothing in the duel check; it now has them all, as the anime self-play does
+  (`duelcheck.rs` `plain_cards`). Cyber Slash Harpie Lady treats a Harpie as its Tuner, and the client's Synchro
+  animation needs one first: the first material is now told as the Tuner when none is one by type (`translate/events.rs`,
+  `cyber_slash_harpie_lady_tunes_a_harpie_treated_as_a_tuner`). The anime Last Resort stopped a duel on a Lua error
+  looking at the anime Dark Sanctuary in the Deck: an override (`engine/overrides/c511000119.lua`,
+  `the_anime_last_resort_can_look_at_the_anime_dark_sanctuary_in_the_deck`).
+
 ## 2026-12-06 — A player's PvP session: Kaiser Sea Horse, Obelisk's ∞, Debris Dragon
 
 Four reports from a duel session between two players on the owner's singleplayer server, with anime cards on, read from its recordings and game logs.

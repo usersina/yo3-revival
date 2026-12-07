@@ -343,8 +343,12 @@ Pendulum, Noble Knights) or `block` (a later series inside an `in` one: Speedroi
 update): decide it. A card that is in no archetype (Tour Guide From the Underworld) is outside this scope.
 
 On 2026-12-07: 1,118 candidates in 157 archetypes; `--find` passes 1,069, 29 more need their Tokens in the same batch,
-and 20 have a Type the client has no card of (Cyberse, Wyrm). They leave 654 stand-in ids free. They are added in
-batches, as below.
+and 20 have a Type the client has no card of (Cyberse, Wyrm). They leave 654 stand-in ids free. All were added the same day as rows 6394-7478 (1,085 with 11 Tokens), in 36
+batches in era order (each archetype by its first card's Konami id, so Duel Monsters' first), the row's note naming its
+batch ("DM/GX/5D's archetype batch N"); the scenario tests follow per batch, as for the anime-only batches below.
+Left out: Astral Kuriboh, Galactikuriboh, Sacrifice Level-Up and Cybersal Cyclone (their scripts are about Xyz or Link
+Monsters), Blackwing - Sudri the Phantom Glimmer (its Token is a Tuner, a kind the client has no card of) and the
+Mecha Phantom Beasts (ZEXAL, blocked in the table).
 
 ## Add a batch
 
