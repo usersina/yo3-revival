@@ -107,6 +107,13 @@ and Lo). Malefic Paradigm Dragon, reported as dead, is not: the game's Malefic P
   `cyber_slash_harpie_lady_tunes_a_harpie_treated_as_a_tuner`). The anime Last Resort stopped a duel on a Lua error
   looking at the anime Dark Sanctuary in the Deck: an override (`engine/overrides/c511000119.lua`,
   `the_anime_last_resort_can_look_at_the_anime_dark_sanctuary_in_the_deck`).
+- **Not bugs:** the seven scenario tests left ignored by the batch sessions all pass now, each a setup fix in the test
+  (no engine or translator change): Lavalval Exlord (Cannon Soldier Tributed itself as its cost; Card Trooper instead),
+  Dark Magic Talisman (Magician's Robe needs a Dark Magician left in the Deck and was used in turn 1's End Phase:
+  `ChainTo`), Dragunity Knight - Areus (a spawned Graveyard monster was never properly Summoned, so the core may not
+  revive it: a real Synchro Summon first), Crossmind Archfiend (its Battle Phase effect: `BattleActivate`), Ultimate
+  Pound (the hand limit discarded the Machine it needs), XYZ Hyper Cannon (the game's X-Head Cannon is Normal: it
+  returns Y-Dragon Head), Double Hero Attack (a Fusion Monster properly Fusion Summoned, not spawned, in the Graveyard).
 
 ## 2026-12-06 — A player's PvP session: Kaiser Sea Horse, Obelisk's ∞, Debris Dragon
 
