@@ -1129,10 +1129,10 @@ God 26 and Wyrm 27 (EDOPro's `RACE_ILLUSION` 0x2000000, `RACE_CREATORGOD` 0x4000
 client does with a race of 23 or more, and what the DLL changes (each patch checks the game's bytes first and leaves the
 code alone when they differ):
 
-- **The card panels treat 23 and above as a Spell or Trap.** The duel panel (`0x453740`) branches at `0x453D06`
-  (`cmp [esp+0x34],0x17; jge`), the hover panel (`0x455E00`, Edit Deck, the shop, gifts) rewrites the race to 23 +
-  subtype at `0x4553B8` and hides ATK/DEF at `0x4565A5`, and the Trunk's list (`0x464500`) does the same at
-  `0x464654`. Patched: 25 to 27 stay monsters. The Flash movies (`rac < 23`) still read 25 to 27 as a Spell's subtype
+- **The card panels treat 23 and above as a Spell or Trap.** The duel panel (`0x453740`, which the duel's `0x50B9C0`
+  calls) branches at `0x453D06` (`cmp [esp+0x34],0x17; jge`) and later rewrites the race to 23 + subtype at
+  `0x4553B8`; the hover panel (`0x455E00`, Edit Deck, the shop, gifts) hides ATK/DEF at `0x4565A5`, and the Trunk's
+  list (`0x464500`) rewrites the race at `0x464654`. Patched: 25 to 27 stay monsters. The Flash movies (`rac < 23`) still read 25 to 27 as a Spell's subtype
   pictures (25 is a Continuous Spell's ∞), so the hook passes them race 0 (the empty frame the game's Type-less Tokens
   show) and draws our picture inside the movie's own race clip: `_root.infwin.race`, the Trunk row's
   `_root.kaban.kbpnl.l0<pos>.race` (its `respond` has 18 arguments, the race tenth) and the field label's

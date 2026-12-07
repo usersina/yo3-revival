@@ -1367,7 +1367,7 @@ fn the_types_the_game_never_had_are_declared_as_25_to_27() {
     // 23 and 24 (the Spells' and Traps' places) are never an answer: a stray one gets the CPU's choice, never race 0.
     assert!(matches!(t.prompt(&race), Prompt::Client(_)));
     let Some(Prompt::Answer(cpu)) = t.dialog_result(23) else { panic!("the CPU's choice") };
-    assert_ne!(cpu["races"], json!([0]));
+    assert!(cpu["races"].as_array().is_some_and(|r| !r.is_empty() && !r.contains(&json!(0))), "{cpu}");
 }
 
 /// Plays the stepped number question for `target`: at each step the label whose range holds it. The answer, the

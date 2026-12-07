@@ -38,9 +38,9 @@ __attribute__((naked)) static void nt_duel_panel(void) {
     __asm__(NT_TEST("0x38") "jb 1f\n\tcmpl $0x17,0x34(%esp)\n\tjge 2f\n"
             "1:\tjmp *_new_types_back+0\n2:\tjmp *_new_types_back+4");
 }
-/* 0x4553B8 in the hover panel (0x455E00): `cmp [esp+0x34],0x17; jl +0xB; mov edx,[esp+0x54]; add edx,0x17;
+/* 0x4553B8, later in the duel panel (0x453740): `cmp [esp+0x34],0x17; jl +0xB; mov edx,[esp+0x54]; add edx,0x17;
  * mov [esp+0x34],edx` turns 23 and above into 23 + subtype; 25 to 27 are left as they are (go on at 0x4553CA). */
-__attribute__((naked)) static void nt_hover_race(void) {
+__attribute__((naked)) static void nt_panel_race(void) {
     __asm__(NT_TEST("0x38") "jb 1f\n\tcmpl $0x17,0x34(%esp)\n\tjl 1f\n\t"
             "movl 0x54(%esp),%edx\n\taddl $0x17,%edx\n\tmovl %edx,0x34(%esp)\n"
             "1:\tjmp *_new_types_back+8");
@@ -111,7 +111,7 @@ static void new_types_install(void) {
     new_types_set_language(new_types_language);
     for (int i = 0; i < YO3_NEW_TYPES; ++i) new_types_effect[i] = yo3_new_type_effect_race(YO3_NEW_TYPE_FIRST + i);
     static const BYTE duel_panel[] = { 0x83,0x7c,0x24,0x34,0x17, 0x0f,0x8d,0x3c,0x01,0x00,0x00 };
-    static const BYTE hover_race[] = { 0x83,0x7c,0x24,0x34,0x17, 0x7c,0x0b, 0x8b,0x54,0x24,0x54, 0x83,0xc2,0x17,
+    static const BYTE panel_race[] = { 0x83,0x7c,0x24,0x34,0x17, 0x7c,0x0b, 0x8b,0x54,0x24,0x54, 0x83,0xc2,0x17,
                                        0x89,0x54,0x24,0x34 };
     static const BYTE hover_stats[] = { 0x83,0x7c,0x24,0x38,0x17, 0x7c,0x18 };
     static const BYTE trunk_race[] = { 0x83,0xf8,0x17, 0x89,0x44,0x24,0x30, 0x7c,0x0f };
@@ -121,7 +121,7 @@ static void new_types_install(void) {
     static const BYTE filter[] = { 0x83,0xfa,0x17, 0x7d,0x39 };
     static const struct { const char *what; uint32_t at; const BYTE *was; size_t n; void (*stub)(void); } sites[] = {
         { "the duel panel's Type", 0x453d06, duel_panel, sizeof duel_panel, nt_duel_panel },
-        { "the card panel's Type", 0x4553b8, hover_race, sizeof hover_race, nt_hover_race },
+        { "the card panel's Type", 0x4553b8, panel_race, sizeof panel_race, nt_panel_race },
         { "the card panel's ATK/DEF", 0x4565a5, hover_stats, sizeof hover_stats, nt_hover_stats },
         { "the Trunk list's Type", 0x464654, trunk_race, sizeof trunk_race, nt_trunk_race },
         { "the card panel's Type name", 0x4560b6, hover_name, sizeof hover_name, nt_hover_name },

@@ -7,6 +7,7 @@
 //! the printed cards with the anime versions off (`Scenario::start_field`), Big Bang Dragon Blow with them on.
 //! Covered: every card: the Toon Fusion's Summon by shuffling its materials back and its Toons' direct attacks, Sudri's Token
 //! and the Token as a Synchro's Tuner, Big Bang Dragon Blow's activation by The Claw of Hermos and its Quick Effect.
+use yo3_ocg::msg;
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -31,7 +32,7 @@ fn field(extra: &[u16], spawns: &[Spawn]) -> Option<Scenario> {
 /// Blue-Eyes Toon Ultimate Dragon: ""Blue-Eyes Toon Dragon" + 2 Toon monsters. Must be Special Summoned (from your Extra Deck)
 /// by shuffling the above cards from your hand, field, and/or GY into the Deck/Extra Deck. Your Toon monsters can attack
 /// directly." Blue-Eyes Toon Dragon from the hand, Toon Mermaid and Toon Gemini Elf from the Graveyard go back to the Deck; the
-/// Dragon, a Toon to the engine though a Fusion to the client, attacks past the opponent's Feral Imp: 4500 damage.
+/// Dragon, a Toon to the engine though a Fusion to the client, is offered a direct attack past the opponent's Feral Imp.
 #[test]
 fn blue_eyes_toon_ultimate_dragon_summons_by_shuffling_and_attacks_directly() {
     let [ultimate, dragon, mermaid, elf] =
@@ -43,9 +44,11 @@ fn blue_eyes_toon_ultimate_dragon_summons_by_shuffling_and_attacks_directly() {
     clean(&s);
     assert_eq!(s.attack_of(0, ultimate), Some(4500), "{}", s.context());
     assert_eq!((s.count(0, "grave", mermaid), s.count(0, "grave", elf), s.count(0, "hand", dragon)), (0, 0, 0), "{}", s.context());
-    s.run(&[Attack(ultimate)]).unwrap();
-    clean(&s);
-    assert!(s.lp(1) == 8000 - 4500 || s.lp(1) == 8000 - 3200, "a direct attack or one on the Imp: {}", s.context());
+    // In the Battle Phase the engine offers it a direct attack though the opponent has the Imp: the Toon's clause.
+    s.run_to(&[EndTurn, Attack(ultimate)], |p| p["type"] == msg::SELECT_BATTLECMD && p["player"] == 0).unwrap();
+    let attack = s.prompt()["attacks"].as_array().and_then(|a| a.iter().find(|a| a["cid"] == ultimate)).cloned();
+    assert_eq!(attack.map(|a| a["can_direct"].clone()), Some(serde_json::json!(true)), "{}", s.prompt());
+    assert_eq!(s.count(1, "mzone", FILLER), 1, "{}", s.context());
 }
 
 /// Blackwing - Sudri the Phantom Glimmer: "You can Tribute 1 monster; Special Summon 1 "Phantom Glimmer Token" (Winged
