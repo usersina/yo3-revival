@@ -843,3 +843,47 @@ fn a_twelve_link_chain_resolves_last_link_first() {
     assert_eq!(tokens, 2, "Dandylion's trigger, the chain after: {}", s.context());
     assert!(s.state()[1]["removed"].as_array().is_some_and(|r| !r.is_empty()), "a Crow banished: {}", s.context());
 }
+
+const KAISER_SEA_HORSE: u16 = 5409;
+const BLUE_EYES: u16 = 4007;
+const SOUL_EXCHANGE: u16 = 5099;
+const OBELISK: u16 = 4998;
+
+/// Kaiser Sea Horse's board: `mine` in the player's hand, `field` spawned, printed or anime cards.
+fn sea_horse_board(anime: bool, field: &[yo3_server::engine::Spawn]) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    let deck: Vec<u16> = [WARWOLF; 36].into_iter().chain([KAISER_SEA_HORSE, BLUE_EYES, SOUL_EXCHANGE, OBELISK]).collect();
+    let theirs: Vec<u16> = [WARWOLF; 39].into_iter().chain([KAISER_SEA_HORSE]).collect();
+    let decks = [(&deck[..], &[][..]), (&theirs[..], &[][..])];
+    Some(if anime { Scenario::start_anime_field(&dir, 7, 8000, decks, field) } else { Scenario::start_field(&dir, 7, 8000, decks, field) }.unwrap())
+}
+
+/// Kaiser Sea Horse (5409): "This card can be treated as 2 Tributes for the Tribute Summon of a LIGHT monster." A player
+/// reported it counting as 1 (2026-12-06): those Summons were of Obelisk and Slifer, DIVINE, where it is 1 by its text.
+/// For Blue-Eyes White Dragon (Level 8, LIGHT) it alone is the Tribute, its own or the opponent's through Soul Exchange,
+/// printed and anime cards alike; for Obelisk it is one of three.
+#[test]
+fn kaiser_sea_horse_is_two_tributes_for_a_light_monster_only() {
+    use yo3_server::engine::{Spawn, SpawnPlace::*};
+    for anime in [false, true] {
+        let mine = [Spawn { team: 0, place: Monster, cid: KAISER_SEA_HORSE }, Spawn { team: 0, place: Hand, cid: BLUE_EYES }];
+        let Some(mut s) = sea_horse_board(anime, &mine) else { return };
+        s.run(&[Summon(BLUE_EYES)]).unwrap();
+        assert!(s.monster(0, BLUE_EYES).is_some(), "anime {anime}: {}", s.context());
+        assert_eq!(s.count(0, "grave", KAISER_SEA_HORSE), 1, "anime {anime}: it alone was the Tribute");
+
+        let theirs = [Spawn { team: 1, place: Monster, cid: KAISER_SEA_HORSE }, Spawn { team: 0, place: Hand, cid: BLUE_EYES },
+            Spawn { team: 0, place: Hand, cid: SOUL_EXCHANGE }];
+        let Some(mut s) = sea_horse_board(anime, &theirs) else { return };
+        s.prefer(&[(1, KAISER_SEA_HORSE)]);
+        s.run(&[Activate(SOUL_EXCHANGE), Summon(BLUE_EYES)]).unwrap();
+        assert!(s.monster(0, BLUE_EYES).is_some(), "anime {anime}, Soul Exchange: {}", s.context());
+        assert_eq!(s.count(1, "grave", KAISER_SEA_HORSE), 1, "anime {anime}: the opponent's Sea Horse was the Tribute");
+
+        let divine = [Spawn { team: 0, place: Monster, cid: KAISER_SEA_HORSE }, Spawn { team: 0, place: Monster, cid: WARWOLF },
+            Spawn { team: 0, place: Hand, cid: OBELISK }];
+        let Some(mut s) = sea_horse_board(anime, &divine) else { return };
+        let r = s.run(&[Summon(OBELISK)]);
+        assert!(r.is_err_and(|e| e.contains("never became possible")), "anime {anime}: Obelisk needs 3 Tributes, Sea Horse counting 1: {}", s.context());
+    }
+}

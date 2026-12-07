@@ -347,3 +347,72 @@ fn soul_shield_pays_half_of_infinite_lp_and_still_saves_the_monster() {
     assert_eq!((s.lp(0), s.count(0, "mzone", THUNDER_KID)), (4000, 1), "{}", s.context());
     clean(&s);
 }
+
+// ∞ attacks and the opponent's answers (a player's report, 2026-12-06: "my opponent had some effect, but it couldn't
+// activate"). Anime cards on, both players at 8000 unless said.
+const OBELISK: u16 = 4998; // the anime one: Soul Energy Max, Tribute two monsters in the Battle Phase for ∞ ATK
+
+fn answers(spawns: &[Spawn]) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    Some(Scenario::start_anime_field(&dir, 7, 8000, decks, spawns).expect("the duel starts"))
+}
+
+#[test]
+fn magic_cylinder_turns_an_infinite_attack_back() {
+    // Geh's printed ∞ ATK attacks directly; Magic Cylinder negates it and inflicts the ∞ ATK to Geh's controller.
+    let cylinder = card("Magic Cylinder");
+    let Some(mut s) = answers(&[mon(1, GEH), set(0, cylinder)]) else { return };
+    s.run_both([&[ChainOnAttack(cylinder)], &[Attack(GEH)]]).unwrap();
+    // The anime Geh: its controller does not lose at 0 LP while it is on the field.
+    assert_eq!((s.lp(0), s.lp(1), s.count(0, "grave", cylinder)), (8000, 0, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn an_infinite_attack_can_be_answered_at_its_declaration() {
+    // Waboku: no battle damage from Geh's ∞ attack. Mirror Force: chained at the declaration, it destroys Geh.
+    let waboku = card("Waboku");
+    let Some(mut s) = answers(&[mon(1, GEH), set(0, waboku)]) else { return };
+    s.run_both([&[ChainOnAttack(waboku)], &[Attack(GEH), EndTurn]]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", waboku)), (8000, 1), "{}", s.context());
+    clean(&s);
+    let mirror = card("Mirror Force");
+    let Some(mut s) = answers(&[mon(1, GEH), set(0, mirror)]) else { return };
+    s.run_both([&[ChainOnAttack(mirror)], &[Attack(GEH), EndTurn]]).unwrap();
+    assert_eq!((s.count(0, "grave", mirror), s.count(1, "grave", GEH), s.lp(0)), (1, 1, 8000), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn magic_cylinder_on_an_atk_of_infinite_lp_takes_that_lp() {
+    // Granel's ATK is its controller's ∞ LP; Magic Cylinder inflicts that ∞ to the same ∞ LP: it falls to 0.
+    let cylinder = card("Magic Cylinder");
+    let Some(mut s) = infinite(&[mon(0, GRANEL), set(1, cylinder)]) else { return };
+    let r = s.run_both([&[EndTurn, Attack(GRANEL)], &[ChainOnAttack(cylinder)]]);
+    assert!(r.is_err_and(|e| e.contains("the duel is over")), "{}", s.context());
+    assert_eq!((s.lp(0), s.lp(1)), (0, 8000), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn soul_energy_max_has_no_attack_to_answer_but_its_activation_can_be() {
+    // Soul Energy Max calculates damage inside its own resolution: there is no attack declaration, so Magic Cylinder
+    // never gets a chance, but Waboku chained to the activation itself takes the ∞ damage away.
+    let cylinder = card("Magic Cylinder");
+    let field = [mon(1, OBELISK), mon(1, WARWOLF), mon(1, WARWOLF), set(0, cylinder)];
+    let Some(mut s) = answers(&field) else { return };
+    s.prefer(&[(1, WARWOLF)]);
+    let r = s.run_both([&[ChainOnAttack(cylinder)], &[BattleActivate(OBELISK, "Soul Energy Max")]]);
+    assert!(matches!(&r, Err(e) if e.contains("the duel is over")), "{r:?} {}", s.context());
+    assert_eq!((s.lp(0), s.count(0, "szone", cylinder)), (0, 1), "Magic Cylinder never activated: {}", s.context());
+    clean(&s);
+    let waboku = card("Waboku");
+    let field = [mon(1, OBELISK), mon(1, WARWOLF), mon(1, WARWOLF), set(0, waboku)];
+    let Some(mut s) = answers(&field) else { return };
+    s.prefer(&[(1, WARWOLF)]);
+    s.run_both([&[ChainTo(waboku, OBELISK)], &[BattleActivate(OBELISK, "Soul Energy Max"), EndTurn]]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", waboku), s.count(1, "grave", WARWOLF)), (8000, 1, 2), "{}", s.context());
+    clean(&s);
+}
+

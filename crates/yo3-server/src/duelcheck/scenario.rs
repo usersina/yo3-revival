@@ -47,12 +47,17 @@ pub enum Action {
     Activate(u16),
     /// Attack with this monster (entering the Battle Phase first); the target is the engine's default answer.
     Attack(u16),
+    /// Activate this card's effect named so (its description, "" for any) in the Battle Phase, entering it first:
+    /// Obelisk's "Soul Energy Max".
+    BattleActivate(u16, &'static str),
     /// Chain this card's effect at the first chance its team gets to (Mirror Force at an attack), or say yes when its
     /// optional trigger is asked on its own ("use this effect?").
     Chain(u16),
     /// Chain this card's effect only in answer to an attack declaration (Zero Gardna, Mirror Force): a chance of
     /// the declaring step, not one at a summon or a phase.
     ChainOnAttack(u16),
+    /// Chain the first card's effect only in answer to the second card's activation (Waboku to Soul Energy Max).
+    ChainTo(u16, u16),
     /// Change this monster's position: a Flip Summon for a Set one (Morphing Jar's flip).
     Reposition(u16),
     /// End the turn: the plan goes on in the next own turn.
@@ -137,6 +142,8 @@ pub struct Scenario {
     trail: Vec<String>,
     /// An attack was declared and its battle has not been calculated yet (the chances to chain to the attack).
     attacking: bool,
+    /// The card whose activation is the chain's last link, until the chain ends.
+    chained: Option<u16>,
     /// Cards the planned side picks first when an effect asks it to select cards (a target, a discard): (controller, Konami id).
     prefer: Vec<(u64, u16)>,
     /// The position the planned side's position choices take when it is allowed (`pos::FACEUP_DEFENSE`...); None: the CPU's (Attack).
@@ -264,7 +271,7 @@ impl Scenario {
             })
             .collect();
         let answer = engine.new_duel_with(seed, lp, decks, &HashMap::new(), skills).map_err(|e| format!("engine: {e}"))?;
-        let mut s = Scenario { engine, views, answer, state: Json::Null, steps: 0, trail: vec![], attacking: false, prefer: vec![], position: None, number: None, card_name: None, options: Default::default(), most: false, dialogs: 0, prompts: vec![], problems: vec![], creating: false };
+        let mut s = Scenario { engine, views, answer, state: Json::Null, steps: 0, trail: vec![], attacking: false, chained: None, prefer: vec![], position: None, number: None, card_name: None, options: Default::default(), most: false, dialogs: 0, prompts: vec![], problems: vec![], creating: false };
         s.observe()?;
         Ok(s)
     }
@@ -277,6 +284,8 @@ impl Scenario {
         for m in &self.answer.messages {
             match m["type"].as_u64() {
                 Some(msg::ATTACK) => self.attacking = true,
+                Some(msg::CHAINING) => self.chained = m["cid"].as_u64().map(|c| c as u16),
+                Some(msg::CHAIN_END) => self.chained = None,
                 Some(msg::BATTLE) | Some(msg::ATTACK_DISABLED) | Some(msg::DAMAGE_STEP_END) | Some(msg::NEW_PHASE) => self.attacking = false,
                 _ => {}
             }
@@ -621,7 +630,7 @@ impl Scenario {
                     Some(Action::SetSpell(c)) => found("spell_sets", c).map(|i| (idle::SPELL_SET, i)),
                     Some(Action::Activate(c)) => found("activates", c).map(|i| (idle::ACTIVATE, i)),
                     Some(Action::Reposition(c)) => found("pos_changes", c).map(|i| (idle::REPOS, i)),
-                    Some(Action::Attack(_)) if p["to_bp"] == true => {
+                    Some(Action::Attack(_) | Action::BattleActivate(..)) if p["to_bp"] == true => {
                         // Into the Battle Phase; the attack is chosen at its prompt below.
                         self.respond(json!({"type": 1, "action": idle::TO_BP, "index": null}))?;
                         continue;
@@ -655,11 +664,24 @@ impl Scenario {
                         next[team] += 1;
                         self.respond(json!({"type": 1, "action": battle::ATTACK, "index": i}))?;
                     }
+                    Some(Action::BattleActivate(c, name)) => {
+                        let named = |a: &Json| a["cid"] == c && (name.is_empty() || a["description_text"] == name);
+                        let i = p["chains"].as_array().and_then(|v| v.iter().position(named));
+                        let Some(i) = i else { return Err(format!("team {team}: {c} can't activate: {}\n{}", short(&p), self.context())) };
+                        next[team] += 1;
+                        self.respond(json!({"type": 1, "action": battle::CHAIN, "index": i}))?;
+                    }
                     _ if p["to_m2"] == false => self.pass()?, // a monster that must attack: pass attacks with it
                     _ => self.respond(json!({"type": 1, "action": battle::TO_M2, "index": null}))?,
                 }
             } else if let (true, Some(Action::ChainOnAttack(c))) = (kind == msg::SELECT_CHAIN, action)
                 && self.attacking
+                && let Some(i) = found("selects", c)
+            {
+                next[team] += 1;
+                self.respond(Response::Chain(Some(i)).json())?;
+            } else if let (true, Some(Action::ChainTo(c, on))) = (kind == msg::SELECT_CHAIN, action)
+                && self.chained == Some(on)
                 && let Some(i) = found("selects", c)
             {
                 next[team] += 1;
