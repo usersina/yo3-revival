@@ -1280,12 +1280,18 @@ pub mod selfplay {
     }
 
     /// The card data of a self-played duel with anime cards off: the decks' cards and the client's token cards (a few of the
-    /// game's as rows of their own, and the added Tokens).
+    /// game's as rows of their own, then every other token card the client has and the added Tokens, as [`client_tokens`]:
+    /// an added card may make one of the game's Tokens, Ojama Duo its Ojama Tokens).
     fn plain_cards(dir: &Path, decks: &[(&[u16], &[u16]); 2]) -> (HashMap<u16, CardStats>, HashMap<String, Vec<u16>>) {
         let (mut cards, mut tokens) = (card_data(decks), token_rows());
-        let (added_cards, added_names) = added_tokens(dir);
-        cards.extend(added_cards);
-        tokens.extend(added_names);
+        let (client_cards, client_names) = match client_tokens(dir) {
+            Ok(found) => found,
+            Err(_) => added_tokens(dir),
+        };
+        cards.extend(client_cards);
+        for (name, rows) in client_names {
+            tokens.entry(name).or_insert(rows);
+        }
         (cards, tokens)
     }
 

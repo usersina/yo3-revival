@@ -1,7 +1,7 @@
 //! Scenario tests for cards the duel check's self-play never (or never visibly) exercised (`tools/engine/coverage.py`,
 //! #67): each plays the situation the card is for through the real core, both seats' client models checked after every
 //! step (`duelcheck::scenario`). Card texts: the official database (db.yugioh-card.com, by the Konami id).
-use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};
+use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 
 const WARWOLF: u16 = 6960; // Gene-Warped Warwolf: Level 4, 2000 ATK, no effect
 const SPIRIT_REAPER: u16 = 5526;
@@ -886,4 +886,41 @@ fn kaiser_sea_horse_is_two_tributes_for_a_light_monster_only() {
         let r = s.run(&[Summon(OBELISK)]);
         assert!(r.is_err_and(|e| e.contains("never became possible")), "anime {anime}: Obelisk needs 3 Tributes, Sea Horse counting 1: {}", s.context());
     }
+}
+
+#[test]
+fn the_anime_last_resort_can_look_at_the_anime_dark_sanctuary_in_the_deck() {
+    // The anime Last Resort asks whether each Field Spell in its Deck could be activated; the anime Dark Sanctuary's
+    // activation is an EVENT_TO_GRAVE one whose condition read the event group outside its event (nil): the engine
+    // stopped on a Lua error (the added cards' self-play with anime versions on, seed 551, 2026-12-07).
+    use yo3_server::engine::{Spawn, SpawnPlace::*};
+    let Some(dir) = engine_dir() else { return };
+    let (last_resort, sanctuary) = (card("Last Resort"), card("Dark Sanctuary"));
+    let warwolf = card("Gene-Warped Warwolf");
+    // Deck spawns go on top, the first given on top: ten fillers first, so the opening hand and draws leave both Field Spells.
+    let mut field = vec![Spawn { team: 1, place: SpellSet, cid: last_resort }, Spawn { team: 0, place: Monster, cid: warwolf }];
+    field.extend([Spawn { team: 1, place: Deck, cid: KURIBOH }; 10]);
+    field.extend([Spawn { team: 1, place: Deck, cid: sanctuary }, Spawn { team: 1, place: Deck, cid: card("Mystic Plasma Zone") }]);
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let mut s = Scenario::start_anime_field(&dir, 3, 8000, decks, &field).expect("the duel starts");
+    // Its activation: an attack in the opponent's turn. Whether it can look in the Deck asks Dark Sanctuary's.
+    s.run_both([&[EndTurn, Attack(warwolf)], &[ChainOnAttack(last_resort)]]).unwrap();
+    assert_eq!(s.count(1, "szone", last_resort) + s.count(1, "grave", last_resort), 1, "{}", s.context());
+    assert!(s.problems.is_empty(), "{:?}", s.problems);
+}
+
+#[test]
+fn cyber_slash_harpie_lady_tunes_a_harpie_treated_as_a_tuner() {
+    // "For this card's Synchro Summon, you can treat 1 "Harpie" monster you control as a Tuner": Harpie Channeler and Harpie
+    // Lady, neither a Tuner, make it. The client's Synchro animation needs a Tuner first, so one of them is told as the Tuner
+    // (the per-card fuzz, 2026-12-07: "tuned before any Tuner").
+    use yo3_server::engine::{Spawn, SpawnPlace::*};
+    let Some(dir) = engine_dir() else { return };
+    let (slash, channeler, harpie) = (card("Cyber Slash Harpie Lady"), card("Harpie Channeler"), card("Harpie Lady"));
+    let field = [Spawn { team: 0, place: Monster, cid: channeler }, Spawn { team: 0, place: Monster, cid: harpie }];
+    let decks = [(&[KURIBOH; 40][..], &[slash][..]), (&[KURIBOH; 40][..], &[][..])];
+    let mut s = Scenario::start_field(&dir, 5, 8000, decks, &field).expect("the duel starts");
+    s.run(&[SpSummon(slash)]).unwrap();
+    assert_eq!((s.count(0, "mzone", slash), s.count(0, "grave", channeler), s.count(0, "grave", harpie)), (1, 1, 1), "{}", s.context());
+    assert!(s.problems.is_empty(), "the client's view left the engine's: {:?}", s.problems);
 }

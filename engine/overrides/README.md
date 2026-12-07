@@ -120,6 +120,7 @@ says in a comment what it changes. These scripts are AGPL-3.0, like the ones the
 | `c78349103.lua` | Machina Peacekeeper | As Heavy Mech Support Platform. |
 | `c43586926.lua` | Twin-Headed Behemoth | Comes back in the End Phase by itself (today: "You can"). |
 | `c16226786.lua` | Night Assailant | Returns any Flip Effect Monster but itself, another Night Assailant too (today: not "Night Assailant"). |
+| `c511000119.lua` | Dark Sanctuary (anime) | Its activation's condition read the event group without checking there was one: the anime Last Resort, asking whether each Field Spell in its Deck could be activated, stopped the duel on a Lua error. |
 
 When `engine/fetch.sh --update` moves the scripts' pin, compare each upstream script with the one it was copied from: an
 upstream fix may make an override unneeded, or need carrying over.

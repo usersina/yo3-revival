@@ -617,6 +617,13 @@ impl Translator {
                     materials.push((cid, from, uid, tuner));
                 }
             }
+            // A Synchro of no Tuner by type treats one of them as its Tuner (Cyber Slash Harpie Lady: "treat 1 Harpie
+            // monster you control as a Tuner"): the client's tuning needs one first, so the first material is told as it.
+            if family == Family::Synchro && s.tuned == 0 && !materials.iter().any(|&(.., tuner)| tuner)
+                && let Some(first) = materials.first_mut()
+            {
+                first.3 = true;
+            }
             materials.sort_by_key(|&(.., tuner)| !(family == Family::Synchro && tuner));
             // An opponent's material the client holds without its card (a Set monster tributed, a Fusion material from
             // the hand) is told first: its marks and effect draw it (#79).
