@@ -89,6 +89,12 @@ duel). Eight cards could not be Summoned or played without a card the game lacks
 (batch 46: Light and Darkness Ritual, Punishment Dragon, ABC-Dragon Buster and its Unions, the Voiceless Voice's Prayers
 and Lo). Malefic Paradigm Dragon, reported as dead, is not: the game's Malefic Paradox Dragon pays its Extra Deck cost.
 
+- **Found and fixed (live):** with 2,941 added cards their list is about 2.3 MB, and the launcher's relay cut it at a web
+  page's 1 MiB, so the launcher read a broken list and closed the game before its title screen. The list has its own
+  8 MiB limit now (`ADDED_CARDS_MAX`, `the_added_cards_pass_whole_where_a_page_is_cut`). The live NPC duel then went
+  through ABC-Dragon Buster's Summon from its three Unions, its banishing Quick Effect on Punishment Dragon, its Quick
+  Effects offered on the NPC's turn, and a battle, with the duel check clean.
+
 - **Found and fixed:** seven archetype cards had an "anime version" the engine can't play: three now play their anime
   scripts (Earthbound Servant Geo Gremlina, Elemental HERO Clay Guardian, Amazoness Call), four entries have no script
   (Armed Dragon, the Armored Dragon, Darklord Ukoback, Junk Armor: manga; the two Masked HEROes: Normal placeholders)

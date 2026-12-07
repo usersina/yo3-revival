@@ -379,7 +379,8 @@ The data side doesn't grow with the batch: one table, one command.
    `--checked` when you read every noted script and kept the cards anyway), then `task check:added`.
 4. Write the scenarios. They are independent of each other, so they can be written in parallel, one card each.
 5. One live session for the whole batch: `give-cards` each card, then Edit Deck and a duel or two with
-   `--duel-field` placing several of them at once (an NPC duel needs one client), `vclient.sh duel` naming them.
+   `--duel-field` placing several of them at once (an NPC duel needs one client), `vclient.sh duel` naming them. A card
+   with a stand-in goes there by its stand-in (the table's `stand_in`, the id the client knows), the others by `konami_id`.
 
 A batch of about twenty cards of one era, mostly Synchro monsters, is about half a day to a day, almost all of it
 scenarios. Simple cards (no effect, or one effect of a kind the game already has) are minutes each.
