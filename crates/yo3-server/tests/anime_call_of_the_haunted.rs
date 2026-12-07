@@ -3,7 +3,8 @@
 //! and sent to the Graveyard, Special Summon it in face-up Attack Position as a Zombie-Type with DEF 0 and increase its
 //! ATK by 10%." The 10% grows the monster's own ATK: its printed ATK and the increases Call of the Haunted gave it before.
 //! A boost from another card (an Equip Spell) falls off with that card when the monster is destroyed, and one given after
-//! the revival applies on top. Both seats' views are checked after every step.
+//! the revival applies on top. The manga Slifer's -2000 then meets the revived monster as any other Summon. Both seats'
+//! views are checked after every step.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -77,4 +78,55 @@ fn anime_call_of_the_haunted_forgets_a_revival_after_another_way_back() {
     s.run_both([&[EndTurn], &[Attack(BLUE_EYES)]]).unwrap();
     clean(&s);
     assert_eq!(s.attack_of(0, WARWOLF), Some(2200), "10% over its printed 2000 again: {}", s.context());
+}
+
+/// The manga Slifer (4999 with anime cards on: "each time your opponent Summons a monster(s) ... that monster loses 2000
+/// ATK, or DEF in Defense Position; if that makes it 0, it is destroyed") against a monster the anime Call of the Haunted
+/// brings back. Slifer (1000 per card in its controller's hand) destroys Blue-Eyes by battle, Call of the Haunted revives it
+/// at 3300 (10% over its 3000) with DEF 0, and Slifer's -2000 leaves it at 1300. Feral Imp comes back at 1430 and goes to 0:
+/// destroyed again, by Slifer's effect this time, so Call of the Haunted leaves it in the Graveyard. The battle is stepped
+/// prompt by prompt to see the revived monster before Slifer's effect resolves.
+#[test]
+fn slifer_takes_2000_from_a_monster_the_anime_call_of_the_haunted_revives() {
+    use yo3_ocg::msg;
+    const SLIFER: u16 = 4999;
+    let Some(dir) = engine_dir() else { return };
+    if !dir.join("vendor/BabelCDB/cards-unofficial.cdb").is_file() {
+        return;
+    }
+    for (theirs, revived, after) in [(BLUE_EYES, 3300, Some(1300)), (FILLER, 1430, None)] {
+        let spawns = [at(0, Monster, SLIFER), at(1, Spell, CALL_OF_THE_HAUNTED), at(1, Monster, theirs)];
+        let decks = [(&[FILLER; 40][..], &[][..]), (&[FILLER; 40][..], &[][..])];
+        let mut s = Scenario::start_anime_field(&dir, 7, 8000, decks, &spawns).unwrap();
+        s.prefer(&[(0, FILLER)]); // the End Phase's discard for hand size
+        s.run_both([&[EndTurn], &[]]).unwrap();
+        // Turn 3: the attack, then every prompt until the Battle Phase asks again; the monster's ATK as it comes back.
+        let in_battle = std::cell::Cell::new(false);
+        s.run_to(&[Attack(SLIFER)], |p| {
+            in_battle.set(in_battle.get() || p["type"] == msg::SELECT_BATTLECMD);
+            in_battle.get() && p["type"] == msg::SELECT_CHAIN
+        })
+        .unwrap();
+        let (mut left, mut back) = (false, None);
+        for _ in 0..100 {
+            match s.monster(1, theirs) {
+                None => left = true,
+                Some(m) if left && back.is_none() => back = m["attack"].as_i64(),
+                Some(_) => {}
+            }
+            if s.prompt()["type"] == msg::SELECT_BATTLECMD {
+                break;
+            }
+            s.pass().unwrap();
+        }
+        clean(&s);
+        assert_eq!(back, Some(revived), "Call of the Haunted's revival, 10% over its ATK: {}", s.context());
+        match after {
+            Some(atk) => {
+                assert_eq!(s.attack_of(1, theirs), Some(atk), "then Slifer's -2000: {}", s.context());
+                assert_eq!(s.monster(1, theirs).unwrap()["defense"].as_i64(), Some(0), "DEF 0 from the revival: {}", s.context());
+            }
+            None => assert_eq!((s.count(1, "mzone", theirs), s.count(1, "grave", theirs)), (0, 1), "{revived} - 2000 is 0: {}", s.context()),
+        }
+    }
 }

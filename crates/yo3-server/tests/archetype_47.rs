@@ -9,9 +9,9 @@
 //! Covered: the declare-a-Type dialog's new elements (DNA Surgery declaring Wyrm and Illusion), Metaphys Armed Dragon in
 //! battle, Holactie's Summon and win, the Illusion monsters' placing as a Continuous Spell (Fiend Reflection, Maiden), their
 //! Summon at an opponent's activation (Fiend Reflection's LP), Cornfield Coatl's search, Mirror Swordknight's Summon from the
-//! Deck, Nightmare-Eyes Restrict's Fusion by Types and its equip, Chimera the Illusion Beast's Fusion.
-//! Not coverable: Metaphys Daedalus' and Nephthys' Standby Phase returns (they need the card banished during the duel, and
-//! none of the game's cards banishes one cheaply in a scenario: self-play), Metaphys Horus (no Tuner of the right Level among the game's and the batch's cards for a scenario Synchro
+//! Deck, Nightmare-Eyes Restrict's Fusion by Types and its equip, Chimera the Illusion Beast's Fusion, Metaphys Daedalus' and
+//! Nephthys' returns at the next Standby Phase (banished from the Graveyard by Soul Release).
+//! Not coverable: Metaphys Horus (no Tuner of the right Level among the game's and the batch's cards for a scenario Synchro
 //! with a Normal Monster: covered by self-play), Metaphys Daedalus' Summon by a Metaphys effect (no such summoner in the game),
 //! Dark-Eyes Illusionist Faceless Mage's effects ("Mind Scan" and the Toon World monsters it adds are not in the game, though
 //! its battle clause is checked live), Cornfield Coatl's and Mirror Swordknight's negations (they need Chimera on the field
@@ -33,6 +33,7 @@ fn clean(s: &Scenario) {
 fn hand(team: u32, cid: u16) -> Spawn { Spawn { team, place: Hand, cid } }
 fn mon(team: u32, cid: u16) -> Spawn { Spawn { team, place: Monster, cid } }
 fn set(team: u32, cid: u16) -> Spawn { Spawn { team, place: SpellSet, cid } }
+fn grave(team: u32, cid: u16) -> Spawn { Spawn { team, place: Grave, cid } }
 fn top(team: u32, cid: u16) -> Spawn { Spawn { team, place: Deck, cid } }
 
 fn duel_with(extra: [&[u16]; 2], spawns: &[Spawn]) -> Option<Scenario> {
@@ -193,4 +194,38 @@ fn chimera_the_illusion_beast_fuses_from_chimera_and_an_illusion() {
     clean(&s);
     assert_eq!((race_of(&s, 0, beast), s.attack_of(0, beast)), (Some(ILLUSION), Some(3100)), "{}", s.context());
     assert_eq!((s.count(0, "grave", chimera), s.count(0, "grave", coatl)), (1, 1), "the materials: {}", s.context());
+}
+
+/// Metaphys Nephthys: "If this card is banished, during the Standby Phase of the next turn: You can shuffle this banished card
+/// into the Deck; add 1 "Metaphys" card from your Deck to your hand, except "Metaphys Nephthys"." Soul Release banishes it from
+/// the Graveyard in turn 1; at turn 2's Standby Phase it goes back into the Deck and Metaphys Armed Dragon comes to the hand.
+#[test]
+fn metaphys_nephthys_returns_from_banishment_for_a_metaphys_card() {
+    let [nephthys, dragon, release] = ["Metaphys Nephthys", "Metaphys Armed Dragon", "Soul Release"].map(card);
+    let Some(mut s) = field(&[grave(0, nephthys), hand(0, release), top(0, dragon)]) else { return };
+    s.prefer(&[(0, nephthys)]);
+    s.run(&[Activate(release)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "removed", nephthys), 1, "banished: {}", s.context());
+    s.prefer(&[(0, dragon)]);
+    s.run(&[EndTurn, Chain(nephthys)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "removed", nephthys), s.count(0, "hand", dragon)), (0, 1), "{}", s.context());
+}
+
+/// Metaphys Daedalus: "If this card is banished, during the Standby Phase of the next turn: You can shuffle this banished card
+/// into the Deck; banish 1 "Metaphys" card from your Deck, except "Metaphys Daedalus"." Banished by Soul Release, it goes back
+/// at turn 2's Standby Phase and banishes Metaphys Armed Dragon from the Deck.
+#[test]
+fn metaphys_daedalus_returns_from_banishment_and_banishes_a_metaphys_card() {
+    let [daedalus, dragon, release] = ["Metaphys Daedalus", "Metaphys Armed Dragon", "Soul Release"].map(card);
+    let Some(mut s) = field(&[grave(0, daedalus), hand(0, release), top(0, dragon)]) else { return };
+    s.prefer(&[(0, daedalus)]);
+    s.run(&[Activate(release)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "removed", daedalus), 1, "banished: {}", s.context());
+    s.prefer(&[(0, dragon)]);
+    s.run(&[EndTurn, Chain(daedalus)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "removed", daedalus), s.count(0, "removed", dragon)), (0, 1), "{}", s.context());
 }
