@@ -3,7 +3,7 @@
 //! duel plays with anime cards off (`Scenario::start_field`); each effect goes through the real core with both seats' client
 //! models checked after every step. Traps are Set by a spawn and activated in turn 1.
 //! Not covered: Archfiend's Fervor/Strategy (Extra Monster Zone clauses), Advent's Shining Sarcophagus clause (not in the game),
-//! Crossmind's Battle Phase Quick Effect (ignored: not offered there). No overrides were needed.
+//! No overrides were needed.
 #![allow(dead_code, reason = "shared helper set; not every batch uses each")]
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
@@ -461,6 +461,16 @@ fn crossmind_archfiend_calls_a_banished_psychic_monster() {
     assert_eq!((s.count(0, "mzone", cross), s.count(0, "mzone", snail)), (1, 1), "{}", s.context());
 }
 
+/// Crossmind Archfiend's second effect: "During the Battle Phase (Quick Effect): You can Tribute 1 other monster; gain LP equal to its
+/// original ATK, and if you do, this card gains that much ATK until the end of this turn." Warwolf (2000) is Tributed in turn 3's
+/// Battle Phase: 10000 LP and Crossmind 2000 ATK higher.
 #[test]
-#[ignore = "Crossmind Archfiend's Battle Phase LP effect needs a Quick Effect in the Battle Phase, which the harness cannot offer here"]
-fn crossmind_archfiend_tributes_for_lp_in_the_battle_phase() {}
+fn crossmind_archfiend_tributes_for_lp_in_the_battle_phase() {
+    let cross = card("Crossmind Archfiend");
+    let Some(mut s) = field_extra([&[], &[]], &[mon(0, cross), mon(0, WARWOLF)]) else { return };
+    let atk = s.attack_of(0, cross).unwrap();
+    s.run_both([&[EndTurn, BattleActivate(cross, "")], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "grave", WARWOLF), 1, "{}", s.context());
+    assert_eq!((s.lp(0), s.attack_of(0, cross)), (10000, Some(atk + 2000)), "{}", s.context());
+}

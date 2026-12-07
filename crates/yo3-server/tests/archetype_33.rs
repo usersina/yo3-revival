@@ -12,7 +12,7 @@
 //! Not coverable: Shooting Majestic Star Dragon's extra attacks and its negation of an Effect Monster's effects (the board it needs
 //! is a Level 11 Synchro Summoned from "Majestic Dragon" plus a Synchro Monster: its banish-and-negate answer is tested).
 //! Also covered from the fuzz: Dragunity Glow, Fishborg Harpooner. Left: Couse and Guisarme's equip-zone Summons (the same
-//! equip-zone trouble as Areus, see the ignored test), Reptilianne Recoil.
+//! equip-zone setup Areus needed: a properly Synchro Summoned Dragunity, not tried for these yet), Reptilianne Recoil.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -66,18 +66,22 @@ fn dragunity_falchion_equips_a_dragunity_dragon_from_the_deck() {
 }
 
 /// Dragunity Knight - Areus: "While this card is equipped to a monster: You can Special Summon this card, then you can Special Summon 1
-/// "Dragunity" Tuner from your GY." Falchion equips Areus (from the Graveyard) to Phalanx; Areus comes to the field and Aklys follows from
-/// the Graveyard.
+/// "Dragunity" Tuner from your GY." Areus must have been properly Summoned (its revive limit): Synchro Summoned from Aklys and Gae
+/// Dearg, sent to the Graveyard by Dark Hole, equipped to Phalanx by Falchion; then it comes back to the field and Aklys follows.
 #[test]
-#[ignore = "Areus's effect from the Spell & Trap Zone is not offered after Falchion equips it from the Graveyard (see the report)"]
 fn dragunity_knight_areus_comes_from_the_equip_zone_with_a_tuner() {
-    let [falchion, phalanx, areus, aklys] = ["Dragunity Falchion", "Dragunity Phalanx", "Dragunity Knight - Areus", "Dragunity Aklys"].map(card);
-    let Some(mut s) = field(&[hand(0, falchion), mon(0, phalanx), grave(0, areus), grave(0, aklys)]) else { return };
+    let [falchion, phalanx, areus, aklys, gae, hole] = ["Dragunity Falchion", "Dragunity Phalanx", "Dragunity Knight - Areus",
+        "Dragunity Aklys", "Dragunity Knight - Gae Dearg", "Dark Hole"].map(card);
+    let spawns = [hand(0, falchion), hand(0, phalanx), hand(0, hole), mon(0, aklys), mon(0, gae)];
+    let Some(mut s) = duel_with(7, &[FILLER; 40], [&[areus], &[]], &spawns) else { return };
+    s.prefer(&[(0, FILLER), (0, aklys), (0, gae), (0, phalanx), (0, areus)]);
+    s.run(&[SpSummon(areus), Activate(hole), Summon(phalanx)]).unwrap();
+    assert_eq!((s.count(0, "grave", areus), s.count(0, "grave", aklys)), (1, 1), "{}", s.context());
     s.prefer(&[(0, phalanx), (0, areus), (0, aklys)]);
     s.run(&[Activate(falchion)]).unwrap();
     clean(&s);
     assert_eq!(s.count(0, "szone", areus), 1, "equipped: {}", s.context());
-    s.run(&[Activate(areus), Chain(areus)]).unwrap();
+    s.run(&[Activate(areus)]).unwrap();
     clean(&s);
     assert_eq!(s.count(0, "mzone", areus), 1, "{}", s.context());
     assert_eq!(s.count(0, "mzone", aklys), 1, "{}", s.context());

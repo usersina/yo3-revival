@@ -125,21 +125,17 @@ fn thunderspeed_summon_normal_summons_a_level_10_monster() {
 }
 
 /// XYZ Hyper Cannon, my turn: "target 1 of your banished Union monsters; place it on the bottom of your Deck, and if you do, draw
-/// 1 card", with XYZ-Dragon Cannon on the field. X-Head Cannon goes from the banishment to the Deck and a card is drawn (turn 3's
-/// draw comes with it: the hand grows by two). Ignored: the game's X-Head Cannon (a Normal monster there, type 0x11, not the
-/// Union Effect monster the card is printed as) is no "Union monster", so this mode has no target in this game; the opponent's-turn
-/// mode (discard cards, destroy as many of the opponent's) is the one that works with the game's cards. The fix is a card-data
-/// matter for the coordinator (a Union stand-in in the banishment, or XYZ-Dragon Cannon's line made Union).
+/// 1 card", with XYZ-Dragon Cannon on the field. The game's X-Head Cannon is a Normal monster, but Y-Dragon Head is a Union: it
+/// goes from the banishment to the Deck and a card is drawn, on the turn the Spell is activated.
 #[test]
-#[ignore = "the game's X-Head Cannon is a Normal monster, so XYZ Hyper Cannon's own-turn mode has no Union monster to target"]
 fn xyz_hyper_cannon_returns_a_banished_union_monster_and_draws() {
-    let [hyper, xyz, xhead] = ["XYZ Hyper Cannon", "XYZ-Dragon Cannon", "X-Head Cannon"].map(card);
-    let Some(mut s) = duel(&[], &[set(0, hyper), mon(0, xyz), banished(0, xhead)]) else { return };
+    let [hyper, xyz, yhead] = ["XYZ Hyper Cannon", "XYZ-Dragon Cannon", "Y-Dragon Head"].map(card);
+    let Some(mut s) = duel(&[], &[set(0, hyper), mon(0, xyz), banished(0, yhead)]) else { return };
     let before = hand_size(&s, 0);
-    s.run(&[Activate(hyper), EndTurn, Activate(hyper)]).unwrap();
+    s.run(&[Activate(hyper)]).unwrap();
     clean(&s);
-    assert_eq!(s.count(0, "removed", xhead), 0, "no longer banished: {}", s.context());
-    assert_eq!(hand_size(&s, 0), before + 2, "turn 3's draw and the effect's card: {}", s.context());
+    assert_eq!(s.count(0, "removed", yhead), 0, "no longer banished: {}", s.context());
+    assert_eq!(hand_size(&s, 0), before + 1, "the effect's card: {}", s.context());
 }
 
 /// Divine Evolution: "Choose 1 monster you control whose original Type is Divine-Beast or whose original name is The Wicked Avatar,

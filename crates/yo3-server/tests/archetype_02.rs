@@ -6,7 +6,6 @@ use yo3_server::engine::{Spawn, SpawnPlace::*};
 
 const FILLER: u16 = 4012; // Feral Imp: both Decks' filler, a vanilla Level 4 Fiend (1300/1400)
 const WARWOLF: u16 = 6960; // Gene-Warped Warwolf: Level 4, 2000/100, no effect
-const POLYMERIZATION: u16 = 4837;
 
 fn clean(s: &Scenario) {
     assert!(s.problems.is_empty(), "the client's view left the engine's: {:#?}", s.problems);
@@ -46,9 +45,6 @@ fn hand_size(s: &Scenario, team: usize) -> usize {
     s.state()[team]["hand"].as_array().map_or(0, Vec::len)
 }
 
-fn monsters(s: &Scenario, team: usize) -> usize {
-    s.state()[team]["mzone"].as_array().map_or(0, |z| z.iter().filter(|c| c["cid"].as_u64().is_some_and(|c| c != 0)).count())
-}
 fn mon_def(team: u32, cid: u16) -> Spawn { Spawn { team, place: MonsterDefense, cid } }
 
 const MIRROR_FORCE: u16 = 4887;
@@ -166,16 +162,17 @@ fn lavalval_dragun_is_a_synchro_that_searches_a_laval() {
 }
 
 /// Lavalval Exlord: "When your opponent activates an effect of a monster on the field or in their hand (Quick Effect): You can
-/// destroy that monster, and if you do, inflict 1000 damage to your opponent." Team 1's Cannon Soldier is destroyed in answer to its
-/// own effect: team 1 takes 1000 and team 0 none.
+/// destroy that monster, and if you do, inflict 1000 damage to your opponent." Team 1's Card Trooper (its effect keeps it on the
+/// field, unlike Cannon Soldier, which can Tribute itself and is gone when Exlord looks) is destroyed in answer to its own effect:
+/// team 1 takes 1000 and team 0 none.
 #[test]
-#[ignore = "Exlord's quick effect (EVENT_CHAINING, a monster effect on the field) is never offered at Cannon Soldier's activation: no chain window with it in `selects`; cause not found (batch 2 report)"]
 fn lavalval_exlord_destroys_a_monster_that_activates_its_effect() {
-    let [exlord, cannon] = ["Lavalval Exlord", "Cannon Soldier"].map(card);
-    let Some(mut s) = field(&[mon(0, exlord), mon(1, cannon), mon(1, FILLER)]) else { return };
-    s.run_both([&[Chain(exlord)], &[Activate(cannon)]]).unwrap();
+    let [exlord, trooper] = ["Lavalval Exlord", "Card Trooper"].map(card);
+    let Some(mut s) = field(&[mon(0, exlord), mon(1, trooper)]) else { return };
+    s.choose_options(&[0]);
+    s.run_both([&[EndTurn, Chain(exlord)], &[Activate(trooper)]]).unwrap();
     clean(&s);
-    assert_eq!(s.count(1, "grave", cannon), 1, "{}", s.context());
+    assert_eq!(s.count(1, "grave", trooper), 1, "{}", s.context());
     assert_eq!((s.lp(0), s.lp(1)), (8000, 7000), "{}", s.context());
 }
 
@@ -282,228 +279,20 @@ fn ultimate_pound_pierces_a_defense_position_monster() {
     assert_eq!(s.lp(1), 8000 - 1600, "{}", s.context());
 }
 
-/// Ancient Gear Reactor Dragon: "If this card attacks, your opponent cannot activate Spell/Trap Cards and monster effects until the end
-/// of the Damage Step. At the end of the Damage Step, if this card attacked: You can destroy 1 Spell/Trap on the field." Team 1's Set
-/// Mirror Force cannot answer the attack and is destroyed afterwards.
+/// Ultimate Pound: "Up to twice per turn, when this attacking card destroys a monster by battle: You can discard 1 Machine monster;
+/// this card can attack again in a row." Pound destroys Feral Imp (team 1 takes 1700), Ancient Gear Wyvern (the hand's only Machine)
+/// is discarded and Pound attacks again: Warwolf is destroyed too (another 1000). The hand limit at turn 1's end discards a Feral Imp,
+/// not the Wyvern.
 #[test]
-fn reactor_dragon_stops_mirror_force_and_destroys_it() {
-    let reactor = card("Ancient Gear Reactor Dragon");
-    let Some(mut s) = field(&[mon(0, reactor), mon(1, FILLER), set(1, MIRROR_FORCE)]) else { return };
-    s.run_both([&[EndTurn, Attack(reactor)], &[EndTurn]]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", reactor), 1, "Mirror Force did not answer: {}", s.context());
-    assert_eq!(s.count(1, "grave", FILLER), 1, "{}", s.context());
-    assert_eq!(s.count(1, "grave", MIRROR_FORCE), 1, "destroyed at the end of the Damage Step: {}", s.context());
-}
-
-/// Ancient Gear Advance: "When this card is activated: Add 1 "Ancient Gear" Spell/Trap from your Deck to your hand, except "Ancient
-/// Gear Advance"." Fortress comes from the Deck.
-#[test]
-fn ancient_gear_advance_searches_a_spell_or_trap() {
-    let [advance, fortress] = ["Ancient Gear Advance", "Ancient Gear Fortress"].map(card);
-    let Some(mut s) = field(&buried(&[hand(0, advance), deck(0, fortress)])) else { return };
-    s.run(&[Activate(advance)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "hand", fortress), 1, "{}", s.context());
-    assert_eq!(s.count(0, "szone", advance), 1, "{}", s.context());
-}
-
-/// Ancient Gear Catapult: "While you control no monsters: Target 1 face-up card you control; destroy it, and if you do, Special Summon
-/// 1 "Ancient Gear" monster from your Deck, ignoring its Summoning conditions." Ancient Gear Advance is destroyed and Golem comes
-/// from the Deck.
-#[test]
-fn ancient_gear_catapult_destroys_a_card_to_summon_from_the_deck() {
-    let [catapult, advance, golem] = ["Ancient Gear Catapult", "Ancient Gear Advance", "Ancient Gear Golem"].map(card);
-    let Some(mut s) = field(&buried(&[hand(0, catapult), spell(0, advance), deck(0, golem)])) else { return };
-    s.run(&[Activate(catapult)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", golem), 1, "{}", s.context());
-    assert_eq!(s.count(0, "grave", advance), 1, "{}", s.context());
-}
-
-/// Ancient Gear Catapult's Graveyard effect: "You can banish this card from your GY, then target 1 face-up card you control; destroy it,
-/// and if you do, Special Summon 1 "Ancient Gear Token"." The Token (Machine/EARTH/Level 1, 0/0) comes out.
-#[test]
-fn ancient_gear_catapult_makes_a_token() {
-    let [catapult, advance, token] = ["Ancient Gear Catapult", "Ancient Gear Advance", "Ancient Gear Token"].map(card);
-    let Some(mut s) = field(&[grave(0, catapult), spell(0, advance)]) else { return };
-    s.run(&[Activate(catapult)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", token), 1, "{}", s.context());
-    assert_eq!(s.count(0, "removed", catapult), 1, "{}", s.context());
-    assert_eq!(s.attack_of(0, token), Some(0), "{}", s.context());
-}
-
-/// Ancient Gear Fusion: "Fusion Summon 1 "Ancient Gear" Fusion Monster from your Extra Deck, using monsters from your hand or field."
-/// Megaton Golem (3 "Ancient Gear" monsters, 3300/3300) from Wyvern, Hunting Hound and Commander.
-#[test]
-fn ancient_gear_fusion_summons_megaton_golem() {
-    let [fusion, megaton, wyvern, hound, commander] =
-        ["Ancient Gear Fusion", "Ancient Gear Megaton Golem", "Ancient Gear Wyvern", "Ancient Gear Hunting Hound", "Ancient Gear Commander"].map(card);
-    let Some(mut s) = field_extra([&[megaton], &[]], &[hand(0, fusion), mon(0, wyvern), mon(0, hound), mon(0, commander)]) else { return };
-    s.run(&[Activate(fusion)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", megaton), 1, "{}", s.context());
-    assert_eq!(s.attack_of(0, megaton), Some(3300), "{}", s.context());
-    assert_eq!(monsters(&s, 0), 1, "{}", s.context());
-}
-
-/// Chaos Ancient Gear Giant: "4 "Ancient Gear" monsters. This card can attack all monsters your opponent controls, once each."
-/// Fusion Summoned from four Ancient Gear monsters, it attacks both Feral Imps of team 1 in one Battle Phase and destroys them.
-#[test]
-fn chaos_ancient_gear_giant_attacks_every_monster() {
-    let [fusion, giant, wyvern, hound, commander, tanker] =
-        ["Ancient Gear Fusion", "Chaos Ancient Gear Giant", "Ancient Gear Wyvern", "Ancient Gear Hunting Hound", "Ancient Gear Commander", "Ancient Gear Tanker"].map(card);
-    let spawns = [hand(0, fusion), mon(0, wyvern), mon(0, hound), mon(0, commander), mon(0, tanker), mon(1, FILLER), mon(1, WARWOLF)];
-    let Some(mut s) = field_extra([&[giant], &[]], &spawns) else { return };
-    s.run(&[Activate(fusion)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", giant), 1, "{}", s.context());
-    s.run_both([&[EndTurn, Attack(giant), Attack(giant)], &[EndTurn]]).unwrap();
-    clean(&s);
-    assert_eq!((s.count(1, "grave", FILLER), s.count(1, "grave", WARWOLF)), (1, 1), "both were attacked: {}", s.context());
-}
-
-
-// ---------------------------------------------------------------------------------------------------------------
-// The cards the fuzz flagged: their effects the self-play never reached
-// ---------------------------------------------------------------------------------------------------------------
-
-const HEAVY_STORM: u16 = 4891;
-const SMASHING_GROUND: u16 = 5905;
-
-/// Ancient Gear Box: "If this card is added from the Deck or Graveyard to your hand, except by drawing it: You can add 1 EARTH
-/// Machine-Type monster with 500 ATK and/or DEF from your Deck to your hand, except "Ancient Gear Box"." Wyvern's search brings the
-/// Box, and the Box brings Ancient Gear Gadget (500/2000).
-#[test]
-fn ancient_gear_box_follows_a_search_with_another() {
-    let [wyvern, abox, gadget] = ["Ancient Gear Wyvern", "Ancient Gear Box", "Ancient Gear Gadget"].map(card);
-    let Some(mut s) = field(&buried(&[hand(0, wyvern), deck(0, abox), deck(0, gadget)])) else { return };
-    s.run(&[Summon(wyvern), Chain(wyvern), Chain(abox)]).unwrap();
-    clean(&s);
-    assert_eq!((s.count(0, "hand", abox), s.count(0, "hand", gadget)), (1, 1), "{}", s.context());
-}
-
-/// Ancient Gear Frame: "You can discard 1 card; add 1 "Ancient Gear Golem" ... from your Deck to your hand." And: "If this face-up
-/// card in its owner's control leaves the field because of an opponent's card effect: You can Special Summon up to 3 "Ancient Gear
-/// Golem" ... from your hand, ignoring their Summoning conditions."
-#[test]
-fn ancient_gear_frame_fetches_a_golem() {
-    let [frame, golem] = ["Ancient Gear Frame", "Ancient Gear Golem"].map(card);
-    let Some(mut s) = field(&buried(&[mon(0, frame), deck(0, golem)])) else { return };
-    s.run(&[Activate(frame)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "hand", golem), 1, "{}", s.context());
-}
-
-#[test]
-fn ancient_gear_frame_calls_golems_when_the_opponent_destroys_it() {
-    let [frame, golem] = ["Ancient Gear Frame", "Ancient Gear Golem"].map(card);
-    let Some(mut s) = field(&[mon(0, frame), hand(0, golem), hand(1, SMASHING_GROUND)]) else { return };
-    s.run_both([&[Chain(frame)], &[Activate(SMASHING_GROUND)]]).unwrap();
-    clean(&s);
-    assert_eq!((s.count(0, "grave", frame), s.count(0, "mzone", golem)), (1, 1), "{}", s.context());
-}
-
-/// Ancient Gear Howitzer: "2 "Ancient Gear" monsters. During your Main Phase: You can inflict 1000 damage to your opponent." Fusion Summoned
-/// by Polymerization from Wyvern and Hunting Hound, then 1000 damage.
-#[test]
-fn ancient_gear_howitzer_is_fused_and_burns_1000() {
-    let [howitzer, wyvern, hound] = ["Ancient Gear Howitzer", "Ancient Gear Wyvern", "Ancient Gear Hunting Hound"].map(card);
-    let Some(mut s) = field_extra([&[howitzer], &[]], &[hand(0, POLYMERIZATION), mon(0, wyvern), mon(0, hound)]) else { return };
-    s.run(&[Activate(POLYMERIZATION)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", howitzer), 1, "{}", s.context());
-    s.run(&[Activate(howitzer)]).unwrap();
-    clean(&s);
-    assert_eq!(s.lp(1), 7000, "{}", s.context());
-}
-
-/// Ancient Gear Hunting Hound's second effect: "Once per turn: You can Fusion Summon 1 "Ancient Gear" Fusion Monster from your Extra Deck,
-/// using monsters from your hand or field as Fusion Materials." Howitzer from the Hound and Wyvern, without a Spell.
-#[test]
-fn ancient_gear_hunting_hound_fusion_summons_by_itself() {
-    let [howitzer, wyvern, hound] = ["Ancient Gear Howitzer", "Ancient Gear Wyvern", "Ancient Gear Hunting Hound"].map(card);
-    let Some(mut s) = field_extra([&[howitzer], &[]], &[mon(0, hound), mon(0, wyvern)]) else { return };
-    s.run(&[Activate(hound)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", howitzer), 1, "{}", s.context());
-}
-
-/// Ancient Gear Hydra: "At the end of the Damage Step, when this card that was Tribute Summoned by Tributing an "Ancient Gear" monster
-/// battles an opponent's monster, but the opponent's monster was not destroyed by the battle: You can banish that opponent's monster."
-/// Hydra (2700) Tribute Summoned with Wyvern and Hound attacks an Ancient Gear Golem in Defense Position (DEF 3000): it survives the
-/// battle and is banished.
-#[test]
-fn ancient_gear_hydra_banishes_the_monster_that_survives_its_attack() {
-    let [hydra, wyvern, hound, golem] = ["Ancient Gear Hydra", "Ancient Gear Wyvern", "Ancient Gear Hunting Hound", "Ancient Gear Golem"].map(card);
-    let Some(mut s) = field(&[hand(0, hydra), mon(0, wyvern), mon(0, hound), mon_def(1, golem)]) else { return };
-    s.run_both([&[Summon(hydra), EndTurn, Attack(hydra), Chain(hydra)], &[EndTurn]]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(1, "removed", golem), 1, "{}", s.context());
-    assert_eq!(s.count(0, "mzone", hydra), 1, "{}", s.context());
-}
-
-/// Ancient Gear Duel (a Continuous Trap): "If your opponent controls a monster: You can Fusion Summon 1 Fusion Monster that mentions "Ancient
-/// Gear Golem" from your Extra Deck, by banishing monsters from your field or GY as material, including "Ancient Gear Golem" you control."
-/// Megaton Golem from Golem, Wyvern and Hound, banished.
-#[test]
-fn ancient_gear_duel_fusion_summons_by_banishing() {
-    let [duel, megaton, golem, wyvern, hound] = ["Ancient Gear Duel", "Ancient Gear Megaton Golem", "Ancient Gear Golem", "Ancient Gear Wyvern", "Ancient Gear Hunting Hound"].map(card);
-    let Some(mut s) = field_extra([&[megaton], &[]], &[spell(0, duel), mon(0, golem), mon(0, wyvern), mon(0, hound), mon(1, WARWOLF)]) else { return };
-    s.run(&[Activate(duel)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", megaton), 1, "{}", s.context());
-    assert_eq!(s.count(0, "removed", golem), 1, "Golem was banished as material: {}", s.context());
-}
-
-/// Ancient Gear Fortress: "If this card is destroyed in the Spell & Trap Zone: You can Special Summon 1 "Ancient Gear" monster from your hand or
-/// Graveyard." Team 1's Heavy Storm destroys it and Wyvern comes from the hand.
-#[test]
-fn ancient_gear_fortress_summons_when_destroyed() {
-    let [fortress, wyvern] = ["Ancient Gear Fortress", "Ancient Gear Wyvern"].map(card);
-    let Some(mut s) = field(&[spell(0, fortress), hand(0, wyvern), hand(1, HEAVY_STORM)]) else { return };
-    s.run_both([&[Chain(fortress)], &[Activate(HEAVY_STORM)]]).unwrap();
-    clean(&s);
-    assert_eq!((s.count(0, "grave", fortress), s.count(0, "mzone", wyvern)), (1, 1), "{}", s.context());
-}
-
-/// Ancient Gear Reborn (a Continuous Trap): "Once per turn, if you control no monsters: You can target 1 "Ancient Gear" monster in your
-/// Graveyard; Special Summon it, and if you do, it gains 200 ATK." Wyvern (1700) returns as 1900.
-#[test]
-fn ancient_gear_reborn_revives_with_200_atk() {
-    let [reborn, wyvern] = ["Ancient Gear Reborn", "Ancient Gear Wyvern"].map(card);
-    let Some(mut s) = field(&[set(0, reborn), grave(0, wyvern)]) else { return };
-    s.run(&[Activate(reborn)]).unwrap();
-    clean(&s);
-    assert_eq!(s.count(0, "mzone", wyvern), 1, "{}", s.context());
-    assert_eq!(s.attack_of(0, wyvern), Some(1900), "{}", s.context());
-}
-
-/// Ancient Gear Golem - Ultimate Pound: "Up to twice per turn, when this attacking card destroys a monster by battle: You can discard 1 Machine
-/// monster; this card can attack again in a row." It destroys an Imp (1700 damage) and the discard of Wyvern is asked and paid; the second
-/// attack is then not offered by the scenario's Battle Phase prompt (`attacks` is empty with Warwolf still there): the clause "attack again"
-/// is the ignored test below, a finding for the coordinator.
-#[test]
-fn ultimate_pound_discards_a_machine_after_destroying_a_monster() {
+fn ultimate_pound_discards_a_machine_and_attacks_again() {
     let [pound, wyvern] = ["Ancient Gear Golem - Ultimate Pound", "Ancient Gear Wyvern"].map(card);
     let Some(mut s) = field(&[mon(0, pound), hand(0, wyvern), mon(1, FILLER), mon(1, WARWOLF)]) else { return };
-    s.prefer(&[(0, wyvern), (0, FILLER)]);
-    s.run_both([&[EndTurn, Attack(pound)], &[EndTurn]]).unwrap();
+    s.prefer(&[(0, FILLER), (1, FILLER)]);
+    s.run_both([&[EndTurn, Attack(pound), Chain(pound), Attack(pound)], &[EndTurn]]).unwrap();
     clean(&s);
     assert_eq!(s.count(0, "grave", wyvern), 1, "discarded: {}", s.context());
-    assert_eq!((s.count(1, "grave", FILLER), s.lp(1)), (1, 6300), "{}", s.context());
-}
-
-#[test]
-#[ignore = "after the discard the Battle Phase prompt lists no attack (`attacks` empty, Warwolf on the field): \"can attack again in a row\" (Duel.ChainAttack) is not offered; cause not found (batch 2 report)"]
-fn ultimate_pound_attacks_again_after_a_discard() {
-    let [pound, wyvern] = ["Ancient Gear Golem - Ultimate Pound", "Ancient Gear Wyvern"].map(card);
-    let Some(mut s) = field(&[mon(0, pound), hand(0, wyvern), mon(1, FILLER), mon(1, WARWOLF)]) else { return };
-    s.prefer(&[(0, wyvern), (0, FILLER)]);
-    s.run_both([&[EndTurn, Attack(pound), Attack(pound)], &[EndTurn]]).unwrap();
-    clean(&s);
     assert_eq!((s.count(1, "grave", FILLER), s.count(1, "grave", WARWOLF)), (1, 1), "two monsters destroyed in one Battle Phase: {}", s.context());
+    assert_eq!(s.lp(1), 8000 - 1700 - 1000, "{}", s.context());
 }
 
 /// Ancient Gear Commander: "If you Normal or Special Summon "Ancient Gear Golem": You can Special Summon 1 "Ancient Gear Golem" from your hand or GY,

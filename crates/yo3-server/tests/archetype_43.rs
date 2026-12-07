@@ -13,7 +13,6 @@
 //! No override. There are no Tokens in the batch.
 //! Enlightenment Dragon's Summon and both halves of Twilight Twin Dragons are covered since batch 46 added "Punishment Dragon"
 //! (and the Lightsworn that mill: Lumina, Lightsworn Summoner's End Phase effect sends the Spell to the Graveyard).
-//! Not coverable: Double Hero Attack's Graveyard half (see its test).
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -144,19 +143,27 @@ fn instant_contact_summons_a_hero_from_the_extra_deck_for_1000_lp() {
 }
 
 /// Double Hero Attack: "If you control a Fusion Monster that lists Elemental HERO Neos as material: Special Summon 1 HERO Fusion
-/// Monster from your Graveyard, ignoring its Summoning conditions." Ignored: the harness cannot put a Fusion Monster that was
-/// properly summoned into the Graveyard (a spawned one fails the core's revive limit, so the Spell is never offered), and the
-/// Neos Fusion Monsters return to the Extra Deck at the End Phase and vanish from play-made setups (Polymerization, then team
-/// 1's Raigeki Break) before turn 3. The Spell's script is the unchanged upstream one. Only the control half runs here: without
-/// a Neos Fusion Monster it is not offered.
+/// Monster from your Graveyard, ignoring its Summoning conditions." A Fusion Monster spawned into the Graveyard was never
+/// properly Summoned (the core's revive limit), so Flame Wingman gets there by play: Fusion Summoned, then the material of
+/// Shining Flare Wingman. Magma Neos is the Neos Fusion Monster on the field.
 #[test]
-#[ignore = "no Fusion Monster in the Graveyard that the core counts as properly summoned can be set up (revive limit); see the comment"]
 fn double_hero_attack_revives_a_hero_fusion_monster() {
-    let [attack, neos_fusion, wingman] = ["Double Hero Attack", "Elemental HERO Magma Neos", "Elemental HERO Flame Wingman"].map(card);
-    let Some(mut s) = duel(&[neos_fusion, wingman], &[hand(0, attack), mon(0, neos_fusion), grave(0, wingman)]) else { return };
+    let [attack, neos_fusion, flame, shining, avian, burst, spark] = ["Double Hero Attack", "Elemental HERO Magma Neos",
+        "Elemental HERO Flame Wingman", "Elemental HERO Shining Flare Wingman", "Elemental HERO Avian", "Elemental HERO Burstinatrix",
+        "Elemental HERO Sparkman"].map(card);
+    let poly = 4837; // Polymerization (4867 is another printing of it)
+    let spawns = [hand(0, attack), mon(0, neos_fusion), hand(0, avian), hand(0, burst), hand(0, spark), hand(0, poly), hand(0, poly)];
+    let Some(mut s) = duel(&[neos_fusion, flame, shining], &spawns) else { return };
+    s.prefer(&[(0, flame), (0, avian), (0, burst)]);
+    s.run(&[Activate(poly)]).unwrap();
+    assert_eq!(s.count(0, "mzone", flame), 1, "Flame Wingman Fusion Summoned: {}", s.context());
+    s.prefer(&[(0, shining), (0, flame), (0, spark)]);
+    s.run(&[Activate(poly)]).unwrap();
+    assert_eq!((s.count(0, "mzone", shining), s.count(0, "grave", flame)), (1, 1), "{}", s.context());
+    s.prefer(&[(0, flame)]);
     s.run(&[Activate(attack)]).unwrap();
     clean(&s);
-    assert_eq!(s.count(0, "mzone", wingman), 1, "{}", s.context());
+    assert_eq!(s.count(0, "mzone", flame), 1, "revived: {}", s.context());
 }
 
 /// Double Hero Attack without a Neos Fusion Monster (Feral Imp only) is not offered.

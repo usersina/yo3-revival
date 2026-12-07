@@ -543,16 +543,18 @@ fn illusion_of_chaos_returns_to_the_hand_for_dark_magician_and_negates() {
 
 /// Dark Magic Talisman: "When a monster effect is activated in response to the card or effect activation of a card that mentions
 /// "Dark Magician": Negate that effect". Team 0 (the Talisman Set in turn 1) plays Dark Magic Attack (it names Dark Magician; team 1 has a Set card for it to destroy); team 1's Magician's Robe answers
-/// with its Quick Effect and the Talisman negates it: no Dark Magician comes for team 1.
+/// with its Quick Effect and the Talisman negates it: no Dark Magician comes for team 1. The Robe needs a Dark Magician in its Deck
+/// to be offered at all: one under eight Feral Imps (a card placed on top would be drawn in the opening hand).
 #[test]
-#[ignore = "the scenario never offers team 1's Magician's Robe (a Quick Effect from the field, cost: a Spell in hand) in the chain window of team 0's Dark Magic Attack, though the same Robe answers Pot of Greed (magicians_robe_summons_dark_magician_on_the_opponents_turn): not found, so the Talisman has nothing to negate; to look at in the live check"]
 fn dark_magic_talisman_negates_a_monster_effect_answering_a_dark_magician_card() {
     let [talisman, attack, robe, hole] = ["Dark Magic Talisman", "Dark Magic Attack", "Magician's Robe", "Dark Hole"].map(card);
     let spawns = [set(0, talisman), mon(0, DARK_MAGICIAN), hand(0, attack), mon(1, robe), hand(1, hole), up(1, card("Swords of Revealing Light"))];
+    let spawns: Vec<Spawn> = spawns.into_iter().chain((0..8).map(|_| top(1, FILLER))).chain([top(1, DARK_MAGICIAN)]).collect();
     let Some(mut s) = field(&spawns) else { return };
     keep_hands(&mut s);
-    s.prefer(&[(1, FILLER), (1, hole)]);
-    s.run_both([&[EndTurn, Activate(attack), Chain(talisman)], &[Chain(robe)]]).unwrap();
+    s.prefer(&[(0, FILLER), (1, FILLER), (1, hole)]);
+    // The Robe answers Dark Magic Attack only (`ChainTo`): left to itself, it would answer turn 1's End Phase.
+    s.run_both([&[EndTurn, Activate(attack), ChainTo(talisman, robe)], &[ChainTo(robe, attack)]]).unwrap();
     clean(&s);
     assert_eq!(s.count(1, "grave", talisman), 0, "{}", s.context());
     assert_eq!(s.count(0, "grave", talisman), 1, "the Talisman was played: {}", s.context());
