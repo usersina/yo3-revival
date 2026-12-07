@@ -23,7 +23,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   The pictures are temporary until the real ones are drawn.
 - **Blue-Eyes Toon Ultimate Dragon, Blackwing - Sudri the Phantom Glimmer and its Token,** and, with the anime cards
   on, **Big Bang Dragon Blow** (The Claw of Hermos' Fusion with Big Bang Blow). The game shows them as a Fusion, a
-  Token and a Fusion Monster, and they play by their own rules.
+  Token and a Fusion Monster, and they play by their own rules; the Token's text starts with "[Tuner]" and the
+  Dragon's with "[Toon]".
 
 ## v0.1.46 (2026-12-07)
 

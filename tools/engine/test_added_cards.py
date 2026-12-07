@@ -6,6 +6,7 @@ import os
 import re
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from unittest import mock
@@ -254,6 +255,15 @@ class AddedCards(unittest.TestCase):
         self.assertEqual((a, b), shown[:2])
         self.assertEqual((a >> 14 & 0x1FF, a >> 23 & 0x1FF, b >> 12 & 0xF), (0x1FF, 0x1FF, 1), 'ATK and DEF "?", Level 1')
         self.assertEqual(b >> 3 & 0x1F, added.encode(ctx['data'][10960419], 13082, learned)[1] >> 3 & 0x1F, "Time Magic Hammer's kind")
+        # The hidden kind is the first line of the card's text, as "[Anime]" is an anime card's.
+        self.assertEqual(added.hidden_kinds(token['type']), ['[Tuner]'])
+        self.assertEqual(added.hidden_kinds(toon['type']), ['[Toon]'])
+        self.assertEqual(added.hidden_kinds(ctx['data'][70465810]['type']), [], 'Sudri shows all it is')
+        self.assertEqual(added.hidden_kinds(ctx['data'][71808988]['type'] & ~added.TYPE_FUSION), [], 'a Toon monster says Toon')
+        self.assertEqual(added.hidden_kinds(ctx['anime'][170000196]['type']), [], 'a Spell')
+        cards = {c['name']: c['desc'] for c in json.load(open(os.path.join(added.ENGINE, 'added-cards.json')))['cards']}
+        self.assertTrue(cards['Phantom Glimmer Token'].startswith('[Tuner]\r'))
+        self.assertTrue(cards['Blue-Eyes Toon Ultimate Dragon'].startswith('[Toon]\r'))
 
     def test_a_token_named_by_a_constant_is_found(self):
         # Volcanic Mine makes its Bomb Token by ProjectIgnis' TOKEN_BOMB (card_counter_constants.lua), not by a number.

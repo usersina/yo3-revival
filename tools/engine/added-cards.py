@@ -196,6 +196,14 @@ def shown_type(t):
     return t
 
 
+def hidden_kinds(t):
+    """The kinds `shown_type` hides from the client's header ("[Winged Beast/Token]"), as the lines its text starts with so a
+    player still reads them: "[Tuner]" for a Tuner Token, "[Toon]" for a Toon Fusion."""
+    if not t & 1:
+        return []
+    return [f'[{word}]' for bit, word in ((TYPE_TUNER, 'Tuner'), (TYPE_TOON, 'Toon')) if t & bit and shown_type(t) & bit == 0]
+
+
 EFFECT_WORD = re.compile(r'\b(?:CATEGORY|EFFECT)_[A-Z_]+')
 SCRIPT_FOLDERS = ['official', 'pre-errata', 'pre-release', 'unofficial']
 
@@ -614,7 +622,7 @@ def build():
         problems += [f'{line["name"]}: {w}' for w in why if sid is not None or cid <= 0x3FFF or 'bits' not in w]
         if why:
             continue
-        desc = card_text(d['desc'])
+        desc = '\r'.join(hidden_kinds(d['type']) + [card_text(d['desc'])])
         if anime_code is not None:
             desc = f'{ANIME_TAG}\r{desc}'
         genre = 0 if token is not None else genre_of(features(d, code, anime_code is None), ctx['anime_genre' if anime_code is not None else 'genre'])
