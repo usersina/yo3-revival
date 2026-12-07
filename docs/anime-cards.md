@@ -1189,11 +1189,13 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,701 of 6,527 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,709 of 6,535 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
+| A-Assault Core | added card (#75) |
 | A-to-Z-Dragon Buster Cannon | added card (#75) |
+| ABC-Dragon Buster | added card (#75) |
 | Absolute Powerforce | added card (#75) |
 | Abyss of the Sacred Beasts | added card (#75) |
 | Abyss-strom | added card (#75) |
@@ -1319,6 +1321,7 @@ Every other card of the game (5,701 of 6,527 in `engine/anime/cards.tsv`) has no
 | Awakening of the Possessed - Rasenryu | added card (#75) |
 | Awakening of the Sacred Beasts | added card (#75) |
 | Ayers Rock Sunrise | added card (#75) |
+| B-Buster Drake | added card (#75) |
 | B.E.F. Zelos | added card (#75) |
 | B.E.S. Big Core MK-3 | added card (#75) |
 | B.E.S. Blaster Cannon Core | added card (#75) |
@@ -1399,6 +1402,7 @@ Every other card of the game (5,701 of 6,527 in `engine/anime/cards.tsv`) has no
 | Buster Blaster | added card (#75) |
 | Buster Dragon | added card (#75) |
 | Buster Whelp of the Destruction Swordsman | added card (#75) |
+| C-Crush Wyvern | added card (#75) |
 | Cabrera Stone | added card (#75) |
 | Calamity of the Sacred Beasts - Hamon, Lord of Striking Thunder | added card (#75) |
 | Call of the Archfiend | added card (#75) |
@@ -1958,6 +1962,7 @@ Every other card of the game (5,701 of 6,527 in `engine/anime/cards.tsv`) has no
 | Legendary Lord Six Samurai - Shi En | added card (#75) |
 | Legendary Secret of the Six Samurai | added card (#75) |
 | Legion the Fiend Jester | added card (#75) |
+| Light and Darkness Ritual | added card (#75) |
 | Light Force | added card (#75) |
 | Lightray Daedalus | added card (#75) |
 | Lightsworn Aegis | added card (#75) |
@@ -1966,6 +1971,7 @@ Every other card of the game (5,701 of 6,527 in `engine/anime/cards.tsv`) has no
 | Lightsworn Sanctuary | added card (#75) |
 | Litmus Doom Ritual | added card (#75) |
 | Litmus Doom Swordsman | added card (#75) |
+| Lo, the Prayers of the Voiceless Voice | added card (#75) |
 | Loop of Destruction | added card (#75) |
 | Lucent, Netherlord of Dark World | added card (#75) |
 | Lucky Loan | added card (#75) |
@@ -2160,12 +2166,14 @@ Every other card of the game (5,701 of 6,527 in `engine/anime/cards.tsv`) has no
 | Power Tool Braver Dragon | added card (#75) |
 | Power Vice Dragon | added card (#75) |
 | Power-Up Adapter | added card (#75) |
+| Prayers of the Voiceless Voice | added card (#75) |
 | Prey of the Jirai Gumo | added card (#75) |
 | Prior of the Ice Barrier | added card (#75) |
 | Prologue of the Destruction Swordsman | added card (#75) |
 | Psi-Reflector | added card (#75) |
 | Psychic Bounder | added card (#75) |
 | Psychic Megacyber | added card (#75) |
+| Punishment Dragon | added card (#75) |
 | Qebehsenuef, Protection of Horus | added card (#75) |
 | Quick Summon | added card (#75) |
 | R-Genex Turing | added card (#75) |
