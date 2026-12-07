@@ -359,6 +359,14 @@ passes 288 (Chimera the Illusion Beast, Cornfield Coatl, Mirror Swordknight and 
 are Illusion, Holactie the Creator of Light a Creator God). All 288 were added the same day as rows 7479-7766, in
 batches 37-45 ("DM/GX/5D's support batch N"), each card under the oldest game card it names.
 
+The batch tests (`crates/yo3-server/tests/archetype_01.rs` to `archetype_46.rs`, about 1,100 scenarios, the tiers of
+the anime-only batches below) found eight cards that only another card can Summon or play, and that card was missing:
+Light and Darkness Ritual (Black Luster Soldier - Soldier of Light and Darkness, Skull Archfiend of Chaos), Punishment
+Dragon (Enlightenment Dragon, Twilight Twin Dragons), ABC-Dragon Buster and its three Union pieces (A-to-Z-Dragon Buster
+Cannon) and the Voiceless Voice's Prayers and Lo (Skull Guardian, Protector of the Voiceless Voice). They were added as
+rows 7767-7774 (batch 46, "partner cards"). An added card's own partners are not found by `--named`, which reads only
+the game's names: check a Ritual Monster's Spell and a Contact Fusion's materials by hand.
+
 ## Add a batch
 
 The data side doesn't grow with the batch: one table, one command.

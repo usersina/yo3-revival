@@ -15,7 +15,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
-- **About 1,360 more cards: the newer cards of the Duel Monsters, GX and 5D's archetypes and characters.** Every printed
+- **About 1,380 more cards: the newer cards of the Duel Monsters, GX and 5D's archetypes and characters.** Every printed
   card of an archetype the game already had, whatever year it came out: Blue-Eyes Alternative White Dragon, Elemental
   HERO Brave Neos, Red-Eyes Dark Dragoon, Assault Blackwing, Accel Synchro Stardust Dragon, the newer Cyber Dragons and
   Gladiator Beast cards, and many more, in Edit Deck and in duels. Also the cards made for a game card by name: Dark

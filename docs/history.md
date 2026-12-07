@@ -84,6 +84,11 @@ The archetypes miss the cards that support one of the game's cards by name alone
 Dragon Archfiend's): `engine/added/named.tsv` rules on each game card such cards name (staples such as Polymerization and
 Mystical Space Typhoon out), `archetype-cards.py --named` lists them, and 288 more rows went in (7479-7766, batches 37-45).
 
+Five parallel sessions then tested the 45 batches (`tests/archetype_NN.rs`, the per-card fuzz of every batch: no failing
+duel). Eight cards could not be Summoned or played without a card the game lacks; those cards went in as rows 7767-7774
+(batch 46: Light and Darkness Ritual, Punishment Dragon, ABC-Dragon Buster and its Unions, the Voiceless Voice's Prayers
+and Lo). Malefic Paradigm Dragon, reported as dead, is not: the game's Malefic Paradox Dragon pays its Extra Deck cost.
+
 - **Found and fixed:** seven archetype cards had an "anime version" the engine can't play: three now play their anime
   scripts (Earthbound Servant Geo Gremlina, Elemental HERO Clay Guardian, Amazoness Call), four entries have no script
   (Armed Dragon, the Armored Dragon, Darklord Ukoback, Junk Armor: manga; the two Masked HEROes: Normal placeholders)
