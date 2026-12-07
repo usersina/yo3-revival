@@ -4,6 +4,7 @@
     tools/engine/archetype-cards.py                  every candidate, one name per line (a --find-file for added-cards.py)
     tools/engine/archetype-cards.py --by-archetype   the same, grouped under each archetype with its count
     tools/engine/archetype-cards.py --archetype 0x3008 [0xdd...]   only these archetypes' candidates
+    tools/engine/archetype-cards.py --named [--by-name]   the support cards that name a game card, outside any archetype
 
 The scope is the owner's (2026-12-07): the cards of the Duel Monsters, GX and 5D's archetypes, printed in any year. An
 archetype is an EDOPro set code that at least one of the game's cards carries; engine/added/archetypes.tsv decides each
@@ -16,11 +17,18 @@ A candidate is a printed card (the official database, no alternative artwork) th
 added, belongs to an `in` archetype and to no `block` one, and is not an Xyz, Link or Pendulum Monster or a Token (the
 client can't show those). Whether it can really be added (its script, its stand-in id) is added-cards.py --find's to say.
 
+--named lists the other half: printed cards whose text names one of the game's cards in quotes ("Dark Magician")
+without carrying its archetype (Dark Magical Circle, Kaibaman the Legend). engine/added/named.tsv decides each named
+card: `in` (its namers are candidates), `out` (a staple or generic card such as Polymerization, whose namers are mostly
+other series), and `skip` rows name a namer that is never a candidate. A namer in a `block` archetype or a later series
+(an `out` archetype whose reason starts with "later") is left out, as are the kinds the client can't show.
+
 Needs the pinned data (engine/fetch.sh).
 """
 import argparse
 import csv
 import os
+import re
 import sqlite3
 import sys
 
@@ -68,6 +76,38 @@ def candidates(cards, game, added, decisions):
     return {g: sorted(set(names)) for g, names in found.items()}
 
 
+def read_named(path):
+    """{name: (decision, example, reason)} from named.tsv."""
+    out = {}
+    with open(path, newline='') as f:
+        for r in csv.DictReader(f, delimiter='\t'):
+            if r['decision'] not in ('in', 'out', 'skip'):
+                raise SystemExit(f"{path}: {r['name']}: decision {r['decision']!r} (in, out or skip)")
+            out[r['name']] = (r['decision'], r['example'], r['reason'])
+    return out
+
+
+def named_candidates(cards, game, added, decisions, named, texts):
+    """({named card: [namer...]} for the `in` named cards, [named game cards the table doesn't decide])."""
+    later = [g for g, d in decisions.items() if d[0] == 'block' or (d[0] == 'out' and d[2].startswith('later'))]
+    names = {name for cid, _, _, _, name in cards if cid in game}
+    found, undecided = {}, set()
+    for cid, alias, setcode, kind, name in cards:
+        if alias or kind & NEVER or cid in game or name in added or named.get(name, ('',))[0] == 'skip':
+            continue
+        if any(is_set(c, g) for c in set_codes(setcode) for g in later):
+            continue
+        for q in set(re.findall(r'"([^"]+)"', texts.get(cid, ''))):
+            if q == name or q not in names:
+                continue
+            decision = named.get(q, ('',))[0]
+            if decision == 'in':
+                found.setdefault(q, []).append(name)
+            elif not decision:
+                undecided.add(q)
+    return {q: sorted(set(v)) for q, v in found.items()}, sorted(undecided)
+
+
 def unknown(cards, game, decisions):
     """The game's archetypes the table doesn't decide yet (after a data update)."""
     seen = set()
@@ -80,10 +120,11 @@ def unknown(cards, game, decisions):
 def load():
     db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
     cards = db.execute('select d.id, d.alias, d.setcode, d.type, t.name from datas d join texts t on t.id = d.id').fetchall()
-    with open(os.path.join(ENGINE, 'anime', 'cards.tsv'), newline='') as f:
-        game = {int(r['edopro_id']) for r in csv.DictReader(f, delimiter='\t') if r['edopro_id']}
     with open(os.path.join(ENGINE, 'added', 'cards.tsv'), newline='') as f:
         added = {r['name'] for r in csv.DictReader(f, delimiter='\t')}
+    # The game's own cards: cards.tsv also lists the added ones, whose set codes are not the game's archetypes.
+    with open(os.path.join(ENGINE, 'anime', 'cards.tsv'), newline='') as f:
+        game = {int(r['edopro_id']) for r in csv.DictReader(f, delimiter='\t') if r['edopro_id'] and r['name'] not in added}
     return cards, game, added
 
 
@@ -91,6 +132,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--by-archetype', action='store_true', help='group the candidates under each archetype')
     p.add_argument('--archetype', nargs='+', metavar='SETCODE', help='only these archetypes (hex set codes)')
+    p.add_argument('--named', action='store_true', help='the cards naming a game card in quotes, by named.tsv')
+    p.add_argument('--by-name', action='store_true', help='with --named: group them under the card they name')
+    p.add_argument('--named-table', default=os.path.join(ENGINE, 'added', 'named.tsv'), help=argparse.SUPPRESS)
     p.add_argument('--table', default=os.path.join(ENGINE, 'added', 'archetypes.tsv'), help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     if not os.path.isfile(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb')):
@@ -99,6 +143,22 @@ def main(argv=None):
     cards, game, added = load()
     for g in unknown(cards, game, decisions):
         print(f'note: archetype {g:#06x} is not in {os.path.relpath(a.table, ROOT)}: decide it', file=sys.stderr)
+    if a.named:
+        db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
+        texts = dict(db.execute('select id, desc from texts'))
+        found, undecided = named_candidates(cards, game, added, decisions, read_named(a.named_table), texts)
+        for q in undecided:
+            print(f'note: {q!r} is named but not in {os.path.relpath(a.named_table, ROOT)}: decide it', file=sys.stderr)
+        if a.by_name:
+            for q in sorted(found, key=lambda q: (-len(found[q]), q)):
+                print(f'{len(found[q]):3}  "{q}"')
+                for name in found[q]:
+                    print(f'        {name}')
+        else:
+            print('\n'.join(sorted({n for ns in found.values() for n in ns})))
+        total = len({n for ns in found.values() for n in ns})
+        print(f'{total} candidates naming {len(found)} of the game\'s cards', file=sys.stderr)
+        return
     found = candidates(cards, game, added, decisions)
     if a.archetype:
         want = {int(s, 16) for s in a.archetype}

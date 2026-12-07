@@ -350,6 +350,14 @@ Left out: Astral Kuriboh, Galactikuriboh, Sacrifice Level-Up and Cybersal Cyclon
 Monsters), Blackwing - Sudri the Phantom Glimmer (its Token is a Tuner, a kind the client has no card of) and the
 Mecha Phantom Beasts (ZEXAL, blocked in the table).
 
+The archetypes miss the cards that support one of the game's cards by its name alone: Dark Magical Circle, Kaibaman the
+Legend, Absolute Powerforce. `task cards:archetypes -- --named` lists them: printed cards whose text names a game card
+in quotes, decided per named card in `engine/added/named.tsv` (`in`; `out` for staples such as Polymerization or
+Mystical Space Typhoon, whose namers are mostly later series; `skip` for one namer). Later series' cards and the kinds
+the client can't show stay out, as above. On 2026-12-07: 293 candidates naming 118 of the game's cards; `--find`
+passes 288 (Chimera the Illusion Beast, Cornfield Coatl, Mirror Swordknight and Dark-Eyes Illusionist Faceless Mage
+are Illusion, Holactie the Creator of Light a Creator God).
+
 ## Add a batch
 
 The data side doesn't grow with the batch: one table, one command.

@@ -62,3 +62,27 @@ class Candidates(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Named(unittest.TestCase):
+    NAMED = {'Dark Magician': ('in', '', ''), 'Polymerization': ('out', '', 'staple'), 'Witchcrafter Seed': ('skip', '', '')}
+
+    def find(self, cards, texts, game={1, 2, 3}):
+        return ac.named_candidates(cards, game, set(), DECISIONS, self.NAMED, texts)
+
+    def test_a_card_naming_an_in_card_is_a_candidate_and_an_out_card_brings_nothing(self):
+        cards = [card(1, 'Dark Magician'), card(2, 'Polymerization'), card(10, 'Dark Magical Circle'),
+                 card(11, 'Fluffal Bear')]
+        found, undecided = self.find(cards, {10: 'Add 1 "Dark Magician".', 11: 'Add 1 "Polymerization".'})
+        self.assertEqual((found, undecided), ({'Dark Magician': ['Dark Magical Circle']}, []))
+
+    def test_skipped_namers_later_series_and_unshowable_kinds_are_left_out(self):
+        cards = [card(1, 'Dark Magician'), card(10, 'Witchcrafter Seed'), card(11, 'Hi-Speedroid DM', SPEEDROID),
+                 card(12, 'Xyz Magician', kind=0x800021)]
+        texts = {10: '"Dark Magician"', 11: '"Dark Magician"', 12: '"Dark Magician"'}
+        self.assertEqual(self.find(cards, texts), ({}, []))
+
+    def test_named_game_cards_the_table_doesnt_decide_are_reported_and_other_names_ignored(self):
+        cards = [card(3, 'Kuriboh'), card(10, 'Generation Next'), card(11, 'Odd')]
+        found, undecided = self.find(cards, {10: 'a "Kuriboh"', 11: '"Not a game card" or "Odd"'})
+        self.assertEqual((found, undecided), ({}, ['Kuriboh']))
