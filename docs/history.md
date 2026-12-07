@@ -72,6 +72,17 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-06 — A player's PvP session: Kaiser Sea Horse, Obelisk's ∞, Debris Dragon
+
+Four reports from a duel session between two players on the owner's singleplayer server, with anime cards on, read from its recordings and game logs.
+
+- **Fixed:** an ∞ attack held the duel's end for about 40 s (the client's logs: 42 s from the end of the duel to the result, 5–9 s in the session's other duels). The applied LP change was sent as −99,999, which the LP counter counted out in full before the result. It is now what the LP moves (−8000 from 8000). Reproduced live with the anime Geh and with the anime Obelisk's Soul Energy Max after tributing two Warwolfs in the Battle Phase (42.6 s); 13.4 s after the fix, with the "-∞" pop-up and the count to 0.
+- **Not a bug:** Kaiser Sea Horse counted as one tribute for Obelisk and Slifer: it counts as two only for a LIGHT monster (`card_scenarios.rs` `kaiser_sea_horse_is_two_tributes_for_a_light_monster_only`: printed and anime, its own and an opponent's through Soul Exchange).
+- **Not a bug:** no response to Soul Energy Max's attack. Its script runs the damage calculation inside the effect's resolution (`Duel.CalculateDamage`), so there is no attack declaration or damage step for traps like Mirror Force to answer; only a chain to the activation itself, and the recording has no chain prompt for the opponent there: the engine asks only when something can respond.
+- **Answering ∞ attacks** (`infinite_lp.rs`, through the real core with both seats' views checked): Magic Cylinder turns Geh's ∞ attack back (its controller goes to 0 LP and, by the anime Geh's text, does not lose); Waboku and Mirror Force answer it at the declaration; Magic Cylinder on Granel, whose ATK is its controller's ∞ LP, takes that LP to 0; Waboku chained to Soul Energy Max itself takes its ∞ damage away. Live (scratch server, `--duel-check`, anime cards on): Geh attacking into the NPC's set Magic Cylinder, the Cylinder activated, my LP fell to 0, the duel went on, no drift. The scenario harness gained `BattleActivate` (an effect by name in the Battle Phase) and `ChainTo` (a chain to one card's activation).
+- **Not a bug:** Debris Dragon with Rockstone Warrior: Debris Dragon's other materials cannot be Level 4.
+- **Asked:** Tour Guide From the Underworld is not in the game's card list (a later card); `task cards:find` finds it ready to add.
+
 ## 2026-12-06 — NPC minds playing as the character
 
 The play mode of #129, `npc-llm-play own` ("Plays as the character"): the model picks among every legal move with no
