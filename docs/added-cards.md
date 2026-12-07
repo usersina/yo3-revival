@@ -356,7 +356,8 @@ in quotes, decided per named card in `engine/added/named.tsv` (`in`; `out` for s
 Mystical Space Typhoon, whose namers are mostly later series; `skip` for one namer). Later series' cards and the kinds
 the client can't show stay out, as above. On 2026-12-07: 293 candidates naming 118 of the game's cards; `--find`
 passes 288 (Chimera the Illusion Beast, Cornfield Coatl, Mirror Swordknight and Dark-Eyes Illusionist Faceless Mage
-are Illusion, Holactie the Creator of Light a Creator God).
+are Illusion, Holactie the Creator of Light a Creator God). All 288 were added the same day as rows 7479-7766, in
+batches 37-45 ("DM/GX/5D's support batch N"), each card under the oldest game card it names.
 
 ## Add a batch
 

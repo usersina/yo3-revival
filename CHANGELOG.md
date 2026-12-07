@@ -15,10 +15,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
-- **About 1,070 more cards: the newer cards of the Duel Monsters, GX and 5D's archetypes.** Every printed card of an
-  archetype the game already had, whatever year it came out: Blue-Eyes Alternative White Dragon, Elemental HERO Brave
-  Neos, Red-Eyes Dark Dragoon, Assault Blackwing, Accel Synchro Stardust Dragon, the newer Cyber Dragons, Dark Magician
-  and Gladiator Beast cards, and many more, in Edit Deck and in duels. Nothing from ZEXAL on (no Xyz, Pendulum or Link).
+- **About 1,360 more cards: the newer cards of the Duel Monsters, GX and 5D's archetypes and characters.** Every printed
+  card of an archetype the game already had, whatever year it came out: Blue-Eyes Alternative White Dragon, Elemental
+  HERO Brave Neos, Red-Eyes Dark Dragoon, Assault Blackwing, Accel Synchro Stardust Dragon, the newer Cyber Dragons and
+  Gladiator Beast cards, and many more, in Edit Deck and in duels. Also the cards made for a game card by name: Dark
+  Magical Circle, Kaibaman the Legend, Absolute Powerforce, Timaeus the United Dragon, the Destruction Swordsman cards.
+  Nothing from ZEXAL on (no Xyz, Pendulum or Link).
 - **An infinite attack no longer holds the duel's end.** After an ∞ attack (the anime Obelisk's Soul Energy Max, the
   anime Divine Serpent Geh) the LP counted down 99,999 points and the result came about 40 s later; it now counts what
   the LP actually lose and the result follows in seconds.

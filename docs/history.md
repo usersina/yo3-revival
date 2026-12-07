@@ -80,6 +80,15 @@ cards carry, `tools/engine/archetype-cards.py` lists their newer cards, and 1,08
 era order, 11 Tokens). `task check:added` and the full suite pass; the per-batch scenario tests and the per-card fuzz
 follow in parallel sessions.
 
+The archetypes miss the cards that support one of the game's cards by name alone (Dark Magician's, Blue-Eyes', Red
+Dragon Archfiend's): `engine/added/named.tsv` rules on each game card such cards name (staples such as Polymerization and
+Mystical Space Typhoon out), `archetype-cards.py --named` lists them, and 288 more rows went in (7479-7766, batches 37-45).
+
+- **Found and fixed:** seven archetype cards had an "anime version" the engine can't play: three now play their anime
+  scripts (Earthbound Servant Geo Gremlina, Elemental HERO Clay Guardian, Amazoness Call), four entries have no script
+  (Armed Dragon, the Armored Dragon, Darklord Ukoback, Junk Armor: manga; the two Masked HEROes: Normal placeholders)
+  and Champion's Pulse's calls a function the core lacks; those keep their printed effects. `added-cards.py` now gives a
+  row only an anime version with a script.
 - **Found and fixed:** the self-play without anime versions knew only four of the game's Tokens, so an added card making
   another (Ojama Duo's Ojama Tokens) showed nothing in the duel check; it now has them all, as the anime self-play does
   (`duelcheck.rs` `plain_cards`). Cyber Slash Harpie Lady treats a Harpie as its Tuner, and the client's Synchro
