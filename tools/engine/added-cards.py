@@ -880,7 +880,9 @@ def anime_rows(results, ctx):
             continue  # anime-only (its own anime version) or a Token: no row
         konami, stand_in = int(parts[1]), parts[2]
         code = ctx['passcode'].get(konami)
-        candidates = sorted((c for c, d in ctx['anime'].items() if d['alias'] == code), key=lambda c: not ctx['anime'][c]['name'].endswith('(Anime)'))
+        # Only a version with a script: some (Manga) entries carry none (Junk Armor's), and the engine would play nothing.
+        candidates = sorted((c for c, d in ctx['anime'].items() if d['alias'] == code and script_path(c)),
+                            key=lambda c: not ctx['anime'][c]['name'].endswith('(Anime)'))
         anime = candidates[0] if candidates else None
         rows.append({'cid': int(stand_in or konami), 'name': name, 'official': code, 'anime': anime,
                      'line': f"{stand_in or konami}\t{name}\t{code}\t{anime or ''}\t{'Anime' if anime else ''}\tadded card (#75)"})

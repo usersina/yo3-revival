@@ -2652,7 +2652,7 @@ cid	name	edopro_id	anime_id	status	note
 6783	Overload Fusion	3659803	511010525	Anime	
 6784	Elemental Hero Stratos	40044918			
 6785	Hero's Bond	76442616			
-6788	Armed Dragon, the Armored Dragon	75220074	511002171	Anime	added card (#75)
+6788	Armed Dragon, the Armored Dragon	75220074			added card (#75); 511002171 is its manga version, without a script: not mapped
 6790	Dragonic Knight	38109772			
 6791	Toy Soldier	65504487			added card (#75); its anime row 511600241 is not mapped: upstream makes it an alias of another card (511000005)
 6794	Zeta Reticulant	64382839			
@@ -4066,7 +4066,7 @@ cid	name	edopro_id	anime_id	status	note
 8379	Overwhelm	20140382			
 8380	Berserking	56535497			
 8381	Fallen Angel in Darkness	93023136	100000264	Anime	added card (#75)
-8384	Darklord Ukoback	92807548	511002278	Anime	added card (#75)
+8384	Darklord Ukoback	92807548			added card (#75); 511002278 is its manga version, without a script: not mapped
 8386	Darklord Desire	55690251			
 8388	Dragunity Dux	28183605			
 8389	Dragunity Legionnaire	54578613			
@@ -4414,7 +4414,7 @@ cid	name	edopro_id	anime_id	status	note
 8761	Gravekeeper's Priestess	3381441			
 8762	Core Transport Unit	30770156			
 8763	Genex Ally Axel	66165755			
-8770	Junk Armor	91215724	511001638	Anime	added card (#75)
+8770	Junk Armor	91215724			added card (#75); 511001638 is its manga version, without a script: not mapped
 8777	Blackwing - Ghibli the Searing Wind	26775203			
 8778	Blackwing - Gust the Backblast	52869807			
 8779	Blackwing - Breeze the Zephyr	89258906			
@@ -4649,7 +4649,7 @@ cid	name	edopro_id	anime_id	status	note
 9067	Masked Hero Goka	58147549			
 9069	Masked Hero Vapor	10920352			
 9071	Vision HERO Poisoner	83414006	100000511	Anime	added card (#75)
-9072	Masked HERO Dusk Crow	10808715			added card (#75)
+9072	Masked HERO Dusk Crow	10808715			added card (#75); its anime version 100000514 is a Normal Monster placeholder without a script: not mapped
 9074	Vision HERO Witch Raider	82697428	100000512	Anime	added card (#75)
 9076	Vision Hero Adoration	45170821			
 9078	Swift Scarecrow	18964575			
@@ -4808,7 +4808,7 @@ cid	name	edopro_id	anime_id	status	note
 9265	Meklord Emperor Granel ∞	4545683	511003222	Anime	
 9266	Meklord Emperor Skiel ∞	31930787	513000173	Anime	
 9267	Meklord Fortress	67328336			
-9270	Masked HERO Fountain	66206748			added card (#75)
+9270	Masked HERO Fountain	66206748			added card (#75); its anime version 100000517 is a Normal Monster placeholder without a script: not mapped
 9272	Masked HERO Acid	29095552	511310009	Anime	added card (#75)
 9277	Archfiend Empress	31766317			added card (#75)
 9281	Scrap Mind Reader	67038874			added card (#75)
@@ -5312,7 +5312,7 @@ cid	name	edopro_id	anime_id	status	note
 10933	Earthbound Resonance	95207988	511000804	Anime	added card (#75)
 10934	Earthbound Servant Geo Grasha	71101678	511002721	Anime	added card (#75)
 10935	Earthbound Servant Geo Gremlin	8690387	511002719	Anime	added card (#75)
-10936	Earthbound Servant Geo Gremlina	33202303			added card (#75)
+10936	Earthbound Servant Geo Gremlina	33202303	511002720	Anime	added card (#75)
 10937	Earthbound Servant Geo Gryphon	44094981	511002713	Anime	added card (#75)
 10938	Earthbound Servant Geo Kraken	45716579	511002712	Anime	added card (#75)
 10939	Zoma the Earthbound Spirit	88001391			added card (#75)
@@ -5353,7 +5353,7 @@ cid	name	edopro_id	anime_id	status	note
 11069	Machina Ruinforce	46033517			added card (#75)
 11070	Destiny HERO - Denier	16605586			added card (#75)
 11071	Destiny HERO - Destroyer Phoenix Enforcer	60461804			added card (#75)
-11072	Elemental HERO Clay Guardian	8593259			added card (#75)
+11072	Elemental HERO Clay Guardian	8593259	511001013	Anime	added card (#75)
 11073	Elemental HERO Flame Wingman - Infernal Rage	93347961			added card (#75)
 11074	Elemental HERO Shining Neos Wingman	56733747			added card (#75)
 11075	Elemental HERO Spirit of Neos	13256226			added card (#75)
@@ -5820,7 +5820,7 @@ cid	name	edopro_id	anime_id	status	note
 13171	Red-Eyes Fang with Chain	57135971			added card (#75)
 13172	Amazoness Princess	84539520			added card (#75)
 13173	Amazoness Baby Tiger	10928224			added card (#75)
-13174	Amazoness Call	57312333			added card (#75)
+13174	Amazoness Call	57312333	511001904	Anime	added card (#75)
 13175	Amazoness Onslaught	83407038			added card (#75)
 13178	Rage of Kairyu-Shin	82685480			added card (#75)
 13180	Cyberdark Cannon	45078193			added card (#75)

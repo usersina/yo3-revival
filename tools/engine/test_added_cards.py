@@ -278,6 +278,16 @@ class AddedCards(unittest.TestCase):
         self.assertEqual([r['line'] for r in rows], ['11123\tBlack Rose Moonlight Dragon\t33698022\t511002831\tAnime\tadded card (#75)'])
         self.assertEqual(added.anime_outcomes(rows)[11123][0], 'mapped')
 
+    def test_an_anime_version_without_a_script_is_not_given(self):
+        # Junk Armor (Manga) 511001638 aliases Junk Armor but has no script: the row gets no anime_id (the engine would
+        # play nothing), as the anime map's check on mapped cards requires.
+        ctx = added.load()
+        code = 91215724
+        self.assertIsNone(added.script_path(511001638))
+        self.assertTrue(any(c == 511001638 for c, d in ctx['anime'].items() if d['alias'] == code))
+        rows = added.anime_rows([('Junk Armor', '9999\t9999\t\t\t\t\t\tJunk Armor\t', [])], dict(ctx, passcode={9999: code}))
+        self.assertEqual(rows[0]['anime'], None)
+
 
     def test_find_notes_mechanics_the_game_never_had(self):
         # The client can show a Spell, but Pendulum Call works on Pendulum Zones, Xyz Reborn brings back an Xyz Monster

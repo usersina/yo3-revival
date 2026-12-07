@@ -58,11 +58,11 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Card | What the client shows now |
 | --- | --- |
 | Alchemy Cycle | subtype: +Counter |
+| Amazoness Call | subtype: -Quick-Play |
 | Ancient Gear Statue | def: 800 -> 500 |
 | Anti-Magic Arrows | subtype: -Quick-Play |
 | Ape Fighter | level: 4 -> 5 |
 | Arcana Force EX - The Dark Ruler | attribute: 16 -> 32 |
-| Armed Dragon, the Armored Dragon | type: +Normal, -Effect |
 | Assault Blackwing - Kusanagi the Gathering Storm | def: 1000 -> 3000 |
 | Barox | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Normal<br>atk: 1380 -> 1800<br>def: 1530 -> 2000 |
 | Bickuribox | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Normal |
@@ -90,7 +90,6 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Dark Spell Regeneration | kind: the game's card is a Trap, the anime one a Spell |
 | Dark Tinker | level: 2 -> 3 |
 | Dark-Eyes Illusionist | flags: -Flip<br>def: 1400 -> 0 |
-| Darklord Ukoback | type: +Normal, -Effect |
 | Des Feral Imp | type: +Normal, -Effect<br>flags: -Flip<br>race: 524288 -> 8 |
 | Different Dimension Dragon | atk: 1200 -> 1400 |
 | Divine Serpent Geh | level: 12 -> 10 |
@@ -137,7 +136,6 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Ivy Shackles | kind: the game's card is a Trap, the anime one a Spell |
 | Jigen Bakudan | flags: -Flip |
 | Judgment of Anubis | subtype: -Counter |
-| Junk Armor | type: +Normal, -Effect |
 | Junk Berserker | atk: 2700 -> 2500 |
 | Kuribabylon | atk: 1500 -> -2<br>def: 1000 -> 200 |
 | Labyrinth Tank | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Normal |
@@ -216,8 +214,8 @@ A card is released only when the client side of each difference is proven: the c
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
 | flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 30 | Wall of Ivy: its token comes when it is attacked face-up |
-| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 27 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
-| type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
+| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 28 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
+| type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 26 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
 | level | Level | 12 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
 | attribute | attribute | 18 | Granadora: DARK, so Umiiruka does not raise it |
@@ -349,6 +347,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Advanced Crystal Beast Topaz Tiger | 511001148 |  |
 | Afterglow | 511050013 |  |
 | Alchemy Cycle | 511027026 |  |
+| Amazoness Call | 511001904 |  |
 | Amazoness Chain Master | 810000028 |  |
 | Amazoness Empress | 511002962 |  |
 | Amazoness Hall | 511002964 |  |
@@ -372,7 +371,6 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Arcana Force EX - The Light Ruler | 511003201 | names other anime cards |
 | Arcana Force VII - The Chariot | 511016000 |  |
 | Arcana Force XV - The Fiend | 100000116 |  |
-| Armed Dragon, the Armored Dragon | 511002171 |  |
 | Armityle the Chaos Phantom | 511000253 | names other anime cards |
 | Armored Cybern | 511002821 |  |
 | Assault Armor | 511777005 |  |
@@ -531,7 +529,6 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Dark Tinker | 511014001 |  |
 | Dark-Eyes Illusionist | 511002416 |  |
 | Darklord Descent | 100000265 |  |
-| Darklord Ukoback | 511002278 |  |
 | Darkness Neosphere | 511310113 | names other anime cards |
 | Darksea Rescue | 511002818 |  |
 | Deep Diver | 511021001 |  |
@@ -600,6 +597,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Earthbound Resonance | 511000804 |  |
 | Earthbound Servant Geo Grasha | 511002721 |  |
 | Earthbound Servant Geo Gremlin | 511002719 |  |
+| Earthbound Servant Geo Gremlina | 511002720 |  |
 | Earthbound Servant Geo Gryphon | 511002713 |  |
 | Earthbound Servant Geo Kraken | 511002712 |  |
 | Earthbound Wave | 511013025 |  |
@@ -611,6 +609,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Elemental Hero Aqua Neos | 511023010 |  |
 | Elemental Hero Bubbleman | 810000011 |  |
 | Elemental Hero Chaos Neos | 511001652 |  |
+| Elemental HERO Clay Guardian | 511001013 |  |
 | Elemental HERO Core | 513000024 |  |
 | Elemental Hero Darkbright | 511023005 |  |
 | Elemental Hero Divine Neos | 511001645 | names other anime cards |
@@ -744,7 +743,6 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Jinzo - Returner | 511020007 |  |
 | Judgment of Anubis | 511002446 |  |
 | Junk Anchor | 511015120 |  |
-| Junk Armor | 511001638 |  |
 | Junk Berserker | 511027027 |  |
 | Junk Breaker | 511000737 |  |
 | Junk Changer | 511001639 |  |
@@ -1195,7 +1193,6 @@ Every other card of the game (5,422 of 6,239 in `engine/anime/cards.tsv`) has no
 | Alviss of the Nordic Alfar | added card (#75) |
 | Amazoness Augusta | added card (#75) |
 | Amazoness Baby Tiger | added card (#75) |
-| Amazoness Call | added card (#75) |
 | Amazoness Heirloom | added card (#75) |
 | Amazoness Onslaught | added card (#75) |
 | Amazoness Pet Liger King | added card (#75) |
@@ -1265,6 +1262,7 @@ Every other card of the game (5,422 of 6,239 in `engine/anime/cards.tsv`) has no
 | Armed Dragon Thunder LV5 | added card (#75) |
 | Armed Dragon Thunder LV7 | added card (#75) |
 | Armed Dragon Thunderbolt | added card (#75) |
+| Armed Dragon, the Armored Dragon | added card (#75); 511002171 is its manga version, without a script: not mapped |
 | Armed Neos | added card (#75) |
 | Armityle the Chaos Phantasm - Phantom of Fury | added card (#75) |
 | Armor Ninjitsu Art of Alchemy | added card (#75) |
@@ -1470,6 +1468,7 @@ Every other card of the game (5,422 of 6,239 in `engine/anime/cards.tsv`) has no
 | Darklord Nergal | added card (#75) |
 | Darklord Rebellion | added card (#75) |
 | Darklord Tezcatlipoca | added card (#75) |
+| Darklord Ukoback | added card (#75); 511002278 is its manga version, without a script: not mapped |
 | Darklord Uprising | added card (#75) |
 | Darkness Resonator | added card (#75) |
 | Darkuriboh | added card (#75) |
@@ -1522,14 +1521,12 @@ Every other card of the game (5,422 of 6,239 in `engine/anime/cards.tsv`) has no
 | Earthbound Geoglyph | added card (#75) |
 | Earthbound Greater Linewalker | added card (#75) |
 | Earthbound Immortal Red Nova | added card (#75) |
-| Earthbound Servant Geo Gremlina | added card (#75) |
 | Eidos the Underworld Monarch | added card (#75) |
 | Ekhajar, Descendant Dragon of the Ice Barrier | added card (#75) |
 | Elborz, the Sacred Lands of Simorgh | added card (#75) |
 | Elder of the Six Samurai | added card (#75) |
 | Elemental HERO Blazeman | added card (#75) |
 | Elemental HERO Brave Neos | added card (#75) |
-| Elemental HERO Clay Guardian | added card (#75) |
 | Elemental HERO Cosmo Neos | added card (#75) |
 | Elemental HERO Flame Wingman - Infernal Rage | added card (#75) |
 | Elemental HERO Grandmerge | added card (#75) |
@@ -1743,6 +1740,7 @@ Every other card of the game (5,422 of 6,239 in `engine/anime/cards.tsv`) has no
 | Jioh the Gravity Ninja | added card (#75) |
 | Jormungardr the Nordic Serpent | added card (#75) |
 | Judge of the Ice Barrier | added card (#75) |
+| Junk Armor | added card (#75); 511001638 is its manga version, without a script: not mapped |
 | Junk Converter | added card (#75) |
 | Junk Giant | added card (#75) |
 | Junk Mail | added card (#75) |
@@ -1850,8 +1848,8 @@ Every other card of the game (5,422 of 6,239 in `engine/anime/cards.tsv`) has no
 | Masked HERO Atomic | added card (#75) |
 | Masked HERO Dark Law | added card (#75) |
 | Masked HERO Divine Wind | added card (#75) |
-| Masked HERO Dusk Crow | added card (#75) |
-| Masked HERO Fountain | added card (#75) |
+| Masked HERO Dusk Crow | added card (#75); its anime version 100000514 is a Normal Monster placeholder without a script: not mapped |
+| Masked HERO Fountain | added card (#75); its anime version 100000517 is a Normal Monster placeholder without a script: not mapped |
 | Masked HERO Furnace | added card (#75) |
 | Masked HERO Koga | added card (#75) |
 | Masked Ninja Ebisu | added card (#75) |
