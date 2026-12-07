@@ -47,6 +47,9 @@ static int language_present(char letter, void *context) {
 static LONG language_told;
 static int language_answer(int index) {
     int usable = yo3_language_usable(index, language_present, NULL);
+    /* The language the game plays in (unsaved: Windows' user language, as 0x40DE50), for the new Types' names. */
+    int playing = usable >= 0 ? usable : yo3_language_usable(yo3_language_default(GetUserDefaultLangID()), language_present, NULL);
+    new_types_set_language(yo3_language_letter(playing) == 'C' ? 1 : playing);
     if (usable != index && InterlockedExchange(&language_told, 1) == 0) {
         char letter = yo3_language_letter(index);
         if (language_present_cache[index] == 3)

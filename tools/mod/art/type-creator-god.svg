@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Placeholder until the owner draws it: type-creator-god (tools/mod/new-types.h) -->
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#d8a92f" stroke="#101010" stroke-width="4"/>
+  <text x="32" y="47" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="44" fill="#ffffff" stroke="#101010" stroke-width="2" text-anchor="middle">C</text>
+</svg>

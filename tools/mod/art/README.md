@@ -1,7 +1,7 @@
 # The project's pictures in the game
 
-Pictures the game shows that were made for the project: the connection DLL's "∞" pictures below, and the Tag Duel
-Hall's team screen's in [`tag-duel/`](#the-tag-duel-halls-team-screen-tag-duel). The DLL's pictures are made for the project: original project artwork, permitted for use,
+Pictures the game shows that were made for the project: the connection DLL's "∞" pictures below, the new Types'
+placeholders ([below](#the-new-types-pictures-placeholders)), and the Tag Duel Hall's team screen's in [`tag-duel/`](#the-tag-duel-halls-team-screen-tag-duel). The DLL's pictures are made for the project: original project artwork, permitted for use,
 modification and distribution under the repository's MIT license. Each PNG is rendered from the editable SVG beside it
 and compiled into the DLL (nothing ships beside it), so a change here needs a new Desktop release. All are drawn at
 **four times** the size they appear on screen (the DLL shows them at 25%, centred on the digits they replace), on a
@@ -32,6 +32,32 @@ differ; `tools/mod/test_infinity_pictures.py` checks it, and that each picture i
 check`). Then `task build:mod` and a live look: a scratch server with `--duel-lp 200000` shows ∞ in both LP discs from
 the duel's start, and `--duel-field 0:mzone:12671,0:hand:5978` with `anime-cards` on (the anime Geh and Mystik Wok)
 shows the gain pop-up, Geh's attack the loss one (docs/client-internals.md, "Numbers in the duel: LP and ATK").
+
+## The new Types' pictures (placeholders)
+
+The three Types the game never had (Illusion, Creator God, Wyrm: [client internals](../../../docs/client-internals.md#types-the-game-never-had))
+have no picture in the game's Flash files, so the DLL draws its own (`tools/mod/new-types.h`), compiled from
+`tools/mod/type-pictures.h`. Both sets are **placeholders** until the owner draws them: a rounded square in the Type's
+colour with its letter.
+
+| Picture | Where | Canvas | Placeholder |
+| --- | --- | --- | --- |
+| `type-illusion.png`, `type-creator-god.png`, `type-wyrm.png` | the card panels' Type slot (duel, Edit Deck, shop, gifts), the Trunk's rows, the declare-a-Type dialog's rows and Edit Deck's Filter by Type buttons | 64 × 64, shown at 16 × 16 | I on purple #8A4FD8, C on gold #D8A92F, W on teal #2FA8A0 |
+| `field-illusion.png`, `field-creator-god.png`, `field-wyrm.png` | the duel field's Type label under a monster whose Type an effect changed (DNA Surgery) | 64 × 64, shown at 16 × 16 | the same |
+
+For the real ones: the game's own Type pictures are 16 × 16 coloured symbols (a flame for Pyro, a skull for Zombie) on
+a transparent background, readable at that size; draw them at 64 × 64. Then render and rebuild the header:
+
+```sh
+for f in type-illusion type-creator-god type-wyrm field-illusion field-creator-god field-wyrm; do
+  rsvg-convert -w 64 -h 64 tools/mod/art/$f.svg -o tools/mod/art/$f.png
+done
+python3 tools/mod/make-infinity-pictures.py
+```
+
+`test_infinity_pictures.py` checks that each is a 64 × 64 RGBA picture with its SVG and that the header is current. A
+live look: Edit Deck's search for "metaphys" (the panel and the Trunk), its Filter by Type, and a duel with DNA Surgery
+(`--duel-field 0:szone-set:4951,0:mzone:11212`, the declare dialog and the field label).
 
 ## The request for an artist (the LP sign)
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The "∞" pictures the connection DLL carries (tools/mod/make-infinity-pictures.py): the header is made from the
-pictures, and each is what the DLL expects. Standard library only."""
+"""The pictures the connection DLL carries (tools/mod/make-infinity-pictures.py): the "∞" pop-ups and the new Types'
+(new-types.h); each header is made from its pictures, and each picture is what the DLL expects. Standard library only."""
 import importlib.util
 from pathlib import Path
 import struct
@@ -25,6 +25,17 @@ class InfinityPictures(unittest.TestCase):
             # Shown at 25%: a whole number of screen pixels, no taller than a damage digit's room (36 screen pixels).
             self.assertEqual((width % 2, height % 4), (0, 0), name)
             self.assertLessEqual(height, 144, name)
+            self.assertTrue((HERE / "art" / name.replace(".png", ".svg")).is_file(), f"{name} has its SVG source")
+
+    def test_the_type_header_is_made_from_the_type_pictures(self):
+        for path, spec, guard in pictures.HEADERS:
+            self.assertEqual(Path(path).read_text(), pictures.header(pictures.read(spec), spec, guard),
+                             f"run tools/mod/make-infinity-pictures.py: {Path(path).name} is stale")
+
+    def test_each_type_picture_is_a_square_rgba_icon_with_its_source(self):
+        # Drawn at 64x64 and shown at 25%, as the game's own 16-pixel Type icons.
+        for name, data in pictures.read(pictures.TYPE_PICTURES):
+            self.assertEqual(pictures.size(data), (64, 64, 6), name)
             self.assertTrue((HERE / "art" / name.replace(".png", ".svg")).is_file(), f"{name} has its SVG source")
 
     def test_a_picture_without_alpha_is_refused(self):

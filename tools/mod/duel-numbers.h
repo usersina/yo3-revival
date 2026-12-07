@@ -4,7 +4,8 @@
  * instead of its last five digits, 99999. The game's code talks to its Flash movies through one invoke, 0x5CB1B0
  * (thiscall movie, name, args, count); this detours it and hands the field info's setProp the rewritten arguments
  * (duel-numbers-logic.h). Every other call goes through untouched. The detour also reports each call, as the movie gets
- * it, to an observer: the UI probe's Flash log (ui-probe.h) watches through it.
+ * it, to an observer: the UI probe's Flash log (ui-probe.h) watches through it. The Types the game never had draw
+ * their pictures through it too (new-types.h).
  * Evidence: docs/client-internals.md, "Numbers in the duel: LP and ATK". */
 #include "detour.h"
 #include "gfx.h"
@@ -179,6 +180,7 @@ static void damage_show(void *movie, unsigned player, int sign) {
 #undef DMG_PATH
 }
 
+#include "new-types.h"
 /* The duel cockpit's movie, the one its LP are set through (tag-duel.h shows a partner's name in its name bar). */
 static void *tag_cockpit_movie;
 /* Called after every Flash invoke the hook passes on (tag-hall.h loads the Tag Duel Hall into the map). */
@@ -217,11 +219,14 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
         damage_infinity[popup]=yo3_damage_infinity(damage_infinity[popup],damage,change);
         if(damage!=2) damage_failed[popup]=0;
     }
+    Yo3Gfx types[20];
+    args=new_types_before(movie,name,args,count,types,20);
     if(yo3_invoke_observer) yo3_invoke_observer(name,args,count);
     int result=numbers_invoke(movie,name,args,count);
     if(scale) numbers_scale(movie,field,infinite);
     if(lp_call) lp_show(movie,player,lp>YO3_SHOWN_MAX);
     if(damage) damage_show(movie,popup,damage_infinity[popup]);
+    new_types_after(movie);
     if(yo3_invoke_after) yo3_invoke_after(movie,name,args,count);
     return result;
 }
@@ -250,6 +255,7 @@ static void duel_numbers_install(void) {
     /* 0x5CB1B0: sub esp,0x38; push esi; mov esi,ecx. */
     static const BYTE invoke[]={0x83,0xec,0x38,0x56,0x8b,0xf1};
     duel_numbers_hooked=yo3_detour(0x5cb1b0,invoke,sizeof invoke,(void *)numbers_invoke_hook,(void **)&numbers_invoke);
+    if(duel_numbers_hooked) new_types_install(); /* their pictures are drawn through the hook */
     if(duel_numbers_hooked && !lp_clamp_raise()) starter_log("[YO3 MOD] LP infinity: change LP's clamp is not the expected code, LP beyond 99999 may show 99999 after a change\r\n");
 }
 #endif

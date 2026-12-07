@@ -35,5 +35,9 @@ int main(void) {
     key.text.pointer = heap; key.size = strlen(heap); key.capacity = 31;
     assert(yo3_msvc_string_is(&key, "a key longer than sixteen") && !yo3_msvc_string_is(&key, "lang"));
     free(heap);
+    /* Without a saved language: Windows' user language, as 0x40DE50 (sublanguages alike; anything else English). */
+    assert(yo3_language_default(0x0411) == 0 && yo3_language_default(0x0407) == 2 && yo3_language_default(0x0c0c) == 3);
+    assert(yo3_language_default(0x0410) == 4 && yo3_language_default(0x0c0a) == 5 && yo3_language_default(0x0412) == 6);
+    assert(yo3_language_default(0x0804) == 7 && yo3_language_default(0x0409) == 1 && yo3_language_default(0x0419) == 1);
     return 0;
 }

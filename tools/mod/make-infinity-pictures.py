@@ -6,9 +6,14 @@ infinity-pictures.h, and shows them where the game's own digits have no ∞:
   damage-infinity-loss.png   the damage pop-up of an ∞ loss ("-∞", red as the game's loss digits)
   damage-infinity-gain.png   the damage pop-up of an ∞ gain ("∞", cyan as the game's gain digits)
 
+and, into type-pictures.h, the Types the game never had (tools/mod/new-types.h):
+
+  type-illusion.png, type-creator-god.png, type-wyrm.png      the card panel's Type picture (16x16 on screen)
+  field-illusion.png, field-creator-god.png, field-wyrm.png   the duel field's Type label under a monster
+
 Usage:
-  make-infinity-pictures.py           the header from the PNGs in tools/mod/art/ (after changing one)
-  make-infinity-pictures.py --check   exit 1 when the header is not made from them
+  make-infinity-pictures.py           the headers from the PNGs in tools/mod/art/ (after changing one)
+  make-infinity-pictures.py --check   exit 1 when a header is not made from them
 
 Each picture: a PNG with an alpha channel (colour type 6, 8 bits) on a transparent background, drawn at four times the
 screen's size (the DLL shows it at 25%, its middle on the middle of the digits it replaces). Each has its source SVG beside
@@ -23,12 +28,23 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(HERE, "art")
 HEADER = os.path.join(HERE, "infinity-pictures.h")
+TYPE_HEADER = os.path.join(HERE, "type-pictures.h")
 # (file in art/, the C name of its bytes, of its width and of its height)
 PICTURES = [
     ("lp-infinity.png", "yo3_lp_infinity_png", "YO3_LP_INFINITY_W", "YO3_LP_INFINITY_H"),
     ("damage-infinity-loss.png", "yo3_damage_loss_png", "YO3_DAMAGE_LOSS_W", "YO3_DAMAGE_LOSS_H"),
     ("damage-infinity-gain.png", "yo3_damage_gain_png", "YO3_DAMAGE_GAIN_W", "YO3_DAMAGE_GAIN_H"),
 ]
+TYPE_PICTURES = [
+    ("type-illusion.png", "yo3_type_illusion_png", "YO3_TYPE_ILLUSION_W", "YO3_TYPE_ILLUSION_H"),
+    ("type-creator-god.png", "yo3_type_creator_god_png", "YO3_TYPE_CREATOR_GOD_W", "YO3_TYPE_CREATOR_GOD_H"),
+    ("type-wyrm.png", "yo3_type_wyrm_png", "YO3_TYPE_WYRM_W", "YO3_TYPE_WYRM_H"),
+    ("field-illusion.png", "yo3_field_illusion_png", "YO3_FIELD_ILLUSION_W", "YO3_FIELD_ILLUSION_H"),
+    ("field-creator-god.png", "yo3_field_creator_god_png", "YO3_FIELD_CREATOR_GOD_W", "YO3_FIELD_CREATOR_GOD_H"),
+    ("field-wyrm.png", "yo3_field_wyrm_png", "YO3_FIELD_WYRM_W", "YO3_FIELD_WYRM_H"),
+]
+# (header, its pictures, its include guard)
+HEADERS = [(HEADER, PICTURES, "YO3_INFINITY_PICTURES_H"), (TYPE_HEADER, TYPE_PICTURES, "YO3_TYPE_PICTURES_H")]
 
 
 def size(data):
@@ -39,11 +55,11 @@ def size(data):
     return width, height, kind
 
 
-def header(pictures):
-    """The header for `pictures`: [(file name, bytes)] in PICTURES' order."""
+def header(pictures, spec=PICTURES, guard="YO3_INFINITY_PICTURES_H"):
+    """The header for `pictures`: [(file name, bytes)] in `spec`'s order."""
     lines = ["/* Made by tools/mod/make-infinity-pictures.py from the PNGs in tools/mod/art/: do not edit. */",
-             "#ifndef YO3_INFINITY_PICTURES_H", "#define YO3_INFINITY_PICTURES_H"]
-    for (name, data), (_, array, w, h) in zip(pictures, PICTURES):
+             f"#ifndef {guard}", f"#define {guard}"]
+    for (name, data), (_, array, w, h) in zip(pictures, spec):
         width, height, kind = size(data)
         if kind != 6:
             raise ValueError(f"{name} needs an alpha channel (PNG colour type 6, RGBA)")
@@ -56,28 +72,30 @@ def header(pictures):
     return "\n".join(lines)
 
 
-def read():
+def read(spec=PICTURES):
     out = []
-    for name, *_ in PICTURES:
+    for name, *_ in spec:
         with open(os.path.join(ART, name), "rb") as f:
             out.append((name, f.read()))
     return out
 
 
 def main(args):
-    text = header(read())
-    if "--check" in args:
-        current = open(HEADER).read() if os.path.exists(HEADER) else ""
-        if current != text:
-            print("infinity-pictures.h is not made from tools/mod/art/: run tools/mod/make-infinity-pictures.py", file=sys.stderr)
-            return 1
-        return 0
-    with open(HEADER, "w") as f:
-        f.write(text)
-    for name, data in read():
-        width, height, _ = size(data)
-        print(f"{name}: {width}x{height}, {len(data)} bytes")
-    return 0
+    status = 0
+    for path, spec, guard in HEADERS:
+        text = header(read(spec), spec, guard)
+        if "--check" in args:
+            current = open(path).read() if os.path.exists(path) else ""
+            if current != text:
+                print(f"{os.path.basename(path)} is not made from tools/mod/art/: run tools/mod/make-infinity-pictures.py", file=sys.stderr)
+                status = 1
+            continue
+        with open(path, "w") as f:
+            f.write(text)
+        for name, data in read(spec):
+            width, height, _ = size(data)
+            print(f"{name}: {width}x{height}, {len(data)} bytes")
+    return status
 
 
 if __name__ == "__main__":

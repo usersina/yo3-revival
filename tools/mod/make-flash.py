@@ -9,9 +9,12 @@ flash-movies.h:
                machine (yo3_data::swf::with_timeline), so only our script is in the repo
   kaiba-tag    Kaiba Corporation's start of the Hall's tag duel (#97): yo3-data adds it after the game's own script
                in a copy of kaiba_main.swf (yo3_data::swf::with_script)
+  type-list    the declare-a-Type dialog's rows of the Types the game never had (tools/mod/new-types.h), carried by
+               the DLL
+  type-filter  Edit Deck's Filter by Type with those Types' buttons (tools/mod/new-types.h), carried by the DLL
 
 Usage:
-  make-flash.py            compile every movie (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
+  make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
                            header
   make-flash.py --check    exit 1 when the header is not made from the SWFs kept in tools/mod/flash/ (no ffdec)
 
@@ -30,7 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FLASH = os.path.join(HERE, "flash")
 HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
-MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None)]
+MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("type-list", "yo3_type_list_swf"),
+          ("type-filter", "yo3_type_filter_swf")]
 
 
 def tag(code, body):
@@ -96,7 +100,8 @@ def main():
             return 1
         return 0
     for name, _ in MOVIES:
-        compile_movie(name)
+        if not sys.argv[1:] or name in sys.argv[1:]:
+            compile_movie(name)
     with open(HEADER, "w") as f:
         f.write(header())
     return 0

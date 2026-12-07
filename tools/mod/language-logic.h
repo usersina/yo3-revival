@@ -21,6 +21,14 @@ static int yo3_language_usable(int index, int (*present)(char letter, void *cont
     return 1;
 }
 
+/* 0x40DE50, the index the game takes without a saved `lang`: Windows' user language (GetUserDefaultLangID() & 0x3FF). */
+static int yo3_language_default(unsigned langid) {
+    switch (langid & 0x3ff) {
+    case 0x11: return 0; case 0x07: return 2; case 0x0c: return 3; case 0x10: return 4;
+    case 0x0a: return 5; case 0x12: return 6; case 0x04: return 7; default: return 1;
+    }
+}
+
 /* MSVC 2008's std::string, as the game passes it by value: an empty allocator's 4 bytes, the text inline below 16
  * characters (capacity < 16) or else a pointer, its size and capacity: 0x1C bytes. */
 typedef struct {
