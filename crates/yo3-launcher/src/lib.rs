@@ -452,6 +452,10 @@ struct Control { sign_outs: std::sync::Arc<tokio::sync::Notify>, typed: tokio::s
 /// The most of a server's web page the proxy hands the browser.
 const WEB_PAGE_MAX: u64 = 1 << 20;
 
+/// The most of the server's added cards (`web/added-cards`, #75) the proxy hands the launcher's own fetch
+/// ([`added::fetch`]): their list is read by the launcher, not shown, and outgrew a page (about 2.3 MB with 2,941 cards).
+pub const ADDED_CARDS_MAX: u64 = 8 << 20;
+
 /// A server's page behind the game's old website links (`web/`, opened in the player's browser on this loopback
 /// origin), from the server's whole answer: its status and body as HTML in a sandbox, so no script, form or plugin of
 /// a hostile server runs here, next to the launch cookie in the address (security review, #39).
@@ -556,7 +560,8 @@ async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio
         Ok(remote) => remote,
         Err(error) => return web_failed(&mut local, web, WebFailure::Unreachable, error).await,
     };
-    relay_answer(&mut remote, &mut local, web, RELAY_HTTP_WAIT).await?;
+    let max = if path == "web/added-cards" { ADDED_CARDS_MAX } else { WEB_PAGE_MAX };
+    relay_answer(&mut remote, &mut local, web, max, RELAY_HTTP_WAIT).await?;
     local.shutdown().await?;
     Ok(())
 }
@@ -613,13 +618,14 @@ impl WebFailure {
 const RELAY_HTTP_WAIT: Duration = Duration::from_secs(30);
 
 /// The server's answer, from `remote` to the browser or the game on `local`, within `wait`.
-async fn relay_answer<R, W>(remote: &mut R, local: &mut W, web: bool, wait: Duration) -> anyhow::Result<()>
+/// A page is read up to `max` bytes.
+async fn relay_answer<R, W>(remote: &mut R, local: &mut W, web: bool, max: u64, wait: Duration) -> anyhow::Result<()>
 where R: AsyncRead + Unpin, W: tokio::io::AsyncWrite + Unpin {
     if web {
         // A page for the player's browser: whatever the server sent, it is shown sandboxed (#39). A page that doesn't
         // come in time is a page saying so (#74), not a request left hanging.
         let mut answer = vec![];
-        match tokio::time::timeout(wait, remote.take(WEB_PAGE_MAX).read_to_end(&mut answer)).await {
+        match tokio::time::timeout(wait, remote.take(max).read_to_end(&mut answer)).await {
             Ok(read) => { read?; local.write_all(&web_page(&answer)).await? }
             Err(_) => local.write_all(&WebFailure::Timeout.page()).await?,
         }
@@ -639,19 +645,40 @@ mod tests {
     async fn a_stalled_answer_from_the_server_ends_at_the_relays_wait() {
         let (mut remote, _server) = tokio::io::duplex(64);
         let mut page = vec![];
-        relay_answer(&mut remote, &mut page, true, Duration::from_millis(50)).await.unwrap();
+        relay_answer(&mut remote, &mut page, true, WEB_PAGE_MAX, Duration::from_millis(50)).await.unwrap();
         assert!(page.starts_with(b"HTTP/1.1 504 "), "{}", String::from_utf8_lossy(&page));
         assert!(String::from_utf8_lossy(&page).contains("The server took too long"), "a page that says so (#74)");
         let mut log = vec![];
-        let stalled = relay_answer(&mut remote, &mut log, false, Duration::from_millis(50)).await;
+        let stalled = relay_answer(&mut remote, &mut log, false, WEB_PAGE_MAX, Duration::from_millis(50)).await;
         assert!(stalled.unwrap_err().to_string().contains("stalled"));
         // An answer that comes is relayed as before.
         let (mut remote, mut server) = tokio::io::duplex(64);
         server.write_all(b"HTTP/1.1 200 OK\r\n\r\nlog").await.unwrap();
         drop(server);
         let mut log = vec![];
-        relay_answer(&mut remote, &mut log, false, Duration::from_millis(50)).await.unwrap();
+        relay_answer(&mut remote, &mut log, false, WEB_PAGE_MAX, Duration::from_millis(50)).await.unwrap();
         assert_eq!(log, b"HTTP/1.1 200 OK\r\n\r\nlog");
+    }
+
+    /// The added cards outgrew a page's 1 MiB (2,941 cards, about 2.3 MB on 2026-12-07): cut there, the launcher read a
+    /// broken list and closed the game. Their own limit lets the whole list through; a page is still cut at its own.
+    #[tokio::test]
+    async fn the_added_cards_pass_whole_where_a_page_is_cut() {
+        let body = vec![b'x'; 3 << 20];
+        for (max, whole) in [(ADDED_CARDS_MAX, true), (WEB_PAGE_MAX, false)] {
+            let (mut remote, mut server) = tokio::io::duplex(1 << 16);
+            let sent = body.clone();
+            let writer = tokio::spawn(async move {
+                server.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+                let _ = server.write_all(&sent).await;
+            });
+            let mut out = vec![];
+            relay_answer(&mut remote, &mut out, true, max, Duration::from_secs(5)).await.unwrap();
+            drop(remote);
+            let _ = writer.await;
+            let got = out.len() - out.windows(4).position(|w| w == b"\r\n\r\n").unwrap() - 4;
+            assert_eq!(got == body.len(), whole, "{max}: {got} of {} bytes", body.len());
+        }
     }
     #[test]
     fn an_extra_games_data_id_is_16_hex_digits_stable_per_account_and_not_the_servers() {
