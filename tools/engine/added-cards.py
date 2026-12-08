@@ -447,7 +447,8 @@ def encode(d, cid, learned):
 
 def table():
     with open(TABLE, newline='') as f:
-        return list(csv.DictReader(f, delimiter='\t'))
+        # QUOTE_NONE: a name may start with a quote ("A" Cell Recombination Device), which csv would take as quoting
+        return list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
 
 
 def load():

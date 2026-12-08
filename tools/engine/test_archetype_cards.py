@@ -60,9 +60,6 @@ class Candidates(unittest.TestCase):
             os.unlink(f.name)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 class Named(unittest.TestCase):
     NAMED = {'Dark Magician': ('in', '', ''), 'Polymerization': ('out', '', 'staple'), 'Witchcrafter Seed': ('skip', '', '')}
@@ -86,3 +83,31 @@ class Named(unittest.TestCase):
         cards = [card(3, 'Kuriboh'), card(10, 'Generation Next'), card(11, 'Odd')]
         found, undecided = self.find(cards, {10: 'a "Kuriboh"', 11: '"Not a game card" or "Odd"'})
         self.assertEqual((found, undecided), ({}, ['Kuriboh']))
+
+
+class Supporters(unittest.TestCase):
+    CONSTANTS = {'SET_HERO': HERO, 'SET_ELEMENTAL_HERO': E_HERO, 'SET_SPEEDROID': SPEEDROID, 'SET_FUSION': FUSION}
+
+    def find(self, cards, scripts={}, texts={}):
+        return ac.supporter_candidates(cards, set(), set(), DECISIONS, scripts, texts, self.CONSTANTS)
+
+    def test_a_card_in_no_archetype_that_works_with_an_in_one_by_script_or_by_text(self):
+        cards = [card(10, 'Favorite Hero'), card(11, 'H.E.R.O. Flash!'), card(12, 'Mask Charge')]
+        scripts = {10: [HERO], 11: [E_HERO]}  # Mask Charge's script lists nothing; its text names the archetype
+        found = self.find(cards, scripts, {12: 'Target 1 "HERO" monster'})
+        self.assertEqual(found, {HERO: ['Favorite Hero', 'H.E.R.O. Flash!', 'Mask Charge']})
+
+    def test_archetype_members_later_series_out_archetypes_and_unshowable_kinds_are_left_out(self):
+        cards = [card(10, 'Elemental HERO Neos Alius', E_HERO), card(11, 'Speedlift'), card(12, 'Fusion Gate'),
+                 card(13, 'Xyz Change Tactics', kind=0x800021), card(14, 'Hi-Speedroid Kendama', SPEEDROID)]
+        scripts = {10: [HERO], 11: [SPEEDROID], 12: [FUSION], 13: [HERO], 14: [HERO]}
+        self.assertEqual(self.find(cards, scripts), {})
+
+    def test_a_quoted_name_becomes_its_constant(self):
+        self.assertEqual([ac.constant_of(q) for q in ('Blue-Eyes', 'T.G.', 'Six Samurai')],
+                         ['SET_BLUE_EYES', 'SET_TG', 'SET_SIX_SAMURAI'])
+        self.assertEqual(ac.listed_series('s.listed_series={SET_HERO,0x46}', self.CONSTANTS), [HERO, FUSION])
+
+
+if __name__ == '__main__':
+    unittest.main()

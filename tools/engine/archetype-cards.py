@@ -5,6 +5,7 @@
     tools/engine/archetype-cards.py --by-archetype   the same, grouped under each archetype with its count
     tools/engine/archetype-cards.py --archetype 0x3008 [0xdd...]   only these archetypes' candidates
     tools/engine/archetype-cards.py --named [--by-name]   the support cards that name a game card, outside any archetype
+    tools/engine/archetype-cards.py --supporters [--by-archetype]   the cards that work with an archetype, outside it
 
 The scope is the owner's (2026-12-07): the cards of the Duel Monsters, GX and 5D's archetypes, printed in any year. An
 archetype is an EDOPro set code that at least one of the game's cards carries; engine/added/archetypes.tsv decides each
@@ -22,6 +23,11 @@ without carrying its archetype (Dark Magical Circle, Kaibaman the Legend). engin
 card: `in` (its namers are candidates), `out` (a staple or generic card such as Polymerization, whose namers are mostly
 other series), and `skip` rows name a namer that is never a candidate. A namer in a `block` archetype or a later series
 (an `out` archetype whose reason starts with "later") is left out, as are the kinds the client can't show.
+
+--supporters lists the third kind: printed cards in none of the `in` archetypes that work with one, by its script's
+`listed_series` or by its name in quotes in their text ("a "Blue-Eyes" monster": The White Stone of Ancients, Sage with
+Eyes of Blue). A quoted name counts when ProjectIgnis has a SET_ constant of that spelling. Supporting a later series
+inside an `in` archetype (Speedroid) doesn't count, and the kinds the client can't show are left out.
 
 Needs the pinned data (engine/fetch.sh).
 """
@@ -108,6 +114,68 @@ def named_candidates(cards, game, added, decisions, named, texts):
     return {q: sorted(set(v)) for q, v in found.items()}, sorted(undecided)
 
 
+def read_set_constants(path):
+    """{SET_NAME: setcode} from ProjectIgnis' archetype_setcode_constants.lua."""
+    out = {}
+    with open(path) as f:
+        for line in f:
+            m = re.match(r'\s*(SET_\w+)\s*=\s*(0x[0-9a-fA-F]+|\d+)', line)
+            if m:
+                out[m.group(1)] = int(m.group(2), 0)
+    return out
+
+
+def listed_series(script, constants):
+    """The set codes a card script's `s.listed_series={...}` names: the archetypes its effects work with."""
+    m = re.search(r'listed_series\s*=\s*\{([^}]*)\}', script)
+    if not m:
+        return []
+    return [constants[w] if w in constants else int(w, 0) for w in re.findall(r'SET_\w+|0x[0-9a-fA-F]+', m.group(1))
+            if w in constants or w.startswith('0x')]
+
+
+def constant_of(quoted):
+    """The SET_ constant a quoted archetype name would have: "Blue-Eyes" -> SET_BLUE_EYES, "T.G." -> SET_TG."""
+    return 'SET_' + re.sub(r'[^A-Z0-9]+', '_', quoted.upper().replace('.', '')).strip('_')
+
+
+def supporter_candidates(cards, game, added, decisions, scripts, texts, constants):
+    """{archetype: [name...]}: cards in none of the `in` archetypes that work with one: their script lists it
+    (`listed_series`), or their text names it in quotes ("a "Blue-Eyes" monster": The White Stone of Ancients, whose script
+    lists it, and Sage with Eyes of Blue, whose script doesn't). A later series inside an `in` one (Speedroid in -roid) counts
+    as that series, so its supporters stay out. `scripts` is {id: [set codes]}, `texts` {id: text}."""
+    ins = [g for g, d in decisions.items() if d[0] == 'in']
+    later = [g for g, d in decisions.items() if d[0] == 'block' or (d[0] == 'out' and d[2].startswith('later'))]
+    found = {}
+    for cid, alias, setcode, kind, name in cards:
+        if alias or kind & NEVER or cid in game or name in added:
+            continue
+        codes = set_codes(setcode)
+        if any(is_set(c, g) for c in codes for g in later + ins):
+            continue
+        supported = list(scripts.get(cid, []))
+        supported += [constants[k] for k in (constant_of(q) for q in re.findall(r'"([^"]+)"', texts.get(cid, ''))) if k in constants]
+        supported = [s for s in supported if not any(is_set(s, g) for g in later)]
+        for g in ins:
+            if any(is_set(s, g) for s in supported):
+                found.setdefault(g, []).append(name)
+    return {g: sorted(set(names)) for g, names in found.items()}
+
+
+def read_scripts(constants):
+    """{id: [set codes]} of every official script that lists archetypes."""
+    out = {}
+    folder = os.path.join(ENGINE, 'vendor', 'CardScripts', 'official')
+    for f in os.listdir(folder):
+        m = re.fullmatch(r'c(\d+)\.lua', f)
+        if m:
+            with open(os.path.join(folder, f), encoding='utf-8', errors='replace') as h:
+                listed = listed_series(h.read(), constants)
+            if listed:
+                out[int(m.group(1))] = listed
+    return out
+
+
 def unknown(cards, game, decisions):
     """The game's archetypes the table doesn't decide yet (after a data update)."""
     seen = set()
@@ -121,10 +189,10 @@ def load():
     db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
     cards = db.execute('select d.id, d.alias, d.setcode, d.type, t.name from datas d join texts t on t.id = d.id').fetchall()
     with open(os.path.join(ENGINE, 'added', 'cards.tsv'), newline='') as f:
-        added = {r['name'] for r in csv.DictReader(f, delimiter='\t')}
+        added = {r['name'] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
     # The game's own cards: cards.tsv also lists the added ones, whose set codes are not the game's archetypes.
     with open(os.path.join(ENGINE, 'anime', 'cards.tsv'), newline='') as f:
-        game = {int(r['edopro_id']) for r in csv.DictReader(f, delimiter='\t') if r['edopro_id'] and r['name'] not in added}
+        game = {int(r['edopro_id']) for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE) if r['edopro_id'] and r['name'] not in added}
     return cards, game, added
 
 
@@ -134,6 +202,8 @@ def main(argv=None):
     p.add_argument('--archetype', nargs='+', metavar='SETCODE', help='only these archetypes (hex set codes)')
     p.add_argument('--named', action='store_true', help='the cards naming a game card in quotes, by named.tsv')
     p.add_argument('--by-name', action='store_true', help='with --named: group them under the card they name')
+    p.add_argument('--supporters', action='store_true',
+                   help="the cards in no `in` archetype whose script works with one (listed_series): The White Stone of Ancients")
     p.add_argument('--named-table', default=os.path.join(ENGINE, 'added', 'named.tsv'), help=argparse.SUPPRESS)
     p.add_argument('--table', default=os.path.join(ENGINE, 'added', 'archetypes.tsv'), help=argparse.SUPPRESS)
     a = p.parse_args(argv)
@@ -159,7 +229,13 @@ def main(argv=None):
         total = len({n for ns in found.values() for n in ns})
         print(f'{total} candidates naming {len(found)} of the game\'s cards', file=sys.stderr)
         return
-    found = candidates(cards, game, added, decisions)
+    if a.supporters:
+        consts = read_set_constants(os.path.join(ENGINE, 'vendor', 'CardScripts', 'archetype_setcode_constants.lua'))
+        db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
+        texts = dict(db.execute('select id, desc from texts'))
+        found = supporter_candidates(cards, game, added, decisions, read_scripts(consts), texts, consts)
+    else:
+        found = candidates(cards, game, added, decisions)
     if a.archetype:
         want = {int(s, 16) for s in a.archetype}
         found = {g: n for g, n in found.items() if g in want}
