@@ -16,7 +16,9 @@
 //! - Load of Darkness: Infinite Fiend Mirror's Load of Darkness Tokens reach the client's field in the End Phase and leave
 //!   with Load of Darkness when it is destroyed;
 //! - Brilliant Shrine Art's redirect onto an Earthbound Immortal holding against a CPU attacker that re-picks its old target
-//!   (`engine/overrides/c511002698.lua`).
+//!   (`engine/overrides/c511002698.lua`);
+//! - a Field Spell Set over one Stardust Spark Dragon (Manga) keeps: the core puts it back at its place in the hand (a
+//!   hand-to-hand move), which the client is not shown (`translate/events.rs`, `move_card`).
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 use yo3_server::ocg::msg;
@@ -294,4 +296,22 @@ fn masked_doll_leaves_level_taxs_summon_cost_unchanged() {
     clean(&s);
     assert_eq!(s.count(0, "mzone", bewd), 1, "{}", s.context());
     assert_eq!(s.lp(0), 5000, "Level Tax's 3000, unchanged by Masked Doll: {}", s.context());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A card that goes back where it was
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Stardust Spark Dragon (Manga) keeps team 0's Sogen on the field when team 0 Sets Mountain over it: "if a card on the
+/// field would be destroyed, you can make it not destroyed" covers the rule's destruction of the old Field Spell, so
+/// Mountain has no Field Zone to go to and the core puts it back in the hand, at the place it left (a hand-to-hand move,
+/// the per-card fuzz in CI, 2026-12-08: Allure Palace Set over Allure Palace, seed 85852 of Allure Dance). The client's
+/// hand stays as it was: the card was never shown leaving it.
+#[test]
+fn a_field_spell_set_over_one_a_replacement_keeps_goes_back_to_its_place_in_the_hand() {
+    let [spark, sogen, mountain] = ["Stardust Spark Dragon", "Sogen", "Mountain"].map(card);
+    let Some(mut s) = field(&[mon(0, spark), spell(0, sogen), hand(0, mountain), hand(0, DARK_HOLE)]) else { return };
+    s.run(&[SetSpell(mountain), Chain(spark)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "hand", mountain), s.count(0, "szone", sogen)), (1, 1), "{}", s.context());
 }

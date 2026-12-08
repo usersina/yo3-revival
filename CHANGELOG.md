@@ -15,6 +15,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## v0.1.51 (2026-12-08)
 
+- **No more crash opening Edit Deck after a duel.** The game read past the end of your card list after a duel, and on
+  some Windows PCs that closed it.
 - **Three cards for Blue-Eyes decks.** The White Stone of Ancients, The Melody of Awakening Dragon and Dragon Revival
   Rhapsody are in the game. Before, a Blue-Eyes deck imported from EDOPro lost them.
 - **101 more cards for the classic archetypes.** Newer cards that work with an archetype the game had, without being
@@ -24,6 +26,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   breaks the duel.
 - **Allure Queen with Millennium-Eyes Illusionist.** With an Allure Queen on your field, the Illusionist no longer
   stops the duel with an error.
+- **A Field Spell that can't replace the old one stays in your hand.** With Stardust Spark Dragon keeping your Field
+  Spell, the new one goes back to its place in your hand instead of jumping to the end.
 
 ## v0.1.50 (2026-12-08)
 

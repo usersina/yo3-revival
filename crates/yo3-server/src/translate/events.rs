@@ -775,6 +775,14 @@ impl Translator {
             out.push(command(cmd::CARD_VANISH, [from.player, from.zone, 0, 0]));
             return out;
         }
+        if let (Some(from), Some(to)) = (self.engine_place(&mv.from), self.engine_place(&mv.to))
+            && from.zone == zone::HAND && from == to
+        {
+            // A card that goes back where it was: a Field Spell Set over one a replacement keeps (Stardust Spark Dragon
+            // (Manga)) has no Field Zone and the core puts it back at its place in the hand. The client's move would send
+            // it to the end of the hand; nothing changed, so nothing is shown.
+            return vec![];
+        }
         match (self.engine_place(&mv.from), self.engine_place(&mv.to)) {
             (Some(from), Some(to)) => {
                 let reason = mv.reason;
