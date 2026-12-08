@@ -498,7 +498,7 @@ Re-enrolling an active authenticator needs the recent check.
 
 **The key.** `data/staff-mfa.key`: 32 random bytes in hex, created on first use, readable by the host's user only (0600).
 It is not in `server.db` or its backups, so a stolen backup does not reveal a seed. Back it up with the other secrets
-(`server.key`). A key that is missing or changed makes every seed unreadable: the dashboard says the authenticator could
+(`server.key`), encrypted and apart from the database backups ([full recovery](hosting.md#off-machine-backups)). A key that is missing or changed makes every seed unreadable: the dashboard says the authenticator could
 not be checked, and the host runs `staff-mfa-reset` for each account, who then enroll again. *Why not derive it from
 `server.key`?* The TLS key may be rotated or supplied from elsewhere (`--auth-key`); an independent key keeps seeds
 readable through that.

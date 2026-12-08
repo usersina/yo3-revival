@@ -197,7 +197,9 @@ docker compose exec server /opt/yo3/yo3-server --config /etc/yo3/server.toml bac
 The dashboard also creates/lists snapshots. It explains that public downloads are disabled. Copy a selected snapshot
 with `docker compose cp server:/var/lib/yo3/backups/NAME/server.db ./server.db`, then copy it **off the VPS**. Keep it
 private: it includes password hashes and audit history. Also back up `server.crt`, `server.key` and your deployment
-configuration. A second copy on the same disk does not survive losing the VPS. [Off-machine backup options](hosting.md#off-machine-backups).
+configuration, and keep an encrypted copy of `staff-mfa.key` and `model-provider.key` from the data volume apart from
+the snapshots: they are not in `server.db`, and without `staff-mfa.key` every enrolled staff account needs
+`staff-mfa-reset` ([full recovery](hosting.md#off-machine-backups)). A second copy on the same disk does not survive losing the VPS. [Off-machine backup options](hosting.md#off-machine-backups).
 
 Restore is offline and exclusively locks the data directory. The server container must be stopped; the dashboard
 can stay up and will report the unavailable server:
@@ -209,7 +211,8 @@ docker compose up -d --wait server
 ```
 
 Use the exact snapshot name from `backups`. Restore keeps the replaced database as a safety copy and does not replace
-the game identity. Rehearse this before depending on the VPS. A restore can roll back grants and receipts made after
+the game identity or the keys. On a new host, put the keys back into the data volume before starting the server, then
+check that an enrolled staff account signs in with its existing authenticator. Rehearse this before depending on the VPS. A restore can roll back grants and receipts made after
 the snapshot; avoid accepting player changes during a rehearsal.
 
 For an update, announce maintenance, take/copy a snapshot and preserve the current game identity before changing

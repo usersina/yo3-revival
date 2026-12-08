@@ -359,6 +359,18 @@ With restic it keeps 14 daily and 8 weekly copies. Each run that succeeds writes
 --target /tmp/restore` (or `rclone copy`), then stop the server, put `server.db` into a new folder under
 `/var/lib/yo3/backups/` and `restore` it as above. Rehearse a restore before players depend on the server (#39).
 
+**The keys are not in it.** The job copies the database and the server's identity, never `staff-mfa.key` or
+`model-provider.key`: a stolen backup then reveals no authenticator seed or API token. Keep an encrypted copy of both
+keys yourself, apart from the backups (a password manager, or `gpg --symmetric`), and update it if a key is ever
+replaced. A full recovery on a new host is:
+
+1. Install the bundle and `server.toml`, and restore `server.db` as above (server stopped).
+2. Put `server.crt`, `server.key`, `staff-mfa.key` and `model-provider.key` back into `/var/lib/yo3/`, owned by `yo3`
+   with mode 0600.
+3. Start the server, then sign in to the dashboard as an enrolled staff account **with its existing authenticator**.
+   If the code is refused as unreadable, the key is wrong or missing: put the right one back, or `staff-mfa-reset`
+   each staff account so they enroll again.
+
 ## Monitoring and alerts
 
 The server answers `GET http://localhost:8080/health` on loopback with its state as JSON: status 200 when it is
