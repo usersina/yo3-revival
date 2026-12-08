@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.49 (2026-12-08)
 
 - **Staff dashboard: fewer sign-ins and codes.** After you type your authenticator code, that browser is remembered
   for 30 days: next time the password alone signs you in. A session stays open while you use it and ends after 4 idle
