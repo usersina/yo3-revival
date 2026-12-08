@@ -445,7 +445,8 @@ and the actual API without Node. Frontend gates are `npm run format:check`, `npm
 `npm test`, `npm run build` and `npm run test:e2e` (install Chromium once with
 `npx playwright install chromium --only-shell`). Browser tests use private ports 5174 and 18181 and disposable state. The second-factor browser checks (`dashboard/e2e-mfa`,
 `npm run test:e2e:mfa`) run the real default policy on ports 17843 and 18381 with the cheap test password hash; the main
-browser checks run the dev server's `optional` policy so their password-only sign-ins stay valid.
+browser checks run the dev server's `optional` policy so their password-only sign-ins stay valid. Release CI runs
+both suites against the release build.
 
 ## Separate authority and listeners
 

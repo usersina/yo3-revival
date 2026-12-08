@@ -18,10 +18,10 @@ export default defineConfig({
   webServer: [
     {
       env: { YO3_DEV_FAST_HASH: '1' },
-      command:
-        'cargo run --quiet --manifest-path ../Cargo.toml -p yo3-server --example dashboard_dev -- 18381 required',
+      // YO3_DASHBOARD_RELEASE=1 (release CI): the release build the tests already made, not a new debug build.
+      command: `cargo run --quiet ${process.env.YO3_DASHBOARD_RELEASE ? '--release ' : ''}--manifest-path ../Cargo.toml -p yo3-server --example dashboard_dev -- 18381 required`,
       url: 'http://127.0.0.1:18381/panel/openapi.json',
-      timeout: 120_000,
+      timeout: process.env.YO3_DASHBOARD_RELEASE ? 600_000 : 120_000,
       gracefulShutdown: { signal: 'SIGINT', timeout: 5_000 },
       reuseExistingServer: false,
     },

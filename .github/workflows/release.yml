@@ -145,6 +145,11 @@ jobs:
         run: |
           npx playwright install chromium --only-shell
           npm run test:e2e -- --workers 3
+      - name: Dashboard staff two-step sign-in, under the default required policy
+        working-directory: dashboard
+        env:
+          YO3_DASHBOARD_RELEASE: "1"
+        run: npm run test:e2e:mfa -- --workers 3
       - name: Packaged Desktop updater opens before activation
         if: needs.prepare.outputs.release == 'true'
         timeout-minutes: 8
