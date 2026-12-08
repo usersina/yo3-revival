@@ -6102,7 +6102,7 @@ cid	name	edopro_id	anime_id	status	note
 13123	Canopic Protector	1490690			added card (#75)
 13127	Walls of the Imperial Tomb	26984177			added card (#75)
 13128	Lancea, Ancestral Dragon of the Ice Mountain	96402918			added card (#75)
-13129	Gathering Light	69802283			added card (#75)
+13129	Gathering Light	69802283		Kept	added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show
 13130	Obliterate!!! Blaze	402416			added card (#75)
 13131	Exxod Fires of Rage	23617756			added card (#75)
 13132	Allure Palace	31322640	511310036	Anime	added card (#75)

@@ -1191,6 +1191,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | D - Force | added card (#75); upstream 100000270: its anime script has an effect used from the Deck (EFFECT_CANNOT_DRAW, EFFECT_DRAW_COUNT), which the client's menus have not been shown to offer: it plays as printed |
 | Fiend's Mirror | upstream 511002611 is a different card or a prize card |
 | Flying Elephant | added card (#75); upstream 511002505 has no script: it plays as printed |
+| Gathering Light | added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show |
 | Glass Slippers | added card (#75); upstream 511000433: its move to the opponent's monster after Prinzessin's battle damage never happens in the engine (scenario 2026-11-25): it plays as printed |
 | Guardian Dreadscythe | added card (#75); upstream 511002452: its anime script has an effect used from the Deck (EVENT_TO_GRAVE), which the client's menus have not been shown to offer: it plays as printed |
 | Hero of the East | upstream 511003068: the anime Normal Monster is equivalent |
@@ -1208,7 +1209,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,812 of 6,653 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,811 of 6,653 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1812,7 +1813,6 @@ Every other card of the game (5,812 of 6,653 in `engine/anime/cards.tsv`) has no
 | Gate Guardian of Wind and Water | added card (#75) |
 | Gate Guardians Combined | added card (#75) |
 | Gateway to Chaos | added card (#75) |
-| Gathering Light | added card (#75) |
 | Gatling Ogre | added card (#75) |
 | Gearfried the Red-Eyes Iron Knight | added card (#75) |
 | Geistgrinder Golem | added card (#75) |
