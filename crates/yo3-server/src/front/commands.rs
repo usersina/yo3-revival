@@ -411,13 +411,12 @@ impl FrontSession {
         vec![said]
     }
 
-    /// An admin: the Admin role, or a player on this server's own PC (Singleplayer, a host playing on their server).
+    /// An admin: the Admin role, or on Desktop's own server (`World::owned`) one of its owner's key accounts. Being on
+    /// this PC is not enough: another local user, or a reverse proxy, also connects from loopback.
     fn admin(&self) -> bool {
-        if self.peer.is_some_and(|p| p.is_loopback()) {
-            return true;
-        }
         let (Some(id), Some(d)) = (self.identity, &self.directory) else { return false };
-        d.locked().login_by_id(id.user_id).is_some_and(|l| l.role == crate::logins::Role::Admin)
+        let d = d.locked();
+        d.login_by_id(id.user_id).is_some_and(|l| l.role == crate::logins::Role::Admin) || (self.world.owned && d.is_key_account(id.user_id))
     }
 
     /// The player named `name` (ignoring case): their id and their name as spelled. Among the saved players, else

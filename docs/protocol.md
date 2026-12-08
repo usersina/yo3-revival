@@ -1310,7 +1310,7 @@ With the live setting `debug-duels` on when an NPC duel starts, the player's eng
 engine's `skills.lua` `YO3Dev`): a continuous `EVENT_FREE_CHAIN` effect with no card, which the core lists among the
 Main Phase activations (`processor.cpp` IdleCommand, `activates` entry with code 0, location 0 and the description
 `0x7FF00000 << 20 | 2`), and offers alone as a `MSG_SELECT_CHAIN` at quieter moments (PointEvent steps 30 and 32). An
-admin's `!dev` chat line (`front/commands.rs`, `devduel.rs`; admin: the Admin role, or a player on the server's own PC)
+admin's `!dev` chat line (`front/commands.rs`, `devduel.rs`; admin: the Admin role, or a key account on Desktop's own server, `--owned`; being on this PC is not enough)
 queues commands; at the player's next Main or Battle Phase choice the server activates the power for them and answers
 its questions: the command (`ANNOUNCE_NUMBER`), a card (`ANNOUNCE_CARD`), digits in base 200 (199 is "any zone"), and
 where a card put on the field goes (`SELECT_PLACE`). Anything else the commands lead to is the players' as usual: a Normal

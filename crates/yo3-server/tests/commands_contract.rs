@@ -611,3 +611,29 @@ fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
     pick(&mut c, id, "Orichalcos", &deck);
     assert!(!said(&mut c).contains("anime card"), "with anime cards on, the anime check passes");
 }
+
+#[test]
+fn debug_commands_are_for_admins_and_the_owners_key_accounts_not_for_anyone_on_this_pc() {
+    // "Loopback is not admin" (#111): another local user, or a reverse proxy, also connects from 127.0.0.1. `!dev` is
+    // for the Admin role, and on Desktop's own server (`--owned`) for its key accounts, which are the owner's.
+    let refused = "Debug commands are for admins.";
+    let local = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    let signed_in = |s: &Server, d: &Arc<Mutex<Directory>>| {
+        let mut c = s.join_at(d, local);
+        let user_id = d.lock().unwrap().account_for(local).user_id;
+        c.session.set_identity(yo3_server::auth::Identity { user_id, session_id: 1 });
+        c
+    };
+    let hosted = world();
+    hosted.settings.set("debug-duels", "on").unwrap();
+    let s = Server::with_world(hosted);
+    let d = directory();
+    assert_eq!(ask(&mut signed_in(&s, &d), "dev help"), refused, "a key account on this PC, on a server that isn't Desktop's");
+    assert_eq!(ask(&mut s.join_at(&d, local), "dev help"), refused, "no identity at all");
+
+    let own = World { owned: true, ..world() };
+    own.settings.set("debug-duels", "on").unwrap();
+    let s = Server::with_world(own);
+    let d = directory();
+    assert_ne!(ask(&mut signed_in(&s, &d), "dev help"), refused, "the owner's key account on Desktop's own server");
+}

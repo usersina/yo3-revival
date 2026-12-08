@@ -158,6 +158,8 @@ pub struct Config {
     /// How often a running server checks its TLS certificate (`IDENTITY_CHECK`; shorter only to test): it renews its
     /// own identity near expiry and serves a certificate that changed on disk, without a restart (#25).
     pub identity_check: std::time::Duration,
+    /// Desktop's own server (`--owned`): its key accounts are the owner's (`World::owned`).
+    pub owned: bool,
 }
 
 impl Config {
@@ -190,6 +192,7 @@ impl Config {
             duel_check: false,
             settings: vec![("server-name".into(), "Test server".into()), ("registration".into(), "open".into())],
             identity_check: IDENTITY_CHECK,
+            owned: false,
         }
     }
 }
@@ -776,7 +779,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
     if !cfg.allow_missing_game_data && (world.cards.is_empty() || (world.starter_deck.is_none() && world.official_decks.is_empty())) {
         anyhow::bail!("The host's game data has no usable cards or starting decks. Select a complete Yu-Gi-Oh! ONLINE 3 v1.153 installation with --game-dir (Desktop: Game setup). Hosting was not started; existing accounts and decks were preserved.");
     }
-    Ok(world)
+    Ok(World { owned: cfg.owned, ..world })
 }
 
 /// The added cards a server on `data_dir` serves its launchers (`/web/added-cards`), without starting it: the same world and
@@ -793,7 +796,7 @@ pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::pa
         packet_logging: false, packet_traces: false, diagnostic_id: None, players: vec![],
         duel_lp: None, duel_regulation: None, duel_deck: vec![], duel_extra: vec![], duel_tag: vec![], duel_field: None, duel_replay: None, duel_time: None,
         data_dir: data_dir.map(std::path::Path::to_path_buf), idle_timeout: net::IDLE_TIMEOUT, engine_problem: None,
-        duel_check: false, settings: vec![], identity_check: IDENTITY_CHECK,
+        duel_check: false, settings: vec![], identity_check: IDENTITY_CHECK, owned: false,
     };
     let world = world(&cfg, 0, 0)?;
     let settings = settings::Live::open(data_dir.map(|d| d.join("settings.json")).as_deref(), world.banlists.clone())?;

@@ -588,6 +588,9 @@ pub struct World {
     pub regulations: HashMap<u32, yo3_data::Regulation>,
     /// The live settings (#24): the login banlist, a duel's LP and clocks, the news, the account rules.
     pub settings: Arc<crate::settings::Live>,
+    /// Desktop's own server (`--owned`): its key accounts are the owner's (Play as…; friends join with password
+    /// accounts), so they count as admins for the owner's own tools (`!dev`).
+    pub owned: bool,
     /// The client's banlists, id and name (from its text table), to read a banlist setting by name.
     pub banlists: Vec<(u32, String)>,
     /// The client's country codes (`countrytbl.bin`): the flags a player may choose with `flag` (#81). Empty without the
@@ -846,6 +849,7 @@ impl World {
             player_banlists: Default::default(),
             regulations: HashMap::new(),
             settings: Arc::new(crate::settings::Live::open(None, vec![]).expect("the default settings are valid")),
+            owned: false,
             banlists: vec![],
             countries: vec![],
             card_rows: 0,

@@ -142,6 +142,11 @@ impl Directory {
     }
 
     /// The login of the account `user_id`, if it is a password account.
+    /// Whether `user_id` is a key account (signed in with a key profile, not a User ID and password).
+    pub fn is_key_account(&self, user_id: u32) -> bool {
+        self.accounts.iter().any(|e| e.account.user_id == user_id && e.key.is_some() && e.login.is_none())
+    }
+
     pub fn login_by_id(&self, user_id: u32) -> Option<&crate::logins::Login> {
         self.accounts.iter().find(|e| e.account.user_id == user_id).and_then(|e| e.login.as_ref())
     }

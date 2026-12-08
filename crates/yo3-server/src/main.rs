@@ -441,6 +441,7 @@ async fn run(mut a: Args) -> anyhow::Result<()> {
         duel_check: a.duel_check,
         settings: vec![],
         identity_check: yo3_server::IDENTITY_CHECK,
+        owned: a.owned,
     };
     let mut running = match start(cfg).await { Ok(running) => running, Err(error) => { tracing::error!("Server startup failed: {error:#}"); return Err(error) } };
     if a.owned {

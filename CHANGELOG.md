@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Debug duels: only admins.** `!dev` commands work for the Admin role, and on your own server (Desktop) for your own
+  accounts. Before, anyone playing on the server's PC could use them.
+
 ## v0.1.49 (2026-12-08)
 
 - **Staff dashboard: fewer sign-ins and codes.** After you type your authenticator code, that browser is remembered
