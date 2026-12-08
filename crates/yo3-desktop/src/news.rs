@@ -79,19 +79,24 @@ fn keys() -> Vec<String> {
 pub async fn latest(root: &Path) -> Vec<News> {
     let keys = keys();
     let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
-    let cache = root.join("news.json");
-    let cached = std::fs::read(&cache).ok().and_then(|bytes| verify_news(&bytes, &keys).ok());
     let fetched = async {
-        let bytes = match std::env::var("YO3_NEWS_FAKE_FILE").ok().filter(|_| cfg!(debug_assertions)) {
-            Some(path) => std::fs::read(&path).with_context(|| path.clone())?,
+        match std::env::var("YO3_NEWS_FAKE_FILE").ok().filter(|_| cfg!(debug_assertions)) {
+            Some(path) => std::fs::read(&path).with_context(|| path.clone()),
             None => {
                 let client = crate::github_http::builder().https_only(true).timeout(Duration::from_secs(10)).build()?;
-                client.get(NEWS_URL).send().await?.error_for_status()?.bytes().await?.to_vec()
+                Ok(client.get(NEWS_URL).send().await?.error_for_status()?.bytes().await?.to_vec())
             }
-        };
-        let news = verify_news(&bytes, &keys)?;
-        Ok::<_, anyhow::Error>((bytes, news))
+        }
     }.await;
+    choose(root, fetched, &keys)
+}
+
+/// What [`latest`] shows, given what was fetched: a good file at least as new as the cached one (and cached in its
+/// place), else the cached copy, else [`built_in`].
+fn choose(root: &Path, fetched: anyhow::Result<Vec<u8>>, keys: &[&str]) -> Vec<News> {
+    let cache = root.join("news.json");
+    let cached = std::fs::read(&cache).ok().and_then(|bytes| verify_news(&bytes, keys).ok());
+    let fetched = fetched.and_then(|bytes| verify_news(&bytes, keys).map(|news| (bytes, news)));
     match (fetched, cached) {
         (Ok((bytes, news)), cached) if cached.as_ref().is_none_or(|c| news.version >= c.version) => {
             let _ = crate::private_write(&cache, &bytes, true);
@@ -127,24 +132,21 @@ mod tests {
         assert!(yo3_tunnel::news::check(&last_resort()).is_ok());
     }
 
-    #[tokio::test]
-    async fn the_cache_keeps_the_newest_and_the_built_in_lines_stand_in_for_none() {
+    #[test]
+    fn the_cache_keeps_the_newest_and_the_built_in_lines_stand_in_for_none() {
         let root = std::env::temp_dir().join(format!("yo3-news-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        // Nothing fetched (no network in tests reaches the fake path's absence) and no cache: the built-in lines.
-        unsafe { std::env::set_var("YO3_NEWS_FAKE_FILE", root.join("missing.json")) }
-        assert_eq!(latest(&root).await, built_in());
         let (private, public) = crate::multiplayer::new_list_key().unwrap();
-        unsafe { std::env::set_var("YO3_NEWS_FAKE_KEY", &public) }
-        let fake = root.join("fake.json");
-        std::fs::write(&fake, sign_news(&file(5, "New"), &private).unwrap()).unwrap();
-        unsafe { std::env::set_var("YO3_NEWS_FAKE_FILE", &fake) }
-        assert_eq!(latest(&root).await[0].title, "New");
-        std::fs::write(&fake, sign_news(&file(4, "Older"), &private).unwrap()).unwrap();
-        assert_eq!(latest(&root).await[0].title, "New", "an older file never replaces the cached newer one");
-        std::fs::write(&fake, "not news").unwrap();
-        assert_eq!(latest(&root).await[0].title, "New", "a broken file: the last good copy");
+        let keys = [public.as_str()];
+        let signed = |version, title| Ok(sign_news(&file(version, title), &private).unwrap().into_bytes());
+        assert_eq!(choose(&root, Err(anyhow::anyhow!("offline")), &keys), built_in(), "nothing fetched, nothing cached");
+        assert_eq!(choose(&root, signed(5, "New"), &keys)[0].title, "New");
+        assert_eq!(choose(&root, signed(4, "Older"), &keys)[0].title, "New", "an older file never replaces the cached newer one");
+        assert_eq!(choose(&root, Ok(b"not news".to_vec()), &keys)[0].title, "New", "a broken file: the last good copy");
+        assert_eq!(choose(&root, Err(anyhow::anyhow!("offline")), &keys)[0].title, "New", "offline: the last good copy");
+        let (other, _) = crate::multiplayer::new_list_key().unwrap();
+        assert_eq!(choose(&root, Ok(sign_news(&file(9, "Forged"), &other).unwrap().into_bytes()), &keys)[0].title, "New", "another key: ignored");
         let _ = std::fs::remove_dir_all(&root);
     }
 }
