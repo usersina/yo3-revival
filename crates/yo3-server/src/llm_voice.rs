@@ -333,8 +333,10 @@ pub(crate) fn why(e: &ModelError) -> &'static str {
         ModelError::Unreachable(_) => "provider unreachable",
         ModelError::KeyRefused => "key refused",
         ModelError::NoSuchModel(_) => "no such model",
+        ModelError::RateLimited(_) => "rate limited",
+        ModelError::NoCredit(_) => "no credit",
         ModelError::Status(..) => "provider error",
-        ModelError::Garbage(_) | ModelError::WrongShape(_) => "answer not usable",
+        ModelError::Garbage(_) | ModelError::WrongShape(_) | ModelError::CutOff => "answer not usable",
     }
 }
 
@@ -671,7 +673,7 @@ mod tests {
     }
 
     fn provider(fake: &fake::Fake, model: &str) -> Provider {
-        let endpoint = Endpoint { base: model::base_url(&fake.base).unwrap(), model: model.into(), token: Some(model::Secret("sk-secret".into())), json_mode: Default::default() };
+        let endpoint = Endpoint { service: model::Service::Compatible, base: model::base_url(&fake.base).unwrap(), model: model.into(), token: Some(model::Secret("sk-secret".into())), json_mode: Default::default() };
         Arc::new(move || Some(endpoint.clone()))
     }
 
@@ -828,7 +830,7 @@ mod tests {
     #[test]
     fn the_notice_names_the_npc_and_the_host_only() {
         let f = fake::start(fake::Behaviour::default());
-        let mut endpoint = Endpoint { base: model::base_url(&format!("{}/secret-path", f.base)).unwrap(), model: "m".into(), token: Some(model::Secret("sk-secret".into())), json_mode: Default::default() };
+        let mut endpoint = Endpoint { service: model::Service::Compatible, base: model::base_url(&format!("{}/secret-path", f.base)).unwrap(), model: "m".into(), token: Some(model::Secret("sk-secret".into())), json_mode: Default::default() };
         endpoint.base.set_query(None);
         let p: Provider = Arc::new(move || Some(endpoint.clone()));
         let llm = Llm::of(&settings("on", "all", 50), Some(&p), "Seto Kaiba").unwrap();

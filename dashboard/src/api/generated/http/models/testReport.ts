@@ -10,11 +10,17 @@ import type { JsonMode } from './jsonMode';
  */
 export interface TestReport {
   /**
+     * The provider's own words about a failure, when it gave any.
+     * @nullable
+     */
+  detail?: string | null;
+  /**
      * The step that failed: `unreachable`, `token` or `model`.
      * @nullable
      */
   failed?: string | null;
   json_mode?: JsonMode | null;
+  /** What the test found: the answer's time, or what is wrong and what to do, in a sentence for the host. */
   message: string;
   model_answered: boolean;
   /**

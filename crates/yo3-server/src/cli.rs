@@ -258,9 +258,22 @@ pub enum Admin {
     /// recovery codes and ends its staff sessions, audited. Only the host runs it (never a route of the staff dashboard);
     /// USER enrolls again at the next dashboard sign-in. Works while the server runs.
     StaffMfaReset { user: String },
-    /// Show the language-model provider NPCs may play and speak with (#120): its URL, its model and whether a token is
-    /// saved (never the token). Admins only.
+    /// Show the language-model providers NPCs may play and speak with (#120, #130): each one's id, service, URL, model
+    /// and whether a token is saved (never the token), the one NPCs use marked `*`. Admins only.
     Provider,
+    /// Add a provider (no --id) or change one, and NPCs use it. --service is openai, anthropic, gemini, openrouter or
+    /// compatible (an OpenAI-compatible service at --url, e.g. http://localhost:11434/v1). --token-stdin reads its API
+    /// token from piped stdin (never an argument), --clear-token removes the saved one, neither keeps it.
+    SaveProvider { #[arg(long)] id: Option<String>, #[arg(long)] name: String, #[arg(long)] service: String, #[arg(long)] url: Option<String>, #[arg(long)] model: String,
+        #[arg(long, conflicts_with = "clear_token")] token_stdin: bool,
+        #[arg(long)] clear_token: bool,
+        #[arg(long)] request_id: Option<String> },
+    /// NPCs use the provider ID (`none`: no language model, the duel bot and the lines file).
+    UseProvider { id: String, #[arg(long)] request_id: Option<String> },
+    /// Copy the provider ID, its key too (to try another model, say).
+    DuplicateProvider { id: String, #[arg(long)] request_id: Option<String> },
+    /// Remove the provider ID from the list.
+    RemoveProvider { id: String, #[arg(long)] request_id: Option<String> },
     /// Set the language-model provider: an OpenAI-compatible URL (http or https, e.g. http://localhost:11434/v1) and the
     /// model. --token-stdin reads a new API token from piped stdin (never an argument), --clear-token removes the saved
     /// one, neither keeps it. The token is kept sealed in the database and never shown again. Works while the server runs.
@@ -273,10 +286,10 @@ pub enum Admin {
     ClearProvider { #[arg(long)] request_id: Option<String> },
     /// List the models a provider offers (its `/models`): URL, else the saved provider's. The saved token goes only to
     /// the saved URL; --token-stdin reads another from piped stdin. Audited (the host, never the token).
-    ProviderModels { url: Option<String>, #[arg(long)] token_stdin: bool },
+    ProviderModels { url: Option<String>, #[arg(long)] token_stdin: bool, #[arg(long)] id: Option<String> },
     /// Test a provider: reachable, then the token accepted, then the model answering a short chat; testing the saved
     /// provider records which JSON mode it takes. URL and --model default to the saved ones; --token-stdin as above.
-    TestProvider { url: Option<String>, #[arg(long)] model: Option<String>, #[arg(long)] token_stdin: bool },
+    TestProvider { url: Option<String>, #[arg(long)] model: Option<String>, #[arg(long)] token_stdin: bool, #[arg(long)] id: Option<String> },
     /// Print what a friend needs to join: the address (`--advertise`, with `--auth-port`), the server's identity and the
     /// invite link that carries both, for Desktop's Add a server or the Scripts helper's `--sign-in`. --invite also makes
     /// an invite code for one sign-up, working for a week. Works while the server runs.

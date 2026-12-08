@@ -967,6 +967,14 @@ export const EventResult = zod.object({
 export type EventResult = zod.input<typeof EventResult>;
 export type EventResultOutput = zod.output<typeof EventResult>;
 
+export const Explained = zod.object({
+  "detail": zod.string().nullish(),
+  "sentence": zod.string()
+}).describe('What went wrong, for the host: a sentence that says what to do, and the provider\'s own words when it gave any.');
+
+export type Explained = zod.input<typeof Explained>;
+export type ExplainedOutput = zod.output<typeof Explained>;
+
 export const recipeChoiceCardCountMin = 0;
 export const recipeChoiceCardCountMax = 4294967295;
 
@@ -1404,6 +1412,7 @@ export type MfaEnrollmentStartOutput = zod.output<typeof MfaEnrollmentStart>;
 
 export const ModelList = zod.object({
   "default_model": zod.string(),
+  "free": zod.array(zod.string()).optional().describe('The models the provider says are free (OpenRouter\'s).'),
   "listed": zod.boolean().describe('Whether the provider has a list (when not, the form offers `default_model` to change).'),
   "message": zod.string(),
   "models": zod.array(zod.string())
@@ -1412,10 +1421,17 @@ export const ModelList = zod.object({
 export type ModelList = zod.input<typeof ModelList>;
 export type ModelListOutput = zod.output<typeof ModelList>;
 
+export const Service = zod.enum(['openai', 'anthropic', 'gemini', 'openrouter', 'compatible']).describe('The service a provider is: four by name, each with its address fixed and its own way of being called, and any other\nthat speaks OpenAI\'s API, at the address the host gives.');
+
+export type Service = zod.input<typeof Service>;
+export type ServiceOutput = zod.output<typeof Service>;
+
 export const ModelsRequest = zod.object({
+  "id": zod.string().nullish(),
+  "service": zod.union([Service,zod.null()]).optional(),
   "token": zod.string().nullish(),
   "url": zod.string().nullish()
-}).describe('The models a provider lists: the URL and token given, or the saved ones.');
+}).describe('The models a provider lists: the saved provider `id`\'s (else the one used), or at the URL and with the token given.');
 
 export type ModelsRequest = zod.input<typeof ModelsRequest>;
 export type ModelsRequestOutput = zod.output<typeof ModelsRequest>;
@@ -1574,33 +1590,86 @@ export const ProblemReportList = zod.object({
 export type ProblemReportList = zod.input<typeof ProblemReportList>;
 export type ProblemReportListOutput = zod.output<typeof ProblemReportList>;
 
+export const providerEntryFailingMin = 0;
+
+
+
+export const ProviderEntry = zod.object({
+  "failing": zod.int().min(providerEntryFailingMin).describe('Its calls since the last one that answered failed (this server\'s run): how many, and the last failure.'),
+  "id": zod.string(),
+  "json_mode": zod.union([JsonMode.describe('How the endpoint takes JSON, as its last test found.'),zod.null()]).optional(),
+  "missing": zod.string().nullish().describe('What it still needs before NPCs can use it (`an API key`); none: ready.'),
+  "model": zod.string(),
+  "name": zod.string(),
+  "problem": zod.union([Explained,zod.null()]).optional(),
+  "service": Service,
+  "token_saved": zod.boolean(),
+  "token_unreadable": zod.boolean().describe('A token is kept but the key file can\'t open it (a backup restored elsewhere): enter it again.'),
+  "url": zod.string()
+}).describe('One provider of the list as the API shows it: never its token, only whether one is saved.');
+
+export type ProviderEntry = zod.input<typeof ProviderEntry>;
+export type ProviderEntryOutput = zod.output<typeof ProviderEntry>;
+
 export const ProviderRequest = zod.union([zod.object({
   "kind": zod.enum(['set']),
   "model": zod.string(),
   "token": zod.string().nullish(),
   "url": zod.string()
-}).describe('The provider\'s URL and model; `token` replaces the saved token (empty: removes it; left out: keeps it).'),zod.object({
+}).describe('The provider NPCs use, by its URL and model (v0.1.47\'s form, kept for the command line): changes the one used,\nelse adds one, and uses it. `token` replaces its saved token (empty: removes it; left out: keeps it).'),zod.object({
+  "id": zod.string().nullish(),
+  "kind": zod.enum(['save']),
+  "model": zod.string(),
+  "name": zod.string(),
+  "service": Service,
+  "token": zod.string().nullish(),
+  "url": zod.string().nullish()
+}).describe('Adds a provider (`id` left out) or changes one, and uses it. `url` only for an OpenAI-compatible service (the\nothers have their own); `token` as for `set`.'),zod.object({
+  "id": zod.string().nullish(),
+  "kind": zod.enum(['use'])
+}).describe('NPCs use this provider (left out: none, the duel bot and the lines file).'),zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['duplicate'])
+}).describe('A copy of a provider, its key too, named with a number; not used until picked.'),zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['remove'])
+}).describe('Removes a provider from the list; if NPCs used it, they use none.'),zod.object({
   "kind": zod.enum(['clear'])
-}).describe('No provider.')]).describe('A change to the provider.');
+}).describe('NPCs use none, and the one they used forgets its model and key (v0.1.47\'s Remove).')]).describe('A change to the providers.');
 
 export type ProviderRequest = zod.input<typeof ProviderRequest>;
 export type ProviderRequestOutput = zod.output<typeof ProviderRequest>;
 
+export const ServiceInfo = zod.object({
+  "address": zod.string().nullish().describe('Its fixed address (none: typed).'),
+  "keys_page": zod.string().nullish().describe('Where its API keys are made.'),
+  "label": zod.string(),
+  "needs_key": zod.boolean(),
+  "service": Service
+}).describe('A service the form offers.');
+
+export type ServiceInfo = zod.input<typeof ServiceInfo>;
+export type ServiceInfoOutput = zod.output<typeof ServiceInfo>;
+
 export const ProviderView = zod.object({
-  "configured": zod.boolean(),
+  "active": zod.string().nullish().describe('The id of the provider NPCs use (none: none).'),
+  "configured": zod.boolean().describe('NPCs use a provider.'),
   "default_model": zod.string().describe('The model the form shows when the provider lists none.'),
   "json_mode": zod.union([JsonMode.describe('How the endpoint takes JSON, as its last test found.'),zod.null()]).optional(),
   "message": zod.string(),
   "model": zod.string(),
+  "providers": zod.array(ProviderEntry).optional(),
+  "services": zod.array(ServiceInfo).optional(),
   "token_saved": zod.boolean(),
   "token_unreadable": zod.boolean().describe('A token is kept but the key file can\'t open it (a backup restored elsewhere): enter it again.'),
   "url": zod.string()
-}).describe('The provider as the API shows it: never its token, only whether one is saved.');
+}).describe('The providers as the API shows them. The first fields describe the one NPCs use (as v0.1.47\'s single provider did).');
 
 export type ProviderView = zod.input<typeof ProviderView>;
 export type ProviderViewOutput = zod.output<typeof ProviderView>;
 
 export const ProviderResult = zod.object({
+  "changed": zod.string().nullish().describe('The provider the change added or changed (a copy\'s new id).'),
   "message": zod.string(),
   "provider": ProviderView,
   "request_id": zod.string()
@@ -1888,9 +1957,10 @@ export const testReportMsMin = 0;
 
 
 export const TestReport = zod.object({
+  "detail": zod.string().nullish().describe('The provider\'s own words about a failure, when it gave any.'),
   "failed": zod.string().nullish().describe('The step that failed: `unreachable`, `token` or `model`.'),
   "json_mode": zod.union([JsonMode.describe('How the endpoint takes JSON (json_schema, json_object or text), once the model answered.'),zod.null()]).optional(),
-  "message": zod.string(),
+  "message": zod.string().describe('What the test found: the answer\'s time, or what is wrong and what to do, in a sentence for the host.'),
   "model_answered": zod.boolean(),
   "models": zod.int().min(testReportModelsMin).nullish().describe('How many models the provider listed (none: it has no list).'),
   "ms": zod.int().min(testReportMsMin).nullish().describe('The model\'s answer time, in milliseconds.'),
@@ -1902,10 +1972,12 @@ export type TestReport = zod.input<typeof TestReport>;
 export type TestReportOutput = zod.output<typeof TestReport>;
 
 export const TestRequest = zod.object({
+  "id": zod.string().nullish(),
   "model": zod.string().nullish(),
+  "service": zod.union([Service,zod.null()]).optional(),
   "token": zod.string().nullish(),
   "url": zod.string().nullish()
-}).describe('A provider\'s test: the URL, model and token given, or the saved ones.');
+}).describe('A provider\'s test: as for the models, with the model given (else the saved one).');
 
 export type TestRequest = zod.input<typeof TestRequest>;
 export type TestRequestOutput = zod.output<typeof TestRequest>;

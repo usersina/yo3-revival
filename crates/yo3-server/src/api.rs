@@ -188,24 +188,35 @@ pub enum Op {
     CancelChampionship { id: u32 },
     /// The server's newest log lines (`problems`: only warnings and errors), newest first.
     Logs { #[serde(default)] limit: Option<u32>, #[serde(default)] problems: bool },
-    /// The language-model provider NPCs may play and speak with (#120, `api/provider.rs`): its URL and model, whether a
-    /// token is saved, never the token.
+    /// The language-model providers NPCs may play and speak with (#120, #130, `api/provider.rs`): the list, the one
+    /// used, each one's service, URL and model, whether a token is saved, never the token.
     Provider,
     /// Sets the provider: an OpenAI-compatible URL (http or https) and the model; `token` replaces the saved token
     /// (empty removes it, left out keeps it). The token is kept sealed and never shown.
     SetProvider { url: String, model: String, #[serde(default)] token: Option<crate::model::Secret> },
     /// No provider: NPCs play and speak as the duel bot and their lines file.
     ClearProvider,
-    /// The models the provider lists (`{url}/models`): the URL given, else the saved one. The saved token goes only to the
-    /// saved URL.
-    ProviderModels { #[serde(default)] url: Option<String>, #[serde(default)] token: Option<crate::model::Secret> },
-    /// Tests the provider: reachable, the token accepted, the model answering; records which JSON mode works.
-    TestProvider { #[serde(default)] url: Option<String>, #[serde(default)] model: Option<String>, #[serde(default)] token: Option<crate::model::Secret> },
+    /// Adds a provider (`id` left out) or changes one, and NPCs use it (`provider::ProviderRequest::Save`).
+    SaveProvider { #[serde(default)] id: Option<String>, name: String, service: crate::model::Service, #[serde(default)] url: Option<String>, model: String,
+        #[serde(default)] token: Option<crate::model::Secret> },
+    /// NPCs use this provider (left out: none).
+    UseProvider { #[serde(default)] id: Option<String> },
+    /// A copy of a provider, its key too.
+    DuplicateProvider { id: String },
+    /// Removes a provider from the list.
+    RemoveProvider { id: String },
+    /// The models a provider lists (`{url}/models`): provider `id`'s (else the one used), or at the URL given. A saved
+    /// token goes only to its own provider's URL.
+    ProviderModels { #[serde(default)] url: Option<String>, #[serde(default)] token: Option<crate::model::Secret>, #[serde(default)] id: Option<String>,
+        #[serde(default)] service: Option<crate::model::Service> },
+    /// Tests a provider: reachable, the token accepted, the model answering; records which JSON mode works.
+    TestProvider { #[serde(default)] url: Option<String>, #[serde(default)] model: Option<String>, #[serde(default)] token: Option<crate::model::Secret>,
+        #[serde(default)] id: Option<String>, #[serde(default)] service: Option<crate::model::Service> },
 }
 
 impl Op {
     /// Operations migrated to a committed change/audit/receipt boundary.
-    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider) }
+    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider | Self::SaveProvider { .. } | Self::UseProvider { .. } | Self::DuplicateProvider { .. } | Self::RemoveProvider { .. }) }
     /// Its name in the API's path and the audit log.
     pub fn name(&self) -> String {
         serde_json::to_value(self).ok().and_then(|v| v["op"].as_str().map(str::to_owned)).unwrap_or_default()
@@ -214,7 +225,9 @@ impl Op {
     /// Whether it changes anything (and so writes an audit row).
     pub fn changes(&self) -> bool {
         !matches!(self, Op::Status | Op::Accounts | Op::Countries | Op::Titles | Op::Recipes | Op::Collection { .. } | Op::Decks { .. } | Op::ExportDeck { .. } | Op::PlayerBanlist { .. } | Op::Codes | Op::Invites | Op::Settings | Op::Audit { .. }
-            | Op::Account { .. } | Op::Backups | Op::Logs { .. } | Op::Reports { .. } | Op::Banlists | Op::Events | Op::ProblemReports { .. } | Op::ProblemReport { .. } | Op::Provider)
+            | Op::Account { .. } | Op::Backups | Op::Logs { .. } | Op::Reports { .. } | Op::Banlists | Op::Events | Op::ProblemReports { .. } | Op::ProblemReport { .. } | Op::Provider
+            // A provider's model list and test only read (its key too): no lock held while they wait on the network.
+            | Op::ProviderModels { .. } | Op::TestProvider { .. })
     }
 
     /// Whether a moderator may run it (the admin panel, #36): looking, moderation, invites and reset codes. Settings,
@@ -261,6 +274,9 @@ impl Op {
             Op::CreateChampionship { name, .. } => name.clone(),
             Op::CreateEvent { name, .. } => name.clone(),
             Op::SetProvider { url, .. } => url.clone(),
+            Op::SaveProvider { id, name, .. } => id.clone().unwrap_or_else(|| name.clone()),
+            Op::UseProvider { id } => id.clone().unwrap_or_else(|| "none".into()),
+            Op::DuplicateProvider { id } | Op::RemoveProvider { id } => id.clone(),
             _ => String::new(),
         }
     }
@@ -333,7 +349,7 @@ pub struct Api {
     /// The key that seals the language-model provider's token, read at first use (`api/provider.rs`).
     provider_key: Mutex<Option<[u8; 32]>>,
     /// The provider when there is no data folder (tests).
-    provider_memory: Mutex<Option<crate::model::Stored>>,
+    provider_memory: Mutex<Option<crate::model::Providers>>,
     /// The official events when there is neither a hub nor a data folder (tests).
     official_memory: Mutex<crate::official::Official>,
     /// The Championships when there is neither a hub nor a data folder (tests).
@@ -543,7 +559,7 @@ impl Api {
             Op::GiveCards { .. } | Op::GiveRecipe { .. } | Op::GrantTitle { .. } => self.named_gift(op, id, actor, origin),
             Op::UnlockCards { player } => self.unlock_cards(player.as_deref(), id, actor, origin),
             Op::ImportDeck { player, name, ydk } => self.import_deck(player.as_deref(), name, ydk, id, actor, origin),
-            Op::SetProvider { .. } | Op::ClearProvider => self.named_provider(op, id, actor, origin),
+            Op::SetProvider { .. } | Op::ClearProvider | Op::SaveProvider { .. } | Op::UseProvider { .. } | Op::DuplicateProvider { .. } | Op::RemoveProvider { .. } => self.named_provider(op, id, actor, origin),
             _ => Err(MutationError::new(MutationErrorCode::InvalidRequest, "This operation has not migrated to the typed mutation boundary.")),
         }
     }
@@ -755,7 +771,8 @@ impl Api {
             }
             Op::Rename { .. } | Op::SetCountry { .. } | Op::SetRole { .. } => Err("profile edits require the typed mutation boundary".into()),
             Op::StaffMfaReset { user } => self.reset_staff_mfa(user).map(|v| (v, None, None)),
-            Op::Provider | Op::SetProvider { .. } | Op::ClearProvider | Op::ProviderModels { .. } | Op::TestProvider { .. } => Err("provider operations run through api/provider.rs".into()),
+            Op::Provider | Op::SetProvider { .. } | Op::ClearProvider | Op::SaveProvider { .. } | Op::UseProvider { .. } | Op::DuplicateProvider { .. } | Op::RemoveProvider { .. }
+            | Op::ProviderModels { .. } | Op::TestProvider { .. } => Err("provider operations run through api/provider.rs".into()),
             _ => self.accounts_op(op),
         }
     }

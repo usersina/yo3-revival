@@ -680,7 +680,7 @@ mod tests {
     }
 
     fn plan(f: &fake::Fake, play: LlmPlay, blend: u32) -> Plan {
-        let endpoint = model::Endpoint { base: model::base_url(&f.base).unwrap(), model: "m".into(), token: None, json_mode: Default::default() };
+        let endpoint = model::Endpoint { service: model::Service::Compatible, base: model::base_url(&f.base).unwrap(), model: "m".into(), token: None, json_mode: Default::default() };
         Plan { endpoint, plays: play, speaks: false, calls: 1000, wait: Duration::from_secs(5), turn_wait: Duration::from_secs(60), blend, stats: Arc::new(Default::default()), teams: [true, true], texts: Default::default() }
     }
 

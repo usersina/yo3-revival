@@ -74,7 +74,7 @@ fn a_model_plays_kaiba_against_the_duel_bot() {
     // Why a call failed (`llm_brain`'s debug lines), on stderr.
     let _ = tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::new("yo3_server::llm_brain=debug,yo3_server::model=debug")).with_writer(std::io::stderr).try_init();
     let url = var("YO3_BENCH_URL").expect("YO3_BENCH_URL: the provider's base address");
-    let endpoint = Endpoint { base: model::base_url(&url).unwrap(), model: model_name.clone(), token: var("YO3_BENCH_TOKEN").map(Secret),
+    let endpoint = Endpoint { service: model::Service::of_url(&url), base: model::base_url(&url).unwrap(), model: model_name.clone(), token: var("YO3_BENCH_TOKEN").map(Secret),
         json_mode: Default::default() };
     let plays = match var("YO3_BENCH_PLAY").as_deref() {
         Some("free") => LlmPlay::Free,

@@ -8992,6 +8992,24 @@
           }
         }
       },
+      "Explained": {
+        "type": "object",
+        "description": "What went wrong, for the host: a sentence that says what to do, and the provider's own words when it gave any.",
+        "required": [
+          "sentence"
+        ],
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentence": {
+            "type": "string"
+          }
+        }
+      },
       "GiftChoices": {
         "type": "object",
         "required": [
@@ -9748,6 +9766,13 @@
           "default_model": {
             "type": "string"
           },
+          "free": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models the provider says are free (OpenRouter's)."
+          },
           "listed": {
             "type": "boolean",
             "description": "Whether the provider has a list (when not, the form offers `default_model` to change)."
@@ -9765,8 +9790,24 @@
       },
       "ModelsRequest": {
         "type": "object",
-        "description": "The models a provider lists: the URL and token given, or the saved ones.",
+        "description": "The models a provider lists: the saved provider `id`'s (else the one used), or at the URL and with the token given.",
         "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Service"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "token": {
             "type": [
               "string",
@@ -10335,11 +10376,83 @@
           }
         }
       },
+      "ProviderEntry": {
+        "type": "object",
+        "description": "One provider of the list as the API shows it: never its token, only whether one is saved.",
+        "required": [
+          "id",
+          "name",
+          "service",
+          "url",
+          "model",
+          "token_saved",
+          "token_unreadable",
+          "failing"
+        ],
+        "properties": {
+          "failing": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its calls since the last one that answered failed (this server's run): how many, and the last failure.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "json_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonMode",
+                "description": "How the endpoint takes JSON, as its last test found."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it still needs before NPCs can use it (`an API key`); none: ready."
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Explained"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "token_saved": {
+            "type": "boolean"
+          },
+          "token_unreadable": {
+            "type": "boolean",
+            "description": "A token is kept but the key file can't open it (a backup restored elsewhere): enter it again."
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "ProviderRequest": {
         "oneOf": [
           {
             "type": "object",
-            "description": "The provider's URL and model; `token` replaces the saved token (empty: removes it; left out: keeps it).",
+            "description": "The provider NPCs use, by its URL and model (v0.1.47's form, kept for the command line): changes the one used,\nelse adds one, and uses it. `token` replaces its saved token (empty: removes it; left out: keeps it).",
             "required": [
               "url",
               "model",
@@ -10368,7 +10481,111 @@
           },
           {
             "type": "object",
-            "description": "No provider.",
+            "description": "Adds a provider (`id` left out) or changes one, and uses it. `url` only for an OpenAI-compatible service (the\nothers have their own); `token` as for `set`.",
+            "required": [
+              "name",
+              "service",
+              "model",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "save"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "service": {
+                "$ref": "#/components/schemas/Service"
+              },
+              "token": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "NPCs use this provider (left out: none, the duel bot and the lines file).",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "use"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A copy of a provider, its key too, named with a number; not used until picked.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "duplicate"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Removes a provider from the list; if NPCs used it, they use none.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "remove"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "NPCs use none, and the one they used forgets its model and key (v0.1.47's Remove).",
             "required": [
               "kind"
             ],
@@ -10382,7 +10599,7 @@
             }
           }
         ],
-        "description": "A change to the provider."
+        "description": "A change to the providers."
       },
       "ProviderResult": {
         "type": "object",
@@ -10392,6 +10609,13 @@
           "provider"
         ],
         "properties": {
+          "changed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider the change added or changed (a copy's new id)."
+          },
           "message": {
             "type": "string"
           },
@@ -10405,7 +10629,7 @@
       },
       "ProviderView": {
         "type": "object",
-        "description": "The provider as the API shows it: never its token, only whether one is saved.",
+        "description": "The providers as the API shows them. The first fields describe the one NPCs use (as v0.1.47's single provider did).",
         "required": [
           "configured",
           "url",
@@ -10416,8 +10640,16 @@
           "message"
         ],
         "properties": {
+          "active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the provider NPCs use (none: none)."
+          },
           "configured": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "NPCs use a provider."
           },
           "default_model": {
             "type": "string",
@@ -10439,6 +10671,18 @@
           },
           "model": {
             "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderEntry"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceInfo"
+            }
           },
           "token_saved": {
             "type": "boolean"
@@ -10777,6 +11021,51 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "Service": {
+        "type": "string",
+        "description": "The service a provider is: four by name, each with its address fixed and its own way of being called, and any other\nthat speaks OpenAI's API, at the address the host gives.",
+        "enum": [
+          "openai",
+          "anthropic",
+          "gemini",
+          "openrouter",
+          "compatible"
+        ]
+      },
+      "ServiceInfo": {
+        "type": "object",
+        "description": "A service the form offers.",
+        "required": [
+          "service",
+          "label",
+          "needs_key"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its fixed address (none: typed)."
+          },
+          "keys_page": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its API keys are made."
+          },
+          "label": {
+            "type": "string"
+          },
+          "needs_key": {
+            "type": "boolean"
+          },
+          "service": {
+            "$ref": "#/components/schemas/Service"
           }
         }
       },
@@ -11310,6 +11599,13 @@
           "message"
         ],
         "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider's own words about a failure, when it gave any."
+          },
           "failed": {
             "type": [
               "string",
@@ -11329,7 +11625,8 @@
             ]
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "What the test found: the answer's time, or what is wrong and what to do, in a sentence for the host."
           },
           "model_answered": {
             "type": "boolean"
@@ -11361,12 +11658,28 @@
       },
       "TestRequest": {
         "type": "object",
-        "description": "A provider's test: the URL, model and token given, or the saved ones.",
+        "description": "A provider's test: as for the models, with the model given (else the saved one).",
         "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "model": {
             "type": [
               "string",
               "null"
+            ]
+          },
+          "service": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Service"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "token": {

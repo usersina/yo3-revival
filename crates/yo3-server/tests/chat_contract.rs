@@ -233,7 +233,7 @@ fn the_duel_chat_window_line_is_echoed_and_the_npc_answers_it() {
     enter(&mut a, 1);
     let live = yo3_server::settings::Live::open(None, vec![]).unwrap();
     live.set("npc-llm-chat", "on").unwrap();
-    let endpoint = Endpoint { base: model::base_url(&base).unwrap(), model: "m".into(), token: Some(Secret("sk-test".into())), json_mode: Default::default() };
+    let endpoint = Endpoint { service: model::Service::Compatible, base: model::base_url(&base).unwrap(), model: "m".into(), token: Some(Secret("sk-test".into())), json_mode: Default::default() };
     let provider: yo3_server::llm_voice::Provider = Arc::new(move || Some(endpoint.clone()));
     let llm = Llm::of(&live.now(), Some(&provider), "Seto Kaiba").unwrap();
     // The session's outbox is the front connection's: the push reaches the client `a` through it.
