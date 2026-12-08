@@ -11,8 +11,9 @@ below is not a completed review of the new local Ansible setup/release image wor
 
 Staff MFA (#43, since v0.1.4): the dashboard requires password plus an authenticator code (TOTP) for every staff
 account. Seeds are sealed at rest with `data/staff-mfa.key`, codes work once per 30-second step, recovery codes are hashed
-and single-use, every attempt is throttled, sensitive operations need a check in the last five minutes, sessions end on
-password recovery, MFA reset and sign-out everywhere, and recovery is a local command the staff router cannot reach.
+and single-use, every attempt is throttled, a browser that gave a code is trusted for 30 days (the password alone signs
+in there again), roles, the authenticator and backup downloads need a check in the last five minutes, sessions end after
+4 idle hours or 30 days and on password recovery, MFA reset and sign-out everywhere (which also ends the trusted browsers), and recovery is a local command the staff router cannot reach.
 Public backup downloads need `--dashboard-public-backups` and then an admin, a recent check and an audit row; the
 shipped nginx refuses them whatever the flag. Details,
 the policy setting and the residual risks: [Staff MFA and recovery](dashboard.md#staff-mfa-and-recovery). Not yet

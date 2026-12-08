@@ -191,7 +191,7 @@ A retry only observes that outcome, including after restart/audit pruning or sna
 replacement copy. Download availability is reported separately from the historical creation outcome.
 
 `POST /panel/api/v1/backups/download` streams the snapshot only after committing an admin access audit and receipt.
-A sign-in within five minutes is required on the private interface. Public nginx/socket downloads are refused,
+An authenticator code within the last five minutes (a sign-in within five minutes for password-only `optional` accounts) is required on the private interface. Public nginx/socket downloads are refused,
 and the backup list reports `downloads_allowed: false` so React shows SSH copy guidance instead of download buttons. The React confirmation warns about password hashes, account data and audit history.
 Only request metadata is kept across reloads, never backup bytes. The generated response type is a Blob; JSON
 errors remain typed and are never saved as a database. A successful response means a download started, not proof
@@ -514,19 +514,27 @@ the account's doubling backoff after a wrong code (1 s, up to the `backoff-max-s
 `Throttle` as password sign-in, in its own state. nginx adds an outer `limit_req` on the password, code, enrollment and
 step-up routes. A wrong code answers `invalid_code` (403) and a wait `rate_limited` (429, `Retry-After`).
 
+**Sessions and trusted browsers.** A staff session ends after 4 idle hours (each request renews it) or 30 days, on
+**Sign out**, and at once on a role change, a ban, a new password, a reset or **Sign out everywhere**. Sessions are kept
+in `server.db` (`staff_sessions`: the cookie's SHA-256 digest, the account, its credential state and times; the last
+request is written at most every five minutes), so a restart or a release signs no one out. A right code at sign-in or
+enrollment also sets `yo3_device` (random, `HttpOnly`, `Secure`, `SameSite=Strict`, path `/panel`, 30 days; kept as a
+digest, 10 per account): on that browser the password alone opens a full session, audited as
+`staff-sign-in-trusted-device`. It is bound to the same credential state as a session, so a new password, a reset or
+**Sign out everywhere** ends it; plain **Sign out** keeps it. The password is checked and throttled as always. *Why:* the
+staff asked for fewer codes; the device cookie is only as strong as the browser profile holding it, which is why the
+riskiest operations below still want a code typed in the last five minutes.
+
 **Recent MFA (step-up).** Signing in with a code, or `/mfa/step-up`, starts a five-minute window in that session. These
 operations need it, and answer `reauthentication_required` (the dashboard opens a "Confirm it is you" dialog) without it:
 
 - changing an account's role
-- deleting an account
-- issuing a password-account setup/reset code, and creating or revealing a key account
-- changing any live setting, news or maintenance
-- creating or downloading a backup (the download keeps its older rule too: a sign-in within five minutes for password-only
-  `optional` accounts)
-- stopping the server
+- downloading a backup (also a sign-in within five minutes for password-only `optional` accounts)
 - replacing the authenticator and regenerating recovery codes
 
-Moderation, gifts, BP, invites and reads are not gated.
+The other sensitive operations (deleting an account, setup/reset codes and keys, settings, news and maintenance, creating
+a backup, stopping the server) need a full session: opened with a code or on a trusted browser, never the enrollment-only
+one (under `optional`, an account without an authenticator passes with its password, as before). Moderation, gifts, BP, invites and reads are not gated.
 
 **Revocation.** Staff cookies are bound to the account's `staff_epoch` and credential, which move on a password change or
 recovery, an MFA enrollment or reset, a role change, a ban or restriction, and **Settings → Two-step sign-in → Sign out

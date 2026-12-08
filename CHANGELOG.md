@@ -13,6 +13,14 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Staff dashboard: fewer sign-ins and codes.** After you type your authenticator code, that browser is remembered
+  for 30 days: next time the password alone signs you in. A session stays open while you use it and ends after 4 idle
+  hours, and restarting or updating the server no longer signs anyone out. Only changing roles, your authenticator or
+  recovery codes, and downloading a backup ask for a fresh code. **Sign out everywhere** forgets every remembered
+  browser.
+
 ## v0.1.48 (2026-12-08)
 
 - **News you can read at a glance.** The Information panel draws its news with bold, lists, tables and links, and

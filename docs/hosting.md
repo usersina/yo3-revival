@@ -192,11 +192,13 @@ the account's password, then a six-digit code from an authenticator app (Aegis, 
    other than the phone. The setup session lasts 20 minutes and can do nothing else. Enroll a new staff account
    straight after `set-role`: until it does, anyone who knows its password could enroll first, and the audit log
    (`staff-mfa-enrolled`) would show it.
-2. **Sign in.** Password, then the code (or a recovery code; each works once). Sensitive actions (roles, deleting
-   accounts, issuing setup/reset codes and keys, settings, backups, stopping the server) ask for a fresh code if the last one
-   is older than five minutes.
+2. **Sign in.** Password, then the code (or a recovery code; each works once). The browser is then trusted for 30
+   days: signing in there again takes the password alone. A session stays open while you use it and ends after 4 idle
+   hours (or 30 days); restarting or updating the server keeps it. Changing a role, replacing the authenticator, new
+   recovery codes and downloading a backup ask for a fresh code if the last one is older than five minutes.
 3. **Look after it.** *Settings → Two-step sign-in* shows the state, makes new recovery codes, replaces the
-   authenticator and signs the account out everywhere. A password change or reset also ends its dashboard sessions.
+   authenticator and signs the account out everywhere, which also forgets every trusted browser (do it after losing a
+   laptop). A password change or reset does the same.
 4. **A lost phone and lost recovery codes** are fixed on the server, never on the web:
 
    ```bash
