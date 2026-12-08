@@ -545,7 +545,7 @@ impl Backend {
         // another Revival with its own data) or another program. Starting would only fail to bind, with a vaguer error.
         ensure!(!local_port_answers(settings.listen_port), "TCP port {} is already used by another program, such as a \
             Scripts server (run.cmd / run.sh) or another YO3 Revival with a different data folder. Stop it, or choose \
-            another TCP port under Advanced → Hosting → Advanced, which also shows this app's server data folder.",
+            another port under Open to friends → Options.",
             settings.listen_port);
         validate_game(Path::new(&settings.game_dir))?;
         let (_, name) = server_address(&settings.host_address)?;

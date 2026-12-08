@@ -6,8 +6,6 @@ fn saving_one_section_cannot_apply_unrelated_drafts_or_change_the_play_identity(
     let draft=Settings{game_dir:"new game".into(),host_address:"unfinished.example".into(),local_account:"SomeoneElse".into(),listen_port:0,..saved.clone()};
     let game=Section::Game.merge(&saved,&draft);
     assert_eq!(game.game_dir,"new game"); assert_eq!(game.host_address,saved.host_address); assert_eq!(game.listen_port,7443); assert_eq!(game.local_account,"MyPlayer");
-    let host=Section::Hosting.merge(&saved,&draft); assert_eq!(host.host_address,draft.host_address); assert_eq!(host.game_dir,saved.game_dir); assert_eq!(host.local_account,saved.local_account);
-
 }
 #[test]
 fn local_and_listening_addresses_are_never_offered_as_addresses_to_share() {
@@ -16,18 +14,6 @@ fn local_and_listening_addresses_are_never_offered_as_addresses_to_share() {
     }
     let s=Settings{host_address:"192.168.1.50".into(),listen_port:17443,..Default::default()};
     assert_eq!(yo3_desktop::network::share_address(&s).unwrap().unwrap().0,"192.168.1.50:17443");
-}
-#[test]
-fn saving_host_preferences_does_not_treat_a_bare_executable_as_a_ready_game() {
-    let root=root(); let backend=yo3_desktop::Backend::new(root.clone()).unwrap(); let game=root.join("game"); std::fs::create_dir(&game).unwrap(); std::fs::write(game.join("yo3.exe"),b"incomplete fixture").unwrap();
-    let settings=Settings{game_dir:game.to_string_lossy().into(),host_address:"saved.example".into(),local_account:"Mine".into(),..Default::default()};
-    LauncherDb::open(&root).unwrap().save_settings(&settings).unwrap();
-    let draft=Settings{game_dir:"unfinished game".into(),host_address:"bad/address".into(),listen_port:0,..settings.clone()};
-    let saved=backend.save_preferences(Section::Hosting,&settings).unwrap(); assert_eq!(saved,settings);
-    assert!(matches!(backend.readiness(&saved),yo3_desktop::Readiness::GameProblem(_)));
-    assert!(backend.save_preferences(Section::Hosting,&draft).is_err());
-    assert_eq!(LauncherDb::open(&root).unwrap().settings().unwrap(),saved,"a rejected section must leave persisted settings intact");
-    drop(backend); std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

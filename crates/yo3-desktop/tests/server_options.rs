@@ -18,7 +18,7 @@ fn app_owned_options_have_one_owner_and_duel_validation_is_an_explicit_option() 
     assert!(!server_options::arguments(&settings).unwrap().contains(&"--duel-check".into()));
     settings.server_options.insert("data-dir".into(),"elsewhere".into()); assert!(server_options::arguments(&settings).is_err());
     assert!(server_options::managed("data-dir").is_some()); assert!(server_options::managed("duel-check").is_none());
-    // The banlist has its own control (Hosting → Overview → Banlist), so the flag is refused here.
+    // The banlist has its own control (Settings → Singleplayer → Banlist), so the flag is refused here.
     settings.server_options.remove("data-dir"); settings.server_options.insert("regulation".into(),"3".into());
     assert!(server_options::arguments(&settings).is_err() && server_options::managed("regulation").is_some());
 }
