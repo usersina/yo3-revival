@@ -5,7 +5,7 @@ name: news
 on:
   push:
     branches: [main]
-    paths: [deploy/news.md]
+    paths: [deploy/news.md, .github/workflows/news.yml]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,8 @@ jobs:
         run: |
           # The private key (PKCS#8, base64 in the secret) only ever sits in a private temporary file; it is never echoed.
           [ -n "$SERVER_LIST_KEY" ] || { echo "The SERVER_LIST_KEY secret is missing" >&2; exit 1; }
+          # The home runner's Rust lives in the runner user's ~/.cargo, as in the release workflow.
+          source "$HOME/.cargo/env"
           cargo build --release -p yo3-desktop --bin yo3-server-list
           key="$(umask 077 && mktemp)"
           trap 'rm -f "$key"' EXIT
