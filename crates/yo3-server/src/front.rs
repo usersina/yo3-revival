@@ -714,7 +714,9 @@ pub struct World {
 pub fn information(settings: &crate::settings::Settings, engine_problem: bool, now: i64) -> Message {
     let shown = jst_now().format("%Y-%m-%d %H:%M:%S").to_string();
     let unavailable = engine_problem.then(|| (DUELS_UNAVAILABLE.0.to_string(), DUELS_UNAVAILABLE.1.to_string()));
+    // The news is Markdown for the launcher's panel; the game's list shows its words (yo3_tunnel::news::plain).
     let entries = settings.news.clone().into_iter().chain(unavailable).map(|(title, body)| {
+        let (title, body) = (yo3_tunnel::news::plain(&title), yo3_tunnel::news::plain(&body));
         Message::record().with("starttime", Value::text(&shown)).with("title", Value::text(&title)).with("body", Value::text(&body))
     });
     let mut lang = Message::record().with("lang", Value::text("1"));

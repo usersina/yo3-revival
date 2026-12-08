@@ -10,6 +10,7 @@ use tokio_rustls::{rustls, TlsAcceptor, TlsConnector};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, pem::PemObject};
 mod identity;
 pub mod invite;
+pub mod news;
 pub mod diagnostics;
 mod version;
 pub use version::{minimum_launcher, version_at_least};

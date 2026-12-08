@@ -285,6 +285,20 @@ fn the_news_setting_reaches_the_next_request() {
 }
 
 #[test]
+fn the_games_news_is_the_markdowns_words_while_the_launcher_gets_it_as_written() {
+    // The news is Markdown for the launcher's Information panel; the game's InfoWindow (0x458A64) shows text as given, so
+    // it gets the words: no `**`, a list item after "•", a link's address in brackets, a progress block as one line.
+    let world = Arc::new(World::new((1..=20).collect()));
+    let md = "Welcome **back**!\n\n- [Guide](https://example.org)\n\n```progress\nlabel: Server costs\nraised: 120\ngoal: 300\nunit: €\n```";
+    world.settings.set("news", &serde_json::json!([{ "title": "**Beta** news", "body": md }]).to_string()).unwrap();
+    let info = yo3_server::front::information(&world.settings.now(), false, yo3_server::logins::now());
+    let entry = &info.items[0].items[0];
+    assert_eq!(entry.get("title").and_then(Value::as_str).as_deref(), Some("Beta news"));
+    assert_eq!(entry.get("body").and_then(Value::as_str).as_deref(), Some("Welcome back!\n\n• Guide (https://example.org)\n\nServer costs: €120 of €300"));
+    assert_eq!(world.settings.now().news[0].1, md, "kept as written, for the launcher");
+}
+
+#[test]
 fn login_news_omits_the_starting_deck_onboarding_notice() {
     let r = one(in_world().handle(&req(0x1F41)));
     let entries = &r.items[0].items;
