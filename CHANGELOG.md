@@ -15,6 +15,13 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **NPC language models: pick from a list, and see what went wrong** (fixes #130). Settings → Singleplayer → NPCs now
+  lists OpenAI, Anthropic, Google Gemini, OpenRouter and any OpenAI-compatible service; **+** adds as many as you like,
+  **Duplicate** copies one to try another model, and **None** (the default) leaves NPCs as they were. Each service is
+  called the way it documents, so Google's and others' that failed the test now answer. When a test fails it says
+  what to do, with the service's own words under it; **Show the request** shows the exact request as a `curl` command
+  you can copy and try. OpenRouter lists its models without a key and suggests its free router first.
+
 - **Play starts the game faster on Linux.** The launcher kept starting Wine to name files and to check the game twice,
   and each time waited seconds for Wine's background programs to quit. It now works the names out itself and checks
   once: the game opens about 6 s sooner on each Play, and up to most of a minute sooner when Wine wasn't running yet.

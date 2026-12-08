@@ -21,10 +21,18 @@ the staff dashboard. The commands behind it are in the [command-line reference](
 
 ## What you need
 
-Any provider with an OpenAI-compatible API: a model on your own PC with [Ollama](https://ollama.com) or LM Studio (free,
-nothing leaves your PC), or an online one (DeepSeek, OpenRouter, OpenAI and the like, paid per use, with an API key).
-Anthropic's Claude works too, with its own address `https://api.anthropic.com/v1`: the server sees the address and
-speaks Anthropic's own API, nothing else to set. One model is used for both play and chat.
+A provider from the list's services, each called the way it documents:
+
+| Service | Address | Key | Notes |
+| --- | --- | --- | --- |
+| **OpenAI** | its own | needed ([keys](https://platform.openai.com/api-keys)) | its chat models listed; the token cap sent as `max_completion_tokens` |
+| **Anthropic** | its own | needed ([keys](https://console.anthropic.com/settings/keys)) | Anthropic's own Messages API, not its OpenAI-compatible layer |
+| **Google Gemini** | its own | needed ([keys](https://aistudio.google.com/apikey)) | its OpenAI-compatible API; its chat models listed |
+| **OpenRouter** | its own | needed ([keys](https://openrouter.ai/settings/keys)) | its models listed without a key, the free ones marked; `openrouter/free` sends each request to a free model that is up |
+| **OpenAI-compatible** | typed | only if it needs one | a model on your own PC with [Ollama](https://ollama.com) or LM Studio (free, nothing leaves your PC), or any other service with that API (DeepSeek, NVIDIA NIM, Cohere…) |
+
+The list may hold any number of them, several of one service too (another key, or another model to try); one is used
+at a time, or none (the default: NPCs play and speak as before). One model is used for both play and chat.
 
 With Ollama, the example used below:
 
@@ -43,20 +51,27 @@ model such as qwen3 otherwise spends tens of seconds thinking first.
 
 ## Add the provider
 
-- **Desktop:** Settings → Singleplayer → **NPCs** → **Language model → Set up…** ([Desktop guide](launcher.md#npc-minds)).
-- **A hosted server:** the staff dashboard's **NPC language model** page, admins only ([dashboard](dashboard.md)).
+- **Desktop:** Settings → Singleplayer → **NPCs** → **Language model**: pick a service in the list (or **+** for
+  another), fill it in, **Save** ([Desktop guide](launcher.md#npc-minds)).
+- **A hosted server:** the [command line](guide.md#npc-minds-the-language-model-provider); the staff dashboard's **NPC
+  language model** page sets the provider in use ([dashboard](dashboard.md)).
 
-Both show the same form:
+What a provider takes:
 
-1. **Address:** the API's base address, the part before `/chat/completions`. For Ollama, `http://localhost:11434/v1`
-   (on a hosted server, the address as the server reaches it).
-2. **API key:** only if the provider needs one. Ollama and LM Studio don't.
-3. **Model:** once you stop typing the address, the server asks the provider for its models and offers them in a list.
-   A provider without a list takes a name you type (`qwen3` if you leave it empty).
-4. **Test:** three steps, each with a plain sentence if it fails: the provider answers, it takes the key, the model
-   replies (with the time it took). The first test with a local model can take half a minute or more while the model
-   loads; the form waits up to about two minutes.
-5. **Save.**
+1. **Service** and **Address:** the four named services have theirs; an OpenAI-compatible one takes the API's base
+   address, the part before `/chat/completions`. For Ollama, `http://localhost:11434/v1` (on a hosted server, the
+   address as the server reaches it).
+2. **API key:** the named services need one; an OpenAI-compatible one only if it asks. A saved key never comes back:
+   the field says it is saved, and a key typed there replaces it.
+3. **Model:** the server asks the service for its models and offers them in a list you can search. A provider without
+   a list takes a name you type (`qwen3` if you leave it empty).
+4. **Test:** three steps: the service answers, it takes the key, the model replies (with the time it took). When one
+   fails, a sentence says what to do and the service's own words follow it. The first test with a local model can take
+   half a minute or more while the model loads; the form waits up to about two minutes.
+5. **Save:** NPCs use it from the next duel.
+
+When a service refuses the request's form (a model that can't be asked not to think, one without structured outputs),
+the server asks again more simply, down to plain text, whatever words the refusal used, and remembers what worked.
 
 ## Turn it on
 

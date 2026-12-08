@@ -161,21 +161,24 @@ the files, so a running server is not touched.
 ## NPC minds: the language-model provider
 
 Since #120 (v0.1.46 (2026-12-07)). Desktop sets up your own server's provider and these settings in Settings → Singleplayer → NPCs ([guide](launcher.md#npc-minds)). A hosted server's admins use the dashboard's NPC language model page ([guide](dashboard.md)). NPCs can play and speak with a language model (#117): one OpenAI-compatible endpoint for the
-whole server (Ollama, LM Studio, llama.cpp's server, vLLM, OpenRouter, OpenAI and the like). The server keeps one
-provider: its URL, its model and its API token. The token is sealed (AES-256-GCM) with `data/model-provider.key`
-(made at first use, readable by the host's user only, never in a backup), and it never comes back out: not in the
-answers, the panel, the logs or the audit log. It can only be replaced or removed. Admins only; each command is
-audited, by the provider's address and never its token.
+whole server at a time, from a list of providers (#130): `openai`, `anthropic`, `gemini`, `openrouter` (each at its own
+address) and `compatible` (Ollama, LM Studio, llama.cpp's server, vLLM and the like, at a URL). The list starts with one
+of each, none used; any number can be added. Each keeps a name, its service, its URL (a compatible one's), its model
+and its API token. A token is sealed (AES-256-GCM) with `data/model-provider.key` (made at first use, readable by the
+host's user only, never in a backup), and it never comes back out: not in the answers, the panel, the logs or the
+audit log. It can only be replaced or removed. Admins only; each command is audited, by the provider's address and
+never its token.
 
 ```bash
-./yo3-server provider                                                # the URL, the model, whether a token is saved
-./yo3-server provider-models http://localhost:11434/v1               # the models it lists (its /models)
-./yo3-server test-provider http://localhost:11434/v1 --model qwen3:8b   # reachable? token accepted? does the model answer?
-./yo3-server set-provider http://localhost:11434/v1 --model qwen3:8b # a local model: no token
-pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --model qwen/qwen3-32b --token-stdin
-./yo3-server set-provider https://openrouter.ai/api/v1 --model another/model     # another model, the same token
-./yo3-server set-provider http://localhost:11434/v1 --model qwen3:8b --clear-token
-./yo3-server clear-provider                                          # none: the duel bot and the lines files
+./yo3-server provider                                                # the list (* the one used): id, service, URL, model, key
+./yo3-server provider-models --id openrouter                         # the models a saved provider lists (free ones marked)
+./yo3-server provider-models http://localhost:11434/v1               # or at a URL (its /models)
+./yo3-server test-provider --id openrouter                           # reachable? token accepted? does the model answer?
+pass show openrouter | ./yo3-server save-provider --id openrouter --name OpenRouter --service openrouter --model openrouter/free --token-stdin
+./yo3-server save-provider --name Ollama --service compatible --url http://localhost:11434/v1 --model qwen3:8b   # a new one
+./yo3-server duplicate-provider openrouter                           # openrouter-2, key too: another model to try
+./yo3-server use-provider ollama                                     # which one NPCs use; `none` for none
+./yo3-server remove-provider openrouter-2
 ./yo3-server set npc-llm-play guided                                 # then turn it on (Live settings above)
 ```
 
@@ -196,8 +199,15 @@ pass show openrouter | ./yo3-server set-provider https://openrouter.ai/api/v1 --
   bot and the lines file answer instead.
 - **Moving the data folder**: copy `model-provider.key` with it, as `staff-mfa.key`. Without it the provider stays
   but its token can't be read: `provider` says so; set the token again.
-- Desktop and the staff dashboard have a form for it (#126), through the same admin API operations (`provider`,
-  `set-provider`, `clear-provider`, `provider-models`, `test-provider`). The host's guide: [NPC minds](npc-minds.md).
+- **`save-provider`** saves and uses it; without `--id` it adds one. `set-provider URL --model M` and `clear-provider`
+  still work: they change or empty the provider in use.
+- **Errors** say what to do in a sentence, then the provider's own words: a refused key (401/403), no credit (402),
+  too many requests (429), an unknown model, the provider's server failing (5xx). A provider that refuses the
+  request's form (400, 404, 405, 413, 415, 422) is asked again more simply, whatever its words, down to plain text;
+  what worked is remembered for that address and model.
+- Desktop has the list (#126, #130); the staff dashboard sets the provider in use. Both go through the same admin API
+  operations (`provider`, `save-provider`, `use-provider`, `duplicate-provider`, `remove-provider`, `provider-models`,
+  `test-provider`). The host's guide: [NPC minds](npc-minds.md).
 
 ### NPC minds: the model's moves
 

@@ -310,13 +310,19 @@ friends has its own switch for the server you host.
 The whole picture, for any host: [NPC minds](npc-minds.md).
 
 Settings → Singleplayer → **NPCs** (v0.1.46 (2026-12-07), #126) sets up the language model your own server's NPCs will play and
-speak with (#117; NPCs speak with it from the duel's chat, #123, and play their moves with it, #121). **Language model →
-Set up…** opens a dialog: the **Address** of an OpenAI-compatible endpoint (a local Ollama or LM Studio, such as
-`http://localhost:11434/v1`, or an online one; Claude's is `https://api.anthropic.com/v1`), its **API key** if it needs one, and the **Model**: once you stop
-typing the address, the launcher asks the endpoint for its models and offers them in a list (an endpoint without a list
-takes a name you type). **Test** checks, step by step, that the endpoint answers, accepts the key and that the model
-replies, with a plain sentence for the first step that fails. A saved key is never shown again: the dialog says
-**Saved**, with **Replace** and **Remove**; **Remove…** (after a confirmation) forgets the whole provider. The key is
+speak with (#117; NPCs speak with it from the duel's chat, #123, and play their moves with it, #121). **Language model**
+is a list: **None** (the default: NPCs play and speak as before), then your providers, OpenAI, Anthropic, Google
+Gemini, OpenRouter and OpenAI-compatible to start with (#130). Picking one that is set up uses it; picking one that
+isn't, **Edit…** or **+** (another provider, of any service) opens its dialog: a **Name**, the **Service**, the
+**Address** (the named services' own, shown; an OpenAI-compatible one's typed, such as Ollama's
+`http://localhost:11434/v1`), the **API key** (with **Get a key** to the service's keys page) and the **Model**, searched
+in the list the service gives (OpenRouter's lists without a key, with **Free ones only**). A saved key is never shown
+again: its field says it is saved, and a key typed there replaces it. **Test** checks that the service answers, takes
+the key and that the model replies; its result shows under it, each step on one line and, when one fails, what to do
+and the service's own words. **Show the request** shows the request Test sends as a `curl` command, the key hidden;
+**Copy, with the key** puts it on the clipboard with the real key, to try it in a terminal. **Save** keeps it and NPCs
+use it. Beside a saved provider's name, the copy icon duplicates it, key too (to try another model), and the bin
+takes it out of the list after a confirmation. The keys are
 kept encrypted by your own server, never by the launcher.
 
 Once a model is set up, the group shows **How NPCs play** (Duel bot only, the default; Guided by the model; Model's own
