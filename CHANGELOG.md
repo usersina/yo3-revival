@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.51 (2026-12-08)
 
 - **Three cards for Blue-Eyes decks.** The White Stone of Ancients, The Melody of Awakening Dragon and Dragon Revival
   Rhapsody are in the game. Before, a Blue-Eyes deck imported from EDOPro lost them.
