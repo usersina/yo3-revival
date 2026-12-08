@@ -78,7 +78,7 @@ test.describe.serial('The NPC language model', () => {
     await dialog.getByLabel('Address', { exact: true }).fill(base)
     expect((await listed).status()).toBe(400)
     await expect(dialog.getByTestId('address-line')).toHaveText(
-      'It refused the key: check the API key.',
+      'The service refused the API key: check it, or make a new one on its keys page.',
     )
     await expect(dialog.getByLabel('Model', { exact: true })).toHaveAttribute(
       'placeholder',

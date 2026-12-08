@@ -98,12 +98,14 @@ function ProviderDialog({
           },
           onError: (error) => {
             if (mine !== check.current) return
-            const refused = error instanceof ApiHttpError && error.message.includes('key refused')
+            // The server explains a provider's refusal in its first line (the provider's own words follow it).
+            const said =
+              error instanceof ApiHttpError && error.status === 400
+                ? error.message.split('\n')[0].trim()
+                : ''
             setListing({
               state: 'unlisted',
-              why: refused
-                ? 'It refused the key: check the API key.'
-                : 'No answer from there yet: check the address.',
+              why: said || 'No answer from there yet: check the address.',
             })
           },
         },
