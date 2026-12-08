@@ -280,3 +280,18 @@ fn narrow_tunnel_does_not_start_itself_again_while_it_destroys() {
     let (b_main, b_extra) = selfplay::anime_deck(&pool, seed * 2 + 1);
     selfplay::play_card(&dir, seed, [(&main[..], &extra[..]), (&b_main[..], &b_extra[..])], true, coc).unwrap();
 }
+
+/// Masked Doll with Level Tax (both anime-only): Level Tax asks a Level 5 or higher monster's Summon for LP equal to its ATK with
+/// `Duel.CheckLPCost` outside any effect, and Masked Doll's cost change is asked with no effect to look at. Upstream's script
+/// read that missing effect and stopped on a Lua error (the per-card fuzz, 2026-12-08); our override (`engine/overrides/
+/// c511005591.lua`) leaves such a cost unchanged: Blue-Eyes White Dragon is Tribute Summoned over two Feral Imps for 3000 LP.
+#[test]
+fn masked_doll_leaves_level_taxs_summon_cost_unchanged() {
+    let [doll, tax] = ["Masked Doll", "Level Tax"].map(yo3_server::duelcheck::scenario::card);
+    let bewd = 4007; // Blue-Eyes White Dragon: Level 8, 3000 ATK
+    let Some(mut s) = field(&[spell(0, doll), spell(0, tax), mon(0, FILLER), mon(0, FILLER), hand(0, bewd)]) else { return };
+    s.run(&[Summon(bewd)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", bewd), 1, "{}", s.context());
+    assert_eq!(s.lp(0), 5000, "Level Tax's 3000, unchanged by Masked Doll: {}", s.context());
+}
