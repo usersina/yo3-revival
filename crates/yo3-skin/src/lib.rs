@@ -821,11 +821,14 @@ pub fn setting_group<'a, M: 'a>(label: &'a str, rows: Vec<Element<'a, M>>) -> El
         card = card.push(row);
         if i + 1 < count { card = card.push(container(iced::widget::Space::new().width(Grow).height(1)).style(|_| container::Style { background: Some(alpha(CHROME_DARK, 0.45).into()), ..container::Style::default() })) }
     }
-    iced::widget::column![
-        text(label).font(DISPLAY).size(15).color(NAVY),
-        container(card).width(Grow).style(|_| container::Style { background: Some(alpha(Color::WHITE, 0.55).into()),
-            border: Border { color: alpha(CHROME_DARK, 0.7), width: 1.0, radius: 6.0.into() }, ..container::Style::default() }),
-    ].spacing(6).into()
+    iced::widget::column![text(label).font(DISPLAY).size(15).color(NAVY), self::card(card)].spacing(6).into()
+}
+
+/// The settings groups' card alone (light, a thin chrome border, rounded): a box of related lines inside a panel or a
+/// dialog, such as a test's result.
+pub fn card<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    container(content).width(Grow).style(|_| container::Style { background: Some(alpha(Color::WHITE, 0.55).into()),
+        border: Border { color: alpha(CHROME_DARK, 0.7), width: 1.0, radius: 6.0.into() }, ..container::Style::default() }).into()
 }
 
 /// One setting: its name and one short line on the left, its control on the right; `below` (if any) under the line,

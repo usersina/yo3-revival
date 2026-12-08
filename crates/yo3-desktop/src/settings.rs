@@ -848,7 +848,15 @@ impl State {
             // Cancel, the ×, Escape: whichever dialog is open closes.
             Message::Minds(message) => {
                 let (task, outcome) = self.minds.update(message, ctx);
-                match outcome { Some(minds::Outcome::Good(sentence)) => self.good(sentence), Some(minds::Outcome::Fail(error)) => self.told(error), None => {} }
+                match outcome {
+                    Some(minds::Outcome::Good(sentence)) => self.good(sentence),
+                    Some(minds::Outcome::Fail(error)) => self.told(error),
+                    // A provider's problem: what to do, its own words behind Details; nothing of ours to report.
+                    Some(minds::Outcome::Problem { sentence, detail }) => self.note = Some(Note { good: false, sentence, details: detail, open: false, plain: true }),
+                    // The window's clipboard; the dialog itself says it's copied.
+                    Some(minds::Outcome::Copy(command)) => return Task::batch([task.map(Message::Minds), Task::done(Message::Copy(command))]),
+                    None => {}
+                }
                 return task.map(Message::Minds);
             }
             Message::PicturesDialogClose => {
