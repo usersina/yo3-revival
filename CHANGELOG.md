@@ -15,6 +15,11 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **News you can read at a glance.** The Information panel draws its news with bold, lists, tables and links, and
+  a progress bar for goals such as the servers' costs; long news scrolls. Singleplayer's news now comes from the
+  project and updates without a new launcher (the last copy is kept for when you're offline). Hosts can write their
+  `news` setting the same way; the game's own list shows the plain words.
+
 - **NPC language models: pick from a list, and see what went wrong** (fixes #130). Settings → Singleplayer → NPCs now
   lists OpenAI, Anthropic, Google Gemini, OpenRouter and any OpenAI-compatible service; **+** adds as many as you like,
   **Duplicate** copies one to try another model, and **None** (the default) leaves NPCs as they were. Each service is

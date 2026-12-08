@@ -97,6 +97,25 @@ starts, newest first); Settings → Singleplayer has the backups, a reset and th
 
 ## Join another server
 
+### The Information panel
+
+The panel on the left of the main screen shows news. On **Singleplayer** it is the project's news: a file the project
+signs (`deploy/news.md`, published on each change), fetched at start and kept for when you're offline; the launcher's
+own lines stand in until the first one comes. On **Multiplayer** it is the chosen server's news (its host's `news`
+setting). Both are Markdown: bold, italics, lists, tables and links (only `https` links open, in your browser). A
+`progress` block is a progress bar with a link under it, such as a funding goal:
+
+    ```progress
+    label: Server costs this month
+    raised: 5
+    goal: 15
+    unit: $
+    link: https://donatr.ee/usersina/
+    button: Donate
+    ```
+
+Long news scrolls. The game's own Information list shows the same news as plain words.
+
 The **Multiplayer** tab signs in to servers with a User ID and password ([accounts](authentication.md#accounts)):
 
 ![The Multiplayer tab with the YO3 Revival server listed and online, the sign-in form and the server tools](../screenshots/multiplayer.png)
@@ -105,7 +124,7 @@ The **Multiplayer** tab signs in to servers with a User ID and password ([accoun
   you added, the last one you played on first. Each shows whether it is online (the dot: green, amber or red), with how
   many players and its ping, or Maintenance, Offline, Needs a newer launcher, or Identity changed. While the tab is shown
   the statuses are asked again every 3 seconds (v0.1.17 (2026-11-22)), so a server coming back or players joining show without RETRY. The Information panel
-  shows the chosen server's news (`code` in it shows as plain words).
+  shows the chosen server's news, drawn as Markdown ([the news](#the-information-panel)).
 - **Server tools** (the **⋯** beside the list): **Add a server**, and **Remove this server** for one you added. To host,
   open your own server to friends ([Host friends](#host-friends)).
 - **Add a server**: paste an invite link a host sent you (`yo3revival://server?…`), or type an address (`host` or

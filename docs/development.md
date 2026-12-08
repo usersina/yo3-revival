@@ -261,6 +261,18 @@ target/debug/yo3-server-list sign servers-list.json /safe/place/list.key servers
 target/debug/yo3-server-list verify servers.json PUBLIC_KEY_HEX
 ```
 
+The same key signs the launcher's Singleplayer news. `deploy/news.md` (a `## ` heading per entry, Markdown bodies,
+[the panel](launcher.md#the-information-panel)) is signed by `.github/workflows/news.yml` on each push to main that
+changes it and published as `news.json` on the `news` branch, which launchers fetch, check and cache (`news.rs`; a
+file that fails the check is ignored, an older version never replaces a newer one). To try a news file before
+publishing it, sign it with a key of your own and point a debug build at it:
+
+```bash
+target/debug/yo3-server-list keygen /tmp/news.key                 # prints PUBLIC_KEY_HEX
+target/debug/yo3-server-list sign-news deploy/news.md /tmp/news.key /tmp/news.json
+YO3_NEWS_FAKE_FILE=/tmp/news.json YO3_NEWS_FAKE_KEY=PUBLIC_KEY_HEX target/debug/yo3-revival
+```
+
 The list is `{"version": N, "servers": [{"name", "address", "identities": [...], "region", "description",
 "invite_only"}]}`: each server's identities are the SHA-256 of its public key (the one `yo3-server` shows), two while it
 rotates its key. A higher `version` replaces the cached list: raise it with every change to the list. To rotate the list's own key, ship a launcher that knows
