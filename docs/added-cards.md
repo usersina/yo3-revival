@@ -378,6 +378,13 @@ Cannon) and the Voiceless Voice's Prayers and Lo (Skull Guardian, Protector of t
 rows 7767-7774 (batch 46, "partner cards"). An added card's own partners are not found by `--named`, which reads only
 the game's names: check a Ritual Monster's Spell and a Contact Fusion's materials by hand.
 
+Neither rule finds a card that supports an archetype by its name in quotes without being in it: The White Stone of
+Ancients ("a "Blue-Eyes" monster") carries no set code, and "Blue-Eyes" is no game card's name. Nor do they find a
+card in no archetype at all (The Melody of Awakening Dragon, Dragon Revival Rhapsody: any Dragon), which the scope leaves
+out. An imported Blue-Eyes deck lost all three (2026-12-08); they were added as rows 7791-7793 (batch 49), tested in
+`tests/archetype_49.rs`. About 80 more cards support an `in` archetype by its name alone (Sage with Eyes of Blue, The
+Black Stone of Legend, Red Warg, Rainbow Bridge, Six Style - Dual Wield); no tool lists them yet.
+
 ## Add a batch
 
 The data side doesn't grow with the batch: one table, one command.

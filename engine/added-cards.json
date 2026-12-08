@@ -34354,6 +34354,39 @@
    "genre": 538968064,
    "note": "DM/GX/5D's kinds the client lacks (batch 48): a Toon Fusion shown as a Fusion, a Tuner Token as a Token, a Fusion Spell as a Fusion Monster (added-cards.py's shown_type)",
    "anime_only": true
+  },
+  {
+   "row": 7791,
+   "cid": 12294,
+   "passcode": 71039903,
+   "name": "The White Stone of Ancients",
+   "desc": "Once per turn, during the End Phase, if this card is in the GY because it was sent there this turn: You can Special Summon 1 \"Blue-Eyes\" monster from your Deck. You can banish this card from your GY, then target 1 \"Blue-Eyes\" monster in your GY; add it to your hand. You can only use this effect of \"The White Stone of Ancients\" once per turn.",
+   "a": 420425734,
+   "b": 134746496,
+   "genre": 68719476744,
+   "note": "Blue-Eyes deck support (batch 49): cards an imported Blue-Eyes deck needed, asked by the owner"
+  },
+  {
+   "row": 7792,
+   "cid": 7508,
+   "passcode": 48800175,
+   "name": "The Melody of Awakening Dragon",
+   "desc": "Discard 1 card; add up to 2 Dragon monsters with 3000 or more ATK and 2500 or less DEF from your Deck to your hand.",
+   "a": 7508,
+   "b": 146278504,
+   "genre": 32,
+   "note": "Blue-Eyes deck support (batch 49): cards an imported Blue-Eyes deck needed, asked by the owner"
+  },
+  {
+   "row": 7793,
+   "cid": 13642,
+   "passcode": 71867500,
+   "name": "Dragon Revival Rhapsody",
+   "desc": "If you control a Spellcaster monster: You can target up to 2 Dragon monsters in your GY, including at least 1 Normal Monster; Special Summon them, also for the rest of this turn after this card resolves, your opponent takes no damage. You can only activate 1 \"Dragon Revival Rhapsody\" per turn.",
+   "a": 13642,
+   "b": 146278504,
+   "genre": 8,
+   "note": "Blue-Eyes deck support (batch 49): cards an imported Blue-Eyes deck needed, asked by the owner"
   }
  ],
  "npcs": [

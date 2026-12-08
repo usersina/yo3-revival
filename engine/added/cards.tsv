@@ -2956,3 +2956,6 @@ row	konami_id	stand_in	rarity	anime	token	name	note
 7788	23160	13080				Blue-Eyes Toon Ultimate Dragon	DM/GX/5D's kinds the client lacks (batch 48): a Toon Fusion shown as a Fusion, a Tuner Token as a Token, a Fusion Spell as a Fusion Monster (added-cards.py's shown_type)
 7789	17760	13081				Blackwing - Sudri the Phantom Glimmer	DM/GX/5D's kinds the client lacks (batch 48): a Toon Fusion shown as a Fusion, a Tuner Token as a Token, a Fusion Spell as a Fusion Monster (added-cards.py's shown_type)
 7790		13082		170000196		Big Bang Dragon Blow	DM/GX/5D's kinds the client lacks (batch 48): a Toon Fusion shown as a Fusion, a Tuner Token as a Token, a Fusion Spell as a Fusion Monster (added-cards.py's shown_type)
+7791	12294					The White Stone of Ancients	Blue-Eyes deck support (batch 49): cards an imported Blue-Eyes deck needed, asked by the owner
+7792	7508					The Melody of Awakening Dragon	Blue-Eyes deck support (batch 49): cards an imported Blue-Eyes deck needed, asked by the owner
+7793	13642					Dragon Revival Rhapsody	Blue-Eyes deck support (batch 49): cards an imported Blue-Eyes deck needed, asked by the owner

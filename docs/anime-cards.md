@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 801 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 802 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -1058,6 +1058,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | The Gates of Dark World | 151000019 |  |
 | The Golden Apples | 511003080 | makes Malus Token |
 | The Legendary Fisherman III | 511001489 |  |
+| The Melody of Awakening Dragon | 511002419 |  |
 | The Shallow Grave | 511002531 |  |
 | The Wicked Avatar | 513000138 |  |
 | The Wicked Dreadroot | 513000137 |  |
@@ -1189,7 +1190,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,723 of 6,549 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,725 of 6,552 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1601,6 +1602,7 @@ Every other card of the game (5,723 of 6,549 in `engine/anime/cards.tsv`) has no
 | Double Hero Attack | added card (#75) |
 | Dragon Buster Destruction Sword | added card (#75) |
 | Dragon Master Magia | added card (#75) |
+| Dragon Revival Rhapsody | added card (#75) |
 | Dragon Spirit of White | added card (#75) |
 | Dragunity Arma Gram | added card (#75) |
 | Dragunity Couse | added card (#75) |
@@ -2442,6 +2444,7 @@ Every other card of the game (5,723 of 6,549 in `engine/anime/cards.tsv`) has no
 | The True Sun God | added card (#75) |
 | The Ultimate Creature of Destruction | added card (#75) |
 | The Unstoppable Exodia Incarnate | added card (#75) |
+| The White Stone of Ancients | added card (#75) |
 | The Winged Dragon of Ra - Immortal Phoenix | added card (#75) |
 | The Winged Dragon of Ra - Sphere Mode | added card (#75) |
 | Thestalos the Shadowfire Monarch | added card (#75) |
