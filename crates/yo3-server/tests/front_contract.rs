@@ -193,12 +193,18 @@ fn trunk_has_a_byte_per_card_row_for_owned_and_untradeable_cards() {
     // checked; rows are CARD_Prop rows, row 0 a dummy. The collection 0x4F6340 builds for the NPC
     // duel zeroes three special cards in both arrays without a NULL check (crash at 0x4F6A82). Edit Deck lists rows
     // 1 .. len - 1 (0x4125D8): one byte more than the highest row, or the last card (Blue Rose Dragon, row 4833) is never listed.
-    let mut s = fresh_in(Arc::new(World { card_rows: 4833, ..World::new((1..=20).collect()) }));
-    s.handle(&req_with(0x1F4C, "player_id", 1001));
-    let replies = s.handle(&req_with(0x1FA4, "player_id", 1001));
-    let trunk = &replies[0].items[0];
-    for k in ["cards", "noTrade"] {
-        assert_eq!(trunk.get(k), Some(&Value::Bin(vec![0; 4834])), "{k}");
+    // And at least 0x2000 bytes: 0x465210 (after a duel, the cards new to the trunk) compares two collections' `cards`
+    // 0x2000 bytes each, unchecked: a shorter array was read past its end (a Windows player's crash at 0x4652F3,
+    // 2026-12-08, opening Edit Deck after an NPC duel). Edit Deck stops at the client's own card table, so the padding is
+    // never listed.
+    for (rows, len) in [(4833, 0x2000), (0x2000, 0x2001), (9000, 9001)] {
+        let mut s = fresh_in(Arc::new(World { card_rows: rows, ..World::new((1..=20).collect()) }));
+        s.handle(&req_with(0x1F4C, "player_id", 1001));
+        let replies = s.handle(&req_with(0x1FA4, "player_id", 1001));
+        let trunk = &replies[0].items[0];
+        for k in ["cards", "noTrade"] {
+            assert_eq!(trunk.get(k), Some(&Value::Bin(vec![0; len])), "{k}, {rows} rows");
+        }
     }
 }
 

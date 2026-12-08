@@ -105,11 +105,17 @@ pub fn receive(player: &mut Player, offer: &[u16]) {
     }
 }
 
+/// The bytes 0x465210 reads from a trunk's `cards` without looking at its length: the cards new to the trunk after a
+/// duel (old against new, one flag per row into the player's +0x657F) and the card list of the player named `pname`
+/// (into +0x457E). A shorter array was read past its end: a Windows player's crash at 0x4652F3 (2026-12-08).
+const TRUNK_MIN: usize = 0x2000;
+
 /// The trunk 9000 {cards, noTrade} (copied wholesale into the trunk dataset, slot 18): owned and untradeable count per
 /// card, one byte at row - 1 (0x410DB0); the NPC duel writes into both unchecked (0x4F6A82). Edit Deck lists rows
 /// 1 .. len - 1 (0x4125D8), so the arrays hold one byte more than the highest row, or the last card is never listed.
+/// At least `TRUNK_MIN` bytes: after a duel 0x465210 compares two collections' `cards` that long, unchecked.
 pub fn trunk(world: &World, player: &Player) -> Message {
-    let len = world.card_rows + 1;
+    let len = (world.card_rows + 1).max(TRUNK_MIN);
     let mut cards = vec![0u8; len];
     for (row, count) in collection(world, player) {
         if let Some(n) = (row as usize).checked_sub(1).and_then(|i| cards.get_mut(i)) {
@@ -135,7 +141,9 @@ mod tests {
         let trunk = trunk(&world, &player);
         let cards = trunk.items[0].get("cards").and_then(Value::as_bytes).unwrap().to_vec();
         let no_trade = trunk.items[0].get("noTrade").and_then(Value::as_bytes).unwrap().to_vec();
-        assert_eq!((cards.len(), cards[49], no_trade.len()), (51, 2, 51), "row 50 at index 49, and the list reaches it");
+        assert_eq!((cards.len(), cards[49], no_trade.len()), (0x2000, 2, 0x2000), "row 50 at index 49, at least 0x2000 bytes");
+        let world = World { card_rows: 0x2000, ..World::new(vec![]) };
+        assert_eq!(super::trunk(&world, &player).items[0].get("cards").and_then(Value::as_bytes).map(<[u8]>::len), Some(0x2001));
     }
 
     #[test]
