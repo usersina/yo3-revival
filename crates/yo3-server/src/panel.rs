@@ -3,8 +3,12 @@
 //!
 //! - **Sign-in** with a password account whose role is admin or moderator (`set-role USER admin`). The same throttle as
 //!   the launcher's sign-in: a bucket per address, and a doubling wait per User ID after a wrong password.
-//! - **Sessions** are a random cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/panel`), kept as a digest, ending
-//!   after 30 idle minutes or 12 hours. Each request checks the account again: a demoted or banned account is out at once.
+//! - **Sessions** are a random cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/panel`), kept as a digest. The
+//!   staff dashboard's end after 4 idle hours (each request renews them) or 30 days, and are kept in the data folder so a
+//!   restart or a release keeps them; this HTML panel's end after 30 idle minutes or 12 hours. Each request checks the
+//!   account again: a demoted or banned account, a new password, or "sign out everywhere" ends them at once.
+//! - **Trusted devices:** after a right authenticator code the browser gets a second cookie for 30 days, and signing in
+//!   there again takes the password alone. It is bound to the account's credential state as sessions are.
 //! - **Every change** is a form post carrying the session's CSRF token, from this origin (`Origin`, `Sec-Fetch-Site`),
 //!   and runs one API operation as the signed-in account ([`Api::apply_as`]): the API refuses a moderator what only an
 //!   admin may do, and the audit log names the account, from "panel".
@@ -27,9 +31,25 @@ use crate::logins::{Role, Throttle};
 pub const PREFIX: &str = "/panel";
 /// The session cookie's name.
 pub const COOKIE: &str = "yo3_panel";
-/// How long a session lasts without a request, and at most.
+/// How long a session of this HTML panel lasts without a request, and at most.
 const IDLE: i64 = 30 * 60;
 const LONGEST: i64 = 12 * 3600;
+/// The same for the staff dashboard's: each request renews it until it has been idle this long.
+const STAFF_IDLE: i64 = 4 * 3600;
+const STAFF_LONGEST: i64 = 30 * 86400;
+/// How long a browser stays trusted after a right authenticator code: the password alone signs in on it again.
+const TRUSTED: i64 = 30 * 86400;
+/// The trusted device's cookie.
+pub const DEVICE_COOKIE: &str = "yo3_device";
+/// Trusted devices kept per account (the oldest goes first).
+const DEVICES_PER_ACCOUNT: usize = 10;
+/// A session's last request is written down at most this often (the idle time survives a restart within this).
+const SAVE_EVERY: i64 = 5 * 60;
+/// Where the staff dashboard's sessions and trusted devices are kept, in the data folder.
+const STORE: &str = "staff_sessions.json";
+
+/// How long a session may be idle, and how long it may last.
+fn lifetime(legacy: bool) -> (i64, i64) { if legacy { (IDLE, LONGEST) } else { (STAFF_IDLE, STAFF_LONGEST) } }
 /// The panel's origin in the audit log.
 const ORIGIN: &str = "panel";
 
@@ -37,15 +57,25 @@ const CSS: &str = include_str!("panel/panel.css");
 const JS: &str = include_str!("panel/panel.js");
 
 /// A signed-in staff account.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Session {
-    user_id: u32, user: String, credential: String, csrf: String, started: i64, last: i64, flash: Option<(bool, String)>,
+    user_id: u32, user: String, credential: String, csrf: String, started: i64, last: i64,
+    #[serde(skip)] flash: Option<(bool, String)>,
     /// When the second factor was last checked in this session (none: never).
     mfa_at: Option<i64>,
     /// A session that may only enroll an authenticator (a staff account that has none, under the Required policy).
     limited: bool,
-    /// Opened by the loopback HTML panel's password form: the staff JSON API does not honour it.
+    /// Opened by the loopback HTML panel's password form: the staff JSON API does not honour it. Never kept.
     legacy: bool,
 }
+
+/// A browser that gave a right authenticator code: until `expires`, the account's password alone signs in there.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Device { user_id: u32, credential: String, expires: i64 }
+
+/// What the data folder keeps: the staff dashboard's sessions and trusted devices, by their cookies' digests.
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Kept { sessions: HashMap<String, Session>, devices: HashMap<String, Device> }
 
 /// A password was right and a code is still owed: held server-side for a few minutes, bound to the credential state.
 pub(crate) struct Challenge { pub user_id: u32, pub credential: String, pub expires: i64, pub misses: u8 }
@@ -62,6 +92,11 @@ pub struct Panel {
     sessions: Mutex<HashMap<String, Session>>, throttle: Mutex<Throttle>,
     pub(crate) challenges: Mutex<HashMap<String, Challenge>>, pub(crate) mfa_throttle: Mutex<Throttle>,
     policy: crate::staff_mfa::StaffMfaPolicy,
+    devices: Mutex<HashMap<String, Device>>,
+    /// The data folder's document for sessions and devices (none: kept in memory only, for tests).
+    store: Option<std::path::PathBuf>,
+    /// When a session's `last` was last written down, by its key.
+    saved: Mutex<HashMap<String, i64>>,
 }
 
 /// A parsed request.
@@ -217,9 +252,15 @@ impl Viewer {
         let now = crate::logins::now();
         ((0..=crate::staff_mfa::RECENT).contains(&now.saturating_sub(at))).then_some(at + crate::staff_mfa::RECENT)
     }
-    /// Whether a sensitive operation may go ahead: the authenticator was checked in the last five minutes. Only the
-    /// transition policy (Optional) lets an account that has not enrolled through, as it did before MFA.
+    /// Whether a sensitive operation may go ahead: a full session (opened with the authenticator, or on a device it
+    /// trusts). Only the transition policy (Optional) lets an account that has not enrolled through, as before MFA.
     pub(crate) fn sensitive_ok(&self) -> bool {
+        if self.limited { return false }
+        self.mfa_enabled || self.policy == crate::staff_mfa::StaffMfaPolicy::Optional
+    }
+    /// Whether one of the riskiest operations may go ahead (a role, the authenticator itself, a backup's download): the
+    /// authenticator was checked in the last five minutes.
+    pub(crate) fn fresh_ok(&self) -> bool {
         if self.limited { return false }
         if self.mfa_enabled { return self.mfa_recent_until().is_some() }
         self.policy == crate::staff_mfa::StaffMfaPolicy::Optional
@@ -245,6 +286,58 @@ impl Panel {
 
     pub fn with_policy(policy: crate::staff_mfa::StaffMfaPolicy) -> Panel { Panel { policy, ..Panel::default() } }
 
+    /// Keeps the staff dashboard's sessions and trusted devices in `data_dir`, and takes back those it kept before (a
+    /// restart or a release signs no one out).
+    pub fn with_store(policy: crate::staff_mfa::StaffMfaPolicy, data_dir: &std::path::Path) -> Panel {
+        let file = data_dir.join(STORE);
+        let kept: Kept = crate::store::read(&file).ok().flatten().and_then(|doc| serde_json::from_value(doc).ok()).unwrap_or_default();
+        let now = crate::logins::now();
+        let sessions: HashMap<String, Session> = kept.sessions.into_iter().filter(|(_, s)| !s.legacy && alive(s, now)).collect();
+        let devices = kept.devices.into_iter().filter(|(_, d)| d.expires > now).collect();
+        let saved = sessions.iter().map(|(k, s)| (k.clone(), s.last)).collect();
+        Panel { policy, sessions: Mutex::new(sessions), devices: Mutex::new(devices), saved: Mutex::new(saved), store: Some(file), ..Panel::default() }
+    }
+
+    /// Writes the dashboard's sessions and trusted devices down (the HTML panel's are never kept).
+    fn keep(&self) {
+        let Some(file) = &self.store else { return };
+        let sessions: HashMap<String, Session> = self.sessions.locked().iter().filter(|(_, s)| !s.legacy).map(|(k, s)| (k.clone(), s.clone())).collect();
+        {
+            let mut saved = self.saved.locked();
+            saved.clear();
+            saved.extend(sessions.iter().map(|(k, s)| (k.clone(), s.last)));
+        }
+        let kept = Kept { sessions, devices: self.devices.locked().clone() };
+        if let Err(e) = crate::store::write(file, &serde_json::to_value(&kept).unwrap_or_default()) {
+            tracing::warn!("[panel] the staff sessions could not be kept: {e}");
+        }
+    }
+
+    /// Trusts this browser for 30 days after a right code: the new device cookie (the one it brought, if any, replaced).
+    pub(crate) fn trust(&self, brought: &str, user_id: u32, credential: String) -> String {
+        let token = crate::logins::new_token();
+        let now = crate::logins::now();
+        {
+            let mut devices = self.devices.locked();
+            devices.retain(|_, d| d.expires > now);
+            if !brought.is_empty() { devices.remove(&crate::logins::digest(brought)); }
+            let mut mine: Vec<(String, i64)> = devices.iter().filter(|(_, d)| d.user_id == user_id).map(|(k, d)| (k.clone(), d.expires)).collect();
+            mine.sort_by_key(|(_, expires)| *expires);
+            for (key, _) in mine.iter().take((mine.len() + 1).saturating_sub(DEVICES_PER_ACCOUNT)) { devices.remove(key); }
+            devices.insert(crate::logins::digest(&token), Device { user_id, credential, expires: now + TRUSTED });
+        }
+        self.keep();
+        token
+    }
+
+    /// Whether `cookie` is a device this account trusts in its present credential state (a new password, a reset or
+    /// "sign out everywhere" since: no).
+    pub(crate) fn trusted(&self, cookie: &str, user_id: u32, credential: &str) -> bool {
+        if cookie.is_empty() { return false }
+        let now = crate::logins::now();
+        self.devices.locked().get(&crate::logins::digest(cookie)).is_some_and(|d| d.user_id == user_id && d.credential == credential && d.expires > now)
+    }
+
     pub(crate) fn policy(&self) -> crate::staff_mfa::StaffMfaPolicy { self.policy }
 
     /// Signs `user_id` in: the new session's cookie value.
@@ -252,9 +345,11 @@ impl Panel {
         let token = crate::logins::new_token();
         let now = crate::logins::now();
         let mut sessions = self.sessions.locked();
-        sessions.retain(|_, s| now - s.last < IDLE && now - s.started < LONGEST);
+        sessions.retain(|_, s| alive(s, now));
         sessions.insert(crate::logins::digest(&token), Session { user_id, user: user.into(), credential, csrf: crate::logins::new_token(), started: now, last: now, flash: None,
             mfa_at: opening.mfa_at, limited: opening.limited, legacy: opening.legacy });
+        drop(sessions);
+        if !opening.legacy { self.keep() }
         token
     }
 
@@ -279,6 +374,7 @@ impl Panel {
             let (user_id, kept) = (s.user_id, key.clone());
             sessions.retain(|k, other| *k == kept || other.user_id != user_id || other.credential == credential(login));
         }
+        self.keep();
         self.view(&key, api).map(|(v, _)| v)
     }
 
@@ -288,6 +384,12 @@ impl Panel {
         if let Some(s) = self.sessions.locked().get_mut(&crate::logins::digest(cookie)) { s.mfa_at = s.mfa_at.map(|t| t - secs) }
     }
 
+    /// For tests: makes the session `secs` older (its start and its last request).
+    #[doc(hidden)]
+    pub fn backdate_session(&self, cookie: &str, secs: i64) {
+        if let Some(s) = self.sessions.locked().get_mut(&crate::logins::digest(cookie)) { s.started -= secs; s.last -= secs }
+    }
+
     /// For tests: the second factor was just checked in this session.
     #[doc(hidden)]
     pub fn stamp_for_tests(&self, cookie: &str) { self.stamp_mfa(cookie) }
@@ -295,6 +397,7 @@ impl Panel {
     /// The second factor was just checked in this session.
     pub(crate) fn stamp_mfa(&self, cookie: &str) {
         if let Some(s) = self.sessions.locked().get_mut(&crate::logins::digest(cookie)) { s.mfa_at = Some(crate::logins::now()) }
+        self.keep();
     }
 
     /// The account and credential state a challenge was issued for, while it is still open.
@@ -335,18 +438,24 @@ impl Panel {
         let now = crate::logins::now();
         let mut sessions = self.sessions.locked();
         let s = sessions.get_mut(key)?;
-        if now - s.last >= IDLE || now - s.started >= LONGEST || s.limited && now - s.started >= LIMITED { sessions.remove(key); return None }
+        if !alive(s, now) { sessions.remove(key); drop(sessions); self.keep(); return None }
         if s.legacy != legacy && (legacy && s.limited || !legacy && s.legacy) { return None }
         let d = api.accounts.locked();
         let login = d.login_by_id(s.user_id).filter(|l| l.staff() && l.refusal(now).is_none()
             && l.user.eq_ignore_ascii_case(&s.user) && credential(l) == s.credential);
-        let Some(login) = login else { drop(d); sessions.remove(key); return None };
+        let Some(login) = login else { drop(d); sessions.remove(key); drop(sessions); self.keep(); return None };
         s.last = now;
+        let (idle, longest) = lifetime(s.legacy);
         let mfa = login.mfa.as_ref().filter(|m| m.active());
-        Some((Viewer { user_id: s.user_id, user: login.user.clone(), role: login.role, csrf: s.csrf.clone(),
-            authenticated_at:s.started, expires: (now + IDLE).min(s.started + LONGEST),
+        let seen = (Viewer { user_id: s.user_id, user: login.user.clone(), role: login.role, csrf: s.csrf.clone(),
+            authenticated_at:s.started, expires: (now + idle).min(s.started + longest),
             mfa_enabled: mfa.is_some(), limited: s.limited, mfa_at: s.mfa_at, recovery_left: mfa.map_or(0, |m| m.recovery.len() as u32), policy: self.policy },
-            s.flash.take()))
+            s.flash.take());
+        let write = !s.legacy && self.store.is_some() && self.saved.locked().get(key).is_none_or(|at| now - at >= SAVE_EVERY);
+        drop(d);
+        drop(sessions);
+        if write { self.keep() }
+        Some(seen)
     }
 
     /// The staff JSON API's view of a session cookie.
@@ -354,7 +463,7 @@ impl Panel {
         self.view_as(&crate::logins::digest(cookie), api, false).map(|(viewer, _)| viewer)
     }
 
-    pub(crate) fn close(&self, cookie: &str) { self.sessions.locked().remove(&crate::logins::digest(cookie)); }
+    pub(crate) fn close(&self, cookie: &str) { self.sessions.locked().remove(&crate::logins::digest(cookie)); self.keep() }
 
     fn flash(&self, key: &str, ok: bool, message: impl Into<String>) {
         if let Some(s) = self.sessions.locked().get_mut(key) { s.flash = Some((ok, message.into())) }
@@ -441,7 +550,7 @@ async fn sign_in(r: &Request, peer: IpAddr, panel: &Panel, api: &Api) -> Respons
         return refused("403 Forbidden", "Sign in from the panel's own page.");
     }
     match authenticate(r.field("user"), r.form.get("password").cloned().unwrap_or_default(), r.field("code"), peer, panel, api).await {
-        Ok((token, _)) => redirect(&format!("{PREFIX}/"), vec![("Set-Cookie", session_cookie(&token, false))]),
+        Ok((token, _)) => redirect(&format!("{PREFIX}/"), vec![("Set-Cookie", session_cookie_for(&token, false, true))]),
         Err(SignInError::Throttled(wait)) => login_page(Some(&format!("Too many tries: wait {wait} seconds and try again.")), r.field("user")),
         Err(SignInError::Wrong) => login_page(Some(WRONG), r.field("user")),
         Err(SignInError::CodeNeeded) => login_page(Some("This account has an authenticator: type its code (or a recovery code) too."), r.field("user")),
@@ -454,8 +563,23 @@ fn credential(login: &crate::logins::Login) -> String { crate::logins::digest(&f
 
 pub(crate) enum SignInError { Wrong, Throttled(u64), CodeNeeded }
 
-pub(crate) fn session_cookie(token: &str, clear: bool) -> String {
-    format!("{COOKIE}={token}; Path={PREFIX}; HttpOnly; Secure; SameSite=Strict; Max-Age={}", if clear { 0 } else { LONGEST })
+/// The session cookie: the staff dashboard's lasts as long as its session may (`legacy`: the HTML panel's).
+pub(crate) fn session_cookie(token: &str, clear: bool) -> String { session_cookie_for(token, clear, false) }
+
+fn session_cookie_for(token: &str, clear: bool, legacy: bool) -> String {
+    format!("{COOKIE}={token}; Path={PREFIX}; HttpOnly; Secure; SameSite=Strict; Max-Age={}", if clear { 0 } else { lifetime(legacy).1 })
+}
+
+/// The trusted device's cookie, for 30 days.
+pub(crate) fn device_cookie(token: &str) -> String {
+    format!("{DEVICE_COOKIE}={token}; Path={PREFIX}; HttpOnly; Secure; SameSite=Strict; Max-Age={TRUSTED}")
+}
+
+/// Whether a session is still open at `now`: within its idle time and its longest, and an enrollment-only one within its
+/// own short time.
+fn alive(s: &Session, now: i64) -> bool {
+    let (idle, longest) = lifetime(s.legacy);
+    now - s.last < idle && now - s.started < longest && !(s.limited && now - s.started >= LIMITED)
 }
 
 /// The first factor, for the dashboard and the HTML panel: a staff account's password, throttled. Never trust a role
@@ -495,9 +619,19 @@ pub(crate) enum Next {
 
 /// The dashboard's sign-in: password, then either a code to come or (an account with no authenticator) a limited
 /// enrollment session, or under the Optional policy a password-only one.
-pub(crate) async fn begin_sign_in(user: &str, password: String, peer: IpAddr, panel: &Panel, api: &Api) -> Result<Next, SignInError> {
+/// `device`: the trusted device cookie the browser brought (empty: none); on a device the account trusts, the password
+/// alone opens a full session (the riskiest operations still ask for a fresh code).
+pub(crate) async fn begin_sign_in(user: &str, password: String, device: &str, peer: IpAddr, panel: &Panel, api: &Api) -> Result<Next, SignInError> {
     let (user_id, login) = verify_password(user, password, peer, panel, api).await?;
-    if login.mfa.as_ref().is_some_and(|m| m.active()) { return Ok(Next::Code(panel.challenge(user_id, credential(&login)))) }
+    if login.mfa.as_ref().is_some_and(|m| m.active()) {
+        if panel.trusted(device, user_id, &credential(&login)) {
+            let (token, viewer) = panel.open_staff(user_id, &login.user, credential(&login), Opening::default(), api).ok_or(SignInError::Wrong)?;
+            tracing::info!("[panel] {} signed in on a trusted device", login.user);
+            api.note(&login.user, "dashboard", "staff-sign-in-trusted-device", &login.user);
+            return Ok(Next::Session(token, viewer));
+        }
+        return Ok(Next::Code(panel.challenge(user_id, credential(&login))))
+    }
     let limited = panel.policy() == crate::staff_mfa::StaffMfaPolicy::Required;
     let (token, viewer) = panel.open_staff(user_id, &login.user, credential(&login), Opening { limited, ..Opening::default() }, api).ok_or(SignInError::Wrong)?;
     tracing::info!("[panel] {} signed in{}", login.user, if limited { " (enrollment only)" } else { "" });

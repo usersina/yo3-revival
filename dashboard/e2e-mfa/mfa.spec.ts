@@ -69,13 +69,28 @@ async function signOut(page: Page) {
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
 }
 
+/** Signs out and forgets that this browser is trusted, as another browser would be: the next sign-in asks for a code. */
+async function signOutElsewhere(page: Page) {
+  await signOut(page)
+  await page.context().clearCookies({ name: 'yo3_device' })
+}
+
 test('an account with no authenticator is held to enrollment, then signs in with password and code', async ({
   page,
 }) => {
   const { secret } = await enroll(page, 'MfaAdmin1')
   const session = StaffSession.parse(await (await page.request.get('/panel/api/v1/session')).json())
   expect(session).toMatchObject({ mfa_enabled: true, limited: false, recovery_codes_remaining: 10 })
+  // The code just given trusts this browser for 30 days: the password alone signs in here again.
+  const device = (await page.context().cookies()).find((c) => c.name === 'yo3_device')
+  expect(device).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/panel' })
   await signOut(page)
+  const trusted = await password(page, 'MfaAdmin1')
+  expect(trusted.code_required).toBe(false)
+  expect(trusted.session).toMatchObject({ mfa_enabled: true, limited: false })
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
+  // Another browser still needs the code.
+  await signOutElsewhere(page)
   const outcome = await password(page, 'MfaAdmin1')
   expect(outcome.code_required).toBe(true)
   expect(outcome.session).toBeNull()
@@ -113,7 +128,7 @@ test('the enrollment-only session reaches nothing else, wrong codes activate not
 
 test('a recovery code signs in once and is then spent', async ({ page }) => {
   const { codes } = await enroll(page, 'MfaAdmin3')
-  await signOut(page)
+  await signOutElsewhere(page)
   await password(page, 'MfaAdmin3')
   await page.getByRole('button', { name: 'Use a recovery code' }).click()
   await page.getByLabel('Recovery code').fill(codes[0].toLowerCase())
@@ -121,7 +136,7 @@ test('a recovery code signs in once and is then spent', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
   const session = StaffSession.parse(await (await page.request.get('/panel/api/v1/session')).json())
   expect(session.recovery_codes_remaining).toBe(9)
-  await signOut(page)
+  await signOutElsewhere(page)
   await password(page, 'MfaAdmin3')
   await page.getByRole('button', { name: 'Use a recovery code' }).click()
   await page.getByLabel('Recovery code').fill(codes[0])
@@ -238,7 +253,7 @@ for (const scheme of ['light', 'dark'] as const) {
     ).toEqual([])
     await page.getByLabel('I saved these recovery codes').check()
     await page.getByRole('button', { name: 'Continue to the dashboard' }).click()
-    await signOut(page)
+    await signOutElsewhere(page)
     await password(page, user)
     await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible()
     for (const width of [390, 320]) {
@@ -258,7 +273,7 @@ test('the session cookie is HttpOnly and scoped, and the code step needs the sam
   page,
 }) => {
   await enroll(page, 'MfaAdmin8')
-  await signOut(page)
+  await signOutElsewhere(page)
   const outcome = await password(page, 'MfaAdmin8')
   expect(outcome.challenge).toHaveLength(64)
   const origin = new URL(page.url()).origin

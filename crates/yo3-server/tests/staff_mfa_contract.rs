@@ -306,27 +306,30 @@ async fn an_account_that_is_demoted_or_banned_loses_its_session_at_the_next_requ
 }
 
 #[tokio::test]
-async fn sensitive_operations_need_an_authenticator_check_in_the_last_five_minutes() {
+async fn the_riskiest_operations_need_an_authenticator_check_in_the_last_five_minutes() {
     let f = Fixture::new("stepup", StaffMfaPolicy::Required).await;
     let (jar, seed, _) = f.enroll("Pegasus").await;
     let uid = f.uid("Yugi");
-    let sensitive: Vec<(&str, &str, Value)> = vec![
+    let fresh: Vec<(&str, &str, Value)> = vec![
         ("POST", "/panel/api/v1/accounts/edit", json!({ "kind": "set_role", "user_id": uid, "role": "moderator" })),
-        ("POST", "/panel/api/v1/accounts/delete", json!({ "user_id": uid, "confirm_user_id": uid })),
-        ("POST", "/panel/api/v1/accounts/credentials", json!({ "kind": "reset_password", "user_id": uid, "code": "ABCD-EFGH-JKLM-NPQR" })),
-        ("POST", "/panel/api/v1/accounts/keys", json!({ "kind": "reveal", "user_id": uid })),
-        ("POST", "/panel/api/v1/settings", json!({ "kind": "cancel_maintenance" })),
-        ("POST", "/panel/api/v1/backups", json!({})),
-        ("POST", "/panel/api/v1/server/stop", json!({ "run_id": "a".repeat(64) })),
         ("POST", "/panel/api/v1/backups/download", json!({ "name": "x" })),
         ("POST", "/panel/api/v1/mfa/recovery-codes", json!({})),
     ];
     f.panel.backdate_mfa(jar.token(), 301);
-    for (method, path, body) in &sensitive {
+    for (method, path, body) in &fresh {
         let denied = f.call(method, path, &jar, body.clone()).await;
         assert_eq!((denied.status, denied.body["code"].as_str()), (403, Some("reauthentication_required")), "{path}: {}", denied.body);
     }
-    // Everything else still works without it (moderation, gifts, reads).
+    // The other sensitive operations need a full session only (opened with a code, or on a trusted device).
+    for (i, (method, path, body)) in [
+        ("POST", "/panel/api/v1/accounts/keys", json!({ "kind": "reveal", "user_id": uid })),
+        ("POST", "/panel/api/v1/settings", json!({ "kind": "cancel_maintenance" })),
+        ("POST", "/panel/api/v1/backups", json!({})),
+    ].into_iter().enumerate() {
+        let key = format!("full-session-only-{i:04}");
+        let a = f.send(&f.router, method, path, &jar, body, &[("idempotency-key", &key)], false).await;
+        assert_ne!(a.body["code"].as_str(), Some("reauthentication_required"), "{path}: {}", a.body);
+    }
     assert_eq!(f.call("GET", "/panel/api/v1/accounts", &jar, json!(null)).await.status, 200);
     // A wrong step-up code does not unlock them; a right one does, and the role change then goes through.
     let wrong = f.call("POST", "/panel/api/v1/mfa/step-up", &jar, json!({ "code": "000000" })).await;
@@ -340,6 +343,80 @@ async fn sensitive_operations_need_an_authenticator_check_in_the_last_five_minut
     // A step-up never carries to a new session.
     let other = f.sign_in("Pegasus", &f.fresh("Pegasus", &seed)).await;
     assert!(f.call("GET", "/panel/api/v1/session", &other, json!(null)).await.body["mfa_recent_until"].is_string(), "signing in with the code is a check");
+}
+
+/// The trusted device's cookie a response set (empty: none).
+fn device_of(a: &Answer) -> String {
+    a.headers.split("yo3_device=").nth(1).and_then(|c| c.split(';').next()).map(|t| format!("yo3_device={t}")).unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_browser_that_gave_a_code_signs_in_with_the_password_alone_for_30_days_until_the_credentials_change() {
+    let f = Fixture::new("trusted", StaffMfaPolicy::Required).await;
+    let (_, seed, _) = f.enroll("Pegasus").await;
+    let a = f.password("Pegasus").await;
+    let done = f.call("POST", "/panel/api/v1/sign-in/code", &Jar::default(), json!({ "challenge": a.body["challenge"], "code": f.fresh("Pegasus", &seed) })).await;
+    assert_eq!(done.status, 200, "{}", done.body);
+    let device = device_of(&done);
+    assert!(!device.is_empty(), "a right code trusts the browser: {}", done.headers);
+    let lower = done.headers.to_ascii_lowercase();
+    assert!(lower.contains("max-age=2592000") && lower.contains("httponly") && lower.contains("samesite=strict"), "30 days, HttpOnly, Strict");
+    let browser = Jar { cookie: device.clone(), csrf: String::new() };
+    let again = f.call("POST", "/panel/api/v1/sign-in", &browser, json!({ "user": "Pegasus", "password": PASSWORD })).await;
+    assert_eq!((again.status, again.body["code_required"].clone()), (200, json!(false)), "{}", again.body);
+    assert_eq!((again.body["session"]["limited"].clone(), again.body["session"]["mfa_enabled"].clone()), (json!(false), json!(true)));
+    assert!(again.body["session"]["mfa_recent_until"].is_null(), "no code was typed: the riskiest operations still ask for one");
+    let jar = f.jar(&again);
+    assert_eq!(f.call("GET", "/panel/api/v1/accounts", &jar, json!(null)).await.status, 200);
+    let role = f.call("POST", "/panel/api/v1/accounts/edit", &jar, json!({ "kind": "set_role", "user_id": f.uid("Yugi"), "role": "moderator" })).await;
+    assert_eq!(role.body["code"].as_str(), Some("reauthentication_required"));
+    assert!(f.audit().iter().any(|r| r.op == "staff-sign-in-trusted-device" && r.actor == "Pegasus"));
+    // The device is the account's own, and another browser still needs the code.
+    let (_, weevil_seed, _) = f.enroll("Weevil").await;
+    let _ = weevil_seed;
+    let foreign = f.call("POST", "/panel/api/v1/sign-in", &browser, json!({ "user": "Weevil", "password": PASSWORD })).await;
+    assert_eq!(foreign.body["code_required"], true, "a device trusted by Pegasus is not Weevil's");
+    assert_eq!(f.password("Pegasus").await.body["code_required"], true, "no device cookie: the code");
+    // "Sign out everywhere" (as a new password would) ends the trust.
+    let out = f.call("POST", "/panel/api/v1/sign-out-everywhere", &jar, json!({})).await;
+    assert_eq!(out.status, 200, "{}", out.body);
+    let after = f.call("POST", "/panel/api/v1/sign-in", &browser, json!({ "user": "Pegasus", "password": PASSWORD })).await;
+    assert_eq!(after.body["code_required"], true, "{}", after.body);
+}
+
+#[tokio::test]
+async fn sessions_end_after_four_idle_hours_renew_with_each_request_and_survive_a_restart() {
+    let f = Fixture::new("idle", StaffMfaPolicy::Required).await;
+    let (jar, _, _) = f.enroll("Pegasus").await;
+    f.panel.backdate_session(jar.token(), 3 * 3600);
+    let seen = f.call("GET", "/panel/api/v1/session", &jar, json!(null)).await;
+    assert_eq!(seen.status, 200, "three idle hours: still open");
+    f.panel.backdate_session(jar.token(), 3 * 3600);
+    assert_eq!(f.call("GET", "/panel/api/v1/session", &jar, json!(null)).await.status, 200, "the last request renewed it");
+    f.panel.backdate_session(jar.token(), 4 * 3600 + 1);
+    assert_eq!(f.call("GET", "/panel/api/v1/session", &jar, json!(null)).await.status, 401, "four idle hours: signed out");
+    // Kept in the data folder: a server started again (a restart, a release) knows the session and the trusted device.
+    let kept = Arc::new(Panel::with_store(StaffMfaPolicy::Required, &f.dir));
+    let router = dashboard::router(Dashboard { api: f.api.clone(), panel: kept.clone() });
+    let (jar, seed, _) = {
+        let a = f.send(&router, "POST", "/panel/api/v1/sign-in", &Jar::default(), json!({ "user": "Weevil", "password": PASSWORD }), &[], false).await;
+        let jar = f.jar(&a);
+        let start = f.send(&router, "POST", "/panel/api/v1/mfa/enrollment", &jar, json!(null), &[], false).await;
+        let seed = seed_of(start.body["secret"].as_str().unwrap());
+        let code = staff_mfa::code_at(&seed, (logins::now() / staff_mfa::STEP) as u64);
+        let done = f.send(&router, "POST", "/panel/api/v1/mfa/enrollment/confirm", &jar, json!({ "code": code }), &[], false).await;
+        assert_eq!(done.status, 200, "{}", done.body);
+        assert!(!device_of(&done).is_empty(), "enrolling is a right code too: the browser is trusted");
+        (jar, seed, device_of(&done))
+    };
+    let _ = seed;
+    let restarted = dashboard::router(Dashboard { api: f.api.clone(), panel: Arc::new(Panel::with_store(StaffMfaPolicy::Required, &f.dir)) });
+    let a = f.send(&restarted, "GET", "/panel/api/v1/session", &jar, json!(null), &[], false).await;
+    assert_eq!((a.status, a.body["user"].as_str()), (200, Some("Weevil")), "{}", a.body);
+    // Signing out ends it there too.
+    assert_eq!(f.send(&restarted, "POST", "/panel/api/v1/sign-out", &jar, json!({}), &[], false).await.status, 200);
+    let again = dashboard::router(Dashboard { api: f.api.clone(), panel: Arc::new(Panel::with_store(StaffMfaPolicy::Required, &f.dir)) });
+    assert_eq!(f.send(&again, "GET", "/panel/api/v1/session", &jar, json!(null), &[], false).await.status, 401);
 }
 
 #[tokio::test]

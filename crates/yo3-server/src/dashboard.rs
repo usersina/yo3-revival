@@ -231,9 +231,12 @@ fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let value = values.next()?.to_str().ok()?;
     values.next().is_none().then_some(value)
 }
-fn cookie(headers: &HeaderMap) -> &str {
+fn cookie(headers: &HeaderMap) -> &str { named_cookie(headers, panel::COOKIE) }
+/// The trusted device's cookie, if the browser brought one.
+fn device(headers: &HeaderMap) -> &str { named_cookie(headers, panel::DEVICE_COOKIE) }
+fn named_cookie<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
     headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';'))
-        .find_map(|v| v.trim().strip_prefix("yo3_panel=")).unwrap_or_default()
+        .find_map(|v| v.trim().strip_prefix(name).and_then(|rest| rest.strip_prefix('='))).unwrap_or_default()
 }
 fn local_host(headers: &HeaderMap) -> bool {
     one(headers, "host").and_then(|h| h.parse::<axum::http::uri::Authority>().ok())
@@ -317,12 +320,12 @@ async fn staff_session(Extension(viewer): Extension<Viewer>) -> Json<StaffSessio
     responses((status = 200, description = "A code is owed (code_required and a challenge), or a session was opened: an enrollment-only one (limited) for an account with no authenticator", body = SignInOutcome), (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "Wrong User ID or password", body = ApiError),
         (status = 403, description = "Forbidden", body = ApiError), (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError),
         (status = 415, description = "JSON required", body = ApiError), (status = 429, description = "Too many sign-in attempts", body = ApiError), (status = 500, description = "Internal error; mutation outcome may be unknown", body = ApiError)))]
-async fn sign_in(State(state): State<Dashboard>, ConnectInfo(peer): ConnectInfo<SocketAddr>, body: Result<Json<SignInRequest>, JsonRejection>) -> Result<Response, ApiError> {
+async fn sign_in(State(state): State<Dashboard>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: Result<Json<SignInRequest>, JsonRejection>) -> Result<Response, ApiError> {
     let Json(body) = body?;
     if body.user.is_empty() || body.user.len() > 64 {
         return Err(ApiError::new(ApiErrorCode::InvalidRequest, "Enter a User ID of at most 64 characters."))
     }
-    match panel::begin_sign_in(&body.user, body.password, peer.ip(), &state.panel, &state.api).await {
+    match panel::begin_sign_in(&body.user, body.password, device(&headers), peer.ip(), &state.panel, &state.api).await {
         Ok(panel::Next::Code(challenge)) => Ok(Json(SignInOutcome { code_required: true, challenge: Some(challenge), session: None }).into_response()),
         Ok(panel::Next::Session(token, viewer)) => {
             let mut response = Json(SignInOutcome { code_required: false, challenge: None, session: Some(StaffSession::from(viewer)) }).into_response();
@@ -358,7 +361,7 @@ fn code_error(error: crate::staff_mfa::CodeError) -> Response {
     responses((status = 200, description = "The password and the code were right: a session was opened", body = StaffSession), (status = 400, description = "Invalid request", body = ApiError), (status = 401, description = "The challenge expired or was used up: sign in again", body = ApiError),
         (status = 403, description = "The code is not right, or was already used (invalid_code)", body = ApiError), (status = 405, description = "Method not allowed", body = ApiError), (status = 413, description = "Request too large", body = ApiError),
         (status = 415, description = "JSON required", body = ApiError), (status = 429, description = "Too many attempts", body = ApiError), (status = 500, description = "Internal error", body = ApiError)))]
-async fn sign_in_code(State(state): State<Dashboard>, ConnectInfo(peer): ConnectInfo<SocketAddr>, body: Result<Json<SignInCodeRequest>, JsonRejection>) -> Result<Response, ApiError> {
+async fn sign_in_code(State(state): State<Dashboard>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: Result<Json<SignInCodeRequest>, JsonRejection>) -> Result<Response, ApiError> {
     let Json(body) = body?;
     if body.challenge.len() != 64 || body.code.is_empty() || body.code.len() > 32 {
         return Err(ApiError::new(ApiErrorCode::InvalidRequest, "Send the sign-in challenge and one code."))
@@ -383,10 +386,13 @@ async fn sign_in_code(State(state): State<Dashboard>, ConnectInfo(peer): Connect
         state.api.note(&login.user, "dashboard", "staff-recovery-code-used", &format!("{left} left"));
     }
     let opening = panel::Opening { mfa_at: Some(crate::logins::now()), ..Default::default() };
-    let (token, viewer) = state.panel.open_staff(user_id, &login.user, bound, opening, &state.api).ok_or_else(expired)?;
+    let (token, viewer) = state.panel.open_staff(user_id, &login.user, bound.clone(), opening, &state.api).ok_or_else(expired)?;
     state.api.note(&login.user, "dashboard", "staff-sign-in", &login.user);
+    // This browser is trusted for 30 days: the password alone signs in here again.
+    let trusted = state.panel.trust(device(&headers), user_id, bound);
     let mut response = Json(StaffSession::from(viewer)).into_response();
-    response.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&panel::session_cookie(&token, false)).unwrap());
+    response.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&panel::session_cookie(&token, false)).unwrap());
+    response.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&panel::device_cookie(&trusted)).unwrap());
     Ok(response)
 }
 
@@ -410,7 +416,7 @@ async fn sign_out(State(state): State<Dashboard>, headers: HeaderMap) -> Respons
         (status = 415, description = "JSON required", body = ApiError), (status = 429, description = "Too many attempts", body = ApiError), (status = 500, description = "Internal error", body = ApiError)))]
 async fn start_enrollment(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>) -> Result<Json<MfaEnrollmentStart>, ApiError> {
     // Replacing an authenticator that is active needs the old one's recent code.
-    if viewer.mfa_enabled && !viewer.sensitive_ok() { return Err(needs_code()) }
+    if viewer.mfa_enabled && !viewer.fresh_ok() { return Err(needs_code()) }
     let (secret, otpauth_uri, account) = tokio::task::spawn_blocking(move || {
         let started = state.panel.begin_enrollment(&state.api, viewer.user_id)?;
         state.api.note(&viewer.user, "dashboard", "staff-mfa-enrollment-started", &viewer.user);
@@ -437,7 +443,14 @@ async fn confirm_enrollment(State(state): State<Dashboard>, ConnectInfo(peer): C
     state.api.note(&viewer.user, "dashboard", "staff-mfa-enrolled", &viewer.user);
     let session = state.panel.rebind(cookie(&headers), &state.api, Some(crate::logins::now()))
         .ok_or_else(|| ApiError::new(ApiErrorCode::Unauthenticated, "Your session has ended. Sign in again."))?;
-    Ok(Json(MfaEnrolled { recovery_codes: codes, session: session.into() }).into_response())
+    // The code was right: this browser is trusted for 30 days, as after a sign-in with one.
+    let bound = state.api.accounts.locked().login_by_id(viewer.user_id).map(panel::credential_of);
+    let mut response = Json(MfaEnrolled { recovery_codes: codes, session: session.into() }).into_response();
+    if let Some(bound) = bound {
+        let trusted = state.panel.trust(device(&headers), viewer.user_id, bound);
+        response.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&panel::device_cookie(&trusted)).unwrap());
+    }
+    Ok(response)
 }
 
 #[utoipa::path(post, path = "/panel/api/v1/mfa/step-up", operation_id = "confirmMfaStepUp", tag = "Staff",
@@ -468,7 +481,7 @@ async fn step_up(State(state): State<Dashboard>, ConnectInfo(peer): ConnectInfo<
 async fn regenerate_recovery_codes(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>, body: Result<Json<EmptyRequest>, JsonRejection>) -> Result<Json<RecoveryCodes>, ApiError> {
     let _ = body?;
     if !viewer.mfa_enabled { return Err(ApiError::new(ApiErrorCode::Forbidden, "Set up an authenticator first.")) }
-    sensitive(&viewer)?;
+    fresh(&viewer)?;
     tokio::task::spawn_blocking(move || {
         let codes = state.panel.regenerate_recovery(&state.api, viewer.user_id)?;
         state.api.note(&viewer.user, "dashboard", "staff-recovery-codes-regenerated", &viewer.user);
@@ -503,6 +516,8 @@ async fn sign_out_everywhere(State(state): State<Dashboard>, Extension(viewer): 
 /// A sensitive operation asks for an authenticator check in the last five minutes (see docs/dashboard.md).
 fn needs_code() -> ApiError { ApiError::new(ApiErrorCode::ReauthenticationRequired, "Confirm with your authenticator code to do this.") }
 fn sensitive(viewer: &Viewer) -> Result<(), ApiError> { if viewer.sensitive_ok() { Ok(()) } else { Err(needs_code()) } }
+/// A role, the authenticator itself or a backup's download: a code from the last five minutes, whatever the session.
+fn fresh(viewer: &Viewer) -> Result<(), ApiError> { if viewer.fresh_ok() { Ok(()) } else { Err(needs_code()) } }
 
 #[utoipa::path(get, path = "/panel/api/v1/accounts", operation_id = "listAccounts", tag = "Accounts",
     security(("staffSession" = [])), responses((status = 200, description = "Success", body = AccountList),
@@ -635,7 +650,7 @@ async fn country_choices(State(state): State<Dashboard>, Extension(viewer): Exte
 async fn edit_account(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>, headers: HeaderMap,
     body: Result<Json<AccountEditRequest>, JsonRejection>) -> Result<Json<AccountEditResult>, ApiError> {
     let Json(request) = body?;
-    if matches!(request, crate::api::profiles::AccountEditRequest::SetRole { .. }) { sensitive(&viewer)? }
+    if matches!(request, crate::api::profiles::AccountEditRequest::SetRole { .. }) { fresh(&viewer)? }
     let id = one(&headers, "idempotency-key").unwrap_or_default().to_string();
     tokio::task::spawn_blocking(move || state.api.edit_account(&request, &id, Actor::Staff { user_id: viewer.user_id }, "dashboard"))
         .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The result could not be confirmed. Retry with the same request ID."))?
@@ -894,7 +909,7 @@ async fn create_backup(State(state):State<Dashboard>,Extension(viewer):Extension
 async fn download_backup(State(state):State<Dashboard>,Extension(viewer):Extension<Viewer>,proxy:Option<Extension<ProxyOrigin>>,headers:HeaderMap,body:Result<Json<DownloadBackupRequest>,JsonRejection>)->Result<Response,ApiError>{
     // Through the public proxy (when the host enables it) only an authenticator check in the last five minutes counts.
     let strict=proxy.is_some();
-    if strict && !(viewer.mfa_enabled && viewer.sensitive_ok()) || !strict && !viewer.step_up_ok(){return Err(needs_code())}
+    if strict && !(viewer.mfa_enabled && viewer.fresh_ok()) || !strict && !viewer.step_up_ok(){return Err(needs_code())}
     let Json(request)=body?;let id=one(&headers,"idempotency-key").unwrap_or_default().to_string();
     let snapshot=tokio::task::spawn_blocking(move||state.api.open_backup_download(&request,&id,Actor::Staff{user_id:viewer.user_id},"dashboard")).await
         .map_err(|_|ApiError::new(ApiErrorCode::InternalError,"The snapshot download could not be opened."))??;

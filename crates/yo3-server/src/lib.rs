@@ -987,7 +987,8 @@ pub async fn start(cfg: Config) -> anyhow::Result<Running> {
     api.titles = Some(world.titles.clone());
     api.world = Some(world.clone());
     let api = Arc::new(api);
-    let panel = Arc::new(panel::Panel::with_policy(cfg.staff_mfa));
+    // With a data folder, the staff dashboard's sessions and trusted devices outlive a restart.
+    let panel = Arc::new(match &cfg.data_dir { Some(dir) => panel::Panel::with_store(cfg.staff_mfa, dir), None => panel::Panel::with_policy(cfg.staff_mfa) });
     let dashboard_task = dashboard.map(|listener| tokio::spawn(net::dashboard_loop(listener, dashboard::Dashboard { api: api.clone(), panel: panel.clone() })));
     #[cfg(unix)] let socket_task = dashboard_socket.map(|listener| tokio::spawn(dashboard_socket::serve(listener,
         dashboard::Dashboard { api: api.clone(), panel: panel.clone() }, proxy_origin.expect("validated socket origin"))));
