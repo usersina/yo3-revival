@@ -47,7 +47,7 @@ fn every_added_card_loads_its_script() {
 }
 
 /// How many tests share tier 2's cards: with `YO3_SMOKE=all` (the release CI) one serial test was the run's longest.
-const SHARDS: usize = 8;
+const SHARDS: usize = 12;
 
 macro_rules! shards {
     ($($name:ident = $n:expr),*) => { $(#[test] fn $name() { smoke($n) })* };
@@ -61,7 +61,11 @@ shards!(the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_
     the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_4 = 4,
     the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_5 = 5,
     the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_6 = 6,
-    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_7 = 7);
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_7 = 7,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_8 = 8,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_9 = 9,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_10 = 10,
+    the_chosen_added_cards_start_on_the_field_and_play_two_turns_without_an_error_11 = 11);
 
 fn smoke(shard: usize) {
     let Some(dir) = engine_dir() else { return };

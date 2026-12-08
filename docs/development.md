@@ -127,8 +127,9 @@ The release job (`.github/workflows/release.yml`) on the home runner builds once
   runs every crate's tests with the extracted Desktop bundle's rules engine and card scripts, with `YO3_SMOKE=all` (every
   added card's smoke test). It replaces a debug test run, a second debug run of the server's and engine's tests
   against the shipped engine, and a separate release smoke run.
-- **No long pole.** The per-card fuzz and the added cards' smoke test each run as eight tests side by side
-  (`tests/card_fuzz.rs`, `tests/added_cards_smoke.rs`); each was one serial test, the fuzz alone 15 minutes.
+- **No long pole.** The per-card fuzz runs as eight tests side by side, the added cards' smoke test as twelve and the
+  model-brain duel check as four (`tests/card_fuzz.rs`, `tests/added_cards_smoke.rs`, `llm_brain.rs`); each was one
+  serial test, the fuzz alone 15 minutes.
 - **A cheap engine start.** The ~2,300 scenario tests start an engine each: with the anime versions on its start took
   0.86 s (`Cards::open_with` scanned every card row for each added card) and a scenario with cards on the field started a
   second engine to ask their types. Now 0.1 s, and one engine.

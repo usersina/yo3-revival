@@ -1015,12 +1015,26 @@ mod tests {
 
     /// The duel check with a model that answers random valid choices and random confidence, in both modes and several blends,
     /// on both seats (Pegasus' sight on one side in alternate duels): every option the model could pick is an answer the
-    /// engine accepts and the client's view follows. `YO3_CHECK_LLM_DUELS=n` duels (12 by default).
+    /// engine accepts and the client's view follows. `YO3_CHECK_LLM_DUELS=n` duels in all (12 by default), dealt round
+    /// four tests that run side by side (one serial test was the release run's longest, over five minutes).
     #[test]
-    fn a_model_answering_random_valid_choices_passes_the_duel_check() {
+    fn a_model_answering_random_valid_choices_passes_the_duel_check_0() { random_model_duels(0) }
+    #[test]
+    fn a_model_answering_random_valid_choices_passes_the_duel_check_1() { random_model_duels(1) }
+    #[test]
+    fn a_model_answering_random_valid_choices_passes_the_duel_check_2() { random_model_duels(2) }
+    #[test]
+    fn a_model_answering_random_valid_choices_passes_the_duel_check_3() { random_model_duels(3) }
+
+    const MODEL_DUEL_PARTS: u64 = 4;
+
+    fn random_model_duels(part: u64) {
         let Some(dir) = engine_dir() else { return };
-        let count: u64 = std::env::var("YO3_CHECK_LLM_DUELS").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
-        let dice = Arc::new(std::sync::atomic::AtomicU64::new(0x9e37_79b9_7f4a_7c15));
+        let total: u64 = std::env::var("YO3_CHECK_LLM_DUELS").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
+        let seeds: Vec<u64> = (0..total).filter(|seed| seed % MODEL_DUEL_PARTS == part).collect();
+        let count = seeds.len();
+        if count == 0 { return }
+        let dice = Arc::new(std::sync::atomic::AtomicU64::new(0x9e37_79b9_7f4a_7c15 ^ part));
         let roll = move || {
             let mut x = dice.load(std::sync::atomic::Ordering::Relaxed);
             x ^= x << 13;
@@ -1037,7 +1051,7 @@ mod tests {
         let pegasus = crate::npc::style("Maximillion Pegasus");
         let stats = Arc::new(crate::llm_voice::Stats::default());
         let mut failures = vec![];
-        for seed in 0..count {
+        for seed in seeds {
             let (a, b) = (crate::duelcheck::selfplay::deck(seed * 2), crate::duelcheck::selfplay::deck(seed * 2 + 1));
             let decks = [(&a.0[..], &a.1[..]), (&b.0[..], &b.1[..])];
             let styles = [Json::Null, if seed % 2 == 0 { pegasus.clone() } else { Json::Null }];
@@ -1047,7 +1061,7 @@ mod tests {
                 failures.push(e);
             }
         }
-        eprintln!("model brain duel check, {count} duels: {:?}", stats.play_summary());
+        eprintln!("model brain duel check, part {part}, {count} duels: {:?}", stats.play_summary());
         assert!(failures.is_empty(), "{} of {count} duel(s) failed:\n{}", failures.len(), failures.join("\n\n"));
         let summary = stats.play_summary().expect("the model was asked");
         assert!(summary.contains("moves played on the model's answer") && !summary.contains(" 0 calls"), "{summary}");
