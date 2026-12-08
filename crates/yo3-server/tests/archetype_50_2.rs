@@ -580,3 +580,21 @@ fn twilight_eraser_special_summons_a_lightsworn_when_a_lightsworn_mills_it() {
     assert_eq!(s.count(0, "grave", eraser), 1, "milled by Lumina: {}", s.context());
     assert_eq!(s.count(0, "mzone", garoth), 1, "{}", s.context());
 }
+
+/// Millennium-Eyes Illusionist beside Allure Queen LV3 (a fix, not a batch card): "You can discard this card, then target 1
+/// Effect Monster your opponent controls; equip that Effect Monster to 1 "Eyes Restrict" Fusion Monster or "Thousand-Eyes
+/// Restrict" you control." Looking for a monster to equip to, the Illusionist asks each of team 0's monsters for its equip effect,
+/// Allure Queen LV3's too, whose condition upstream read a player the core doesn't pass there: a Lua error (the per-card fuzz,
+/// 2026-12-08, with Allure Palace). Our override (`engine/overrides/c87257460.lua`, LV5 and LV7 alike) reads the card's
+/// controller: team 1's Marauding Captain is equipped to Thousand-Eyes Restrict.
+#[test]
+fn millennium_eyes_illusionist_looks_past_allure_queen_lv3_without_a_lua_error() {
+    let [illusionist, restrict, queen, captain] =
+        ["Millennium-Eyes Illusionist", "Thousand-Eyes Restrict", "Allure Queen LV3", "Marauding Captain"].map(card);
+    let Some(mut s) = field(&[hand(0, illusionist), mon(0, restrict), mon(0, queen), mon(1, captain)]) else { return };
+    s.prefer(&[(1, captain), (0, restrict)]);
+    s.run(&[Activate(illusionist)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "grave", illusionist), s.count(1, "mzone", captain)), (1, 0), "{}", s.context());
+    assert_eq!(s.count(0, "szone", captain), 1, "equipped to Thousand-Eyes Restrict: {}", s.context());
+}
