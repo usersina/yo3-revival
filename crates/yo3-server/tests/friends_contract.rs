@@ -210,3 +210,24 @@ fn the_friend_list_view_gets_its_list_after_the_search_reply() {
     let tab = yugi.send(req_with(0x2CF0, &[("search_flag", Value::U32(0x40)), ("search_type", Value::U32(1)), ("base_point", Value::U32(0))]));
     assert_eq!(ids(&tab), [0x2CF7]);
 }
+
+#[test]
+fn a_player_who_ignores_you_gets_no_invitation_from_you() {
+    // #112: friend (0x24B9), trade (0x2BC0), rental (0x2C24) and team (0x2AFE) invitations from a player on the
+    // other's ignore list are refused with 106, "This player cannot receive another request.", as for a busy player
+    // (0x4A522E), so being ignored is not announced; the other player's bell gets nothing.
+    let server = Server::new();
+    let (mut yugi, mut kaiba) = (server.join(1001, "Yugi"), server.join(1002, "Kaiba"));
+    send(&mut kaiba, 0x24C2, &[("to_id", 1001)]);
+    let formed = one(yugi.send(req_with(0x2AF9, &[("team_name", Value::text("Puzzle"))])));
+    assert_eq!(formed.request(), Some(0x2B0F));
+    kaiba.pushed();
+    for (request, refused) in [(0x24B9, 0x251F), (0x2BC0, 0x2BD8), (0x2C24, 0x2D51), (0x2AFE, 0x2B1A)] {
+        let r = send(&mut yugi, request, &[("to_id", 1002)]);
+        assert_eq!((r.request(), int(&r, "error_code")), (Some(refused), Some(106)), "{request:#x}");
+    }
+    assert!(kaiba.pushed().is_empty(), "no invitation reached Kaiba");
+    // Off the list, the same request goes through.
+    send(&mut kaiba, 0x24C3, &[("to_id", 1001)]);
+    assert_eq!(send(&mut yugi, 0x24B9, &[("to_id", 1002)]).request(), Some(0x251E));
+}

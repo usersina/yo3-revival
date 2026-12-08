@@ -138,6 +138,24 @@ fn whispers_by_name_go_to_one_player() {
 }
 
 #[test]
+fn a_lines_chat_type_is_its_routes_never_one_the_client_picked() {
+    // #112: the pushed chat_type picks the tab and the name's colour (0x435FD0, 0x435DAF). A whisper is 0 whatever the
+    // client sent (every tab sends 0 with to_name); a type no tab sends, or a room line with another type, is refused.
+    let s = Server::new();
+    let (mut a, mut b) = (s.join(1001, "Yugi"), s.join(1002, "Kaiba"));
+    enter(&mut a, 1);
+    enter(&mut b, 1);
+    b.pushed();
+    a.send(chat_request(&[("chat_str", Value::text("psst")), ("chat_type", Value::U32(5)), ("to_name", Value::text("Kaiba"))]));
+    assert_eq!(b.pushed()[0].items[0].get("chat_type"), Some(&Value::U32(0)), "a whisper is shown as a whisper");
+    for (chat_type, to_id) in [(0, 1), (5, 1), (7, 1002), (0, 1002)] {
+        let r = a.send(chat_request(&[("chat_str", Value::text("hi")), ("chat_type", Value::U32(chat_type)), ("to_id", Value::U32(to_id))]));
+        assert_eq!(r.iter().map(Message::request).collect::<Vec<_>>(), [Some(0x2457)], "type {chat_type} to {to_id}");
+    }
+    assert!(b.pushed().is_empty(), "nothing reached anyone");
+}
+
+#[test]
 fn an_npcs_line_is_a_chat_push_the_duel_screens_window_shows() {
     // The duel screen's chat window shows 0x2455 lines of chat_type 0 and 1 (live, 2026-11-13; 2 and up went to other
     // tabs); ChatWindow 0x435950 colours the name of a chat_type 0 line red (colour 0xB), like the opponent's name

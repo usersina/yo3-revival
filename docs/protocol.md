@@ -467,7 +467,8 @@ What each tab sends (live, 2026-11-22, three clients): a room's own tab `chat_ty
 both with `to_id` = the room (the TRADE tab exists only in a room); Team `chat_type` 3 with the team's id, in a room or
 not; the partner tab `chat_type` 4 with `to_id` 0 (Trade Partner in a trade or rental, Opponent from the match through
 the duel: the server delivers it to the player's trade or rental partner, else the opponent of their newest match);
-a whisper `chat_type` 0 with `to_name`. Before joining a room the first tab reads "----" and Enter sends nothing. A
+a whisper `chat_type` 0 with `to_name`. The server pushes the route's type, not the one sent: a whisper is always 0, and a
+line whose type matches no tab's route (`to_id` with type 0 or 5 and up) gets `0x2457` (#112). Before joining a room the first tab reads "----" and Enter sends nothing. A
 room's entry can't be pushed: ChatWindow's `0x245A` case acts only while its pending choice (`param_1[0x16]`, set when
 the player picks a room) is ≥ 0, and otherwise just closes the list. So the connection DLL makes the pick itself once
 per login (`tools/mod/chat-lobby.h`, [client internals](client-internals.md#the-chat-joins-the-lobby)): when the map's
@@ -508,7 +509,9 @@ ignore list (slot 7, by `black_id`), matching the player's id as text (`0x531EB0
 mode picks a state: 0 send a friend request (`0x4A50D0`, then `0x4A5390` waits for the answer), 1 answer one
 (`0x4A5B70`), 2 remove a friend (`0x4A5880`), 3 / 4 add to / remove from the ignore list (`0x4A6290`), 5 and up teams.
 The global dispatcher keeps both lists: `0x251C` and `0x252A` replace them (the left panel's lists redraw, InfoWindow
-`0x458410`), and the replies below add or remove one entry by themselves. Errors carry `error_code` (`0x43D4F0`).
+`0x458410`), and the replies below add or remove one entry by themselves. Errors carry `error_code` (`0x43D4F0`). The
+ignore list is also the server's: a player on it gets 106 for a friend, trade, rental or team invitation to the player
+who ignores them, as for a busy player, and nothing reaches that player (#112, `friends_contract.rs`).
 
 | Request                                                                  | Reply (error)                                                                                                                                                                                           | Fields                                                                                                                                                   | Evidence                                                                  | Status                            |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------- |

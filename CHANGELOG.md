@@ -17,6 +17,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Debug duels: only admins.** `!dev` commands work for the Admin role, and on your own server (Desktop) for your own
   accounts. Before, anyone playing on the server's PC could use them.
+- **Ignore lists stop invitations.** A player you ignore can no longer send you friend, trade, rental or team requests.
 
 ## v0.1.49 (2026-12-08)
 

@@ -1806,10 +1806,10 @@ impl Hub {
         let fail = |reply: u32, code: u32| Message::reply(reply + 1).with("error_code", Value::U32(code));
         match id {
             // Invite {to_id} -> 0x2BD7 {pname}; the player gets 0x2BC1 {from_id, from_name} on the bell. 106 when
-            // they are away, invited, or trading.
+            // they are away, invited, trading, or ignore the inviter.
             0x2BC0 => {
                 let to = int("to_id");
-                let busy = self.trade_invites.contains_key(&to) || self.in_scene(to) || self.in_scene(me);
+                let busy = self.trade_invites.contains_key(&to) || self.in_scene(to) || self.in_scene(me) || self.social.ignores(to, me);
                 let Some(name) = self.online.values().find(|o| o.player_id == to).map(|o| o.name.clone()) else {
                     return fail(0x2BD7, REQUEST_WAITING);
                 };
@@ -1998,10 +1998,10 @@ impl Hub {
         let list = |k: &str| -> Vec<u16> { msg.get(k).and_then(Value::as_bytes).unwrap_or_default().as_chunks::<2>().0.iter().map(|b| u16::from_be_bytes(*b)).collect() };
         match id {
             // Invite {to_id} -> 0x2D50 {pname}; the player gets 0x2C25 {from_id, from_name} on the bell. 106 when they
-            // are away, invited, or in a rental.
+            // are away, invited, in a rental, or ignore the inviter.
             0x2C24 => {
                 let to = int("to_id");
-                let busy = self.rental_invites.contains_key(&to) || self.in_scene(to) || self.in_scene(me);
+                let busy = self.rental_invites.contains_key(&to) || self.in_scene(to) || self.in_scene(me) || self.social.ignores(to, me);
                 let Some(name) = self.online.values().find(|o| o.player_id == to).map(|o| o.name.clone()) else {
                     return fail(0x2D50, REQUEST_WAITING);
                 };
@@ -2224,11 +2224,11 @@ impl Hub {
                 }
             }
             // Invite {to_id} -> 0x2B19; the player gets 0x2AFF on the bell. 106 "This player cannot receive another
-            // request." when they are in a team or invited already; any other code "A transmission error has occurred.".
+            // request." when they are in a team, invited already or ignore the inviter; any other code "A transmission error has occurred.".
             0x2AFE => {
                 let to = int("to_id");
                 let Some(team) = mine.filter(|_| my_authority >= SUBLEADER) else { return fail(0x2B19, 0) };
-                if self.teams.of(to).is_some() || self.teams.invites.contains_key(&to) {
+                if self.teams.of(to).is_some() || self.teams.invites.contains_key(&to) || self.social.ignores(to, me) {
                     return fail(0x2B19, REQUEST_WAITING);
                 }
                 if !self.is_online(to) {
@@ -2421,7 +2421,8 @@ impl Hub {
         if !self.is_online(to) {
             return error(NOT_ONLINE);
         }
-        if self.social.requests.contains_key(&to) || self.social.are_friends(me, to) || to == me {
+        // Someone who ignores the player gets no request from them, told as for any other request that can't wait (#112).
+        if self.social.requests.contains_key(&to) || self.social.are_friends(me, to) || to == me || self.social.ignores(to, me) {
             return error(REQUEST_WAITING);
         }
         self.social.requests.insert(to, me);
@@ -4660,6 +4661,7 @@ impl FrontSession {
     /// (room chat: chat_type 1, to_id = the room) or to_name (whisper). The client shows nothing
     /// on 0x2456, so the sender gets the 0x2455 echo too. 0x2455 is read by ChatWindow 0x435950.
     fn chat(&mut self, msg: &Message) -> Vec<Message> {
+        const WHISPER_CHAT: u32 = 0;
         const ROOM_CHAT: u32 = 1;
         // A room's TRADE tab: `to_id` the room, like its chat (live).
         const ROOM_TRADE_CHAT: u32 = 2;
@@ -4685,7 +4687,17 @@ impl FrontSession {
             return vec![Message::reply(0x2456), chat_note("Moderator", &format!("You are muted {until}{why}"))];
         }
         let body = msg.items.first().unwrap_or(msg);
-        let chat_type = body.get("chat_type").and_then(Value::as_u32).unwrap_or(0);
+        let sent_type = body.get("chat_type").and_then(Value::as_u32).unwrap_or(0);
+        let to_id = body.get("to_id").and_then(Value::as_u32);
+        let to_name = body.get("to_name").and_then(Value::as_str);
+        let whispered = to_name.is_some();
+        // The line's type is its route's (#112): a whisper is 0, as every tab sends it, so a client can't pick another
+        // type (a tab, a colour) for where its line goes. Anything else no tab sends is refused.
+        let chat_type = match (sent_type, to_id, whispered) {
+            (_, _, true) => WHISPER_CHAT,
+            (PARTNER_CHAT, _, false) | (TEAM_CHAT | ROOM_CHAT | ROOM_TRADE_CHAT, Some(_), false) => sent_type,
+            _ => return vec![Message::reply(0x2457)],
+        };
         let player = self.player();
         let line = Message::record()
             .with("from_id", Value::U32(player.player_id))
@@ -4693,9 +4705,6 @@ impl FrontSession {
             .with("chat_type", Value::U32(chat_type))
             .with("chat_str", Value::text(&chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default())));
         let push = Message::reply(0x2455).item(line);
-        let to_id = body.get("to_id").and_then(Value::as_u32);
-        let to_name = body.get("to_name").and_then(Value::as_str);
-        let whispered = to_name.is_some();
         let hub = self.hub();
         let delivered = match (chat_type, to_id, to_name) {
             (_, _, Some(name)) => hub.send_player(None, Some(&name), &push),
@@ -4714,7 +4723,6 @@ impl FrontSession {
                 }
                 here
             }
-            (_, Some(player_id), None) => hub.send_player(Some(player_id), None, &push),
             _ => false,
         };
         if !delivered {
