@@ -126,6 +126,9 @@ fn decode_windows_paths(bytes: &[u8], count: usize) -> anyhow::Result<Vec<String
 fn windows_paths(paths: &[&Path], settings: &Settings) -> anyhow::Result<Vec<String>> {
     #[cfg(windows)] { let _ = settings; paths.iter().map(|p| Ok(yo3_launcher::runtime::native_path(p)?.to_string_lossy().into_owned())).collect() }
     #[cfg(not(windows))] {
+        // Worked out from the prefix when every path can be: no Wine started (seconds each time).
+        let prefix = (!settings.wine_prefix.is_empty()).then(|| Path::new(&settings.wine_prefix));
+        if let Some(named) = paths.iter().map(|p| yo3_launcher::runtime::windows_path_offline(p, prefix)).collect::<Option<Vec<_>>>() { return Ok(named) }
         let result = wine_command(settings, "winepath").args(["-0", "-w"]).args(paths).output()?;
         ensure!(result.status.success(), "Cannot translate the path into the selected Wine prefix");
         decode_windows_paths(&result.stdout, paths.len())

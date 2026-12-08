@@ -313,6 +313,8 @@ mod tests {
         assert_eq!(after(&main, "--wine-prefix").as_deref(), Some("/main/prefix"));
         assert_eq!((after(&extra, "--wine-prefix").as_deref(), after(&extra, "--data-key").as_deref()), (Some("/prefixes/1"), Some("alice")));
         assert!(!main.contains(&"--data-key".to_string()), "the main game keeps its folder");
+        assert!(main.contains(&"--runtime-checked".to_string()) && !extra.contains(&"--runtime-checked".to_string()),
+            "the main game's prefix was just checked; an extra game's own prefix is checked by its helper");
         assert!(extra.contains(&"--clean-game".to_string()) && !extra.contains(&"--accept-foreign".to_string()));
         for flag in ["--gate-port", "--front-port", "--duel-port", "--http-port"] { assert!(!extra.contains(&flag.to_string()), "{flag}: the helper picks free ports of its own") }
         assert_eq!(after(&extra, "--profile").as_deref(), Some("q.json"));

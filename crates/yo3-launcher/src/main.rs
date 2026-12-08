@@ -54,6 +54,9 @@ struct Args {
     /// The server asks for a clean game (#69): other programs' files or network software found in the game stop the
     /// start, and --accept-foreign does not go past them.
     #[arg(long)] clean_game: bool,
+    /// The game's runtime check just passed in the program starting this one (the Desktop's Play): not run again. Under Wine
+    /// each check starts Wine, seconds on every Play.
+    #[arg(long, hide = true)] runtime_checked: bool,
     /// An extra game from the Desktop's Play as… (#64): its game data folder is the server's and this key's own
     /// (the account), so the games' options, decks and duel logs stay apart.
     #[arg(long)] data_key: Option<String>,
@@ -135,7 +138,7 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
         let digest = yo3_launcher::components::inspect_game(game)?;
         let fingerprint = digest.as_bytes().chunks(16).map(|p| std::str::from_utf8(p).unwrap()).collect::<Vec<_>>().join(":");
         log.line(&format!("Game v1.153 hook layout supported; executable sha256={fingerprint}; mod release={} commit={} ABI={}", info.release, info.commit, info.abi));
-        if args.attach_game.is_none() {
+        if args.attach_game.is_none() && !args.runtime_checked {
             log.line("Checking game runtime prerequisites without starting the game");
             initializing!(yo3_launcher::runtime::check(game, &injector, args.wine_prefix.as_deref()))?;
             log.line("Game runtime prerequisites available");

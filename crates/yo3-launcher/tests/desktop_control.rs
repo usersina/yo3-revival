@@ -41,7 +41,8 @@ async fn cancel_initialization(stalled: &str, interrupt:bool) {
         "components":{"injector":{"sha256":digest},"connection_mod":{"sha256":digest}}}).to_string()).unwrap();
     let profile=dir.join("client.json");std::fs::write(&profile,serde_json::json!({"server":server.auth.to_string(),"server_name":"localhost","certificate":certificate,"key":key}).to_string()).unwrap();
     let mut command=tokio::process::Command::new(env!("CARGO_BIN_EXE_yo3-launcher"));
-    command.env("PATH",format!("{}:{}",bin.display(),std::env::var("PATH").unwrap())).env("YO3_TEST_WAITING",&marker)
+    // A prefix without drive links: every path goes to (the fake) winepath, as with a prefix Wine hasn't made yet.
+    command.env("PATH",format!("{}:{}",bin.display(),std::env::var("PATH").unwrap())).env("YO3_TEST_WAITING",&marker).env("WINEPREFIX",dir.join("no-prefix"))
         .arg("--profile").arg(profile).arg("--game-dir").arg(&dir).arg("--injector").arg(dir.join("injector.exe"))
         .arg("--dll").arg(dir.join("auth.dll"));
     if !interrupt {command.arg("--control-stdin");}

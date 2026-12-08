@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Play starts the game faster on Linux.** The launcher kept starting Wine to name files and to check the game twice,
+  and each time waited seconds for Wine's background programs to quit. It now works the names out itself and checks
+  once: the game opens about 6 s sooner on each Play, and up to most of a minute sooner when Wine wasn't running yet.
+
 ## v0.1.47 (2026-12-07)
 
 - **Three new monster Types: Illusion, Creator God and Wyrm.** The game never had them, so their cards couldn't be

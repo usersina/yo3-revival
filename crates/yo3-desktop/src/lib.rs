@@ -992,6 +992,9 @@ impl Backend {
         self.sync_problem_reports(settings);
         let mut cmd = Command::new(&self.runtime.launcher);
         if !settings.problem_reports { cmd.arg("--no-problem-reports"); }
+        // The main game's Play has just passed `check_game` on this prefix: the helper needn't start Wine for it again. A
+        // game of Play as… has its own prefix, which the helper checks.
+        if extra.is_none() { cmd.arg("--runtime-checked"); }
         cmd.arg("--control-stdin").arg("--profile").arg(profile).arg("--game-dir").arg(&settings.game_dir).arg("--injector").arg(&self.runtime.injector).arg("--dll").arg(&self.runtime.dll);
         match extra.and_then(|e| e.prefix.as_ref()) {
             Some(prefix) => { cmd.arg("--wine-prefix").arg(prefix); }
