@@ -731,7 +731,7 @@ fn band_at(seconds: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-struct ProgressBar { bar: Bar, label: String }
+struct ProgressBar { bar: Bar, label: String, still: bool }
 #[derive(Default)]
 pub struct BarState { shown: f32, last: Option<std::time::Instant>, start: Option<std::time::Instant>, seconds: f32, memo: Memo }
 
@@ -739,6 +739,7 @@ impl<M> canvas::Program<M> for ProgressBar {
     type State = BarState;
     fn update(&self, state: &mut BarState, event: &canvas::Event, _bounds: Rectangle, _cursor: mouse::Cursor) -> Option<canvas::Action<M>> {
         let canvas::Event::Window(iced::window::Event::RedrawRequested(now)) = event else { return None };
+        if self.still { return None }
         let start = *state.start.get_or_insert(*now);
         let dt = state.last.map_or(0.0, |last| now.saturating_duration_since(last).as_secs_f32());
         state.last = Some(*now);
@@ -751,7 +752,7 @@ impl<M> canvas::Program<M> for ProgressBar {
         }
     }
     fn draw(&self, state: &BarState, renderer: &Renderer, _theme: &Theme, bounds: Rectangle, _cursor: mouse::Cursor) -> Vec<Geometry> {
-        let shown = if self.bar.target().is_some() { state.shown } else { band_at(state.seconds) };
+        let shown = match self.bar.target() { Some(target) if self.still => target, Some(_) => state.shown, None => band_at(state.seconds) };
         let key = format!("{:?}|{}|{}|{}", std::mem::discriminant(&self.bar), self.label, (shown * 400.0).round(), bounds.width);
         let bar = self.bar;
         vec![state.memo.draw(renderer, bounds.size(), key, |frame| {
@@ -788,7 +789,13 @@ impl<M> canvas::Program<M> for ProgressBar {
 /// Fills the width it is given. [`Bar::Starting`] shows a travelling band for waits of unknown length, [`Bar::Done`] turns green
 /// and [`Bar::Failed`] red; it only animates while there is something to animate.
 pub fn progress_bar<'a, M: 'a>(bar: Bar, label: impl Into<String>, height: f32) -> Element<'a, M> {
-    canvas::Canvas::new(ProgressBar { bar, label: label.into() }).width(Grow).height(height).into()
+    canvas::Canvas::new(ProgressBar { bar, label: label.into(), still: false }).width(Grow).height(height).into()
+}
+
+/// A [`progress_bar`] that shows its value at once, without gliding to it: an amount to read (a funding goal), not work
+/// in progress.
+pub fn still_bar<'a, M: 'a>(bar: Bar, label: impl Into<String>, height: f32) -> Element<'a, M> {
+    canvas::Canvas::new(ProgressBar { bar, label: label.into(), still: true }).width(Grow).height(height).into()
 }
 
 /// A small count on a corner of a control (unread notices).
@@ -1002,7 +1009,7 @@ mod tests {
     /// A bar asks for the next frame only while it moves: gliding or waiting, never when it sits still.
     #[test]
     fn a_bar_redraws_only_while_it_has_something_to_animate() {
-        let redraw = |bar: Bar, state: &mut BarState, at: std::time::Instant| canvas::Program::<()>::update(&ProgressBar { bar, label: String::new() }, state,
+        let redraw = |bar: Bar, state: &mut BarState, at: std::time::Instant| canvas::Program::<()>::update(&ProgressBar { bar, label: String::new(), still: false }, state,
             &canvas::Event::Window(iced::window::Event::RedrawRequested(at)), BOUNDS, OUTSIDE).is_some();
         let (mut state, t0) = (BarState::default(), std::time::Instant::now());
         assert!(redraw(Bar::Fraction(0.5), &mut state, t0), "it has to glide up from nothing");
@@ -1012,6 +1019,9 @@ mod tests {
         assert!(!redraw(Bar::Fraction(0.5), &mut state, at), "at rest: no more frames");
         assert!(redraw(Bar::Starting, &mut state, at), "waiting never rests");
         assert!(!redraw(Bar::Done, &mut BarState { shown: 1.0, ..BarState::default() }, at));
+        // A still bar (a funding goal) is drawn at its value at once and never asks for a frame.
+        let still = ProgressBar { bar: Bar::Fraction(0.33), label: String::new(), still: true };
+        assert!(canvas::Program::<()>::update(&still, &mut BarState::default(), &canvas::Event::Window(iced::window::Event::RedrawRequested(t0)), BOUNDS, OUTSIDE).is_none());
     }
 
     /// A pill sends its message on a release over it after a press over it, like a native button.

@@ -5,11 +5,16 @@
 //!                                       prints the public key for multiplayer::OFFICIAL_LIST_KEYS
 //! yo3-server-list sign LIST KEY OUT     LIST is {"version": N, "servers": [{name, address, identities, ...}]}
 //! yo3-server-list verify FILE PUBLIC... checks FILE against one or more public keys (hex)
+//! yo3-server-list sign-news MD KEY OUT [VERSION]
+//!                                       MD is the news in Markdown (`deploy/news.md`: a `## ` heading per entry);
+//!                                       VERSION defaults to the time now in seconds, so each publication is newer
+//! yo3-server-list verify-news FILE PUBLIC...
 //! ```
 use std::path::Path;
 
 use anyhow::{Context, bail};
 use yo3_desktop::multiplayer::{ServerList, new_list_key, sign_list, verify_list};
+use yo3_desktop::news::{NewsFile, sign_news, verify_news};
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -34,7 +39,22 @@ fn main() -> anyhow::Result<()> {
             for server in &list.servers { println!("{}\t{}\t{}", server.name, server.address, server.identities.join(",")) }
             println!("version {}: the signature is good", list.version);
         }
-        _ => bail!("usage: yo3-server-list keygen KEY | sign LIST KEY OUT | verify FILE PUBLIC..."),
+        ["sign-news", md, key, out, version @ ..] if version.len() <= 1 => {
+            let entries = yo3_tunnel::news::entries(&std::fs::read_to_string(md).with_context(|| md.to_string())?);
+            let version = match version.first() {
+                Some(v) => v.parse().context("VERSION is a whole number")?,
+                None => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs(),
+            };
+            let news = NewsFile { version, entries };
+            std::fs::write(out, sign_news(&news, &std::fs::read(key)?).with_context(|| format!("the news in {md}"))?)?;
+            println!("signed {} news entr{}, version {version}, into {out}", news.entries.len(), if news.entries.len() == 1 { "y" } else { "ies" });
+        }
+        ["verify-news", file, keys @ ..] if !keys.is_empty() => {
+            let news = verify_news(&std::fs::read(Path::new(file))?, keys)?;
+            for entry in &news.entries { println!("## {}\n{}\n", entry.title, entry.body) }
+            println!("version {}: the signature is good", news.version);
+        }
+        _ => bail!("usage: yo3-server-list keygen KEY | sign LIST KEY OUT | verify FILE PUBLIC... | sign-news MD KEY OUT [VERSION] | verify-news FILE PUBLIC..."),
     }
     Ok(())
 }

@@ -570,7 +570,11 @@ export function ConnectedSettings({
                                     }
                                   />
                                 </Field>
-                                <Field id={`live-news-body-${index}`} label={`Body ${index + 1}`}>
+                                <Field
+                                  id={`live-news-body-${index}`}
+                                  label={`Body ${index + 1}`}
+                                  hint="Markdown: the launcher draws it (a progress block is a bar), the game shows its words."
+                                >
                                   <Textarea
                                     id={`live-news-body-${index}`}
                                     value={entry.body}

@@ -189,6 +189,7 @@ impl App {
         let mut tasks = vec![
             home.check(&ctx).map(Message::Home),
             home.load_banlists(&ctx).map(Message::Home),
+            home.load_news(&ctx).map(Message::Home),
             Task::done(Message::UpdateTick),
             listen_for_second_starts(&ctx.root, claim),
         ];
@@ -261,6 +262,9 @@ impl App {
             Message::Home(home::Message::Report(error)) => return self.update(Message::OpenReport(error)),
             Message::Home(home::Message::Help(topic)) => return self.update(Message::OpenHelp(Some(topic))),
             Message::Home(home::Message::Copy(text)) => return self.update(Message::Copy(text)),
+            // The news is written by a server's host or the project: only a web page opens from it.
+            Message::Home(home::Message::Link(url)) if yo3_tunnel::news::https(&url) => return self.update(Message::OpenLink(url)),
+            Message::Home(home::Message::Link(_)) => {}
             Message::Home(home::Message::Friends(message)) => return self.update(Message::Host(message)),
             Message::Home(home::Message::RestoreBackup(backup)) => {
                 self.dialog = None;

@@ -33,6 +33,7 @@ pub mod hosting;
 pub mod pictures;
 pub mod anime_cards;
 pub mod npc_minds;
+pub mod news;
 mod game_data_platform;
 mod process;
 mod github_http;

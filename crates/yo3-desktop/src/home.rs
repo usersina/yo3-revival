@@ -242,6 +242,10 @@ pub enum Message {
     Help(&'static str),
     /// Handled by the window.
     Copy(String),
+    /// The project's news for the Singleplayer tab, fetched (or the cached or built-in lines).
+    News(Vec<yo3_tunnel::News>),
+    /// Handled by the window: a link in the Information panel (opened only if it is `https`).
+    Link(String),
 }
 
 #[derive(Default)]
@@ -279,6 +283,9 @@ pub struct State {
     pub bell_open: bool,
     /// The problem reports' IDs known already, so only a game's new one is told.
     reports_known: std::collections::HashSet<String>,
+    /// The Information panel's entries on each tab, parsed when they change.
+    info_single: crate::info::Info,
+    info_multi: crate::info::Info,
 }
 
 impl State {
@@ -318,7 +325,17 @@ impl State {
     pub fn update(&mut self, message: Message, ctx: &mut Ctx) -> Task<Message> {
         let task = self.update_inner(message, ctx);
         self.lift_multi_notices();
+        let server_news: Vec<_> = self.multi.news().into_iter().map(|(title, body)| yo3_tunnel::News { title, body }).collect();
+        self.info_multi.show(&server_news);
         task
+    }
+
+    /// The project's news for the Singleplayer tab: the built-in lines now, then the signed file from GitHub (or the
+    /// last good copy) when it comes.
+    pub fn load_news(&mut self, ctx: &Ctx) -> Task<Message> {
+        self.info_single.show(&yo3_desktop::news::built_in());
+        let root = ctx.root.clone();
+        Task::perform(async move { yo3_desktop::news::latest(&root).await }, Message::News)
     }
 
     /// The Multiplayer tab's problem or result becomes the screen's toast, as every other notice: what went wrong never
@@ -506,6 +523,7 @@ impl State {
             }
             Message::ServerStopped(result) => if let Err(error) = result { self.fail(ctx, error) },
             Message::Banlists(list) => self.banlists = list,
+            Message::News(news) => self.info_single.show(&news),
             Message::Tick => {
                 if self.game.preparing && let Some(backend) = &ctx.backend { self.game.preparing_line = backend.preparing_line() }
                 // Close game that the game ignored: force it.
@@ -618,7 +636,7 @@ impl State {
             Message::Bell(open) => { self.bell_open = open; if open { self.unread = 0 } }
             Message::InboxDetails(i) => if let Some(n) = self.inbox.get_mut(i) { n.open = !n.open },
             Message::InboxDismiss(i) => if i < self.inbox.len() { self.inbox.remove(i); },
-            Message::SetUp | Message::Repair | Message::Restore | Message::Foreign(_) | Message::Settings(_) | Message::Report(_) | Message::Help(_) | Message::Copy(_) | Message::Friends(_) => {}
+            Message::SetUp | Message::Repair | Message::Restore | Message::Foreign(_) | Message::Settings(_) | Message::Report(_) | Message::Help(_) | Message::Copy(_) | Message::Link(_) | Message::Friends(_) => {}
         }
         Task::none()
     }
@@ -740,11 +758,8 @@ impl State {
         let playing = self.playing();
         let busy = Play::of(&self.game).busy(self.launching_since());
         let side = match self.tab { Tab::Single => self.singleplayer(ctx, friends), Tab::Multi => self.multi.view(busy, self.game.preparing_line.as_deref()).map(Message::Multi) };
-        let server_news = self.multi.news();
-        let news = match self.tab {
-            Tab::Single => news(WELCOME.iter().map(|(t, h)| (t.to_string(), h.to_string())).collect()),
-            Tab::Multi => news(server_news),
-        };
+        let info = match self.tab { Tab::Single => &self.info_single, Tab::Multi => &self.info_multi };
+        let news = info.view().map(|crate::info::Open(url)| Message::Link(url));
         let panels = row![
             container(yo3_skin::panel(Some("Information"), news)).width(Fill).height(Fill),
             container(column![self.ribbon(playing)].spacing(8).push(side)).width(372).height(Fill),
@@ -868,29 +883,6 @@ fn banlist_choices(lists: &[(u32, String)]) -> Vec<Banlist> {
     let mut choices = vec![Banlist { value: String::new(), name: name.into() }];
     choices.extend(lists.iter().filter(|(id, _)| Some(*id) != unlimited).map(|(id, name)| Banlist { value: id.to_string(), name: name.clone() }));
     choices
-}
-
-const WELCOME: [(&str, &str); 3] = [
-    ("Beta", "Welcome to the new YO3 Revival launcher"),
-    ("Beta", "Your own server starts when you press Play"),
-    ("Beta", "Multiplayer: sign in to a server with your User ID"),
-];
-
-/// A server's news is written with `code` spans; the panel shows their words without the backticks.
-fn plain(text: &str) -> String { text.replace('`', "") }
-
-/// The Information panel: a title and a line per entry (Singleplayer's welcome, or the selected server's news).
-fn news<'a>(items: Vec<(String, String)>) -> Element<'a, Message> {
-    let mut list = column![];
-    for (i, (title, body)) in items.into_iter().enumerate() {
-        let shade = if i % 2 == 0 { color::ROW } else { color::ROW_ALT };
-        list = list.push(container(column![
-            text(plain(&title)).font(BODY_BOLD).size(15).color(color::NAVY),
-            text(plain(&body)).size(15).color(color::INK),
-        ].spacing(2)).padding([9, 12]).width(Fill)
-            .style(move |_| container::Style { background: Some(shade.into()), ..container::Style::default() }));
-    }
-    container(list).style(|_| container::Style { border: iced::Border { color: color::CHROME_DARK, width: 1.0, radius: 2.0.into() }, ..container::Style::default() }).into()
 }
 
 #[cfg(test)]
@@ -1218,12 +1210,6 @@ mod tests {
         let _ = state.update(Message::Checked(Readiness::Ready, None), &mut ctx);
         assert!(!state.repair_after_check);
         assert_eq!(Play::of(&state.game), Play::Ready, "fixed by hand: PLAY");
-    }
-
-    #[test]
-    fn news_code_spans_show_without_backticks() {
-        assert_eq!(plain("Use `/help` and `/rules` in chat."), "Use /help and /rules in chat.");
-        assert_eq!(plain("no code"), "no code");
     }
 
     #[test]

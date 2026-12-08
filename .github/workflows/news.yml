@@ -1,0 +1,48 @@
+name: news
+
+# The launcher's Singleplayer news (deploy/news.md), signed with the server list's key and published as news.json on the
+# `news` branch, where launchers fetch it (yo3_desktop::news::NEWS_URL). Only that file changes the news: no release.
+on:
+  push:
+    branches: [main]
+    paths: [deploy/news.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: [self-hosted, home]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign
+        env:
+          SERVER_LIST_KEY: ${{ secrets.SERVER_LIST_KEY }}
+        run: |
+          # The private key (PKCS#8, base64 in the secret) only ever sits in a private temporary file; it is never echoed.
+          [ -n "$SERVER_LIST_KEY" ] || { echo "The SERVER_LIST_KEY secret is missing" >&2; exit 1; }
+          cargo build --release -p yo3-desktop --bin yo3-server-list
+          key="$(umask 077 && mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SERVER_LIST_KEY" | base64 -d > "$key"
+          mkdir -p out
+          target/release/yo3-server-list sign-news deploy/news.md "$key" out/news.json
+          public=$(sed -n 's/^pub const OFFICIAL_LIST_KEYS: &\[&str\] = &\["\([0-9a-f]\{64\}\)".*/\1/p' crates/yo3-desktop/src/multiplayer.rs)
+          target/release/yo3-server-list verify-news out/news.json "$public"
+      - name: Publish
+        run: |
+          # One commit on an orphan `news` branch holding news.json alone, replaced each time (its history isn't needed).
+          cd out
+          git init -q -b news
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.json
+          git commit -q -m "news: $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" news
