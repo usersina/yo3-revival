@@ -456,3 +456,24 @@ fn gandora_x_destroying_an_infinite_atk_inflicts_infinity() {
 
 // Sun God Unification (pay LP down to 100, Ra gains the amount: ∞ from ∞) is left out: it needs a Ra that was Special
 // Summoned, and a Ra placed in the Graveyard by a scenario was never properly Summoned, so nothing can revive it.
+
+#[test]
+fn obliterate_blaze_pays_half_of_infinite_lp_and_the_equips_are_finite() {
+    // Obliterate!!! Blaze gives Exodia, the Legendary Defender "pay half your LP": half of ∞ is ∞, so the LP stay ∞ and the
+    // effect still destroys team 1's Set card and equips five Forbidden Ones (+2000 ATK each: a finite 10000, as the finite
+    // change it is).
+    let [blaze, defender] = ["Obliterate!!! Blaze", "Exodia, the Legendary Defender"].map(card);
+    let (head, left_arm, right_arm, left_leg, right_leg) = (4027, 4026, 4025, 4024, 4023); // the Forbidden One's five cards
+    let deck = |cid| Spawn { team: 0, place: Deck, cid };
+    let mut field: Vec<Spawn> = vec![deck(KURIBOH); 6]; // the opening hand and the first draw, not the equips
+    field.extend([deck(left_leg), deck(right_leg), hand(0, blaze), hand(0, head), hand(0, left_arm), hand(0, right_arm), mon(0, defender), set(1, SHADOW_SPELL)]);
+    let Some(mut s) = infinite(&field) else { return };
+    s.run(&[Activate(blaze), Activate(defender)]).unwrap();
+    assert_eq!(s.lp(0), INFINITE, "half of ∞ is ∞: {}", s.context());
+    assert_eq!(s.count(1, "grave", SHADOW_SPELL), 1, "the Spell & Trap Zones were cleared: {}", s.context());
+    for forbidden in [head, left_arm, right_arm, left_leg, right_leg] {
+        assert_eq!(s.count(0, "szone", forbidden), 1, "{forbidden} equipped: {}", s.context());
+    }
+    assert_eq!(s.attack_of(0, defender), Some(10000), "five equips of 2000: {}", s.context());
+    clean(&s);
+}

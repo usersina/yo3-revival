@@ -17,6 +17,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Three cards for Blue-Eyes decks.** The White Stone of Ancients, The Melody of Awakening Dragon and Dragon Revival
   Rhapsody are in the game. Before, a Blue-Eyes deck imported from EDOPro lost them.
+- **101 more cards for the classic archetypes.** Newer cards that work with an archetype the game had, without being
+  part of it: Sage with Eyes of Blue, The Black Stone of Legend, Red Warg, Rainbow Bridge, Brilliant Fusion, Ultimaya
+  Tzolkin, Vision Fusion, The Six Shinobi and more.
 - **Masked Doll with Level Tax.** With both anime cards in play, summoning a Level 5 or higher monster no longer
   breaks the duel.
 
