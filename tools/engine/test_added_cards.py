@@ -269,6 +269,16 @@ class AddedCards(unittest.TestCase):
         # Volcanic Mine makes its Bomb Token by ProjectIgnis' TOKEN_BOMB (card_counter_constants.lua), not by a number.
         self.assertIn(22411610, added.made_tokens(511004114, added.load()))
 
+    def test_a_printed_card_kept_needs_no_token_of_its_anime_version(self):
+        # Nine-Tailed Fox's anime version makes a Fox Token of a Type the client has no card of. Marked Kept in
+        # engine/anime/cards.tsv (it plays its printed effect with anime cards on too), only its printed Token counts.
+        ctx = added.load()
+        anime_token = lambda why: any("anime version's Token Fox Token" in w for w in why)
+        (_, _, why), = added.find(['Nine-Tailed Fox'], dict(ctx, kept=set()))
+        self.assertTrue(anime_token(why), why)
+        (_, _, why), = added.find(['Nine-Tailed Fox'], dict(ctx, kept={7363}))
+        self.assertFalse(anime_token(why), why)
+
     def test_an_anime_only_normal_monster_needs_no_script(self):
         # Ninja Soldier Katana is a vanilla anime monster with no script upstream (Ninja Master Shogun's Summon needs it):
         # it can be added; an Effect Monster without a script can't.

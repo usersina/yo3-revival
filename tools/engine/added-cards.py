@@ -488,12 +488,15 @@ def load():
                 official_tokens.add(r[0])
     with open(os.path.join(ENGINE, 'anime', 'client-tokens.tsv'), encoding='utf-8') as f:
         game_tokens = {line.split('\t', 1)[1].strip().casefold() for line in f if '\t' in line}
+    # The printed cards whose anime version is kept out (status Kept): they play their printed effect with anime cards on too.
+    with open(ANIME_TABLE, encoding='utf-8') as f:
+        kept = {int(r['cid']) for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE) if r['status'] == 'Kept'}
     genre = ypk_file('data/bin#/CARD_Genre.bin')
     genres = [struct.unpack_from('<Q', genre, i * 8)[0] for i in range(len(genre) // 8)]
     return {'data': data, 'passcode': passcode, 'rows': rows, 'learned': learn(rows, data, passcode),
             'genre': learn_genre(game_cards(rows, genres, data, passcode)), 'genres': genres,
             'anime_genre': learn_genre(game_cards(rows, genres, data, passcode, category=False)),
-            'in_game': in_game, 'konami': konami - unshown, 'unshown': unshown - in_game, 'base': min(in_game), 'anime': anime, 'tokens': tokens, 'official_tokens': official_tokens, 'game_tokens': game_tokens}
+            'in_game': in_game, 'konami': konami - unshown, 'unshown': unshown - in_game, 'base': min(in_game), 'anime': anime, 'tokens': tokens, 'official_tokens': official_tokens, 'game_tokens': game_tokens, 'kept': kept}
 
 
 ANIME_TAG = '[Anime]'  # crates/yo3-server/src/profile.rs ANIME_TAG: an anime card's text starts with it
@@ -882,7 +885,8 @@ def find(names, ctx=None):
         if cid in listed:
             why.append('engine/added/cards.tsv already has it')
         why += missing_tokens(code)
-        for anime in (c for c, a in ctx['anime'].items() if a['alias'] == code):
+        # A card whose anime version engine/anime/cards.tsv marks Kept plays its printed effect either way: only its own Tokens.
+        for anime in (c for c, a in ctx['anime'].items() if a['alias'] == code and cid not in ctx.get('kept', ())):
             why += [w.replace('its Token', 'its anime version\'s Token', 1) for w in missing_tokens(anime) if w not in why]
         needs = cid > 0x3FFF or cid in taken
         sid = next_stand_in(ctx, taken) if needs else None
