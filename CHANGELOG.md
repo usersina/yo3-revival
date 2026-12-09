@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.52 (2026-12-09)
 
 - **117 more cards from the classic era.** Cards from the Duel Monsters, GX and 5D's years that belong to no
   archetype and that the game never had: Maxx "C", Droll & Lock Bird, D.D. Destroyer, the Underworld trio, the Psychic
