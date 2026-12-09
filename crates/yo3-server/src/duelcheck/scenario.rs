@@ -156,6 +156,8 @@ pub struct Scenario {
     options: std::collections::VecDeque<usize>,
     /// Card choices take as many of the preferred cards as they allow, not the fewest (`prefer_most`).
     most: bool,
+    /// Cards whose optional triggers the default answer turns down (`decline`), by Konami id, either team's.
+    declined: Vec<u16>,
     /// The client's dialogs shown for the planned side's numbers, one per step.
     pub dialogs: usize,
     /// Every prompt answered so far as (team, engine message type), oldest first.
@@ -271,7 +273,7 @@ impl Scenario {
             })
             .collect();
         let answer = engine.new_duel_with(seed, lp, decks, &HashMap::new(), skills).map_err(|e| format!("engine: {e}"))?;
-        let mut s = Scenario { engine, views, answer, state: Json::Null, steps: 0, trail: vec![], attacking: false, chained: None, prefer: vec![], position: None, number: None, card_name: None, options: Default::default(), most: false, dialogs: 0, prompts: vec![], problems: vec![], creating: false };
+        let mut s = Scenario { engine, views, answer, state: Json::Null, steps: 0, trail: vec![], attacking: false, chained: None, prefer: vec![], position: None, number: None, card_name: None, options: Default::default(), most: false, declined: vec![], dialogs: 0, prompts: vec![], problems: vec![], creating: false };
         s.observe()?;
         Ok(s)
     }
@@ -440,6 +442,13 @@ impl Scenario {
         self.options = indexes.iter().copied().collect();
     }
 
+    /// The default answer ([`pass`](Self::pass)) says no to "use this effect?" for these cards' optional triggers, either
+    /// team's (the CPU says yes to every one; a chance to chain it already passes). The plan's `Chain` actions still use
+    /// them. A test of what happens when an optional trigger is not used: Dark Alligator's search left alone.
+    pub fn decline(&mut self, cids: &[u16]) {
+        self.declined = cids.to_vec();
+    }
+
     /// Card choices take as many of the preferred cards ([`prefer`](Self::prefer)) as they allow, up to their maximum,
     /// not the fewest: "up to 2", "any number" (Assault Dog's Dogs, D Cubed's discards).
     pub fn prefer_most(&mut self, most: bool) {
@@ -580,6 +589,8 @@ impl Scenario {
             Response::Position(wanted).json()
         } else if let (Some(number), Ok(Some(crate::ocg::message::Ask::Number(_)))) = (self.number, crate::ocg::message::Ask::lenient(p)) {
             self.number_through_windows(number)?
+        } else if p["type"] == msg::SELECT_EFFECTYN && p["cid"].as_u64().is_some_and(|c| self.declined.contains(&(c as u16))) {
+            Response::yes(crate::ocg::resp::EFFECTYN, false).json()
         } else {
             let p = p.clone();
             self.preferred(&p).unwrap_or_else(|| bot_answer(&p))

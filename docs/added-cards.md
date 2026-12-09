@@ -161,7 +161,11 @@ default run takes every 15th added card).
 Choices are steered as a player makes them: `s.prefer(&[(team, cid)])` for the cards picked (targets, discards,
 Tributes), `s.prefer_most(true)` to pick as many of them as the choice allows ("up to 2", "any number"),
 `s.choose_options(&[i])` for an effect's options ("Select effect to activate"), `s.declare_card(Some(cid))` for a
-declared card name, `s.declare_number(Some(n))` for a declared number and `s.prefer_position(..)` for a position.
+declared card name, `s.declare_number(Some(n))` for a declared number, `s.prefer_position(..)` for a position and
+`s.decline(&[cid])` to say no to those cards' optional triggers ("use this effect?" is yes by default; a chance to chain
+an optional effect already passes unless the plan says `Chain`). A one-card-at-a-time choice (a Tribute asked card by
+card) takes the preferred cards only with `prefer_most(true)`; `prefer` replaces the whole list, so a test that ends a
+turn keeps the fillers in it for the hand-size discard.
 
 Each test names the card text it checks, and asserts the result, not only that nothing broke:
 `s.attack_of(team, cid)`, `s.count(team, place, cid)`, `s.lp(team)`, and `s.problems.is_empty()` after each step (a
