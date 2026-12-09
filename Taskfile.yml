@@ -113,7 +113,7 @@ tasks:
     cmds:
       - python3 tools/engine/npcs.py {{.CLI_ARGS}}
   cards:archetypes:
-    desc: "The printed cards of the game's DM/GX/5D's archetypes it never had (-- [--by-archetype] [--archetype 0x3008 ...] [--named] [--supporters]): engine/added/archetypes.tsv decides each archetype"
+    desc: "The printed cards of the game's DM/GX/5D's archetypes it never had (-- [--by-archetype] [--archetype 0x3008 ...] [--named] [--supporters] [--generic [--later]]): engine/added/archetypes.tsv decides each archetype"
     cmds:
       - python3 tools/engine/archetype-cards.py {{.CLI_ARGS}}
   cards:add:

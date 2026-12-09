@@ -109,5 +109,24 @@ class Supporters(unittest.TestCase):
         self.assertEqual(ac.listed_series('s.listed_series={SET_HERO,0x46}', self.CONSTANTS), [HERO, FUSION])
 
 
+class Generic(unittest.TestCase):
+    def find(self, cards, konami, later=False):
+        return ac.generic_candidates(cards, {1}, {'Added Card'}, DECISIONS, konami, later)
+
+    def test_a_card_in_no_archetype_from_before_the_first_xyz_in_konami_id_order(self):
+        cards = [card(1, 'Game Card'), card(10, 'Maxx "C"'), card(11, 'Droll & Lock Bird'), card(12, 'Gagaga Magician', kind=0x800021),
+                 card(13, 'Tour Guide From the Underworld'), card(14, 'Fusion Gate', FUSION)]
+        konami = {1: 4000, 10: 9300, 11: 9200, 12: 9575, 13: 9702, 14: 9100}
+        self.assertEqual(self.find(cards, konami), (9575, ['Fusion Gate', 'Droll & Lock Bird', 'Maxx "C"']))
+        self.assertEqual(self.find(cards, konami, later=True), (9575, ['Tour Guide From the Underworld']))
+
+    def test_archetype_members_later_series_added_cards_and_cards_without_a_konami_id_are_left_out(self):
+        cards = [card(12, 'Gagaga Magician', kind=0x800021), card(20, 'Elemental HERO Neos Alius', E_HERO),
+                 card(21, 'Hi-Speedroid Kendama', SPEEDROID), card(22, 'Added Card'), card(23, 'Anime Only'),
+                 card(24, 'Alt Art', alias=10), card(25, 'Token', kind=0x4011)]
+        konami = {12: 9575, 20: 5000, 21: 5001, 22: 5002, 24: 5003, 25: 5004}
+        self.assertEqual(self.find(cards, konami), (9575, []))
+
+
 if __name__ == '__main__':
     unittest.main()

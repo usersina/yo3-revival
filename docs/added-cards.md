@@ -14,7 +14,7 @@ The first is **Shooting Quasar Dragon** (#75). This guide is for whoever adds th
 - [Anime-only cards](#anime-only-cards)
 - [Infinite ATK and LP](#infinite-atk-and-lp)
 - [Give it to players](#give-it-to-players)
-- [The archetypes' newer cards](#the-archetypes-newer-cards)
+- [Which cards to add](#which-cards-to-add)
 - [Add a batch](#add-a-batch)
 - [How it reaches the game](#how-it-reaches-the-game)
 - [Rules that never bend](#rules-that-never-bend)
@@ -340,56 +340,57 @@ out from LP, or makes an ∞ of its own (9,999,999), and a card whose ATK is "?"
 No pack holds an added card yet. A host gives it: `yo3-server give-cards PLAYER "Card Name" [--count N]` (or the admin
 panel's Accounts page); the player sees it at their next map visit.
 
-## The archetypes' newer cards
+## Which cards to add
 
-The owner's scope for printed cards (2026-12-07): every card of the Duel Monsters, GX and 5D's archetypes, printed in any
-year (Blue-Eyes Alternative White Dragon, Elemental HERO Brave Neos, Assault Blackwing), and none from ZEXAL on. An
-archetype is an EDOPro set code one of the game's cards carries; `engine/added/archetypes.tsv` decides each: `in`, `out`
-(a generic name group such as Fusion or Synchro, or a later series the game's cards only share a name with: Photon,
-Pendulum, Noble Knights) or `block` (a later series inside an `in` one: Speedroid inside -roid). `task cards:archetypes`
-(`tools/engine/archetype-cards.py`) lists the candidates, the game's own and the added cards left out, as a `--find-file`;
-`-- --by-archetype` groups them. It notes an archetype of the game's cards the table doesn't decide yet (after a data
-update): decide it. A card that is in no archetype (Tour Guide From the Underworld) is outside this scope.
+The owner's scope for printed cards: the Duel Monsters, GX and 5D's eras, never ZEXAL's mechanics. Four rules find the
+candidates, each a mode of `task cards:archetypes` (`tools/engine/archetype-cards.py`), whose output is a `--find-file`
+for [a batch](#add-a-batch). Every mode leaves out the game's own cards, the added ones, alternative artworks and the
+kinds the client can't show (Xyz, Link, Pendulum, Tokens); `--find` then says whether each card really fits.
 
-On 2026-12-07: 1,118 candidates in 157 archetypes; `--find` passes 1,069, 29 more need their Tokens in the same batch,
-and 20 have a Type the client has no card of (Cyberse, Wyrm). They leave 654 stand-in ids free. All were added the same day as rows 6394-7478 (1,085 with 11 Tokens), in 36
-batches in era order (each archetype by its first card's Konami id, so Duel Monsters' first), the row's note naming its
-batch ("DM/GX/5D's archetype batch N"); the scenario tests follow per batch, as for the anime-only batches below.
-Left out: Astral Kuriboh, Galactikuriboh, Sacrifice Level-Up and Cybersal Cyclone (their scripts are about Xyz or Link
-Monsters), Blackwing - Sudri the Phantom Glimmer (its Token is a Tuner, a kind the client has no card of) and the
-Mecha Phantom Beasts (ZEXAL, blocked in the table). Later that day the Wyrm cards (the four Metaphys) went in as batch 47
-and Sudri with its Token as batch 48, once the client learnt the new Types and the shown kinds (above); Cyberse stays out.
+| Mode                      | Finds                                                                                                       | Decided by                                                                                                                                                                                                                      | Example                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| (none) `[--by-archetype]` | every card of a game card's archetype, printed in any year                                                  | `engine/added/archetypes.tsv`, per EDOPro set code: `in`; `out` (a generic name group: Fusion, Synchro; or a later series the game's cards only share a name with, its reason starting "later": Photon, Gimmick Puppet); `block` (a later series inside an `in` one: Speedroid inside -roid) | Blue-Eyes Alternative White Dragon               |
+| `--named [--by-name]`     | cards that name a game card in quotes without being in its archetype                                        | `engine/added/named.tsv`, per named card: `in`; `out` (staples whose namers are mostly later: Polymerization); `skip` (one namer)                                                                                                | Dark Magical Circle, Kaibaman the Legend         |
+| `--supporters`            | cards in no `in` archetype that work with one: their script's `listed_series`, or a quoted name that has a ProjectIgnis SET_ constant | the archetype table                                                                                                                                                                                         | The White Stone of Ancients ("Blue-Eyes")        |
+| `--generic [--later]`     | cards in no archetype at all (a generic name group counts as none), printed before ZEXAL's first Xyz Monster: its Konami id, 9575, is the cut (the game's newest card is 9448). `--later`: the ones from the cut on | the era: the era's cards are candidates; later ones only by the owner's choice, card by card                                                                                                       | Maxx "C", Droll & Lock Bird; later: Tour Guide From the Underworld |
 
-The archetypes miss the cards that support one of the game's cards by its name alone: Dark Magical Circle, Kaibaman the
-Legend, Absolute Powerforce. `task cards:archetypes -- --named` lists them: printed cards whose text names a game card
-in quotes, decided per named card in `engine/added/named.tsv` (`in`; `out` for staples such as Polymerization or
-Mystical Space Typhoon, whose namers are mostly later series; `skip` for one namer). Later series' cards and the kinds
-the client can't show stay out, as above. On 2026-12-07: 293 candidates naming 118 of the game's cards; `--find`
-passes 288 (Chimera the Illusion Beast, Cornfield Coatl, Mirror Swordknight and Dark-Eyes Illusionist Faceless Mage
-are Illusion, Holactie the Creator of Light a Creator God). All 288 were added the same day as rows 7479-7766, in
-batches 37-45 ("DM/GX/5D's support batch N"), each card under the oldest game card it names. The five of the new Types
-followed in batch 47 (rows 7775-7786, with the Millennium Illusions and the Metaphys cards).
+A mode notes what its table doesn't decide yet (a game card's archetype or a named card, after a data update): decide it.
+Neither the tables nor the modes find an added card's own partners (`--named` reads only the game's names): check a
+Ritual Monster's Spell and a Contact Fusion's materials by hand.
 
-The batch tests (`crates/yo3-server/tests/archetype_01.rs` to `archetype_46.rs`, about 1,100 scenarios, the tiers of
-the anime-only batches below) found eight cards that only another card can Summon or play, and that card was missing:
-Light and Darkness Ritual (Black Luster Soldier - Soldier of Light and Darkness, Skull Archfiend of Chaos), Punishment
-Dragon (Enlightenment Dragon, Twilight Twin Dragons), ABC-Dragon Buster and its three Union pieces (A-to-Z-Dragon Buster
-Cannon) and the Voiceless Voice's Prayers and Lo (Skull Guardian, Protector of the Voiceless Voice). They were added as
-rows 7767-7774 (batch 46, "partner cards"). An added card's own partners are not found by `--named`, which reads only
-the game's names: check a Ritual Monster's Spell and a Contact Fusion's materials by hand.
+What each rule brought, and what it left out:
 
-Neither rule finds a card that supports an archetype without being in it: The White Stone of Ancients ("a "Blue-Eyes"
-monster") carries no set code, and "Blue-Eyes" is no game card's name. `task cards:archetypes -- --supporters` lists
-them: printed cards in no `in` archetype whose script lists one (`listed_series`) or whose text names one in quotes (a
-quoted name counts when ProjectIgnis has its SET_ constant: "Blue-Eyes" is `SET_BLUE_EYES`). An imported Blue-Eyes deck
-lost the Stone (2026-12-08); it was added as row 7791 (batch 49, `tests/archetype_49.rs`) with The Melody of Awakening
-Dragon and Dragon Revival Rhapsody, two Dragon cards in no archetype that the deck also needed (the scope leaves such
-cards out; these two the owner asked for). The same day `--supporters` listed 103 more: 100 were added as rows 7794-7894
-(batch 50, "DM/GX/5D's archetype supporters batch 50", era order) with Lefty Driver, the partner Righty Driver's effect
-Summons, tested in `tests/archetype_50_1.rs`-`archetype_50_4.rs` (the signature cards, the seeded 30% of the rest,
-`random.Random(50)`, and every card the fuzz flagged). Left out: Beast Magic Attack and Mythical Institution, whose effects
-are about Pendulum Mythical Beasts, and The Six Shinobi, which needs six "Six Samurai" on the field: the client has five
-Monster Zones.
+- **Archetypes (2026-12-07):** 1,118 candidates in 157 archetypes; `--find` passed 1,069, 29 more needed their Tokens in
+  the same batch, and 20 had a Type the client had no card of then (Cyberse, Wyrm). Added that day as rows 6394-7478
+  (1,085 with 11 Tokens) in batches 1-36, in era order (each archetype by its first card's Konami id), each row's note
+  naming its batch ("DM/GX/5D's archetype batch N"). Left out: Astral Kuriboh, Galactikuriboh, Sacrifice Level-Up and
+  Cybersal Cyclone (their scripts are about Xyz or Link Monsters) and the Mecha Phantom Beasts (ZEXAL, blocked). The Wyrm
+  cards (the four Metaphys) followed as batch 47 and Blackwing - Sudri the Phantom Glimmer with its Tuner Token as batch
+  48, once the client learnt the new Types and shown kinds ([above](#what-a-card-needs)); Cyberse stays out.
+- **Named cards (2026-12-07):** 293 candidates naming 118 game cards; `--find` passed 288, added as rows 7479-7766
+  (batches 37-45, "DM/GX/5D's support batch N", each card under the oldest game card it names). The five of the new
+  Types (Chimera the Illusion Beast, Cornfield Coatl, Mirror Swordknight, Dark-Eyes Illusionist Faceless Mage; Holactie
+  the Creator of Light) followed in batch 47.
+- **Partner cards (2026-12-07):** the batch tests (`tests/archetype_01.rs` to `archetype_46.rs`, about 1,100 scenarios in
+  the [anime batches' tiers](#add-a-batch)) found eight cards that only a missing card can Summon or play: Light and
+  Darkness Ritual, Punishment Dragon, ABC-Dragon Buster and its three Union pieces, and the Voiceless Voice's Prayers and
+  Lo. Added as rows 7767-7774 (batch 46).
+- **Supporters (2026-12-08):** an imported Blue-Eyes deck lost The White Stone of Ancients, The Melody of Awakening Dragon
+  and Dragon Revival Rhapsody, added as rows 7791-7793 (batch 49; the last two are generic Dragon cards the owner asked
+  for). `--supporters` then listed 103: 100 went in as rows 7794-7894 (batch 50, with Lefty Driver, whom Righty Driver
+  Summons), tested in `tests/archetype_50_1.rs`-`archetype_50_4.rs`. Left out: Beast Magic Attack and Mythical
+  Institution (about Pendulum Mythical Beasts) and The Six Shinobi (six "Six Samurai" on the field; the client has five
+  Monster Zones).
+- **Generic cards (2026-12-09, not added yet):** `--generic` lists 120, the era's cards Konami never put in the game
+  (OCG-only cards, promos, the last sets before it closed). Three are about Xyz (Xyz Energy and Reinforced Space, whose
+  scripts use Xyz Materials, and Xyz Effect) and stay out. Of the other 117, `--find` passes 106; the 11 left each make a
+  Token the client has no card of, and pass with their 13 Tokens in the same batch (Praying Mantis' Baby Mantis Token,
+  Division's Machine Tokens…). Nine-Tailed Fox's anime version makes a Fox Token of a Type the client has no card of: it
+  plays its printed effect with anime cards on too (`Kept` in `engine/anime/cards.tsv`, as Gathering Light). The 117
+  keep their own Konami ids (all below 16384); only the 13 Tokens take stand-in ids. `--generic --later` lists 5,601 since ZEXAL (Tour Guide From the Underworld,
+  Ash Blossom & Joyous Spring, Infinite Impermanence): too many, and too far past the game's balance, to add as a
+  block; the owner picks from them. Most of the era's well-known staples are already the game's (Effect Veiler, Gorz the
+  Emissary of Darkness, Tragoedia, Fiendish Chain).
 
 ## Add a batch
 

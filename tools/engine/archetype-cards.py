@@ -6,6 +6,7 @@
     tools/engine/archetype-cards.py --archetype 0x3008 [0xdd...]   only these archetypes' candidates
     tools/engine/archetype-cards.py --named [--by-name]   the support cards that name a game card, outside any archetype
     tools/engine/archetype-cards.py --supporters [--by-archetype]   the cards that work with an archetype, outside it
+    tools/engine/archetype-cards.py --generic [--later]   the cards in no archetype, of the game's era (or after it)
 
 The scope is the owner's (2026-12-07): the cards of the Duel Monsters, GX and 5D's archetypes, printed in any year. An
 archetype is an EDOPro set code that at least one of the game's cards carries; engine/added/archetypes.tsv decides each
@@ -29,10 +30,17 @@ other series), and `skip` rows name a namer that is never a candidate. A namer i
 Eyes of Blue). A quoted name counts when ProjectIgnis has a SET_ constant of that spelling. Supporting a later series
 inside an `in` archetype (Speedroid) doesn't count, and the kinds the client can't show are left out.
 
+--generic lists the fourth: printed cards in no archetype at all (Maxx "C", Droll & Lock Bird, Promotion), of the game's
+era: before ZEXAL, whose first Xyz Monster's Konami id is the cut (9575; the game's newest card is 9448). Cards in a
+generic name group (an `out` archetype not marked later: Fusion Gate) count as in none. With --later it lists the ones
+from the cut on (Tour Guide From the Underworld): thousands, for the owner to pick from one by one. Konami ids come
+from the pinned engine/card-ids.json; a card without one (never printed in English) is left out.
+
 Needs the pinned data (engine/fetch.sh).
 """
 import argparse
 import csv
+import json
 import os
 import re
 import sqlite3
@@ -162,6 +170,30 @@ def supporter_candidates(cards, game, added, decisions, scripts, texts, constant
     return {g: sorted(set(names)) for g, names in found.items()}
 
 
+def generic_candidates(cards, game, added, decisions, konami, later=False):
+    """(first Xyz's Konami id, [name...] in Konami id order): printed cards in no `in` or `block` archetype and no later
+    series (Tour Guide From the Underworld, Maxx "C"), printed before ZEXAL's first Xyz Monster, which is the cut: the first
+    Xyz Monster's Konami id. `later` lists the ones from the cut on instead. `konami` is {id: Konami id}; a card without one
+    (not printed in English) is left out, as are the kinds the client can't show."""
+    taken = [g for g, d in decisions.items() if d[0] in ('in', 'block') or (d[0] == 'out' and d[2].startswith('later'))]
+    cut = min(konami[cid] for cid, alias, _, kind, _ in cards if kind & XYZ and not alias and cid in konami)
+    found = []
+    for cid, alias, setcode, kind, name in cards:
+        if alias or kind & NEVER or cid in game or name in added or cid not in konami or (konami[cid] >= cut) != later:
+            continue
+        if any(is_set(c, g) for c in set_codes(setcode) for g in taken):
+            continue
+        found.append((konami[cid], name))
+    return cut, [name for _, name in sorted(found)]
+
+
+def read_konami():
+    """{id: Konami id} from the pinned engine/card-ids.json."""
+    with open(os.path.join(ENGINE, 'card-ids.json'), encoding='utf-8') as f:
+        data = json.load(f)['data']
+    return {c['id']: m['konami_id'] for c in data for m in c.get('misc_info', []) if 'konami_id' in m}
+
+
 def read_scripts(constants):
     """{id: [set codes]} of every official script that lists archetypes."""
     out = {}
@@ -204,6 +236,9 @@ def main(argv=None):
     p.add_argument('--by-name', action='store_true', help='with --named: group them under the card they name')
     p.add_argument('--supporters', action='store_true',
                    help="the cards in no `in` archetype whose script works with one (listed_series): The White Stone of Ancients")
+    p.add_argument('--generic', action='store_true',
+                   help='the cards in no archetype printed before the first Xyz Monster, in Konami id order: Maxx "C"')
+    p.add_argument('--later', action='store_true', help='with --generic: the ones from the first Xyz Monster on')
     p.add_argument('--named-table', default=os.path.join(ENGINE, 'added', 'named.tsv'), help=argparse.SUPPRESS)
     p.add_argument('--table', default=os.path.join(ENGINE, 'added', 'archetypes.tsv'), help=argparse.SUPPRESS)
     a = p.parse_args(argv)
@@ -213,6 +248,12 @@ def main(argv=None):
     cards, game, added = load()
     for g in unknown(cards, game, decisions):
         print(f'note: archetype {g:#06x} is not in {os.path.relpath(a.table, ROOT)}: decide it', file=sys.stderr)
+    if a.generic:
+        cut, names = generic_candidates(cards, game, added, decisions, read_konami(), a.later)
+        print('\n'.join(names))
+        print(f'{len(names)} candidates in no archetype, {"from" if a.later else "before"} Konami id {cut} (the first Xyz Monster)',
+              file=sys.stderr)
+        return
     if a.named:
         db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
         texts = dict(db.execute('select id, desc from texts'))
