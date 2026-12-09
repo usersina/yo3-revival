@@ -434,8 +434,16 @@ release's engine (the header names the server version):
 python3 tools/monkey/duel-replay.py --recording recordings/pinned/20261122-075334-001.jsonl.gz --engine engine
 ```
 
-It replays the duel call by call and says PASS when every answer matches; from there the problem gets a scenario test
-([development](development.md#which-tool-sees-what)). Delete pinned recordings by hand once their reports are closed.
+It replays the duel call by call and says PASS when every answer matches. From a source checkout, the same recording
+also runs under the duel check, which says whether what the player saw kept with the engine at every step (duels
+against the computer, recordings from v0.1.44 on):
+
+```bash
+YO3_RECORDING=recordings/pinned/20261122-075334-001.jsonl.gz cargo nextest run --release -p yo3-server --test recording_check --no-capture
+```
+
+When both pass, the player saw the duel the rules engine played: a problem left is in a card's script or on the
+screen, and gets a scenario test ([development](development.md#which-tool-sees-what)). Delete pinned recordings by hand once their reports are closed.
 
 To see an NPC duel's recording on the game's screen, start a test server with `--duel-replay FILE` and start a duel
 against any NPC: the duel is dealt from the recording (seed, both decks in their dealt order, the field, LP, who goes

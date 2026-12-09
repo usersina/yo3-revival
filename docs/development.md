@@ -330,6 +330,7 @@ the [working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md#
 | `vclient.sh shot`, `pixel` | The rendered frame, or one pixel's colour | Final visual checks, Flash-only prompts, animations | Needs reading an image; a pixel is only a colour |
 | Duel check (`--duel-check`), native checkpoints, `duel-report.py` | The server's model of each client, the engine, and the client's own card manager, compared after every step; the summon commands' order (`duelcheck/summon.rs`) | State drift between engine, server and client; summon commands in an order the client's animations crash on | Rendering, menus, animations themselves |
 | Duel replay (`duel-replay.py`) | The engine run again on the recorded inputs: any duel's recording (`--recording`, every duel writes one; a player's `bug` pins it) or a `--duel-check` session's log | Reproducing an engine-side problem exactly, a player's reported duel included | Mouse input and the client |
+| Recording check (`tests/recording_check.rs`, `YO3_RECORDING=FILE`) | A duel against the computer's recording played again under the duel check: the engine on the recorded deal and answers, the translator and the model of the player's client (the opponent's cards hidden) checked after every step | Whether what a player saw in a real duel kept with the engine, without the client or `--duel-check` on: a player's `bug` report, a duel someone asks about | Rendering and menus; duels between players and tag duels; recordings before v0.1.44 (no team in the header) |
 | Live duel replay (`--duel-replay FILE`) | An NPC duel's recording dealt again on the real client: the seed, dealt decks, field, LP, turn order and the NPC's answers | Bringing a client-side problem back in the same duel state (a crash, a wrong screen) | The player's own clicks and their timing: made by hand; NPC duels only |
 | Self-play tests (`duel_check.rs`, card sweep, real-deck sweep, `npc_bot.rs`) | Thousands of duel steps through translator and engine, offline | Regressions after translator, engine or bot changes | The real client; situations random play rarely reaches (`tools/engine/coverage.py` lists the cards it never exercised) |
 | Scenario tests (`duelcheck::scenario`: `card_scenarios.rs`, `junk_warrior.rs`) | One card's situation played by plan through the real core, both seats' client models checked every step | That an effect does what its text says, and the client sees it | The real client's screen |
@@ -468,6 +469,8 @@ python3 tools/monkey/duel-report.py --server SERVER.log --client GAME_A.log GAME
 python3 tools/monkey/duel-replay.py --server SERVER.log
 python3 tools/monkey/duel-replay.py --server SERVER.log --duel 1
 python3 tools/monkey/duel-replay.py --recording DATA/recordings/pinned/ID.jsonl.gz   # any duel the server recorded
+# the same duel under the duel check: the client's view against the engine's, step by step (duels against the computer)
+YO3_RECORDING=DATA/recordings/pinned/ID.jsonl.gz cargo nextest run --release -p yo3-server --test recording_check --no-capture
 ```
 
 The report fails on missing/failed checkpoints and reports coverage gaps. Replay requires the same engine program, card

@@ -305,6 +305,7 @@ python3 tools/monkey/duel-report.py --server SERVER.log --client GAME_A.log GAME
 python3 tools/monkey/duel-replay.py --server SERVER.log                  # list engine recording IDs in one session
 python3 tools/monkey/duel-replay.py --server SERVER.log --duel 1         # replay exact recorded inputs/answers
 python3 tools/monkey/duel-replay.py --recording DATA/recordings/pinned/ID.jsonl.gz   # a duel the server recorded (a player's `bug`)
+YO3_RECORDING=FILE cargo nextest run --release -p yo3-server --test recording_check --no-capture   # that duel under the duel check
 #   Requires the identical engine program and files; replays the engine, not the UI. Includes exact shuffled deck order.
 ```
 

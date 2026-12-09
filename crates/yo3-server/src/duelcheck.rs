@@ -1051,6 +1051,9 @@ pub mod selfplay {
         pub llm_plan: Option<crate::llm_brain::Plan>,
         /// Tag duels (#97): each engine team's partner's (main, extra) as CARD_Prop rows.
         pub partners: Option<[(Vec<u16>, Vec<u16>); 2]>,
+        /// A recorded duel played again under the check ([`play_recording`]): its deal, LP and skills start the engine,
+        /// and its answers, both sides', answer every prompt.
+        pub replay: Option<std::sync::Arc<crate::recordings::Recorded>>,
     }
 
     /// The cards the reviewed anime map approves, by what a deck keeps them in (Konami ids), for self-play with the
@@ -1188,6 +1191,7 @@ pub mod selfplay {
             focus: None,
             bots: None, random_brain: None, llm_plan: None,
             partners: None,
+            replay: None,
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
     }
@@ -1213,6 +1217,7 @@ pub mod selfplay {
             focus: None,
             bots: None, random_brain: None, llm_plan: None,
             partners: Some(partners),
+            replay: None,
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
     }
@@ -1239,6 +1244,7 @@ pub mod selfplay {
             focus: None,
             bots: None, random_brain: None, llm_plan: None,
             partners: None,
+            replay: None,
         };
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, hidden)
     }
@@ -1357,6 +1363,7 @@ pub mod selfplay {
             focus: None,
             bots: None, random_brain: None, llm_plan: None,
             partners: None,
+            replay: None,
         })
     }
 
@@ -1368,7 +1375,7 @@ pub mod selfplay {
         } else {
             let (cards, tokens) = plain_cards(dir, &decks);
             CardData { cards, tokens, names: HashMap::new(), tuners: tuners(dir, &decks, false)?, anime: false,
-                house: crate::engine::House::OFFICIAL, expect: HashMap::new(), lp: None, focus: None, bots: None, random_brain: None, llm_plan: None, partners: None }
+                house: crate::engine::House::OFFICIAL, expect: HashMap::new(), lp: None, focus: None, bots: None, random_brain: None, llm_plan: None, partners: None, replay: None }
         };
         data.focus = Some(card);
         play_with(dir, seed, decks, &data, [&[card], &[]], (seed % 2) as usize, false)
@@ -1485,7 +1492,7 @@ pub mod selfplay {
         let mut opening = vec![setup(first, &deck(mine), &deck(theirs))];
         opening.extend(table);
         // Every fourth duel starts low, so that duels reach their end too.
-        let lp = data.lp.unwrap_or(if seed.is_multiple_of(4) { 2000 } else { 8000 });
+        let lp = data.replay.as_ref().map(|r| r.lp).or(data.lp).unwrap_or(if seed.is_multiple_of(4) { 2000 } else { 8000 });
         opening.extend(t.opening(lp));
         opening.extend(piles());
         opening.extend(t.tag_opening());
@@ -1526,7 +1533,12 @@ pub mod selfplay {
             }
             engine.tag_partners([(ids(&decks[0]), ids(&p[0].1)), (ids(&decks[1]), ids(&p[1].1))]);
         }
-        let mut answer = engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &data.names, &skills);
+        // A recording's duel starts as it started (its decks are already in their dealt order), and its answers follow.
+        let mut recorded = data.replay.as_ref().map(|r| r.answers.iter());
+        let mut answer = match &data.replay {
+            Some(r) => engine.new_duel_replayed(r, &data.names),
+            None => engine.new_duel_with(seed, lp, [(&m0, &e0), (&m1, &e1)], &data.names, &skills),
+        };
         let mut played = Played::default();
         let mut links = super::promises::Links::default();
         let mut effects = Effects::default();
@@ -1716,6 +1728,21 @@ pub mod selfplay {
                 actions += 1;
                 data.focus.and_then(|card| focused_answer(&last, &mut rng, card)).unwrap_or_else(|| random_answer(&last, &mut rng, actions > ACTIONS_PER_TURN))
             };
+            // A recording's answer, both sides': the duel as it was played. One answer short ends the check there.
+            if let Some(answers) = recorded.as_mut() {
+                let Some(json) = answers.next() else {
+                    played.ended = false;
+                    return Ok(played);
+                };
+                if json["type"].as_u64() == Some(crate::ocg::resp::BATTLECMD)
+                    && let Some(action) = json["action"].as_u64()
+                {
+                    t.answered(&last, &Response::BattleCmd { action, index: json["index"].as_u64().map(|i| i as usize) });
+                }
+                asked = std::time::Instant::now();
+                answer = engine.respond(json.clone());
+                continue;
+            }
             // The bot, when it plays (not for a refused answer: the safe one then).
             let style = data.bots.as_ref().filter(|_| retries == 0)
                 .and_then(|styles| Ask::lenient(&last).ok().flatten().map(|a| styles[(a.player() as usize).min(1)].clone()));
@@ -1809,6 +1836,31 @@ pub mod selfplay {
         data.random_brain = random;
         data.llm_plan = plan;
         play_with(dir, seed, decks, &data, [&[], &[]], client_team, false)
+    }
+
+    /// A recorded duel against the computer (`crate::recordings`, every duel's `recordings/` file and a player's `bug`
+    /// report) played again under the duel check: the same deal, LP and skills, and the recorded answers, both sides',
+    /// so the engine plays it exactly; the translator and the model of the client follow it, the client on
+    /// `player_team` with the opponent's hidden cards hidden, as in the live duel. `anime`: the recording's header.
+    /// Err names the first step where the client's view left the engine's, as the self-play's do.
+    pub fn play_recording(dir: &Path, r: crate::recordings::Recorded, anime: bool, player_team: usize) -> Result<Played, String> {
+        if r.field.as_array().is_some_and(|f| !f.is_empty()) {
+            return Err("a duel started with cards in place (--duel-field): not checked".into());
+        }
+        let decks: [(&[u16], &[u16]); 2] = [(&r.decks[0].0, &r.decks[0].1), (&r.decks[1].0, &r.decks[1].1)];
+        let mut data = if anime {
+            anime_data(dir, &decks, |_| {}, None)?
+        } else {
+            let (mut cards, mut tokens) = plain_cards(dir, &decks);
+            let (token_cards, token_names) = client_tokens(dir)?;
+            cards.extend(token_cards);
+            tokens.extend(token_names);
+            CardData { cards, tokens, tuners: tuners(dir, &decks, false)?, ..CardData::default() }
+        };
+        data.names = crate::duelcheck::scenario::card_names();
+        let seed = r.seed;
+        data.replay = Some(std::sync::Arc::new(r.clone()));
+        play_with(dir, seed, decks, &data, [&[], &[]], player_team, true)
     }
 
     /// One engine message in a few words, for failure reports.
