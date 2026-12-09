@@ -3,7 +3,10 @@
 //! search it and the Fusion it brings, Dark Alligator and Dragonecro Nethersoul Dragon), the Token makers (Guivre's Wyvern Token,
 //! Dragonecro's Dark Soul Token, Dark Alligator's Alligator Tokens) and a seeded 30% sample (`random.Random(51)`). Printed cards,
 //! anime off (`Scenario::start_field`); each effect goes through the real core with both seats' client models checked after every
-//! step, so a Token that reaches the field with the wrong stats, or one the client can't follow, fails here.
+//! step, so a Token that reaches the field with the wrong stats, or one the client can't follow, fails here. The second half
+//! (end of the file) holds the effects first left untested: Urubonus' Tribute of another monster, Dark Alligator's battle
+//! destruction and two Tributes, Poisonous Viper's banished branch, Ghost Fusion's Deck and Graveyard materials and Dragonecro's
+//! "Must first be Fusion Summoned".
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -584,4 +587,117 @@ fn dd_destroyer_destroys_a_card_when_it_is_banished_from_the_field() {
     clean(&s);
     assert_eq!((s.count(0, "removed", destroyer), s.count(0, "mzone", destroyer)), (1, 0), "{}", s.context());
     assert_eq!(s.count(1, "grave", WARWOLF), 1, "{}", s.context());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The effects first left untested
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Urubonus: "You can Tribute 1 monster; all monsters your opponent currently controls lose ATK/DEF equal to the original ATK of
+/// the Tributed monster." Armored Lizard (1500) is Tributed, not Urubonus: Blue-Eyes has 3000 - 300 - 1500 = 1200 and Urubonus
+/// stays. The Tribute is a cost chosen one card at a time (`SELECT_UNSELECT_CARD`), which `prefer` answers only with `prefer_most`.
+#[test]
+fn urubonus_tributes_another_monster_to_take_its_attack_from_the_opponents_monsters() {
+    let (urubonus, lizard, bewd) = (card("Urubonus, the Avatar of Malice"), card("Armored Lizard"), card("Blue-Eyes White Dragon"));
+    let Some(mut s) = field(&[mon(0, urubonus), mon(0, lizard), mon(1, bewd)]) else { return };
+    s.prefer(&[(0, lizard)]);
+    s.prefer_most(true);
+    s.run(&[Activate(urubonus)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "grave", lizard), s.count(0, "mzone", urubonus)), (1, 1), "{}", s.context());
+    assert_eq!(s.attack_of(1, bewd), Some(1200), "{}", s.context());
+}
+
+/// Dark Alligator: "If this Tribute Summoned card is destroyed by battle ...: You can add 1 Reptile monster from your Deck to your
+/// hand." The Alligator (2500) is Tribute Summoned and team 1's Blue-Eyes White Dragon (3000) destroys it in battle; Beaked Snake comes from the Deck.
+#[test]
+fn dark_alligator_adds_a_reptile_when_a_tribute_summoned_one_is_destroyed_by_battle() {
+    let (alligator, lizard, snake, bewd) =
+        (card("Dark Alligator"), card("Armored Lizard"), card("Beaked Snake"), card("Blue-Eyes White Dragon"));
+    let Some(mut s) = field(&buried(&[hand(0, alligator), mon(0, lizard), deck(0, snake), mon(1, bewd)])) else { return };
+    s.prefer(&[(0, lizard), (0, FILLER), (1, FILLER)]);
+    s.run_both([&[Summon(alligator), Chain(alligator), EndTurn], &[EndTurn, Attack(bewd)]]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "grave", alligator), 1, "destroyed by Blue-Eyes: {}", s.context());
+    assert_eq!(s.count(0, "hand", snake), 1, "{}", s.context());
+}
+
+/// Dark Alligator: Tokens "up to the number of Reptile monsters Tributed". Armored Lizard and Beaked Snake (Level 4 and 3) are both
+/// Tributed for the Level 8: two Alligator Tokens.
+#[test]
+fn dark_alligator_makes_two_tokens_for_two_reptiles_tributed() {
+    let (alligator, lizard, snake, token) =
+        (card("Dark Alligator"), card("Armored Lizard"), card("Beaked Snake"), card("Alligator Token"));
+    let Some(mut s) = field(&[hand(0, alligator), mon(0, lizard), mon(0, snake)]) else { return };
+    s.prefer(&[(0, lizard), (0, snake)]);
+    s.prefer_most(true);
+    s.run(&[Summon(alligator), Chain(alligator)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "grave", lizard), s.count(0, "grave", snake)), (1, 1), "{}", s.context());
+    assert_eq!((s.count(0, "mzone", alligator), s.count(0, "mzone", token)), (1, 2), "{}", s.context());
+}
+
+/// Poisonous Viper: "If this card is banished ...: You can target 1 Set Spell/Trap your opponent controls; destroy it." Soul Release
+/// banishes the Viper from the Graveyard; team 1's Set Mystical Space Typhoon is destroyed.
+#[test]
+fn poisonous_viper_destroys_a_set_spell_when_it_is_banished() {
+    let (viper, release) = (card("Poisonous Viper"), card("Soul Release"));
+    let Some(mut s) = field(&[grave(0, viper), hand(0, release), set(1, MST)]) else { return };
+    s.prefer(&[(0, viper)]);
+    s.run(&[Activate(release), Chain(viper)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "removed", viper), 1, "{}", s.context());
+    assert_eq!((s.count(1, "grave", MST), s.count(1, "szone", MST)), (1, 0), "{}", s.context());
+}
+
+/// Ghost Fusion: "you can also banish up to 1 Zombie monster from your hand, Deck, or GY as material." The Zombie is in the Deck
+/// (team 0 is behind after the Viper's burn): it is banished.
+#[test]
+fn ghost_fusion_banishes_a_zombie_from_the_deck_while_behind_in_life_points() {
+    let (fusion, dragonecro, wood, armored, viper) = (
+        card("Ghost Fusion"),
+        card("Dragonecro Nethersoul Dragon"),
+        card("Wood Remains"),
+        card("Armored Zombie"),
+        card("Poisonous Viper"),
+    );
+    let Some(mut s) = field_extra(&[dragonecro], &buried(&[hand(0, fusion), mon(0, wood), deck(0, armored), mon(0, viper)])) else { return };
+    s.prefer(&[(0, armored), (0, FILLER), (1, FILLER)]); // the hand-size discard still takes Imps, not the Fusion
+    s.run_both([&[EndTurn, Activate(fusion)], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert!(s.lp(0) < s.lp(1), "behind in Life Points: {}", s.context());
+    assert_eq!(s.count(0, "mzone", dragonecro), 1, "{}", s.context());
+    assert_eq!((s.count(0, "removed", armored), s.count(0, "grave", wood)), (1, 1), "the Deck's Zombie is banished: {}", s.context());
+}
+
+/// Ghost Fusion: the same, with the Zombie in the Graveyard: it is banished, not sent again.
+#[test]
+fn ghost_fusion_banishes_a_zombie_from_the_graveyard_while_behind_in_life_points() {
+    let (fusion, dragonecro, wood, armored, viper) = (
+        card("Ghost Fusion"),
+        card("Dragonecro Nethersoul Dragon"),
+        card("Wood Remains"),
+        card("Armored Zombie"),
+        card("Poisonous Viper"),
+    );
+    let Some(mut s) = field_extra(&[dragonecro], &[hand(0, fusion), mon(0, wood), grave(0, armored), mon(0, viper)]) else { return };
+    s.prefer(&[(0, armored), (0, FILLER), (1, FILLER)]); // the hand-size discard still takes Imps, not the Fusion
+    s.run_both([&[EndTurn, Activate(fusion)], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert!(s.lp(0) < s.lp(1), "behind in Life Points: {}", s.context());
+    assert_eq!(s.count(0, "mzone", dragonecro), 1, "{}", s.context());
+    assert_eq!((s.count(0, "removed", armored), s.count(0, "grave", armored)), (1, 0), "{}", s.context());
+}
+
+/// Dragonecro Nethersoul Dragon: "Must first be Fusion Summoned." It lies in the Graveyard next to Wood Remains, which Monster
+/// Reborn can bring back and Dragonecro it cannot.
+#[test]
+fn dragonecro_cannot_be_special_summoned_without_a_fusion_summon() {
+    let (dragonecro, wood, reborn) = (card("Dragonecro Nethersoul Dragon"), card("Wood Remains"), card("Monster Reborn"));
+    let Some(mut s) = field(&[grave(0, dragonecro), grave(0, wood), hand(0, reborn)]) else { return };
+    s.prefer(&[(0, dragonecro), (0, wood)]);
+    s.run(&[Activate(reborn)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", wood), 1, "{}", s.context());
+    assert_eq!((s.count(0, "mzone", dragonecro), s.count(0, "grave", dragonecro)), (0, 1), "{}", s.context());
 }

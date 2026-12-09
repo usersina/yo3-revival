@@ -5,6 +5,8 @@
 //! Votis' second copy, Enma's Judgment's five Zombies) is a legal no-op there; each test here sets the board the effect asks for
 //! and checks what it really does, and the doc comment of a flagged "promised, never done" says which it was. Printed cards, anime
 //! off (`Scenario::start_field`); each effect goes through the real core with both seats' client models checked after every step.
+//! Later additions: Red Lotus King answering the opponent's real Special Summon (Monster Reborn), Burgundy's 400 for each card of a
+//! simultaneous discard (Card Destruction) and Votis' End Phase effect putting the three cards back in the order given.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 use yo3_server::ocg::msg;
@@ -143,6 +145,21 @@ fn burgundy_burns_400_for_each_card_the_opponent_discards_by_an_effect() {
     assert_eq!(hand_len(&s, 1), before - 2, "{}", s.context());
     assert_eq!(s.lp(1), 7600, "400 for the discard that opened the window: {}", s.context());
     assert_eq!(s.lp(0), 7000, "the 1000 LP of the cost: {}", s.context());
+}
+
+/// Burgundy: "...You can inflict 400 damage to your opponent for each card discarded." Card Destruction makes both players
+/// discard their whole hands in one event: every card of team 1's hand is 400 damage, and team 0's own discards do not count.
+#[test]
+fn burgundy_burns_400_for_each_card_discarded_in_one_event() {
+    let (burgundy, destruction) = (card("Burgundy the Magic Elf"), card("Card Destruction"));
+    let Some(mut s) = field(&[mon(0, burgundy), hand(0, destruction)]) else { return };
+    let discarded = hand_len(&s, 1) as i64;
+    assert!(discarded >= 2, "{}", s.context());
+    s.run(&[Activate(destruction), Chain(burgundy)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(1, "grave", FILLER) as i64, discarded, "all of team 1's hand was discarded: {}", s.context());
+    assert_eq!(s.lp(1), 8000 - 400 * discarded, "400 for each card, once: {}", s.context());
+    assert_eq!(s.lp(0), 8000, "{}", s.context());
 }
 
 /// Burgundy: "When this card is destroyed by battle and sent to the GY: You can discard 1 random card from your opponent's hand."
@@ -744,4 +761,53 @@ fn votis_sorts_the_top_of_the_deck_in_the_end_phase_when_it_was_destroyed_the_tu
     clean(&s);
     assert_eq!(s.count(0, "grave", votis), 1, "{}", s.context());
     assert!(s.prompts.contains(&(0, msg::SORT_CARD)), "the three cards were put in order: {:?}", s.prompts);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Red Lotus King, Flame Crime: the opponent's Special Summoned monster
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Red Lotus King: "...or your opponent controls a Special Summoned monster": team 1's Monster Reborn brings Warwolf back in its
+/// own Main Phase; the King answers from team 0's hand and its own Special Summon burns 400 (itself, one FIRE monster).
+#[test]
+fn red_lotus_king_answers_the_opponents_special_summon() {
+    let king = card("Red Lotus King, Flame Crime");
+    let Some(mut s) = field(&[hand(0, king), hand(1, MONSTER_REBORN), grave(1, WARWOLF)]) else { return };
+    s.prefer(&[(1, WARWOLF), (0, FILLER), (1, FILLER)]);
+    s.run_both([&[EndTurn], &[]]).unwrap();
+    s.run_both([&[Chain(king), Chain(king)], &[Activate(MONSTER_REBORN)]]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(1, "mzone", WARWOLF), 1, "{}", s.context());
+    assert_eq!((s.count(0, "mzone", king), s.count(0, "hand", king)), (1, 0), "{}", s.context());
+    assert_eq!(s.lp(1), 7600, "{}", s.context());
+}
+
+/// Votis: the End Phase effect puts the three excavated cards back "in any order". The prompt lists them top first (Warwolf,
+/// Giant Soldier, Psychic Commander in some order); answered with the reverse order, the card that was third is drawn in team 0's
+/// next Draw Phase, and with the engine's own order (the control) the one that was first.
+#[test]
+fn votis_puts_the_excavated_cards_back_in_the_order_chosen() {
+    use yo3_server::ocg::Response;
+    let votis = card("Votis");
+    let trio = [WARWOLF, GIANT_SOLDIER, PSYCHIC_COMMANDER];
+    let spawns = buried(&[deck(0, trio[0]), deck(0, trio[1]), deck(0, trio[2]), hand(0, votis), hand(0, DARK_HOLE), mon(1, FILLER)]);
+    let drawn = |order: Option<serde_json::Value>| -> (Vec<u64>, Vec<u16>) {
+        let mut s = field(&spawns).unwrap();
+        s.decline(&[votis]); // the Summon's excavation is left alone: the three cards on top stay the three on top
+        s.run_to(&[Summon(votis), Activate(DARK_HOLE), Chain(votis), EndTurn], |p| p["type"] == msg::SORT_CARD).unwrap();
+        let listed: Vec<u64> = s.prompt()["cards"].as_array().unwrap().iter().map(|c| c["cid"].as_u64().unwrap()).collect();
+        s.respond(Response::Sort(order).json()).unwrap();
+        s.run_both([&[], &[EndTurn]]).unwrap();
+        clean(&s);
+        assert_eq!(s.count(0, "grave", votis), 1, "{}", s.context());
+        (listed, trio.into_iter().filter(|c| s.count(0, "hand", *c) == 1).collect())
+    };
+    let (listed, kept) = drawn(None);
+    assert_eq!(kept.len(), 1, "one of the three is the turn's draw: {kept:?}");
+    assert_eq!(listed.len(), 3, "{listed:?}");
+    assert_eq!(u64::from(kept[0]), listed[0], "the engine's own order keeps the first on top: {listed:?}");
+    let (listed2, reversed) = drawn(Some(serde_json::json!([2, 1, 0])));
+    assert_eq!(listed2, listed, "the same duel, the same top three");
+    assert_eq!(reversed.len(), 1, "{reversed:?}");
+    assert_eq!(u64::from(reversed[0]), listed[2], "the reverse order puts the third on top: {listed:?}");
 }

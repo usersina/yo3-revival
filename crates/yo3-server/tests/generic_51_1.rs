@@ -3,7 +3,9 @@
 //! Promotion, Gilti-Gearfried the Magical Steel Knight, Cassimolar), every Token maker of the group (Praying Mantis, Tellus the
 //! Little Angel, Armament Reincarnation, Motor Shell, Nine-Tailed Fox, Wish Dragon, Twin Pillars of Ice: the Token reaches the
 //! field and both seats' client models stay clean) and a seeded 30% sample (`random.Random(51)`: Learning Elf, Haunted Shrine,
-//! Black Mamba). Printed cards, anime off (`Scenario::start_field`); each effect goes through the real core with both seats'
+//! Black Mamba), then the Special Summon locks (Tellus, Twin Pillars of Ice, Wish Dragon printed and anime, Armament
+//! Reincarnation: a control without the effect, then the effect) and the optional clauses of Light Law Medium and Cassimolar turned
+//! down (`Scenario::decline`). Printed cards, anime off (`Scenario::start_field`); each effect goes through the real core with both seats'
 //! client models checked after every step. Three tests turn the anime cards on (`Scenario::start_anime_field`): Motor Shell's and
 //! Wish Dragon's anime versions make their own anime Tokens, and Nine-Tailed Fox, whose anime version is Kept (its anime Fox
 //! Token has a Type the client can't show), plays its printed effect.
@@ -31,6 +33,7 @@ const BABY_MANTIS_TOKEN: u16 = 13167;
 const MOTOR_PARTS_TOKEN: u16 = 13204; // Motor Shell's anime Token
 const PRINTED_DRAGON_TOKEN: u16 = 13258;
 const ANIME_DRAGON_TOKEN: u16 = 13259; // Wish Dragon's anime Token
+const MONSTER_REBORN: u16 = 4842; // Special Summons a monster from either Graveyard
 
 fn clean(s: &Scenario) {
     assert!(s.problems.is_empty(), "the client's view left the engine's: {:#?}", s.problems);
@@ -68,6 +71,13 @@ fn field(spawns: &[Spawn]) -> Option<Scenario> { start(false, [&[], &[]], spawns
 fn field_extra(extra: &[u16], spawns: &[Spawn]) -> Option<Scenario> { start(false, [extra, &[]], spawns) }
 
 fn anime_field(spawns: &[Spawn]) -> Option<Scenario> { start(true, [&[], &[]], spawns) }
+
+fn anime_field_extra(extra: &[u16], spawns: &[Spawn]) -> Option<Scenario> { start(true, [extra, &[]], spawns) }
+
+/// Whether the idle prompt now offers this card among its activations / Special Summons.
+fn offers(s: &Scenario, list: &str, cid: u16) -> bool {
+    s.prompt()[list].as_array().is_some_and(|v| v.iter().any(|c| c["cid"] == cid))
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Talons of Shurilane
@@ -637,13 +647,150 @@ fn cassimolar_doubles_a_monster_and_destroys_it_with_damage_next_turn() {
 }
 
 /// Cassimolar: "At the start of your opponent's Battle Phase: You can Tribute this Normal Summoned/Set card; your opponent's
-/// monsters cannot attack directly for the rest of this turn." Cassimolar is Normal Summoned (team 1 has no monster, so its
-/// first effect has no target); at the start of turn 2's Battle Phase it is Tributed and team 1's Feral Imp has nothing to attack.
+/// monsters cannot attack directly for the rest of this turn." Cassimolar is Normal Summoned; at the start of turn 2's Battle
+/// Phase it is Tributed, and team 1's Feral Imp has no attack to declare: its plan's Attack fails with "can't attack".
 #[test]
 fn cassimolar_tributes_itself_so_the_opponent_cannot_attack_directly() {
     let cassimolar = card("Cassimolar");
     let Some(mut s) = field(&[hand(0, cassimolar), mon(1, FILLER)]) else { return };
-    s.run_both([&[Summon(cassimolar), Chain(cassimolar)], &[Attack(FILLER)]]).unwrap_err();
+    let err = s.run_both([&[Summon(cassimolar), Chain(cassimolar)], &[Attack(FILLER)]]).unwrap_err();
+    assert!(err.starts_with(&format!("team 1: {FILLER} can't attack")), "{err}");
     clean(&s);
     assert_eq!((s.count(0, "grave", cassimolar), s.lp(0)), (1, 8000), "{}", s.context());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Special Summon locks, and the optional clauses turned down
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Tellus the Little Angel: "...Special Summon 2 "Tellus Wing Tokens", also you cannot Special Summon for the rest of this turn,
+/// except from your hand." After the effect Monster Reborn (with a target in the Graveyard) is not offered; in the control, with
+/// only the first Token made, it is.
+#[test]
+fn tellus_the_little_angel_stops_special_summons_except_from_the_hand() {
+    let tellus = card("Tellus the Little Angel");
+    let spawns = [mon(0, tellus), hand(0, DARK_HOLE), hand(0, POT_OF_GREED), hand(0, MONSTER_REBORN), grave(0, GIANT_SOLDIER)];
+    let Some(mut s) = field(&spawns) else { return };
+    s.prefer(&[(0, POT_OF_GREED)]);
+    s.run(&[Activate(DARK_HOLE), Chain(tellus)]).unwrap();
+    clean(&s);
+    assert!(offers(&s, "activates", MONSTER_REBORN), "the control: Monster Reborn is offered: {}", s.context());
+
+    let Some(mut s) = field(&spawns) else { return };
+    s.prefer(&[(0, POT_OF_GREED)]);
+    s.run(&[Activate(DARK_HOLE), Chain(tellus), Activate(tellus)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "removed", POT_OF_GREED), 1, "the cost was the Pot, not Monster Reborn: {}", s.context());
+    assert!(!offers(&s, "activates", MONSTER_REBORN), "no Special Summon from the Graveyard now: {}", s.context());
+}
+
+/// Twin Pillars of Ice: "...also you cannot Special Summon from the Extra Deck for the rest of this turn after this card
+/// resolves." Krebons and a Feral Imp make Goyo Guardian in the control; after the Pillars it is not offered, and it is again in
+/// team 0's next turn.
+#[test]
+fn twin_pillars_of_ice_stops_extra_deck_special_summons_for_the_turn() {
+    let (pillars, krebons) = (card("Twin Pillars of Ice"), card("Krebons"));
+    let goyo = card("Goyo Guardian"); // a Synchro: Krebons and a Feral Imp make it
+    let spawns = [hand(0, pillars), mon(0, krebons), mon(0, FILLER)];
+    let Some(mut s) = field_extra(&[goyo], &spawns) else { return };
+    s.run(&[]).unwrap();
+    assert!(offers(&s, "special_summons", goyo), "the control: Goyo Guardian can be Synchro Summoned: {}", s.context());
+
+    let Some(mut s) = field_extra(&[goyo], &spawns) else { return };
+    s.run(&[Activate(pillars)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", card("Ice Pillar Token")), 2, "{}", s.context());
+    assert!(!offers(&s, "special_summons", goyo), "no Extra Deck Special Summon this turn: {}", s.context());
+    s.run_both([&[EndTurn], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert!(offers(&s, "special_summons", goyo), "the lock ended with the turn: {}", s.context());
+}
+
+/// Wish Dragon (printed): "...also you cannot Special Summon monsters from the Extra Deck for the rest of this turn, except Level 5
+/// or higher Dragon monsters." Goyo Guardian (a Warrior) is not offered after the Tokens come, and is in the control.
+#[test]
+fn wish_dragon_stops_extra_deck_special_summons_except_high_dragons() {
+    let (wish, krebons) = (card("Wish Dragon"), card("Krebons"));
+    let goyo = card("Goyo Guardian"); // a Synchro: Krebons and a Feral Imp make it
+    let spawns = [mon(0, wish), mon(0, krebons), mon(0, FILLER)];
+    let Some(mut s) = field_extra(&[goyo], &spawns) else { return };
+    s.run(&[]).unwrap();
+    assert!(offers(&s, "special_summons", goyo), "the control: {}", s.context());
+
+    let Some(mut s) = field_extra(&[goyo], &spawns) else { return };
+    s.run(&[Activate(wish)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", PRINTED_DRAGON_TOKEN), 2, "{}", s.context());
+    assert!(!offers(&s, "special_summons", goyo), "no Warrior from the Extra Deck: {}", s.context());
+}
+
+/// Wish Dragon, anime cards on: its anime script (c511002179) has only the Token clause, no Special Summon lock, so the Synchro
+/// Monster is still offered after the Tokens come.
+#[test]
+fn wish_dragon_anime_version_has_no_extra_deck_lock() {
+    let (wish, krebons) = (card("Wish Dragon"), card("Krebons"));
+    let goyo = card("Goyo Guardian"); // a Synchro: Krebons and a Feral Imp make it
+    let Some(mut s) = anime_field_extra(&[goyo], &[mon(0, wish), mon(0, krebons), mon(0, FILLER)]) else { return };
+    s.run(&[Activate(wish)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", ANIME_DRAGON_TOKEN), 2, "{}", s.context());
+    assert!(offers(&s, "special_summons", goyo), "the anime text has no lock: {}", s.context());
+}
+
+/// Armament Reincarnation: "...also you cannot Special Summon for the rest of this turn." After it Monster Reborn, with a target
+/// in the Graveyard, is not offered.
+#[test]
+fn armament_reincarnation_stops_special_summons_for_the_turn() {
+    let [armament, mirror, token] = ["Armament Reincarnation", "Mirror Barrier", "Armament Reincarnation Token"].map(card);
+    let spawns = [hand(0, armament), grave(0, mirror), hand(0, MONSTER_REBORN), grave(0, GIANT_SOLDIER)];
+    let Some(mut s) = field(&spawns) else { return };
+    s.run(&[]).unwrap();
+    assert!(offers(&s, "activates", MONSTER_REBORN), "the control: {}", s.context());
+
+    let Some(mut s) = field(&spawns) else { return };
+    s.run(&[Activate(armament)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", token), 1, "{}", s.context());
+    assert!(!offers(&s, "activates", MONSTER_REBORN), "no Special Summon this turn: {}", s.context());
+}
+
+/// Light Law Medium (both optional effects turned down): its Battle Phase effect is not used, so team 1's Feral Imp is not forced
+/// to attack it, and its negation is not used either: the Imp's attack on the Medium (400) goes through, the Medium is destroyed,
+/// team 0 takes 900 and team 1 is not burned.
+#[test]
+fn light_law_medium_declined_negates_nothing() {
+    let medium = card("Light Law Medium");
+    let Some(mut s) = field(&[mon(0, medium), mon(1, FILLER)]) else { return };
+    s.decline(&[medium]);
+    s.run_both([&[], &[Attack(FILLER)]]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "grave", medium), s.lp(0), s.lp(1)), (1, 7100, 8000), "{}", s.context());
+}
+
+/// Cassimolar (first effect turned down): "When this card is Normal Summoned: You can target 1 face-up monster your opponent
+/// controls..." Not used: Giant Soldier of Stone keeps its ATK, and it is not destroyed at the End Phase of the next turn.
+#[test]
+fn cassimolar_declined_leaves_the_target_alone() {
+    let cassimolar = card("Cassimolar");
+    let Some(mut s) = field(&[hand(0, cassimolar), mon(1, GIANT_SOLDIER)]) else { return };
+    s.decline(&[cassimolar]);
+    s.run(&[Summon(cassimolar)]).unwrap();
+    clean(&s);
+    assert_eq!(s.attack_of(1, GIANT_SOLDIER), Some(1300), "{}", s.context());
+    s.run_both([&[EndTurn], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(1, "mzone", GIANT_SOLDIER), s.lp(1)), (1, 8000), "{}", s.context());
+}
+
+/// Cassimolar (second effect turned down): "At the start of your opponent's Battle Phase: You can Tribute this card..." Not
+/// used: Cassimolar stays and team 1's Feral Imp (1300) attacks her (1000), so she is destroyed in battle and team 0 takes 300;
+/// had she been Tributed (the existing test) the attack would have found nothing and team 0 would keep 8000.
+#[test]
+fn cassimolar_declined_is_not_tributed_at_the_battle_phase() {
+    let cassimolar = card("Cassimolar");
+    let Some(mut s) = field(&[hand(0, cassimolar), mon(1, FILLER)]) else { return };
+    s.decline(&[cassimolar]);
+    s.run_both([&[Summon(cassimolar)], &[Attack(FILLER)]]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "grave", cassimolar), s.lp(0)), (1, 7700), "{}", s.context());
 }

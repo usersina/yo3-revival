@@ -5,6 +5,9 @@
 //! number the duel must show the client. Printed cards, anime off (`Scenario::start_field`); each effect goes through the
 //! real core with both seats' client models checked after every step. Counter Traps and Traps of the opponent's turn are
 //! chained by the other team's plan (`run_both`).
+//! Later additions: Safe Zone ending with its monster's leaving by a Tribute, The Suppression Pluto's Set (the default yes: the
+//! destroyed Spell lies Set on its side) and Sealing Ceremony of Mokuton's Set-then-activate steps, once-per-turn effect and
+//! up-to-2 targets.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -425,4 +428,67 @@ fn tenshin_gains_400_attack_for_each_face_up_level_2_monster() {
     s.run(&[Activate(key)]).unwrap();
     clean(&s);
     assert_eq!(s.attack_of(0, tenshin), Some(1200), "Key Man is Level 3: {}", s.context());
+}
+
+/// The Suppression Pluto: "...then you can Set the destroyed Spell/Trap on your field." The "Set it?" question's default answer is
+/// yes: team 1's Mystical Space Typhoon is destroyed and lies Set on Pluto's side, not in team 1's Graveyard.
+#[test]
+fn the_suppression_pluto_sets_the_destroyed_spell_on_its_own_field() {
+    let pluto = card("The Suppression Pluto");
+    let Some(mut s) = field(&[mon(0, pluto), set(1, MST), hand(1, DARK_HOLE)]) else { return };
+    s.declare_card(Some(DARK_HOLE));
+    s.run(&[Activate(pluto)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "szone", MST), s.count(1, "szone", MST), s.count(1, "grave", MST)), (1, 0, 0), "{}", s.context());
+    assert_eq!(s.count(1, "hand", DARK_HOLE), 1, "the hand was only looked at: {}", s.context());
+}
+
+/// Safe Zone: "When that monster leaves the field, destroy this card." A Tribute is no destruction: the protected Imp is Tributed
+/// for Orion the Battle King's Tribute Summon and Safe Zone goes to the Graveyard with it.
+#[test]
+fn safe_zone_is_destroyed_when_its_monster_leaves_the_field_other_than_by_destruction() {
+    let (zone, orion) = (card("Safe Zone"), card("Orion the Battle King")); // Level 5: one Tribute
+    let Some(mut s) = field(&[set(0, zone), mon(0, FILLER), hand(0, orion)]) else { return };
+    s.prefer(&[(0, FILLER)]);
+    s.run(&[Activate(zone), Summon(orion)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "mzone", orion), s.count(0, "grave", FILLER)), (1, 1), "the Imp was Tributed: {}", s.context());
+    assert_eq!((s.count(0, "grave", zone), s.count(0, "szone", zone)), (1, 0), "Safe Zone went with it: {}", s.context());
+}
+
+/// Sealing Ceremony of Mokuton (a Continuous Trap, Set and activated in the next turn): the Activation stays on the field and its
+/// effect, "Once per turn", Tributes one Giant Soldier of Stone and banishes one card of team 1's Graveyard; with a second Soldier
+/// the effect is not on offer again in that turn, and is in the next one.
+#[test]
+fn sealing_ceremony_of_mokuton_is_activated_and_its_effect_used_once_each_turn() {
+    let seal = card("Sealing Ceremony of Mokuton");
+    let Some(mut s) = field(&[hand(0, seal), mon(0, GIANT_SOLDIER), mon(0, GIANT_SOLDIER), grave(1, WARWOLF), grave(1, LARVAS)]) else { return };
+    s.prefer(&[(1, WARWOLF)]);
+    let banished = |s: &Scenario| s.state()[1]["removed"].as_array().map_or(0, Vec::len);
+    s.run(&[SetSpell(seal), Activate(seal)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "szone", seal), 1, "the Trap stays on the field: {}", s.context());
+    assert_eq!((s.count(0, "mzone", GIANT_SOLDIER), s.count(0, "grave", GIANT_SOLDIER), banished(&s)), (1, 1, 1), "{}", s.context());
+    assert_eq!(s.count(1, "removed", WARWOLF), 1, "{}", s.context());
+    assert!(!offers(&s, "activates", seal), "once per turn: the second Soldier is not Tributed: {}", s.context());
+
+    s.run(&[Activate(seal)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "mzone", GIANT_SOLDIER), s.count(0, "grave", GIANT_SOLDIER), banished(&s)), (0, 2, 2), "the next turn's use: {}", s.context());
+}
+
+/// Sealing Ceremony of Mokuton: "target up to 2 cards": one is enough, and only the opponent's Graveyard counts. With Warwolf and
+/// Larvas in team 1's and Larvas in team 0's, choosing just team 1's Warwolf banishes it alone.
+#[test]
+fn sealing_ceremony_of_mokuton_may_banish_just_one_card_of_the_opponents_graveyard() {
+    let seal = card("Sealing Ceremony of Mokuton");
+    let Some(mut s) = field(&[set(0, seal), mon(0, GIANT_SOLDIER), grave(1, WARWOLF), grave(1, LARVAS), grave(0, LARVAS)]) else { return };
+    s.prefer(&[(1, WARWOLF)]);
+    s.run(&[Activate(seal)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(1, "removed", WARWOLF), s.count(1, "grave", LARVAS), s.count(0, "grave", LARVAS)), (1, 1, 1), "{}", s.context());
+}
+
+fn offers(s: &Scenario, list: &str, cid: u16) -> bool {
+    s.prompt()[list].as_array().is_some_and(|v| v.iter().any(|c| c["cid"] == cid))
 }
