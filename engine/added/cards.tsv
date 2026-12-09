@@ -3060,3 +3060,133 @@ row	konami_id	stand_in	rarity	anime	token	name	note
 7892	22577	13164				H.E.R.O. Flash!	DM/GX/5D's archetype supporters batch 50: cards that work with an archetype without being in it (archetype-cards.py --supporters), and Lefty Driver, Righty Driver's partner
 7893	22698	13165				Synchro Emergency	DM/GX/5D's archetype supporters batch 50: cards that work with an archetype without being in it (archetype-cards.py --supporters), and Lefty Driver, Righty Driver's partner
 7894	23162	13166				Mind Scan	DM/GX/5D's archetype supporters batch 50: cards that work with an archetype without being in it (archetype-cards.py --supporters), and Lefty Driver, Righty Driver's partner
+7895		13167			31600514	Baby Mantis Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7896		13202			19280590	Tellus Wing Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7897		13203			53770667	Armament Reincarnation Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7898		13204			511002413	Motor Parts Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7899		13206			27198002	Fox Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7900		13258			64583601	Dragon Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7901		13259			511002180	Dragon Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7902		13260			88477150	Ice Pillar Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7903		13261			18905770	Wyvern Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7904		13262			8198621	Dark Soul Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7905		13263			34479659	Alligator Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7906		13264			42427231	Machine Token	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7907		13265			511002336	Machine Token (Manga)	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7908	4791					Talons of Shurilane	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7909	5051					Soul Scissors	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7910	5083					Light Law Medium	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7911	5088					Soulicer Crystal	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7912	6305					Intruder Alarm - Yellow Alert	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7913	6455					Arms Regeneration	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7914	6461					Praying Mantis	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7915	6526					Guard Mantis	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7916	6551					Tellus the Little Angel	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7917	6627					Learning Elf	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7918	6629					Mirror Barrier	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7919	6649					Armament Reincarnation	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7920	6715					Battlefield Tragedy	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7921	6716					Promotion	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7922	6724					Gilti-Gearfried the Magical Steel Knight	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7923	6786					Dragonic Warrior	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7924	6864					Graveyard of Wandering Souls	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7925	6868					Toy Box	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7926	7054					Oil	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7927	7099					Angel O1	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7928	7237					Motor Shell	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7929	7240					Motor Frenzy	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7930	7249					Motor Kaiser	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7931	7357					Haunted Shrine	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7932	7363					Nine-Tailed Fox	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7933	7364					Wish Dragon	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7934	7440					Black Mamba	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7935	7496					Frost Tiger	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7936	7497					Twin Pillars of Ice	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7937	7503					Level Resist Wall	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7938	7504					Cassimolar	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7939	7505					Leraje the God of Archery	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7940	7506					Votis	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7941	7510					Viper's Grudge	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7942	7511					Urubonus, the Avatar of Malice	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7943	7513					Poisonous Viper	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7944	7654					Onmoraki	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7945	7793					Guivre	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7946	7863					Enma's Judgment	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7947	8425					Shadow's Light	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7948	8429					Born from Draconis	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7949	8764					Crystal Girl	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7950	8767					Long-Tailed Black Horse	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7951	8772					Ghost Lancer, the Underworld Spearman	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7952	8775					Mighty Warrior	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7953	8776					Ghost Sleeper, the Underworld Princess	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7954	8868					Ghost Fusion	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7955	8869					Ghost Wyvern, the Underworld Dragon	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7956	8870					Dragonecro Nethersoul Dragon	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7957	8873					Ice Doll	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7958	8877					The Ice-Bound God	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7959	8878					Daidara-Bocchi	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7960	8881					Rose Papillon	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7961	8886					Nurikabe	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7962	8889					Ice Doll Mirror	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7963	8927					Electro Blaster	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7964	8930					Burning Dragon	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7965	8931					Dark Alligator	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7966	9015					Red Lotus King, Flame Crime	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7967	9017					Reptia Egg	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7968	9037					Snyffus	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7969	9039					Akz, the Pumer	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7970	9051					Magical King Moonstar	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7971	9205					D.D. Destroyer	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7972	9206					Dark Desertapir	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7973	9207					Psychic Nightmare	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7974	9211					Super Rush Recklessly	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7975	9255					Blazing Bombardment Beast	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7976	9274					The Despair Uranus	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7977	9278					Skull Meister	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7978	9279					Droll & Lock Bird	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7979	9280					Spellstone Sorcerer Karood	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7980	9283					Psi-Blocker	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7981	9286					Mischief of the Yokai	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7982	9403					Rose Bell of Revelation	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7983	9406					Burgundy the Magic Elf	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7984	9409					Rose Lover	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7985	9416					Queen Butterfly Danaus	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7986	9430					The Tripper Mercury	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7987	9449					Vortex the Whirlwind	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7988	9454					Chaos Hunter	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7989	9455					Maxx "C"	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7990	9458					Six Strike - Thunder Blast	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7991	9467					The Grand Jupiter	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7992	9470					The Blazing Mars	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7993	9471					Division	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7994	9494					Esper Girl	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7995	9495					Mental Seeker	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7996	9496					Silent Psychic Wizard	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7997	9497					Serene Psychic Witch	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7998	9498					Hushed Psychic Cleric	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+7999	9506					Jar Turtle	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8000	9507					Aurora Paragon	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8001	9526					ESP Amplifier	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8002	9527					Psychic Feel Zone	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8003	9531					Soundproofed	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8004	9532					Out of the Blue	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8005	9533					Self-Mummification	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8006	9542					Psychic Reactor	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8007	9543					Brain Hazard	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8008	9546					Tyrant's Tantrum	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8009	9547					Debunk	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8010	9548					Sealing Ceremony of Mokuton	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8011	9549					Safe Zone	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8012	9550					Localized Tornado	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8013	9551					W Nebula Meteorite	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8014	9561					The Suppression Pluto	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8015	9562					The Supremacy Sun	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8016	9563					Zubaba Knight	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8017	9564					Ganbara Knight	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8018	9565					Feedback Warrior	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8019	9566					Speed Bird	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8020	9567					Key Man the Key Warrior	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8021	9568					Tenshin	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8022	9569					Shine Knight	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8023	9570					Blustering Winds	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8024	9571					Harmonic Waves	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner

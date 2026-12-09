@@ -264,6 +264,11 @@ to `engine/anime/cards.tsv` (Konami id or stand-in id, name, passcode, anime pas
 its official one standing in). Test it with `Scenario::start_anime` or `start_anime_field`, and live with
 `yo3-server set anime-cards on`. The [anime cards page](anime-cards.md) has the rules for anime versions.
 
+An anime version the client can't show (its Token has a Type the client has no card of, it keeps cards as Xyz Materials)
+is kept out: the row's anime passcode stays empty and its status is `Kept`, and the card plays its printed effect with
+anime cards on too (Gathering Light, Nine-Tailed Fox, Poisonous Viper). Write that row before `--find`: it then leaves the anime
+version's Tokens out of the card's check, and `--add` keeps the row.
+
 ## Anime-only cards
 
 A card never printed, one the anime showed (**Orichalcos Gigas**, the first, row 4835), can be added too. It has no
@@ -381,16 +386,21 @@ What each rule brought, and what it left out:
   Summons), tested in `tests/archetype_50_1.rs`-`archetype_50_4.rs`. Left out: Beast Magic Attack and Mythical
   Institution (about Pendulum Mythical Beasts) and The Six Shinobi (six "Six Samurai" on the field; the client has five
   Monster Zones).
-- **Generic cards (2026-12-09, not added yet):** `--generic` lists 120, the era's cards Konami never put in the game
-  (OCG-only cards, promos, the last sets before it closed). Three are about Xyz (Xyz Energy and Reinforced Space, whose
-  scripts use Xyz Materials, and Xyz Effect) and stay out. Of the other 117, `--find` passes 106; the 11 left each make a
-  Token the client has no card of, and pass with their 13 Tokens in the same batch (Praying Mantis' Baby Mantis Token,
-  Division's Machine Tokens…). Nine-Tailed Fox's anime version makes a Fox Token of a Type the client has no card of: it
-  plays its printed effect with anime cards on too (`Kept` in `engine/anime/cards.tsv`, as Gathering Light). The 117
-  keep their own Konami ids (all below 16384); only the 13 Tokens take stand-in ids. `--generic --later` lists 5,601 since ZEXAL (Tour Guide From the Underworld,
-  Ash Blossom & Joyous Spring, Infinite Impermanence): too many, and too far past the game's balance, to add as a
-  block; the owner picks from them. Most of the era's well-known staples are already the game's (Effect Veiler, Gorz the
-  Emissary of Darkness, Tragoedia, Fiendish Chain).
+- **Generic cards (2026-12-09):** `--generic` listed 120, the era's cards Konami never put in the game (OCG-only
+  cards, promos, the last sets before it closed). Three are about Xyz (Xyz Energy and Reinforced Space, whose scripts use
+  Xyz Materials, and Xyz Effect) and stay out. The other 117 went in as rows 7895-8024 (batch 51, "DM/GX/5D's generic
+  batch 51", Konami id order) with the 13 Tokens 11 of them make, each Token just before its card (Praying Mantis' Baby
+  Mantis Token, Division's two Machine Tokens…); only the Tokens took stand-in ids. Twelve anime versions are `Kept`
+  ([above](#its-anime-version)): Nine-Tailed Fox's makes a Fox Token of a Type the client has no card of, Poisonous Viper's
+  is typed as a Token (the engine took it out of the Deck, the smoke found it), Armament Reincarnation's equips copies of
+  Equip cards it makes out of nothing, Promotion's, Reptia Egg's and Born from Draconis' summon monsters the client has no
+  card of, or none an effect may summon (the fuzz found these), and the anime's Yokai family (Onmoraki, Long-Tailed Black
+  Horse, Daidara-Bocchi, Nurikabe, Haunted Shrine, Enma's Judgment) is of, or works with, a race the client has no type for. Tested in
+  `tests/generic_51_1.rs`-`generic_51_6.rs` (the well-known cards, every Token maker, a seeded 30% of the rest,
+  `random.Random(51)`, and every card the fuzz flagged). `--generic --later` lists 5,601 since ZEXAL (Tour Guide From
+  the Underworld, Ash Blossom & Joyous Spring, Infinite Impermanence): too many, and too far past the game's balance,
+  to add as a block; the owner picks from them. Most of the era's well-known staples were already the game's (Effect
+  Veiler, Gorz the Emissary of Darkness, Tragoedia, Fiendish Chain).
 
 ## Add a batch
 

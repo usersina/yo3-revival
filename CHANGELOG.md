@@ -13,6 +13,15 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **117 more cards from the classic era.** Cards from the Duel Monsters, GX and 5D's years that belong to no
+  archetype and that the game never had: Maxx "C", Droll & Lock Bird, D.D. Destroyer, the Underworld trio, the Psychic
+  monsters, the planet monsters, Promotion, Debunk, Safe Zone and more, with the Tokens they make.
+- Twelve of the new cards keep their printed effect with anime cards on, because the game can't show their anime
+  versions: Nine-Tailed Fox, Poisonous Viper, Armament Reincarnation, Promotion, Reptia Egg, Born from Draconis, and
+  the anime's Yokai (Onmoraki, Long-Tailed Black Horse, Daidara-Bocchi, Nurikabe, Haunted Shrine, Enma's Judgment).
+
 ## v0.1.51 (2026-12-08)
 
 - **No more crash opening Edit Deck after a duel.** The game read past the end of your card list after a duel, and on

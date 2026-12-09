@@ -873,6 +873,7 @@ cid	name	edopro_id	anime_id	status	note
 4788	Total Defense Shogun	75372290			
 4789	Beast of Talwar	11761845			
 4790	Cyber-Tech Alligator	48766543			
+4791	Talons of Shurilane	74150658			added card (#75)
 4792	Gamma The Magnet Warrior	11549357			
 4793	Crystal Skull	7903368			added card (#75)
 4794	Time Machine	80987696	511247012	Anime	
@@ -1132,6 +1133,7 @@ cid	name	edopro_id	anime_id	status	note
 5048	Flame Dancer	12883044			
 5049	Dark Element	53194323	511000138	Anime	added card (#75)
 5050	Grief Tablet	18046862	511000414	Anime	added card (#75)
+5051	Soul Scissors	12061457			added card (#75)
 5052	The Duke of Demise	45445571	511000117	Anime	added card (#75)
 5053	Sonic Jammer	84550200			
 5054	Spirit Shield	8324284	511000116	Anime	added card (#75)
@@ -1163,10 +1165,12 @@ cid	name	edopro_id	anime_id	status	note
 5080	Matador Archfiend	7622360			added card (#75)
 5081	Ritual of the Matador	70105073			added card (#75)
 5082	Chaos Distill	6500778			added card (#75)
+5083	Light Law Medium	52253888			added card (#75)
 5084	Hero's Rule 1: Five Freedoms	33995387			added card (#75)
 5085	Soul Union	69389481	511000483	Anime	added card (#75)
 5086	Spherous Lady	52121290			
 5087	Magnet Warrior Sigma Plus	51826619			added card (#75)
+5088	Soulicer Crystal	24514503			added card (#75)
 5089	Magnet Warrior Sigma Minus	87814728			added card (#75)
 5090	Shining Abyss	87303357			
 5091	Archfiend of Gilfer	50287060			
@@ -2246,6 +2250,7 @@ cid	name	edopro_id	anime_id	status	note
 6302	Machina Soldier	60999392			
 6303	Machina Defender	96384007			
 6304	Machina Sniper	23782705			
+6305	Intruder Alarm - Yellow Alert	59277750	511001369	Anime	added card (#75)
 6307	Commander Covington	22666164			
 6308	Machina Force	58054262			
 6310	Elemental Hero Avian	21844576			
@@ -2378,9 +2383,11 @@ cid	name	edopro_id	anime_id	status	note
 6451	Divine Evolution	7373632	513000065	Anime	added card (#75)
 6453	Trap of Darkness	79766336			
 6454	Arcana Knight Joker	6150044			
+6455	Arms Regeneration	32549749	511000926	Anime	added card (#75)
 6456	Gilford the Legend	69933858			
 6457	Warrior Lady of the Wasteland	5438492			
 6458	Divine Sword - Phoenix Blade	31423101			
+6461	Praying Mantis	31600513			added card (#75)
 6465	Dreadscythe Harvester	66973070			
 6467	Elemental Hero Shining Flare Wingman	25366484			
 6468	Level Modulation	61850482	511756003	Anime	
@@ -2440,6 +2447,7 @@ cid	name	edopro_id	anime_id	status	note
 6523	Level Limit - Area A	54976796			
 6524	Armed Changer	90374791			
 6525	Tualatin	27769400			
+6526	Guard Mantis	53754104			added card (#75)
 6527	Elemental Hero Necroshade	89252153	511023014	Anime	
 6528	Hero Ring	26647858			
 6529	Elemental Hero Mudballman	52031567			
@@ -2462,6 +2470,7 @@ cid	name	edopro_id	anime_id	status	note
 6546	Mist Body	47529357			
 6547	Axe Dragonute	84914462			
 6550	White-Horned Dragon	73891874			
+6551	Tellus the Little Angel	19280589	511001364	Anime	added card (#75)
 6555	Dark Red Enchanter	45462639			
 6558	Gorz the Emissary of Darkness	44330098			
 6563	Uria, Lord of Searing Flames	6007213	511000234	Anime	
@@ -2526,6 +2535,8 @@ cid	name	edopro_id	anime_id	status	note
 6624	Option Hunter	33248692			
 6625	Goblin Out of the Frying Pan	69632396			
 6626	Malfunction	6137095			
+6627	Learning Elf	32126000	511001509	Anime	added card (#75)
+6629	Mirror Barrier	95915457	511001513	Anime	added card (#75)
 6636	The Flute of Summoning Kuriboh	20065322			
 6639	Elemental Hero Electrum	29343734			
 6640	Exxod, Master of The Guard	55737443			
@@ -2537,6 +2548,7 @@ cid	name	edopro_id	anime_id	status	note
 6646	Helios - The Primordial Sun	54493213			
 6647	Helios Duo Megistus	80887952			
 6648	Helios Trice Megistus	17286057			
+6649	Armament Reincarnation	53770666		Kept	added card (#75); upstream's anime version (511000708) equips copies of Equip cards it makes out of nothing, which the client can't follow (batch 51's fuzz)
 6653	Elemental Hero Neos	89943723			
 6654	Dandylion	15341821	511005643	Anime	
 6655	Elemental Hero Phoenix Enforcer	41436536			
@@ -2597,10 +2609,13 @@ cid	name	edopro_id	anime_id	status	note
 6710	Miraculous Descent	80551130			
 6711	Synthetic Seraphim	16946849			
 6712	Forced Back	43340443			
+6715	Battlefield Tragedy	42228966	511000714	Anime	added card (#75)
+6716	Promotion	88617904		Kept	added card (#75); upstream's anime version (511009143) Tributes Puppet Pawn and summons Puppet Rook, Queen, Bishop or Knight, none a card of the client (batch 51's fuzz)
 6720	Simorgh, Bird of Divinity	14989021			
 6721	Sonic Shooter	40384720			
 6722	Hysteric Party	77778835			
 6723	Puppet King	3167573			
+6724	Gilti-Gearfried the Magical Steel Knight	49161188	511002372	Anime	added card (#75)
 6727	Cyber Dinosaur	39439590			
 6728	Elemental Hero Woodsman	75434695			
 6731	Elemental Hero Terra Firma	74711057			
@@ -2653,6 +2668,7 @@ cid	name	edopro_id	anime_id	status	note
 6783	Overload Fusion	3659803	511010525	Anime	
 6784	Elemental Hero Stratos	40044918			
 6785	Hero's Bond	76442616			
+6786	Dragonic Warrior	3837261			added card (#75)
 6788	Armed Dragon, the Armored Dragon	75220074			added card (#75); 511002171 is its manga version, without a script: not mapped
 6790	Dragonic Knight	38109772			
 6791	Toy Soldier	65504487			added card (#75); its anime row 511600241 is not mapped: upstream makes it an alias of another card (511000005)
@@ -2714,8 +2730,10 @@ cid	name	edopro_id	anime_id	status	note
 6860	Trojan Blast	63323539			
 6861	Ice Knight	99328137	511000688	Anime	added card (#75)
 6863	Elemental Hero Knospe	62107981			
+6864	Graveyard of Wandering Souls	98596596	511002267	Anime	added card (#75)
 6865	Rose Bud	25090294			
 6866	Elemental Hero Poison Rose	51085303			
+6868	Toy Box	24878656			added card (#75)
 6869	Greed Quasar	50263751			
 6870	Allure Queen LV3	87257460			
 6871	Allure Queen LV5	23756165			
@@ -2869,6 +2887,7 @@ cid	name	edopro_id	anime_id	status	note
 7051	Radiant Jeral	84177693			
 7052	Gellenduo	11662742			
 7053	Aegis of Gaia	47060347			
+7054	Oil	74055055			added card (#75)
 7055	Shuttleroid	10449150			added card (#75)
 7056	Carrierroid	46848859			
 7057	Armoroid	73333463			
@@ -2901,6 +2920,7 @@ cid	name	edopro_id	anime_id	status	note
 7094	Exploder Dragon	20586572			
 7095	Destiny Hero - Disk Commander	56570271			
 7096	Destiny Hero - Plasma	83965310	511000614	Anime	
+7099	Angel O1	82243738			added card (#75)
 7102	Volcanic Blaster	81020140			
 7103	Volcanic Slicer	17415895			
 7104	Volcanic Hammerer	54514594			
@@ -3034,12 +3054,15 @@ cid	name	edopro_id	anime_id	status	note
 7234	Gift Card	39526584			
 7235	The Gift of Greed	5915629			
 7236	Counter Counter	42309337			
+7237	Motor Shell	78394032	511002412	Anime	added card (#75)
+7240	Motor Frenzy	77672444	511002414	Anime	added card (#75)
 7243	Volcanic Rocket	76459806			
 7244	Felgrand Dragon	3954901			
 7245	Darkblaze Dragon	39343610			
 7246	Herald of Creation	66337215			
 7247	Decoy Dragon	2732323			
 7248	Trade-In	38120068			
+7249	Motor Kaiser	65515667			added card (#75)
 7250	Scrap Garage	91019775	511002409	Anime	added card (#75)
 7251	The Big Saturn	34004470			
 7252	Elemental Hero Plasma Vice	60493189			
@@ -3143,8 +3166,11 @@ cid	name	edopro_id	anime_id	status	note
 7352	Nurse Reficule the Fallen One	67316075			
 7353	Dark Cure	3701074	511247006	Anime	
 7354	Brutal Potion	30155789			
+7357	Haunted Shrine	39033131		Kept	added card (#75); upstream's anime version (511002273) summons monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
 7358	Shutendoji	65422840			
 7359	Mezuki	92826944			
+7363	Nine-Tailed Fox	27198001		Kept	added card (#75); upstream's anime version makes a Fox Token of a Type the client has no card of
+7364	Wish Dragon	64583600	511002179	Anime	added card (#75)
 7365	Gladiator Beast Andal	90582719			
 7366	Atlantean Pikeman	26976414			
 7367	Earth Effigy	53461122			
@@ -3214,6 +3240,7 @@ cid	name	edopro_id	anime_id	status	note
 7437	Sea Koala	87685879			
 7438	Blue Thunder T-45	14089428			
 7439	Magnetic Mosquito	50074522			
+7440	Black Mamba	86469231	511002282	Anime	added card (#75)
 7441	Neo-Spacian Twinkle Moss	13857930			
 7442	Elemental Hero Storm Neos	49352945	511023007	Anime	
 7443	Rainbow Neos	86346643			
@@ -3269,8 +3296,17 @@ cid	name	edopro_id	anime_id	status	note
 7493	Hidden Armory	52105192			
 7494	Assault Armor	88190790	511777005	Anime	
 7495	Evil Blast	15684835			
+7496	Frost Tiger	51083544			added card (#75)
+7497	Twin Pillars of Ice	88477149	511310020	Anime	added card (#75)
 7498	Ice Queen	14462257			
+7503	Level Resist Wall	86133013			added card (#75)
+7504	Cassimolar	12527118			added card (#75)
+7505	Leraje the God of Archery	49922726			added card (#75)
+7506	Votis	75311421			added card (#75)
 7508	The Melody of Awakening Dragon	48800175	511002419	Anime	added card (#75)
+7510	Viper's Grudge	1683982	511000735	Anime	added card (#75)
+7511	Urubonus, the Avatar of Malice	47077697	511002285	Anime	added card (#75)
+7513	Poisonous Viper	561300		Kept	added card (#75); upstream's anime version (511002284) is typed as a Token, so it can't stay in a Deck (batch 51's smoke)
 7514	Gaap the Divine Soldier	37955049			
 7516	Caius the Shadow Monarch	9748752			
 7517	Dimensional Alchemist	36733451			
@@ -3406,6 +3442,7 @@ cid	name	edopro_id	anime_id	status	note
 7651	Lucky Chance	96012004			
 7652	Summon Limit	23516703			
 7653	Dice Try!	59905358			
+7654	Onmoraki	95990456		Kept	added card (#75); upstream's anime version (100001003) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
 7658	Emperor Sem	21672573			
 7659	Kuraz the Light Monarch	57666212			
 7660	Maiden of Macabre	84055227			
@@ -3522,6 +3559,7 @@ cid	name	edopro_id	anime_id	status	note
 7788	Dupe Frog	46239604			
 7789	Psychic Overload	82633308			
 7790	Beast Machine King Barbaros Ür	19028307			
+7793	Guivre	18905769	511002176	Anime	added card (#75)
 7795	Guardian of Order	71799173			
 7796	Aurkus, Lightsworn Druid	7183277			
 7797	Ehren, Lightsworn Monk	44178886			
@@ -3585,6 +3623,7 @@ cid	name	edopro_id	anime_id	status	note
 7856	Paladin of the Cursed Dragon	68670547			
 7857	Zombie World	4064256			
 7858	Imperial Iron Wall	30459350			
+7863	Enma's Judgment	32120116		Kept	added card (#75); upstream's anime version (511002274) works with monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
 7864	Avenging Knight Parshath	69514125			
 7865	Counselor Lily	5519829			
 7866	Grapple Blocker	32907538			
@@ -4104,8 +4143,10 @@ cid	name	edopro_id	anime_id	status	note
 8420	Golem Dragon	9666558			
 8421	Cyber Larva	35050257			
 8422	Dragonic Tactics	72549351			
+8425	Shadow's Light	61322713	511000359	Anime	added card (#75)
 8427	Dragunity Knight - Gae Dearg	34116027			
 8428	Cyber Emergency	60600126	511002288	Anime	added card (#75)
+8429	Born from Draconis	96699830		Kept	added card (#75); upstream's anime version (511000662) summons a Level 10 "Cyber" monster from the hand, and the client's can't be Special Summoned by an effect (batch 51's fuzz)
 8430	Cyber Eltanin	33093439			
 8431	Phoenix Gearfried	69488544			
 8432	Evocator Chevalier	96872283			
@@ -4416,7 +4457,12 @@ cid	name	edopro_id	anime_id	status	note
 8761	Gravekeeper's Priestess	3381441			
 8762	Core Transport Unit	30770156			
 8763	Genex Ally Axel	66165755			
+8764	Crystal Girl	93169863			added card (#75)
+8767	Long-Tailed Black Horse	92447211		Kept	added card (#75); upstream's anime version (100001005) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
 8770	Junk Armor	91215724			added card (#75); 511001638 is its manga version, without a script: not mapped
+8772	Ghost Lancer, the Underworld Spearman	64104037	100002001	Anime	added card (#75)
+8775	Mighty Warrior	53981499			added card (#75)
+8776	Ghost Sleeper, the Underworld Princess	99370594			added card (#75)
 8777	Blackwing - Ghibli the Searing Wind	26775203			
 8778	Blackwing - Gust the Backblast	52869807			
 8779	Blackwing - Breeze the Zephyr	89258906			
@@ -4508,8 +4554,17 @@ cid	name	edopro_id	anime_id	status	note
 8865	Malefic Stardust Dragon	36521459	513000075	Anime	
 8866	Elemental Hero Neos Knight	72926163	511002031	Anime	
 8867	Malefic Paradox Dragon	8310162	513000074	Anime	
+8868	Ghost Fusion	35705817	100002002	Anime	added card (#75)
+8869	Ghost Wyvern, the Underworld Dragon	61103515			added card (#75)
+8870	Dragonecro Nethersoul Dragon	8198620	511003233	Anime	added card (#75)
 8872	Righty Driver	60071928	511000743	Anime	added card (#75)
+8873	Ice Doll	97476032			added card (#75)
+8877	The Ice-Bound God	22748199	511002184	Anime	added card (#75)
+8878	Daidara-Bocchi	69133798		Kept	added card (#75); upstream's anime version (100000256) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+8881	Rose Papillon	8910240	511000521	Anime	added card (#75)
 8885	Ice Barrier	34293667	511000394	Anime	added card (#75)
+8886	Nurikabe	60681372		Kept	added card (#75); upstream's anime version (511002264) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+8889	Ice Doll Mirror	65569724			added card (#75)
 8891	Blizzard Princess	28348537			
 8892	Malefic Red-Eyes B. Dragon	55343236	513000069	Anime	
 8893	Gem-Knight Garnet	91731841			
@@ -4542,6 +4597,9 @@ cid	name	edopro_id	anime_id	status	note
 8920	Vylon Material	74657662			
 8921	Gem-Enhancement	41777			
 8922	Molten Whirlwind Wall	37436476			
+8927	Electro Blaster	9107531			added card (#75)
+8930	Burning Dragon	8085950	511002175	Anime	added card (#75)
+8931	Dark Alligator	34479658	511002155	Anime	added card (#75)
 8932	Earthquake Giant	61864793			
 8933	Effect Veiler	97268402			
 8934	Dash Warrior	34257001			
@@ -4624,7 +4682,9 @@ cid	name	edopro_id	anime_id	status	note
 9011	Light of Destruction	83027236			
 9012	Dust Lord Ash Gash	19012345			
 9013	Junk Forward	56410040			
+9015	Red Lotus King, Flame Crime	19299793	511000762	Anime	added card (#75)
 9016	Scarred Warrior	45298492			
+9017	Reptia Egg	81782101		Kept	added card (#75); upstream's anime version (511002402) summons Reptiles of an archetype (0x508) the client has no card of (batch 51's fuzz)
 9022	Sergeant Electro	43359262			
 9030	XX-Saber Boggart Knight	5998840			added card (#75)
 9031	XX-Saber Darksoul	31383545			added card (#75)
@@ -4633,7 +4693,9 @@ cid	name	edopro_id	anime_id	status	note
 9034	Core Overclock	36560997			added card (#75)
 9035	Wave-Motion Inferno	63665606			added card (#75)
 9036	Infernity Barrier	9059700			added card (#75)
+9037	Snyffus	35448319			added card (#75)
 9038	Nimble Sunfish	2843014			added card (#75)
+9039	Akz, the Pumer	38837163			added card (#75)
 9040	Dark Highlander	75326861			
 9041	Malefic Cyber End Dragon	1710476	513000070	Anime	
 9042	Malefic Truth Dragon	37115575	513000076	Anime	
@@ -4645,6 +4707,7 @@ cid	name	edopro_id	anime_id	status	note
 9048	Dragunity Aklys	36870345			
 9049	Dragon Ravine	62265044			
 9050	Dragon Mastery	99659159			
+9051	Magical King Moonstar	35058857	511000761	Anime	added card (#75)
 9055	Vision HERO Minimum Ray	61320914	100000505	Anime	added card (#75)
 9057	Phantom Magician	24103628			
 9059	Vision HERO Multiply Guy	96693371	100000510	Anime	added card (#75)
@@ -4784,9 +4847,13 @@ cid	name	edopro_id	anime_id	status	note
 9202	Scrap Archfiend	45815891			added card (#75)
 9203	Amazoness Scouts	71209500			added card (#75)
 9204	Naturia Pineapple	7304544			added card (#75)
+9205	D.D. Destroyer	44792253			added card (#75)
+9206	Dark Desertapir	70187958			added card (#75)
+9207	Psychic Nightmare	7582066			added card (#75)
 9208	Guts of Steel	33970665			added card (#75)
 9209	Amazoness Heirloom	79965360			added card (#75)
 9210	Amazoness Shamanism	6459419			added card (#75)
+9211	Super Rush Recklessly	32854013			added card (#75)
 9212	Gem-Knight Emerald	69243722			
 9213	Vylon Ohm	5237827			
 9214	Laval Twin Slayer	31632536			
@@ -4815,6 +4882,7 @@ cid	name	edopro_id	anime_id	status	note
 9245	Black Feather Beacon	40279770	810000052	Anime	
 9246	Black Return	72278479			
 9251	Lefty Driver	44935634			added card (#75)
+9255	Blazing Bombardment Beast	70117791	511002225	Anime	added card (#75)
 9256	Blaze Fenix, the Burning Bombardment Bird	6602300			
 9264	Meklord Emperor Wisel ∞	68140974	513000167	Anime	
 9265	Meklord Emperor Granel ∞	4545683	511003222	Anime	
@@ -4823,11 +4891,17 @@ cid	name	edopro_id	anime_id	status	note
 9270	Masked HERO Fountain	66206748			added card (#75); its anime version 100000517 is a Normal Monster placeholder without a script: not mapped
 9271	Mask Change II	93600443			added card (#75)
 9272	Masked HERO Acid	29095552	511310009	Anime	added card (#75)
+9274	The Despair Uranus	32588805			added card (#75)
 9277	Archfiend Empress	31766317			added card (#75)
+9278	Skull Meister	67750322			added card (#75)
+9279	Droll & Lock Bird	94145021			added card (#75)
+9280	Spellstone Sorcerer Karood	20630765			added card (#75)
 9281	Scrap Mind Reader	67038874			added card (#75)
 9282	Gravekeeper's Recruiter	93023479			added card (#75)
+9283	Psi-Blocker	29417188			added card (#75)
 9284	Koa'ki Meiru Wall	66816282			added card (#75)
 9285	Karakuri Barrel mdl 96 "Shinkuro"	92300891			added card (#75)
+9286	Mischief of the Yokai	29795530			added card (#75)
 9287	Master Hyperion	55794644			
 9288	The Agent of Mystery - Earth	91188343			
 9289	The Agent of Miracles - Jupiter	28573958			
@@ -4944,8 +5018,13 @@ cid	name	edopro_id	anime_id	status	note
 9400	Infestation Ripples	81218874			
 9401	Means of Infestation	27207573			
 9402	Barbaroid, the Ultimate Battle Machine	54702678			
+9403	Rose Bell of Revelation	80196387	100000411	Anime	added card (#75)
+9406	Burgundy the Magic Elf	89974735	511000826	Anime	added card (#75)
+9409	Rose Lover	89252157	511000788	Anime	added card (#75)
 9412	Einroid	88039509	511002242	Anime	added card (#75)
+9416	Queen Butterfly Danaus	13302026	511000519	Anime	added card (#75)
 9420	Fallen Angel of Roses	49674183			
+9430	The Tripper Mercury	3912064	100000303	Anime	added card (#75)
 9434	Machina Cannon	39284521			
 9435	Snap Dragon	75673220			
 9436	Gladiator Beast Lanista	2067935			
@@ -4961,18 +5040,25 @@ cid	name	edopro_id	anime_id	status	note
 9446	Sorciere de Fleur	36405256			
 9447	Z-ONE	62499965	511000279	Anime	
 9448	Blue Rose Dragon	98884569			
+9449	Vortex the Whirlwind	25373678			added card (#75)
 9450	Vanadis of the Nordic Ascendant	61777313			added card (#75)
 9451	Shien's Daredevil	98162021			added card (#75)
 9452	Karakuri Muso mdl 818 "Haipa"	24150026			added card (#75)
 9453	Scrap Breaker	51555725			added card (#75)
+9454	Chaos Hunter	97940434			added card (#75)
+9455	Maxx "C"	23434538			added card (#75)
 9456	The Nordic Lights	50433147			added card (#75)
 9457	Nordic Relic Megingjord	86827882			added card (#75)
+9458	Six Strike - Thunder Blast	23212990			added card (#75)
 9459	Blackwing - Pinaki the Waxing Moon	55610595	511003115	Anime	added card (#75)
 9460	Blackwing - Kris the Crack of Dawn	81105204	511002665	Anime	added card (#75)
 9461	Blackwing - Gladius the Midnight Sun	28190303	511002664	Anime	added card (#75)
 9462	Blackwing - Sharnga the Waning Moon	54594017	511000767	Anime	added card (#75)
 9463	Blackwing Tamer - Obsidian Hawk Joe	81983656			added card (#75)
 9464	Blackwing - Gram the Shining Star	17377751	511001962	Anime	added card (#75)
+9467	The Grand Jupiter	16255173	100000302	Anime	added card (#75)
+9470	The Blazing Mars	15033525	100000301	Anime	added card (#75)
+9471	Division	42427230	511002335	Anime	added card (#75)
 9472	Junk Servant	78922939			added card (#75)
 9473	Unknown Synchron	15310033	511002135	Anime	added card (#75)
 9474	Salvage Warrior	41705642			added card (#75)
@@ -4995,6 +5081,11 @@ cid	name	edopro_id	anime_id	status	note
 9491	T.G. Warwolf	293542	513000181	Anime	added card (#75)
 9492	T.G. Rush Rhino	36687247	513000183	Anime	added card (#75)
 9493	Buster Blaster	63676256			added card (#75)
+9494	Esper Girl	99070951			added card (#75)
+9495	Mental Seeker	36565699			added card (#75)
+9496	Silent Psychic Wizard	62950604			added card (#75)
+9497	Serene Psychic Witch	98358303			added card (#75)
+9498	Hushed Psychic Cleric	25343017			added card (#75)
 9499	Elder of the Six Samurai	61737116			added card (#75)
 9500	Shien's Advisor	98126725			added card (#75)
 9501	Karakuri Komachi mdl 224 "Ninishi"	24621460			added card (#75)
@@ -5002,6 +5093,8 @@ cid	name	edopro_id	anime_id	status	note
 9503	Scrap Kong	97000273			added card (#75)
 9504	Tradetoad	23408872			added card (#75)
 9505	Gladiator Beast Tygerius	50893987			added card (#75)
+9506	Jar Turtle	96287685			added card (#75)
+9507	Aurora Paragon	22386234			added card (#75)
 9508	Junk Berserker	59771339	511027027	Anime	added card (#75)
 9509	Life Stream Dragon	25165047	511000558	Anime	added card (#75)
 9510	T.G. Recipro Dragonfly	62560742	511001973	Anime	added card (#75)
@@ -5020,9 +5113,14 @@ cid	name	edopro_id	anime_id	status	note
 9523	Reboot	85775486			added card (#75)
 9524	TGX1-HL	11264180			added card (#75)
 9525	TGX300	58258899			added card (#75)
+9526	ESP Amplifier	84653834			added card (#75)
+9527	Psychic Feel Zone	11047543			added card (#75)
 9528	Shien's Dojo	47436247			added card (#75)
 9529	Runaway Karakuri	83831356			added card (#75)
 9530	Contact with the Aquamirror	10925955			added card (#75)
+9531	Soundproofed	42314669			added card (#75)
+9532	Out of the Blue	79718768			added card (#75)
+9533	Self-Mummification	15103313			added card (#75)
 9534	Red Carpet	41197012			added card (#75)
 9535	Power-Up Adapter	78586116			added card (#75)
 9536	Chaos Infinity	4081825	511002527	Anime	added card (#75)
@@ -5031,13 +5129,32 @@ cid	name	edopro_id	anime_id	status	note
 9539	TGX3-DX2	3868277			added card (#75)
 9540	TG-SX1	40253382			added card (#75)
 9541	TG1-EM1	76641981			added card (#75)
+9542	Psychic Reactor	3146695			added card (#75)
+9543	Brain Hazard	39531794			added card (#75)
 9544	Six Style - Dual Wield	75525309			added card (#75)
 9545	Karakuri Cash Shed	2924048			added card (#75)
+9546	Tyrant's Tantrum	38318146			added card (#75)
+9547	Debunk	65703851			added card (#75)
+9548	Sealing Ceremony of Mokuton	1802450			added card (#75)
+9549	Safe Zone	38296564			added card (#75)
+9550	Localized Tornado	64681263			added card (#75)
+9551	W Nebula Meteorite	90075978			added card (#75)
 9552	Catapult Warrior	37474917	511001983	Anime	added card (#75)
 9553	Meklord Astro Mekanikle	63468625	511002517	Anime	added card (#75)
 9554	T.G. Hyper Librarian	90953320			added card (#75)
 9555	Vampire Dragon	36352429			added card (#75)
 9559	Masked HERO Dian	62624486	511310010	Anime	added card (#75)
+9561	The Suppression Pluto	24413299	100000304	Anime	added card (#75)
+9562	The Supremacy Sun	51402908	513000022	Anime	added card (#75)
+9563	Zubaba Knight	97896503			added card (#75)
+9564	Ganbara Knight	24291651			added card (#75)
+9565	Feedback Warrior	50785356			added card (#75)
+9566	Speed Bird	86174055			added card (#75)
+9567	Key Man the Key Warrior	23168060			added card (#75)
+9568	Tenshin	59563768			added card (#75)
+9569	Shine Knight	86952477			added card (#75)
+9570	Blustering Winds	22346472			added card (#75)
+9571	Harmonic Waves	58441120			added card (#75)
 9580	Nimble Manta	46384403			added card (#75)
 9582	Gem-Knight Obsidian	19163116			added card (#75)
 9583	Gem-Knight Iolite	45662855			added card (#75)
