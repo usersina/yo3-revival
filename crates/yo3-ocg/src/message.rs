@@ -666,6 +666,8 @@ pub enum Event {
     ShuffleHand(Shuffle),
     ShuffleDeck(OfPlayer),
     BecomeTarget(Targets),
+    /// MSG_REMOVE_CARDS: cards the core takes out of the duel altogether (`Duel.RemoveCards`: Refracting Prism's original).
+    RemoveCards(Targets),
     ChainSolved(ChainSize),
     Swap(Swap),
     ShuffleSetCard(ShuffleSet),
@@ -731,6 +733,7 @@ impl Event {
             msg::SHUFFLE_HAND => Event::ShuffleHand(get(m, strictly)?),
             msg::SHUFFLE_DECK => Event::ShuffleDeck(get(m, strictly)?),
             msg::BECOME_TARGET => Event::BecomeTarget(get(m, strictly)?),
+            msg::REMOVE_CARDS => Event::RemoveCards(get(m, strictly)?),
             msg::CHAIN_SOLVED => Event::ChainSolved(get(m, strictly)?),
             msg::SWAP => Event::Swap(get(m, strictly)?),
             msg::SHUFFLE_SET_CARD => Event::ShuffleSetCard(get(m, strictly)?),

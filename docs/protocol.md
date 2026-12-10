@@ -1752,6 +1752,12 @@ moves each old Graveyard card out with `0x1A` (to the Extra Deck while the engin
 mirror's, else to the Deck), then each new Graveyard card in from the Deck in the engine's order. **Shape** (self-played
 duels only).
 
+**Cards removed from the duel.** MSG_REMOVE_CARDS (190, `Duel.RemoveCards`) takes cards out of the duel altogether:
+Refracting Prism removes its original monster before its copies arrive. A field card gets CardVanish (`0x1F`, as an Xyz
+material below) and the server forgets it; one in a hand or pile is logged and not followed (no card does that). Live
+only through the duel check (`manga_r.rs`, Refracting Prism). **Shape**: the shatter plays for it. Before Refracting
+Prism (2026-12-10) the message was taken as never sent, and the client kept the original monster in its zone.
+
 **Xyz materials.** The engine (in ocgcore-wasm's shape) gives a material's place as its Xyz Monster's location with an `overlay_sequence` (one
 attached in the Extra Deck reads as the Extra Deck). The client has no place under a monster, so a field card that
 becomes a material gets CardVanish (`0x1F`: off the field and hidden; its slot keeps the object until another card

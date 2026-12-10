@@ -179,6 +179,10 @@ impl Translator {
                     out.extend(self.target_lockons(&t.cards));
                     out.extend(self.sync_relations());
                 }
+                Event::RemoveCards(r) => {
+                    out.extend(self.remove_cards(&r.cards));
+                    out.extend(self.sync_relations());
+                }
                 Event::ChainSolved(c) => {
                     self.target_marks.retain(|&(link, ..)| link != c.chain_size as u32);
                     out.extend(self.sync_relations());
@@ -893,6 +897,25 @@ impl Translator {
         self.positions.remove(&(from.player, from.zone));
         self.materials.push((card, from));
         out.push(command(cmd::CARD_VANISH, [from.player, from.zone, 0, 0]));
+        out
+    }
+
+    /// MSG_REMOVE_CARDS: the core takes cards out of the duel (`Duel.RemoveCards`, Refracting Prism's original monster
+    /// before its copies arrive). A field card leaves the client as an Xyz material does: CardVanish (0x1F) hides it and
+    /// the mirror forgets it. One elsewhere (a hand or a pile) isn't followed (logged): no card the client has does that.
+    pub(super) fn remove_cards(&mut self, cards: &[Loc]) -> Vec<Message> {
+        let mut out = vec![];
+        for loc in cards {
+            let Some(from) = self.engine_place(loc) else { continue };
+            if from.zone > zone::FIELD_SPELL {
+                tracing::warn!("a card removed from the duel from a place the client can't take it from: {loc:?}");
+                continue;
+            }
+            out.extend(self.drop_counters(&from));
+            self.sides[from.player as usize].zone(from.zone).clear();
+            self.positions.remove(&(from.player, from.zone));
+            out.push(command(cmd::CARD_VANISH, [from.player, from.zone, 0, 0]));
+        }
         out
     }
 

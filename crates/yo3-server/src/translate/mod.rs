@@ -425,7 +425,7 @@ pub const ENGINE_MESSAGES: &[(u64, &str, Handling)] = &{
         (165, "MSG_PLAYER_HINT", Ignored("EDOPro's icons for an effect that binds a player (cannot summon, cannot activate): the client has no command for them")),
         (170, "MSG_MATCH_KILL", NOT_HERE),
         (180, "MSG_CUSTOM_MSG", NOT_HERE),
-        (190, "MSG_REMOVE_CARDS", NOT_HERE),
+        (190, "MSG_REMOVE_CARDS", Shown),
     ]
 };
 
