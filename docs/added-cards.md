@@ -425,8 +425,8 @@ This is not a complete GX Yokai catalogue. Fire Wagon (Kasha), Goka, Mezuki, Red
 printed versions. Fate of the Living, Ghostly Reinforcements, Ittan Momen, Night of One Hundred Horrors,
 Phantasmagoria, Saber of Malice, Spirits Rest and Vindictive Spirits are not added or mapped.
 
-Test the current batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz rows 8025–8107 with
-`YO3_FUZZ_ROWS=8025-8107 YO3_FUZZ_DUELS=8 task check:fuzz`. The fuzzer skips Tokens.
+Test the current batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz rows 8025–8110 with
+`YO3_FUZZ_ROWS=8025-8110 YO3_FUZZ_DUELS=8 task check:fuzz`. The fuzzer skips Tokens.
 
 #### Remaining R catalogue entries
 
@@ -436,12 +436,13 @@ Test the current batch with `cargo nextest run --release -p yo3-server --test ma
 | 6 | Amulet of Affection, Cross Counter Trap, Domain of the Dark Ruler, Fit of Rage, Sand Fortress, Stairway to the Underworld | The supplied entries use an Equip Trap combination or a Spell/Trap hybrid the game cannot encode. A compatible representation needs an explicit ruling, not just a different frame. |
 | 1 | Booby Trap | The pinned R script is a placeholder. The similarly named Booby Trap E is a different card. |
 | 1 | Refracting Prism | Needs a compatibility test for multiple copies of the same card and their divided stats, position, and copied properties. |
-| 1 | Shadow Guardsmen | The Guard Token has 1 ATK and 1 DEF. The raw row cannot store these numbers. The exact-stat profile hook can show 1, but the add tool does not currently emit an override for a manga-only Token. |
-
-The exact-stat hook already supports values such as 1 on existing cards. The manga Guard Token could use a 0/0
-packed row as a fallback and carry 1/1 for the client in the active card profile, as the profile does for existing
-cards such as anime Wiraqocha Rasca. The engine would still read the pinned 1/1 values and send the exact field stats.
-This needs a generator and profile integration change and a live Token test, not a new packed row format.
+Shadow Guardsmen and its Guard Token (rows 8109–8110) came after. **Stats that are not multiples of ten.** The packed
+card row keeps ATK and DEF in tens, but only lists, decks and hands read it. On the field the label and the info panel
+read the engine's exact numbers: the server's record (`0x3E9`–`0x3EB`) carries them as 32-bit values, the label
+function `0x4FBAA0` hands them to the Flash field info unchanged, and nothing rounds them (the manga Ra's 7999 ATK
+at 1 LP already shows so). A Token is never in a list, a deck or a hand, so `added-cards.py` packs its stats in tens,
+rounded down (the Guard Token's 1/1 as 0/0), and the duel shows 1/1. Any other card with such a number still needs
+its exact value in the card profile (as anime Wiraqocha Rasca's 1/1), which the add tool does not write.
 
 ## Add a batch
 

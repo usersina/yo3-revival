@@ -17,7 +17,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **New monster Type icons.** Illusion, Creator God, Wyrm and Yokai now have illustrated symbols in the game's style.
 - **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
-  play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg and Forceful Deal.
+  play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg, Forceful Deal
+  and Shadow Guardsmen, whose Guard Tokens show their real 1 ATK and 1 DEF.
 - **Yokai from the GX manga.** With **Anime cards** on, nine cards play their manga versions, including
   Crow Tengu, Gozuki, Haunted Shrine and Nine-Tailed Fox. Yokai has its own icon and deck filter, and the manga
   Fox Token shows as Yokai. Turn the setting off to keep the printed effects.

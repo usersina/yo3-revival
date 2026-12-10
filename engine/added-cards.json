@@ -37976,6 +37976,31 @@
    "note": "GX manga Yokai family: Nine-Tailed Fox's Yokai Token",
    "token": true,
    "anime_only": true
+  },
+  {
+   "row": 8109,
+   "cid": 13594,
+   "passcode": 511009031,
+   "name": "Guard Token",
+   "desc": "Summoned by the effect of \"Shadow Guardsmen\"",
+   "a": 13594,
+   "b": 142086736,
+   "genre": 0,
+   "note": "manga R (Shadow Guardsmen; the Token's 1/1 packed as tens, shown exact on the field)",
+   "token": true,
+   "anime_only": true
+  },
+  {
+   "row": 8110,
+   "cid": 13595,
+   "passcode": 511009030,
+   "name": "Shadow Guardsmen",
+   "desc": "[Anime]\rDuring your opponent's Battle Phase: Special Summon 1 \"Guard Token\" (Warrior-Type/DARK/Level 1/ATK 1/DEF 1) for each monster your opponent controls, but destroy them at the end of the Battle Phase.",
+   "a": 13595,
+   "b": 146803056,
+   "genre": 2147483656,
+   "note": "manga R (Shadow Guardsmen; the Token's 1/1 packed as tens, shown exact on the field)",
+   "anime_only": true
   }
  ],
  "npcs": [

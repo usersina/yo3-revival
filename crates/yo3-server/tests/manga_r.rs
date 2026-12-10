@@ -438,3 +438,22 @@ fn manga_onmoraki_draws_when_revived() {
     assert_eq!(s.count(0, "hand", FILLER), before + 1, "{}", s.context());
     clean(&s);
 }
+
+/// Shadow Guardsmen (manga R): "Activate during your opponent's Battle Phase: Special Summon Guard Tokens (Warrior/DARK/Level
+/// 1/ATK 1/DEF 1) equal to the number of monsters your opponent controls. Destroy them at the end of the Battle Phase." The
+/// Token's packed row holds 0/0 (tens only); the field shows the engine's 1/1, and the duel check compares the client's
+/// record with the engine's after every step.
+#[test]
+fn shadow_guardsmen_summons_one_one_guard_tokens_for_each_opposing_monster() {
+    let [guardsmen, token] = ["Shadow Guardsmen", "Guard Token"].map(card);
+    let spawns = [spawn(0, Hand, guardsmen), spawn(1, Monster, FILLER), spawn(1, Monster, FILLER)];
+    let Some(mut s) = field(true, &spawns) else { return };
+    s.run_both([&[SetSpell(guardsmen), EndTurn, ChainOnAttack(guardsmen)], &[Attack(FILLER)]]).unwrap();
+    let tokens: Vec<_> = s.state()[0]["mzone"].as_array().unwrap().iter().filter(|c| c["cid"] == token).collect();
+    // Two Tokens (the opponent has two monsters); the attack, replayed, destroys one: 1300 - 1 = 1299 damage.
+    assert_eq!((tokens.len(), s.lp(0)), (1, 8000 - 1299), "{}", s.context());
+    for t in tokens {
+        assert_eq!((t["attack"].as_i64(), t["defense"].as_i64()), (Some(1), Some(1)), "{}", s.context());
+    }
+    clean(&s);
+}

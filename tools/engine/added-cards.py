@@ -436,6 +436,11 @@ def encode(d, cid, learned):
             stats.append(0x1FF)
         elif 0 <= v <= STAT_MAX and v % 10 == 0:
             stats.append(v // 10)
+        elif 0 <= v <= STAT_MAX and d['type'] & TYPE_TOKEN:
+            # A Token's row is never shown in a list, a deck or a hand: only on the field, where the label and the info
+            # panel read the engine's exact numbers (the record `0x3E9`-`0x3EB`, 32-bit, `0x4FBAA0`). So its row keeps the
+            # tens below (Shadow Guardsmen's Guard Token, 1/1, packs 0/0) and the duel shows 1.
+            stats.append(v // 10)
         else:
             why.append(f'{what.upper()} {v} is beyond what the client can show')
             stats.append(0)
