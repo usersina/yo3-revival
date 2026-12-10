@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.54 (2026-12-10)
 
 - **Click Tributes where they are.** When a summon or a Ritual Spell asks for Tributes, click the monsters in your hand
   and on the field instead of picking them from a list. Each one glows once picked, and a Ritual shows a star for every
@@ -25,9 +25,6 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Yubel's End Phase question says what it does.** With anime cards on, it asked "Special Summon Yubel - Terror
   Incarnate?" when a Yes Tributes a monster; it now asks "Tribute 1 other monster".
 - **Obelisk's Soul Energy Max aims on the field.** Pick its target with the aiming arc from Obelisk, as for any attack.
-
-## v0.1.54 (2026-12-10)
-
 - **New monster Type icons.** Illusion, Creator God, Wyrm and Yokai now have illustrated symbols in the game's style.
 - **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
   play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg, Forceful Deal
