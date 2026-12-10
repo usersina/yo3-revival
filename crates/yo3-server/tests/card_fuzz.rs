@@ -74,6 +74,36 @@ fn the_shards_cover_every_fifteenth_card_once() {
     assert_eq!(seen, cards.iter().copied().filter(|i| i.is_multiple_of(15)).collect::<Vec<_>>());
 }
 
+// Extra self-play fixture for Votis's conditional branch. The random decks still run unchanged.
+const VOTIS: u16 = 7506;
+const FERAL_IMP: u16 = 4012;
+
+fn votis_with_same_name_targets(dir: &Path) -> Result<selfplay::Played, String> {
+    let mut main = [FERAL_IMP; 40];
+    main[0] = VOTIS;
+    let opposite = [FERAL_IMP; 40];
+    selfplay::play_card(dir, 86401, [(&main, &[]), (&opposite, &[])], false, VOTIS)
+}
+
+#[test]
+fn the_fuzz_observes_votis_banishing_and_searching_in_a_fixed_deck() {
+    let Some(dir) = engine_dir() else { return };
+    let played = votis_with_same_name_targets(&dir).unwrap();
+    let observed = played.effects.iter().filter(|((cid, desc), _)| *cid == VOTIS && promises::effect_number(*desc) == 0)
+        .fold(0, |bits, (_, tally)| bits | tally.seen);
+    let expected = promises::REMOVE | promises::TOHAND | promises::SEARCH;
+    assert_eq!(observed & expected, expected, "observed: {:?}", promises::names(observed));
+}
+
+fn fold_effects(card: u16, played: &selfplay::Played, tallies: &mut BTreeMap<u64, Tally>) {
+    for ((_, description), t) in played.effects.iter().filter(|((cid, _), _)| *cid == card) {
+        let mine = tallies.entry(promises::effect_number(*description)).or_default();
+        mine.activated += t.activated;
+        mine.resolved += t.resolved;
+        mine.seen |= t.seen;
+    }
+}
+
 /// Whether the `i`th non-token added card is shard `shard`'s by default: every 15th card, dealt round the shards.
 fn default_choice(i: usize, shard: usize) -> bool {
     i.is_multiple_of(15) && (i / 15) % SHARDS == shard
@@ -136,7 +166,7 @@ fn fuzz(shard: usize) {
                 .map(|&(p, e)| (p, if anime { anime_extra.get(&p).copied().unwrap_or(e) } else { e })).collect();
             let pool = pools.entry(anime).or_insert_with(|| selfplay::added_pool(&dir, anime, 8).expect("the added cards"));
             let code = if anime && !card.anime_only { anime_of[&card.cid] } else { card.passcode as u64 };
-            let mut tallies: BTreeMap<(u16, u64), Tally> = BTreeMap::new();
+            let mut tallies = BTreeMap::new();
             for n in 0..duels {
                 let seed = 7000 + card.row as u64 * 10 + n;
                 let (mut main, mut extra) = selfplay::anime_deck(pool, seed * 2);
@@ -154,22 +184,22 @@ fn fuzz(shard: usize) {
                 let (b_main, b_extra) = selfplay::anime_deck(pool, seed * 2 + 1);
                 let decks = [(&main[..], &extra[..]), (&b_main[..], &b_extra[..])];
                 match selfplay::play_card(&dir, seed, decks, anime, card.cid) {
-                    Ok(played) => {
-                        for ((_, description), t) in played.effects.iter().filter(|((cid, _), _)| *cid == card.cid) {
-                            let mine = tallies.entry((card.cid, promises::effect_number(*description))).or_default();
-                            mine.activated += t.activated;
-                            mine.resolved += t.resolved;
-                            mine.seen |= t.seen;
-                        }
-                    }
+                    Ok(played) => fold_effects(card.cid, &played, &mut tallies),
                     Err(e) => failures.push(format!("{} ({}, anime {anime}), seed {seed}: {e}", card.name, card.cid)),
+                }
+            }
+            let fixture = (card.cid == VOTIS && !anime).then_some("votis-same-name-targets");
+            if fixture.is_some() {
+                match votis_with_same_name_targets(&dir) {
+                    Ok(played) => fold_effects(card.cid, &played, &mut tallies),
+                    Err(e) => failures.push(format!("Votis fixed deck: {e}")),
                 }
             }
             let declared = promises::declared(&script(&dir, code), code);
             let mut never = vec![];
             let mut unmet = vec![];
             for d in &declared {
-                let t = tallies.get(&(card.cid, promises::effect_number(d.description))).cloned().unwrap_or_default();
+                let t = tallies.get(&promises::effect_number(d.description)).cloned().unwrap_or_default();
                 if t.activated == 0 {
                     never.push(promises::effect_number(d.description));
                 } else if t.resolved >= 2 && d.categories & OBSERVABLE & !t.seen != 0 {
@@ -179,7 +209,7 @@ fn fuzz(shard: usize) {
             }
             let activated: u32 = tallies.values().map(|t| t.activated).sum();
             report.push(json!({"row": card.row, "cid": card.cid, "name": card.name, "anime": anime, "code": code, "activated": activated,
-                "effects": declared.len(), "never_activated": never, "unmet": unmet,
+                "effects": declared.len(), "never_activated": never, "unmet": unmet, "fixture": fixture,
                 "spell_trap": matches!(card.card().kind, 13 | 14), "partners": partners.iter().map(|p| p.0).collect::<Vec<_>>()}));
         }
     }

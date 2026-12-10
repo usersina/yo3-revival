@@ -27,11 +27,12 @@ EDOPro card database, its Konami id from the pinned `engine/card-ids.json`, and 
 script (all fetched by `engine/fetch.sh`). The client's own way of writing a card down is learned from the game's cards.
 So a card can be added when:
 
-- **The client can show it.** Some game card already has its type, attribute and race. Fusion, Synchro, Ritual,
+- **The client can show it.** The card uses a kind and attribute the client can display, and a monster Type the client or DLL knows. Fusion, Synchro, Ritual,
   Effect, Tuner and Normal monsters work, and every kind of Spell and Trap the game has (Normal, Quick-Play, Continuous,
   Equip, Field and Ritual Spells; Normal, Continuous and Counter Traps); **Xyz, Link and Pendulum cards can't be added**
-  (the client has no such kind and no place on the field for them). ATK and DEF go up to 5100 (or `?`), in tens;
-  Levels 1 to 12. Four Types no game card has are taught to the client by the connection DLL (`tools/mod/new-types.h`,
+  (the client has no such kind and no place on the field for them). The packed row holds ATK and DEF in tens up to 5100
+  (or `?`). [An active card profile can supply exact stats](client-internals.md#card-profiles-issue-60), but the add
+  tool does not generate such overrides for added rows. Levels are 1 to 12. Four Types no game card has are taught to the client by the connection DLL (`tools/mod/new-types.h`,
   [client internals](client-internals.md#types-the-game-never-had)): **Illusion, Creator God, Wyrm and Yokai** are its races
   25–28 (`NEW_RACES` in the tool). Cyberse is not one (no Duel Monsters, GX or 5D's card is). A few kinds the
   client lacks are **shown as one it has** while the engine, which reads the database, plays the real one (`shown_type`
@@ -153,10 +154,13 @@ cards its text names in quotes in the same Deck ("Toon World", "Destiny HERO"), 
 player takes an action with it whenever one is on offer, three times in four. A failing duel fails the test (the
 client's view leaving the engine's, a script error, an answer slower than 5 s); the report (`target/tmp/card-fuzz.json` for chosen cards, `card-fuzz-0.json`
 to `-7.json` for the default every-15th, played in eight tests side by side; and the flagged cards on stderr) lists each effect a player activates, read from its script, that never activated, and
-each that resolved and never once did something its script declares (a Special Summon that never came:
+each that resolved at least twice without showing a declared outcome (a Special Summon that never came:
 `duelcheck/promises.rs`). Those are the cards a scenario test should look at. Choose the cards with
 `YO3_FUZZ_ROWS=5206-5300` (rows) or `YO3_FUZZ_CARDS=11173,5180`, and `YO3_FUZZ_DUELS=8` for a batch (3 by default; the
-default run takes every 15th added card).
+default run takes every 15th added card). Votis also plays a separate fixed Deck full of same-name targets,
+so its conditional banish and search do not depend on the random card pool. Its report names the fixture. A missing
+result in random play alone is a coverage lead, not proof of a broken effect: the legal target might not be available
+or the player may decline an optional choice.
 
 Choices are steered as a player makes them: `s.prefer(&[(team, cid)])` for the cards picked (targets, discards,
 Tributes), `s.prefer_most(true)` to pick as many of them as the choice allows ("up to 2", "any number"),
@@ -408,18 +412,36 @@ What each rule brought, and what it left out:
 
 ### Yu-Gi-Oh! R and GX manga coverage
 
-The R batch uses the existing **Anime cards** setting for manga-only rows. There is no separate manga setting.
-The six printed R counterparts work in both modes. The GX Yokai batch maps Crow Tengu, Gozuki, Haunted Shrine,
-Enma's Judgment, Onmoraki, Long-Tailed Black Horse, Daidara-Bocchi, Nurikabe and Nine-Tailed Fox to their manga
-versions with the setting on. The manga Fox Token has its own row (8108), separate from the printed Zombie Token.
-With the setting off, those cards keep their printed rules and the manga Token is not loaded. This is not a port of
-every Yokai support card.
+The R batch adds **80 cards** (six printed counterparts and 74 manga-only cards), plus Mantis Egg's Baby Mantis
+Token. The six printed cards work in both modes. The manga-only cards use the existing **Anime cards** setting.
+There is no separate manga setting. Alpha-Wave Emission uses the game's Field Spell kind, not a new Virus category.
 
-Test the batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz its non-Token rows with
-`YO3_FUZZ_ROWS=8025-8107 YO3_FUZZ_DUELS=8 task check:fuzz`. The pinned unofficial scripts are adapted to the
-client's regular duel rules. For example, Alpha-Wave Emission is a Field Spell in the engine and client, not a
-new Virus card category. Other unsupported categories, scripts without playable effects, and Shadow Guardsmen's
-1 ATK / 1 DEF Token stay out. Refracting Prism's copies need their own compatibility check before adding it.
+The GX additions include the printed Crow Tengu and Gozuki. With **Anime cards** on, those two plus Haunted Shrine,
+Enma's Judgment, Onmoraki, Long-Tailed Black Horse, Daidara-Bocchi, Nurikabe and Nine-Tailed Fox use their manga
+versions. The manga Fox Token has its own row (8108), separate from the printed Zombie Token. With the setting off,
+those cards keep their printed rules and the manga Token is not loaded.
+
+This is not a complete GX Yokai catalogue. Fire Wagon (Kasha), Goka, Mezuki, Red Ogre and Shutendoji still use their
+printed versions. Fate of the Living, Ghostly Reinforcements, Ittan Momen, Night of One Hundred Horrors,
+Phantasmagoria, Saber of Malice, Spirits Rest and Vindictive Spirits are not added or mapped.
+
+Test the current batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz rows 8025–8107 with
+`YO3_FUZZ_ROWS=8025-8107 YO3_FUZZ_DUELS=8 task check:fuzz`. The fuzzer skips Tokens.
+
+#### Remaining R catalogue entries
+
+| Count | Cards | Why they wait |
+| ---: | --- | --- |
+| 7 | Blue on Blue, Gem of Lycanthropy, Lycanthrope, Mirage, Polarizing Prism, Probability Change, Strike Back | No matching playable entry in the pinned data. Each needs a sourced record and script or a verified upstream equivalent. |
+| 6 | Amulet of Affection, Cross Counter Trap, Domain of the Dark Ruler, Fit of Rage, Sand Fortress, Stairway to the Underworld | The supplied entries use an Equip Trap combination or a Spell/Trap hybrid the game cannot encode. A compatible representation needs an explicit ruling, not just a different frame. |
+| 1 | Booby Trap | The pinned R script is a placeholder. The similarly named Booby Trap E is a different card. |
+| 1 | Refracting Prism | Needs a compatibility test for multiple copies of the same card and their divided stats, position, and copied properties. |
+| 1 | Shadow Guardsmen | The Guard Token has 1 ATK and 1 DEF. The raw row cannot store these numbers. The exact-stat profile hook can show 1, but the add tool does not currently emit an override for a manga-only Token. |
+
+The exact-stat hook already supports values such as 1 on existing cards. The manga Guard Token could use a 0/0
+packed row as a fallback and carry 1/1 for the client in the active card profile, as the profile does for existing
+cards such as anime Wiraqocha Rasca. The engine would still read the pinned 1/1 values and send the exact field stats.
+This needs a generator and profile integration change and a live Token test, not a new packed row format.
 
 ## Add a batch
 
@@ -505,7 +527,7 @@ comes with the next Desktop release; until then it shows the stand-in.
 | `nothing added: ...` | `task cards:add` writes all the cards or none: drop the ones that can't go in, or read their notes and add `--checked` |
 | `no stand-in id is left` | Every id from 3900 to 16383 is taken: no newer card can be added |
 | `row N, the next is M` | Rows must follow the game's last row without a gap: use the row `--find` prints |
-| `ATK … is beyond what the client can show` | Above 5100 or not in tens: it can't be added |
+| `ATK … is beyond what the client can show` | Above 5100 or not in tens: the raw row cannot encode it, and the add tool does not emit an exact-stat profile override for added rows |
 | The card is missing from Edit Deck | The launcher that started the game predates the server's list, or the game was opened without the launcher before its first PLAY: close it and PLAY from the launcher |
 | "Artwork not found" in the game | Its picture isn't downloaded yet (Settings, Game, Card pictures), or the player has none in `pics`, or it isn't in the picture list yet: `task cards:add` runs `tools/engine/anime-pictures.py`, and the list reaches players with the next Desktop release |
 | A spawned card isn't on the field in a scenario | `start_field` takes it from that player's deck or Extra Deck: put a copy there |

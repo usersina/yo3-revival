@@ -251,7 +251,8 @@ Deck card.
   printed Puppets, Powered Crawler, Toy Tank and Two-for-One Repair Job don't need it.
 - **GX Yokai.** With **Anime cards** on, Crow Tengu, Gozuki and the other mapped GX manga cards use Yokai.
   Haunted Shrine revives Yokai, not Zombies, and Nine-Tailed Fox makes Yokai Tokens. With it off, those cards
-  keep their printed effects.
+  keep their printed effects. The Yokai filter is still available in Edit Deck, but Type declaration in a duel only offers
+  Yokai when **Anime cards** is on.
 - **The Egyptian Gods and Skill Drain.** Skill Drain negates the Gods that are already on the field until the end of that turn
   (Ra's ATK is 0 for the rest of it), then they come back although Skill Drain stays face up. A God summoned while Skill Drain is
   face up is not affected, until the next Skill Drain is activated: each activation negates the Gods on the field for
@@ -337,7 +338,7 @@ The main playable features are:
   and animations.
 - **Cards and decks:** Edit Deck, official character decks, booster packs, structure decks, trading and rentals; cards the
   game never had (Shooting Quasar Dragon, Ra's Disciple, The Seal of Orichalcos, Divine Serpent Geh and more: your host
-  gives them), three Types it never had (Illusion, Creator God and Wyrm) and the cards' [anime versions](#anime-card-versions).
+  gives them), four Types it never had (Illusion, Creator God, Wyrm and Yokai) and the cards' [anime versions](#anime-card-versions).
 - **Community:** chat rooms, whispers, [chat commands](#chat-commands), player search, friends, D-Mail, teams and player-run knockout tournaments.
 - **Customization:** avatar settings, card protectors and avatar items bought in the shop.
 

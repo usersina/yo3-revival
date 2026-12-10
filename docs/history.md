@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-10 — Manga cards, Yokai and new Type icons](#2026-12-10--manga-cards-yokai-and-new-type-icons)
 - [2026-12-06 — NPC minds with a real model: qwen3:4b on a CPU](#2026-12-06--npc-minds-with-a-real-model-qwen34b-on-a-cpu)
 - [2026-12-01 — Play on a slow Windows PC: "did not become ready within 10 seconds"](#2026-12-01--play-on-a-slow-windows-pc-did-not-become-ready-within-10-seconds)
 - [2026-12-01 — Tag duels against the computer, phase 1: the Tag Duel Hall (#97)](#2026-12-01--tag-duels-against-the-computer-phase-1-the-tag-duel-hall-97)
@@ -71,6 +72,20 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-10 — Manga cards, Yokai and new Type icons
+
+The [R and GX card batch](added-cards.md#yu-gi-oh-r-and-gx-manga-coverage) added the supported R cards and
+restored nine GX manga profiles. The manga Fox Token has its own row. Yokai became Type 28, with its engine race
+kept at bit 62. The four illustrated icons replaced the earlier letter placeholders.
+
+- **Checked live under Wine:** the card panel and Trunk show the new Yokai mask. Edit Deck filtered the two
+  Yokai held by the test account. Abyssal Designator showed the four redrawn icons, accepted Yokai and resolved.
+- **Remaining UI checks:** native Windows and the redrawn field badge when an effect changes a monster into a Yokai.
+- **Votis:** the old random Deck pool rarely had a legal same-name target. In one 16-duel replay, the random player
+  declined the only legal choice. A fixed-deck fuzz fixture now also checks the banish and search.
+- **Found and fixed:** when Vijam switched between Monster and Spell & Trap Zones, the engine cleared its counter
+  without a separate message. The server now clears it on the client before moving the card.
 
 ## 2026-12-07 — Illusion, Creator God and Wyrm, and the kinds the client lacks
 

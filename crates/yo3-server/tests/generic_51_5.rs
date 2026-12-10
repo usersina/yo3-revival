@@ -725,8 +725,8 @@ fn vipers_grudge_returns_banished_reptiles_to_the_graveyard_when_destroyed() {
 /// Votis: "When this card is Normal Summoned: You can excavate the top 3 cards of your Deck, and if you do, you can banish 1
 /// excavated monster to add 1 monster with its same name to your hand, from either your Deck or the other excavated cards, also
 /// shuffle the rest into the Deck." Flagged "promised REMOVE/TOHAND/SEARCH never done in 14 resolutions": the banish is a second,
-/// optional question and needs a monster of the three with a second copy in the Deck, which the fuzz's Decks mostly lacked. With two
-/// Giant Soldiers of Stone on top, one is banished and the other added.
+/// optional question and needs a monster of the three with a second copy anywhere in the remaining Deck. In the old pool,
+/// the random player declined the one eligible choice in a 16-duel replay. Two Giant Soldiers of Stone on top guarantee a target.
 #[test]
 fn votis_banishes_an_excavated_monster_and_adds_a_copy() {
     let votis = card("Votis");
@@ -737,7 +737,7 @@ fn votis_banishes_an_excavated_monster_and_adds_a_copy() {
     assert_eq!((s.count(0, "removed", GIANT_SOLDIER), s.count(0, "hand", GIANT_SOLDIER)), (1, 1), "{}", s.context());
 }
 
-/// Votis: the same with a Deck of nothing but Feral Imps (the fuzz's own Deck): an Imp is banished and another added.
+/// Votis: the same with a Deck of nothing but Feral Imps (a controlled fixture, not a random fuzz Deck): an Imp is banished and another added.
 #[test]
 fn votis_works_on_a_deck_of_identical_monsters() {
     let votis = card("Votis");
