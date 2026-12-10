@@ -272,12 +272,16 @@ class AddedCards(unittest.TestCase):
     def test_a_printed_card_kept_needs_no_token_of_its_anime_version(self):
         # Nine-Tailed Fox's anime version makes a Fox Token of a Type the client has no card of. Marked Kept in
         # engine/anime/cards.tsv (it plays its printed effect with anime cards on too), only its printed Token counts.
+        # The manga Fox Token has had its own row since 2026-12-10 (row 8108): the table is read without it here, as
+        # before it was added, so the gate is still tested.
         ctx = added.load()
+        rows = [r for r in added.table() if (r.get('token') or '').strip() != '100001007']
         anime_token = lambda why: any("anime version's Token Fox Token" in w for w in why)
-        (_, _, why), = added.find(['Nine-Tailed Fox'], dict(ctx, kept=set()))
-        self.assertTrue(anime_token(why), why)
-        (_, _, why), = added.find(['Nine-Tailed Fox'], dict(ctx, kept={7363}))
-        self.assertFalse(anime_token(why), why)
+        with mock.patch.object(added, 'table', lambda: rows):
+            (_, _, why), = added.find(['Nine-Tailed Fox'], dict(ctx, kept=set()))
+            self.assertTrue(anime_token(why), why)
+            (_, _, why), = added.find(['Nine-Tailed Fox'], dict(ctx, kept={7363}))
+            self.assertFalse(anime_token(why), why)
 
     def test_an_anime_only_normal_monster_needs_no_script(self):
         # Ninja Soldier Katana is a vanilla anime monster with no script upstream (Ninja Master Shogun's Summon needs it):
