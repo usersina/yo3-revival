@@ -1088,13 +1088,42 @@ fn the_servers_own_prompt_texts_are_in_the_games_language() {
         t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 512 })]);
         let ask = json!({ "type": 26, "player": 0, "can_finish": false, "can_cancel": false, "min": 1, "max": 2,
             "select_cards": [card_at(0, 4, 0, 4100), card_at(0, 4, 1, 4101)], "unselect_cards": [] });
-        server_texts(&t.prompt(&ask))[0].1.clone()
+        t.prompt(&ask);
+        server_texts(&t.finish().expect("the list"))[0].1.clone()
     };
     assert_eq!(synchro(0), "@3シンクロ素材@0にする@3モンスター@0を選択してください。");
     assert_eq!(synchro(2), "Wähle die @3Monster@0, die als @3Synchro-Material@0 verwendet werden.");
     assert_eq!(synchro(6), "@3싱크로 소재@0로 할 @3몬스터@0를 선택해 주세요");
     assert_eq!(synchro(1), "Select the @3monster(s)@0 to use as @3Synchro Material@0.");
     assert_eq!(synchro(7), synchro(1), "Chinese: the English");
+}
+
+#[test]
+fn materials_are_clicked_one_at_a_time_on_the_field() {
+    // MSG_SELECT_UNSELECT_CARD whose cards are all on the field or in the hand (a Synchro's materials, Soul Energy Max's
+    // Tributes): each lit in the pick mode, and a click answers that card at once; the engine asks again with it among
+    // `unselect_cards`, which keep their Tribute marks; the marks are cleared before what the answer brings.
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 4, 0, 1) })]);
+    t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 4, 1, 1) })]);
+    let first = json!({ "type": 26, "player": 0, "can_finish": false, "can_cancel": false, "min": 2, "max": 2,
+        "select_cards": [card_at(0, 4, 0, 4100), card_at(0, 4, 1, 4101)], "unselect_cards": [] });
+    let Prompt::Client(raw) = t.prompt(&first) else { panic!("the field") };
+    assert_eq!(client_commands(Prompt::Client(raw.clone())), [(4, [4, 0, 0, 0])]);
+    assert_eq!(map_bits(&raw), [(0, 1 << 11), (1 << 16, 1 << 11)]);
+    assert_eq!(t.unreachable_answers(), Vec::<String>::new());
+    let click = CardCommand { command: 11, player: 0, zone: 1, index: 0 };
+    assert_eq!(t.command(click), Some(Prompt::Answer(json!({ "type": 7, "index": 1 }))));
+    // Nothing was marked yet, so nothing is cleared.
+    assert!(cmds(&t.events(&[])).is_empty());
+    let next = json!({ "type": 26, "player": 0, "can_finish": false, "can_cancel": false, "min": 2, "max": 2,
+        "select_cards": [card_at(0, 4, 0, 4100)], "unselect_cards": [card_at(0, 4, 1, 4101)] });
+    let out = client_commands(t.prompt(&next));
+    assert!(matches!(out[..], [(0x2A, [0, 1, uid, 0]), (4, [4, 0, 0, 0])] if uid != 0), "the first pick keeps its mark: {out:?}");
+    let click = CardCommand { command: 11, player: 0, zone: 0, index: 0 };
+    assert_eq!(t.command(click), Some(Prompt::Answer(json!({ "type": 7, "index": 0 }))));
+    assert_eq!(cmds(&t.events(&[])), [(0x2B, [0; 4])], "the mark cleared");
 }
 
 #[test]
@@ -1108,11 +1137,13 @@ fn materials_are_picked_one_at_a_time_in_the_card_list() {
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 512 })]);
     let first = json!({ "type": 26, "player": 0, "can_finish": false, "can_cancel": false, "min": 1, "max": 2,
         "select_cards": [card_at(0, 4, 0, 4100), card_at(0, 4, 1, 4101)], "unselect_cards": [] });
-    let prompt = t.prompt(&first);
+    // Clicked on the field first (`materials_are_clicked_one_at_a_time_on_the_field`); the right-click gives the list.
+    t.prompt(&first);
+    let prompt = t.finish().expect("the list");
     let texts = server_texts(&prompt);
     assert_eq!(texts.len(), 1);
     assert_eq!(texts[0].1, "Select the @3monster(s)@0 to use as @3Synchro Material@0.");
-    let out = client_commands(prompt);
+    let out: Vec<_> = client_commands(prompt).into_iter().filter(|(id, _)| *id != 0x2B).collect();
     assert_eq!(out[0], (0x3EF, [2, 1, 0, 0]));
     assert_eq!(out[out.len() - 2..], [(0x3ED, [1 << 28 | texts[0].0, 0, 0, 0]), (0x37, [0, 0x27, 1, 0])]);
     t.pick(1);
@@ -1120,7 +1151,7 @@ fn materials_are_picked_one_at_a_time_in_the_card_list() {
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 511 })]);
     let next = json!({ "type": 26, "player": 0, "can_finish": true, "can_cancel": false, "min": 1, "max": 2,
         "select_cards": [card_at(0, 4, 0, 4100)], "unselect_cards": [card_at(0, 4, 1, 4101)] });
-    let out = client_commands(t.prompt(&next));
+    let out = listed(&mut t, &next);
     assert_eq!(out[0], (0x3EF, [1, 1, 0, 0]));
     assert_eq!(out[out.len() - 2..], [(0x3ED, [1 << 28 | 92, 0, 0, 0]), (0x37, [0, 1, 1, 0])]);
     assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 7, "index": null }))));
@@ -1781,6 +1812,7 @@ fn an_effects_one_target_is_picked_on_the_field() {
     let two = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 2, "max": 2,
         "selects": [card_at(1, 8, 0, 4200), card_at(1, 8, 3, 4201)] });
     assert_eq!(client_commands(t.prompt(&two)).last(), Some(&(4, [4, 0, 0, 0])));
+    assert_eq!(t.take_notes().last().map(String::as_str), Some("Click 2 of the lit cards (click one again to take it back; right-click for the list)."));
     let first = t.command(CardCommand { command: 11, player: 1, zone: 5, index: 0 });
     assert!(matches!(first, Some(Prompt::Client(_))), "waits for the second: {first:?}");
     let first = client_commands(first.unwrap());

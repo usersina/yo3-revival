@@ -1,5 +1,5 @@
 //! Cards picked by clicking them where they lie (Tributes, a Ritual Summon's Levels, an effect's cards in the hand and
-//! on the field), as the original did.
+//! on the field, and those an effect takes one at a time, MSG_SELECT_UNSELECT_CARD), as the original did.
 //!
 //! The card list doesn't say where a card is, so a Ritual's Tributes from the hand and the field were a blind pick
 //! (2026-12-10). The client has what the original server used instead: Confirm (bit 11) on every candidate in the
@@ -27,7 +27,7 @@ impl Translator {
             let key = self.pick_key(card)?;
             let place = self.engine_place(card)?;
             // An effect's cards are clicked in the hand and on the field; one in a pile keeps the list, which shows it.
-            if matches!(ask, Ask::Card(_)) && place.zone >= zone::EXTRA {
+            if matches!(ask, Ask::Card(_) | Ask::UnselectCard(_)) && place.zone >= zone::EXTRA {
                 return None;
             }
             if place.zone < zone::EXTRA && seen.contains(&key) {
@@ -50,12 +50,25 @@ impl Translator {
             Ask::Sum(_) => "Click the cards to pick in your hand and on the field (click one again to take it back; right-click for the list).".to_string(),
             Ask::Card(c) => {
                 let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
-                let count = if c.max > 1 { format!("Click up to {} of the lit cards", c.max) } else { "Click one of the lit cards".to_string() };
+                let count = match (c.min, c.max) {
+                    (_, 1) => "Click one of the lit cards".to_string(),
+                    (min, max) if min == max => format!("Click {max} of the lit cards"),
+                    (_, max) => format!("Click up to {max} of the lit cards"),
+                };
                 format!("{}{count} (click one again to take it back; right-click for the list).", words.map(|w| w + " ").unwrap_or_default())
+            }
+            Ask::UnselectCard(u) => {
+                let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
+                let rest = if u.can_finish || u.can_cancel { "right-click to finish or for the list" } else { "right-click for the list" };
+                format!("{}Click the lit cards one at a time ({rest}).", words.map(|w| w + " ").unwrap_or_default())
             }
             _ => "Click the monsters to Tribute (click one again to take it back; right-click for the list).".to_string(),
         });
         let mut out = vec![];
+        // One card at a time: the ones already picked keep their marks (cleared ahead of each answer).
+        if let Ask::UnselectCard(u) = ask {
+            out.extend(u.unselect_cards.iter().filter_map(|c| self.pick_mark(c)));
+        }
         if banner {
             out.extend(self.ritual_banner(ask, &[]));
         }
@@ -131,15 +144,20 @@ impl Translator {
             Ask::Tribute(c) => tribute_done(m, c, &picked),
             Ask::Sum(s) => sum_fits(s, &picked),
             Ask::Card(c) => card_done(c, &picked),
+            Ask::UnselectCard(_) => true,
             _ => false,
         };
         if done {
-            self.ahead.extend(self.picks_cleared(banner));
+            let marked = matches!(ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
+            if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
+                self.ahead.extend(self.picks_cleared(banner));
+            }
             self.asking = Asking::Prompt;
             self.pending = None;
             return Prompt::Answer(match ask {
                 Ask::Tribute(_) => Response::cards(resp::TRIBUTE, Some(picked)).json(),
                 Ask::Card(_) => Response::Card(Some(picked)).json(),
+                Ask::UnselectCard(_) => Response::UnselectCard(picked.first().copied()).json(),
                 _ => Response::Sum(picked).json(),
             });
         }
@@ -178,6 +196,7 @@ impl Translator {
             Ask::Tribute(c) => out.extend(self.choice_list(&m, &tribute_view(&m, c), hint)),
             Ask::Sum(s) => out.extend(self.sum_list(&m, s, hint)),
             Ask::Card(c) => out.extend(self.choice_list(&m, c, hint)),
+            Ask::UnselectCard(u) => out.extend(self.unselect_list(&m, u, hint)),
             _ => return None,
         }
         Some(self.with_ids(Prompt::Client(out)))
@@ -238,6 +257,7 @@ impl Translator {
 fn pick_candidates(ask: &Ask) -> Option<Vec<Loc>> {
     match ask {
         Ask::Tribute(c) | Ask::Card(c) => Some(c.selects.clone()),
+        Ask::UnselectCard(u) => Some(u.select_cards.clone()),
         Ask::Sum(s) => Some(s.selects.iter().map(|c| c.loc.clone()).collect()),
         _ => None,
     }

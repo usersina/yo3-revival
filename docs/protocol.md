@@ -1964,7 +1964,8 @@ flow is unknown, the text is its own). A card that offers one command for severa
 through the connection DLL; the card list, the same picture twice, said nothing): its result answers that entry. The
 card list stays for effects without a text. EDOPro asks for Synchro and Fusion
 materials one at a time (MSG_SELECT_UNSELECT_CARD {can_finish, can_cancel, select_cards, unselect_cards}: the Tuner
-first); each round is the card list of `select_cards` with one pick (kind `0x27`, or 1 when the engine lets the player
+first); with every card in the hand or on the field each round is clicked there ("Cards taken one at a time" below),
+otherwise (and from the field's right-click) it is the card list of `select_cards` with one pick (kind `0x27`, or 1 when the engine lets the player
 finish or cancel, where no pick answers index null), "Select monsters to use as Fusion Material." (92) for
 HINTMSG_FMATERIAL, and for HINTMSG_SMATERIAL (512), which the client's table has no text for, the server's own
 "Select the monster(s) to use as Synchro Material." (see "Server texts"; before the DLL could show it, 58 "Select the
@@ -2522,6 +2523,15 @@ candidate and enough). An "up to" choice answered with fewer goes through the ri
 with a candidate in a pile (the list shows which). Contract test `an_effects_one_target_is_picked_on_the_field`
 (its two-pick half).
 
+**Cards taken one at a time** (MSG_SELECT_UNSELECT_CARD: Soul Energy Max's two Tributes, a Synchro's materials, a
+Ritual that must free a zone). The engine asks again after each card, with those taken so far in `unselect_cards`.
+When every `select_cards` card is in the hand or on the field, each is lit and a click answers it at once; the cards
+taken so far get the Tribute mark on each round, and a Reset goes ahead of the answer's events once any were marked.
+The right-click opens the list, where finishing (no pick) is, when the engine allows it. Contract test
+`materials_are_clicked_one_at_a_time_on_the_field`. Live (2026-12-10, anime cards on): Soul Energy Max's Tributes,
+both Feral Imps and Yubel lit, the first Imp clicked kept its glow, the second paid the cost; then the aim, an arc
+from Obelisk (∞ ATK) to Kaiba's Regenerating Rose.
+
 So the server does it (#51, `translate/answers.rs` `target_on_field`, contract test
 `a_client_attacks_target_is_picked_on_the_field`): after the client's attack command (or, in the duel check, its
 self-played attack) the attacker is kept until the battle ends or the next command prompt, and an attack target prompt
@@ -2581,7 +2591,7 @@ picks make the choice (a sum by `sum_fits`; Tributes by their release values, wh
 `max`) the engine is answered, and Reset and 1014 `{0}` go ahead of what follows. Picks past a sum's total with a card to
 spare get a chat line. The right-click clears the marks and opens the card list as before (backing out of a
 cancellable Tribute is there). A choice of the CPU, or one with a Deck candidate or two on one place, keeps the list.
-MSG_SELECT_UNSELECT_CARD (the Ritual procedure's path when a Tribute must free a zone) still uses the list. Live: the
+MSG_SELECT_UNSELECT_CARD is clicked one card at a time (below). Live: the
 banner over a field pick showed 6 stars with 2 lit for a count of 4, and a click on the opponent's Set card still went
 through (2026-12-10, a test build). Contract tests `a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_banner`,
 `a_tribute_summons_tributes_are_clicked_on_the_field`, `a_ritual_tribute_in_the_graveyard_is_picked_on_its_pile`; scenarios

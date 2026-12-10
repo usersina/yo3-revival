@@ -106,16 +106,13 @@ impl Translator {
                 Prompt::Client(self.choice_list(m, &view, hint))
             }
             // Materials, one at a time: the card list until the engine lets the player finish and nothing is left.
+            // Clicked where they lie when every card can be (`field_picks`); the right-click gives this list.
             Ask::UnselectCard(u) if !u.select_cards.is_empty() => {
-                let open = u.can_finish || u.can_cancel;
-                let list = CardList { selects: u.select_cards.clone(), min: if open { 0 } else { 1 }, max: 1, cancelable: false };
-                let mut out = vec![];
                 let hint = std::mem::take(&mut self.hint);
-                let text = self.hint_message(&mut out, hint);
-                out.extend(self.card_list(&list, text));
-                self.pending = Some(m.clone());
-                self.picks.clear();
-                Prompt::Client(out)
+                if let Some(out) = self.field_picks(m, &ask, hint) {
+                    return Prompt::Client(out);
+                }
+                Prompt::Client(self.unselect_list(m, u, hint))
             }
             // A sum (tributes or discards that make a total Level): the card list, as many picks as the bounds allow;
             // picks that don't make the sum bring the list back. Only when some picks can make it: a list nothing
@@ -200,6 +197,19 @@ impl Translator {
             // Where a summoned, Set or activated card goes: chosen for the player, centre out, as Konami's server did.
             _ => Prompt::Answer(cpu_answer(m)),
         }
+    }
+
+    /// Cards taken one at a time (MSG_SELECT_UNSELECT_CARD) in the card list: one pick, or none where the engine lets the
+    /// player finish.
+    pub(super) fn unselect_list(&mut self, m: &Json, u: &SelectUnselectCard, hint: u64) -> Vec<Message> {
+        let open = u.can_finish || u.can_cancel;
+        let list = CardList { selects: u.select_cards.clone(), min: if open { 0 } else { 1 }, max: 1, cancelable: false };
+        let mut out = vec![];
+        let text = self.hint_message(&mut out, hint);
+        out.extend(self.card_list(&list, text));
+        self.pending = Some(m.clone());
+        self.picks.clear();
+        out
     }
 
     /// The piles' Confirm entries as a command map with the input wait, sent before a question's dialog ("Activate X?"):

@@ -16,7 +16,7 @@ impl Translator {
             Ask::Disfield(p) if self.side(p.player) == CLIENT => return self.unreachable_zones(p),
             Ask::Card(c) if self.asking == Asking::FieldTarget => return self.unreachable_targets(c),
             Ask::Card(c) if matches!(self.asking, Asking::EffectTarget(_)) => return self.unreachable_effect_targets(c),
-            Ask::Tribute(_) | Ask::Sum(_) | Ask::Card(_) if matches!(self.asking, Asking::FieldPicks { .. }) => return self.unreachable_field_picks(&ask),
+            Ask::Tribute(_) | Ask::Sum(_) | Ask::Card(_) | Ask::UnselectCard(_) if matches!(self.asking, Asking::FieldPicks { .. }) => return self.unreachable_field_picks(&ask),
             _ => return self.unreachable_choices(&ask),
         };
         let mut reachable: Vec<Json> = vec![];
@@ -158,6 +158,8 @@ impl Translator {
                 let picks: Vec<usize> = (0..(c.max as usize).min(c.selects.len())).collect();
                 card_done(c, &picks).then(|| (picks.clone(), Response::Card(Some(picks)).json()))
             }
+            // One at a time: its first card.
+            Ask::UnselectCard(u) if !u.select_cards.is_empty() => Some((vec![0], Response::UnselectCard(Some(0)).json())),
             _ => None,
         };
         if let Some((picks, answer)) = expected {
@@ -167,6 +169,7 @@ impl Translator {
                 let card = match ask {
                     Ask::Sum(s) => s.selects.get(i).map(|c| c.loc.clone()),
                     Ask::Tribute(c) | Ask::Card(c) => c.selects.get(i).cloned(),
+                    Ask::UnselectCard(u) => u.select_cards.get(i).cloned(),
                     _ => None,
                 };
                 let Some(key) = card.as_ref().and_then(|c| t.pick_key(c)) else { break };
