@@ -27,6 +27,41 @@ pub async fn fetch(port: u16, cookie: &str) -> anyhow::Result<yo3_data::added::A
     yo3_data::added::Added::parse(body).map_err(anyhow::Error::msg)
 }
 
+/// What a game opened directly is given (#133), prepared as Play prepares it before the game starts: the anime artwork
+/// folder (`art`, Desktop's), and once signed in (`signed_in`) the server's added cards built from the game in
+/// `game_dir` into `base`. A server whose added cards can't be read or built gets a problem the DLL shows, since the game
+/// would otherwise play with blank cards. The answer the DLL asks for (`Proxy::content`).
+pub async fn for_direct_start(proxy: &crate::Proxy, base: &Path, game_dir: &Path, art: Option<&Path>, signed_in: bool) -> crate::Content {
+    let say = |line: &str| yo3_tunnel::diagnostics::event(line);
+    let native = |path: &Path| crate::runtime::native_path(path).map(|p| p.display().to_string()).ok();
+    let mut content = crate::Content::default();
+    if let Some(dir) = art && crate::art::ready(dir, Some(game_dir), &say, &say) { content.art = native(dir) }
+    if !signed_in { return content }
+    const PLAY: &str = "Close the game and press PLAY in YO3 Revival, or export logs for help.";
+    match fetch(proxy.ports.http, &crate::hex(&proxy.cookie)).await {
+        Ok(added) if added.is_empty() => {}
+        Ok(added) => {
+            let pictures = art.map(Path::to_path_buf).unwrap_or_else(|| game_dir.join(crate::art::FOLDER));
+            match prepare(base, game_dir, &added, Some(&pictures)) {
+                Ok(Prepared { folder: Some(folder), written }) => {
+                    say(&format!("Added cards: {} card(s), files {} ({written} written now)", added.cards.len(), folder.display()));
+                    content.added = native(&folder);
+                }
+                Ok(Prepared { folder: None, .. }) => {}
+                Err(error) => {
+                    say(&format!("Added cards: the game's card files could not be extended: {error:#}"));
+                    content.problem = Some(format!("This server has cards your game doesn't have yet, and YO3 Revival could not add them ({error:#}). {PLAY}"));
+                }
+            }
+        }
+        Err(error) => {
+            say(&format!("Added cards: the server's list could not be read: {error:#}"));
+            content.problem = Some(format!("The server's added cards could not be read ({error:#}), so some cards would show blank. {PLAY}"));
+        }
+    }
+    content
+}
+
 /// Where the extended files go for the launcher whose profile is in `profile_dir`.
 pub fn base_for(profile_dir: &Path) -> PathBuf {
     profile_dir.join("added-cards")

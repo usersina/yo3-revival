@@ -13,6 +13,13 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Opening the game directly shows every card.** With **Open the game without the launcher** on, cards added after
+  the original game (Dodger Dragon, Kidmodo Dragon and the rest) showed blank with "?" for ATK and DEF, and Edit Deck
+  showed a red X. The game now gets the same cards and card pictures as PLAY. The first start after an update can wait
+  a little longer at the logos while they are prepared.
+
 ## v0.1.54 (2026-12-10)
 
 - **Click Tributes where they are.** When a summon or a Ritual Spell asks for Tributes, click the monsters in your hand

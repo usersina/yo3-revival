@@ -1,6 +1,6 @@
 //! Local, credential-free game endpoints. Every connection needs this launch's private cookie before it is relayed.
 use std::net::Ipv4Addr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -40,10 +40,14 @@ pub struct Profile { pub server: String, pub server_name: String, #[serde(defaul
     /// The credential store's entry that holds the account key (Singleplayer, #23), when the profile doesn't hold it.
     #[serde(default)] pub key_vault: Option<String>,
     /// Singleplayer's direct start: how to start your own server when it isn't running (#33).
-    #[serde(default)] pub start: Option<direct::ServerStart> }
+    #[serde(default)] pub start: Option<direct::ServerStart>,
+    /// Direct start: the anime artwork folder Play uses (Desktop's, a Windows path), which the helper prepares and gives
+    /// the game as Play does (#133).
+    #[serde(default)] pub anime_art: Option<String> }
 
 /// A profile, read.
-pub struct Loaded { pub endpoint: Endpoint, pub credential: Credential, pub vault: Option<String>, pub start: Option<direct::ServerStart> }
+pub struct Loaded { pub endpoint: Endpoint, pub credential: Credential, pub vault: Option<String>, pub start: Option<direct::ServerStart>,
+    pub anime_art: Option<PathBuf> }
 
 /// How the helper signs in: with an account key (key accounts: Singleplayer, the Scripts profiles), or with a session
 /// the launcher already signed in for (password accounts, #30), or with the device's saved sign-in (direct start, #33).
@@ -87,7 +91,7 @@ impl Profile {
             None if p.key.is_empty() && p.vault.is_some() => Credential::Device(p.vault.clone().unwrap()),
             None => Credential::Key(p.key),
         };
-        Ok(Loaded { endpoint, credential, vault: p.vault, start: p.start })
+        Ok(Loaded { endpoint, credential, vault: p.vault, start: p.start, anime_art: p.anime_art.filter(|a| !a.is_empty()).map(PathBuf::from) })
     }
 }
 
@@ -120,7 +124,7 @@ pub fn game_data_id(server_id: &str, key: &str) -> String {
 pub struct Proxy { pub ports: Ports, pub cookie: Token, pub server_id: String, tasks: Vec<JoinHandle<()>>,
     session: tokio::sync::watch::Sender<Option<Outcome>>, sign_outs: std::sync::Arc<tokio::sync::Notify>,
     typed: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<direct::Typed>>>, form_again: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    index: LocalIndex }
+    index: LocalIndex, content: tokio::sync::watch::Sender<Option<Content>> }
 
 /// The game's own patch index (`yo3.idx` beside `yo3.exe`), the only answer the game's patch check ever gets.
 type LocalIndex = std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>;
@@ -152,6 +156,8 @@ impl Proxy {
     pub fn local_index_from(&self, game_dir: &std::path::Path) {
         if let Ok(bytes) = std::fs::read(game_dir.join("yo3.idx")) && bytes.len() <= 1 << 20 { self.local_index(bytes) }
     }
+    /// The folders a game opened directly asks for ([`CONTENT_PATH`]), once they are ready (#133).
+    pub fn content(&self, content: Content) { self.content.send_replace(Some(content)); }
     /// Signalled when the game's Delete Login Data asks to forget this device's sign-in (tools/mod/signout.h).
     pub fn sign_outs(&self) -> std::sync::Arc<tokio::sync::Notify> { self.sign_outs.clone() }
     /// What the player typed in the game's own login form (#34), once: the DLL hands it over when the game connects to
@@ -245,7 +251,9 @@ impl Proxy {
         let http_active = active.clone();
         let form_again = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let index = LocalIndex::default();
-        let control = Control { sign_outs: sign_outs.clone(), typed: typed_tx, outcome: active.clone(), form_again: form_again.clone(), index: index.clone() };
+        let content = tokio::sync::watch::Sender::new(None);
+        let control = Control { sign_outs: sign_outs.clone(), typed: typed_tx, outcome: active.clone(), form_again: form_again.clone(), index: index.clone(),
+            content: content.clone() };
         tasks.push(tokio::spawn(async move {
             while let Ok((local, _)) = http.accept().await {
                 let endpoint = endpoint.clone();
@@ -254,7 +262,7 @@ impl Proxy {
                 tokio::spawn(async move { let _ = relay_http(local, &endpoint, active, &cookie, &control).await; });
             }
         }));
-        Ok(Self { ports, cookie, server_id, tasks, session: active, sign_outs, typed: std::sync::Mutex::new(Some(typed_rx)), form_again, index })
+        Ok(Self { ports, cookie, server_id, tasks, session: active, sign_outs, typed: std::sync::Mutex::new(Some(typed_rx)), form_again, index, content })
     }
 
     pub fn environment(&self) -> Vec<(&'static str, String)> {
@@ -443,11 +451,32 @@ pub const SIGN_OUT_PATH: &str = "revival/sign-out";
 pub const LOGIN_STATE_PATH: &str = "revival/login-state";
 /// What the player typed in that form: a POST with a JSON body {user, password, stay}.
 pub const LOGIN_PATH: &str = "revival/login";
+/// The folders a game opened directly asks for as it opens its first card file (#133): what Play hands over before the
+/// game starts (`YO3_ADDED_CARDS`, `YO3_ANIME_ART`), which direct start prepares after its sign-in ([`Proxy::content`]).
+pub const CONTENT_PATH: &str = "revival/content";
+/// How long that question waits for the helper: it may start your own server first (up to 90 s), then build the added
+/// cards' files from the game's (the first time, a minute or more on a slow PC).
+const CONTENT_WAIT: Duration = Duration::from_secs(300);
+
+/// What a game opened directly is given (#133): the added cards' folder and the anime artwork folder (Windows paths, none
+/// when there is nothing), and why they couldn't be prepared, which the DLL shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Content { pub added: Option<String>, pub art: Option<String>, pub problem: Option<String> }
+impl Content {
+    /// The answer's body: one `key=value` line each (tools/mod/added-cards-logic.h, `yo3_content_value`).
+    fn body(&self) -> String {
+        let clean = |v: &Option<String>| v.as_deref().unwrap_or_default().replace(['\r', '\n'], " ");
+        let mut body = format!("added={}\nart={}\n", clean(&self.added), clean(&self.art));
+        if self.problem.is_some() { body.push_str(&format!("problem={}\n", clean(&self.problem))) }
+        body
+    }
+}
 
 /// The HTTP port's own requests from the connection DLL.
 #[derive(Clone)]
 struct Control { sign_outs: std::sync::Arc<tokio::sync::Notify>, typed: tokio::sync::mpsc::UnboundedSender<direct::Typed>,
-    outcome: tokio::sync::watch::Sender<Option<Outcome>>, form_again: std::sync::Arc<std::sync::atomic::AtomicBool>, index: LocalIndex }
+    outcome: tokio::sync::watch::Sender<Option<Outcome>>, form_again: std::sync::Arc<std::sync::atomic::AtomicBool>, index: LocalIndex,
+    content: tokio::sync::watch::Sender<Option<Content>> }
 
 /// The most of a server's web page the proxy hands the browser.
 const WEB_PAGE_MAX: u64 = 1 << 20;
@@ -517,6 +546,16 @@ async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio
             });
         let body = if form { "form" } else { "ready" };
         local.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await?;
+        return Ok(local.shutdown().await?)
+    }
+    if path == CONTENT_PATH {
+        let mut ready = control.content.subscribe();
+        let answer = tokio::time::timeout(CONTENT_WAIT, ready.wait_for(|c| c.is_some())).await.ok().and_then(Result::ok).and_then(|c| c.clone());
+        let reply = match answer {
+            Some(content) => { let body = content.body(); format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()) }
+            None => "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+        };
+        local.write_all(reply.as_bytes()).await?;
         return Ok(local.shutdown().await?)
     }
     if path == SIGN_OUT_PATH {

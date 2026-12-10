@@ -25,6 +25,28 @@ static int yo3_added_folder(const char *text, size_t n, char *folder, size_t siz
     return 1;
 }
 
+/* #133: one value of the helper's answer to a game opened directly (yo3-launcher CONTENT_PATH): an HTTP 200 whose body
+ * is `key=value` lines (added, art, problem). 0 for another answer, a key it doesn't say, an empty value, or one too long
+ * for `out`. */
+static int yo3_content_value(const char *reply, const char *key, char *out, size_t size) {
+    if (!reply || strncmp(reply, "HTTP/1.1 200", 12)) return 0;
+    const char *line = strstr(reply, "\r\n\r\n");
+    if (!line) return 0;
+    size_t k = strlen(key);
+    for (line += 4; *line; ) {
+        const char *end = strchr(line, '\n'); size_t n = end ? (size_t)(end - line) : strlen(line);
+        if (n > k && line[k] == '=' && !strncmp(line, key, k)) {
+            size_t v = n - k - 1; const char *value = line + k + 1;
+            while (v && value[v - 1] == '\r') --v;
+            if (!v || v + 1 > size) return 0;
+            memcpy(out, value, v); out[v] = 0; return 1;
+        }
+        if (!end) break;
+        line = end + 1;
+    }
+    return 0;
+}
+
 /* The extended copy's path for the game's open of `path`: `folder/<last part>` for a `data/bin#/CARD_...` file, else 0.
  * A path with another folder in its name is never redirected. */
 static int yo3_added_path(const char *folder, const char *path, char *out, size_t size) {

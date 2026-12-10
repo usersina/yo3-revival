@@ -190,6 +190,32 @@ pub fn folder_in(root: &Path) -> PathBuf {
     root.join(FOLDER)
 }
 
+/// The artwork folder `dir` made ready for a game, as Play and direct start both do before the game reads it (#60, #133):
+/// pictures by passcode (the player's `pics` folders, then the shipped ones) become faces, then the thumbnails are made.
+/// What was done goes to `say`, what failed to `warn`. Whether the game can be given the folder (else it keeps its own
+/// artwork).
+pub fn ready(dir: &Path, game_dir: Option<&Path>, say: &dyn Fn(&str), warn: &dyn Fn(&str)) -> bool {
+    let found = pics::folders(dir, game_dir);
+    let folders: Vec<&Path> = found.iter().map(PathBuf::as_path).collect();
+    match pics::apply(dir, &folders, &get::list()) {
+        Ok(done) => {
+            if !done.made.is_empty() || !done.removed.is_empty() {
+                say(&format!("Card pictures: {} face(s) made from pictures, {} removed", done.made.len(), done.removed.len()));
+            }
+            for (file, why) in &done.refused { say(&format!("Card picture refused: {} ({why})", file.display())); }
+        }
+        Err(e) => warn(&format!("Card pictures could not be made: {e}")),
+    }
+    match prepare(dir) {
+        Ok(done) => {
+            say(&format!("Anime artwork: {} card face(s) in {}, {} thumbnail(s) made", done.faces.len(), dir.display(), done.made.len()));
+            for (file, why) in &done.skipped { say(&format!("Anime artwork skipped: {} ({why})", file.display())); }
+            true
+        }
+        Err(e) => { warn(&format!("Anime artwork folder {} is not usable: {e}", dir.display())); false }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -133,6 +133,35 @@ static char card_art_folder[MAX_PATH * 2];
  * suspended until then). */
 static char card_added_folder[MAX_PATH * 2];
 static int card_added_read;
+/* A game opened directly (#133) has no launcher to name these folders before it starts: it asks the helper for them
+ * (yo3-launcher CONTENT_PATH) at the first card file, and waits while the helper signs in and prepares them. The
+ * artwork folder it gives stands in for YO3_ANIME_ART. */
+static char card_content_art[MAX_PATH * 2];
+static void card_content_ask(void) {
+    if (!cookie_hex[0]) return; /* helper_request asks nothing without the helper's port either */
+    enum { CAPACITY = 16384 };
+    char request[200], *reply = (char *)malloc(CAPACITY);
+    if (!reply) return;
+    int n = snprintf(request, sizeof request, "GET /session/%s/revival/content HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n", cookie_hex);
+    card_profile_log("[YO3 MOD] content: asking the helper for this server's cards (a game opened directly)");
+    DWORD started = GetTickCount();
+    int got = n > 0 ? helper_request(request, n, reply, CAPACITY, 330000) : 0;
+    char value[MAX_PATH * 2];
+    if (got <= 0 || strncmp(reply, "HTTP/1.1 200", 12)) {
+        card_profile_log("[YO3 MOD] content: no answer from the helper after %lu s, the game's own cards", (unsigned long)((GetTickCount() - started) / 1000));
+        MessageBoxA(NULL, "YO3 Revival couldn't prepare this server's cards in time, so some cards may show blank.\r\n\r\n"
+            "Close the game and press PLAY in YO3 Revival.", "YO3 Revival", MB_OK | MB_ICONWARNING | MB_TOPMOST);
+        free(reply); return;
+    }
+    if (yo3_content_value(reply, "added", value, sizeof value)) yo3_added_folder(value, strlen(value), card_added_folder, sizeof card_added_folder);
+    if (!yo3_content_value(reply, "art", card_content_art, sizeof card_content_art - 8)) card_content_art[0] = 0;
+    card_profile_log("[YO3 MOD] content: answered after %lu s", (unsigned long)((GetTickCount() - started) / 1000));
+    if (yo3_content_value(reply, "problem", value, sizeof value)) {
+        card_profile_log("[YO3 MOD] content: %s", value);
+        MessageBoxA(NULL, value, "YO3 Revival", MB_OK | MB_ICONWARNING | MB_TOPMOST);
+    }
+    free(reply);
+}
 /* Kaiba Corporation's slots the DLL makes room for: the game's 25 (0-24), then custom NPCs in 25 to NPC_SLOTS - 1.
  * 99 is the last custom slot: slot 100's name (text 0x5208 + 2 * slot) is another text of the game's. Past slot 42 the
  * deck titles move (npc_titles_install) and the players' NPC experience reaches further (NPC_MAX_ID) (docs/custom-npcs.md). */
@@ -178,7 +207,15 @@ static void card_added_learn(void) {
     if (card_added_read) return;
     card_added_read = 1;
     char pointer[MAX_PATH * 2];
-    if (!GetEnvironmentVariableA("YO3_ADDED_CARDS", pointer, sizeof pointer) || !pointer[0]) return;
+    if (!GetEnvironmentVariableA("YO3_ADDED_CARDS", pointer, sizeof pointer) || !pointer[0]) {
+        card_content_ask();
+        if (card_added_folder[0]) {
+            card_profile_log("[YO3 MOD] added cards: files from %s", card_added_folder);
+            npc_models_point(card_added_folder);
+            avatar_items_point(card_added_folder);
+        }
+        return;
+    }
     HANDLE f = CreateFileA(pointer, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) { card_profile_log("[YO3 MOD] added cards: no pointer file, the game's own cards"); return; }
     char text[MAX_PATH * 2]; DWORD n = 0;
@@ -376,7 +413,8 @@ static int npc_ids_install(void) {
 }
 static int card_art_install(void) {
     if (!card_profile.narts) return 1;
-    if (!GetEnvironmentVariableA("YO3_ANIME_ART", card_art_folder, sizeof card_art_folder - 8) || !card_art_folder[0]) {
+    if (card_content_art[0]) strcpy(card_art_folder, card_content_art);
+    else if (!GetEnvironmentVariableA("YO3_ANIME_ART", card_art_folder, sizeof card_art_folder - 8) || !card_art_folder[0]) {
         DWORD n = GetModuleFileNameA(NULL, card_art_folder, sizeof card_art_folder - 16);
         char *slash = n ? strrchr(card_art_folder, '\\') : NULL;
         if (!slash) { card_art_folder[0] = 0; return 1; }

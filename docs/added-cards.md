@@ -500,7 +500,9 @@ Tokens first, each card once) and `--list` shows how far the batches are.
    player's own game (`yo3_data::added::extend_files`: every original row unchanged, the new rows after them, in every
    language the game has; an added card's text is its English text in each), and keeps them in `added-cards/<hash>/`
    beside its profile with the cards' pictures (or the stand-in). A later start with the same list reuses the folder.
-   Nothing in the game folder is written.
+   Nothing in the game folder is written. A game opened directly (`yo3.exe`, "Open the game without the launcher") has
+   no launcher before it starts: the connection DLL asks the helper as the game opens its first card file and waits
+   while it signs in and builds the same folder (#133; [protocol](protocol.md), "Content for a game opened directly").
 3. **The connection DLL** hands the game those files in place of its own when it loads its card data, and the
    pictures in place of `data/card/<id>_<art>.png` and `data/mini/` (`tools/mod/added-cards-logic.h`). The game's
    loader grows its arrays to fit, so the number of added cards has no fixed limit

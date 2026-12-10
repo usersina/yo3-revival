@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-10 — A game opened directly gets the added cards (#133)](#2026-12-10--a-game-opened-directly-gets-the-added-cards-133)
 - [2026-12-10 — Manga cards, Yokai and new Type icons](#2026-12-10--manga-cards-yokai-and-new-type-icons)
 - [2026-12-06 — NPC minds with a real model: qwen3:4b on a CPU](#2026-12-06--npc-minds-with-a-real-model-qwen34b-on-a-cpu)
 - [2026-12-01 — Play on a slow Windows PC: "did not become ready within 10 seconds"](#2026-12-01--play-on-a-slow-windows-pc-did-not-become-ready-within-10-seconds)
@@ -72,6 +73,17 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-10 — A game opened directly gets the added cards (#133)
+
+A player on an Android tablet (a Windows emulator) opened the game directly and saw Dodger Dragon and Kidmodo Dragon
+blank, with "?" stats and a red X in Edit Deck. Their report showed `direct_start: true` and a direct session that signed
+in but prepared nothing: Play's helper builds the added cards' files and names them before the game starts, the direct
+start helper never did, and the loader never passed on the artwork folder Desktop saves for it either. The connection
+DLL now asks the helper (`revival/content`) at the first card file and waits while the helper prepares both after its
+sign-in, no change to the game folder's `winmm.dll` (a protected folder isn't asked again). Live under Wine with the
+real `yo3.exe` through the loader: 33 s at the logos the first time, then both dragons in hand with their stats.
+Protocol: "Content for a game opened directly" in [protocol.md](protocol.md).
 
 ## 2026-12-10 — Picks by clicks, lit
 

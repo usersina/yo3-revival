@@ -183,6 +183,41 @@ async fn a_refused_start_answers_the_patch_check_with_the_games_own_index() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// #133: a game opened directly has no launcher to hand it the folders Play gives before the game starts (the added
+/// cards' files, the anime artwork), so the connection DLL asks the helper for them as the game opens its first card
+/// file. The answer waits until the helper has prepared them after its sign-in, and only this launch's cookie gets it.
+#[tokio::test]
+async fn a_game_opened_directly_asks_the_helper_for_its_content_folders() {
+    let dir = scratch("content");
+    let cfg = yo3_server::Config::ephemeral(dir.clone());
+    let cert = cfg.tls.certificate.clone();
+    let server = yo3_server::start(cfg).await.unwrap();
+    let endpoint = Endpoint::new(server.auth.to_string(), "localhost".into(), &cert).unwrap();
+    let proxy = Proxy::prepare(endpoint, Ports::default()).await.unwrap();
+    let cookie = yo3_launcher::hex(&proxy.cookie);
+    let ask = format!("GET /session/{cookie}/{} HTTP/1.1\r\nHost: localhost\r\n\r\n", yo3_launcher::CONTENT_PATH);
+    let port = proxy.ports.http;
+    let early = tokio::spawn(async move {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        s.write_all(ask.as_bytes()).await.unwrap();
+        let mut reply = vec![]; let _ = s.read_to_end(&mut reply).await;
+        String::from_utf8(reply).unwrap()
+    });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!early.is_finished(), "the DLL's question waits for the helper's preparation");
+    proxy.content(yo3_launcher::Content { added: Some(r"C:\Users\a\added-cards\9f".into()), art: Some(r"C:\Users\a\anime-art".into()), problem: None });
+    let reply = tokio::time::timeout(Duration::from_secs(2), early).await.unwrap().unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+    assert!(reply.ends_with("\r\n\r\nadded=C:\\Users\\a\\added-cards\\9f\nart=C:\\Users\\a\\anime-art\n"), "{reply}");
+    // A server that adds nothing, and a preparation that failed: the DLL shows the problem.
+    proxy.content(yo3_launcher::Content { added: None, art: None, problem: Some("the game folder is read-only".into()) });
+    let again = format!("GET /session/{cookie}/{} HTTP/1.1\r\nHost: localhost\r\n\r\n", yo3_launcher::CONTENT_PATH);
+    assert!(http(&proxy, again).await.ends_with("\r\n\r\nadded=\nart=\nproblem=the game folder is read-only\n"));
+    let stranger = format!("GET /session/00/{} HTTP/1.1\r\nHost: localhost\r\n\r\n", yo3_launcher::CONTENT_PATH);
+    assert!(http(&proxy, stranger).await.is_empty(), "another process without the cookie is refused");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// #34: the game's own login form shows only when there is no saved sign-in, and what the player types there reaches
 /// the helper, which signs in with it (Save Password: the device keeps a token) or lets the form show the refusal.
 #[tokio::test]

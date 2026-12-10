@@ -10,6 +10,18 @@ int main(void) {
     assert(!yo3_added_folder(" \r\n", 3, folder, sizeof folder));
     assert(!yo3_added_folder("C:\\a-very-long-folder-name-that-does-not-fit-in-the-buffer-at-all\\x", 66, folder, sizeof folder));
 
+    /* #133: the helper's answer to a game opened directly (yo3-launcher CONTENT_PATH), one `key=value` line each. */
+    const char *content = "HTTP/1.1 200 OK\r\nContent-Length: 49\r\n\r\nadded=C:\\a\\added-cards\\9f\nart=C:\\a\\anime-art\n";
+    assert(yo3_content_value(content, "added", folder, sizeof folder) && !strcmp(folder, "C:\\a\\added-cards\\9f"));
+    assert(yo3_content_value(content, "art", folder, sizeof folder) && !strcmp(folder, "C:\\a\\anime-art"));
+    assert(!yo3_content_value(content, "problem", folder, sizeof folder));             /* not said: none */
+    assert(!yo3_content_value("HTTP/1.1 200 OK\r\n\r\nadded=\nart=\n", "added", folder, sizeof folder)); /* nothing added */
+    assert(yo3_content_value("HTTP/1.1 200 OK\r\n\r\nadded=\nproblem=read-only\n", "problem", folder, sizeof folder) && !strcmp(folder, "read-only"));
+    assert(!yo3_content_value("HTTP/1.1 200 OK\r\n\r\nmore=1\nadded=x\n", "dded", folder, sizeof folder)); /* whole keys only */
+    assert(!yo3_content_value("HTTP/1.1 503 Busy\r\n\r\nadded=C:\\x\n", "added", folder, sizeof folder)); /* not an answer */
+    assert(!yo3_content_value("", "added", folder, sizeof folder));
+    assert(!yo3_content_value("HTTP/1.1 200 OK\r\n\r\nadded=C:\\a-very-long-folder-name-that-does-not-fit-in-the-buffer-at-all\n", "added", folder, sizeof folder));
+
     assert(yo3_added_path("C:/x", "data/bin#/CARD_PROP.bin", out, sizeof out) && !strcmp(out, "C:/x/CARD_PROP.bin"));
     assert(yo3_added_path("C:/x", "data/bin#/CARD_Sort2_E.bin", out, sizeof out) && !strcmp(out, "C:/x/CARD_Sort2_E.bin"));
     assert(!yo3_added_path("C:/x", "data/bin#/DLG_Text_E.bin", out, sizeof out));   /* not a card file */

@@ -139,6 +139,21 @@ ONLINE." and closed before the form (found on Windows 11, 2026-11-16; launcher `
 Password", Select Player, "This User ID is currently restricted.", and "Failed to connect to server." with the server
 down).
 
+**Content for a game opened directly** (#133). PLAY names the added cards' folder and the anime artwork folder before
+the game starts (`YO3_ADDED_CARDS`, `YO3_ANIME_ART`); a game opened directly has no launcher then, and before v0.1.55 it
+played the game's own card files, so the server's added cards showed blank with "?" for ATK and DEF and a red X in
+Edit Deck. Now the connection DLL, when no launcher named the folder, asks the helper `GET …/revival/content` as the game
+opens its first card file. The helper answers after its sign-in, once it has built the added cards' files and made the
+artwork folder ready (the same steps as PLAY; the artwork folder is the one Desktop saves in the direct profile,
+`anime_art`): one `key=value` line each, `added=` and `art=` (Windows paths, empty for none), and `problem=` when the
+server's list couldn't be read or built, which the DLL shows in a message box before going on with the game's own
+cards; no answer within 330 s says the same. PLAY's helper answers with empty folders. The game waits at its logos
+meanwhile (the first build took 31 to 33 s live). A refused sign-in answers at once with the artwork folder alone.
+**Status: confirmed live** (2026-12-10, the real `yo3.exe` opened directly through the loader under Wine, in a private
+prefix, against a scratch server: "content: answered after 33 s", 3,295 added cards loaded, and Dodger Dragon in hand
+with its ATK 1900 and DEF 1200, text and Summon). Tests: launcher `direct_start.rs`
+(`a_game_opened_directly_asks_the_helper_for_its_content_folders`), `tools/mod/added-cards-test.c`, `test-direct.sh`.
+
 **Delete Login Data** (#33). Its Yes (`0x4CA486`, `tools/mod/signout.h`) first asks the helper over this launch's local
 HTTP port, `GET /session/<cookie>/revival/sign-out` (204), then saves as the game does (blanking its saved User ID). The
 helper sends account operation `sign_out` for the device token (best effort) and deletes it from the vault; the next

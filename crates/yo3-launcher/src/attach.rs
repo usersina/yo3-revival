@@ -89,7 +89,7 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
         for finding in report.assessment().all() { yo3_tunnel::diagnostics::event(&format!("Survey: {}", crate::survey::describe(finding))) }
     }
     let _ = std::fs::remove_file(&survey);
-    let crate::Loaded { endpoint, credential, vault, start } = loaded;
+    let crate::Loaded { endpoint, credential, vault, start, anime_art } = loaded;
     // Held until this helper ends: your own server's standard input, so it stops 30 s after the game.
     let mut server = None;
     let mut outcome = Ok(());
@@ -116,6 +116,13 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
             None
         }
     };
+    // What Play prepares before the game starts (#133): the game asks for it as it opens its first card file, and waits.
+    if let Some(game_dir) = request.game.parent() {
+        let base = crate::added::base_for(profile.parent().unwrap_or(Path::new(".")));
+        let content = crate::added::for_direct_start(&proxy, &base, game_dir, anime_art.as_deref(), session.is_some()).await;
+        if let Some(problem) = &content.problem { yo3_tunnel::diagnostics::event(&format!("The game is told: {problem}")) }
+        proxy.content(content);
+    } else { proxy.content(crate::Content::default()) }
     let sign_outs = proxy.sign_outs();
     let mut typed = proxy.typed_logins().context("the login form's channel is gone")?;
     let mut session = session;

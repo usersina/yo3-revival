@@ -387,6 +387,11 @@ stays off, with one quiet line; nothing asks again at PLAY (**since v0.1.6 (2026
 it was on but the game folder lost its files, Settings → Game says so beside the tick, with **Ask again**. Turning the
 setting off takes the loader out of the game folder again.
 
+A game opened this way has the same cards and artwork as PLAY: the cards added after the original game and the
+downloaded card pictures (**since v0.1.55**: before, those cards showed blank, with "?" for ATK and DEF). The first
+start after an update, or after the server added cards, waits a little longer at the logos while YO3 Revival prepares
+them. If it can't, a message says so: close the game and press PLAY here.
+
 When a game opened this way couldn't play (its server didn't start or refused the sign-in), YO3 Revival's main screen
 says so once, the next time it is open with the game closed, with the technical reason behind **Details**.
 

@@ -176,6 +176,9 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
         let result = async { write_ready(&args, &proxy)?; (&mut interrupt).await?; Ok(()) }.await;
         if key.owns_session() { let _ = endpoint.logout(&session).await; } return result;
     }
+    // Play hands its folders over before the game starts (YO3_ADDED_CARDS, YO3_ANIME_ART): a DLL that asks anyway (#133,
+    // a game opened directly asks) gets nothing more.
+    proxy.content(yo3_launcher::Content::default());
     let game = yo3_launcher::runtime::native_path(&game.unwrap())?;
     let injector = yo3_launcher::runtime::native_path(&injector)?; let dll = yo3_launcher::runtime::native_path(&dll)?;
     #[cfg(windows)]
@@ -191,27 +194,9 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
     if let Some(resolution) = args.resolution { cmd.env(yo3_launcher::resolution::ENV, resolution.to_string()); }
     // The anime artwork folder (#60): created, its thumbnails made, and told to the DLL. A folder that can't be made leaves the
     // game with its own artwork.
-    if let Some(dir) = &args.anime_art {
-        // Pictures by passcode (the player's `pics` folders, then the shipped ones) become faces first.
-        let pics = yo3_launcher::art::pics::folders(dir, args.game_dir.as_deref());
-        let folders: Vec<&std::path::Path> = pics.iter().map(PathBuf::as_path).collect();
-        match yo3_launcher::art::pics::apply(dir, &folders, &yo3_launcher::art::get::list()) {
-            Ok(done) => {
-                if !done.made.is_empty() || !done.removed.is_empty() {
-                    log.line(&format!("Card pictures: {} face(s) made from pictures, {} removed", done.made.len(), done.removed.len()));
-                }
-                for (file, why) in &done.refused { log.line(&format!("Card picture refused: {} ({why})", file.display())); }
-            }
-            Err(e) => log.warn(&format!("Card pictures could not be made: {e}")),
-        }
-        match yo3_launcher::art::prepare(dir) {
-            Ok(done) => {
-                log.line(&format!("Anime artwork: {} card face(s) in {}, {} thumbnail(s) made", done.faces.len(), dir.display(), done.made.len()));
-                for (file, why) in &done.skipped { log.line(&format!("Anime artwork skipped: {} ({why})", file.display())); }
-                cmd.env(yo3_launcher::art::ENV, dir);
-            }
-            Err(e) => log.warn(&format!("Anime artwork folder {} is not usable: {e}", dir.display())),
-        }
+    if let Some(dir) = &args.anime_art
+        && yo3_launcher::art::ready(dir, args.game_dir.as_deref(), &|line| log.line(line), &|line| log.warn(line)) {
+        cmd.env(yo3_launcher::art::ENV, dir);
     }
     // What else runs inside the game (#68): the DLL writes its report here before the game is released.
     let survey_given = args.survey_file.is_some();
