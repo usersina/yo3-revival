@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.55 (2026-12-10)
 
 - **Opening the game directly shows every card.** With **Open the game without the launcher** on, cards added after
   the original game (Dodger Dragon, Kidmodo Dragon and the rest) showed blank with "?" for ATK and DEF, and Edit Deck
