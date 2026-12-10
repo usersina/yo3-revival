@@ -492,3 +492,16 @@ fn sealing_ceremony_of_mokuton_may_banish_just_one_card_of_the_opponents_graveya
 fn offers(s: &Scenario, list: &str, cid: u16) -> bool {
     s.prompt()[list].as_array().is_some_and(|v| v.iter().any(|c| c["cid"] == cid))
 }
+
+/// Safe Zone: its "cannot attack directly" condition reads its target. Book of Moon turns the protected Imp face-down: the
+/// target is lost while both stay on the field, and the upstream condition indexed the missing target whenever the core
+/// checked who may attack directly: a Lua error the fuzz found (seed 74951). Our override checks that the target is there.
+#[test]
+fn safe_zone_survives_losing_its_target() {
+    let [zone, moon] = ["Safe Zone", "Book of Moon"].map(card);
+    let Some(mut s) = field(&[set(0, zone), mon(0, FILLER), mon(0, WARWOLF), hand(0, moon)]) else { return };
+    s.prefer(&[(0, FILLER)]);
+    s.run_both([&[Activate(zone), Activate(moon), EndTurn, Attack(WARWOLF)], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert_eq!(s.lp(1), 8000 - 2000, "Warwolf attacks directly: {}", s.context());
+}
