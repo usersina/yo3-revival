@@ -1275,7 +1275,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1290,9 +1290,11 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Accel Synchro Stardust Dragon | added card (#75) |
 | Accel Synchron | added card (#75) |
 | Advanced Dark | added card (#75) |
+| Ahrima, the Wicked Warden | added card (#75) |
 | Air Armor Ninja | added card (#75) |
 | Akz, the Pumer | added card (#75) |
 | ALERT! | added card (#75) |
+| Alice, Lady of Lament | added card (#75) |
 | Alien Stealthbuster | added card (#75) |
 | Alluring Mirror Split | added card (#75) |
 | Alpha The Electromagnet Warrior | added card (#75) |
@@ -1635,6 +1637,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Dark Contact | added card (#75) |
 | Dark Desertapir | added card (#75) |
 | Dark Dragon Ritual | added card (#75) |
+| Dark Eye Nightmare | added card (#75) |
 | Dark Flare Swordsman | added card (#75) |
 | Dark Magic Expanded | added card (#75) |
 | Dark Magic Inheritance | added card (#75) |
@@ -1659,6 +1662,8 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Dark World Punishment | added card (#75) |
 | Dark World Puppetry | added card (#75) |
 | Dark-Eyes Illusionist Faceless Mage | added card (#75) |
+| Darkest Diabolos, Lord of the Lair | added card (#75) |
+| Darklight | added card (#75) |
 | Darklord Amdusc | added card (#75) |
 | Darklord Contact | added card (#75) |
 | Darklord Dance | added card (#75) |
@@ -1701,6 +1706,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Dictator of D. | added card (#75) |
 | Dimension Conjurer | added card (#75) |
 | Disciple of Nephthys | added card (#75) |
+| Distrust Paranoia | added card (#75) |
 | Divine Scorpion Beast of Serket | added card (#75) |
 | Divine Serpent Apophis | added card (#75) |
 | Doble Passe | added card (#75) |
@@ -2044,6 +2050,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Joker's Knight | added card (#75) |
 | Joker's Straight | added card (#75) |
 | Joker's Wild | added card (#75) |
+| Jongleur-Ghoul Illusionist | added card (#75) |
 | Jormungardr the Nordic Serpent | added card (#75) |
 | Judge of the Ice Barrier | added card (#75) |
 | Junk Armor | added card (#75); 511001638 is its manga version, without a script: not mapped |
@@ -2094,6 +2101,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Labrynth Archfiend | added card (#75) |
 | Labyrinth Heavy Tank | added card (#75) |
 | Labyrinth Wall Shadow | added card (#75) |
+| Lair of Darkness | added card (#75) |
 | Lancea, Ancestral Dragon of the Ice Mountain | added card (#75) |
 | Last Hope of Nephthys | added card (#75) |
 | Latinum, Exarch of Dark World | added card (#75) |
@@ -2124,11 +2132,13 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Lightsworn Dragonling | added card (#75) |
 | Lightsworn Judgment | added card (#75) |
 | Lightsworn Sanctuary | added card (#75) |
+| Lilith, Lady of Lament | added card (#75) |
 | Litmus Doom Ritual | added card (#75) |
 | Litmus Doom Swordsman | added card (#75) |
 | Lo, the Prayers of the Voiceless Voice | added card (#75) |
 | Localized Tornado | added card (#75) |
 | Loop of Destruction | added card (#75) |
+| Loris, Lady of Lament | added card (#75) |
 | Lucent, Netherlord of Dark World | added card (#75) |
 | Lucky Loan | added card (#75) |
 | Lumina, Twilightsworn Shaman | added card (#75) |
@@ -2181,6 +2191,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Malefic Paradigm Dragon | added card (#75) |
 | Malefic Paradox Gear | added card (#75) |
 | Malefic Territory | added card (#75) |
+| Malice, Lady of Lament | added card (#75) |
 | Mara of the Nordic Alfar | added card (#75) |
 | March of the Dark Brigade | added card (#75) |
 | March of the Monarchs | added card (#75) |
@@ -2244,6 +2255,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Minerva, the Athenian Lightsworn | added card (#75) |
 | Miracle Ejector | added card (#75) |
 | Miracle Stone | added card (#75) |
+| Mirage Mirror Force | added card (#75) |
 | Mirage Swordsman | added card (#75) |
 | Mirror Force Launcher | added card (#75) |
 | Mirror Mage of the Ice Barrier | added card (#75) |
@@ -2310,6 +2322,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Nordic Relic Megingjord | added card (#75) |
 | Nordic Relic Svalinn | added card (#75) |
 | Nordic Smith Ivaldi | added card (#75) |
+| Northern Crossfire | added card (#75) |
 | Obliterate!!! | added card (#75) |
 | Obliterate!!! Blaze | added card (#75) |
 | Ocean Dragon Lord - Kairyu-Shin | added card (#75) |
@@ -2549,6 +2562,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Snyffus | added card (#75) |
 | Soldier Gaia the Fierce Knight | added card (#75) |
 | Sonic Warrior | added card (#75) |
+| Soul Crossing | added card (#75) |
 | Soul Energy MAX!!! | added card (#75) |
 | Soul Resonator | added card (#75) |
 | Soul Scissors | added card (#75) |
@@ -2733,6 +2747,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Tyrant's Tantrum | added card (#75) |
 | Ultimate Crystal Magic | added card (#75) |
 | Ultimate Crystal Rainbow Dragon Overdrive | added card (#75) |
+| Ultimate Divine-Beast | added card (#75) |
 | Ultimate Earthbound Immortal | added card (#75) |
 | Ultimate Flame Swordsman | added card (#75) |
 | Ultimate Fusion | added card (#75) |
@@ -2774,6 +2789,7 @@ Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no
 | Volcanic Trooper | added card (#75) |
 | Vortex the Whirlwind | added card (#75) |
 | Votis | added card (#75) |
+| Vouiburial, the Dragon Undertaker | added card (#75) |
 | Vylon Filament | added card (#75) |
 | Vylon Pentachloro | added card (#75) |
 | Vylon Polytope | added card (#75) |

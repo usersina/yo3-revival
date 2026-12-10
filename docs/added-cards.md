@@ -409,6 +409,15 @@ What each rule brought, and what it left out:
   the Underworld, Ash Blossom & Joyous Spring, Infinite Impermanence): too many, and too far past the game's balance,
   to add as a block; the owner picks from them. Most of the era's well-known staples were already the game's (Effect
   Veiler, Gorz the Emissary of Darkness, Tragoedia, Fiendish Chain).
+- **A theme from a deck (2026-12-10):** an imported "Waking the Dragons" deck (the Wicked Gods and Relinquished) lost
+  17 cards. None of the four rules catches them: printed since 2020 with no game archetype (the Lady of Lament's set code
+  is not one of the game's), naming no game card, they support the old villains by mechanic (Tributing the opponent's
+  monsters, Fiend Rituals, Divine-Beasts). They went in by hand as rows 8111-8127 (the Torment Token Lair of Darkness
+  makes just before it): the four Ladies of Lament, Darklight, Ultimate Divine-Beast, Vouiburial, Jongleur-Ghoul
+  Illusionist, Darkest Diabolos, Soul Crossing, Mirage Mirror Force, Lair of Darkness, Northern Crossfire, Distrust
+  Paranoia, Ahrima and Dark Eye Nightmare, tested in `tests/waking_dragons.rs` (32 scenarios). Two of the deck's
+  passcodes (26511269, 63250533) are newer than the pinned data. A deck the owner imports is the way to find such cards:
+  `--find-file` on its passcodes lists what is missing.
 
 ### Yu-Gi-Oh! R and GX manga coverage
 
@@ -425,7 +434,7 @@ This is not a complete GX Yokai catalogue. Fire Wagon (Kasha), Goka, Mezuki, Red
 printed versions. Fate of the Living, Ghostly Reinforcements, Ittan Momen, Night of One Hundred Horrors,
 Phantasmagoria, Saber of Malice, Spirits Rest and Vindictive Spirits are not added or mapped.
 
-Test the current batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz rows 8025–8110 with
+Test the current batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz rows 8025–8110 and 8128 with
 `YO3_FUZZ_ROWS=8025-8110 YO3_FUZZ_DUELS=8 task check:fuzz`. The fuzzer skips Tokens.
 
 #### Remaining R catalogue entries
@@ -435,8 +444,8 @@ Test the current batch with `cargo nextest run --release -p yo3-server --test ma
 | 7 | Blue on Blue, Gem of Lycanthropy, Lycanthrope, Mirage, Polarizing Prism, Probability Change, Strike Back | No matching playable entry in the pinned data. Each needs a sourced record and script or a verified upstream equivalent. |
 | 6 | Amulet of Affection, Cross Counter Trap, Domain of the Dark Ruler, Fit of Rage, Sand Fortress, Stairway to the Underworld | The supplied entries use an Equip Trap combination or a Spell/Trap hybrid the game cannot encode. A compatible representation needs an explicit ruling, not just a different frame. |
 | 1 | Booby Trap | The pinned R script is a placeholder. The similarly named Booby Trap E is a different card. |
-| 1 | Refracting Prism | Needs a compatibility test for multiple copies of the same card and their divided stats, position, and copied properties. |
-Shadow Guardsmen and its Guard Token (rows 8109–8110) came after. **Stats that are not multiples of ten.** The packed
+Shadow Guardsmen and its Guard Token (rows 8109–8110) and Refracting Prism (row 8128: its copies with divided
+stats, 1300/1400 in three as 433/467, the core rounding; the original leaves by MSG_REMOVE_CARDS) came after. **Stats that are not multiples of ten.** The packed
 card row keeps ATK and DEF in tens, but only lists, decks and hands read it. On the field the label and the info panel
 read the engine's exact numbers: the server's record (`0x3E9`–`0x3EB`) carries them as 32-bit values, the label
 function `0x4FBAA0` hands them to the Flash field info unchanged, and nothing rounds them (the manga Ra's 7999 ATK

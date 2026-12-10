@@ -81,7 +81,9 @@ kept at bit 62. The four illustrated icons replaced the earlier letter placehold
 
 - **Checked live under Wine:** the card panel and Trunk show the new Yokai mask. Edit Deck filtered the two
   Yokai held by the test account. Abyssal Designator showed the four redrawn icons, accepted Yokai and resolved.
-- **Remaining UI checks:** native Windows and the redrawn field badge when an effect changes a monster into a Yokai.
+- **Remaining UI check:** native Windows. Later the same day DNA Surgery, Set at the duel's start, declared Yokai from
+  the end of the type list, and Feral Imp and the opponent's Skull Servant both showed the redrawn red mask on their
+  field labels (a label shows a Type only when it differs from the card's own, `0x4FBAA0`); the duel check stayed clean.
 - **Votis:** the old random Deck pool rarely had a legal same-name target. In one 16-duel replay, the random player
   declined the only legal choice. A fixed-deck fuzz fixture now also checks the banish and search.
 - **Found and fixed:** when Vijam switched between Monster and Spell & Trap Zones, the engine cleared its counter

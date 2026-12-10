@@ -457,3 +457,21 @@ fn shadow_guardsmen_summons_one_one_guard_tokens_for_each_opposing_monster() {
     }
     clean(&s);
 }
+
+/// Refracting Prism (manga R): "When you control only 1 monster on your side of the field, split that monster into a number of
+/// identical monsters equal to the number of monsters your opponent controls. The ATK and DEF of the original monster is
+/// divided equally among the split monsters." Feral Imp (1300/1400) against three monsters becomes three Feral Imps of
+/// 433/467 (the core rounds 1300/3 and 1400/3 to the nearest): a split that doesn't divide evenly, the numbers on the field exact. The duel check compares each copy's record.
+#[test]
+fn refracting_prism_splits_a_monster_into_copies_with_divided_stats() {
+    let prism = card("Refracting Prism");
+    let Some(mut s) = field(true, &[spawn(0, Hand, prism), spawn(0, Monster, FILLER), spawn(1, Monster, FILLER),
+        spawn(1, Monster, FILLER), spawn(1, Monster, FILLER)]) else { return };
+    s.run(&[Activate(prism)]).unwrap();
+    let copies: Vec<_> = s.state()[0]["mzone"].as_array().unwrap().iter().filter(|c| c["cid"] == FILLER).collect();
+    assert_eq!(copies.len(), 3, "{}", s.context());
+    for c in copies {
+        assert_eq!((c["attack"].as_i64(), c["defense"].as_i64()), (Some(433), Some(467)), "{}", s.context());
+    }
+    clean(&s);
+}

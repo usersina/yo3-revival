@@ -18,10 +18,17 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **New monster Type icons.** Illusion, Creator God, Wyrm and Yokai now have illustrated symbols in the game's style.
 - **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
   play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg, Forceful Deal
-  and Shadow Guardsmen, whose Guard Tokens show their real 1 ATK and 1 DEF.
+  and Shadow Guardsmen, whose Guard Tokens show their real 1 ATK and 1 DEF, and Refracting Prism, which splits
+  your monster into copies that share its ATK and DEF.
+- **Waking the Dragons support.** 16 newer cards for the Wicked Gods and Relinquished: the Lady of Lament monsters,
+  Lair of Darkness (with its Torment Tokens), Darkest Diabolos, Ahrima, Vouiburial, Ultimate Divine-Beast, Soul
+  Crossing, Mirage Mirror Force, Northern Crossfire, Distrust Paranoia, Dark Eye Nightmare, Darklight and Jongleur-Ghoul
+  Illusionist.
 - **Yokai from the GX manga.** With **Anime cards** on, nine cards play their manga versions, including
   Crow Tengu, Gozuki, Haunted Shrine and Nine-Tailed Fox. Yokai has its own icon and deck filter, and the manga
   Fox Token shows as Yokai. Turn the setting off to keep the printed effects.
+- **A card an effect removes from the duel leaves the field.** Refracting Prism's original monster no longer stays on
+  the duel screen beside its copies.
 - **Counters clear when a card switches between Monster and Spell & Trap Zones.** Vijam no longer keeps a stale
   counter on the duel screen after moving to the back row.
 
