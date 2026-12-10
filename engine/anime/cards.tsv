@@ -2609,8 +2609,11 @@ cid	name	edopro_id	anime_id	status	note
 6710	Miraculous Descent	80551130			
 6711	Synthetic Seraphim	16946849			
 6712	Forced Back	43340443			
+6713	Puppet Pawn	89839552			added card (#75)
 6715	Battlefield Tragedy	42228966	511000714	Anime	added card (#75)
 6716	Promotion	88617904		Kept	added card (#75); upstream's anime version (511009143) Tributes Puppet Pawn and summons Puppet Rook, Queen, Bishop or Knight, none a card of the client (batch 51's fuzz)
+6717	Puppet Queen	15001619			added card (#75)
+6719	Puppet Rook	77590412			added card (#75)
 6720	Simorgh, Bird of Divinity	14989021			
 6721	Sonic Shooter	40384720			
 6722	Hysteric Party	77778835			
@@ -6142,6 +6145,7 @@ cid	name	edopro_id	anime_id	status	note
 12890	Red Nova Dragon - Burning Soul	65541655			added card (#75)
 12891	Mad Mauler	18760514			added card (#75)
 12892	Necroid Synchro	26194151	511001821	Anime	added card (#75)
+12896	Gozuki	52467217		Kept	added card (#75); the GX manga version needs Yokai Type support
 12898	Chaos Scepter Blast	15256925			added card (#75)
 12899	Diabound Kernel	51644030	511000118	Anime	added card (#75)
 12900	Harpie's Feather Storm	87639778	100000296	Anime	added card (#75)
@@ -6274,6 +6278,8 @@ cid	name	edopro_id	anime_id	status	note
 13240	Metaphys Daedalus	45960523			added card (#75)
 13241	Metaphys Nephthys	72355272			added card (#75)
 13256	Nimble Beaver	68353324			added card (#75)
+13266	Toy Tank	69925461			added card (#75)
+13267	Two-for-One Repair Job	44459942			added card (#75)
 13282	Burning Bamboo Sword	55870497			added card (#75)
 13283	Cyberse Beacon	91269402			added card (#75)
 13296	Ojama Duo	14470845			added card (#75)
@@ -6643,6 +6649,7 @@ cid	name	edopro_id	anime_id	status	note
 15349	Cosmos Channelling	91654806			added card (#75)
 15350	Everlasting Alloy	37042505			added card (#75)
 15363	Gaia the Fierce Knight Origin	50354944			added card (#75)
+15364	Powered Crawler	87742943			added card (#75)
 15365	Weathering Soldier	23147658			added card (#75)
 15366	Fossil Warrior Skull Knight	59531356			added card (#75)
 15367	Fossil Warrior Skull Bone	86520461			added card (#75)
@@ -6745,6 +6752,7 @@ cid	name	edopro_id	anime_id	status	note
 15996	Ruddy Rose Dragon	40139997			added card (#75)
 15998	Lavalval Exlord	12018201			added card (#75)
 16020	Basal Rose Shoot	69167267			added card (#75)
+16189	Crow Tengu	64806765		Kept	added card (#75); the GX manga version needs Yokai Type support
 16190	Converging Wills Dragon	291414			added card (#75)
 16191	Stardust Synchron	37799519			added card (#75)
 16192	Stardust Trail	63184227			added card (#75)

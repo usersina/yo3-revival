@@ -406,6 +406,17 @@ What each rule brought, and what it left out:
   to add as a block; the owner picks from them. Most of the era's well-known staples were already the game's (Effect
   Veiler, Gorz the Emissary of Darkness, Tragoedia, Fiendish Chain).
 
+### Yu-Gi-Oh! R manga coverage
+
+The R batch uses the existing **Anime cards** setting for manga-only rows. There is no separate manga setting.
+The six printed R counterparts work in both modes.
+
+Test the batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz its non-Token rows with
+`YO3_FUZZ_ROWS=8025-8107 YO3_FUZZ_DUELS=8 task check:fuzz`. The pinned unofficial scripts are adapted to the
+client's regular duel rules. For example, Alpha-Wave Emission is a Field Spell in the engine and client, not a
+new Virus card category. Other unsupported categories, scripts without playable effects, and Shadow Guardsmen's
+1 ATK / 1 DEF Token stay out. Refracting Prism's copies need their own compatibility check before adding it.
+
 ## Add a batch
 
 The data side doesn't grow with the batch: one table, one command.

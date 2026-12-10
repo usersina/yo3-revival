@@ -247,6 +247,8 @@ Deck card.
   A finite LP above 99,999 shows 99,999, the most the counter draws.
 - **Anime-only cards** (Orichalcos Gigas, Orichalcos Kyutora, Arduous Decision...) play only with anime cards on. With
   them off, a deck holding one can't duel: the chat names the card to take out.
+- **Yu-Gi-Oh! R manga cards** such as Alpha-Wave Emission and Mantis Egg use the same **Anime cards** switch. The
+  printed Puppets, Powered Crawler, Toy Tank and Two-for-One Repair Job don't need it.
 - **The Egyptian Gods and Skill Drain.** Skill Drain negates the Gods that are already on the field until the end of that turn
   (Ra's ATK is 0 for the rest of it), then they come back although Skill Drain stays face up. A God summoned while Skill Drain is
   face up is not affected, until the next Skill Drain is activated: each activation negates the Gods on the field for

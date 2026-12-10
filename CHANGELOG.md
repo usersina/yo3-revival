@@ -15,6 +15,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
+  play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg and Forceful Deal.
 - **Counters clear when a card switches between Monster and Spell & Trap Zones.** Vijam no longer keeps a stale
   counter on the duel screen after moving to the back row.
 

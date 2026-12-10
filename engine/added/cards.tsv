@@ -3190,3 +3190,86 @@ row	konami_id	stand_in	rarity	anime	token	name	note
 8022	9569					Shine Knight	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
 8023	9570					Blustering Winds	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
 8024	9571					Harmonic Waves	DM/GX/5D's generic batch 51: the era's cards in no archetype (archetype-cards.py --generic), with their Tokens, asked by the owner
+8025	15364					Powered Crawler	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8026	6713					Puppet Pawn	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8027	6717					Puppet Queen	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8028	6719					Puppet Rook	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8029	19741	13266				Toy Tank	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8030	21061	13267				Two-for-One Repair Job	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8031	16189					Crow Tengu	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8032	12896					Gozuki	Yu-Gi-Oh! R and GX Yokai printed counterparts (#75)
+8033		13268			511009033	Baby Mantis Token	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8034		13302		800000009		Agathion	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8035		13304		800000011		All-Seeing Eye	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8036		13334		800000012		Alpha-Wave Emission	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8037		13341		800000005		Antlion	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8038		13342		511002442		Assault Lion (Manga)	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8039		13343		511002432		Bau the Black Dog Beast	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8040		13344		511000729		Berserk Mode	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8041		13346		800000004		Blood Curse	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8042		13359		511001508		Boomerang Elf	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8043		13361		513000119		Card Hexative	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8044		13370		800000002		Chameleon Colors	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8045		13371		511000730		Chronic Déjà Vu	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8046		13392		511001368		Comparable Level	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8047		13393		511009010		Cosmic Space	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8048		13394		511000542		Cross Shift	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8049		13395		511002453		Dazzling Radiance	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8050		13396		800000001		Deep Forest	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8051		13397		511008021		Delayed Summon	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8052		13409		511000709		Disarm (Manga)	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8053		13410		511007029		Double Evolution	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8054		13411		511002410		Engine Tuner	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8055		13412		511002435		Eva Abductor	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8056		13413		511009012		Eva Epsilon	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8057		13414		511002406		Extra Boost	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8058		13415		511002433		Flames of the Archfiend	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8059		13416		800000006		Forced Withdrawal	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8060		13417		800000000		Forceful Deal	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8061		13418		511002454		Grazing Bullet	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8062		13419		511000712		Grenadier	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8063		13420		511000710		Hand-to-Hand Combat	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8064		13421		511001512		Holy Sacrifice	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8065		13453		511002450		Krepaal	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8066		13456		810000023		Labor Pain	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8067		13457		810000069		Laminate Armor	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8068		13460		511002630		Leprechaun	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8069		13462		511000728		Level Award	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8070		13489		511000727		Loss of Strength	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8071		13490		511009011		Lyra the Giver	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8072		13491		511009032		Mantis Egg	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8073		13492		511002421		Material Armadillo	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8074		13493		511002422		Material Bat	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8075		13494		511002423		Material Lion	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8076		13495		511002424		Material Scorpion	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8077		13496		511002440		Medicine Eater	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8078		13497		511000731		Neon Laser Blaster	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8079		13498		511002629		Para Mutant	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8080		13499		511002443		Pierce Musketeer	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8081		13500		800000014		Poison Crossbow	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8082		13501		511001366		Power Collapse	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8083		13502		511000732		Power Connection (Manga)	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8084		13503		511000713		Rear-Guard Action	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8085		13504		511002405		Relentless Attacks	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8086		13505		511001510		Sacrifice of Grave Goods	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8087		13506		511000553		Seraphim Blaster	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8088		13507		511001506		Seraphim Gardna	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8089		13508		511001507		Seraphim Saber	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8090		13509		511002460		Shadow Shield	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8091		13510		511001621		Shield Reflector	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8092		13512		511008003		Soul Barter	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8093		13514		511000711		Speed Jaguar	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8094		13516		511002434		Spellbinding Illusion	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8095		13528		511002441		Spike Rhinoceros	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8096		13529		511001511		Spirit Slayer	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8097		13530		511001367		Star Level Shuffle	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8098		13532		511000543		Summon Capture	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8099		13533		810000064		Synchronic Ability	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8100		13542		511002407		Take Over	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8101		13543		511002437		Teletemporate	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8102		13544		511002445		Theft Whip	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8103		13546		511002632		Thoroughbred Elf (Manga)	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8104		13554		511600141		Turn Jump (Manga)	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8105		13590		810000025		Twin Gunfighter	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8106		13591		511004117		Vaccination	Yu-Gi-Oh! R manga batch (#75), available with anime cards on
+8107		13592		511004108		Wonderbeat Elf	Yu-Gi-Oh! R manga batch (#75), available with anime cards on

@@ -1234,6 +1234,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Armament Reincarnation | added card (#75); upstream's anime version (511000708) equips copies of Equip cards it makes out of nothing, which the client can't follow (batch 51's fuzz) |
 | Born from Draconis | added card (#75); upstream's anime version (511000662) summons a Level 10 "Cyber" monster from the hand, and the client's can't be Special Summoned by an effect (batch 51's fuzz) |
 | Card Guard | upstream 511000155 is a different card or a prize card |
+| Crow Tengu | added card (#75); the GX manga version needs Yokai Type support |
 | D - Force | added card (#75); upstream 100000270: its anime script has an effect used from the Deck (EFFECT_CANNOT_DRAW, EFFECT_DRAW_COUNT), which the client's menus have not been shown to offer: it plays as printed |
 | Daidara-Bocchi | added card (#75); upstream's anime version (100000256) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
 | Enma's Judgment | added card (#75); upstream's anime version (511002274) works with monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
@@ -1241,6 +1242,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Flying Elephant | added card (#75); upstream 511002505 has no script: it plays as printed |
 | Gathering Light | added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show |
 | Glass Slippers | added card (#75); upstream 511000433: its move to the opponent's monster after Prinzessin's battle damage never happens in the engine (scenario 2026-11-25): it plays as printed |
+| Gozuki | added card (#75); the GX manga version needs Yokai Type support |
 | Guardian Dreadscythe | added card (#75); upstream 511002452: its anime script has an effect used from the Deck (EVENT_TO_GRAVE), which the client's menus have not been shown to offer: it plays as printed |
 | Haunted Shrine | added card (#75); upstream's anime version (511002273) summons monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
 | Hero of the East | upstream 511003068: the anime Normal Monster is equivalent |
@@ -1265,7 +1267,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,879 of 6,770 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,885 of 6,778 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -2340,6 +2342,7 @@ Every other card of the game (5,879 of 6,770 in `engine/anime/cards.tsv`) has no
 | Power Tool Braver Dragon | added card (#75) |
 | Power Vice Dragon | added card (#75) |
 | Power-Up Adapter | added card (#75) |
+| Powered Crawler | added card (#75) |
 | Prayers of the Voiceless Voice | added card (#75) |
 | Praying Mantis | added card (#75) |
 | Prey of the Jirai Gumo | added card (#75) |
@@ -2355,6 +2358,9 @@ Every other card of the game (5,879 of 6,770 in `engine/anime/cards.tsv`) has no
 | Psychic Nightmare | added card (#75) |
 | Psychic Reactor | added card (#75) |
 | Punishment Dragon | added card (#75) |
+| Puppet Pawn | added card (#75) |
+| Puppet Queen | added card (#75) |
+| Puppet Rook | added card (#75) |
 | Qebehsenuef, Protection of Horus | added card (#75) |
 | Quick Summon | added card (#75) |
 | R-Genex Turing | added card (#75) |
@@ -2700,6 +2706,7 @@ Every other card of the game (5,879 of 6,770 in `engine/anime/cards.tsv`) has no
 | Toon World the Perfect World | added card (#75) |
 | Toy Box | added card (#75) |
 | Toy Soldier | added card (#75); its anime row 511600241 is not mapped: upstream makes it an alias of another card (511000005) |
+| Toy Tank | added card (#75) |
 | Tradetoad | added card (#75) |
 | Trance Archfiend | added card (#75) |
 | Treasures of the Kings | added card (#75) |
@@ -2714,6 +2721,7 @@ Every other card of the game (5,879 of 6,770 in `engine/anime/cards.tsv`) has no
 | Twilight Ninja Shingetsu | added card (#75) |
 | Twilight Rose Black Knight | added card (#75) |
 | Twilight Twin Dragons | added card (#75) |
+| Two-for-One Repair Job | added card (#75) |
 | Tyrant's Tantrum | added card (#75) |
 | Ultimate Crystal Magic | added card (#75) |
 | Ultimate Crystal Rainbow Dragon Overdrive | added card (#75) |
