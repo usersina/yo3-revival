@@ -19,9 +19,12 @@
 //!   (`engine/overrides/c511002698.lua`);
 //! - a Field Spell Set over one Stardust Spark Dragon (Manga) keeps: the core puts it back at its place in the hand (a
 //!   hand-to-hand move), which the client is not shown (`translate/events.rs`, `move_card`).
+//! - Yubel's End Phase question says it Tributes ("Tribute 1 other monster", not the Special Summon string ProjectIgnis' script
+//!   showed: `engine/overrides/c511001391.lua`).
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
-use yo3_server::ocg::msg;
+use serde_json::json;
+use yo3_server::ocg::{Response, msg};
 
 const FILLER: u16 = 4012; // Feral Imp: both Decks' filler, a vanilla Level 4 (1300/1400)
 const WARWOLF: u16 = 6960; // Gene-Warped Warwolf: Level 4, 2000/100, no effect
@@ -314,4 +317,24 @@ fn a_field_spell_set_over_one_a_replacement_keeps_goes_back_to_its_place_in_the_
     s.run(&[SetSpell(mountain), Chain(spark)]).unwrap();
     clean(&s);
     assert_eq!((s.count(0, "hand", mountain), s.count(0, "szone", sogen)), (1, 1), "{}", s.context());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Yubel
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Yubel (anime): "Once per turn, during your End Phase: Tribute 1 other monster or destroy this card." ProjectIgnis' script
+/// asked its question with the card's string 2, "Special Summon 1 "Yubel - Terror Incarnate"..." (a player, 2026-12-10,
+/// live): the override asks with string 3, "Tribute 1 other monster". Its Yes Tributes team 0's Feral Imp, Yubel stays.
+#[test]
+fn yubels_end_phase_question_says_it_tributes() {
+    const YUBEL: u16 = 7409;
+    let Some(mut s) = field(&[mon(0, YUBEL), mon(0, FILLER)]) else { return };
+    s.run_to(&[EndTurn], |p| p["type"] == msg::SELECT_YESNO && p["player"] == 0).unwrap();
+    assert_eq!(s.prompt()["description"], json!(78371393u64 << 20 | 3), "{}", s.context());
+    s.respond(Response::YesNo(true).json()).unwrap();
+    s.run_both([&[], &[]]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "mzone", YUBEL), 1, "{}", s.context());
+    assert_eq!(s.count(0, "grave", FILLER), 1, "the Imp was Tributed: {}", s.context());
 }
