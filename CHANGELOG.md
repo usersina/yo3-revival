@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.54 (2026-12-10)
 
 - **New monster Type icons.** Illusion, Creator God, Wyrm and Yokai now have illustrated symbols in the game's style.
 - **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
@@ -29,6 +29,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   Fox Token shows as Yokai. Turn the setting off to keep the printed effects.
 - **A card an effect removes from the duel leaves the field.** Refracting Prism's original monster no longer stays on
   the duel screen beside its copies.
+- **Safe Zone no longer stops a duel.** After its monster was turned face-down, Safe Zone could break the duel
+  the next time anyone attacked.
 - **Counters clear when a card switches between Monster and Spell & Trap Zones.** Vijam no longer keeps a stale
   counter on the duel screen after moving to the back row.
 
