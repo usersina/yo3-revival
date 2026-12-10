@@ -1,7 +1,7 @@
 # The project's pictures in the game
 
 Pictures the game shows that were made for the project: the connection DLL's "∞" pictures below, the new Types'
-placeholders ([below](#the-new-types-pictures-placeholders)), and the Tag Duel Hall's team screen's in [`tag-duel/`](#the-tag-duel-halls-team-screen-tag-duel). The DLL's pictures are made for the project: original project artwork, permitted for use,
+icons ([below](#the-new-types-pictures)), and the Tag Duel Hall's team screen's in [`tag-duel/`](#the-tag-duel-halls-team-screen-tag-duel). The DLL's pictures are made for the project: original project artwork, permitted for use,
 modification and distribution under the repository's MIT license. Each PNG is rendered from the editable SVG beside it
 and compiled into the DLL (nothing ships beside it), so a change here needs a new Desktop release. All are drawn at
 **four times** the size they appear on screen (the DLL shows them at 25%, centred on the digits they replace), on a
@@ -37,15 +37,16 @@ shows the gain pop-up, Geh's attack the loss one (docs/client-internals.md, "Num
 
 The four Types the game never had (Illusion, Creator God, Wyrm, Yokai: [client internals](../../../docs/client-internals.md#types-the-game-never-had))
 have no picture in the game's Flash files, so the DLL draws its own (`tools/mod/new-types.h`), compiled from
-`tools/mod/type-pictures.h`. The first three Types use letter placeholders. Yokai uses an original mask pictogram on purple.
+`tools/mod/type-pictures.h`. They use original silhouettes, strong highlights and deep shadows on transparency,
+like the game's own Type icons. There are no letters or square backplates.
 
-| Picture | Where | Canvas | Placeholder |
+| Picture | Where | Canvas | Design |
 | --- | --- | --- | --- |
-| `type-illusion.png`, `type-creator-god.png`, `type-wyrm.png`, `type-yokai.png` | the card panels' Type slot (duel, Edit Deck, shop, gifts), the Trunk's rows, the declare-a-Type dialog's rows and Edit Deck's Filter by Type buttons | 64 × 64, shown at 16 × 16 | I on purple #8A4FD8, C on gold #D8A92F, W on teal #2FA8A0, Yokai mask on purple #744CB5 |
+| `type-illusion.png`, `type-creator-god.png`, `type-wyrm.png`, `type-yokai.png` | the card panels' Type slot (duel, Edit Deck, shop, gifts), the Trunk's rows, the declare-a-Type dialog's rows and Edit Deck's Filter by Type buttons | 64 × 64, shown at 16 × 16 | Amethyst eye (Illusion), gold sun crest (Creator God), jade spirit dragon (Wyrm), red oni mask (Yokai) |
 | `field-illusion.png`, `field-creator-god.png`, `field-wyrm.png`, `field-yokai.png` | the duel field's Type label under a monster whose Type an effect changed (DNA Surgery) | 64 × 64, shown at 16 × 16 | the same |
 
-For the real ones: the game's own Type pictures are 16 × 16 coloured symbols (a flame for Pyro, a skull for Zombie) on
-a transparent background, readable at that size; draw them at 64 × 64. Then render and rebuild the header:
+The game's own Type pictures use recognisable subjects such as Pyro's flame and Zombie's skull. Draw each icon
+at 64 × 64 and check it at 16 × 16. Then render and rebuild the header:
 
 ```sh
 for f in type-illusion type-creator-god type-wyrm type-yokai field-illusion field-creator-god field-wyrm field-yokai; do

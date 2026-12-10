@@ -8,8 +8,8 @@ infinity-pictures.h, and shows them where the game's own digits have no ∞:
 
 and, into type-pictures.h, the Types the game never had (tools/mod/new-types.h):
 
-  type-illusion.png, type-creator-god.png, type-wyrm.png      the card panel's Type picture (16x16 on screen)
-  field-illusion.png, field-creator-god.png, field-wyrm.png   the duel field's Type label under a monster
+  type-{illusion,creator-god,wyrm,yokai}.png    the card panel's Type picture (16x16 on screen)
+  field-{illusion,creator-god,wyrm,yokai}.png   the duel field's Type label under a monster
 
 Usage:
   make-infinity-pictures.py           the headers from the PNGs in tools/mod/art/ (after changing one)

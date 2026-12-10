@@ -1,6 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- Original Yokai mask, legible at the game's 16-by-16 Type icon size. -->
-  <rect x="4" y="4" width="56" height="56" rx="10" fill="#744cb5" stroke="#101010" stroke-width="4"/>
-  <path d="M16 29 14 15 25 23Q32 20 39 23L50 15 48 29Q52 34 48 42L42 48 32 51 22 48 16 42Q12 34 16 29Z" fill="#fff" stroke="#101010" stroke-width="3" stroke-linejoin="round"/>
-  <path d="m20 31 9 4-8 2zm24 0-9 4 8 2zM27 43h10l-5 4z" fill="#362055"/>
+  <!-- A lacquered red oni mask with bone horns and a warm, hard highlight. -->
+  <defs>
+    <linearGradient id="lacquer" x1=".15" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffbc88"/><stop offset=".32" stop-color="#f66c4c"/>
+      <stop offset=".68" stop-color="#bc344e"/><stop offset="1" stop-color="#661f45"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2=".64" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffce0"/><stop offset="1" stop-color="#c58d61"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 28 8 14 12 5 17 16 23 20 32 16 41 20 47 16 52 5 56 14 52 28 57 37 52 45 46 46 44 54 32 60 20 54 18 46 12 45 7 37Z"
+    fill="url(#lacquer)" stroke="#341727" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M9 14 12 6 17 17 23 22 14 25ZM55 14 52 6 47 17 41 22 50 25Z" fill="url(#ivory)" stroke="#682c34" stroke-width="2"/>
+  <path d="m12 30 8-6 10 9-9-5-8 5Zm40 0-8-6-10 9 9-5 8 5Z" fill="#ffa47a"/>
+  <path d="m13 30 16 7-7 5-7-3Zm38 0-16 7 7 5 7-3ZM18 46l14-3 14 3-5 7-9 3-9-3Z" fill="#43192d"/>
+  <path d="m16 32 11 5-7 2Zm32 0-11 5 7 2Z" fill="#ffeab1"/>
+  <path d="m21 46 7 1-4 5Zm22 0-7 1 4 5Z" fill="#fff1d0"/>
+  <path d="m32 30-5 12 5 2 5-2Z" fill="#e16a51"/>
+  <path d="m24 21 8-3 7 3-7 6Z" fill="#ffb279"/>
 </svg>

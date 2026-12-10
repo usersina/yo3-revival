@@ -15,6 +15,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **New monster Type icons.** Illusion, Creator God, Wyrm and Yokai now have illustrated symbols in the game's style.
 - **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
   play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg and Forceful Deal.
 - **Yokai from the GX manga.** With **Anime cards** on, nine cards play their manga versions, including

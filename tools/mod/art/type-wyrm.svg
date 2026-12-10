@@ -1,5 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- Placeholder until the owner draws it: type-wyrm (tools/mod/new-types.h) -->
-  <rect x="4" y="4" width="56" height="56" rx="10" fill="#2fa8a0" stroke="#101010" stroke-width="4"/>
-  <text x="32" y="47" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="44" fill="#ffffff" stroke="#101010" stroke-width="2" text-anchor="middle">W</text>
+  <!-- A coiled spirit dragon, distinct from the game's solid Dragon head. -->
+  <defs>
+    <linearGradient id="jade" x1=".16" y1=".05" x2=".76" y2=".95" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d9ffeb"/><stop offset=".34" stop-color="#72ebcb"/>
+      <stop offset=".67" stop-color="#2d9da4"/><stop offset="1" stop-color="#155366"/>
+    </linearGradient>
+  </defs>
+  <path d="M13 8Q34 1 48 15Q61 24 56 40Q52 54 38 58Q21 65 10 53Q1 43 8 33Q13 27 23 29Q12 36 17 44Q21 51 32 48Q46 44 45 34Q44 28 39 26L31 29 26 24 12 26 5 21 10 17 13 8ZM46 13 53 7 52 19"
+    fill="url(#jade)" stroke="#102c42" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M9 20 18 17l-2-5q19-6 32 10l-12-5-12 3-7 3Z" fill="#d6ffe7"/>
+  <path d="M47 27Q57 39 44 50Q32 61 18 55Q9 51 10 45Q21 55 35 49Q50 43 47 27Z" fill="#42c7bc"/>
+  <path d="M22 39Q28 33 38 35Q29 40 27 46Z" fill="#84e8cf"/>
+  <path d="m22 14 9 2-6 5Z" fill="#113644"/>
+  <path d="m23 14 6 2-5 2Z" fill="#fff391"/>
+  <path d="m11 21 9-1-6 4Z" fill="#1c606b"/>
+  <path d="M12 37q-5 9 3 15m22-1q9-4 12-12" fill="none" stroke="#9df9df" stroke-width="3" stroke-linecap="round"/>
 </svg>
