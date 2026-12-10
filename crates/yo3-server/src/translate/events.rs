@@ -786,11 +786,12 @@ impl Translator {
         match (self.engine_place(&mv.from), self.engine_place(&mv.to)) {
             (Some(from), Some(to)) => {
                 let reason = mv.reason;
-                // Off the field a card loses its counters; so does a Spell or Trap moved onto the other player's field
-                // (Bounce Spell's Duel.MoveToField: the engine clears them without a message, Full Moon Mirror's in
-                // self-play). A monster that changes control keeps them (RESET_CONTROL clears none).
+                // MoveToField silently clears counters when a card switches between monster and Spell/Trap slots
+                // (Vijam with a Maiden Counter), as when a card leaves the field or Bounce Spell moves a Spell across.
+                // A monster that just changes control keeps its counters (RESET_CONTROL clears none).
                 let crossed = from.player != to.player && (5..=zone::FIELD_SPELL).contains(&from.zone);
-                let dropped = if to.zone > zone::FIELD_SPELL || crossed { self.drop_counters(&from) } else { vec![] };
+                let changed_kind = matches!((mv.from.location, mv.to.location), (loc::MZONE, loc::SZONE) | (loc::SZONE, loc::MZONE));
+                let dropped = if to.zone > zone::FIELD_SPELL || crossed || changed_kind { self.drop_counters(&from) } else { vec![] };
                 let kind = move_kind(reason, from, to);
                 let mut moved = self.relocate_as(cid, from, to, kind);
                 if !moved.is_empty() {

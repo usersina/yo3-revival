@@ -2497,6 +2497,21 @@ fn a_card_leaving_the_field_drops_its_counters_first() {
 }
 
 #[test]
+fn a_card_switching_between_monster_and_spell_zones_drops_its_counters_first() {
+    for ((from, sequence, client_zone), (to, destination)) in
+        [((4, 2, 2), (8, 2)), ((8, 1, 6), (4, 3))]
+    {
+        let mut t = with_field();
+        t.events(&[counter(true, 1, from, sequence, 2)]);
+        let out = t.events(&[json!({ "type": 50, "cid": 4101,
+            "from": loc(0, from, sequence, 1), "to": loc(0, to, destination, 1), "reason": 0x800 })]);
+        assert_eq!(out.first().map(cmd), Some((0x27, [client_zone << 8, -2i32 as u32, 0, 0])),
+            "clear the card while it is still in its old zone: {out:?}");
+        assert_eq!(counters(&t.events(&[counter(false, 1, to, destination, 1)])), []);
+    }
+}
+
+#[test]
 fn a_control_change_keeps_the_cards_counters() {
     // Counters belong to the card's map (+0x118..0x130, 0x4FB6C0), not its owner's field slot.
     let mut t = with_field();

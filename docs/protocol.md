@@ -2089,8 +2089,10 @@ The server translates EDOPro's MSG_ADD_COUNTER / MSG_REMOVE_COUNTER {counter_typ
 count} on a field card to `0x27`, the kind by name from EDOPro's counter ids (strings.conf; the id keeps
 COUNTER_WITHOUT_PERMIT `0x1000`, e.g. Wedge `0x1002`): Spellstone as Magical Stone and Des as Death (**guess**), ids
 the client has no name for as 38 "Counter". It keeps the client's counts per card: a removal never takes more than
-the client holds, and since EDOPro drops a card's counters without a message when it leaves the field, the card's
-counts go to 0 just before its move. Live (`--duel-deck 1513`, Breaker the Magical Warrior): its summon placed a Spell
+the client holds. EDOPro clears counters silently when a card leaves the field or moves between a Monster Zone and a
+Spell & Trap Zone. In both cases the server sends the negative count to the old slot before moving the card (same
+`0x27` handler above, confirmed in the move contract test and the duel check for Maiden in Love against Vijam).
+Monsters keep their counters when they change sides without changing zone kind. Live (`--duel-deck 1513`, Breaker the Magical Warrior): its summon placed a Spell
 Counter, a green icon with 1 on both clients' labels, ATK 1900, and the card info read "Spell Counters 1"; when the two
 Breakers destroyed each other, each client got `-1` for both cards before the moves, and no icon stayed on the field.
 

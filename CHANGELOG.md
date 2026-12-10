@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Counters clear when a card switches between Monster and Spell & Trap Zones.** Vijam no longer keeps a stale
+  counter on the duel screen after moving to the back row.
+
 ## v0.1.53 (2026-12-09)
 
 - The classic-era cards added in v0.1.52 are now tested effect by effect, including their once-per-turn limits and the
