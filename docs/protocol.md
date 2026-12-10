@@ -2379,7 +2379,8 @@ engine's `+0x131C` and redrawn as it changes (`0x4C68E0`), closing at 0; Ritual 
 closing a second after reaching it (`0x4C6D00`). Command 1014 (`0x3F6 {+0x1320, +0x131C}`) sets both counts, and the
 original server sent it 15 times a duel. So the original let the player click the cards on the field and in the hand
 while a banner counted down; the client sends a list's picks only when the list closes, so these banners can't follow
-picks in the card list, which needs no banner.
+picks in the card list, which needs no banner. The server now picks Tributes and a Ritual's Levels by clicks under the
+Ritual banner: see "Tributes and a Ritual's Levels picked by clicks" below.
 
 **Choices.** DuelScene opens dialogs with two commands (both popped like any other):
 
@@ -2495,12 +2496,31 @@ targets were the monsters' Confirm entry, and #51's field targeting needs only c
 **An effect's target on the field (#91).** The same commands pick an effect's one target among cards on the field
 (`effect_target_on_field`, contract test `an_effects_one_target_is_picked_on_the_field`): a card choice of exactly one
 whose candidates are all on the field (not an attack target) sends the command map with Confirm on each candidate
-(Spells/Traps at zone 5, their slot; the Field Zone at 10) and other-flag 6, then command 4 in the main mode, with no
-battle commands, and a chat line from "Effect" saying what to pick. Confirm on a candidate answers with its index;
+(Spells/Traps at zone 5, their slot; the Field Zone at 10) and other-flag 6, then command 4 in the pick mode (4, see
+"Lit candidates" below), with no battle commands, and a chat line from "Effect" saying what to pick. Confirm on a candidate answers with its index;
 the right-click opens the card list (a choice the player may back out of is backed out of there); a forced list closed
 empty asks again, on the field first. Several picks keep the list. Live (2026-11-27, NPC duel, `--duel-field`):
 Mystical Space Typhoon against Kaiba's Set Mirror Force and Sakuretsu Armor opened no list; one click on the Set card
 on the right destroyed Mirror Force, no menu in between, no duel check drift.
+
+**Lit candidates: the pick mode (4).** Under the main mode (2) nothing showed which cards an effect could pick (a
+player, 2026-12-10: Yubel's End Phase Tribute, any targeting effect): the candidates had Confirm but looked like every
+other card. DuelFieldManager's command 4 (`0x50A690`) keeps the mode at `+0x1F8` and, in every mode but 1, 2 and 3,
+walks both players' places: a zone (0–10, the hand skipped) whose command bits are set gets the lit-zone effect `0x3E`
+over all of them, each hand card with bits its own `0x3F` effect (`0x4E5540`), and a pile (12–15) with Activate or
+Confirm (`& 0x808`) its zone's light. Modes 4 and 5 also show text `0x2214` when nothing is lit, and DuelScene's
+command 4 (`0x504890`) turns the phase buttons on only in modes 2 and 3. Nothing else reads `+0x1F8`. So every
+pick that isn't an attack (an effect's target, an effect's cards in the hand and on the field, Tributes, a Ritual's
+Levels) waits in mode 4; an attack's target keeps mode 3 (the battle's aiming, already lit by BattleSelect's arc).
+Status: **confirmed** (code, and live 2026-12-10: Book of Moon's two targets, a Tribute Summon's three candidates, Chaos Form's Ritual Monster in the hand and its Tributes in the hand and on the field each lit; nothing else).
+
+**An effect's cards picked by clicks.** A card choice of the client's (MSG_SELECT_CARD, not an attack target) whose
+candidates are all in the hand or on the field, and which the one-target pick above doesn't take (one candidate,
+several picks, a hand card among them), is picked as Tributes are (`field_picks`, below): each candidate lit, a click
+marks it (the Tribute mark) or takes it back, and the picks answer once they reach the choice's most (or are every
+candidate and enough). An "up to" choice answered with fewer goes through the right-click's list, as does any choice
+with a candidate in a pile (the list shows which). Contract test `an_effects_one_target_is_picked_on_the_field`
+(its two-pick half).
 
 So the server does it (#51, `translate/answers.rs` `target_on_field`, contract test
 `a_client_attacks_target_is_picked_on_the_field`): after the client's attack command (or, in the duel check, its
@@ -2520,6 +2540,53 @@ opponent's attackers never show them (live, two clients: none on the attacking p
 no input waits (no command 4 in the 228), so they show nothing more. Between two players (live, two clients): the
 attacker's click destroyed Berserk Gorilla on both screens. A replay's second target prompt aims from the same attacker. The duel check
 asks every target's click and the right-click to reach their answers.
+
+**An attack an effect makes** (Obelisk the Tormentor's Soul Energy Max: Tribute 2, then ∞ ATK and damage calculation
+against a monster the player picks, inside the effect's own resolution with `Duel.CalculateDamage`). The pick is a card
+choice under hint 549 with no attack command before it, so it went to the card list. While a chain link of the client's
+monster resolves (MSG_CHAIN_SOLVING to MSG_CHAIN_SOLVED, the link's `{player, zone}` from its ChainSet), that monster is
+the attacker the target is aimed from: the same `0xA`, `0xC {attacker, 1 − player, −1}`, `0xB`, Confirm map and command
+4 mode 3 as an attack of its own, with no taking back (the effect has resolved). The core's damage step then sends
+MSG_ATTACK (processor.cpp `DamageStep`), which shows the attack as any other. Contract test
+`an_attack_an_effect_makes_is_aimed_from_its_monster_on_the_field`, scenario `soul_energy_maxs_attack_is_aimed_from_obelisk_on_the_field`
+(`tests/field_picks.rs`). Status: **confirmed** (code and tests; live below).
+
+**Tributes and a Ritual's Levels picked by clicks** (`translate/field_picks.rs`). The card list doesn't say where a card
+is: a Ritual's Tributes from the hand and the field were a blind pick (a player, 2026-12-10, Chaos Form). The client
+has the original's way, every piece of it confirmed in code and now used together:
+
+- Confirm (bit 11) on each candidate in the command map: a hand card at zone `0xB`, its index (a left click runs a hand
+  card's first entry, see Player actions), a field card at its place, a pile's candidates on the pile at index 0. Other
+  flag 6 for the right-click, command 4 in the pick mode (4), which lights them. A click sends `duelRequestName 2 {CommandID 11, player,
+  position, index}`.
+- DuelSummon's Tribute mark (`0x2A {player, zone, uid, 0}`, effect `0x25`; in the hand `0x4E5540`) on each card picked:
+  Set adds the uid to its map once (`0x525C20`); Reset (`0x2B`) walks the map, removes every mark, and closes the
+  dialog kept at key 7 (`0x4C2750`), the Ritual banner. In Konami's logs (`tools/re/dlog.py`) Reset sits right before
+  a card list's setup (`0x3EF`–`0x3F3`) and after tuning marks with 1014: marks cleared around a choice. The logs record
+  no input waits, so they can't show the clicks themselves (**shape**: the click-by-click marking is ours, built from
+  what each command does).
+- The Ritual banner (dialog kind 14, `DuelRitualDialog` `0x4C6A50`, `dlg_ritual.swf`): the message entries (`0x519870`,
+  here 207 "Tribute the necessary monsters to match the required number of Level.") over `param3` stars, of which
+  `param3` less command 1014's first count (`0x3F6`, the engine's `+0x1320`) are lit, polled every frame
+  (`0x4C6D00`); a second after all are lit it closes itself. It is draggable and jumps to the half of the screen the
+  pointer isn't in, so it never covers a card being clicked.
+
+So the server sends, for the client's MSG_SELECT_TRIBUTE and MSG_SELECT_SUM whose candidates can all be clicked (in the
+hand, on the field, in a pile other than the Deck; no two on one field place): for a sum under the Tribute hint (500,
+`proc_ritual.lua` before `SelectWithSumGreater`/`SelectWithSumEqual`) of at most 12, 1014 `{the Levels still needed}`,
+the entries and the banner; then the map and command 4, and a chat line. A click on a candidate marks it (and updates
+1014: the banner lights the stars); a click on a picked one takes it back (Reset, the others marked again, the banner
+opened again). Two or more candidates in one pile: the click opens a card list of them, whose pick takes one. Once the
+picks make the choice (a sum by `sum_fits`; Tributes by their release values, when no other card still fits under
+`max`) the engine is answered, and Reset and 1014 `{0}` go ahead of what follows. Picks past a sum's total with a card to
+spare get a chat line. The right-click clears the marks and opens the card list as before (backing out of a
+cancellable Tribute is there). A choice of the CPU, or one with a Deck candidate or two on one place, keeps the list.
+MSG_SELECT_UNSELECT_CARD (the Ritual procedure's path when a Tribute must free a zone) still uses the list. Live: the
+banner over a field pick showed 6 stars with 2 lit for a count of 4, and a click on the opponent's Set card still went
+through (2026-12-10, a test build). Contract tests `a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_banner`,
+`a_tribute_summons_tributes_are_clicked_on_the_field`, `a_ritual_tribute_in_the_graveyard_is_picked_on_its_pile`; scenarios
+in `tests/field_picks.rs` (Chaos Form with a hand and a field Feral Imp, and with the Graveyard's Blue-Eyes); the duel
+check asks a fitting set's clicks and the right-click's list to reach their answers.
 
 The client's MSG_SELECT_EFFECTYN opens the Yes/No dialog with 'Activate the effect of "%s"?' (250) and the card's
 name, MSG_SELECT_YESNO with 'Use the effect of "%s"?' (226) naming the card whose script string the question is (the

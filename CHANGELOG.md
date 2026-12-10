@@ -13,6 +13,19 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Click Tributes where they are.** When a summon or a Ritual Spell asks for Tributes, click the monsters in your hand
+  and on the field instead of picking them from a list. Each one glows once picked, and a Ritual shows a star for every
+  Level until the total is reached. Click a card again to take it back. A card in the Graveyard (Chaos Form's Blue-Eyes)
+  is clicked on the Graveyard. Right-click for the old list.
+- **The cards an effect can pick light up.** When an effect asks you to pick cards (a target, Yubel's End Phase Tribute,
+  cards to return or destroy), the cards you can pick are lit on the field and in your hand, so it's clear the effect
+  is waiting for you. Click them there; right-click for the list.
+- **Yubel's End Phase question says what it does.** With anime cards on, it asked "Special Summon Yubel - Terror
+  Incarnate?" when a Yes Tributes a monster; it now asks "Tribute 1 other monster".
+- **Obelisk's Soul Energy Max aims on the field.** Pick its target with the aiming arc from Obelisk, as for any attack.
+
 ## v0.1.54 (2026-12-10)
 
 - **New monster Type icons.** Illusion, Creator God, Wyrm and Yokai now have illustrated symbols in the game's style.

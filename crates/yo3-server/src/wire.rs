@@ -96,6 +96,10 @@ pub mod cmd {
         /// 0x26), Tuning (0x2B / 0x2A; Run's param4 is the level, with 1 in the next byte for the first Tuner, 2 for
         /// another).
         TRIBUTE_SET = 0x2A,
+        /// Reset (0x2B, 0x2E, 0x31) clears every mark of the family and closes the dialog kept at key 7, the Ritual
+        /// banner (0x5165A0 → 0x4C2750). In Konami's logs it sits before a card list's setup and after tuning marks;
+        /// the field picks (`translate/field_picks.rs`) clear their marks with it.
+        TRIBUTE_RESET = 0x2B,
         TRIBUTE_RUN = 0x2C,
         MATERIAL_SET = 0x2D,
         MATERIAL_RUN = 0x2F,
@@ -114,6 +118,9 @@ pub mod cmd {
         /// at +0x1330, which DuelSynchro 0x507940 walks from the Tuner count on to show the others): 1015 {count, uid,
         /// uid, uid} starts it, 1016 {uid, uid, uid, uid} adds more (Konami's logs: right before every RunFusion, the
         /// Tuner first).
+        /// Command 1014 {stars still needed, cards still to discard} (0x523062 case 0x3F6: the engine's +0x1320 and
+        /// +0x131C), which the Ritual and Discard banners count down from (0x4C6D00, 0x4C68E0).
+        COUNTS = 1014,
         MATERIAL_LIST = 1015,
         MATERIAL_LIST_MORE = 1016,
         /// The chain's links (DuelChain 0x501560): a new link {player, zone it shows over, link number}, link 1
@@ -288,6 +295,12 @@ pub mod mode {
     named! { u32;
         MAIN = 2,
         BATTLE = 3,
+        /// Picking cards (a target, Tributes, a Ritual's Levels). DuelFieldManager's command 4 (0x50A690) lights every
+        /// place of either player whose command bits are set (effect 0x3E over the zones, 0x3F on each hand card, a pile
+        /// with Activate or Confirm) only in modes other than 1, 2 and 3: under MAIN an effect's target on the
+        /// opponent's field showed nothing to click (a player, 2026-12-10). Modes 4 and 5 show "Checking the Field.
+        /// Right-click to finish." (0x2214) when nothing is lit, and leave the phase buttons off (0x504890).
+        PICK = 4,
     }
 }
 
@@ -326,6 +339,10 @@ pub mod dialog {
         /// dlg_selstand.swf): button 0 attack, 1 defense, face-down unless the flag is set.
         POSITION = 8,
         FACE_UP_DEFENSE = 1 << 16,
+        /// The Ritual banner {_, message, stars} (DuelRitualDialog 0x4C6A50, dlg_ritual.swf, kept at key 7): the message
+        /// entries over `stars` stars, of which the target less `cmd::COUNTS`' first count are lit (0x4C6D00); a
+        /// second after all are lit it closes itself. Draggable, it moves out of the pointer's half of the screen.
+        RITUAL = 14,
     }
 }
 

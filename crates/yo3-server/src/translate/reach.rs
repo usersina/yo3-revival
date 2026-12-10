@@ -16,6 +16,7 @@ impl Translator {
             Ask::Disfield(p) if self.side(p.player) == CLIENT => return self.unreachable_zones(p),
             Ask::Card(c) if self.asking == Asking::FieldTarget => return self.unreachable_targets(c),
             Ask::Card(c) if matches!(self.asking, Asking::EffectTarget(_)) => return self.unreachable_effect_targets(c),
+            Ask::Tribute(_) | Ask::Sum(_) | Ask::Card(_) if matches!(self.asking, Asking::FieldPicks { .. }) => return self.unreachable_field_picks(&ask),
             _ => return self.unreachable_choices(&ask),
         };
         let mut reachable: Vec<Json> = vec![];
@@ -133,6 +134,64 @@ impl Translator {
         }
         if !matches!(self.clone().finish(), Some(Prompt::Client(_))) {
             missing.push("the card list (right-click)".into());
+        }
+        missing
+    }
+
+    /// [`unreachable_answers`] for Tributes or a sum picked by clicks (`field_picks`): a fitting set clicked card by card
+    /// (a pile's through its list) answers it, and the right-click's card list keeps every answer the list gives.
+    pub(super) fn unreachable_field_picks(&self, ask: &Ask) -> Vec<String> {
+        let mut missing = vec![];
+        let Some(m) = self.pending.clone() else { return missing };
+        let expected: Option<(Vec<usize>, Json)> = match ask {
+            Ask::Sum(s) => {
+                let picks = sum_choice(s);
+                sum_fits(s, &picks).then(|| (picks.clone(), Response::Sum(picks).json()))
+            }
+            // A Tribute whose cards each count once and whose bounds meet: its first cards.
+            Ask::Tribute(c) if c.min == c.max && release_params(&m).iter().all(|&p| p == 1) && c.selects.len() as u64 >= c.min => {
+                let picks: Vec<usize> = (0..c.min as usize).collect();
+                Some((picks.clone(), Response::cards(resp::TRIBUTE, Some(picks)).json()))
+            }
+            // An effect's cards: its first `max` (all of them when fewer).
+            Ask::Card(c) => {
+                let picks: Vec<usize> = (0..(c.max as usize).min(c.selects.len())).collect();
+                card_done(c, &picks).then(|| (picks.clone(), Response::Card(Some(picks)).json()))
+            }
+            _ => None,
+        };
+        if let Some((picks, answer)) = expected {
+            let mut t = self.clone();
+            let mut last = None;
+            for &i in &picks {
+                let card = match ask {
+                    Ask::Sum(s) => s.selects.get(i).map(|c| c.loc.clone()),
+                    Ask::Tribute(c) | Ask::Card(c) => c.selects.get(i).cloned(),
+                    _ => None,
+                };
+                let Some(key) = card.as_ref().and_then(|c| t.pick_key(c)) else { break };
+                let (player, zone, slot) = (key & 0xFF, key >> 8 & 0xFF, key >> 16 & 0xFF);
+                // As the client sends it: a field card from its own slot, index 0.
+                let (zone, index) = match zone {
+                    0 | 5 => (zone + slot, 0),
+                    z => (z, slot),
+                };
+                last = t.command(CardCommand { command: menu::CONFIRM, player, zone, index });
+                if let Asking::FieldPicks { listing: Some(at), .. } = &t.asking {
+                    let at = at.iter().position(|&a| a == i).unwrap_or(0);
+                    let shown = t.list_order.iter().position(|&e| e == at).unwrap_or(at);
+                    t.pick(shown as u32);
+                    last = t.dialog_result(1);
+                }
+            }
+            if last != Some(Prompt::Answer(answer)) {
+                missing.push(format!("the picks {picks:?} clicked (picking by clicks)"));
+            }
+        }
+        let mut t = self.clone();
+        match t.finish() {
+            Some(Prompt::Client(_)) => missing.extend(t.unreachable_choices(ask)),
+            _ => missing.push("the card list (right-click)".into()),
         }
         missing
     }

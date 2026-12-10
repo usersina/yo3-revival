@@ -9,6 +9,7 @@ impl Translator {
     pub fn events(&mut self, messages: &[Json]) -> Vec<Message> {
         let staged = self.staged.take();
         let mut out = self.unstage_n(staged);
+        out.append(&mut self.ahead);
         for (i, m) in messages.iter().enumerate() {
             if m["type"] == crate::ocg::msg::TAG_SWAP {
                 out.extend(self.tag_swap(m));
@@ -125,6 +126,7 @@ impl Translator {
                 Event::ChainSolving(c) => {
                     let n = c.chain_size as u32;
                     let (player, zone) = self.chain.get((n as usize).wrapping_sub(1)).copied().unwrap_or((0, 0));
+                    self.solving = self.chain.get((n as usize).wrapping_sub(1)).copied().filter(|&(p, z)| p == CLIENT && z < 5);
                     out.push(command(cmd::CHAIN_RUN, [player, zone, n, 0]));
                 }
                 Event::Attack(a) => {
@@ -184,6 +186,7 @@ impl Translator {
                     out.extend(self.sync_relations());
                 }
                 Event::ChainSolved(c) => {
+                    self.solving = None;
                     self.target_marks.retain(|&(link, ..)| link != c.chain_size as u32);
                     out.extend(self.sync_relations());
                 }
@@ -193,6 +196,7 @@ impl Translator {
                 Event::ChainEnd => {
                     self.after_chain = true;
                     self.chaining = None;
+                    self.solving = None;
                     self.chain.clear();
                     self.target_marks.clear();
                 }

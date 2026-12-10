@@ -1,0 +1,277 @@
+//! Cards picked by clicking them where they lie (Tributes, a Ritual Summon's Levels, an effect's cards in the hand and
+//! on the field), as the original did.
+//!
+//! The card list doesn't say where a card is, so a Ritual's Tributes from the hand and the field were a blind pick
+//! (2026-12-10). The client has what the original server used instead: Confirm (bit 11) on every candidate in the
+//! command map (a hand card's left click runs its first entry, a field card's the same), DuelSummon's Tribute marks on
+//! each card picked (0x2A, the white glow; Reset 0x2B clears them all and closes the banner, which Konami's logs show
+//! around its choices) and, for a Ritual, its banner (dialog kind 14) counting the Levels as stars (command 1014). A click on a
+//! picked card takes it back; a candidate in a pile is picked on the pile (several there: a card list of them). The
+//! field's right-click opens the card list as before. The picks answer the engine once they make the choice.
+use super::*;
+
+/// The most stars the Ritual banner is asked to show: a Level of 12 is the highest a Ritual Monster has.
+const MAX_STARS: u64 = 12;
+
+impl Translator {
+    /// The client's Tributes (MSG_SELECT_TRIBUTE) or Level sum (MSG_SELECT_SUM) picked by clicks, when every candidate
+    /// can be clicked (in the hand, on the field or in a pile other than the Deck; two candidates never share a field
+    /// place). A sum under the Tribute hint (a Ritual Summon's) gets the Ritual banner. None: the card list.
+    pub(super) fn field_picks(&mut self, m: &Json, ask: &Ask, hint: u64) -> Option<Vec<Message>> {
+        if self.side(ask.player()) != CLIENT {
+            return None;
+        }
+        let cards = pick_candidates(ask)?;
+        let mut seen = vec![];
+        for card in &cards {
+            let key = self.pick_key(card)?;
+            let place = self.engine_place(card)?;
+            // An effect's cards are clicked in the hand and on the field; one in a pile keeps the list, which shows it.
+            if matches!(ask, Ask::Card(_)) && place.zone >= zone::EXTRA {
+                return None;
+            }
+            if place.zone < zone::EXTRA && seen.contains(&key) {
+                return None;
+            }
+            seen.push(key);
+        }
+        let banner = match ask {
+            Ask::Sum(s) => hint == hintmsg::RELEASE && (1..=MAX_STARS).contains(&s.amount),
+            _ => false,
+        };
+        self.asking = Asking::FieldPicks { hint, banner, picked: vec![], listing: None };
+        self.pending = Some(m.clone());
+        self.picks.clear();
+        self.note(match ask {
+            Ask::Sum(s) if banner => format!(
+                "Click the monsters to Tribute in your hand and on the field until their Levels make {} (click one again to take it back; right-click for the list).",
+                s.amount
+            ),
+            Ask::Sum(_) => "Click the cards to pick in your hand and on the field (click one again to take it back; right-click for the list).".to_string(),
+            Ask::Card(c) => {
+                let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
+                let count = if c.max > 1 { format!("Click up to {} of the lit cards", c.max) } else { "Click one of the lit cards".to_string() };
+                format!("{}{count} (click one again to take it back; right-click for the list).", words.map(|w| w + " ").unwrap_or_default())
+            }
+            _ => "Click the monsters to Tribute (click one again to take it back; right-click for the list).".to_string(),
+        });
+        let mut out = vec![];
+        if banner {
+            out.extend(self.ritual_banner(ask, &[]));
+        }
+        out.extend(self.pick_map(&cards));
+        Some(out)
+    }
+
+    /// A Confirm click while cards are picked by clicks: a candidate taken or given back (a pile with several opens their
+    /// list), and once the picks make the choice, the engine's answer.
+    pub(super) fn field_pick_click(&mut self, m: &Json, cmd: CardCommand) -> Option<Prompt> {
+        let Asking::FieldPicks { hint, banner, mut picked, listing: None } = self.asking.clone() else { return None };
+        if cmd.command != menu::CONFIRM {
+            return None;
+        }
+        // A field card comes from its own slot, index 0 (see `listed`), a pile's at index 0.
+        let (zone, index) = match (cmd.zone, cmd.index) {
+            (z @ 1..=4, 0) => (0, z as usize),
+            (z @ 6..=9, 0) => (5, z as usize - 5),
+            (z, _) if z >= zone::EXTRA => (z, 0),
+            (z, i) => (z, i as usize),
+        };
+        let key = table_place(cmd.player, zone, index);
+        let ask = Ask::lenient(m).ok()??;
+        let cards = pick_candidates(&ask)?;
+        let at: Vec<usize> = (0..cards.len()).filter(|&i| self.pick_key(&cards[i]) == Some(key)).collect();
+        let index = match at[..] {
+            [] => return None,
+            [i] => i,
+            _ => {
+                // Several candidates in a pile: which one, in the card list (a pick takes or gives it back).
+                let selects: Vec<Loc> = at.iter().map(|&i| cards[i].clone()).collect();
+                let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(text::SUM));
+                self.picks.clear();
+                self.asking = Asking::FieldPicks { hint, banner, picked, listing: Some(at) };
+                return Some(Prompt::Client(out));
+            }
+        };
+        let taken_back = picked.contains(&index);
+        if taken_back {
+            picked.retain(|&i| i != index);
+        } else {
+            picked.push(index);
+        }
+        Some(self.picked(m, &ask, &cards, hint, banner, picked, taken_back))
+    }
+
+    /// The pile's list closed: its pick taken or given back, then the clicks again.
+    pub(super) fn field_pick_listed(&mut self, count: u32) -> Option<Prompt> {
+        let Asking::FieldPicks { hint, banner, mut picked, listing: Some(at) } = self.asking.clone() else { return None };
+        let m = self.pending.clone()?;
+        let ask = Ask::lenient(&m).ok()??;
+        let cards = pick_candidates(&ask)?;
+        let pick = (count >= 1).then(|| self.picks.first().and_then(|&i| at.get(i).copied())).flatten();
+        self.picks.clear();
+        let Some(index) = pick else {
+            self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
+            return Some(Prompt::Client(self.pick_map(&cards)));
+        };
+        let taken_back = picked.contains(&index);
+        if taken_back {
+            picked.retain(|&i| i != index);
+        } else {
+            picked.push(index);
+        }
+        Some(self.picked(&m, &ask, &cards, hint, banner, picked, taken_back))
+    }
+
+    /// After a pick changed: the engine's answer when the picks make the choice (the marks and the banner's count
+    /// cleared ahead of what follows), else the marks, the banner and the clicks again.
+    #[allow(clippy::too_many_arguments, reason = "the choice, its cards and the picking state, read once each")]
+    fn picked(&mut self, m: &Json, ask: &Ask, cards: &[Loc], hint: u64, banner: bool, picked: Vec<usize>, taken_back: bool) -> Prompt {
+        let done = match ask {
+            Ask::Tribute(c) => tribute_done(m, c, &picked),
+            Ask::Sum(s) => sum_fits(s, &picked),
+            Ask::Card(c) => card_done(c, &picked),
+            _ => false,
+        };
+        if done {
+            self.ahead.extend(self.picks_cleared(banner));
+            self.asking = Asking::Prompt;
+            self.pending = None;
+            return Prompt::Answer(match ask {
+                Ask::Tribute(_) => Response::cards(resp::TRIBUTE, Some(picked)).json(),
+                Ask::Card(_) => Response::Card(Some(picked)).json(),
+                _ => Response::Sum(picked).json(),
+            });
+        }
+        let mut out = vec![];
+        if taken_back {
+            // Reset clears every mark (and closes the banner): the others are marked again.
+            out.push(command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0]));
+            out.extend(picked.iter().filter_map(|&i| self.pick_mark(&cards[i])));
+            if banner {
+                out.extend(self.ritual_banner(ask, &picked));
+            }
+        } else {
+            out.extend(picked.last().and_then(|&i| self.pick_mark(&cards[i])));
+            if banner {
+                out.push(command(cmd::COUNTS, [stars_needed(ask, &picked), 0, 0, 0]));
+            }
+        }
+        if let Ask::Sum(s) = ask
+            && sum_passed(s, &picked)
+        {
+            self.note("Those Levels pass the total with a card to spare: click one again to take it back.");
+        }
+        out.extend(self.pick_map(cards));
+        self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
+        Prompt::Client(out)
+    }
+
+    /// The field's right-click while cards are picked by clicks: the marks cleared and the choice's card list.
+    pub(super) fn field_picks_list(&mut self) -> Option<Prompt> {
+        let Asking::FieldPicks { hint, banner, .. } = self.asking.clone() else { return None };
+        let m = self.pending.clone()?;
+        let ask = Ask::lenient(&m).ok()??;
+        self.asking = Asking::Prompt;
+        let mut out = self.picks_cleared(banner);
+        match &ask {
+            Ask::Tribute(c) => out.extend(self.choice_list(&m, &tribute_view(&m, c), hint)),
+            Ask::Sum(s) => out.extend(self.sum_list(&m, s, hint)),
+            Ask::Card(c) => out.extend(self.choice_list(&m, c, hint)),
+            _ => return None,
+        }
+        Some(self.with_ids(Prompt::Client(out)))
+    }
+
+    /// Clearing what the picks left on the client: the marks (Reset, which also closes the banner) and the banner's count.
+    fn picks_cleared(&self, banner: bool) -> Vec<Message> {
+        let mut out = vec![command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0])];
+        if banner {
+            out.push(command(cmd::COUNTS, [0, 0, 0, 0]));
+        }
+        out
+    }
+
+    /// The Ritual banner over the field: the count first (the banner reads it as it opens), the sum's text and its stars.
+    fn ritual_banner(&mut self, ask: &Ask, picked: &[usize]) -> Vec<Message> {
+        let Ask::Sum(s) = ask else { return vec![] };
+        let mut out = vec![command(cmd::COUNTS, [stars_needed(ask, picked), 0, 0, 0])];
+        out.extend(message(&[entry::TEXT | text::SUM]));
+        out.push(Cmd::Dialog { kind: dialog::RITUAL, message: dialog::FROM_ENTRIES, param: s.amount as u32 }.message());
+        out
+    }
+
+    /// Confirm on every candidate (a pile's at index 0, once), the field's right-click, and the wait for the player.
+    fn pick_map(&self, cards: &[Loc]) -> Vec<Message> {
+        let mut map: Vec<(u32, u32)> = vec![];
+        for key in cards.iter().filter_map(|c| self.pick_key(c)) {
+            if !map.iter().any(|(p, _)| *p == key) {
+                map.push((key, 1 << menu::CONFIRM));
+            }
+        }
+        vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::PICK, CLIENT, 0, 0])]
+    }
+
+    /// Where a candidate is clicked: its place in the hand or on the field, or its pile at index 0 (a Deck card can't be).
+    pub(super) fn pick_key(&self, card: &Loc) -> Option<u32> {
+        let place = self.engine_place(card)?;
+        match place.zone {
+            zone::DECK => None,
+            z if z >= zone::EXTRA => Some(table_place(place.player, z, 0)),
+            _ => self.place(card),
+        }
+    }
+
+    /// A picked card's Tribute mark {player, zone, uid, 0} (DuelSummon 0x5165A0: the white glow on the field, its own
+    /// in the hand). None for a card in a pile, which has no object of its own to mark.
+    fn pick_mark(&self, card: &Loc) -> Option<Message> {
+        let place = self.engine_place(card)?;
+        if place.zone >= zone::EXTRA {
+            return None;
+        }
+        let uid = self.sides[place.player as usize].zones.get(&place.zone)?.get(place.index)?.uid;
+        Some(command(cmd::TRIBUTE_SET, [place.player, place.zone, uid, 0]))
+    }
+}
+
+/// The candidates of a choice picked by clicks: a Tribute's or a sum's cards, in the engine's order.
+fn pick_candidates(ask: &Ask) -> Option<Vec<Loc>> {
+    match ask {
+        Ask::Tribute(c) | Ask::Card(c) => Some(c.selects.clone()),
+        Ask::Sum(s) => Some(s.selects.iter().map(|c| c.loc.clone()).collect()),
+        _ => None,
+    }
+}
+
+/// Whether Tribute picks are the answer: enough for the engine, and no card left that still fits under its `max`.
+fn tribute_done(m: &Json, c: &SelectCard, picked: &[usize]) -> bool {
+    if !tribute_enough(m, c, picked) {
+        return false;
+    }
+    let params = release_params(m);
+    let sum: u64 = picked.iter().map(|&i| params.get(i).copied().unwrap_or(1)).sum();
+    (0..c.selects.len()).filter(|i| !picked.contains(i)).all(|i| sum + params.get(i).copied().unwrap_or(1) > c.max)
+}
+
+/// The Levels the picks (with the `selects_must`) still lack, each card counted at its first Level.
+fn stars_needed(ask: &Ask, picked: &[usize]) -> u32 {
+    let Ask::Sum(s) = ask else { return 0 };
+    let level = |a: u64| a & 0xFFFF;
+    let have: u64 = s.selects_must.iter().map(|c| level(c.amount)).sum::<u64>()
+        + picked.iter().filter_map(|&i| s.selects.get(i)).map(|c| level(c.amount)).sum::<u64>();
+    s.amount.saturating_sub(have) as u32
+}
+
+/// Whether the picks reach a sum's total yet don't make it (a card to spare, or past an exact total).
+fn sum_passed(s: &SelectSum, picked: &[usize]) -> bool {
+    let level = |a: u64| a & 0xFFFF;
+    let have: u64 = s.selects_must.iter().map(|c| level(c.amount)).sum::<u64>()
+        + picked.iter().filter_map(|&i| s.selects.get(i)).map(|c| level(c.amount)).sum::<u64>();
+    have >= s.amount && !sum_fits(s, picked)
+}
+
+/// Whether an effect's picks are the answer: as many as it takes at most, or every candidate once that is enough. Fewer
+/// than its most (an "up to" choice) are given in the right-click's list.
+pub(super) fn card_done(c: &SelectCard, picked: &[usize]) -> bool {
+    picked.len() as u64 == c.max || (picked.len() == c.selects.len() && picked.len() as u64 >= c.min)
+}

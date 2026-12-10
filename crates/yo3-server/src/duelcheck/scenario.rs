@@ -468,6 +468,37 @@ impl Scenario {
         Some(out)
     }
 
+    /// The field's right-click (duelRequestName 5) on the windows `windows` opened for `seat`: the messages it brings
+    /// (the client's model fed them and checked; a choice picked by clicks opens its card list), or None.
+    pub fn right_click(&mut self, seat: usize) -> Option<Vec<yo3_proto::Message>> {
+        let (translator, model) = &mut self.views[seat];
+        let crate::translate::Prompt::Client(out) = translator.finish()? else { return None };
+        model.apply_all(&out);
+        for problem in model.check(&self.state) {
+            self.problems.push(format!("seat {seat}, step {}: {problem}", self.steps));
+        }
+        Some(out)
+    }
+
+    /// A Confirm click (bit 11) on the card at `zone`/`index` of `player`'s side as the client sends it (a field card from
+    /// its own slot, index 0; a hand card at zone 11, its index; a pile at index 0), on the windows `windows` opened for
+    /// `seat`: an answer goes to the engine (Ok(None)), else the messages the click brought (fed to the client's model).
+    pub fn click(&mut self, seat: usize, player: u32, zone: u32, index: u32) -> Result<Option<Vec<yo3_proto::Message>>, String> {
+        let command = crate::duel::CardCommand { command: crate::wire::menu::CONFIRM, player, zone, index };
+        let (translator, model) = &mut self.views[seat];
+        match translator.command(command) {
+            Some(crate::translate::Prompt::Answer(a)) => self.respond(a).map(|_| None),
+            Some(crate::translate::Prompt::Client(out)) => {
+                model.apply_all(&out);
+                for problem in model.check(&self.state) {
+                    self.problems.push(format!("seat {seat}, step {}: {problem}", self.steps));
+                }
+                Ok(Some(out))
+            }
+            None => Err(format!("the click on player {player} zone {zone} index {index} was not taken")),
+        }
+    }
+
     /// Answers the pending prompt the way the client does: `picks` in the card list (indexes), then the dialog's `result`
     /// (a Yes/No's 1 or 0, a list's pick count); the translator's answer goes to the engine.
     pub fn answer_in_windows(&mut self, seat: usize, picks: &[u32], result: u32) -> Result<(), String> {

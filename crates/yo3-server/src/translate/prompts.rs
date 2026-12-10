@@ -97,6 +97,11 @@ impl Translator {
                 {
                     return Prompt::Client(out);
                 }
+                if hint != hintmsg::ATTACKTARGET
+                    && let Some(out) = self.field_picks(m, &ask, hint)
+                {
+                    return Prompt::Client(out);
+                }
                 let view = if matches!(ask, Ask::Tribute(_)) { tribute_view(m, choice) } else { choice.clone() };
                 Prompt::Client(self.choice_list(m, &view, hint))
             }
@@ -116,24 +121,13 @@ impl Translator {
             // picks that don't make the sum bring the list back. Only when some picks can make it: a list nothing
             // satisfies would hold the player forever, so that one gets the automatic answer (and the core's
             // refusals end the duel, see `Repeats`).
+            // Picked by clicks where every card can be clicked (`field_picks`: a Ritual's Tributes under its banner).
             Ask::Sum(sum) if !sum.selects.is_empty() && sum_fits(sum, &sum_choice(sum)) => {
-                // Kind 1 (min 0): any number of picks, confirmed with a right-click (dlg_cardlist.swf has no OK
-                // button). A list of kind 0x27 with a larger max closes only at max picks (live: Machina Fortress's
-                // discards held the player at two picks of six).
-                let n = sum.selects.len();
-                let (_, max) = sum_bounds(sum);
-                let list = CardList { selects: sum.selects.iter().map(|c| c.loc.clone()).collect(), min: 0, max: max.min(n).max(1) as u64, cancelable: false };
-                // The engine's hint (Machina Fortress: "Select the card(s) in your hand you want to discard."), kept for
-                // the list shown again, else the prompt table's 207 "Tribute the necessary monsters to match the
-                // required number of Level.".
-                let mut out = vec![];
                 let hint = std::mem::take(&mut self.hint);
-                let text = self.hint_message(&mut out, hint).or(self.sum_text).unwrap_or(text::SUM);
-                self.sum_text = Some(text);
-                out.extend(self.card_list(&list, Some(text)));
-                self.pending = Some(m.clone());
-                self.picks.clear();
-                Prompt::Client(out)
+                if let Some(out) = self.field_picks(m, &ask, hint) {
+                    return Prompt::Client(out);
+                }
+                Prompt::Client(self.sum_list(m, sum, hint))
             }
             Ask::Position(p) => match self.position_dialog(p) {
                 Some(out) => {
@@ -728,6 +722,24 @@ impl Translator {
         at_place.or_else(|| self.cards.iter().find(|(_, s)| s.cid == cid).map(|(&row, _)| row)).unwrap_or(0)
     }
 
+    /// A sum's card list. Kind 1 (min 0): any number of picks, confirmed with a right-click (dlg_cardlist.swf has no OK
+    /// button). A list of kind 0x27 with a larger max closes only at max picks (live: Machina Fortress's discards held
+    /// the player at two picks of six). Under the engine's hint (Machina Fortress: "Select the card(s) in your hand you
+    /// want to discard."), kept for the list shown again, else the prompt table's 207 "Tribute the necessary monsters to
+    /// match the required number of Level.".
+    pub(super) fn sum_list(&mut self, m: &Json, sum: &SelectSum, hint: u64) -> Vec<Message> {
+        let n = sum.selects.len();
+        let (_, max) = sum_bounds(sum);
+        let list = CardList { selects: sum.selects.iter().map(|c| c.loc.clone()).collect(), min: 0, max: max.min(n).max(1) as u64, cancelable: false };
+        let mut out = vec![];
+        let text = self.hint_message(&mut out, hint).or(self.sum_text).unwrap_or(text::SUM);
+        self.sum_text = Some(text);
+        out.extend(self.card_list(&list, Some(text)));
+        self.pending = Some(m.clone());
+        self.picks.clear();
+        out
+    }
+
     /// A pick in the card list (duelRequestName 7 {index: the list position}), kept as the engine's index.
     pub fn pick(&mut self, index: u32) {
         // A list holds a few dozen entries: more picks than that are a client making the server keep them.
@@ -824,6 +836,13 @@ impl Translator {
                 let m = self.pending.clone()?;
                 return Some(self.prompt(&m));
             }
+            // A pile's candidates listed while picking by clicks: the pick (or none) and the clicks again. Without the
+            // list, a dialog closing (the Ritual banner, by itself or by a Reset) answers nothing.
+            picking @ Asking::FieldPicks { .. } => {
+                let listing = matches!(picking, Asking::FieldPicks { listing: Some(_), .. });
+                self.asking = picking;
+                return if listing { self.field_pick_listed(count) } else { None };
+            }
             Asking::DirectAttack(response) => {
                 // Yes attacks; No goes back to the battle commands.
                 let m = self.pending.take()?;
@@ -902,7 +921,8 @@ impl Translator {
             Ask::Sum(sum) => {
                 let picks = std::mem::take(&mut self.picks);
                 if !sum_fits(sum, &picks) {
-                    return Some(self.prompt(&m));
+                    // The list again (its text kept in `sum_text`), not the clicks the player left for it.
+                    return Some(Prompt::Client(self.sum_list(&m, sum, 0)));
                 }
                 self.sum_text = None;
                 Response::Sum(picks).json()

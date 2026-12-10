@@ -74,6 +74,9 @@ impl Translator {
         if matches!(self.asking, Asking::EffectTarget(_)) {
             return self.effect_target_click(&m, cmd);
         }
+        if matches!(self.asking, Asking::FieldPicks { .. }) {
+            return self.field_pick_click(&m, cmd);
+        }
         if matches!(ask, Some(Ask::Disfield(_) | Ask::Place(_))) && matches!(self.asking, Asking::Zones(_)) {
             return Some(self.zone_click(&m, cmd));
         }
@@ -152,7 +155,7 @@ impl Translator {
     /// the field's right-click for taking the attack back. None (the card list instead) without an attacker or with a
     /// target that is not a monster on the field.
     pub(super) fn target_on_field(&mut self, m: &Json) -> Option<Vec<Message>> {
-        let (player, zone) = self.attacker?;
+        let (player, zone) = self.attacker.or(self.solving)?;
         let mut map = vec![];
         let choice: SelectCard = typed(m);
         for card in &choice.selects {
@@ -220,7 +223,7 @@ impl Translator {
             Some(words) => format!("{words} Click it on the field (right-click for the list)."),
             None => "Click the card on the field (right-click for the list).".to_string(),
         });
-        Some(vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::MAIN, CLIENT, 0, 0])])
+        Some(vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::PICK, CLIENT, 0, 0])])
     }
 
     /// A click while an effect's target is picked on the field: Confirm on a candidate answers, anything else waits on.
@@ -251,6 +254,9 @@ impl Translator {
             let m = self.pending.clone()?;
             let again = self.prompt(&m);
             return Some(self.with_ids(again));
+        }
+        if matches!(self.asking, Asking::FieldPicks { listing: None, .. }) {
+            return self.field_picks_list();
         }
         if let Asking::EffectTarget(hint) = self.asking {
             let m = self.pending.clone()?;

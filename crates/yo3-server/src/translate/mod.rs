@@ -13,13 +13,15 @@ use yo3_proto::{Message, Value};
 
 use crate::card_options::CARD_OPTION_LABELS;
 use crate::duel::{CLIENT, CPU, CardCommand, ClientRequest, TEXT_IDS, TEXT_SLOTS, command, command_data, text_message};
-use crate::ocg::message::{Announce, AnnounceCard, Ask, Attack, Battle, Chaining, Coded, Confirm, Counter, DeckTop, Event, Field, FieldDisabled, Link, Loc, Move, Shuffle, ShuffleSet, Swap, SwapGraveDeck, SelectCard, SelectChain, SelectOption, SelectPlace, SelectPosition};
+use crate::ocg::message::{Announce, AnnounceCard, Ask, Attack, Battle, Chaining, Coded, Confirm, Counter, DeckTop, Event, Field, FieldDisabled, Link, Loc, Move, Shuffle, ShuffleSet, Swap, SwapGraveDeck, SelectCard, SelectChain, SelectOption, SelectPlace, SelectPosition, SelectSum};
 use crate::ocg::{Response, battle, hint, hintmsg, idle, loc, msg, pos, reason, resp};
 use crate::wire::{Cmd, INFINITY_FROM, OPEN, LP_BEYOND, LP_SHOWN_MAX, shown_lp, Place, SURRENDERED, SURRENDER_TURN, Target, cmd, dialog, entry, flag, list, menu, mode, move_place, result, table_place, text, zone};
 
 mod answers;
 mod cpu;
 mod events;
+mod field_picks;
+use field_picks::card_done;
 mod moves;
 mod prompts;
 mod reach;
@@ -120,7 +122,7 @@ pub const CHAIN_WINDOWS: [(u64, &str, ChainWindow); 15] = [
     (45, "damage calculation, again", ChainWindow::Step),
 ];
 
-pub(crate) use crate::ocg::placeholder::{tribute_enough, tribute_view};
+pub(crate) use crate::ocg::placeholder::{release_params, tribute_enough, tribute_view};
 
 /// The kind of window a HINT_EVENT value marks; none for a value [`CHAIN_WINDOWS`] doesn't know.
 pub fn chain_window(hint: u64) -> Option<ChainWindow> {
@@ -453,6 +455,10 @@ enum Asking {
     /// An effect's one target, picked on the field (#91, see `effect_target_on_field`): its hint, for the card list a
     /// right-click opens instead.
     EffectTarget(u64),
+    /// Tributes or a Level sum picked by clicks (`field_picks`): the hint (for the card list a right-click opens), whether
+    /// the Ritual banner counts the Levels, the candidates picked so far (the engine's indices, in click order), and
+    /// while a pile's several candidates are listed, their indices.
+    FieldPicks { hint: u64, banner: bool, picked: Vec<usize>, listing: Option<Vec<usize>> },
     /// The Surrender question ("Do you surrender?", Yes/No) or, before the turn it opens, the OK dialog saying when.
     Surrender,
     SurrenderEarly,
@@ -562,6 +568,11 @@ pub struct Translator {
     /// The client's attacker (player, zone) from its last attack command, until the battle or the next command
     /// prompt; with it, an attack target is picked on the field (`Asking::FieldTarget`, see `wire::cmd::BATTLE_SELECT`).
     attacker: Option<(u32, u32)>,
+    /// The client's monster (player, zone) whose chain link is resolving: an attack its effect makes (Obelisk the
+    /// Tormentor's Soul Energy MAX) is aimed from it, as the player's own attack is from the attacker.
+    solving: Option<(u32, u32)>,
+    /// Client commands that go ahead of the next events (`events`): what a choice answered by clicks left on the client.
+    ahead: Vec<Message>,
     /// What the client is answering besides the prompt's own window.
     asking: Asking,
     /// An attack taken back on the field: the client still marks its attacker (DuelBattle's state 3, effect 0x39)
@@ -807,6 +818,8 @@ impl Translator {
             kinds: HashMap::new(),
             deck_tops: [None; 2],
             attacker: None,
+            solving: None,
+            ahead: vec![],
             asking: Asking::Prompt,
             taken_back: false,
             notes: vec![],

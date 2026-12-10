@@ -612,7 +612,9 @@ fn a_tribute_of_the_opponents_face_up_monster_shows_its_face() {
     s.respond(json!({"type": 1, "action": idle::SUMMON, "index": i})).unwrap();
     assert_eq!(s.prompt()["type"], msg::SELECT_TRIBUTE);
     assert_eq!(s.prompt()["selects"][0]["position"], 1, "the engine says the Warwolf is face-up: {}", s.prompt());
-    let list = s.windows(0).expect("the Tribute list is the player's");
+    // Picked by clicks on the field first (the Warwolf has Confirm where it lies); the right-click opens the list.
+    s.windows(0).expect("the Tribute is the player's");
+    let list = s.right_click(0).expect("the Tribute list");
     let rows: Vec<u32> = list.iter().filter(|m| m.get("id").and_then(yo3_proto::Value::as_u32) == Some(0x3F2))
         .flat_map(|m| ["param1", "param2", "param3", "param4"].map(|k| m.get(k).and_then(yo3_proto::Value::as_u32).unwrap_or(0))).collect();
     assert_ne!(rows[0], 0, "the opponent's face-up Warwolf shows its face, not a card back: {list:?}");

@@ -108,7 +108,7 @@ pub const CLIENT_COMMANDS: &[ClientCommand] = &[
     c(0x28, "MonstDeathTurn", &[CARDS], 0, NotSent(NEVER)),
     c(0x29, "MonstShuffle", &[CARDS], 1, Undecided(UNREAD)),
     c(0x2A, "TributeSet", &[SUMMON], 390, Sent(Presentation)),
-    c(0x2B, "TributeReset", &[SUMMON], 19, Undecided(RESET)),
+    c(0x2B, "TributeReset", &[SUMMON], 19, Sent(Presentation)),
     c(0x2C, "TributeRun", &[SUMMON], 326, Sent(Presentation)),
     c(0x2D, "MaterialSet", &[SUMMON], 80, Sent(Presentation)),
     c(0x2E, "MaterialReset", &[SUMMON], 0, NotSent(NEVER)),
@@ -156,7 +156,7 @@ pub const CLIENT_COMMANDS: &[ClientCommand] = &[
     c(1011, "a list's marks", &[POP], 7012, Sent(Interaction)),
     c(1013, "a place's typed counter (0x523F50)", &[POP], 6280, Undecided("a per-place 3-value map the card info panel reads; Konami sent \
          one for every place at the start; we send counters with CardUpdate (0x27)")),
-    c(1014, "?", &[POP], 3495, Undecided("the pop keeps it (0x522DDB); its reader is unread")),
+    c(1014, "the banners' counts (stars still needed, cards still to discard)", &[POP], 3495, Sent(Presentation)),
     c(1015, "a summon's material list", &[POP], 361, Sent(Presentation)),
     c(1016, "a summon's material list (more)", &[POP], 6, Sent(Presentation)),
     c(1017, "a relation marker", &[POP], 5307, Sent(State)),

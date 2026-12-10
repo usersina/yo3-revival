@@ -73,6 +73,15 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-10 — Picks by clicks, lit
+
+A player's two reports: Chaos Form's Tributes were a blind pick in the card list, and effects that pick cards (Yubel's
+End Phase Tribute, targets) lit nothing on the field. The client had both answers. Tributes, a Ritual's Levels (under
+its star banner) and an effect's cards in the hand and on the field are now clicked where they lie, with the Tribute
+glow on each pick. Every pick waits in the client's pick mode (4), the only mode in which DuelFieldManager lights the
+candidates. Obelisk's Soul Energy Max aims from Obelisk with the attack arc. Anime Yubel's End Phase question now says
+it Tributes (an override). Protocol: "Lit candidates: the pick mode" in [protocol.md](protocol.md).
+
 ## 2026-12-10 — Manga cards, Yokai and new Type icons
 
 The [R and GX card batch](added-cards.md#yu-gi-oh-r-and-gx-manga-coverage) added the supported R cards and
