@@ -7,8 +7,7 @@
 //! Reincarnation: a control without the effect, then the effect) and the optional clauses of Light Law Medium and Cassimolar turned
 //! down (`Scenario::decline`). Printed cards, anime off (`Scenario::start_field`); each effect goes through the real core with both seats'
 //! client models checked after every step. Three tests turn the anime cards on (`Scenario::start_anime_field`): Motor Shell's and
-//! Wish Dragon's anime versions make their own anime Tokens, and Nine-Tailed Fox, whose anime version is Kept (its anime Fox
-//! Token has a Type the client can't show), plays its printed effect.
+//! Wish Dragon's anime versions make their own anime Tokens, and Nine-Tailed Fox leaves its distinct manga Yokai Tokens.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -523,7 +522,7 @@ fn nine_tailed_fox_from_the_graveyard_pierces() {
 /// Tokens" (Zombie/FIRE/Level 2/ATK 500/DEF 500)." Team 0's Dark Hole destroys it: two Fox Tokens come.
 #[test]
 fn nine_tailed_fox_leaves_two_fox_tokens_when_destroyed() {
-    let [fox, token] = ["Nine-Tailed Fox", "Fox Token"].map(card);
+    let (fox, token) = (card("Nine-Tailed Fox"), 13206);
     let Some(mut s) = field(&[mon(0, fox), hand(0, DARK_HOLE)]) else { return };
     s.run(&[Activate(DARK_HOLE), Chain(fox)]).unwrap();
     clean(&s);
@@ -531,16 +530,16 @@ fn nine_tailed_fox_leaves_two_fox_tokens_when_destroyed() {
     assert_eq!((s.attack_of(0, token), s.level_of(0, token)), (Some(500), Some(2)), "{}", s.context());
 }
 
-/// Nine-Tailed Fox, anime cards on: its anime version is Kept (the anime Fox Token has a Type the client can't show), so the
-/// printed effect plays: destroyed, it leaves the two printed Fox Tokens of 500/500.
+/// Nine-Tailed Fox in manga mode leaves two Yokai Fox Tokens, not the printed Zombie Token rows.
 #[test]
-fn nine_tailed_fox_plays_its_printed_effect_with_anime_cards_on() {
-    let [fox, token] = ["Nine-Tailed Fox", "Fox Token"].map(card);
+fn nine_tailed_fox_leaves_yokai_tokens_with_anime_cards_on() {
+    let (fox, token) = (card("Nine-Tailed Fox"), 13593);
     let Some(mut s) = anime_field(&[mon(0, fox), hand(0, DARK_HOLE)]) else { return };
-    s.run(&[Activate(DARK_HOLE), Chain(fox)]).unwrap();
+    s.run(&[Activate(DARK_HOLE)]).unwrap();
     clean(&s);
     assert_eq!((s.count(0, "grave", fox), s.count(0, "mzone", token)), (1, 2), "{}", s.context());
     assert_eq!(s.attack_of(0, token), Some(500), "{}", s.context());
+    assert_eq!(s.monster(0, token).unwrap()["race"].as_u64(), Some(1 << 62));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

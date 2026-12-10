@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Original Yokai mask, legible at the game's 16-by-16 Type icon size. -->
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#744cb5" stroke="#101010" stroke-width="4"/>
+  <path d="M16 29 14 15 25 23Q32 20 39 23L50 15 48 29Q52 34 48 42L42 48 32 51 22 48 16 42Q12 34 16 29Z" fill="#fff" stroke="#101010" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m20 31 9 4-8 2zm24 0-9 4 8 2zM27 43h10l-5 4z" fill="#362055"/>
+</svg>

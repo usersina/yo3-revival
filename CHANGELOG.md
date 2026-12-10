@@ -17,6 +17,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **More cards from Yu-Gi-Oh! R.** Powered Crawler, the three Puppet monsters, Toy Tank and Two-for-One Repair Job
   play as printed. Turn on **Anime cards** for manga-only cards such as Alpha-Wave Emission, Mantis Egg and Forceful Deal.
+- **Yokai from the GX manga.** With **Anime cards** on, nine cards play their manga versions, including
+  Crow Tengu, Gozuki, Haunted Shrine and Nine-Tailed Fox. Yokai has its own icon and deck filter, and the manga
+  Fox Token shows as Yokai. Turn the setting off to keep the printed effects.
 - **Counters clear when a card switches between Monster and Spell & Trap Zones.** Vijam no longer keeps a stale
   counter on the duel screen after moving to the back row.
 

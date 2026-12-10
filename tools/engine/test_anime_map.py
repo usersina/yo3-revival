@@ -39,7 +39,7 @@ class AnimeMap(unittest.TestCase):
         self.assertEqual(len(TABLE), len(CARDS), 'a Konami id twice')
         counts = {s: sum(1 for c in CARDS.values() if c['status'] == s) for s in ('mapped', 'default', 'held')}
         self.assertEqual(counts, MAP['counts'])
-        self.assertEqual(sum(counts.values()), 856, '415 candidates, the 3 cards that needed custom work, the added cards with anime versions (#75: Shooting Quasar Dragon, Divine Serpent Geh, Underworld Circle), the three Wicked Gods (their manga versions), 242 of the printed cards added from the anime (#75, 2026-11-25 and 26), Spirit Illusion and 14 of The Dark Side of Dimensions\' cards (2026-11-28), 114 of the DM/GX/5D\'s archetypes\' newer cards and 9 of the cards naming the game\'s (2026-12-07), The Melody of Awakening Dragon (batch 49), 14 of the archetype supporters (batch 50, 2026-12-08) and 37 of the era\'s cards in no archetype (batch 51, 2026-12-09)')
+        self.assertEqual(sum(counts.values()), 865, '415 candidates, the 3 cards that needed custom work, the added cards with anime versions (#75: Shooting Quasar Dragon, Divine Serpent Geh, Underworld Circle), the three Wicked Gods (their manga versions), 242 of the printed cards added from the anime (#75, 2026-11-25 and 26), Spirit Illusion and 14 of The Dark Side of Dimensions\' cards (2026-11-28), 114 of the DM/GX/5D\'s archetypes\' newer cards and 9 of the cards naming the game\'s (2026-12-07), The Melody of Awakening Dragon (batch 49), 14 of the archetype supporters (batch 50, 2026-12-08) and 37 of the era\'s cards in no archetype (batch 51, 2026-12-09), and nine GX Yokai-family manga versions')
         for c in CARDS.values():
             self.assertEqual(bool(c.get('holds')), c['status'] == 'held', c['name'])
 
@@ -67,7 +67,9 @@ class AnimeMap(unittest.TestCase):
         self.assertIn('deck', CARDS[4075]['differs'])
         for c in CARDS.values():
             if c['status'] == 'mapped':
-                self.assertTrue(c['anime'] and c['official'] and c['script'] or c['label'] == 'Anime / Normal', c['name'])
+                # Nurikabe is a Normal Monster in the manga. The profile deliberately has no Lua file.
+                normal = c['label'] == 'Anime / Normal' or (c['label'] == 'Manga' and 'type: +Normal, -Effect' in c.get('profile', []))
+                self.assertTrue(c['anime'] and c['official'] and (c['script'] or normal), c['name'])
         # The reviewed examples of the issue play as their anime versions.
         for cid, anime in ((7696, 511009416), (5479, 511001126), (4887, 513000001)):
             self.assertEqual((CARDS[cid]['status'], CARDS[cid]['anime']), ('mapped', anime))

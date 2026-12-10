@@ -31,9 +31,9 @@ So a card can be added when:
   Effect, Tuner and Normal monsters work, and every kind of Spell and Trap the game has (Normal, Quick-Play, Continuous,
   Equip, Field and Ritual Spells; Normal, Continuous and Counter Traps); **Xyz, Link and Pendulum cards can't be added**
   (the client has no such kind and no place on the field for them). ATK and DEF go up to 5100 (or `?`), in tens;
-  Levels 1 to 12. Three Types no game card has are taught to the client by the connection DLL (`tools/mod/new-types.h`,
-  [client internals](client-internals.md#types-the-game-never-had)): **Illusion, Creator God and Wyrm** are its races
-  25, 26 and 27 (`NEW_RACES` in the tool). Cyberse is not one (no Duel Monsters, GX or 5D's card is). A few kinds the
+  Levels 1 to 12. Four Types no game card has are taught to the client by the connection DLL (`tools/mod/new-types.h`,
+  [client internals](client-internals.md#types-the-game-never-had)): **Illusion, Creator God, Wyrm and Yokai** are its races
+  25–28 (`NEW_RACES` in the tool). Cyberse is not one (no Duel Monsters, GX or 5D's card is). A few kinds the
   client lacks are **shown as one it has** while the engine, which reads the database, plays the real one (`shown_type`
   and `FUSION_SPELL_SHOWN`): a Toon Fusion as a Fusion (Blue-Eyes Toon Ultimate Dragon), a Tuner Token as a Token
   (Sudri's Phantom Glimmer Token: the Synchro takes its Tuner from the engine), a Fusion Spell as a Fusion Effect
@@ -394,22 +394,26 @@ What each rule brought, and what it left out:
   cards, promos, the last sets before it closed). Three are about Xyz (Xyz Energy and Reinforced Space, whose scripts use
   Xyz Materials, and Xyz Effect) and stay out. The other 117 went in as rows 7895-8024 (batch 51, "DM/GX/5D's generic
   batch 51", Konami id order) with the 13 Tokens 11 of them make, each Token just before its card (Praying Mantis' Baby
-  Mantis Token, Division's two Machine Tokens…); only the Tokens took stand-in ids. Twelve anime versions are `Kept`
+  Mantis Token, Division's two Machine Tokens…); only the Tokens took stand-in ids. Twelve anime versions were initially `Kept`
   ([above](#its-anime-version)): Nine-Tailed Fox's makes a Fox Token of a Type the client has no card of, Poisonous Viper's
   is typed as a Token (the engine took it out of the Deck, the smoke found it), Armament Reincarnation's equips copies of
   Equip cards it makes out of nothing, Promotion's, Reptia Egg's and Born from Draconis' summon monsters the client has no
   card of, or none an effect may summon (the fuzz found these), and the anime's Yokai family (Onmoraki, Long-Tailed Black
-  Horse, Daidara-Bocchi, Nurikabe, Haunted Shrine, Enma's Judgment) is of, or works with, a race the client has no type for. Tested in
-  `tests/generic_51_1.rs`-`generic_51_6.rs` (the well-known cards, every Token maker, a seeded 30% of the rest,
+  Horse, Daidara-Bocchi, Nurikabe, Haunted Shrine, Enma's Judgment) is of, or works with, a race the client had no type for at the
+  time. The seven Yokai-family versions are now supported. Tested in `tests/generic_51_1.rs`-`generic_51_6.rs` (the well-known cards, every Token maker, a seeded 30% of the rest,
   `random.Random(51)`, and every card the fuzz flagged). `--generic --later` lists 5,601 since ZEXAL (Tour Guide From
   the Underworld, Ash Blossom & Joyous Spring, Infinite Impermanence): too many, and too far past the game's balance,
   to add as a block; the owner picks from them. Most of the era's well-known staples were already the game's (Effect
   Veiler, Gorz the Emissary of Darkness, Tragoedia, Fiendish Chain).
 
-### Yu-Gi-Oh! R manga coverage
+### Yu-Gi-Oh! R and GX manga coverage
 
 The R batch uses the existing **Anime cards** setting for manga-only rows. There is no separate manga setting.
-The six printed R counterparts work in both modes.
+The six printed R counterparts work in both modes. The GX Yokai batch maps Crow Tengu, Gozuki, Haunted Shrine,
+Enma's Judgment, Onmoraki, Long-Tailed Black Horse, Daidara-Bocchi, Nurikabe and Nine-Tailed Fox to their manga
+versions with the setting on. The manga Fox Token has its own row (8108), separate from the printed Zombie Token.
+With the setting off, those cards keep their printed rules and the manga Token is not loaded. This is not a port of
+every Yokai support card.
 
 Test the batch with `cargo nextest run --release -p yo3-server --test manga_r` and fuzz its non-Token rows with
 `YO3_FUZZ_ROWS=8025-8107 YO3_FUZZ_DUELS=8 task check:fuzz`. The pinned unofficial scripts are adapted to the

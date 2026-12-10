@@ -33,23 +33,22 @@ check`). Then `task build:mod` and a live look: a scratch server with `--duel-lp
 the duel's start, and `--duel-field 0:mzone:12671,0:hand:5978` with `anime-cards` on (the anime Geh and Mystik Wok)
 shows the gain pop-up, Geh's attack the loss one (docs/client-internals.md, "Numbers in the duel: LP and ATK").
 
-## The new Types' pictures (placeholders)
+## The new Types' pictures
 
-The three Types the game never had (Illusion, Creator God, Wyrm: [client internals](../../../docs/client-internals.md#types-the-game-never-had))
+The four Types the game never had (Illusion, Creator God, Wyrm, Yokai: [client internals](../../../docs/client-internals.md#types-the-game-never-had))
 have no picture in the game's Flash files, so the DLL draws its own (`tools/mod/new-types.h`), compiled from
-`tools/mod/type-pictures.h`. Both sets are **placeholders** until the owner draws them: a rounded square in the Type's
-colour with its letter.
+`tools/mod/type-pictures.h`. The first three Types use letter placeholders. Yokai uses an original mask pictogram on purple.
 
 | Picture | Where | Canvas | Placeholder |
 | --- | --- | --- | --- |
-| `type-illusion.png`, `type-creator-god.png`, `type-wyrm.png` | the card panels' Type slot (duel, Edit Deck, shop, gifts), the Trunk's rows, the declare-a-Type dialog's rows and Edit Deck's Filter by Type buttons | 64 × 64, shown at 16 × 16 | I on purple #8A4FD8, C on gold #D8A92F, W on teal #2FA8A0 |
-| `field-illusion.png`, `field-creator-god.png`, `field-wyrm.png` | the duel field's Type label under a monster whose Type an effect changed (DNA Surgery) | 64 × 64, shown at 16 × 16 | the same |
+| `type-illusion.png`, `type-creator-god.png`, `type-wyrm.png`, `type-yokai.png` | the card panels' Type slot (duel, Edit Deck, shop, gifts), the Trunk's rows, the declare-a-Type dialog's rows and Edit Deck's Filter by Type buttons | 64 × 64, shown at 16 × 16 | I on purple #8A4FD8, C on gold #D8A92F, W on teal #2FA8A0, Yokai mask on purple #744CB5 |
+| `field-illusion.png`, `field-creator-god.png`, `field-wyrm.png`, `field-yokai.png` | the duel field's Type label under a monster whose Type an effect changed (DNA Surgery) | 64 × 64, shown at 16 × 16 | the same |
 
 For the real ones: the game's own Type pictures are 16 × 16 coloured symbols (a flame for Pyro, a skull for Zombie) on
 a transparent background, readable at that size; draw them at 64 × 64. Then render and rebuild the header:
 
 ```sh
-for f in type-illusion type-creator-god type-wyrm field-illusion field-creator-god field-wyrm; do
+for f in type-illusion type-creator-god type-wyrm type-yokai field-illusion field-creator-god field-wyrm field-yokai; do
   rsvg-convert -w 64 -h 64 tools/mod/art/$f.svg -o tools/mod/art/$f.png
 done
 python3 tools/mod/make-infinity-pictures.py

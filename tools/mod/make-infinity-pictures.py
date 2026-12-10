@@ -39,9 +39,11 @@ TYPE_PICTURES = [
     ("type-illusion.png", "yo3_type_illusion_png", "YO3_TYPE_ILLUSION_W", "YO3_TYPE_ILLUSION_H"),
     ("type-creator-god.png", "yo3_type_creator_god_png", "YO3_TYPE_CREATOR_GOD_W", "YO3_TYPE_CREATOR_GOD_H"),
     ("type-wyrm.png", "yo3_type_wyrm_png", "YO3_TYPE_WYRM_W", "YO3_TYPE_WYRM_H"),
+    ("type-yokai.png", "yo3_type_yokai_png", "YO3_TYPE_YOKAI_W", "YO3_TYPE_YOKAI_H"),
     ("field-illusion.png", "yo3_field_illusion_png", "YO3_FIELD_ILLUSION_W", "YO3_FIELD_ILLUSION_H"),
     ("field-creator-god.png", "yo3_field_creator_god_png", "YO3_FIELD_CREATOR_GOD_W", "YO3_FIELD_CREATOR_GOD_H"),
     ("field-wyrm.png", "yo3_field_wyrm_png", "YO3_FIELD_WYRM_W", "YO3_FIELD_WYRM_H"),
+    ("field-yokai.png", "yo3_field_yokai_png", "YO3_FIELD_YOKAI_W", "YO3_FIELD_YOKAI_H"),
 ]
 # (header, its pictures, its include guard)
 HEADERS = [(HEADER, PICTURES, "YO3_INFINITY_PICTURES_H"), (TYPE_HEADER, TYPE_PICTURES, "YO3_TYPE_PICTURES_H")]

@@ -442,7 +442,7 @@ pub const QUERY_POSITION: u32 = 0x2;
 pub const QUERY_TYPE: u32 = 0x8;
 pub const QUERY_LEVEL: u32 = 0x10;
 pub const QUERY_ATTRIBUTE: u32 = 0x40;
-/// 64-bit in this core (card.cpp `CHECK_AND_INSERT_T(QUERY_RACE, get_race(), uint64_t)`); the low half is kept.
+/// 64-bit in this core (card.cpp `CHECK_AND_INSERT_T(QUERY_RACE, get_race(), uint64_t)`).
 pub const QUERY_RACE: u32 = 0x80;
 pub const QUERY_ATTACK: u32 = 0x100;
 pub const QUERY_DEFENSE: u32 = 0x200;
@@ -452,10 +452,11 @@ pub const QUERY_REASON: u32 = 0x1000;
 pub const QUERY_COUNTERS: u32 = 0x20000;
 const QUERY_END: u32 = 0x80000000;
 
-/// One card's answer to a query: the 32-bit fields the engine asks for by flag, and its counters as (type, count).
+/// One card's answer to a query: the 32-bit fields by flag, the full race mask, and counters as (type, count).
 #[derive(Default, Debug, Clone, PartialEq)]
 pub struct Queried {
     pub fields: Vec<(u32, u32)>,
+    pub race: Option<u64>,
     pub counters: Vec<(u16, u16)>,
 }
 
@@ -489,10 +490,12 @@ pub fn query(r: &mut Reader) -> Result<Option<Queried>, Eof> {
                 let count = b.u16()?;
                 out.counters.push((kind, count));
             }
+        } else if flag == QUERY_RACE {
+            out.race = Some(b.u64()?);
         } else if body.len() == 4 {
             out.fields.push((flag, b.u32()?));
         } else if body.len() == 8 {
-            // A 64-bit value (the race): every race of the client's era is in the low half.
+            // Other queries only use the low word of these records.
             out.fields.push((flag, b.u32()?));
         }
     }

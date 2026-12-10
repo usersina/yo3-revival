@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 853 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 862 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -87,9 +87,11 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Contract with Exodia | type: +Ritual |
 | Converging Wishes | subtype: +Continuous |
 | Copycat | kind: the game's card is a Monster, the anime one a Spell |
+| Crow Tengu | race: 16 -> 4611686018427387904 |
 | Cyber Blader | level: 7 -> 6 |
 | Cyber Raider | type: +Normal, -Effect<br>race: 32 -> 1<br>attribute: 32 -> 1 |
 | Cyber Tutubon | def: 1600 -> 1500 |
+| Daidara-Bocchi | race: 16 -> 4611686018427387904 |
 | Dark Garnex the Cubic Beast | flags: -Special Summon only |
 | Dark Spell Regeneration | kind: the game's card is a Trap, the anime one a Spell |
 | Dark Tinker | level: 2 -> 3 |
@@ -114,6 +116,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Elemental Hero Neo Bubbleman | deck: Main/Extra Deck placement differs (Main Deck -> Fusion)<br>flags: -Special Summon only |
 | Elemental Hero Prisma | level: 4 -> 5 |
 | Energy Drain | kind: the game's card is a Trap, the anime one a Spell |
+| Enma's Judgment | subtype: +Counter |
 | Evil Hero Infernal Sniper | type: -Effect |
 | Exodia Necross | type: +Ritual<br>flags: -Special Summon only |
 | Extra Veiler | type: +Tuner |
@@ -130,6 +133,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Gold Sarcophagus | subtype: +Continuous |
 | Golden Homunculus | flags: +Special Summon only<br>atk: 1500 -> -2<br>def: 1500 -> -2 |
 | Gorgon's Eye | subtype: +Continuous |
+| Gozuki | race: 16 -> 4611686018427387904 |
 | Granadora | attribute: 2 -> 32 |
 | Hamon, Lord of Striking Thunder | race: 4096 -> 2097152<br>attribute: 16 -> 64 |
 | Harpie's Feather Storm | subtype: +Counter |
@@ -154,6 +158,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Lightforce Sword | kind: the game's card is a Trap, the anime one a Spell |
 | Little-Winguard | type: +Normal, -Effect |
 | Loki, Lord of the Aesir | race: 2 -> 2097152<br>attribute: 32 -> 64 |
+| Long-Tailed Black Horse | race: 16 -> 4611686018427387904 |
 | Lord of the Red | def: 2100 -> 2000<br>race: 8192 -> 1 |
 | Machine Conversion Factory | subtype: -Equip |
 | Magicians Unite | subtype: +Quick-Play |
@@ -169,7 +174,10 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Mystical Elf | type: -Normal, +Effect |
 | Negate Attack | kind: the game's card is a Trap, the anime one a Spell |
 | Neos Wiseman | deck: Main/Extra Deck placement differs (Main Deck -> Fusion)<br>flags: -Special Summon only |
+| Nine-Tailed Fox | race: 16 -> 4611686018427387904 |
+| Nurikabe | type: +Normal, -Effect<br>race: 16 -> 4611686018427387904<br>attribute: 1 -> 16 |
 | Odin, Father of the Aesir | race: 4 -> 2097152<br>attribute: 16 -> 64 |
+| Onmoraki | race: 16 -> 4611686018427387904 |
 | Over Limit | subtype: +Continuous |
 | Pair Cycroid | level: 5 -> 6 |
 | Paladin of Dark Dragon | race: 8192 -> 1 |
@@ -227,12 +235,12 @@ A card is released only when the client side of each difference is proven: the c
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
 | flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 31 | Wall of Ivy: its token comes when it is attacked face-up |
-| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 31 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
-| type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 28 | Boost Warrior: a Tuner, so it Synchro Summons |
+| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 32 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
+| type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
 | level | Level | 15 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
-| attribute | attribute | 20 | Granadora: DARK, so Umiiruka does not raise it |
-| race | type of monster (Warrior, Beast...) | 19 | Chiron the Mage: a Beast, so Sogen does not raise it |
+| attribute | attribute | 21 | Granadora: DARK, so Umiiruka does not raise it |
+| race | type of monster (Warrior, Beast...) | 26 | Chiron the Mage: a Beast, so Sogen does not raise it |
 | atk | ATK, also a number that is not a multiple of ten, and `?` | 15 | Pumpking the King of Ghosts: 1500 ATK, the damage it takes |
 | def | DEF, as ATK | 21 | Earthbound Immortal Chacu Challhua: 1600 DEF |
 | kind | Monster, Spell or Trap | 21 | Mind Control: a Trap, activated on the opponent's turn |
@@ -504,6 +512,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Crimson Blader | 511001501 |  |
 | Crimson Fire | 511010530 |  |
 | Crimson Mefist | 511001274 |  |
+| Crow Tengu | 100001002 |  |
 | Crush Card Virus | 513000009 |  |
 | Crystal Beacon | 511002946 |  |
 | Crystal Beast Ruby Carbuncle | 511001823 |  |
@@ -536,6 +545,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | D Cubed | 511000308 | names other anime cards |
 | D-Fusion | 511106009 |  |
 | D2 Shield | 511002879 |  |
+| Daidara-Bocchi | 100000256 |  |
 | Damage Polarizer | 511003243 |  |
 | Dandylion | 511005643 | makes Fluff Token |
 | Dark Alligator | 511002155 | makes Alligator Token |
@@ -659,6 +669,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | EN Shuffle | 100000555 |  |
 | Enemy Controller | 511000604 |  |
 | Energy Drain | 511001307 |  |
+| Enma's Judgment | 511002274 |  |
 | Eradicating Aerosol | 511002426 |  |
 | Etoile Cyber | 511001599 |  |
 | Eucalyptus Mole | 511001229 |  |
@@ -723,6 +734,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Golden Homunculus | 511003217 |  |
 | Golden Rule | 511001921 |  |
 | Gorgon's Eye | 511002444 |  |
+| Gozuki | 100001001 |  |
 | Graceful Dice | 511000541 |  |
 | Granadora | 511002127 |  |
 | Graveyard of Wandering Souls | 511002267 | makes Fireball Token |
@@ -738,6 +750,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Hand-Holding Genie | 513000087 |  |
 | Harpie Lady Phoenix Formation | 513000107 |  |
 | Harpie's Feather Storm | 100000296 |  |
+| Haunted Shrine | 511002273 |  |
 | Hexe Trude | 511000434 |  |
 | Holding Arms | 511000164 |  |
 | Holding Legs | 511000165 |  |
@@ -829,6 +842,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Ljosalf of the Nordic Alfar | 511002796 |  |
 | Loge's Flame | 100000542 |  |
 | Loki, Lord of the Aesir | 511000260 |  |
+| Long-Tailed Black Horse | 100001005 |  |
 | Lord Gaia the Fierce Knight | 511600047 | names other anime cards |
 | Lord of the Red | 511002050 |  |
 | Lullaby of Obedience | 511000168 |  |
@@ -916,13 +930,16 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Neo-Spacian Aqua Dolphin | 511231002 |  |
 | Neo-Spacian Glow Moss | 511600103 |  |
 | Neos Wiseman | 511000497 |  |
+| Nine-Tailed Fox | 100001006 |  |
 | Ninjitsu Art of Mosquito Marching | 511002685 |  |
 | No Entry!! | 511600322 |  |
 | Null and Void | 810000055 |  |
+| Nurikabe | 511002264 |  |
 | Obelisk the Tormentor | 513000135 |  |
 | Ocean of Regeneration | 511001324 |  |
 | Odin, Father of the Aesir | 511000264 | names other anime cards |
 | Offering to the Immortals | 511247015 | makes Ceremonial Token |
+| Onmoraki | 100001003 |  |
 | Orichalcos Shunoros | 170000167 | names other anime cards |
 | Orichalcos Sword of Sealing | 511001650 |  |
 | Over Limit | 511005644 |  |
@@ -1234,26 +1251,17 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Armament Reincarnation | added card (#75); upstream's anime version (511000708) equips copies of Equip cards it makes out of nothing, which the client can't follow (batch 51's fuzz) |
 | Born from Draconis | added card (#75); upstream's anime version (511000662) summons a Level 10 "Cyber" monster from the hand, and the client's can't be Special Summoned by an effect (batch 51's fuzz) |
 | Card Guard | upstream 511000155 is a different card or a prize card |
-| Crow Tengu | added card (#75); the GX manga version needs Yokai Type support |
 | D - Force | added card (#75); upstream 100000270: its anime script has an effect used from the Deck (EFFECT_CANNOT_DRAW, EFFECT_DRAW_COUNT), which the client's menus have not been shown to offer: it plays as printed |
-| Daidara-Bocchi | added card (#75); upstream's anime version (100000256) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
-| Enma's Judgment | added card (#75); upstream's anime version (511002274) works with monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
 | Fiend's Mirror | upstream 511002611 is a different card or a prize card |
 | Flying Elephant | added card (#75); upstream 511002505 has no script: it plays as printed |
 | Gathering Light | added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show |
 | Glass Slippers | added card (#75); upstream 511000433: its move to the opponent's monster after Prinzessin's battle damage never happens in the engine (scenario 2026-11-25): it plays as printed |
-| Gozuki | added card (#75); the GX manga version needs Yokai Type support |
 | Guardian Dreadscythe | added card (#75); upstream 511002452: its anime script has an effect used from the Deck (EVENT_TO_GRAVE), which the client's menus have not been shown to offer: it plays as printed |
-| Haunted Shrine | added card (#75); upstream's anime version (511002273) summons monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
 | Hero of the East | upstream 511003068: the anime Normal Monster is equivalent |
 | Juragedo | added card (#75); upstream 511000286 has no script: it plays as printed |
 | Kageningen | upstream 511003066: the anime Normal Monster is equivalent |
 | Little D | upstream 511003059: the anime Normal Monster is equivalent |
-| Long-Tailed Black Horse | added card (#75); upstream's anime version (100001005) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
 | Meotoko | upstream 511003063: the anime Normal Monster is equivalent |
-| Nine-Tailed Fox | added card (#75); upstream's anime version makes a Fox Token of a Type the client has no card of |
-| Nurikabe | added card (#75); upstream's anime version (511002264) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
-| Onmoraki | added card (#75); upstream's anime version (100001003) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51) |
 | Orgoth the Relentless | added card (#75); upstream 140000074 has no script: it plays as printed |
 | Poisonous Viper | added card (#75); upstream's anime version (511002284) is typed as a Token, so it can't stay in a Deck (batch 51's smoke) |
 | Promotion | added card (#75); upstream's anime version (511009143) Tributes Puppet Pawn and summons Puppet Rook, Queen, Bishop or Knight, none a card of the client (batch 51's fuzz) |

@@ -1,8 +1,8 @@
 #ifndef YO3_NEW_TYPES_H
 #define YO3_NEW_TYPES_H
-/* The Types no card of the game has (Illusion 25, Creator God 26, Wyrm 27: the server's numbers for the added cards'
+/* The Types no card of the game has (Illusion 25, Creator God 26, Wyrm 27, Yokai 28: the server's numbers for the added cards'
  * Types, after the Spells' 23 and Traps' 24). The game reads a card's race as 5 bits and treats 23 and above as a Spell
- * or Trap, whose picture and words come from its subtype; these patches make 25 to 27 monsters again, give them their
+ * or Trap, whose picture and words come from its subtype; these patches make 25 to 28 monsters again, give them their
  * names (the duel text bank's 500 + race ends at 527) and an attack effect, and the Flash hook (duel-numbers.h) draws
  * their pictures where the movies have none. Each patch checks the game's own bytes first and leaves the code alone
  * when they differ: without it the card shows as the game would (no Type, or a Spell's words). Rules in
@@ -16,7 +16,7 @@
 static int new_types_language = 1;            /* the game's language index (language.h sets it), English until then */
 const wchar_t *new_types_names[YO3_NEW_TYPES]; /* read by the stubs below */
 void *new_types_back[16];                      /* where each stub goes on in the game (game_address) */
-int new_types_filter[YO3_NEW_TYPES];           /* Filter by Type's buttons for 25 to 27, while a search runs */
+int new_types_filter[YO3_NEW_TYPES];           /* Filter by Type's buttons for 25 to 28, while a search runs */
 int new_types_effect[YO3_NEW_TYPES];             /* the race whose attack effect each plays */
 
 static char new_types_utf8[YO3_NEW_TYPES][64];  /* the names as the Flash movies take text */
@@ -29,23 +29,23 @@ static void new_types_set_language(int language) {
     }
 }
 
-/* "Is the dword at `slot` 25, 26 or 27": carry set when so (eax kept; pop leaves the flags). */
-#define NT_TEST(slot) "pushl %eax\n\tmovl " slot "(%esp),%eax\n\tsubl $25,%eax\n\tcmpl $3,%eax\n\tpopl %eax\n\t"
+/* "Is the dword at `slot` 25 to 28": carry set when so (eax kept; pop leaves the flags). */
+#define NT_TEST(slot) "pushl %eax\n\tmovl " slot "(%esp),%eax\n\tsubl $25,%eax\n\tcmpl $4,%eax\n\tpopl %eax\n\t"
 
 /* 0x453D06 in the duel panel (0x453740): `cmp dword [esp+0x34],0x17; jge 0x453E4D` sends 23 and above to the
- * Spell/Trap branch; 25 to 27 stay with the monsters (go on at 0x453D11). */
+ * Spell/Trap branch; 25 to 28 stay with the monsters (go on at 0x453D11). */
 __attribute__((naked)) static void nt_duel_panel(void) {
     __asm__(NT_TEST("0x38") "jb 1f\n\tcmpl $0x17,0x34(%esp)\n\tjge 2f\n"
             "1:\tjmp *_new_types_back+0\n2:\tjmp *_new_types_back+4");
 }
 /* 0x4553B8, later in the duel panel (0x453740): `cmp [esp+0x34],0x17; jl +0xB; mov edx,[esp+0x54]; add edx,0x17;
- * mov [esp+0x34],edx` turns 23 and above into 23 + subtype; 25 to 27 are left as they are (go on at 0x4553CA). */
+ * mov [esp+0x34],edx` turns 23 and above into 23 + subtype; 25 to 28 are left as they are (go on at 0x4553CA). */
 __attribute__((naked)) static void nt_panel_race(void) {
     __asm__(NT_TEST("0x38") "jb 1f\n\tcmpl $0x17,0x34(%esp)\n\tjl 1f\n\t"
             "movl 0x54(%esp),%edx\n\taddl $0x17,%edx\n\tmovl %edx,0x34(%esp)\n"
             "1:\tjmp *_new_types_back+8");
 }
-/* 0x4565A5 in the hover panel: `cmp [esp+0x38],0x17; jl 0x4565C4` (the monster's ATK/DEF); 25 to 27 take it too. */
+/* 0x4565A5 in the hover panel: `cmp [esp+0x38],0x17; jl 0x4565C4` (the monster's ATK/DEF); 25 to 28 take it too. */
 __attribute__((naked)) static void nt_hover_stats(void) {
     __asm__(NT_TEST("0x3c") "jb 1f\n\tcmpl $0x17,0x38(%esp)\n\tjl 1f\n\tjmp *_new_types_back+12\n"
             "1:\tjmp *_new_types_back+16");
@@ -53,36 +53,36 @@ __attribute__((naked)) static void nt_hover_stats(void) {
 /* 0x464654 in the Trunk's list (0x464500): `cmp eax,0x17; mov [esp+0x30],eax; jl 0x46466C` (else 23 + subtype). */
 __attribute__((naked)) static void nt_trunk_race(void) {
     __asm__("movl %eax,0x30(%esp)\n\tcmpl $0x17,%eax\n\tjl 1f\n\t"
-            "pushl %eax\n\tsubl $25,%eax\n\tcmpl $3,%eax\n\tpopl %eax\n\tjb 1f\n\tjmp *_new_types_back+20\n"
+            "pushl %eax\n\tsubl $25,%eax\n\tcmpl $4,%eax\n\tpopl %eax\n\tjb 1f\n\tjmp *_new_types_back+20\n"
             "1:\tjmp *_new_types_back+24");
 }
 /* 0x4560B6 in the hover panel: `add eax,ecx; push eax; lea ecx,[esp+0x94]` pushes the Type's name (the text bank's
- * 500 + race, the race at [esp+0x38]); 25 to 27 push ours (go on at 0x4560C0). */
+ * 500 + race, the race at [esp+0x38]); 25 to 28 push ours (go on at 0x4560C0). */
 __attribute__((naked)) static void nt_hover_name(void) {
-    __asm__("addl %ecx,%eax\n\tmovl 0x38(%esp),%ecx\n\tsubl $25,%ecx\n\tcmpl $3,%ecx\n\tjae 1f\n\t"
+    __asm__("addl %ecx,%eax\n\tmovl 0x38(%esp),%ecx\n\tsubl $25,%ecx\n\tcmpl $4,%ecx\n\tjae 1f\n\t"
             "movl _new_types_names(,%ecx,4),%ecx\n\ttestl %ecx,%ecx\n\tjz 1f\n\tmovl %ecx,%eax\n"
             "1:\tpushl %eax\n\tleal 0x94(%esp),%ecx\n\tjmp *_new_types_back+28");
 }
 /* 0x5375D0, the duel panel's Type name (eax the race, 0 for "?"; returns the text bank's 500 + race): `push ecx;
- * push ebx; push edi; test eax,eax`. 25 to 27 return ours; anything else goes on at 0x5375D5. */
+ * push ebx; push edi; test eax,eax`. 25 to 28 return ours; anything else goes on at 0x5375D5. */
 __attribute__((naked)) static void nt_duel_name(void) {
-    __asm__("pushl %eax\n\tsubl $25,%eax\n\tcmpl $3,%eax\n\tjae 1f\n\t"
+    __asm__("pushl %eax\n\tsubl $25,%eax\n\tcmpl $4,%eax\n\tjae 1f\n\t"
             "movl _new_types_names(,%eax,4),%eax\n\ttestl %eax,%eax\n\tjz 1f\n\taddl $4,%esp\n\tret\n"
             "1:\tpopl %eax\n\tpushl %ecx\n\tpushl %ebx\n\tpushl %edi\n\ttestl %eax,%eax\n\tjmp *_new_types_back+32");
 }
 /* 0x4F8A60 in the attack (0x4F8960): `setne cl; inc eax; test eax,eax; jle 0x4F8A80`, eax the attacker's race: its
- * effect is race + 1 into a table of 23. 25 to 27 borrow another race's (yo3_new_type_effect_race). */
+ * effect is race + 1 into a table of 23. 25 to 28 borrow another race's (yo3_new_type_effect_race). */
 __attribute__((naked)) static void nt_attack_effect(void) {
-    __asm__("setne %cl\n\tpushl %eax\n\tsubl $25,%eax\n\tcmpl $3,%eax\n\tjae 1f\n\t"
+    __asm__("setne %cl\n\tpushl %eax\n\tsubl $25,%eax\n\tcmpl $4,%eax\n\tjae 1f\n\t"
             "movl _new_types_effect(,%eax,4),%eax\n\tmovl %eax,(%esp)\n"
             "1:\tpopl %eax\n\tincl %eax\n\ttestl %eax,%eax\n\tjle 2f\n\tjmp *_new_types_back+36\n"
             "2:\tjmp *_new_types_back+40");
 }
 
 /* 0x41805E in the Type filter (0x417F80, a card kept when its race's flag is set): `cmp edx,0x17; jge 0x41809C` drops
- * 23 and above; 25 to 27 are kept when their button is (new_types_filter). Below 23 goes on at 0x418063. */
+ * 23 and above; 25 to 28 are kept when their button is (new_types_filter). Below 23 goes on at 0x418063. */
 __attribute__((naked)) static void nt_filter_test(void) {
-    __asm__("cmpl $0x17,%edx\n\tjl 1f\n\tpushl %edx\n\tsubl $25,%edx\n\tcmpl $3,%edx\n\tjae 2f\n\t"
+    __asm__("cmpl $0x17,%edx\n\tjl 1f\n\tpushl %edx\n\tsubl $25,%edx\n\tcmpl $4,%edx\n\tjae 2f\n\t"
             "cmpl $1,_new_types_filter(,%edx,4)\n\tpopl %edx\n\tje 3f\n\tjmp *_new_types_back+48\n"
             "2:\tpopl %edx\n\tjmp *_new_types_back+48\n3:\tjmp *_new_types_back+52\n1:\tjmp *_new_types_back+44");
 }
@@ -132,7 +132,7 @@ static void new_types_install(void) {
     for (size_t i = 0; i < sizeof sites / sizeof *sites; ++i) {
         if (nt_patch(sites[i].at, sites[i].was, sites[i].n, sites[i].stub)) { new_types_patched |= 1 << i; continue; }
         char line[200];
-        snprintf(line, sizeof line, "[YO3 MOD] new Types: %s (0x%X) is not the expected code; Illusion, Creator God and Wyrm show as the game would there\r\n", sites[i].what, sites[i].at);
+        snprintf(line, sizeof line, "[YO3 MOD] new Types: %s (0x%X) is not the expected code; extension Types show as the game would there\r\n", sites[i].what, sites[i].at);
         starter_log(line);
     }
     new_types_hooks();
@@ -162,7 +162,7 @@ static void new_types_show(void *movie, const char *parent, const char *clip, in
 }
 
 /* Before the movie gets a call: a card panel call for a new Type's monster goes with race 0 (no picture, ATK/DEF
- * shown); the duel field's setProp 2 of 25 to 27 with race 0 (an empty label). The rewritten arguments go in `out`. */
+ * shown); the duel field's setProp 2 of 25 to 28 with race 0 (an empty label). The rewritten arguments go in `out`. */
 static int new_types_panel_type = -1;   /* the Type the panel call just sent was (-1 none) */
 static int new_types_panel_call;
 static int new_types_field_card = -1, new_types_field_type = -1, new_types_field_set;
@@ -172,15 +172,17 @@ static int new_types_trunk_pos, new_types_trunk_type = -1, new_types_trunk_call;
 static Yo3Picture new_types_pictures[2][YO3_NEW_TYPES] = {
     { { "type-illusion", yo3_type_illusion_png, sizeof yo3_type_illusion_png, YO3_TYPE_ILLUSION_W, YO3_TYPE_ILLUSION_H, "", 0 },
       { "type-creator-god", yo3_type_creator_god_png, sizeof yo3_type_creator_god_png, YO3_TYPE_CREATOR_GOD_W, YO3_TYPE_CREATOR_GOD_H, "", 0 },
-      { "type-wyrm", yo3_type_wyrm_png, sizeof yo3_type_wyrm_png, YO3_TYPE_WYRM_W, YO3_TYPE_WYRM_H, "", 0 } },
+      { "type-wyrm", yo3_type_wyrm_png, sizeof yo3_type_wyrm_png, YO3_TYPE_WYRM_W, YO3_TYPE_WYRM_H, "", 0 },
+      { "type-yokai", yo3_type_yokai_png, sizeof yo3_type_yokai_png, YO3_TYPE_YOKAI_W, YO3_TYPE_YOKAI_H, "", 0 } },
     { { "field-illusion", yo3_field_illusion_png, sizeof yo3_field_illusion_png, YO3_FIELD_ILLUSION_W, YO3_FIELD_ILLUSION_H, "", 0 },
       { "field-creator-god", yo3_field_creator_god_png, sizeof yo3_field_creator_god_png, YO3_FIELD_CREATOR_GOD_W, YO3_FIELD_CREATOR_GOD_H, "", 0 },
-      { "field-wyrm", yo3_field_wyrm_png, sizeof yo3_field_wyrm_png, YO3_FIELD_WYRM_W, YO3_FIELD_WYRM_H, "", 0 } },
+      { "field-wyrm", yo3_field_wyrm_png, sizeof yo3_field_wyrm_png, YO3_FIELD_WYRM_W, YO3_FIELD_WYRM_H, "", 0 },
+      { "field-yokai", yo3_field_yokai_png, sizeof yo3_field_yokai_png, YO3_FIELD_YOKAI_W, YO3_FIELD_YOKAI_H, "", 0 } },
 };
 
 /* The declare-a-Type dialog (dlg_seltype.swf): `_root.dialog` lists bit n of `typeFlag` (the server's mask) as
  * `labelList[n]` while n < `typeMax`, and answers n. The game's 23 labels end at Divine-Beast (22): before it shows,
- * 23 and 24 (never in a mask) and our three names go after them, and `typeMax` follows. */
+ * 23 and 24 (never in a mask) and our four names go after them, and `typeMax` follows. */
 /* Our helper movies (flash/type-list and flash/type-filter, make-flash.py) in the temporary folder, each written once
  * (NULL when it can't be). */
 typedef struct { const char *name; const unsigned char *bytes; unsigned size; char path[MAX_PATH * 2 + 64]; int tried; } NtMovie;
@@ -215,7 +217,7 @@ static void new_types_helper(void *movie, const char *root, NtMovie *m) {
     snprintf(path, sizeof path, "%s.yo3Types.loadMovie", root);
     gfx_invoke(movie, path, load, 1);
 }
-/* The names and pictures a helper reads: `root`.yo3Name25 to yo3Name27 and yo3Pic25 to yo3Pic27. */
+/* The names and pictures a helper reads: `root`.yo3Name25 to yo3Name28 and yo3Pic25 to yo3Pic28. */
 static void new_types_helper_data(void *movie, const char *root) {
     char path[64];
     for (int i = 0; i < YO3_NEW_TYPES; ++i) {
@@ -235,7 +237,7 @@ static void new_types_dialog(void *movie) {
     for (int i = 0; i < YO3_NEW_TYPES; ++i) labels[2 + i] = gfx_text(new_types_utf8[i]);
     gfx_invoke(movie, "_root.dialog.labelList.push", labels, 2 + YO3_NEW_TYPES);
     if (gfx_number(movie, "_root.dialog.labelList.length", &n)) gfx_set(movie, "_root.dialog.typeMax", gfx_num(n));
-    /* Their rows' pictures: the helper movie in `yo3Types`, reading the files from yo3Pic25 to yo3Pic27. */
+    /* Their rows' pictures: the helper movie in `yo3Types`, reading the files from yo3Pic25 to yo3Pic28. */
     new_types_helper_data(movie, "_root.dialog");
     new_types_helper(movie, "_root.dialog", &new_types_movies[0]);
 }
@@ -314,7 +316,7 @@ static const char *nt_args_text(void *args) {
 }
 typedef int (__cdecl *NtCallback)(void *);
 static NtCallback nt_race_search_original[2], nt_help_text_original;
-/* RaceSearchExecute (0x467BA0; 0x495460 its twin on the other screen with a Trunk): the buttons for 25 to 27 hold
+/* RaceSearchExecute (0x467BA0; 0x495460 its twin on the other screen with a Trunk): the buttons for 25 to 28 hold
  * while the game filters (0x417F80, only from these two), and none after. */
 static int nt_race_search(int which, void *args) {
     yo3_type_filter_flags(nt_args_text(args), new_types_filter);

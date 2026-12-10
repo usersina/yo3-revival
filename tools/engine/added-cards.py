@@ -174,8 +174,8 @@ RARITY = {'': 0, 'common': 0, 'rare': 4, 'super': 3, 'ultra': 2}
 UNSHOWN_TYPES = 0x800000 | 0x1000000 | 0x4000000  # TYPE_XYZ, TYPE_PENDULUM, TYPE_LINK
 TYPE_ARMOR = 0x80000000  # the anime's Armor monsters (ProjectIgnis' constant.lua)
 # The Types no game card has, as the client's numbers the connection DLL teaches it (tools/mod/new-types.h): Illusion,
-# Creator God, Wyrm. 23 and 24 are the Spells' and Traps'; Cyberse stays out (no DM/GX/5D card is one).
-NEW_RACES = {0x2000000: 25, 0x400000: 26, 0x800000: 27}
+# Creator God, Wyrm, Yokai. 23 and 24 are the Spells' and Traps'; Cyberse stays out (no DM/GX/5D card is one).
+NEW_RACES = {0x2000000: 25, 0x400000: 26, 0x800000: 27, 1 << 62: 28}
 CLIENT_HIDDEN_TYPES = TYPE_ARMOR | 0x20000000 | 0x40000000  # and TYPE_PLUS, TYPE_MINUS (the Magnet Warriors' poles)
 TYPE_FUSION, TYPE_TUNER, TYPE_TOON = 0x40, 0x1000, 0x400000
 # A Fusion Spell (the anime's Hermos Fusions: Big Bang Dragon Blow, "always treated as an Equip Spell") is shown as the game

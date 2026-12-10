@@ -1,4 +1,4 @@
-//! Yu-Gi-Oh! R additions and the printed counterparts of GX's Yokai.
+//! Yu-Gi-Oh! R additions and the printed and manga versions of GX's Yokai.
 //! Each scenario runs the real core and compares both clients' boards after each step.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace, SpawnPlace::*};
@@ -45,6 +45,39 @@ fn puppet_queen_calls_puppet_king_and_boosts_both_warriors() {
     assert_eq!(s.attack_of(0, king), Some(3800), "{}", s.context());
     assert_eq!(s.attack_of(0, queen), Some(3200), "{}", s.context());
     clean(&s);
+}
+
+#[test]
+fn gozuki_mills_a_yokai_in_manga_mode_and_a_zombie_in_printed_mode() {
+    let [gozuki, skull, crow] = ["Gozuki", "Skull Servant", "Crow Tengu"].map(card);
+    let mut spawns = vec![spawn(0, Monster, gozuki)];
+    spawns.extend([spawn(0, Deck, FILLER); 6]);
+    spawns.extend([spawn(0, Deck, skull), spawn(0, Deck, crow)]);
+    for (anime, expected, other) in [(false, skull, crow), (true, crow, skull)] {
+        let Some(mut s) = field(anime, &spawns) else { return };
+        s.prefer(&[(0, if anime { other } else { expected })]);
+        s.run(&[Activate(gozuki)]).unwrap();
+        assert_eq!((s.count(0, "grave", expected), s.count(0, "grave", other)), (1, 0), "{}", s.context());
+        assert_eq!(s.monster(0, gozuki).unwrap()["race"].as_u64(), Some(if anime { 1 << 62 } else { 0x10 }));
+        clean(&s);
+    }
+}
+
+#[test]
+fn manga_haunted_shrine_revives_yokai_but_not_zombies() {
+    let [shrine, nurikabe, skull] = ["Haunted Shrine", "Nurikabe", "Skull Servant"].map(card);
+    for (anime, candidate, can_revive) in [(true, nurikabe, true), (true, skull, false), (false, skull, true)] {
+        let Some(mut s) = field(anime, &[spawn(0, SpellSet, shrine), spawn(0, Grave, candidate)]) else { return };
+        if can_revive {
+            s.run(&[Activate(shrine)]).unwrap();
+            assert_eq!(s.count(0, "mzone", candidate), 1, "{}", s.context());
+        } else {
+            let err = s.run(&[Activate(shrine)]).expect_err("a Zombie is not a Yokai");
+            assert!(err.contains("never became possible"), "{err}");
+            assert_eq!(s.count(0, "grave", candidate), 1, "{}", s.context());
+        }
+        clean(&s);
+    }
 }
 
 #[test]
@@ -96,6 +129,20 @@ fn repair_job_revives_a_motor_monster_by_banishing_a_dark_machine() {
     assert_eq!(s.count(0, "removed", dark_machine), 1, "{}", s.context());
     assert_eq!(s.count(0, "mzone", motor), 1, "{}", s.context());
     clean(&s);
+}
+
+#[test]
+fn crow_tengu_destroys_an_attack_position_monster_when_revived_in_both_modes() {
+    let [crow, reborn] = ["Crow Tengu", "Monster Reborn"].map(card);
+    let spawns = [spawn(0, Grave, crow), spawn(0, Hand, reborn), spawn(1, Monster, FILLER)];
+    for anime in [false, true] {
+        let Some(mut s) = field(anime, &spawns) else { return };
+        s.prefer(&[(0, crow), (1, FILLER)]);
+        s.run(&[Activate(reborn)]).unwrap();
+        assert_eq!(s.count(0, "mzone", crow), 1, "{}", s.context());
+        assert_eq!(s.count(1, "grave", FILLER), 1, "{}", s.context());
+        clean(&s);
+    }
 }
 
 #[test]
@@ -316,5 +363,78 @@ fn vaccination_re_equips_to_the_monster_tribute_summoned_using_the_vaccinated_mo
     s.run(&[Activate(vaccine), Summon(tribute), Chain(vaccine)]).unwrap();
     assert_eq!(s.count(0, "szone", vaccine), 1, "{}", s.context());
     assert_eq!(s.monster(0, tribute).unwrap()["counters"]["4360"].as_u64(), Some(1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn dna_surgery_can_declare_yokai_without_a_yokai_script_on_the_field() {
+    use serde_json::json;
+    use yo3_server::ocg::{idle, msg};
+
+    let dna = card("DNA Surgery");
+    for anime in [false, true] {
+        let Some(mut s) = field(anime, &[spawn(0, SpellSet, dna), spawn(0, Monster, FILLER)]) else { return };
+        let locate = |s: &Scenario| {
+            s.prompt()["activates"].as_array().and_then(|choices| choices.iter().position(|c| c["cid"] == dna))
+        };
+        for _ in 0..8 {
+            if locate(&s).is_some() { break; }
+            s.pass().unwrap();
+        }
+        let index = locate(&s).expect("DNA Surgery is set and ready");
+        s.respond(json!({"type": 1, "action": idle::ACTIVATE, "index": index})).unwrap();
+        for _ in 0..8 {
+            if s.prompt()["type"] == msg::ANNOUNCE_RACE { break; }
+            s.pass().unwrap();
+        }
+        assert_eq!(s.prompt()["type"], msg::ANNOUNCE_RACE, "{}", s.context());
+        assert_eq!(s.prompt()["available"].as_u64().unwrap() & (1 << 62) != 0, anime);
+        if anime {
+            s.respond(json!({"type": 16, "races": [1u64 << 62]})).unwrap();
+            s.run(&[]).unwrap();
+            assert_eq!(s.monster(0, FILLER).unwrap()["race"].as_u64(), Some(1 << 62));
+        }
+        clean(&s);
+    }
+}
+
+#[test]
+fn enmas_judgment_negates_the_summon_and_banishes_five_yokai_for_red_ogre() {
+    let [enma, nurikabe, ogre, cyber] = ["Enma's Judgment", "Nurikabe", "Red Ogre", "Cyber Dragon"].map(card);
+    let mut spawns = vec![spawn(0, SpellSet, enma), spawn(0, Monster, FILLER), spawn(0, Hand, ogre), spawn(1, Hand, cyber)];
+    spawns.extend([spawn(0, Grave, nurikabe); 5]);
+    let Some(mut s) = field(true, &spawns) else { return };
+    s.prefer(&[(0, FILLER), (0, nurikabe), (0, ogre)]);
+    s.run_both([&[EndTurn, Chain(enma)], &[SpSummon(cyber)]]).unwrap();
+    assert_eq!((s.count(1, "grave", cyber), s.count(0, "removed", nurikabe), s.count(0, "mzone", ogre)), (1, 5, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn manga_horse_gains_attack_by_sending_a_yokai_not_a_zombie() {
+    let [horse, nurikabe, skull] = ["Long-Tailed Black Horse", "Nurikabe", "Skull Servant"].map(card);
+    let Some(mut s) = field(true, &[spawn(0, Monster, horse), spawn(0, Hand, nurikabe), spawn(0, Hand, skull)]) else { return };
+    s.prefer(&[(0, skull), (0, nurikabe)]);
+    s.run(&[Activate(horse)]).unwrap();
+    assert_eq!((s.count(0, "grave", nurikabe), s.count(0, "hand", skull), s.attack_of(0, horse)), (1, 1, Some(1900)), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn manga_daidara_bocchi_counts_just_the_other_yokai() {
+    let [daidara, nurikabe, skull] = ["Daidara-Bocchi", "Nurikabe", "Skull Servant"].map(card);
+    let Some(s) = field(true, &[spawn(0, Monster, daidara), spawn(0, Monster, nurikabe), spawn(0, Monster, skull)]) else { return };
+    assert_eq!(s.attack_of(0, daidara), Some(3100), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn manga_onmoraki_draws_when_revived() {
+    let [onmoraki, reborn] = ["Onmoraki", "Monster Reborn"].map(card);
+    let Some(mut s) = field(true, &[spawn(0, Hand, reborn), spawn(0, Grave, onmoraki)]) else { return };
+    let before = s.count(0, "hand", FILLER);
+    s.run(&[Activate(reborn)]).unwrap();
+    assert_eq!(s.count(0, "mzone", onmoraki), 1, "{}", s.context());
+    assert_eq!(s.count(0, "hand", FILLER), before + 1, "{}", s.context());
     clean(&s);
 }

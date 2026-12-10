@@ -53,7 +53,7 @@ fn the_clients_words_follow_from_the_engines_card_data_for_every_card() {
     let (mut checked, mut wrong) = (0, vec![]);
     for card in data.cards.iter() {
         let Some(&code) = passcode.get(&u32::from(card.cid)) else { continue };
-        let Ok((ty, level, race, attribute)) = db.query_row("select type, level & 255, race, attribute from datas where id = ?", [code as i64], |r| Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u32, r.get::<_, i64>(2)? as u32, r.get::<_, i64>(3)? as u32))) else { continue };
+        let Ok((ty, level, race, attribute)) = db.query_row("select type, level & 255, race, attribute from datas where id = ?", [code as i64], |r| Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u32, r.get::<_, i64>(2)? as u64, r.get::<_, i64>(3)? as u32))) else { continue };
         checked += 1;
         let monster = ty & 1 != 0;
         let mut ok = client_kind(ty) == Some(card.kind);

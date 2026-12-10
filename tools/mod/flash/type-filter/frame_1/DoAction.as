@@ -1,7 +1,7 @@
 // Edit Deck's Filter by Type (deck_sort_syuzoku.swf) with the Types the game never had (tools/mod/new-types.h). The
-// DLL loads this movie into _root.yo3Types and puts their names in _root.yo3Name25 to yo3Name27 and their pictures'
-// files in _root.yo3Pic25 to yo3Pic27. Three buttons go after Divine-Beast's (l22 to l24, keys 22 to 24), the list
-// scrolls that much further, and Filter sends 25 characters: the game reads its 22, the DLL the last three (the
+// DLL loads this movie into _root.yo3Types and puts their names in _root.yo3Name25 to yo3Name28 and their pictures'
+// files in _root.yo3Pic25 to yo3Pic28. Four buttons go after Divine-Beast's (l22 to l25, keys 22 to 25), the list
+// scrolls that much further, and Filter sends 26 characters: the game reads its 22, the DLL the last four (the
 // game keeps the whole string as GenreFlag, so they come back selected).
 var klis = _root.swin.lis.klis;
 var step = klis.l21._y - klis.l20._y;
@@ -9,7 +9,7 @@ var added = new Array();
 var j;
 var n;
 var b;
-for(j = 0; j < 3; j++)
+for(j = 0; j < 4; j++)
 {
    n = 22 + j;
    if(klis["l" + n] == undefined)
@@ -32,12 +32,12 @@ for(j = 0; j < 3; j++)
    }
    added.push(klis["l" + n]);
 }
-_root.swin.lis.lsb.setScrollProperties(24,0,20 + Math.round(3 * step / 15));
+_root.swin.lis.lsb.setScrollProperties(24,0,20 + Math.round(4 * step / 15));
 _root.swin.gobtn.onRelease = function()
 {
    var flags = "";
    var i;
-   for(i = 0; i < 25; i++)
+   for(i = 0; i < 26; i++)
    {
       flags += !_root.keys[i] ? "0" : "1";
    }
@@ -46,7 +46,7 @@ _root.swin.gobtn.onRelease = function()
    gfx.io.GameDelegate.call("playSE",["SE_CURSOR"]);
    gfx.io.GameDelegate.call("RaceSearchExecute",[flags],_root);
 };
-// Each new button's picture over its own symbol (the button's TiledImageSet, which has no tile for 22 to 24).
+// Each new button's picture over its own symbol (the button's TiledImageSet, which has no tile for 22 to 25).
 this.onEnterFrame = function()
 {
    var k;

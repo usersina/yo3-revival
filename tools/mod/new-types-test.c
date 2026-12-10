@@ -11,30 +11,34 @@ static Yo3Gfx text(const char *s) { Yo3Gfx v = {0}; v.type = 4; v.v.text = s; re
 static Yo3Gfx num(double n) { Yo3Gfx v = {0}; v.type = 3; v.v.number = n; return v; }
 
 int main(void) {
-    /* 25, 26, 27 and nothing else. */
-    assert(yo3_new_type(25) == 0 && yo3_new_type(26) == 1 && yo3_new_type(27) == 2);
-    assert(yo3_new_type(24) == -1 && yo3_new_type(28) == -1 && yo3_new_type(0) == -1 && yo3_new_type(25.5) == -1);
+    /* 25 to 28 and nothing else. */
+    assert(yo3_new_type(25) == 0 && yo3_new_type(26) == 1 && yo3_new_type(27) == 2 && yo3_new_type(28) == 3);
+    assert(yo3_new_type(24) == -1 && yo3_new_type(29) == -1 && yo3_new_type(0) == -1 && yo3_new_type(25.5) == -1);
     /* Names by language: English, and a language out of range plays in English. */
     assert(!wcscmp(yo3_new_type_name(0, 1), L"Illusion") && !wcscmp(yo3_new_type_name(1, 1), L"Creator God"));
     assert(!wcscmp(yo3_new_type_name(2, 1), L"Wyrm") && !wcscmp(yo3_new_type_name(1, 9), L"Creator God"));
     assert(!wcscmp(yo3_new_type_name(1, 2), L"Sch\x00f6pfergott") && !wcscmp(yo3_new_type_name(1, 3), L"Dieu Cr\x00e9" L"ateur"));
     assert(!wcscmp(yo3_new_type_name(2, 0), L"\x5e7b\x7adc\x65cf") && !wcscmp(yo3_new_type_name(0, 4), L"Illusione"));
-    assert(!yo3_new_type_name(3, 1) && !yo3_new_type_name(-1, 1));
-    for (int l = 0; l < 8; ++l) for (int t = 0; t < 3; ++t) assert(yo3_new_type_name(t, l) && wcslen(yo3_new_type_name(t, l)) < 24);
+    assert(!wcscmp(yo3_new_type_name(3, 1), L"Yokai"));
+    assert(!yo3_new_type_name(4, 1) && !yo3_new_type_name(-1, 1));
+    for (int l = 0; l < 8; ++l) for (int t = 0; t < 4; ++t) assert(yo3_new_type_name(t, l) && wcslen(yo3_new_type_name(t, l)) < 24);
     /* The attack effect: Spellcaster's, Divine-Beast's, Dragon's; any other race its own, all inside the table of 23. */
-    assert(yo3_new_type_effect_race(25) == 18 && yo3_new_type_effect_race(26) == 22 && yo3_new_type_effect_race(27) == 1);
+    assert(yo3_new_type_effect_race(25) == 18 && yo3_new_type_effect_race(26) == 22 && yo3_new_type_effect_race(27) == 1
+           && yo3_new_type_effect_race(28) == 3);
     assert(yo3_new_type_effect_race(5) == 5 && yo3_new_type_effect_race(0) == 0);
-    for (int r = 0; r < 28; ++r) if (r != 23 && r != 24) assert(yo3_new_type_effect_race(r) + 1 <= 23);
+    for (int r = 0; r < 29; ++r) if (r != 23 && r != 24) assert(yo3_new_type_effect_race(r) + 1 <= 23);
 
     /* The card panel: setCardText(ctext, ntext, fname, lv, col, zok, rac, atk, def), the method first. */
     Yo3TypePanel p = { 0, -1 };
     Yo3Gfx card[] = { text("setCardText"), text("c"), text("n"), text("f"), num(4), num(1), num(3), num(27), num(1800), num(1200) };
     assert(yo3_type_panel("call", card, 10, &p) && p.race_at == 7 && p.type == 2);
     assert(yo3_type_panel_any("call", card, 10));
+    card[7] = num(28);
+    assert(yo3_type_panel("call", card, 10, &p) && p.race_at == 7 && p.type == 3);
     Yo3Gfx old[] = { text("setCardText"), text("c"), text("n"), text("f"), num(4), num(1), num(3), num(18), num(1800), num(1200) };
     assert(!yo3_type_panel("call", old, 10, &p) && yo3_type_panel_any("call", old, 10));
-    /* A Continuous Spell (23 + 2) is no Illusion: its attribute is a Spell's (8 and above). */
-    Yo3Gfx spell[] = { text("setCardText"), text("c"), text("n"), text("f"), num(0), num(2), num(8), num(25), num(65535), num(65535) };
+    /* A Spell with subtype 5 (23 + 5) is no Yokai: its attribute is a Spell's (8 and above). */
+    Yo3Gfx spell[] = { text("setCardText"), text("c"), text("n"), text("f"), num(0), num(5), num(8), num(28), num(65535), num(65535) };
     assert(!yo3_type_panel("call", spell, 10, &p));
     /* setDuelCardText(ctext, ntext, ntcol, fname, lv, olv, col, zok, rac, adtext, dtext). */
     Yo3Gfx duel[] = { text("setDuelCardText"), text("c"), text("n"), num(0), text("f"), num(4), num(4), num(1), num(5), num(25), text("ATK"), text("") };
@@ -75,14 +79,16 @@ int main(void) {
     assert(!yo3_type_trunk("respond", row, 17, &pos, &type) && !yo3_type_trunk("call", row, 18, &pos, &type));
     row[1] = num(2.5);
     assert(!yo3_type_trunk("respond", row, 18, &pos, &type));
-    /* Filter by Type: 25 characters carry 25 to 27; the game's own 22 (or anything shorter) none. */
-    int f[3] = { 9, 9, 9 };
+    /* Filter by Type: 26 characters carry 25 to 28. An old 25-character selection keeps its original meanings. */
+    int f[4] = { 9, 9, 9, 9 };
     yo3_type_filter_flags("0000000000000000000001" "101", f);
-    assert(f[0] == 1 && f[1] == 0 && f[2] == 1);
+    assert(f[0] == 1 && f[1] == 0 && f[2] == 1 && f[3] == 0);
+    yo3_type_filter_flags("0000000000000000000000" "0001", f);
+    assert(!f[0] && !f[1] && !f[2] && f[3]);
     yo3_type_filter_flags("1111111111111111111111", f);
-    assert(!f[0] && !f[1] && !f[2]);
+    assert(!f[0] && !f[1] && !f[2] && !f[3]);
     yo3_type_filter_flags(NULL, f);
-    assert(!f[0] && !f[1] && !f[2]);
+    assert(!f[0] && !f[1] && !f[2] && !f[3]);
     puts("new types: ok");
     return 0;
 }

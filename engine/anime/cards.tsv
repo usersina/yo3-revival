@@ -3169,10 +3169,10 @@ cid	name	edopro_id	anime_id	status	note
 7352	Nurse Reficule the Fallen One	67316075			
 7353	Dark Cure	3701074	511247006	Anime	
 7354	Brutal Potion	30155789			
-7357	Haunted Shrine	39033131		Kept	added card (#75); upstream's anime version (511002273) summons monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+7357	Haunted Shrine	39033131	511002273	Manga	GX manga Yokai family (Yokai is the client Type 28)
 7358	Shutendoji	65422840			
 7359	Mezuki	92826944			
-7363	Nine-Tailed Fox	27198001		Kept	added card (#75); upstream's anime version makes a Fox Token of a Type the client has no card of
+7363	Nine-Tailed Fox	27198001	100001006	Manga	GX manga Yokai family (Yokai is the client Type 28)
 7364	Wish Dragon	64583600	511002179	Anime	added card (#75)
 7365	Gladiator Beast Andal	90582719			
 7366	Atlantean Pikeman	26976414			
@@ -3445,7 +3445,7 @@ cid	name	edopro_id	anime_id	status	note
 7651	Lucky Chance	96012004			
 7652	Summon Limit	23516703			
 7653	Dice Try!	59905358			
-7654	Onmoraki	95990456		Kept	added card (#75); upstream's anime version (100001003) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+7654	Onmoraki	95990456	100001003	Manga	GX manga Yokai family (Yokai is the client Type 28)
 7658	Emperor Sem	21672573			
 7659	Kuraz the Light Monarch	57666212			
 7660	Maiden of Macabre	84055227			
@@ -3626,7 +3626,7 @@ cid	name	edopro_id	anime_id	status	note
 7856	Paladin of the Cursed Dragon	68670547			
 7857	Zombie World	4064256			
 7858	Imperial Iron Wall	30459350			
-7863	Enma's Judgment	32120116		Kept	added card (#75); upstream's anime version (511002274) works with monsters of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+7863	Enma's Judgment	32120116	511002274	Manga	GX manga Yokai family (Yokai is the client Type 28)
 7864	Avenging Knight Parshath	69514125			
 7865	Counselor Lily	5519829			
 7866	Grapple Blocker	32907538			
@@ -4461,7 +4461,7 @@ cid	name	edopro_id	anime_id	status	note
 8762	Core Transport Unit	30770156			
 8763	Genex Ally Axel	66165755			
 8764	Crystal Girl	93169863			added card (#75)
-8767	Long-Tailed Black Horse	92447211		Kept	added card (#75); upstream's anime version (100001005) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+8767	Long-Tailed Black Horse	92447211	100001005	Manga	GX manga Yokai family (Yokai is the client Type 28)
 8770	Junk Armor	91215724			added card (#75); 511001638 is its manga version, without a script: not mapped
 8772	Ghost Lancer, the Underworld Spearman	64104037	100002001	Anime	added card (#75)
 8775	Mighty Warrior	53981499			added card (#75)
@@ -4563,10 +4563,10 @@ cid	name	edopro_id	anime_id	status	note
 8872	Righty Driver	60071928	511000743	Anime	added card (#75)
 8873	Ice Doll	97476032			added card (#75)
 8877	The Ice-Bound God	22748199	511002184	Anime	added card (#75)
-8878	Daidara-Bocchi	69133798		Kept	added card (#75); upstream's anime version (100000256) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+8878	Daidara-Bocchi	69133798	100000256	Manga	GX manga Yokai family (Yokai is the client Type 28)
 8881	Rose Papillon	8910240	511000521	Anime	added card (#75)
 8885	Ice Barrier	34293667	511000394	Anime	added card (#75)
-8886	Nurikabe	60681372		Kept	added card (#75); upstream's anime version (511002264) is of the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of (batch 51)
+8886	Nurikabe	60681372	511002264	Manga	GX manga Yokai family (Yokai is the client Type 28)
 8889	Ice Doll Mirror	65569724			added card (#75)
 8891	Blizzard Princess	28348537			
 8892	Malefic Red-Eyes B. Dragon	55343236	513000069	Anime	
@@ -6145,7 +6145,7 @@ cid	name	edopro_id	anime_id	status	note
 12890	Red Nova Dragon - Burning Soul	65541655			added card (#75)
 12891	Mad Mauler	18760514			added card (#75)
 12892	Necroid Synchro	26194151	511001821	Anime	added card (#75)
-12896	Gozuki	52467217		Kept	added card (#75); the GX manga version needs Yokai Type support
+12896	Gozuki	52467217	100001001	Manga	GX manga Yokai family (Yokai is the client Type 28)
 12898	Chaos Scepter Blast	15256925			added card (#75)
 12899	Diabound Kernel	51644030	511000118	Anime	added card (#75)
 12900	Harpie's Feather Storm	87639778	100000296	Anime	added card (#75)
@@ -6752,7 +6752,7 @@ cid	name	edopro_id	anime_id	status	note
 15996	Ruddy Rose Dragon	40139997			added card (#75)
 15998	Lavalval Exlord	12018201			added card (#75)
 16020	Basal Rose Shoot	69167267			added card (#75)
-16189	Crow Tengu	64806765		Kept	added card (#75); the GX manga version needs Yokai Type support
+16189	Crow Tengu	64806765	100001002	Manga	GX manga Yokai family (Yokai is the client Type 28)
 16190	Converging Wills Dragon	291414			added card (#75)
 16191	Stardust Synchron	37799519			added card (#75)
 16192	Stardust Trail	63184227			added card (#75)

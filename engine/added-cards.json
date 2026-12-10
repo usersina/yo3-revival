@@ -37963,6 +37963,19 @@
    "genre": 262144,
    "note": "Yu-Gi-Oh! R manga batch (#75), available with anime cards on",
    "anime_only": true
+  },
+  {
+   "row": 8108,
+   "cid": 13593,
+   "passcode": 100001007,
+   "name": "Fox Token",
+   "desc": "Summoned with \"Nine-Tailed Fox\".",
+   "a": 420263193,
+   "b": 148907088,
+   "genre": 0,
+   "note": "GX manga Yokai family: Nine-Tailed Fox's Yokai Token",
+   "token": true,
+   "anime_only": true
   }
  ],
  "npcs": [

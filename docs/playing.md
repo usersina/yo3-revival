@@ -249,6 +249,9 @@ Deck card.
   them off, a deck holding one can't duel: the chat names the card to take out.
 - **Yu-Gi-Oh! R manga cards** such as Alpha-Wave Emission and Mantis Egg use the same **Anime cards** switch. The
   printed Puppets, Powered Crawler, Toy Tank and Two-for-One Repair Job don't need it.
+- **GX Yokai.** With **Anime cards** on, Crow Tengu, Gozuki and the other mapped GX manga cards use Yokai.
+  Haunted Shrine revives Yokai, not Zombies, and Nine-Tailed Fox makes Yokai Tokens. With it off, those cards
+  keep their printed effects.
 - **The Egyptian Gods and Skill Drain.** Skill Drain negates the Gods that are already on the field until the end of that turn
   (Ra's ATK is 0 for the rest of it), then they come back although Skill Drain stays face up. A God summoned while Skill Drain is
   face up is not affected, until the next Skill Drain is activated: each activation negates the Gods on the field for

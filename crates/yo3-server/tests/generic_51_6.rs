@@ -4,7 +4,8 @@
 //! ANIME text (the script in engine/vendor/CardScripts/unofficial is the source of truth) through the real core, with both seats'
 //! client models checked after every step. The anime versions the client can't show are Kept (engine/anime/cards.tsv) and play
 //! their printed effects with anime cards on, as the tests here show: Born from Draconis, Reptia Egg and Promotion (monsters the
-//! client has no card of, or none an effect may summon) and the anime's Yokai family (Haunted Shrine, Onmoraki: no Yokai type).
+//! client has no card of, or none an effect may summon). Haunted Shrine and Onmoraki are checked here in printed mode.
+//! Their GX manga effects are exercised separately in manga_r.rs.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
@@ -42,6 +43,12 @@ fn anime_field_extra(extra: &[u16], spawns: &[Spawn]) -> Option<Scenario> {
 }
 
 fn anime_field(spawns: &[Spawn]) -> Option<Scenario> { anime_field_extra(&[], spawns) }
+
+fn printed_field(spawns: &[Spawn]) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    let decks = [(&[FILLER; 40][..], &[][..]); 2];
+    Some(Scenario::start_field(&dir, 7, 8000, decks, spawns).unwrap())
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Arms Regeneration
@@ -132,14 +139,11 @@ fn ghost_fusion_uses_one_zombie_from_the_field_and_one_from_the_graveyard() {
 // Haunted Shrine
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Haunted Shrine with anime cards on plays its printed effect (engine/anime/cards.tsv, Kept, with the rest of the anime's Yokai
-/// family: Onmoraki, Long-Tailed Black Horse, Daidara-Bocchi, Nurikabe, Enma's Judgment): its anime version summons a monster of
-/// the anime's Yokai race (RACE_YOKAI), a type of monster the client has no card of. Printed (a Trap Card, Set): "If you control
-/// no monsters: Special Summon 1 Zombie monster from your GY". Onmoraki, a Zombie as printed, comes back.
+/// Printed Haunted Shrine can revive a Zombie when you control no monsters. Onmoraki comes back as a Zombie.
 #[test]
-fn haunted_shrine_plays_its_printed_effect_with_anime_cards_on() {
+fn haunted_shrine_revives_a_zombie_in_printed_mode() {
     let (shrine, onmoraki) = (card("Haunted Shrine"), card("Onmoraki"));
-    let Some(mut s) = anime_field(&[set(0, shrine), grave(0, onmoraki), grave(0, FILLER)]) else { return };
+    let Some(mut s) = printed_field(&[set(0, shrine), grave(0, onmoraki), grave(0, FILLER)]) else { return };
     s.prefer(&[(0, onmoraki)]);
     s.run(&[Activate(shrine)]).unwrap();
     clean(&s);
@@ -147,12 +151,11 @@ fn haunted_shrine_plays_its_printed_effect_with_anime_cards_on() {
     assert_eq!(s.monster(0, onmoraki).and_then(|m| m["race"].as_u64()), Some(16), "a Zombie, not a Yokai: {}", s.context());
 }
 
-/// Onmoraki with anime cards on plays its printed effect (Kept: its anime version is a Yokai). "If this card is Special Summoned
-/// from the GY: You can draw 1 card." Monster Reborn brings it back and it draws.
+/// Printed Onmoraki has an optional draw when Special Summoned from the GY. Monster Reborn brings it back.
 #[test]
-fn onmoraki_plays_its_printed_effect_with_anime_cards_on() {
+fn onmoraki_can_draw_when_revived_in_printed_mode() {
     let (onmoraki, reborn) = (card("Onmoraki"), card("Monster Reborn"));
-    let Some(mut s) = anime_field(&[hand(0, reborn), grave(0, onmoraki)]) else { return };
+    let Some(mut s) = printed_field(&[hand(0, reborn), grave(0, onmoraki)]) else { return };
     s.prefer(&[(0, onmoraki)]);
     s.run(&[Activate(reborn), Chain(onmoraki)]).unwrap();
     clean(&s);

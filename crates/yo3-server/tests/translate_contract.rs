@@ -4024,3 +4024,13 @@ fn the_real_numbering_gives_each_sides_cards_their_own_parity() {
         }
     }
 }
+
+#[test]
+fn declaring_yokai_uses_client_bit_28_without_truncating_engine_bit_62() {
+    let yokai = 1u64 << 62;
+    let mut t = with_cards();
+    let race = json!({ "type": 140, "player": 0, "count": 1, "available": yokai | 0x2000 });
+    assert_eq!(client_commands(t.prompt(&race)).last(), Some(&(0x36, [5, 1, 1 << 28 | 1 << 1, 0])));
+    assert!(t.unreachable_answers().is_empty(), "{:?}", t.unreachable_answers());
+    assert_eq!(t.dialog_result(28), Some(Prompt::Answer(json!({ "type": 16, "races": [yokai] }))));
+}

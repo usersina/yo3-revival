@@ -172,6 +172,14 @@ impl Library {
         let text = std::fs::read(self.overrides.join(name))
             .ok()
             .or_else(|| folders.iter().find_map(|f| std::fs::read(self.vendor.join("CardScripts").join(f).join(name)).ok()))
+            .map(|mut text| {
+                // A manga duel can declare Yokai even before a Yokai card script loads, including with
+                // only a Normal Monster such as Nurikabe. The bot's replay copies use this same script.
+                if self.anime && name == "constant.lua" {
+                    text.extend_from_slice(b"\nRACE_ALL = RACE_ALL | RACE_YOKAI\n");
+                }
+                text
+            })
             .map(Arc::new);
         self.scripts.lock().unwrap_or_else(|e| e.into_inner()).insert(name.to_string(), text.clone());
         text

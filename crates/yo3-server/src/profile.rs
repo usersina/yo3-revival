@@ -68,11 +68,11 @@ const T_LINK: u32 = 0x4000000;
 
 /// EDOPro's races and attributes in the client's order: its number is the position here plus one (the same lists
 /// `translate` uses for the duel's announcements).
-/// 23 and 24 are the Spells' and Traps' (no bits); 25-27 the Types the connection DLL teaches the client (Illusion,
-/// Creator God, Wyrm).
-const RACES: [u32; 27] = [
+/// 23 and 24 are the Spells' and Traps' (no bits); 25-28 the Types the connection DLL teaches the client (Illusion,
+/// Creator God, Wyrm, Yokai).
+const RACES: [u64; 28] = [
     0x2000, 0x10, 0x8, 0x80, 0x40000, 0x100, 0x20, 0x20000, 0x10000, 0x800, 0x4000, 0x8000, 0x400, 0x40, 0x1, 0x200, 0x4,
-    0x2, 0x1000, 0x80000, 0x100000, 0x200000, 0, 0, 0x2000000, 0x400000, 0x800000,
+    0x2, 0x1000, 0x80000, 0x100000, 0x200000, 0, 0, 0x2000000, 0x400000, 0x800000, 1 << 62,
 ];
 const ATTRIBUTES: [u32; 7] = [0x10, 0x20, 0x2, 0x4, 0x1, 0x8, 0x40];
 
@@ -129,7 +129,7 @@ pub fn extra_kind(kind: u32) -> bool {
 }
 
 /// The client's race number of EDOPro's RACE_* bits (None for a race the client has no name for).
-pub fn client_race(bits: u32) -> Option<u32> {
+pub fn client_race(bits: u64) -> Option<u32> {
     RACES.iter().position(|&r| bits & r != 0).map(|i| i as u32 + 1)
 }
 
@@ -189,7 +189,7 @@ pub struct AnimeData {
     pub atk: i64,
     pub def: i64,
     pub level: u32,
-    pub race: u32,
+    pub race: u64,
     pub attribute: u32,
     pub text: String,
     /// The line the game's text panel shows above it: [`ANIME_TAG`], or [`MANGA_TAG`] for a manga version.
@@ -327,8 +327,9 @@ impl Expect {
         if self.judge.level && let Some(level) = data["level"].as_u64().map(|l| l & 0xFF).filter(|&l| l > 0) && level.min(15) != u64::from(self.level) {
             out.push(format!("level {level}, the profile {}", self.level));
         }
-        let number = |key: &str, map: fn(u32) -> Option<u32>| data[key].as_u64().and_then(|b| map(b as u32));
-        for (key, judged, want, shown) in [("race", self.judge.race, self.race, number("race", client_race)), ("attribute", self.judge.attribute, self.attribute, number("attribute", client_attribute))] {
+        let race = data["race"].as_u64().and_then(client_race);
+        let attribute = data["attribute"].as_u64().and_then(|bits| u32::try_from(bits).ok()).and_then(client_attribute);
+        for (key, judged, want, shown) in [("race", self.judge.race, self.race, race), ("attribute", self.judge.attribute, self.attribute, attribute)] {
             if let (true, Some(want), Some(shown)) = (judged, want, shown) && want != shown {
                 out.push(format!("{key} {shown} (the client's number), the profile {want}"));
             }
@@ -592,7 +593,7 @@ pub fn read_anime(engine_dir: &Path) -> Result<HashMap<u16, AnimeData>, String> 
             let num = |key: &str| r[key].as_i64().ok_or_else(|| format!("{}: record {code} lacks \"{key}\"", file.display()));
             out.insert(cid as u16, AnimeData {
                 code: code as u32, ty: num("type")? as u32, atk: num("atk")?, def: num("def")?, level: (num("level")? & 255) as u32,
-                race: num("race")? as u32, attribute: num("attribute")? as u32, text: r["text"].as_str().unwrap_or_default().to_string(), tag,
+                race: num("race")? as u64, attribute: num("attribute")? as u32, text: r["text"].as_str().unwrap_or_default().to_string(), tag,
                 differs: card["differs"].as_array().into_iter().flatten().filter_map(|d| d.as_str().map(String::from)).collect(),
             });
             continue;
@@ -602,7 +603,7 @@ pub fn read_anime(engine_dir: &Path) -> Result<HashMap<u16, AnimeData>, String> 
             [code as i64],
             |r| Ok(AnimeData {
                 code: code as u32, ty: r.get::<_, i64>(0)? as u32, atk: r.get(1)?, def: r.get(2)?, level: r.get::<_, i64>(3)? as u32,
-                race: r.get::<_, i64>(4)? as u32, attribute: r.get::<_, i64>(5)? as u32, text: r.get::<_, Option<String>>(6)?.unwrap_or_default(), tag,
+                race: r.get::<_, i64>(4)? as u64, attribute: r.get::<_, i64>(5)? as u32, text: r.get::<_, Option<String>>(6)?.unwrap_or_default(), tag,
                 differs: card["differs"].as_array().into_iter().flatten().filter_map(|d| d.as_str().map(String::from)).collect(),
             }),
         );
@@ -624,7 +625,7 @@ mod tests {
         Card { row, cid, atk, def, level, attribute, race, kind, art, words: [a, b], genre: 0xAB, name: String::new(), desc: String::new() }
     }
 
-    fn anime(ty: u32, atk: i64, def: i64, level: u32, race: u32, attribute: u32) -> AnimeData {
+    fn anime(ty: u32, atk: i64, def: i64, level: u32, race: u64, attribute: u32) -> AnimeData {
         AnimeData { code: 511000000, ty, atk, def, level, race, attribute, text: "Anime text.".into(), tag: ANIME_TAG, differs: vec![] }
     }
 

@@ -1121,19 +1121,19 @@ the counter counted up from 8000, then the disc ∞; the game's digits hidden bo
 
 ### Types the game never had
 
-Illusion, Creator God and Wyrm (2026-12-07, `tools/mod/new-types.h`, rules in `new-types-logic.h`, tested by
-`new-types-test.c`; live under Wine on 2026-12-07). The game knows 22 monster Types, numbered 1 (Dragon) to 22
+Illusion, Creator God and Wyrm (2026-12-07), and Yokai (unreleased) share the same extension hooks (`tools/mod/new-types.h`, rules in `new-types-logic.h`, tested by
+`new-types-test.c`; the first three were checked live under Wine on 2026-12-07). The game knows 22 monster Types, numbered 1 (Dragon) to 22
 (Divine-Beast) in its own order, and gives Spells 23 and Traps 24. A card row keeps the race in 5 bits (`CARD_Prop`'s
 word `b` >> 19), so 25 to 31 fit, and the server's `TYPES` (translate) and `RACES` (profile) give Illusion 25, Creator
-God 26 and Wyrm 27 (EDOPro's `RACE_ILLUSION` 0x2000000, `RACE_CREATORGOD` 0x400000, `RACE_WYRM` 0x800000). What the
+God 26, Wyrm 27 and Yokai 28 (EDOPro's `RACE_ILLUSION` 0x2000000, `RACE_CREATORGOD` 0x400000, `RACE_WYRM` 0x800000, and `RACE_YOKAI` 0x4000000000000000). Yokai stays 64-bit in the engine field query and server profile. Only the packed client row and display commands use 28. What the
 client does with a race of 23 or more, and what the DLL changes (each patch checks the game's bytes first and leaves the
 code alone when they differ):
 
 - **The card panels treat 23 and above as a Spell or Trap.** The duel panel (`0x453740`, which the duel's `0x50B9C0`
   calls) branches at `0x453D06` (`cmp [esp+0x34],0x17; jge`) and later rewrites the race to 23 + subtype at
   `0x4553B8`; the hover panel (`0x455E00`, Edit Deck, the shop, gifts) hides ATK/DEF at `0x4565A5`, and the Trunk's
-  list (`0x464500`) rewrites the race at `0x464654`. Patched: 25 to 27 stay monsters. The Flash movies (`rac < 23`) still read 25 to 27 as a Spell's subtype
-  pictures (25 is a Continuous Spell's ∞), so the hook passes them race 0 (the empty frame the game's Type-less Tokens
+  list (`0x464500`) rewrites the race at `0x464654`. Patched: 25 to 28 stay monsters. The Flash movies (`rac < 23`) still read 25 to 28 as
+  Spell subtype pictures (25 is a Continuous Spell's ∞), so the hook passes them race 0 (the empty frame the game's Type-less Tokens
   show) and draws our picture inside the movie's own race clip: `_root.infwin.race`, the Trunk row's
   `_root.kaban.kbpnl.l0<pos>.race` (its `respond` has 18 arguments, the race tenth) and the field label's
   `_root.mcCard<side × 11 + slot>.mcMonstType`.
@@ -1145,23 +1145,27 @@ code alone when they differ):
   printed one (`0x4FBC75`, `0x4FD7C3`; 0 otherwise): DNA Surgery declaring Wyrm shows it on every monster but Metaphys
   Armed Dragon.
 - **The attack effect** is chosen by race from a table at `0x4F8A60`: patched so Illusion plays Spellcaster's,
-  Creator God Divine-Beast's and Wyrm Dragon's.
+  Creator God plays Divine-Beast's, Wyrm plays Dragon's, and Yokai plays Fiend's.
 - **The declare-a-Type dialog** (`dlg_seltype.swf`): `_root.dialog` holds `labelList` (23 labels, indexed by element),
   `typeMax` 23 and `typeFlag`, the mask the server sends (kind 5's param3: bit n for Type n); a row's `elem` is the
-  answer. The client passes the whole 32-bit mask. At `showDialog` the hook adds two empty labels and the three names,
-  sets `typeMax` to 28, and loads our helper movie (`flash/type-list`) beside it, which swaps each new row's picture
-  (`dialog.list.renderers[i].elemSimbol`) for ours. The answer is the element, 25 to 27.
+  answer. The client passes the whole 32-bit mask. At `showDialog` the hook adds two empty labels and the four names,
+  sets `typeMax` to 29, and loads our helper movie (`flash/type-list`) beside it, which swaps each new row's picture
+  (`dialog.list.renderers[i].elemSimbol`) for ours. The answer is the element, 25 to 28.
 - **Edit Deck's Filter by Type** (`deck_sort_syuzoku.swf`): 22 `listbtn` buttons `_root.swin.lis.klis.l0..l21`; Filter
   sends RaceSearchExecute (`0x467BA0`, and `0x495460` on the other screen) a string of 22 "0"/"1", which the game keeps
   as `GenreFlag` and the movie reads back. The filter itself is `0x417F80` (called only from those two), whose test at
   `0x41805E` (`cmp edx,0x17; jge`) keeps a card when `flags[race - 1]` is set. Our helper movie (`flash/type-filter`,
-  loaded when the movie's `setHelpText` (`0x4F08D0`) runs with the buttons on screen) adds three buttons l22-l24 with
-  the names and pictures, lengthens the scroll and sends 25 characters; the detours of RaceSearchExecute read
-  characters 22-24 and the patched test keeps a card of Type 25-27 when its character is set.
+  loaded when the movie's `setHelpText` (`0x4F08D0`) runs with the buttons on screen) adds four buttons l22-l25 with
+  the names and pictures, lengthens the scroll and sends 26 characters; the detours of RaceSearchExecute read
+  characters 22-25 and the patched test keeps a card of Type 25-28 when its character is set. Old saved selections
+  retain their three extension flags, with Yokai unselected.
 
 Our pictures (`tools/mod/art/type-*.svg` for the panels and lists, `field-*.svg` for the field label) are drawn at
 64x64 and shown at 25%, written to `%TEMP%` as the ∞ pictures are. The Types never reach a Spell or Trap: their rows
 keep 23 and 24.
+
+In manga mode (the **Anime cards** setting), the engine adds Yokai to its declaration mask even when no Yokai script
+has loaded. Printed mode does not offer it. The same mask is used by the bot's replay copies.
 
 ## Data formats
 

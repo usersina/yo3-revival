@@ -462,7 +462,7 @@ impl Session {
                 monsters.push(json!({ "controller": controller, "sequence": sequence, "position": get(decode::QUERY_POSITION),
                     "level": get(decode::QUERY_LEVEL), "attack": get(decode::QUERY_ATTACK), "defense": get(decode::QUERY_DEFENSE),
                     "base_attack": get(decode::QUERY_BASE_ATTACK), "base_defense": get(decode::QUERY_BASE_DEFENSE),
-                    "attribute": get(decode::QUERY_ATTRIBUTE), "race": get(decode::QUERY_RACE), "type": get(decode::QUERY_TYPE) }));
+                    "attribute": get(decode::QUERY_ATTRIBUTE), "race": card.race, "type": get(decode::QUERY_TYPE) }));
             }
         }
         // What lasting effects of the field's cards apply to which monster, for the client's markers.
@@ -585,7 +585,7 @@ impl Session {
                     json!({ "code": get(decode::QUERY_CODE), "position": get(decode::QUERY_POSITION), "level": get(decode::QUERY_LEVEL),
                         "attack": get(decode::QUERY_ATTACK), "defense": get(decode::QUERY_DEFENSE), "base_attack": get(decode::QUERY_BASE_ATTACK),
                         "base_defense": get(decode::QUERY_BASE_DEFENSE), "attribute": get(decode::QUERY_ATTRIBUTE),
-                        "race": get(decode::QUERY_RACE), "counters": counters })
+                        "race": c.race.unwrap_or(0), "counters": counters })
                 })).collect())
             };
             let list = |v: Vec<Json>| -> Vec<Json> { v.into_iter().filter(|c| !c.is_null()).collect() };

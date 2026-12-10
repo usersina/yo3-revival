@@ -2533,6 +2533,12 @@ Summoned.
 | MSG_ANNOUNCE_NUMBER {options}          | kind 11, DuelSelectNumberDialog (`0x4C6430`, `dlg_selnum.swf`), "Declare @3monster@0 level." (280) for levels, else none                                                                                                                                                                                         | max << 24 \| step << 20 \| min << 16 \| format: 302 "%d000LP" counts in thousands, 303 "%d00LP" in hundreds, other formats (283 "%d") in ones (`dialog.numMin`, `numMax`, `step`)                                                                                                                                                  | the number in those units (`0x4C66D0`)           | confirmed (live) |
 | MSG_ANNOUNCE_CARD {opcodes}            | the card list `0x37 {player, 0x4C, 0}`: DuelCardListDialogEx (`0x5131E0`, `dlg_cardlistex.swf`) lists the client's own card database with a name search ("Input text.", Filter); kinds `0x4C`–`0x4F` pick its filter (CardDuelFilter `0x4976A0`: any card, no extra deck monsters, main deck monsters, monsters) | —                                                                                                                                                                                                                                                                                                                                  | the card's Konami id (`0x4C8290`, id & `0x3FFF`) | confirmed (live) |
 
+Yokai is Type 28 for the client. The field record and type selection mask use the client's number and bit 28
+respectively. The engine's field query and declaration reply retain bit 62. The Type 28 selection round-trip is
+covered by `declaring_yokai_uses_client_bit_28_without_truncating_engine_bit_62`; the dialog uses the same
+`dlg_seltype.swf` element and mask path as Types 25–27. Confirmed live with Abyssal Designator in manga mode:
+choosing Yokai returned `DLGResult=28`, the core accepted `1 << 62`, and the duel returned to Main Phase.
+
 The answers carry EDOPro's terms: the type's and attributes' RACE_/ATTRIBUTE_ bits, the number's index among the
 options (the smallest at least as large as the one picked: the engine may list them largest first, Card Trooper's
 3, 2, 1), and a card by Konami id, which the engine turns into a passcode; races go to the core as one 64-bit value. Several types at once and numbers out of the dialog's range are asked in steps (above). The CPU names a card
