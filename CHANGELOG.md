@@ -25,11 +25,15 @@ Older entries describe their release at the time. For current setup, use the [RE
   what keeps each deck from the duel.
 - **Each character has their own duel music.** A duel against the computer opens with the character's own track of
   the game's eight, instead of whichever came next.
-- **Kaiba Corporation's list has a scrollbar.** With more than 10 characters on a tab, the scrollbar beside the list
-  shows and works, so you can see there are more.
+- **Character lists have a scrollbar.** In Kaiba Corporation and the Tag Duel Hall's character picker, with more than
+  10 characters on a tab, the scrollbar beside the list shows and works, so you can see there are more.
 - **More titles to earn.** MR. 1 TURN SURRENDER, KING OF DESTRUCTION (win in one turn from your opponent's full LP),
   MARITIME PILOT (10 friends), Jaden's second titles (THE SEEKER OF TRUTH, TRUE JADEN FAN, MAGNET FOR DESTRUCTION) and
   Jim Crocodile Cook's three can now be earned.
+- **The Tag Duel Hall's banlist list behaves.** In the deck picker, the list of banlists is no longer see-through, the
+  card under it no longer opens in the card window while you point at a banlist, and a click anywhere else closes it.
+- **Duelists react when their ace is destroyed.** A destroyed card now shows its cut-in, and when it is the duelist's
+  ace monster or trump card they react to it, as in the original game.
 
 ## v0.1.55 (2026-12-10)
 

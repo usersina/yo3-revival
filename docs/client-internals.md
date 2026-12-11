@@ -1355,11 +1355,36 @@ Normal Summon, Dartz's draw and Set). The designer's side: [which set plays when
   first CARD_Prop row. The server sends every NPC's (`engine/added/npcs/` `ace`/`trump`, the card's first row); live
   2026-11-30, Kaiba's Blue-Eyes attack played "Go! Blue-Eyes White Dragon!! … Burst Stream of Destruction!!" (24) where it had
   played "Take this!" (4). The server's own "ace" and "trump" chat lines are separate (`banter.rs`).
-- Open: what sets the surprise (18).
+- **The surprise (18).** Its only writer is duel command `0x23` {player, zone, uid} (CardLose, DuelScene `0x514290`, moment
+  stored at `0x5149A4`): the card by uid (`0x500470`), its cut-in (effect `0x2F`; from the hand `0x4E5540`, else `0x4E5410`),
+  and when the card's row is the duelist's `ace_monster` or `trump_card` and `0x505EA0` says the cut-in may play (`0x514A15`,
+  2) motion 17 (`shock_00`) or line 18. Konami's logs send it before the destroyed card's CardVanish with the same player,
+  zone and uid (105 in 60 duels). The server sends it before every destruction's CardVanish since Unreleased
+  (`translate_contract.rs` `a_destroyed_card_shatters_only_when_its_actual_move_confirms_it`).
 
 ### Avatar parts
 
 Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the preferred image base's).
+
+- **`avatar1`'s slots** (mapped 2026-12-11: big-endian u16s, slot n at byte 2n; the field copier `0x42CA60`):
+
+  | Slot | Holds | Status |
+  | --- | --- | --- |
+  | 0 | sex | confirmed |
+  | 1 | Hair Front | confirmed |
+  | 2 | Facial Accessory 1 | confirmed |
+  | 3 | nothing found | unknown |
+  | 4 | Eyes | confirmed |
+  | 5 | Mouth | confirmed |
+  | 6 | Clothes | confirmed |
+  | 7 | Hair Back | confirmed |
+  | 8 | Duel Disk | confirmed |
+  | 9 | Facial Accessory 2 | confirmed |
+  | 10 | skin tone 0-2 | likely |
+  | 11-13 | hair colour R, G, B (to the viewer's `+0x150`, `0x42B6E0`) | likely |
+  | 14-16 | eye colour R, G, B (to `+0x154`, `0x42B7D0`) | likely |
+  | 17-35 | the cut-in motion picks (`0x4DBDE0` copies 19) | confirmed |
+  | 36-40 | read only by `0x429210` | likely part of the picks |
 
 - **Files.** `mh`/`fh` hair, `mf`/`ff` face (with eyes `me`, mouth), `mb`/`fb` body and clothes, `ma`/`fa` and `gl`
   accessories and glasses, `dd` duel disks; textures `mh0100.png` (style + colour digit), 256x256 for body, hair and face,

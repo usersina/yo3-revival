@@ -261,7 +261,7 @@ once: an avatar whose hair style the DLL no longer supplied came back as the def
 ## Motion sets, female items, the file lookup
 
 - **Motion sets.** Avatar Settings' Animation button lists Type A, Type B, Type C and Customize ("Set Animations of
-  Duelist cut-in sequences"); `avatar1` entries 17-40 are the 24 per-sequence picks. The cut-in (`CutinForNPC`, `0x4E3040`)
+  Duelist cut-in sequences"); `avatar1` entries 17-40 are the 24 per-sequence picks (17-35 copied by `0x4DBDE0`; [all slots](client-internals.md#avatar-parts)). The cut-in (`CutinForNPC`, `0x4E3040`)
   loads all three companion files by the avatar's sex: `mmaster_a.mdl` from table index 4 + sex (`0x4E31AE`), `mmaster_b.mdl`
   from 6 + sex, and `mmaster_e.mdl` from 10 + sex (`0x4E3239`), each with its 53 sets in the NPC bodies' order and every
   joint animated. So a player's motion is chosen by Type/Customize per sequence; a set plays alone (sets are complete
