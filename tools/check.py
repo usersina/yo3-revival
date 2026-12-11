@@ -30,6 +30,7 @@ PY = [
     'tools/mod/test_fixture_layout.py',
     'tools/mod/test_winmm_exports.py',
     'tools/mod/test_infinity_pictures.py',
+    'tools/mod/test_make_flash.py',
     'tools/client/test_vclient.py',
     'tools/client/test_duel_state.py',
     'tools/client/test_ui_scenario.py',

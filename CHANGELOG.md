@@ -30,6 +30,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   the game's eight, instead of whichever came next.
 - **Character lists have a scrollbar.** In Kaiba Corporation and the Tag Duel Hall's character picker, with more than
   10 characters on a tab, the scrollbar beside the list shows and works, so you can see there are more.
+- **No more "Npc Name" in the character lists** ([#135](https://github.com/usersina/yo3-revival/issues/135)). Hovering
+  or clicking characters in Kaiba Corporation's list could show "Npc Name" on a row for a moment; the rows now keep
+  their names, in the Tag Duel Hall's picker too.
 - **More titles to earn.** MR. 1 TURN SURRENDER, KING OF DESTRUCTION (win in one turn from your opponent's full LP),
   MARITIME PILOT (10 friends), Jaden's second titles (THE SEEKER OF TRUTH, TRUE JADEN FAN, MAGNET FOR DESTRUCTION) and
   Jim Crocodile Cook's three can now be earned.

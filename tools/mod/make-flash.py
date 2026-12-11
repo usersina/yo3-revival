@@ -18,11 +18,15 @@ Usage:
                            header
   make-flash.py --check    exit 1 when the header is not made from the SWFs kept in tools/mod/flash/ (no ffdec)
 
+A script may share code with others: a line `#include "shared/FILE.as"` (a path under tools/mod/flash/) is replaced by
+that file's text before compiling (shared/npc-list.as: the game's character list, in kaiba-tag and tag-team).
+
 The SWF before compiling: version 8 (AS2), 1024x768, 30 fps, one frame with an empty DoAction that ffdec fills."""
 import sys as _sys
 if _sys.argv[1:2] in (["-h"], ["--help"]):
     print(__doc__); raise SystemExit(0)
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -59,6 +63,22 @@ def blank():
     return b"FWS" + bytes([8]) + struct.pack("<I", 8 + len(body)) + body
 
 
+INCLUDE = re.compile(r'^#include "([^"]+)"[ \t]*$', re.M)
+
+
+def expand(text, root=FLASH, seen=()):
+    """The script with each `#include "PATH"` line replaced by the file at root/PATH (itself expanded)."""
+    def one(match):
+        path = os.path.normpath(os.path.join(root, match.group(1)))
+        if not path.startswith(os.path.normpath(root) + os.sep) or not os.path.isfile(path):
+            sys.exit("make-flash.py: #include %s: no such file under %s" % (match.group(1), root))
+        if path in seen:
+            sys.exit("make-flash.py: #include %s includes itself" % match.group(1))
+        with open(path, encoding="utf-8") as f:
+            return expand(f.read(), root, seen + (path,)).rstrip("\n")
+    return INCLUDE.sub(one, text)
+
+
 def compile_movie(name):
     ffdec = shutil.which("ffdec")
     if not ffdec:
@@ -68,7 +88,17 @@ def compile_movie(name):
         with open(empty, "wb") as f:
             f.write(blank())
         out = os.path.join(FLASH, name + ".swf")
-        run = subprocess.run([ffdec, "-importScript", empty, out, os.path.join(FLASH, name)], capture_output=True, text=True)
+        scripts = os.path.join(tmp, name)
+        shutil.copytree(os.path.join(FLASH, name), scripts)
+        for folder, _, files in os.walk(scripts):
+            for file in files:
+                if file.endswith(".as"):
+                    path = os.path.join(folder, file)
+                    with open(path, encoding="utf-8") as f:
+                        text = f.read()
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(expand(text))
+        run = subprocess.run([ffdec, "-importScript", empty, out, scripts], capture_output=True, text=True)
         if run.returncode != 0 or not os.path.isfile(out):
             sys.exit("make-flash.py: ffdec could not compile %s:\n%s%s" % (name, run.stdout, run.stderr))
 
