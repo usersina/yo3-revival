@@ -345,6 +345,19 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_pressed(BYTE
     starter_log("[YO3 MOD] tag hall: pressed\r\n");
 }
 
+/* YO3Donate(): the "coming soon" note's Donate button (the map's Arcade and Team Meeting Place) opens the project's
+ * donation page in the player's browser: always this address, never one from the movie. The same page as Desktop's
+ * Support us (crates/yo3-desktop/src/app.rs DONATE) and .github/FUNDING.yml. */
+static const char tag_donate_url[]="https://donatr.ee/usersina/";
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_donate(BYTE *params) {
+    (void)params;
+    HMODULE shell=LoadLibraryA("shell32.dll");
+    typedef HINSTANCE (WINAPI *Open)(HWND,LPCSTR,LPCSTR,LPCSTR,LPCSTR,INT);
+    Open open=shell ? (Open)(void *)GetProcAddress(shell,"ShellExecuteA") : NULL;
+    INT_PTR r=open ? (INT_PTR)open(NULL,"open",tag_donate_url,NULL,NULL,SW_SHOWNORMAL) : 0;
+    starter_log(r>32 ? "[YO3 MOD] coming soon: opened the donation page\r\n" : "[YO3 MOD] coming soon: could not open the donation page\r\n");
+}
+
 /* A GET on the server's Tag Duel Hall routes through the launcher's relay (/session/<cookie>/web/tag/...): the reply's
  * body in `body`, its length, or -1. */
 static int tag_hall_get(const char *route, char *body, int size) {
@@ -651,6 +664,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_accept_original(handler,processor);
     if(!processor) return;
     tag_hall_register(processor,"YO3TagHall",(void *)tag_hall_pressed);
+    tag_hall_register(processor,"YO3Donate",(void *)tag_hall_donate);
     tag_hall_register(processor,"YO3TagRoster",(void *)tag_hall_roster);
     tag_hall_register(processor,"YO3TagDuel",(void *)tag_hall_duel);
     tag_hall_register(processor,"YO3TagDecks",(void *)tag_hall_decks);

@@ -26,6 +26,7 @@ COPY crates crates
 # Files the crates embed at compile time from outside crates/ (tools/containers/test_server_image_inputs.py).
 COPY tools/mod/flash/tag-team.swf tools/mod/flash/kaiba-tag.swf tools/mod/flash/
 COPY tools/mod/art/tag-duel tools/mod/art/tag-duel
+COPY tools/mod/art/coming-soon tools/mod/art/coming-soon
 ARG YO3_BUILD_VERSION=dev
 ARG YO3_BUILD_COMMIT=unknown
 # Keep local builds conservative; CI benchmarks and selects concurrency for its own runner.

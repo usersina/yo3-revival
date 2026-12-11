@@ -759,11 +759,19 @@ which moves `bg_menu` to y 38; the team screen reads that for its 600-pixel layo
 `btn0`-`btn4` and `btn7`, their `sw` frames `btn5`/`btn6` have the larger tile and an empty balloon, and the game
 ships no screen for either. The hall's movie gives these game buttons the handlers `sisetuStart` would (they are the
 game's clips, so they get mouse events, unlike ours inside `bg_menu`): `gray` frame 2, `sw` at `btnN` with the balloon's
-`comment` named each frame, the sounds and a help line; a click opens our "Coming Soon" note, `_root.yo3Soon` at depth
-9050. A clip that high on `_root` gets mouse events (live: its OK button's `onRelease`, a dimming clip whose empty
-`onRelease` takes the clicks around the panel). While it shows, the other tiles' handlers are set aside (as the game
-blanks a tile's while its screen opens) and put back when it closes (OK, Escape, Enter, Space, or `bg_menu.enabled`
-going false when the menu bar opens a screen).
+`comment` named each frame, the sounds and a help line; a click opens our "Coming Soon (ish)" note, `_root.yo3Soon` at
+depth 9050: the owner's "ARTWORK NOT FOUND" card (`yo3_budget-went-to-blue-eyes.png`, written by the launcher among the
+screen files, `added::MAP_PICTURES`, 300×435 shown at half), a joke, Donate and Maybe later, drawn as Desktop's dialogs
+are (`docs/launcher-style.md`: the chrome frame with bolts, the navy title strip with its close control, the light body,
+the kit's chamfered navy and silver buttons, the web mark on Donate) with the game's `$DefaultFont`, Barlow not being
+in the game. A clip that high on `_root`
+gets mouse events (live: its buttons' `onRelease`, a dimming clip whose empty `onRelease` takes the clicks around the
+panel). Donate calls the FxDelegate callback `YO3Donate` (`tag-hall.h`), which opens the fixed donation page with
+`ShellExecuteA` (never an address from the movie). While the note shows, the other tiles' handlers are set aside (as
+the game blanks a tile's while its screen opens) and put back when it closes (its buttons, the close control, Escape, or
+`bg_menu.enabled` going false when the menu bar opens a screen). To try Donate on a private client without a browser
+reaching the desktop, point that prefix's `HKCU\Software\Wine\WineBrowser` `Browsers` value at a script that logs its
+argument.
 
 **The team screen's pictures** (the owner's design, 2026-12-04: `tools/mod/art/tag-duel/`) are PNGs a movie loads by a
 relative name, as it loads faces (`../face/...`): the launcher writes them as `data/gfx/yo3_NAME.png` among the screen

@@ -306,12 +306,15 @@ hall.yo3Opened = function (text) {
 // the Team Meeting Place (11007, help 11027 "Exchange information with a team member."). main.swf's sisetuStart wires
 // btn0-btn4 and btn7 only, and the game ships no screen for either (docs/client-internals.md, "The map"). They get the
 // other tiles' hover (the larger tile, its name balloon, the others greyed, the sounds and the help line) and a click
-// opens a "coming soon" note of ours.
+// opens a "coming soon" note of ours: the owner's "ARTWORK NOT FOUND" card (Budget went to Blue-Eyes), a joke, and a
+// Donate button (the DLL opens the project's donation page).
 var SOON = [
     {btn: 5, name: "Arcade", help: "Arcade: minigames, coming soon.",
-     text: "Minigames are coming to the Arcade in a future update. Check back soon!"},
+     text: "We had big plans for the Arcade. Then the budget went to Blue-Eyes.",
+     pitch: "Donating might speed things up. We'll hide it from Kaiba."},
     {btn: 6, name: "Team Meeting Place", help: "Team Meeting Place: a board for your team, coming soon.",
-     text: "A place to leave news and plans for your team is coming in a future update. Check back soon!"}
+     text: "The Team Meeting Place was next on the list. Then Kaiba bought another Blue-Eyes.",
+     pitch: "Donating might speed things up, before he buys a fourth."}
 ];
 // The larger tile's name balloon (the hover clip's frame "btnN" draws it; its `comment` field appears on the balloon's
 // ninth frame and is empty for these two): named while pointed at.
@@ -368,7 +371,8 @@ soonWatch.onEnterFrame = function () {
     }
 };
 
-// The note: a panel in the duel screens' colours over a dimmed map, the tile's name, a line and OK. While it shows the
+// The note: a dialog in Desktop's style over the darkened map, the tile's name, the card, the joke, Donate and Maybe
+// later. While it shows the
 // map's other tiles are off (their handlers set aside, as the game blanks a tile's while its screen opens) and put
 // back when it closes.
 var stashed = null;
@@ -383,6 +387,147 @@ function textField(mc, name, d, x, y, ww, hh, html) {
     t.htmlText = html;
     return t;
 }
+// The note is drawn as Desktop's dialogs are (docs/launcher-style.md, crates/yo3-skin): a silver chrome frame with four
+// bolts, a navy title strip with stripes, a cyan line and the close control, a light-grey body with dark text, and
+// chamfered buttons with a silver rim: navy for the main action (rightmost), light silver for the way out left of it.
+var NAVY_TOP = 0x4a63b5;
+var NAVY = 0x26306a;
+var NAVY_LOW = 0x1b2357;
+var NAVY_BASE = 0x2b3779;
+var CHROME_LIGHT = 0xf4f6f8;
+var CHROME = 0xaab3bd;
+var CHROME_DARK = 0x7b848f;
+var CHROME_EDGE = 0x4c545e;
+var PANEL_TOP = 0xf1f1f1;
+var PANEL = 0xd4d4d4;
+var PANEL_LOW = 0xbebebe;
+var ROW_ALT = 0xd9d9d9;
+var STRIP_TOP = 0x11507f;
+var STRIP = 0x063058;
+var STRIP_LOW = 0x021a33;
+var GLOW = 0x43b6ff;
+var INK = 0x1b2130;
+var INK_SOFT = 0x4d5566;
+var CLOSE = 0xc4383a;
+// `c` mixed toward `to` by `t` (0-1), as the kit's `mix`.
+function mix(c, to, t) {
+    var r = (c >> 16) & 255;
+    var g = (c >> 8) & 255;
+    var bl = c & 255;
+    r = Math.round(r + (((to >> 16) & 255) - r) * t);
+    g = Math.round(g + (((to >> 8) & 255) - g) * t);
+    bl = Math.round(bl + ((to & 255) - bl) * t);
+    return (r << 16) | (g << 8) | bl;
+}
+// A vertical gradient over x,y,ww,hh: colours at ratios 0-1.
+function vertical(mc, x, y, ww, hh, colours, at) {
+    var alphas = [];
+    var ratios = [];
+    for (var i = 0; i < colours.length; i++) {
+        alphas.push(100);
+        ratios.push(Math.round(at[i] * 255));
+    }
+    mc.beginGradientFill("linear", colours, alphas, ratios, box(x, y, ww, hh, Math.PI / 2));
+}
+// A rectangle with rounded corners (radius r), its path only.
+function rounded(mc, x, y, ww, hh, r) {
+    mc.moveTo(x + r, y);
+    mc.lineTo(x + ww - r, y);
+    mc.curveTo(x + ww, y, x + ww, y + r);
+    mc.lineTo(x + ww, y + hh - r);
+    mc.curveTo(x + ww, y + hh, x + ww - r, y + hh);
+    mc.lineTo(x + r, y + hh);
+    mc.curveTo(x, y + hh, x, y + hh - r);
+    mc.lineTo(x, y + r);
+    mc.curveTo(x, y, x + r, y);
+}
+// The kit's button outline: a rectangle with its corners cut by `cut`.
+function chamfer(mc, x, y, ww, hh, cut) {
+    mc.moveTo(x + cut, y);
+    mc.lineTo(x + ww - cut, y);
+    mc.lineTo(x + ww, y + cut);
+    mc.lineTo(x + ww, y + hh - cut);
+    mc.lineTo(x + ww - cut, y + hh);
+    mc.lineTo(x + cut, y + hh);
+    mc.lineTo(x, y + hh - cut);
+    mc.lineTo(x, y + cut);
+    mc.lineTo(x + cut, y);
+}
+// A button of the note, as the kit's pill: navy (main) or light silver (quiet), lighter with a cyan glow under the
+// pointer, darker while pressed; `web` adds the mark of a control that opens a web page (an arrow leaving a box).
+function noteButton(note, name, d, x, y, ww, hh, label, main, web) {
+    var bt = note.createEmptyMovieClip(name, d);
+    bt._x = x;
+    bt._y = y;
+    var ink = main ? 0xffffff : NAVY;
+    var faces = main ? [NAVY_TOP, NAVY, NAVY_LOW, NAVY_BASE] : [0xffffff, PANEL_TOP, ROW_ALT, PANEL_TOP];
+    bt.paint = function (state) {
+        this.clear();
+        var cut = (hh - 4) * 0.32;
+        if (state != "normal") {
+            this.lineStyle(3, GLOW, 55);
+            chamfer(this, 2, 2, ww - 4, hh - 4, cut);
+            this.lineStyle();
+        }
+        vertical(this, 2, 2, ww - 4, hh - 4, [CHROME_LIGHT, CHROME, CHROME_DARK, CHROME_LIGHT], [0, 0.45, 0.55, 1]);
+        chamfer(this, 2, 2, ww - 4, hh - 4, cut);
+        this.endFill();
+        var f = [];
+        for (var i = 0; i < 4; i++) {
+            f.push(state == "pressed" ? mix(faces[i], 0x000000, 0.22) : (state == "hover" ? mix(faces[i], 0xffffff, 0.14) : faces[i]));
+        }
+        var fc = cut * (hh - 8) / (hh - 4);
+        this.lineStyle(1, CHROME_EDGE, 80);
+        vertical(this, 4, 4, ww - 8, hh - 8, f, [0, 0.49, 0.51, 1]);
+        chamfer(this, 4, 4, ww - 8, hh - 8, fc);
+        this.endFill();
+        this.lineStyle();
+        var down = state == "pressed" ? 1 : 0;
+        this.label._y = (hh - 22) / 2 + down;
+        if (web) {
+            var sz = hh * 0.2;
+            var cx = this.markX;
+            var cy = hh / 2 + down;
+            this.lineStyle(1.6, ink, 100);
+            this.moveTo(cx - sz * 0.1, cy - sz);
+            this.lineTo(cx - sz, cy - sz);
+            this.lineTo(cx - sz, cy + sz);
+            this.lineTo(cx + sz, cy + sz);
+            this.lineTo(cx + sz, cy + sz * 0.1);
+            this.moveTo(cx + sz * 0.25, cy - sz);
+            this.lineTo(cx + sz, cy - sz);
+            this.lineTo(cx + sz, cy - sz * 0.25);
+            this.moveTo(cx + sz, cy - sz);
+            this.lineTo(cx, cy);
+            this.lineStyle();
+        }
+    };
+    var colour = main ? "#FFFFFF" : "#26306A";
+    var t = textField(bt, "label", 1, 0, (hh - 22) / 2, ww, 22,
+        "<p align=\"center\"><font face=\"$DefaultFont\" size=\"14\" color=\"" + colour + "\"><b>" + label + "</b></font></p>");
+    if (web) {
+        // The words and the mark centred together.
+        var words = t.textWidth;
+        var mark = hh * 0.4;
+        var gap = hh * 0.22;
+        t._x = (ww - (words + gap + mark)) / 2 - (ww - words) / 2;
+        bt.markX = (ww - (words + gap + mark)) / 2 + words + gap + mark / 2;
+    }
+    bt.paint("normal");
+    bt.onRollOver = function () {
+        GD.call("playSE", ["SE_FOCUS"]);
+        this.paint("hover");
+    };
+    bt.onRollOut = bt.onDragOut = function () {
+        this.paint("normal");
+    };
+    bt.onPress = function () {
+        this.paint("pressed");
+    };
+    return bt;
+}
+// The thanks on the help line after Donate (the DLL opens the project's donation page: YO3Donate, tag-hall.h).
+var THANKS = "Thank you! The donation page opens in your browser.";
 function openSoon(entry) {
     closeSoon(false);
     _root.yo3SoonOpen = true;
@@ -392,55 +537,133 @@ function openSoon(entry) {
         stashed[b] = {btn: btn, r: btn.onRelease, o: btn.onRollOver, u: btn.onRollOut, d: btn.onDragOut};
         btn.onRelease = btn.onRollOver = btn.onRollOut = btn.onDragOut = undefined;
     }
-    var W = 400;
-    var H = 170;
+    // Desktop's dialog width (470), centred on the 1024 frame and high enough for its 600-pixel layout.
+    var RIM = 6;
+    var STRIP_H = 30;
+    var W = 470;
+    var H = RIM + STRIP_H + 12 + 218 + 14 + RIM;
     var X = 512 - W / 2;
-    var Y = 300 - H / 2;
+    var Y = 290 - H / 2;
     var note = _root.createEmptyMovieClip("yo3Soon", 9050);
-    // The dimmed map, which also takes the clicks around the panel.
+    // The darkened screen, which also takes the clicks around the dialog.
     var dim = note.createEmptyMovieClip("dim", 1);
     rect(dim, -1024, -768, 3072, 2304, 0x000000, 45);
     dim.onRelease = function () {};
     dim.useHandCursor = false;
-    var panel = note.createEmptyMovieClip("panel", 2);
-    panel.lineStyle(2, 0x5AB4E6, 100);
-    rect(panel, X, Y, W, H, 0x001A33, 96);
-    panel.lineStyle();
-    rect(panel, X + 2, Y + 2, W - 4, 32, 0x0B3A66, 100);
-    textField(note, "title", 3, X + 14, Y + 6, W - 28, 28,
-        "<font face=\"$DefaultFont\" size=\"16\" color=\"#FFFFFF\"><b>" + entry.name + "</b></font>");
-    textField(note, "soon", 4, X + 14, Y + 44, W - 28, 22,
-        "<font face=\"$DefaultFont\" size=\"15\" color=\"#FFE08A\"><b>Coming Soon</b></font>");
-    textField(note, "body", 5, X + 14, Y + 68, W - 28, 50,
-        "<font face=\"$DefaultFont\" size=\"13\" color=\"#D6E6F2\">" + entry.text + "</font>");
-    var ok = note.createEmptyMovieClip("ok", 6);
-    var BW = 110;
-    var BH = 30;
-    ok._x = 512 - BW / 2;
-    ok._y = Y + H - BH - 12;
-    function paintOk(colour) {
-        ok.clear();
-        ok.lineStyle(1, 0xBFE8FF, 100);
-        rect(ok, 0, 0, BW, BH, colour, 100);
-        ok.lineStyle();
+    var fr = note.createEmptyMovieClip("frame", 2);
+    // Its shadow, the silver rim, the body, the title strip with its stripes and cyan line, the bolts.
+    fr.beginFill(0x000000, 45);
+    rounded(fr, X, Y + 3, W, H, 8);
+    fr.endFill();
+    fr.lineStyle(1, 0xffffff, 55);
+    vertical(fr, X, Y, W, H, [CHROME_LIGHT, CHROME, CHROME_DARK, CHROME, CHROME_EDGE], [0, 0.06, 0.5, 0.94, 1]);
+    rounded(fr, X, Y, W, H, 8);
+    fr.endFill();
+    fr.lineStyle();
+    var BX = X + RIM;
+    var BY = Y + RIM;
+    var BW = W - 2 * RIM;
+    var BH = H - 2 * RIM;
+    fr.lineStyle(1, CHROME_EDGE, 100);
+    vertical(fr, BX, BY, BW, BH, [PANEL_TOP, PANEL, PANEL_LOW], [0, 0.55, 1]);
+    rounded(fr, BX, BY, BW, BH, 3);
+    fr.endFill();
+    fr.lineStyle();
+    vertical(fr, BX, BY, BW, STRIP_H, [STRIP_TOP, STRIP, STRIP_LOW], [0, 0.5, 1]);
+    rounded(fr, BX, BY, BW, STRIP_H, 3);
+    fr.endFill();
+    for (var i = 0; i < 7; i++) {
+        var sx = BX + BW - 52 - i * 9;
+        fr.lineStyle(3, GLOW, 12 + 5 * i);
+        fr.moveTo(sx, BY + 5);
+        fr.lineTo(sx - 9, BY + STRIP_H - 5);
     }
-    paintOk(0x1C5F99);
-    textField(ok, "label", 1, 0, 5, BW, 22,
-        "<p align=\"center\"><font face=\"$DefaultFont\" size=\"14\" color=\"#FFFFFF\"><b>OK</b></font></p>");
-    ok.onRollOver = function () {
-        GD.call("playSE", ["SE_FOCUS"]);
-        paintOk(0x2E86CC);
+    fr.lineStyle();
+    rect(fr, BX, BY + STRIP_H - 1.5, BW, 1.5, GLOW, 90);
+    var bolts = [[X + 16, Y + RIM / 2], [X + W - 16, Y + RIM / 2], [X + 16, Y + H - RIM / 2], [X + W - 16, Y + H - RIM / 2]];
+    for (var k = 0; k < 4; k++) {
+        fr.lineStyle(0.8, CHROME_EDGE, 90);
+        fr.beginGradientFill("radial", [0xffffff, CHROME_EDGE], [100, 100], [0, 255], box(bolts[k][0] - 2.3, bolts[k][1] - 2.3, 4.6, 4.6, 0));
+        fr.moveTo(bolts[k][0] + 2.3, bolts[k][1]);
+        fr.curveTo(bolts[k][0] + 2.3, bolts[k][1] + 2.3, bolts[k][0], bolts[k][1] + 2.3);
+        fr.curveTo(bolts[k][0] - 2.3, bolts[k][1] + 2.3, bolts[k][0] - 2.3, bolts[k][1]);
+        fr.curveTo(bolts[k][0] - 2.3, bolts[k][1] - 2.3, bolts[k][0], bolts[k][1] - 2.3);
+        fr.curveTo(bolts[k][0] + 2.3, bolts[k][1] - 2.3, bolts[k][0] + 2.3, bolts[k][1]);
+        fr.endFill();
+    }
+    fr.lineStyle();
+    // The title, in capitals as Desktop's frame titles, with a dark copy a pixel down for its shadow.
+    var TITLE = "<font face=\"$DefaultFont\" size=\"18\" color=\"#COLOUR\"><b><i>" + entry.name.toUpperCase() + "</i></b></font>";
+    textField(note, "shade", 3, BX + 14, BY + 4, BW - 60, 26, TITLE.split("#COLOUR").join("#000000"))._alpha = 60;
+    textField(note, "title", 4, BX + 13, BY + 3, BW - 60, 26, TITLE.split("#COLOUR").join("#FFFFFF"));
+    // The close control: a cross, red under the pointer.
+    var close = note.createEmptyMovieClip("close", 5);
+    close._x = BX + BW - 40;
+    close._y = BY + 2;
+    close.paint = function (over) {
+        this.clear();
+        rect(this, 0, 0, 34, 26, over ? CLOSE : 0x000000, over ? 100 : 0);
+        this.lineStyle(2, 0xffffff, over ? 100 : 85);
+        this.moveTo(12, 8);
+        this.lineTo(22, 18);
+        this.moveTo(22, 8);
+        this.lineTo(12, 18);
+        this.lineStyle();
     };
-    ok.onRollOut = ok.onDragOut = function () {
-        paintOk(0x1C5F99);
+    close.paint(false);
+    close.onRollOver = function () {
+        this.paint(true);
     };
-    ok.onRelease = function () {
+    close.onRollOut = close.onDragOut = function () {
+        this.paint(false);
+    };
+    close.onRelease = function () {
+        closeSoon(true);
+    };
+    // The owner's "ARTWORK NOT FOUND" card (300 by 435, shown at half), with a thin rim.
+    var CX = BX + 14;
+    var CY = BY + STRIP_H + 12;
+    fr.lineStyle(1, CHROME_EDGE, 100);
+    fr.moveTo(CX - 1, CY - 1);
+    fr.lineTo(CX + 151, CY - 1);
+    fr.lineTo(CX + 151, CY + 219);
+    fr.lineTo(CX - 1, CY + 219);
+    fr.lineTo(CX - 1, CY - 1);
+    fr.lineStyle();
+    var card = note.createEmptyMovieClip("card", 6);
+    card._x = CX;
+    card._y = CY;
+    card._xscale = 50;
+    card._yscale = 50;
+    card.createEmptyMovieClip("pic", 1).loadMovie("yo3_budget-went-to-blue-eyes.png");
+    var TX = CX + 150 + 16;
+    var TW = BX + BW - 14 - TX;
+    textField(note, "soon", 7, TX, CY - 4, TW, 26,
+        "<font face=\"$DefaultFont\" size=\"18\" color=\"#1B2130\"><b>Coming soon (ish)</b></font>");
+    textField(note, "body", 8, TX, CY + 26, TW, 60,
+        "<font face=\"$DefaultFont\" size=\"14\" color=\"#1B2130\">" + entry.text + "</font>");
+    textField(note, "pitch", 9, TX, CY + 96, TW, 60,
+        "<font face=\"$DefaultFont\" size=\"14\" color=\"#4D5566\">" + entry.pitch + "</font>");
+    // The footer's actions: the main one rightmost, the quiet one left of it, level with the card's foot.
+    var BTN_H = 34;
+    var FY = CY + 218 - BTN_H;
+    var DW = 124;
+    var LW = 118;
+    var donate = noteButton(note, "donate", 10, BX + BW - 14 - DW, FY, DW, BTN_H, "Donate", true, true);
+    donate.onRelease = function () {
+        GD.call("playSE", ["SE_CURSOR"]);
+        GD.call("YO3Donate", []);
+        closeSoon(false);
+        GD.call("setHelpText", [THANKS]);
+    };
+    var later = noteButton(note, "later", 11, BX + BW - 14 - DW - 8 - LW, FY, LW, BTN_H, "Maybe later", false, false);
+    later.onRelease = function () {
         closeSoon(true);
     };
     var keys = {};
     keys.onKeyDown = function () {
         var code = Key.getCode();
-        if (code == Key.ESCAPE || code == Key.ENTER || code == Key.SPACE) {
+        if (code == Key.ESCAPE) {
             closeSoon(true);
         }
     };

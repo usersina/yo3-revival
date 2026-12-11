@@ -63,7 +63,7 @@ checks and releases). Keep the root README short; link to those guides for detai
    art (the Anime Collection's, 145x290, made from the owner's original in `logs/artwork/`). The third is `tools/mod/art/`: the project's own pictures shown in
    the game, with their SVG sources: the LP and damage pop-up "∞" the connection DLL draws (compiled into the DLL), and
    the Tag Duel Hall's team screen's (`tag-duel/`, the owner's design: compiled into the launcher, which writes them beside
-   the screen for the DLL to serve).
+   the screen for the DLL to serve), and the map's "coming soon" card (`coming-soon/`, the owner's picture, served the same way).
 7. **Don't disturb a live setup.** The user may have a server on the default ports (7443, 8080; older setups may use
    5730/1213/1214) and a client queued on display `:77`. Never stop, restart or touch them, or their `data/`. For your own checks run a
    dev server on other ports and scratch dirs (see Commands) and the second client (`YO3_INSTANCE=b`, display `:78`).

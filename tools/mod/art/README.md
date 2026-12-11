@@ -107,3 +107,11 @@ The kit's rendering script and its editable-text SVGs stay with the owner's orig
 Artwork refinement v2 (2026-12-04): the title uses two slim accents per side, with no underline; the player silhouette
 has a smooth head and softer cyan rim. Their canvases are unchanged. The team's partner bracket is drawn in the
 movie, attached to the first seat's deck plate and the second portrait's rim, with square nodes only at its endpoints.
+
+## The map's "coming soon" card (`coming-soon/`)
+
+`budget-went-to-blue-eyes.png` is the owner's "ARTWORK NOT FOUND" card ("Budget went to Blue-Eyes."), the note the map's
+Arcade and Team Meeting Place open shows it. It is a raster picture with no SVG source: made from the owner's 1041×1510
+original (kept with the owner) at 300×435, twice the 150×218 the note shows it at, then quantised with
+`pngquant --quality 75-95`. The launcher writes it beside our screens as `data/gfx/yo3_budget-went-to-blue-eyes.png`
+(`added::MAP_PICTURES`). Checked in the game under Wine (2026-12-11).

@@ -804,7 +804,7 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
     let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
     let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
     let mut out = vec![("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)];
-    out.extend(TAG_TEAM_PICTURES.iter().map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
+    out.extend(TAG_TEAM_PICTURES.iter().chain(&MAP_PICTURES).map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
     Ok(out)
 }
 
@@ -825,12 +825,18 @@ pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 12] = [
     ("vs", include_bytes!("../../../tools/mod/art/tag-duel/vs.png")),
 ];
 
+/// The map's pictures (tools/mod/art/coming-soon/, the owner's art): the Arcade's and Team Meeting Place's "coming soon"
+/// note (the Tag Duel Hall's movie, tools/mod/flash/tag-hall) shows the "ARTWORK NOT FOUND" card at half its size.
+pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
+    ("budget-went-to-blue-eyes", include_bytes!("../../../tools/mod/art/coming-soon/budget-went-to-blue-eyes.png")),
+];
+
 /// What [`extend_files`] writes, as part of [`Added::hash`]: 2 added the Anime Collection pack's file and texts, 3 the
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
-/// pictures.
-const FILES_FORMAT: &str = "files 9 ";
+/// pictures, 10 the map's "coming soon" picture.
+const FILES_FORMAT: &str = "files 10 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -1873,6 +1879,13 @@ mod tests {
         assert!(avatar_files(&read, &Added { avatar_items: vec![missing], ..Default::default() }).is_err(), "no such part of ours");
         let bad = AddedAvatarItem { from_model: "own:bad name".into(), ..added.avatar_items[0].clone() };
         assert!(check_avatar_items(&[bad]).is_err());
+    }
+
+    /// The map's "coming soon" card is the owner's picture at twice the 150 by 218 the note shows it at.
+    #[test]
+    fn the_coming_soon_card_is_twice_its_size_on_the_map() {
+        let info = png::Decoder::new(MAP_PICTURES[0].1).read_info().unwrap().info().clone();
+        assert_eq!((info.width, info.height), (300, 435));
     }
 
     /// The team screen's pictures (#97) are transparent PNGs at the frame's 1x, the sizes the screen lays them out by.
