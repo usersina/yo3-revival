@@ -178,6 +178,18 @@ impl App {
         };
         // Singleplayer's key, left in a profile file by an older launcher, moves into the credential store (#23).
         if let Some(backend) = &backend { let settings = settings.clone(); backend.migrate_keys(&|entry, key| backend.mirror_entry(&settings, entry, Some(key))); }
+        // After an update, a game opened directly gets this version's helper and connection DLL without waiting for a
+        // PLAY (#133: a player who only opens yo3.exe kept the old ones), in the background.
+        if settings.setup_complete && settings.direct_start && let Some(backend) = backend.clone() {
+            let settings = settings.clone();
+            std::thread::spawn(move || match backend.refresh_direct(&settings) {
+                Ok(yo3_desktop::direct::Refresh::Refreshed) => backend.diagnostics.line("Direct start: this version's helper and connection DLL are in place"),
+                Ok(yo3_desktop::direct::Refresh::LoaderNeedsPlay) => backend.diagnostics.line("Direct start: this version's helper and connection DLL are in place; the game folder's loader waits for PLAY (it needs permission)"),
+                Ok(yo3_desktop::direct::Refresh::GameOpen) => backend.diagnostics.line("Direct start: the game is open, so its files are refreshed at the next start or PLAY"),
+                Ok(_) => {}
+                Err(error) => backend.diagnostics.warn(&format!("Direct start could not take this version's files: {error:#}")),
+            });
+        }
         let ctx = Ctx { root, backend, store, settings };
         let mut home = home::State::default();
         if let Some(problem) = problem { home.fail(&ctx, problem) }

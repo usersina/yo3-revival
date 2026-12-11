@@ -396,9 +396,10 @@ When a game opened this way couldn't play (its server didn't start or refused th
 says so once, the next time it is open with the game closed, with the technical reason behind **Details**.
 
 **Delete Login Data** on the game's title screen ends this PC's saved sign-in for the server you last played on: the
-server forgets it too, and the game's saved User ID is cleared. Singleplayer has nothing to delete. After an update or
-a changed Wine prefix, the next PLAY refreshes the setup the same way. Choosing another game folder takes it out of the
-old one first.
+server forgets it too, and the game's saved User ID is cleared. Singleplayer has nothing to delete. After an update,
+YO3 Revival's next start gives a game opened this way the new version's files by itself (**since Unreleased**: before,
+that waited for a PLAY), unless the game is open then or the game folder needs permission: then the next PLAY does it,
+as it does after a changed Wine prefix. Choosing another game folder takes it out of the old one first.
 
 ## Help and errors
 

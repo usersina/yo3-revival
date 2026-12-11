@@ -102,7 +102,7 @@ fn backups_in(dir: &Path) -> Vec<Backup> {
 }
 
 #[cfg(not(windows))]
-fn game_pids(settings: &Settings) -> Vec<u32> {
+pub(crate) fn game_pids(settings: &Settings) -> Vec<u32> {
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     let ours = if settings.wine_prefix.is_empty() { home.join(".wine") } else { PathBuf::from(&settings.wine_prefix) };
     pids_in_prefix(&ours)
@@ -133,7 +133,7 @@ fn kill(pid: u32) { let _ = std::process::Command::new("kill").args(["-KILL", &p
 pub(crate) fn kill_pid(pid: u32) { kill(pid) }
 
 #[cfg(windows)]
-fn game_pids(_settings: &Settings) -> Vec<u32> {
+pub(crate) fn game_pids(_settings: &Settings) -> Vec<u32> {
     use windows_sys::Win32::{Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
         System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS}};
     let mut pids = Vec::new();

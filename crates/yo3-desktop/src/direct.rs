@@ -199,6 +199,23 @@ impl DirectProblem {
 /// What Play's automatic setup did (`Backend::auto_direct`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AutoDirect { Ready, NeedsPermission, Skipped(String) }
+/// What Desktop's start did to direct start (`Backend::refresh_direct`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refresh {
+    /// Direct start isn't set up here (or the game folder's `winmm.dll` is another mod's).
+    NotSetUp,
+    /// Already this version's.
+    Current,
+    /// This version's helper, connection DLL and injector are in place, and the game folder's loader too.
+    Refreshed,
+    /// As `Refreshed`, but the game folder's loader changed and the folder needs permission: the next PLAY asks.
+    LoaderNeedsPlay,
+    /// The game is open (its files are in use): the next start of Desktop, or PLAY, does it.
+    GameOpen,
+}
+/// One direct-start change at a time (PLAY's, the tick's, Desktop's start): they copy the same files under the same names.
+static SETUP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn setup_lock() -> std::sync::MutexGuard<'static, ()> { SETUP.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) }
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 struct Stamp { game: String, prefix: String, paths: Vec<PathBuf>, hashes: Vec<String>, ini: String }
 impl Backend {
@@ -365,12 +382,8 @@ impl Backend {
         };
         // The screen size the game opened directly is drawn at (#16): the loader reads it before the game makes its window.
         if let (Some(body), Some(size)) = (body.as_object_mut(), direct_resolution(settings)) { body.insert("resolution".into(), size.into()); }
-        // The anime artwork folder (#60) for the helper, which prepares it and gives it to the game when it asks (#133), as a
-        // Windows path (the helper is a Windows program, under Wine on Linux); made here so it exists to be filled.
-        let art = yo3_launcher::art::folder_in(&self.root);
-        if yo3_launcher::art::prepare(&art).is_ok() && let Ok(named) = windows_path(&art, settings) && let Some(body) = body.as_object_mut() {
-            body.insert("anime_art".into(), named.into());
-        }
+        // The anime artwork folder (#60) for the helper, which prepares it and gives it to the game when it asks (#133).
+        if let (Some(named), Some(body)) = (self.direct_art(settings), body.as_object_mut()) { body.insert("anime_art".into(), named.into()); }
         private_write(&file, body.to_string().as_bytes(), true)?;
         Ok(())
     }
@@ -384,6 +397,7 @@ impl Backend {
     }
     pub fn enable_direct(&self, settings: &Settings) -> anyhow::Result<()> {
         ensure!(!self.game_running(), "Close the game before changing direct-start setup");
+        let _setup = setup_lock();
         self.set_up_direct(settings, Target::Local, true)
     }
     /// The tick "Open the game without the launcher" (setup and Settings): sets it up now, asking Windows for permission
@@ -399,6 +413,7 @@ impl Backend {
     /// Multiplayer's Allow: direct start in a protected game folder for the server just played, with its saved sign-in.
     pub fn enable_direct_signed_in(&self, settings: &Settings, server: &multiplayer::Server) -> anyhow::Result<()> {
         ensure!(!self.game_running(), "Close the game before changing direct-start setup");
+        let _setup = setup_lock();
         self.set_up_direct(settings, Target::SignedIn(server.clone()), true)?;
         self.mirror_sign_in(settings, server);
         Ok(())
@@ -411,6 +426,7 @@ impl Backend {
         self.auto_direct_target(settings, Target::Local)
     }
     pub fn auto_direct_target(&self, settings: &Settings, target: Target) -> AutoDirect {
+        let _setup = setup_lock();
         let result = match self.direct_state(settings) {
             State::Conflict(reason) => return AutoDirect::Skipped(reason),
             // Already in place: only the saved connection follows this Play (no Wine registry round trip).
@@ -434,16 +450,8 @@ impl Backend {
         let [helper, dll, injector] = self.stable_components()?;
         // After the helper's copy is in place: under Wine it copies Singleplayer's key into the prefix's store (#23).
         self.direct_profile(settings, target)?;
-        let state = self.root.join("profiles"); let file = state.join("loader.ini");
-        let mut ini = String::from("[revival]\r\n");
-        let profile = state.join("direct.json"); let logs = self.root.join("logs/sessions");
-        let values = windows_paths(&[&helper, &injector, &dll, &profile, &state, &logs], settings)?;
-        for (key, value) in ["launcher", "injector", "dll", "profile", "state", "logs"].into_iter().zip(values) {
-            ensure!(!value.contains(['\r', '\n']), "Invalid setup path"); ini.push_str(&format!("{key}={value}\r\n"));
-        }
-        ini.push_str(&format!("sha256={}\r\n", hash(&regular(&dll)?)));
-        let bytes: Vec<u8> = std::iter::once(0xfeffu16).chain(ini.encode_utf16()).flat_map(u16::to_le_bytes).collect();
-        private_write(&file, &bytes, true)?;
+        let file = self.write_loader_ini(settings, &helper, &injector, &dll)?;
+        let state = self.root.join("profiles");
         if let Err(error) = install_files(game, &source) {
             if elevate && error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
                 ensure!(crate::privileged::request_loader(game, false)? == crate::privileged::PermissionResult::Applied, "Direct-start installation cancelled");
@@ -453,8 +461,61 @@ impl Backend {
         private_write(&state.join("direct-setup.json"), &serde_json::to_vec(&self.direct_stamp(settings)?)?, true)?;
         Ok(())
     }
+    /// `profiles/loader.ini`, what the game folder's loader reads (UTF-16): where the helper, injector, connection DLL,
+    /// profile, state and logs are, and the DLL's hash, which the loader checks before it loads it.
+    fn write_loader_ini(&self, settings: &Settings, helper: &Path, injector: &Path, dll: &Path) -> anyhow::Result<PathBuf> {
+        let state = self.root.join("profiles"); let file = state.join("loader.ini");
+        let mut ini = String::from("[revival]\r\n");
+        let profile = state.join("direct.json"); let logs = self.root.join("logs/sessions");
+        let values = windows_paths(&[helper, injector, dll, &profile, &state, &logs], settings)?;
+        for (key, value) in ["launcher", "injector", "dll", "profile", "state", "logs"].into_iter().zip(values) {
+            ensure!(!value.contains(['\r', '\n']), "Invalid setup path"); ini.push_str(&format!("{key}={value}\r\n"));
+        }
+        ini.push_str(&format!("sha256={}\r\n", hash(&regular(dll)?)));
+        let bytes: Vec<u8> = std::iter::once(0xfeffu16).chain(ini.encode_utf16()).flat_map(u16::to_le_bytes).collect();
+        private_write(&file, &bytes, true)?;
+        Ok(file)
+    }
+    /// Desktop's start, after an update: a game opened directly gets this version's helper, connection DLL and injector
+    /// (and `loader.ini` naming the DLL's hash) without waiting for a PLAY, so a player who only opens `yo3.exe` gets the
+    /// fixes too (#133's added cards came with v0.1.55's helper, which needed a PLAY first). What it plays stays:
+    /// `direct.json` keeps its server and only gets the anime artwork folder named as this version names it. The game
+    /// folder's loader is refreshed only when that needs no permission, else the next PLAY asks, as before. Nothing
+    /// happens when direct start isn't set up here, belongs to another mod, or the game is open (its files are in use).
+    pub fn refresh_direct(&self, settings: &Settings) -> anyhow::Result<Refresh> {
+        let game = Path::new(&settings.game_dir);
+        if !self.root.join("profiles/loader.ini").is_file() || !game.join(RECEIPT).exists() { return Ok(Refresh::NotSetUp) }
+        let _setup = setup_lock();
+        match self.direct_state(settings) {
+            State::Enabled => return Ok(Refresh::Current),
+            State::Disabled | State::Conflict(_) => return Ok(Refresh::NotSetUp),
+            State::NeedsRepair(_) => {}
+        }
+        if self.game_running() || !crate::singleplayer::game_pids(settings).is_empty() { return Ok(Refresh::GameOpen) }
+        let [helper, dll, injector] = self.stable_components()?;
+        self.write_loader_ini(settings, &helper, &injector, &dll)?;
+        let profile = self.root.join("profiles/direct.json");
+        let mut body: serde_json::Value = serde_json::from_slice(&regular(&profile)?).context("The direct-start profile is unreadable")?;
+        if let (Some(fields), Some(art)) = (body.as_object_mut(), self.direct_art(settings)) { fields.insert("anime_art".into(), art.into()); }
+        private_write(&profile, body.to_string().as_bytes(), true)?;
+        match install_files(game, &self.loader_source()?) {
+            Ok(()) => {}
+            Err(error) if error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) => return Ok(Refresh::LoaderNeedsPlay),
+            Err(error) => return Err(error),
+        }
+        private_write(&self.root.join("profiles/direct-setup.json"), &serde_json::to_vec(&self.direct_stamp(settings)?)?, true)?;
+        Ok(Refresh::Refreshed)
+    }
+    /// The anime artwork folder (#60) as a game opened directly names it: a Windows path (the helper is a Windows
+    /// program, under Wine on Linux), made here so it exists to be filled. `None` when it can't be made or named.
+    fn direct_art(&self, settings: &Settings) -> Option<String> {
+        let art = yo3_launcher::art::folder_in(&self.root);
+        yo3_launcher::art::prepare(&art).ok()?;
+        windows_path(&art, settings).ok()
+    }
     pub fn disable_direct(&self, settings: &Settings) -> anyhow::Result<()> {
         ensure!(!self.game_running(), "Close the game before changing direct-start setup");
+        let _setup = setup_lock();
         let game = Path::new(&settings.game_dir);
         if (game.join(RECEIPT).exists() || std::fs::symlink_metadata(game.join("winmm.dll")).is_ok()) && let Err(error) = remove_files(game) {
             if error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
@@ -539,6 +600,64 @@ mod tests {
         for secret in ["key", "session", "password", "token"] { assert!(value.get(secret).is_none(), "{secret} in {text}") }
         let loaded = yo3_launcher::Profile::read(&root.join("profiles/direct.json")).unwrap();
         assert!(matches!(loaded.credential, yo3_launcher::Credential::Device(_)));
+        drop(backend); std::fs::remove_dir_all(root).unwrap();
+    }
+    /// #133: a player who only opens `yo3.exe` never pressed PLAY after updating, so the game kept the old helper, which
+    /// didn't prepare the added cards. Desktop's start now puts this version's files in place, keeping what it plays.
+    #[test]
+    fn desktops_start_gives_a_game_opened_directly_this_versions_files_and_keeps_what_it_plays() {
+        use super::*;
+        let built = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/mod/build/winmm.dll");
+        if !built.is_file() { eprintln!("skipped: no loader at {} (tools/mod/build.sh)", built.display()); return }
+        let root = std::env::temp_dir().join(format!("yo3-direct-refresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (bin, game, prefix) = (root.join("bin"), root.join("game"), root.join("prefix"));
+        for dir in [&bin, &game, &prefix] { std::fs::create_dir_all(dir).unwrap() }
+        std::fs::write(game.join("yo3.exe"), b"the game").unwrap();
+        // A prefix's z: drive, as Wine makes it: paths are named without starting Wine.
+        std::fs::create_dir_all(prefix.join("dosdevices")).unwrap();
+        std::os::unix::fs::symlink("/", prefix.join("dosdevices/z:")).unwrap();
+        std::fs::copy(&built, bin.join("winmm.dll")).unwrap();
+        for (name, bytes) in [("yo3-launcher-windows.exe", "new helper"), ("yo3-auth.dll", "new dll"), ("yo3-auth-launch.exe", "new injector")] {
+            std::fs::write(bin.join(name), bytes).unwrap();
+        }
+        let mut backend = Backend::new(root.join("app")).unwrap();
+        let runtime = &mut std::sync::Arc::get_mut(&mut backend).unwrap().runtime;
+        (runtime.launcher, runtime.dll, runtime.injector) = (bin.join("yo3-launcher"), bin.join("yo3-auth.dll"), bin.join("yo3-auth-launch.exe"));
+        let settings = Settings { game_dir: game.to_string_lossy().into(), wine_prefix: prefix.to_string_lossy().into(), direct_start: true, ..Settings::default() };
+        assert_eq!(backend.refresh_direct(&settings).unwrap(), Refresh::NotSetUp);
+
+        // An older version's direct start: its own copies, its loader.ini, a profile naming the artwork as a Linux path.
+        let app = &backend.root;
+        std::fs::create_dir_all(app.join("direct")).unwrap();
+        for (name, bytes) in [("yo3-launcher.exe", "old helper"), ("yo3-auth.dll", "old dll"), ("yo3-auth-launch.exe", "old injector")] {
+            std::fs::write(app.join("direct").join(name), bytes).unwrap();
+        }
+        std::fs::create_dir_all(app.join("profiles")).unwrap();
+        std::fs::write(app.join("profiles/loader.ini"), b"an older version's").unwrap();
+        std::fs::write(app.join("profiles/direct-setup.json"), b"{}").unwrap();
+        install_files(&game, &bin.join("winmm.dll")).unwrap();
+        let server = multiplayer::Server { name: "Beta".into(), address: "beta.example:7443".into(), server_name: "beta.example".into(),
+            identities: vec!["a".repeat(64)], official: true, description: String::new(), saved_user: Some("me".into()), last_used: 0 };
+        backend.direct_profile(&settings, Target::SignedIn(server.clone())).unwrap();
+        let read = || serde_json::from_slice::<serde_json::Value>(&std::fs::read(app.join("profiles/direct.json")).unwrap()).unwrap();
+        let mut old = read(); old["anime_art"] = "/home/player/.local/share/yo3/anime-art".into();
+        std::fs::write(app.join("profiles/direct.json"), old.to_string()).unwrap();
+        assert!(matches!(backend.direct_state(&settings), State::NeedsRepair(_)));
+
+        assert_eq!(backend.refresh_direct(&settings).unwrap(), Refresh::Refreshed);
+        for (name, bytes) in [("yo3-launcher.exe", "new helper"), ("yo3-auth.dll", "new dll"), ("yo3-auth-launch.exe", "new injector")] {
+            assert_eq!(std::fs::read(app.join("direct").join(name)).unwrap(), bytes.as_bytes(), "{name}");
+        }
+        let ini = std::fs::read(app.join("profiles/loader.ini")).unwrap();
+        let ini = String::from_utf16(&ini.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()).unwrap();
+        assert!(ini.contains(&format!("sha256={}", hash(b"new dll"))), "the loader checks the new DLL: {ini}");
+        let profile = read();
+        assert_eq!((profile["server"].as_str(), profile["vault"].clone()), (Some("beta.example:7443"), serde_json::json!(multiplayer::vault_account(&server))), "what it plays stays");
+        assert_eq!(profile["anime_art"].as_str(), backend.direct_art(&settings).as_deref());
+        assert!(!profile["anime_art"].as_str().unwrap().starts_with('/'), "a Windows path for the helper: {profile}");
+        assert_eq!(backend.direct_state(&settings), State::Enabled);
+        assert_eq!(backend.refresh_direct(&settings).unwrap(), Refresh::Current);
         drop(backend); std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
