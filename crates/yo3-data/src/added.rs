@@ -895,6 +895,24 @@ pub fn chain_stop_help(lang: &str) -> &'static str {
     }
 }
 
+/// Select Deck's "There are no valid Decks available." (UI text 0x295B: a duel's deck check, `0x4A1038`, and four other
+/// screens' own checks), which gains how to learn why: the server's `deck` command (`!deck` in a chat room) lists what
+/// keeps each deck out, wherever the dialog came from. The duel's check also sends the reasons by itself (#77).
+pub const NO_VALID_DECKS_TEXT: u32 = 0x295B;
+
+/// The line [`NO_VALID_DECKS_TEXT`] gains, in a language of [`LANGUAGES`].
+pub fn no_valid_decks_help(lang: &str) -> &'static str {
+    match lang {
+        "F" => "Pour savoir pourquoi, tapez !deck dans la fenêtre de discussion.",
+        "G" => "Gib !deck im Chatfenster ein, um zu sehen, warum.",
+        "I" => "Per sapere perché, scrivi !deck nella finestra della chat.",
+        "J" => "理由を確認するには、チャットウィンドウで !deck と入力してください。",
+        "K" => "이유를 확인하려면 채팅 창에 !deck 을 입력하세요.",
+        "S" => "Para saber por qué, escribe !deck en la ventana del chat.",
+        _ => "To see why, type !deck in the chat window.",
+    }
+}
+
 /// The UI text tables with the server's own texts (the Anime Collection's, the custom NPCs'), all seven languages, and
 /// the Activation Message descriptions with the chain stop's paragraph ([`chain_stop_help`]).
 pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
@@ -912,7 +930,8 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
         let name = format!("data/text/txttbl_{lang}.bin");
         let Some(table) = read(&name) else { continue };
         let game = crate::parse_texts(&table);
-        let help = ACTIVATION_MESSAGE_TEXTS.iter().filter_map(|id| Some((*id, format!("{}\n\n{}", game.get(id)?, chain_stop_help(lang)))));
+        let help = ACTIVATION_MESSAGE_TEXTS.iter().filter_map(|id| Some((*id, format!("{}\n\n{}", game.get(id)?, chain_stop_help(lang)))))
+            .chain(game.get(&NO_VALID_DECKS_TEXT).map(|t| (NO_VALID_DECKS_TEXT, format!("{t}\n{}", no_valid_decks_help(lang)))));
         let all: Vec<(u32, String)> = texts.iter().cloned().chain(help).collect();
         if all.is_empty() {
             continue;
@@ -1820,6 +1839,18 @@ mod tests {
             }
         }
         assert!(chain_stop_help("E").contains("three times quickly"));
+
+        // "There are no valid Decks available." says how to learn why, in each language.
+        for lang in LANGUAGES {
+            let game = [(NO_VALID_DECKS_TEXT, "None valid")];
+            files.insert(format!("data/text/txttbl_{lang}.bin"), with_texts(&[0u8; 8], &game).unwrap());
+        }
+        let out: HashMap<String, Vec<u8>> = text_files(&|name| files.get(name).cloned(), &Added::default()).unwrap().into_iter().collect();
+        for lang in LANGUAGES {
+            let texts = crate::parse_texts(&out[&format!("data/text/txttbl_{lang}.bin")]);
+            assert_eq!(texts[&NO_VALID_DECKS_TEXT], format!("None valid\n{}", no_valid_decks_help(lang)));
+            assert!(no_valid_decks_help(lang).contains("!deck"), "{lang}");
+        }
         assert!(text_files(&|_| None, &Added::default()).unwrap().is_empty(), "no game tables: nothing to write");
     }
 
