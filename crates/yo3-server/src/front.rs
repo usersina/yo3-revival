@@ -922,6 +922,18 @@ impl World {
 }
 
 /// Who is online, in which chat room, and how to reach them.
+/// The NPC ids' base: `cpu_id` = 120 + slot * 3 + level.
+const NPC_ID_BASE: u32 = 120;
+
+/// The next duel id after `last`: any, or the first whose `% 8` is `track` (the client's music, BGM 0x14 + duel_id % 8).
+fn next_duel_id(last: u32, track: Option<u32>) -> u32 {
+    let next = last.wrapping_add(1).max(1);
+    match track {
+        Some(t) => next + (t + 8 - next % 8) % 8,
+        None => next,
+    }
+}
+
 #[derive(Default)]
 pub struct Hub {
     next_id: u64,
@@ -4236,12 +4248,15 @@ impl FrontSession {
                 Message::reply(0x17AE).with("error_code", Value::U32(1))
             }
             0x17AC => {
+                let rule = clip_fields(msg.items.first().map(|i| i.fields.clone()).unwrap_or_default());
+                // The duel's opening music is the client's, by the id: BGM 0x14 + duel_id % 8 (`0x4A1C89`). Against the
+                // computer the id is picked so each character duels to its own track (its slot's, slot % 8).
+                let cpu = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).filter(|id| *id >= NPC_ID_BASE);
                 let duel_id = {
                     let mut hub = self.hub();
-                    hub.last_duel += 1;
+                    hub.last_duel = next_duel_id(hub.last_duel, cpu.map(|id| (id - NPC_ID_BASE) / 3 % 8));
                     hub.last_duel
                 };
-                let rule = clip_fields(msg.items.first().map(|i| i.fields.clone()).unwrap_or_default());
                 // Create Duel (agent mode 0) sends its settings with a status and no cpu_id; it then waits for
                 // challengers (0x4A1D10).
                 if rule.iter().any(|(k, _)| k == "status") && !rule.iter().any(|(k, _)| k == "cpu_id") {

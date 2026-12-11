@@ -231,6 +231,31 @@ fn select_deck_follows_the_banlist_the_npc_duel_names() {
     assert_eq!(pick(&mut c, id, "Mine", &starter), 0x22CA, "at once, no log-in again");
 }
 
+#[test]
+fn each_character_duels_to_its_own_music() {
+    // The client plays an NPC duel's opening track by its duel_id: BGM 0x14 + duel_id % 8 (`0x4A1C89`, DUEL_NPC4 to
+    // DUEL_NPC11). The server picks the id so a character always duels to the same track: its slot's, slot % 8.
+    let s = Server::with_world(world());
+    let d = directory();
+    let mut c = s.join_from(&d, addr(1));
+    let duel = |c: &mut Client, cpu_id: u32| {
+        let rule = Message::record().with("cpu_id", Value::U32(cpu_id)).with("match_type", Value::U32(4));
+        let m = Message::reply(0x17AC).with("event_id", Value::U32(1)).with("join_id", Value::U32(1)).item(rule);
+        one(c.send(Packet::Message(m))).get("duel_id").and_then(Value::as_u32).unwrap()
+    };
+    // cpu_id = 120 + slot * 3 + level: Seto Kaiba (slot 1) at each level, Dartz (slot 25), slot 10.
+    let kaiba = [duel(&mut c, 123), duel(&mut c, 124), duel(&mut c, 125), duel(&mut c, 123)];
+    assert!(kaiba.iter().all(|id| id % 8 == 1), "{kaiba:?}");
+    assert!(kaiba.windows(2).all(|w| w[1] > w[0]), "new ids each time: {kaiba:?}");
+    assert_eq!(duel(&mut c, 120 + 25 * 3) % 8, 25 % 8);
+    assert_eq!(duel(&mut c, 120 + 10 * 3 + 2) % 8, 10 % 8);
+    // A duel with no computer (Create Duel) keeps the next id.
+    let next = duel(&mut c, 120 + 10 * 3) + 1;
+    let create = Message::record().with("status", Value::U32(0)).with("match_type", Value::U32(1));
+    let m = Message::reply(0x17AC).with("event_id", Value::U32(0)).with("join_id", Value::U32(1)).item(create);
+    assert_eq!(one(c.send(Packet::Message(m))).get("duel_id").and_then(Value::as_u32), Some(next));
+}
+
 fn npc_duel_under(c: &mut Client, regulation: u32) -> u32 {
     let rule = Message::record().with("cpu_id", Value::U32(124)).with("match_type", Value::U32(4)).with("regulation_id", Value::U32(regulation));
     let duel = Message::reply(0x17AC).with("event_id", Value::U32(1)).with("join_id", Value::U32(1)).item(rule);
