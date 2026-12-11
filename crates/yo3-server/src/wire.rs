@@ -26,6 +26,11 @@ pub mod cmd {
         /// A card destroyed {player, zone | index << 8}, zone at most the hand (CardVanish): its label goes, the
         /// shatter (effect 0x33) plays at it and it is hidden (state 0x4FC520), before its move.
         CARD_VANISH = 0x1F,
+        /// CardLose {player, zone, uid}: a card about to be destroyed (DuelScene 0x514290 case 0x23, Konami's logs: just
+        /// before its CardVanish, the same player, zone and uid). The client finds it by uid (0x500470), plays its
+        /// cut-in, and when its row is the duelist's `ace_monster` or `trump_card` (0x514A15) the avatar's surprise
+        /// (moment 0x12: motion 17 or line 18). Presentation only.
+        CARD_LOSE = 0x23,
         /// HandShow {player, index}: a hand card shows its face (DuelCardManager 0x4FF15C).
         HAND_SHOW = 0x13,
         /// HandShuffle {player}: the client rebuilds the player's hand from its card table, index by index (the card at

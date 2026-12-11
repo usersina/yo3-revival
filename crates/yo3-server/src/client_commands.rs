@@ -100,7 +100,7 @@ pub const CLIENT_COMMANDS: &[ClientCommand] = &[
          comes from CardVanish, as BattleRun's destroy bit can't wait for a protection (docs/protocol.md)")),
     c(0x21, "?", &[], 499, NoHandler),
     c(0x22, "a card's activation effect", &[SCENE], 3829, Sent(Presentation)),
-    c(0x23, "?", &[SCENE], 227, Undecided(UNREAD)),
+    c(0x23, "CardLose (a destroyed card's cut-in; the avatar's surprise for its ace or trump card)", &[SCENE], 227, Sent(Presentation)),
     c(0x24, "?", &[SCENE], 97, Undecided(UNREAD)),
     c(0x25, "CardEquip", &[SCENE, CARDS], 84, Undecided("we show equips with relation markers (1017); what CardEquip adds is unread")),
     c(0x26, "CardIncTurn (the relation markers' redraw)", &[CARDS, FIELD], 37597, Sent(Presentation)),

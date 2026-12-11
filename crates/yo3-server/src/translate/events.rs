@@ -804,6 +804,8 @@ impl Translator {
                 let changed_kind = matches!((mv.from.location, mv.to.location), (loc::MZONE, loc::SZONE) | (loc::SZONE, loc::MZONE));
                 let dropped = if to.zone > zone::FIELD_SPELL || crossed || changed_kind { self.drop_counters(&from) } else { vec![] };
                 let kind = move_kind(reason, from, to);
+                let lost = self.sides[from.player as usize].zones.get(&from.zone)
+                    .and_then(|z| z.get(from.index).or_else(|| z.first())).map(|c| c.uid);
                 let mut moved = self.relocate_as(cid, from, to, kind);
                 if !moved.is_empty() {
                     moved = self.presented(moved, cid, from, to, kind);
@@ -818,8 +820,10 @@ impl Translator {
                 if moved.is_empty() || reason & reason::DESTROY == 0 || from.zone > zone::HAND {
                     return dropped.into_iter().chain(moved).collect();
                 }
+                // As Konami's server: CardLose (the card's cut-in, and the surprise for an ace or trump card) first.
+                let lose = lost.map(|uid| command(cmd::CARD_LOSE, [from.player, from.zone, uid, 0]));
                 let vanish = command(cmd::CARD_VANISH, [from.player, from.zone | (from.index as u32) << 8, 0, 0]);
-                dropped.into_iter().chain(std::iter::once(vanish)).chain(moved).collect()
+                dropped.into_iter().chain(lose).chain(std::iter::once(vanish)).chain(moved).collect()
             }
             // A card the core sets down in no place (location 0) waits there for its next move; the client sees nothing yet.
             (Some(from), None) if mv.to.location == 0 && cid != 0 && from.zone > zone::FIELD_SPELL => {

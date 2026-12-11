@@ -2412,7 +2412,13 @@ fn a_destroyed_card_shatters_only_when_its_actual_move_confirms_it() {
     let out = t.events(&[destroyed(loc(0, 4, 2, 1), 0x41)]);
     let ids: Vec<u32> = out.iter().map(cmd).map(|(id, _)| id).collect();
     assert_eq!(vanishes(&out), [(0x1F, [0, 2, 0, 0])]);
-    assert_eq!(ids.iter().position(|&id| id == 0x1F), Some(0), "{ids:?}");
+    assert_eq!(ids.iter().position(|&id| id == 0x1F), Some(1), "{ids:?}");
+    // Before it CardLose 0x23 {player, zone, uid} (DuelScene 0x514290: the card by uid, its cut-in, and the avatar's
+    // surprise when it is the ace or trump card, 0x514A15), as Konami's logs send it before CardVanish.
+    let (id, [player, zone, uid, _]) = cmd(&out[0]);
+    assert_eq!((id, player, zone), (0x23, 0, 2), "{ids:?}");
+    assert!(uid != 0);
+    assert!(out.iter().map(cmd).any(|(id, p)| id == 1000 && p[0] & 0xFF_FFFF == uid), "the uid is the destroyed card's");
     // A Spell/Trap Card in Spell/Trap zone 1, and a card in the hand at index 2.
     t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 8, 1, 10) })]);
     assert_eq!(vanishes(&t.events(&[destroyed(loc(0, 8, 1, 10), 0x41)])), [(0x1F, [0, 6, 0, 0])]);
@@ -2421,7 +2427,9 @@ fn a_destroyed_card_shatters_only_when_its_actual_move_confirms_it() {
     t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 4, 3, 1) })]);
     assert_eq!(vanishes(&t.events(&[destroyed(loc(0, 4, 3, 1), 0x21)])), [(0x1F, [0, 3, 0, 0])]);
     t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 8, 2, 5) })]);
-    assert_eq!(vanishes(&t.events(&[destroyed(loc(0, 8, 2, 5), 0x400)])), []);
+    let not_destroyed = t.events(&[destroyed(loc(0, 8, 2, 5), 0x400)]);
+    assert_eq!(vanishes(&not_destroyed), []);
+    assert!(!not_destroyed.iter().map(cmd).any(|(id, _)| id == 0x23), "no CardLose without a destruction");
 }
 
 /// The monster record commands among `out` (0x3E9-0x3EB).
