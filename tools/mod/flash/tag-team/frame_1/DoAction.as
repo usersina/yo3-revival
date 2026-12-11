@@ -370,6 +370,23 @@ function showSeries(series) {
     }
 }
 
+// The list's scrollbar, as in Kaiba Corporation (kaiba-tag): RightMonitor places one beside the list (npcListScroll, a
+// CLIK ScrollBar) but hides it and never gives it to the list. Once both are built it is wired, and shown while the
+// series has more characters than the list's rows.
+var scrollWire = screen.createEmptyMovieClip("yo3ScrollWire", 52);
+scrollWire.onEnterFrame = function () {
+    var list = picker.npcList;
+    var bar = picker.npcListScroll;
+    if (list == undefined || bar == undefined || !list.initialized || !bar.initialized) {
+        return;
+    }
+    if (list.scrollBar == undefined) {
+        list.scrollBar = bar;
+    }
+    var rows = list.dataProvider.length;
+    bar._visible = rows != undefined && rows > list.totalRenderers;
+};
+
 // The picker comes up from below for a seat, as Kaiba Corporation's slides in (SelectMonitor: 0.4 s), and goes back
 // down once a character is picked, or on a click outside it.
 var PICKER_Y = 60;
