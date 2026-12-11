@@ -21,6 +21,15 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Select Player on slow PCs.** Clicking a name while your character was still loading could freeze the game on
   some slow PCs and emulators. The screen now waits for the character to finish loading before it moves on. If it
   still gets stuck, a problem report shows where.
+- **"There are no valid Decks available." tells you what to do.** It now says to type `!deck` in the chat, which lists
+  what keeps each deck from the duel.
+- **Each character has their own duel music.** A duel against the computer opens with the character's own track of
+  the game's eight, instead of whichever came next.
+- **Kaiba Corporation's list has a scrollbar.** With more than 10 characters on a tab, the scrollbar beside the list
+  shows and works, so you can see there are more.
+- **More titles to earn.** MR. 1 TURN SURRENDER, KING OF DESTRUCTION (win in one turn from your opponent's full LP),
+  MARITIME PILOT (10 friends), Jaden's second titles (THE SEEKER OF TRUTH, TRUE JADEN FAN, MAGNET FOR DESTRUCTION) and
+  Jim Crocodile Cook's three can now be earned.
 
 ## v0.1.55 (2026-12-10)
 
