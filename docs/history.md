@@ -2514,7 +2514,7 @@ they need: anything a host's own server can do now, and what only makes sense on
 - [ ] The Championship (Tournament Map): a host-scheduled `event_type` 10 event on the user-event bracket code, with the
       `0x32FB` Championship fields and the draw pushes; a 512-seat preliminary needs far more players than a small
       server has (a smaller block count, guess). Y.O.C WINNER / FINALIST.
-- Not possible: the map's UNIZAWA and market tiles (`btn5`, `btn6` have no handler in `main.swf`).
+- Not possible: the map's Arcade and Team Meeting Place tiles (`btn5`, `btn6` have no handler in `main.swf` and no screen in the game).
 
 ## ✅ Summon animations (2026-11-15): Tribute, Fusion and Synchro as the original showed them
 

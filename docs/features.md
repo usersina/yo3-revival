@@ -102,7 +102,7 @@ release, and "—" a row that is not implemented or unsupported.
 | Official Event and Championship tiles | Implemented | v0.0.1 (2026-11-09) | `event_contract.rs`, `official_contract.rs`; live | The Stadium lists the host's official events (below). The Championship is below (Events and tournaments); without one scheduled it says it has not started. |
 | Main Menu: Rental Card List, My Profile, Duel Log, BOOSTERPASS, Friend List, Ignore List, D-Mail, Team | Implemented | v0.0.1 (2026-11-09) | `menu_contract.rs`, `bp_contract.rs`, `friends_contract.rs`, `mail_contract.rs`, `team_contract.rs`; live | Card Album and Duel Options need nothing from the server. |
 | Auto Card Placing OFF (choose the zone for each monster) | Implemented | v0.0.18 (2026-11-15) | `duel_contract.rs`, `duel_stream_contract.rs`; live | Shipped in v0.0.18. |
-| Map tiles UNIZAWA and market (`btn5`, `btn6`) | Unsupported | — | Client search | No handler in `main.swf`. |
+| Map tiles Arcade and Team Meeting Place (`btn5`, `btn6`: the shop front and the shack) | Unsupported | — | Client search | Named in the text table (11004 "Arcade", help 11024 "Play a minigame."; 11007 "Team Meeting Place", help 11027 "Exchange information with a team member."), but `main.swf`'s map loop wires only `btn0`–`btn4` and `btn7`, its label frames for them are empty, and the game ships no screen for either. |
 
 ## Shop and economy
 
