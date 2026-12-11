@@ -609,6 +609,8 @@ mod tests {
         use super::*;
         let built = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/mod/build/winmm.dll");
         if !built.is_file() { eprintln!("skipped: no loader at {} (tools/mod/build.sh)", built.display()); return }
+        // The release job's loader is stamped with the release (v0.1.56) while this test binary is a dev build.
+        if let Err(e) = yo3_launcher::components::inspect_mod(&built) { eprintln!("skipped: the built loader is another build's: {e:#}"); return }
         let root = std::env::temp_dir().join(format!("yo3-direct-refresh-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (bin, game, prefix) = (root.join("bin"), root.join("game"), root.join("prefix"));
