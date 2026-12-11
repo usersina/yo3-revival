@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.56 (2026-12-11)
 
 - **Opening the game directly stays up to date.** With **Open the game without the launcher** on, an update reached a
   game opened from its own shortcut only after a PLAY. Now YO3 Revival's next start gives it the new version by
