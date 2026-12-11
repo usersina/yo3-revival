@@ -356,6 +356,13 @@ pub struct DuelSession {
     llm: Option<(Arc<crate::llm_voice::Stats>, String)>,
     /// The player's chat with that NPC (#124), lent to the front connection through the hub while the duel lasts.
     npc_chat: Option<Arc<crate::llm_voice::NpcChat>>,
+    /// A tag duel's other chats (#97): [the NPC leader's partner's, in the Opponent tab while it plays; the player's own
+    /// partner's, in the partners' tab].
+    tag_chats: [Option<Arc<crate::llm_voice::NpcChat>>; 2],
+    /// Whether the NPC leader's partner plays now (and so speaks for its side), as last lent to the hub.
+    tag_speaking: bool,
+    /// The NPC's engine team this duel.
+    npc_team: u64,
     /// For the NPC duel's log: the janken as the player saw it {result, the NPC's hand, the player's}, who went first,
     /// and every engine message of the duel.
     janken_seen: [u32; 3],
@@ -411,6 +418,9 @@ impl DuelSession {
             reported: false,
             llm: None,
             npc_chat: None,
+            tag_chats: [None, None],
+            tag_speaking: false,
+            npc_team: 1,
             rng: seed | 1,
             outbox: None,
             table: None,
@@ -913,7 +923,8 @@ impl DuelSession {
         if let Some(delay) = self.slow_decisions {
             brain = Box::new(mind::SlowBrain { inner: brain, delay });
         }
-        self.mind = Mind { brain, banter: None };
+        self.mind = Mind { brain, banter: None, tag_banter: None };
+        self.npc_team = npc_team as u64;
         let style = Some(&npc_style);
         let mut skills: Vec<(u32, String)> = style.and_then(|s| s["skills"].as_array()).into_iter().flatten()
             .filter_map(|s| s.as_str()).map(|s| (npc_team, s.to_string())).collect();
@@ -1029,7 +1040,37 @@ impl DuelSession {
             }
             Some((banter, id, name.clone()))
         });
-        let greet = self.mind.banter.as_mut().map(|(b, ..)| b.greet()).unwrap_or_default();
+        // A tag duel's other voices (#97): the NPC leader's partner speaks for its side while it plays, and the player's own
+        // partner answers in the partners' tab, when the language model speaks for them.
+        self.tag_speaking = false;
+        if tag.is_some() {
+            let [mine, theirs] = partner_ids;
+            let speaking = |name: &str| crate::llm_voice::Llm::of(&self.world.settings.now(), self.world.llm_provider.as_ref(), name);
+            let name = self.world.npc_names.get(&theirs).cloned();
+            if let Some((name, mut banter)) = name.and_then(|n| Banter::of(&n, npc_team as u64, &you, seed.rotate_left(29)).map(|b| (n, b))) {
+                if blind { banter = banter.blind(); }
+                if let Some(llm) = speaking(&name) {
+                    if let Some((_, outbox)) = &player {
+                        self.tag_chats[0] = Some(Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), theirs, &you, outbox.clone())));
+                    }
+                    banter = banter.llm(llm);
+                }
+                self.mind.tag_banter = Some((banter, theirs, name));
+            }
+            let mine_speaks = self.world.npc_names.get(&mine).and_then(|name| speaking(name));
+            if let (Some(llm), Some(id), Some((_, outbox))) = (mine_speaks, self.player_id, &player) {
+                let chat = Arc::new(crate::llm_voice::NpcChat::new(llm, mine, &you, outbox.clone()).as_partner());
+                self.hub.locked().lend_partner_chat(id, chat.clone());
+                self.tag_chats[1] = Some(chat);
+            }
+        }
+        // The one playing first greets: in a tag duel the NPC leader's partner when it starts (#97).
+        let partner_first = self.mind.tag_banter.is_some() && self.engine.as_ref().is_some_and(|(_, t)| t.partner_playing(npc_team as u64));
+        self.tag_chat_turn(partner_first);
+        let greet = match (partner_first, self.mind.tag_banter.as_mut()) {
+            (true, Some((b, ..))) => b.greet().into_iter().map(|s| Said { who: 1, ..s }).collect(),
+            _ => self.mind.banter.as_mut().map(|(b, ..)| b.greet()).unwrap_or_default(),
+        };
         self.speak(greet);
         let mut out = vec![setup(first, &entry.deck, &npc)];
         out.extend(table);
@@ -1087,6 +1128,7 @@ impl DuelSession {
         let mut client_free = Instant::now();
         let mut lead = Some(lead);
         if let Some((b, ..)) = self.mind.banter.as_mut() { b.begin(); }
+        if let Some((b, ..)) = self.mind.tag_banter.as_mut() { b.begin(); }
         let mut failed = false;
         let mut repeats = Repeats::default();
         // Each round answers one prompt; a duel needs far fewer between two of the client's choices.
@@ -1112,9 +1154,17 @@ impl DuelSession {
             self.history.extend(a.messages.iter().cloned());
             out.extend(translator.events(&a.messages));
             self.mind.brain.observe(&a.messages);
+            // A tag duel's NPC side speaks through whoever plays now (#97): both voices watch, the one playing is heard.
+            let partner_speaks = self.mind.tag_banter.is_some() && translator.partner_playing(self.npc_team);
             if let Some((b, ..)) = self.mind.banter.as_mut() {
-                said.extend(b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world }));
+                let lines = b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world });
+                if !partner_speaks { said.extend(lines); }
             }
+            if let Some((b, ..)) = self.mind.tag_banter.as_mut() {
+                let lines = b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world });
+                if partner_speaks { said.extend(lines.into_iter().map(|s| Said { who: 1, ..s })); }
+            }
+            self.tag_chat_turn(partner_speaks);
             let last = a.messages.last();
             let (true, Some(last)) = (a.status == "await", last) else { break };
             // A debug duel's hidden power answers first (#104).
@@ -1125,10 +1175,13 @@ impl DuelSession {
             // Tag duels (#97): the player's partner's prompts are the bot's.
             let team = last["player"].as_u64().unwrap_or(0);
             if translator.prompted(last) && translator.partner_playing(team) {
-                if self.mind.brain.slow(last) {
+                let slow = self.mind.brain.slow(last);
+                if slow {
+                    out.push(translator.thinking(team, true));
                     self.send_piece(engine, &mut lead, &mut out, &mut said, &mut client_free);
                 }
                 let response = self.mind.brain.decide(engine, last).unwrap_or_default();
+                if slow { out.push(translator.thinking(team, false)); }
                 answer = engine.respond(response);
                 continue;
             }
@@ -1145,16 +1198,26 @@ impl DuelSession {
                     let response = if translator.prompted(last) {
                         response
                     } else {
-                        if self.mind.brain.slow(last) {
+                        let slow = self.mind.brain.slow(last);
+                        if slow {
+                            out.push(translator.thinking(team, true));
                             self.send_piece(engine, &mut lead, &mut out, &mut said, &mut client_free);
                         }
                         let decided = self.mind.brain.decide(engine, last).unwrap_or_else(|e| {
                             tracing::warn!("duel bot ({}): {e}; the NPC plays by the simple rules", self.mind.brain.name());
                             response
                         });
+                        if slow { out.push(translator.thinking(team, false)); }
                         // A line the model gave with its move (#121) goes to the chat where the events so far end.
                         if let (Some(text), Some((b, ..))) = (self.mind.brain.take_say(), self.mind.banter.as_mut()) {
-                            said.extend(b.inject(&text));
+                            // In a tag duel the line is the one playing's (#97).
+                            if self.tag_speaking {
+                                if let Some((t, ..)) = self.mind.tag_banter.as_mut() {
+                                    said.extend(t.inject(&text).into_iter().map(|s| Said { who: 1, ..s }));
+                                }
+                            } else {
+                                said.extend(b.inject(&text));
+                            }
                         }
                         decided
                     };
@@ -1207,6 +1270,9 @@ impl DuelSession {
             played = b.clock();
             b.restart();
         }
+        if let Some((b, ..)) = self.mind.tag_banter.as_mut() {
+            b.restart();
+        }
         self.speak_from(std::mem::take(said), base);
         *client_free = base + Duration::from_secs_f64(played * banter::PACE);
         for m in piece {
@@ -1224,15 +1290,20 @@ impl DuelSession {
     fn speak_from(&mut self, said: Vec<Said>, now: Instant) {
         let (Some(player_id), Some((_, npc_id, name)), false) = (self.player_id, self.mind.banter.as_ref(), said.is_empty()) else { return };
         let Some((_, outbox)) = self.hub.locked().front_of(player_id) else { return };
+        // A tag duel's line is its speaker's (#97): the leader's, or its partner's.
+        let partner = self.mind.tag_banter.as_ref().map(|(_, id, name)| (*id, name.clone()));
         let mut lines = vec![];
         for s in said {
             let at = (now + Duration::from_secs_f64(s.after * banter::PACE)).max(self.chat_free);
             self.chat_free = at + banter::GAP;
-            lines.push((at, s, *npc_id));
+            let (id, who) = match (&partner, s.who) {
+                (Some((id, name)), 1) => (*id, name.clone()),
+                _ => (*npc_id, name.clone()),
+            };
+            lines.push((at, s, id, who));
         }
-        let name = name.clone();
         std::thread::spawn(move || {
-            for (at, said, npc_id) in lines {
+            for (at, said, npc_id, name) in lines {
                 std::thread::sleep(at.saturating_duration_since(Instant::now()));
                 // The language model's line if it is in, else the file's (`banter::deliver`).
                 if outbox.send(banter::chat_line(npc_id, &name, &banter::deliver(&said, at))).is_err() {
@@ -1251,14 +1322,36 @@ impl DuelSession {
         out
     }
 
-    /// The duel's chat with the player stops (#124): no more replies, and the hub forgets it (unless a newer duel's).
+    /// A tag duel's NPC side speaks through whoever plays (#97): when the leader's partner starts or stops playing, the
+    /// Opponent tab's words go to the one playing now (none when its words aren't the model's).
+    fn tag_chat_turn(&mut self, partner: bool) {
+        if partner == self.tag_speaking || self.mind.tag_banter.is_none() { return }
+        self.tag_speaking = partner;
+        let Some(id) = self.player_id else { return };
+        let chat = if partner { self.tag_chats[0].clone() } else { self.npc_chat.clone() };
+        let mut hub = self.hub.locked();
+        match chat {
+            Some(chat) => hub.lend_npc_chat(id, chat),
+            None => { hub.npc_chats.remove(&id); }
+        }
+    }
+
+    /// The duel's chat with the player stops (#124): no more replies, and the hub forgets it (unless a newer duel's), a tag
+    /// duel's other chats too (#97).
     fn end_chat(&mut self) {
-        let Some(chat) = self.npc_chat.take() else { return };
-        chat.end();
-        if let Some(id) = self.player_id {
-            let mut hub = self.hub.locked();
+        let chats = [self.npc_chat.take(), self.tag_chats[0].take(), self.tag_chats[1].take()];
+        let Some(id) = self.player_id else {
+            chats.iter().flatten().for_each(|c| c.end());
+            return;
+        };
+        let mut hub = self.hub.locked();
+        for chat in chats.into_iter().flatten() {
+            chat.end();
             if hub.npc_chats.get(&id).is_some_and(|c| Arc::ptr_eq(c, &chat)) {
                 hub.npc_chats.remove(&id);
+            }
+            if hub.npc_partner_chats.get(&id).is_some_and(|c| Arc::ptr_eq(c, &chat)) {
+                hub.npc_partner_chats.remove(&id);
             }
         }
     }

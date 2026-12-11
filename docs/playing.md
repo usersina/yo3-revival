@@ -54,18 +54,22 @@ default (Semi Auto Cancel) it asks whenever a card of yours could respond (a sum
 phase's effects such as Stardust Dragon returning in the End Phase) and skips only the quiet moments (the end of your
 opponent's Main Phase, the Battle Step); Manual asks at all of those too, and Auto Cancel at none. Holding the left mouse
 button makes the game ask anyway, holding the right one skips. To stop and look at the field even when nothing can be
-activated, click the left mouse button three times quickly while the duel plays (the Activation Message descriptions in
+activated, click the left mouse button three times quickly on the duel field while the duel plays (clicks on the chat
+window, the card text or the top bar don't count; the Activation Message descriptions in
 DUEL OPTIONS say so too): at the next chance to respond the game asks "No card or effect can be activated right now.
 Check the field?", whatever your Activation Message option. While it is up you can click a Graveyard or banished pile
 and look at any card. **Yes** closes the question and keeps the duel paused so you can look over the whole field
 (the piles open too); right-click the field when you're done and the question comes back. **No** goes on. Holding the button keeps its usual meaning. Against a player,
 the stop can come one of their moves after your clicks.
 
-Each NPC plays in character and talks in the chat window below the field, with its name in red. Yami Yugi, Yugi,
+Each NPC plays in character and talks in the chat window's **Opponent** tab below the field, as an opponent does in a
+duel between players (the tab lights up when it says something; the Lobby tab stays the Lobby). Yami Yugi, Yugi,
 Jaden and Yusei draw the card they need, and Maximillion Pegasus can see your hand and your Set cards, unless you wear
 a Millennium Eye of your own: Bakura's Accessories from the shop, worn as Facial Accessory 2 in Avatar Settings. If the
-host set NPCs to talk with a language model, the chat's first notes say so, and what you type in the chat window is
-answered in character (and sent to the model, which the notes tell you).
+host set NPCs to talk with a language model, the chat's first notes say so, and what you type in the Opponent tab is
+answered in character (and sent to the model, which the notes tell you); while the model decides a move, the NPC's side
+shows "Now Thinking". In a tag duel a **Partner** tab is just you and your partner, who answers the same way, and on the
+other side the duelist playing now is the one who talks.
 
 Every duel, against an NPC or a player, is saved as a duel log: Main Menu → Duel Log → Latest Duel Logs, then click it
 and Play to watch it again (both players' cards are shown).
@@ -306,8 +310,8 @@ The chat window at the bottom has a tab per place your lines go:
 - **Trade Partner** in a trade or rental, **Opponent** once you are matched for a duel and during it: that player alone.
 - A whisper, `/p NAME message`: that player alone, from anywhere.
 
-In a duel against the computer the game sends nothing from the chat window: send a [chat command](#chat-commands) such
-as `bug` after the duel.
+In a duel against the computer the chat window gets an **Opponent** tab too (and a **Partner** tab in a tag duel): what
+you type there goes to the NPC, not to a player.
 
 ## Chat commands
 

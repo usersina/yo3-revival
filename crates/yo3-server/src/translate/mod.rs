@@ -313,6 +313,11 @@ pub const PAUSE: u32 = 0x5F3;
 /// screen (phase 0, before the leaving hand goes back onto its Deck) and the partner's in (phase 1, once their hand is
 /// drawn and their portrait shown), holding the duel's commands while each slide plays, as Tag Force swaps partners.
 pub const TAG_SLIDE: u32 = 0x5F4;
+/// The thinking marker {side, on}, an engine command no stock dispatcher handles: an NPC's slow decision (the language
+/// model's, `Brain::slow`, #122) ends the piece sent before it with {side, 1} and is followed by {side, 0}; the
+/// connection DLL (`tools/mod/duel-thinking.h`) fades the cockpit's "Now Thinking" in on that side and puts the
+/// portrait's glow there meanwhile, as a duel between players shows the player who decides.
+pub const THINKING: u32 = 0x5F5;
 
 /// What to do with an engine prompt.
 #[derive(Debug, PartialEq)]
@@ -920,6 +925,11 @@ impl Translator {
     /// The client's player of an engine team.
     fn side(&self, team: u64) -> u32 {
         if team == 0 { self.first } else { 1 - self.first }
+    }
+
+    /// The thinking marker for an engine team's decision ([`THINKING`]): `on` before it, off after.
+    pub fn thinking(&self, team: u64, on: bool) -> Message {
+        crate::duel::command(THINKING, [self.side(team), on as u32, 0, 0])
     }
 
     /// Whether an engine prompt asks this client (not the other side).

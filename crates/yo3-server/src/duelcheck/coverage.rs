@@ -7,7 +7,7 @@ pub enum Coverage { State, Interaction, Presentation, Unsupported, Unknown }
 /// native checkpoint and the clocks' settle marker (#11), both answered by the connection DLL.
 pub fn native(id: u32) -> Coverage {
     if id == super::native::CHECKPOINT || id == crate::clock::SETTLE || id == crate::translate::TAG_FACE || id == crate::translate::PAUSE
-        || id == crate::translate::TAG_SLIDE
+        || id == crate::translate::TAG_SLIDE || id == crate::translate::THINKING
     {
         return Coverage::Presentation;
     }

@@ -157,16 +157,16 @@ fn a_lines_chat_type_is_its_routes_never_one_the_client_picked() {
 
 #[test]
 fn an_npcs_line_is_a_chat_push_the_duel_screens_window_shows() {
-    // The duel screen's chat window shows 0x2455 lines of chat_type 0 and 1 (live, 2026-11-13; 2 and up went to other
-    // tabs); ChatWindow 0x435950 colours the name of a chat_type 0 line red (colour 0xB), like the opponent's name
-    // plate. The NPC's npc_id is its from_id: never a player's (1001 and up), so never drawn as the player's own line.
+    // An NPC's lines are the Opponent tab's, chat_type 4 (ChatWindow 0x435FD0: tab 2), which the connection DLL opens in
+    // an NPC duel as a duel between players has it (tools/mod/npc-chat.h); before, they were chat_type 0, which every tab
+    // shows. The NPC's npc_id is its from_id: never a player's (1001 and up), so never drawn as the player's own line.
     let push = yo3_server::banter::chat_line(135, "Maximillion Pegasus", "I see your cards!");
     assert_eq!(push.request(), Some(0x2455));
     let line = &push.items[0];
     let text = |k| line.get(k).and_then(Value::as_str);
     assert_eq!(text("pname").as_deref(), Some("Maximillion Pegasus"));
     assert_eq!(text("chat_str").as_deref(), Some("I see your cards!"));
-    assert_eq!(line.get("chat_type"), Some(&Value::U32(0)));
+    assert_eq!(line.get("chat_type"), Some(&Value::U32(4)));
     assert_eq!(line.get("from_id"), Some(&Value::U32(135)));
 }
 
@@ -207,11 +207,12 @@ fn the_opponent_tab_reaches_the_matched_opponent() {
     assert_eq!(a.pushed()[0].items[0].get("chat_str"), Some(&Value::text("you too")));
 }
 
-/// What the duel's chat window sends in an NPC duel (live, 2026-12-06, a scratch server's packet log): the Lobby tab is the
-/// only one, so a line is room chat, `chat_type` 1 with `to_id` the Lobby (the connection DLL puts the player there at
-/// sign-in), and the server answers it as ever: `0x2456` and the echo `0x2455`. When the NPC speaks with the language model
-/// (#124) the same line is also the player's words to it, and its answer comes later as a `0x2455` of chat type 0 from the
-/// NPC's id; commands (`!`) and other tabs' lines are not. A second line within the reply gap gets none.
+/// What the duel's chat window sends in an NPC duel: as in a duel between players, the connection DLL opens the Opponent
+/// tab beside the Lobby (tools/mod/npc-chat.h), whose lines are `chat_type` 4 with `to_id` 0. The server echoes such a
+/// line (`0x2456` and the `0x2455` of chat type 4) though no player is matched, and when the NPC speaks with the language
+/// model (#124) it is the player's words to it; the answer comes later as a `0x2455` of chat type 4 from the NPC's id, in
+/// that tab. The Lobby's lines (`chat_type` 1) are room chat, as in a duel between players: not the NPC's. Nor are
+/// commands (`!`) and whispers. A second line within the reply gap gets none.
 #[test]
 fn the_duel_chat_window_line_is_echoed_and_the_npc_answers_it() {
     use std::io::{Read, Write};
@@ -258,10 +259,15 @@ fn the_duel_chat_window_line_is_echoed_and_the_npc_answers_it() {
     let outbox = s.hub.lock().unwrap().front_of(1001).expect("online").1;
     s.hub.lock().unwrap().lend_npc_chat(1001, Arc::new(NpcChat::new(llm, 7, "Yugi", outbox)));
 
-    // The line is echoed as ever.
-    let got = a.send(say(1, "hello Kaiba"));
+    let opponent = |text: &str| chat_request(&[("chat_str", Value::text(text)), ("chat_type", Value::U32(4)), ("to_id", Value::U32(0))]);
+    // The Lobby's line is room chat alone.
+    assert_eq!(a.send(say(1, "hi lobby"))[0].request(), Some(0x2456));
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(asked.lock().unwrap().is_empty(), "the Lobby's lines are not the NPC's");
+    // The Opponent tab's line is echoed there.
+    let got = a.send(opponent("hello Kaiba"));
     assert_eq!(got[0].request(), Some(0x2456));
-    assert_eq!(got[1].items[0].get("chat_str"), Some(&Value::text("hello Kaiba")));
+    assert_eq!((got[1].items[0].get("chat_str"), got[1].items[0].get("chat_type")), (Some(&Value::text("hello Kaiba")), Some(&Value::U32(4))));
     // And answered by the NPC, in its own name.
     let until = Instant::now() + Duration::from_secs(5);
     let mut reply = None;
@@ -270,14 +276,34 @@ fn the_duel_chat_window_line_is_echoed_and_the_npc_answers_it() {
         std::thread::sleep(Duration::from_millis(20));
     }
     let line = &reply.expect("the NPC's answer").items[0];
-    assert_eq!((line.get("chat_str"), line.get("chat_type"), line.get("pname")), (Some(&Value::text("Your move, Yugi.")), Some(&Value::U32(0)), Some(&Value::text("Seto Kaiba"))));
+    assert_eq!((line.get("chat_str"), line.get("chat_type"), line.get("pname")), (Some(&Value::text("Your move, Yugi.")), Some(&Value::U32(4)), Some(&Value::text("Seto Kaiba"))));
     let sent = asked.lock().unwrap().clone();
     assert_eq!(sent.len(), 1);
     assert!(sent[0].contains("hello Kaiba"), "the player's words are in the model's question");
-    // Commands, whispers and the partner tab stay out of it; the reply gap (five seconds) holds a second line back.
-    a.send(say(1, "!draw5"));
+    // Commands and whispers stay out of it; the reply gap (five seconds) holds a second line back.
+    a.send(opponent("!draw5"));
     a.send(chat_request(&[("chat_str", Value::text("psst")), ("chat_type", Value::U32(0)), ("to_name", Value::text("Nobody"))]));
-    a.send(say(1, "again so soon"));
+    a.send(opponent("again so soon"));
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(asked.lock().unwrap().len(), 1);
+}
+
+/// An NPC duel's tabs (tools/mod/npc-chat.h opens them as a duel between players has its Opponent tab): the Opponent tab
+/// (`chat_type` 4, `to_id` 0) and, in a tag duel, the partners' tab (`chat_type` 5, the window's fifth slot, named
+/// "Partner") show the player's line though no player hears it; the NPC does when it speaks with the language model (the
+/// test above). Outside an NPC duel the Opponent tab needs a matched opponent and the fifth slot's type no route takes.
+#[test]
+fn an_npc_duels_opponent_and_partner_tabs_show_the_players_line() {
+    use yo3_server::front::DuelEntry;
+    let s = Server::new();
+    let mut a = s.join(1001, "Yugi");
+    let tab = |kind: u32, text: &str| chat_request(&[("chat_str", Value::text(text)), ("chat_type", Value::U32(kind)), ("to_id", Value::U32(0))]);
+    assert_eq!(a.send(tab(4, "anyone?"))[0].request(), Some(0x2457), "no duel: no opponent");
+    assert_eq!(a.send(tab(5, "partner?"))[0].request(), Some(0x2457), "no duel: no partner");
+    s.hub.lock().unwrap().enter_duel(1001, DuelEntry { npc_id: Some(124), ..DuelEntry::default() });
+    for kind in [4, 5] {
+        let got = a.send(tab(kind, "let's go"));
+        assert_eq!(got[0].request(), Some(0x2456), "chat type {kind}");
+        assert_eq!((got[1].items[0].get("chat_str"), got[1].items[0].get("chat_type")), (Some(&Value::text("let's go")), Some(&Value::U32(kind))));
+    }
 }

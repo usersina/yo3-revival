@@ -406,8 +406,41 @@ fn an_npc_turn_sent_in_pieces_is_the_batch_sent_whole_issue_122() {
         let (whole, whole_pushed) = runs[0].clone();
         let (pieces, pieces_pushed) = runs[1].clone();
         assert_eq!(whole_pushed, 0, "the duel bot's turn goes out whole");
+        // The thinking markers (below) are the pieces' own.
+        let pieces: Vec<_> = pieces.into_iter().filter(|(id, _)| *id != yo3_server::translate::THINKING).collect();
         assert_eq!(pieces, whole, "seed {seed}: the pieces put together are the whole batch");
         pieces_seen += pieces_pushed;
     }
     assert!(pieces_seen > 0, "a slow brain's turn was sent in pieces at least once");
+}
+
+#[test]
+fn an_npc_deciding_slowly_shows_now_thinking_on_its_side_and_stops_after_issue_122() {
+    // While a slow brain (the language model's) decides, the client shows the NPC thinking: our marker 0x5F5 {side, 1}
+    // ends the piece sent before the decision and {side, 0} follows it (`tools/mod/duel-thinking.h`: the cockpit's
+    // "Now Thinking" and the portrait's glow on that side, 0x503300 and 0x503220). The duel bot, which answers at once,
+    // never sends it.
+    let Some(dir) = yo3_server::duelcheck::scenario::engine_dir() else { return };
+    let think = yo3_server::translate::THINKING;
+    let mut shown = 0;
+    for seed in 1..=6 {
+        for slow in [false, true] {
+            let (mut s, mut rx) = seated_npc(&dir, seed, slow);
+            enter(&mut s);
+            let (mut got, _) = sent_for(&mut s, &mut rx, &duel_msg(0xC, &[("selectHand", 0)]));
+            if got.iter().any(|(id, p)| *id == 1502 && p[0] == 1) {
+                let (more, _) = sent_for(&mut s, &mut rx, &duel_msg(0xD, &[("choice", 2)]));
+                got.extend(more);
+            }
+            let marks: Vec<_> = got.iter().filter(|(id, _)| *id == think).map(|(_, p)| *p).collect();
+            if !slow {
+                assert!(marks.is_empty(), "seed {seed}: the duel bot shows no thinking: {marks:?}");
+                continue;
+            }
+            assert!(marks.chunks(2).all(|c| c.len() == 2 && c[0] == [1, 1, 0, 0] && c[1] == [1, 0, 0, 0]),
+                "seed {seed}: each slow decision shows the NPC (side 1) thinking, then stops: {marks:?}");
+            shown += marks.len() / 2;
+        }
+    }
+    assert!(shown > 0, "a slow brain showed its thinking at least once");
 }

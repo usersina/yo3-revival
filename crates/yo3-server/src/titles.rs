@@ -223,7 +223,7 @@ pub fn note(title: &str) -> yo3_proto::Message {
     let line = Message::record()
         .with("from_id", Value::U32(0))
         .with("pname", Value::text("Title"))
-        .with("chat_type", Value::U32(crate::banter::NPC_CHAT))
+        .with("chat_type", Value::U32(crate::banter::NOTE_CHAT))
         .with("chat_str", Value::text(&format!("You earned the title {title}! Wear it in Avatar Settings.")));
     Message::reply(0x2455).item(line)
 }

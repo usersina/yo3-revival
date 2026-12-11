@@ -496,27 +496,45 @@ click, a line from one shown on the other; switching rooms and leaving unchanged
 `0x2455`'s `chat_type` picks the tab (`0x435FD0`: 0 → tab 7, 1 → 0, 2 → 1, 4 → 2, 3 → 3, 5 → 4, else 5) and the
 name's colour (`0x435DAF`, table at `0x7F67C0`: chat type 0 red `#F00000`; the player's own line `#00E8FF`; a team
 member green, a friend orange, anyone else `#F0F0F0`). The duel screen's chat window shows chat types 0 and 1, and in a duel between players the
-Opponent tab (type 4, live 2026-11-22); the others did not appear in a probe of 2026-11-13. An NPC's lines use chat type 0, so the NPC's name is red like the
-opponent's name plate, and its `npc_id` as `from_id` (never a player's id): **confirmed** live, Pegasus and Yami Yugi.
+Opponent tab (type 4, live 2026-11-22); the others did not appear in a probe of 2026-11-13. An NPC's lines use chat type 4 in the
+Opponent tab an NPC duel now has too (see below), with its `npc_id` as `from_id` (never a player's id).
 
 #### The duel's chat in an NPC duel (#124)
 
-The duel screen's chat window has two tabs, Lobby and TRADE, and no Opponent tab (that one appears in a duel between
-players). The Lobby tab is the room the connection DLL joined at sign-in, so a line typed there is ordinary room chat:
-`0x2134` item tag 10 `{chat_str: "hello kaiba", chat_type: 1, to_id: 1}` (the Lobby's room id), exactly as on the map.
-The server answers it as for any room chat, `0x2456` and the `0x2455` echo of `chat_type` 1 from the player's own id,
-which the window shows in the player's colour (`[TestPlayer1] hello kaiba`, the NPC's lines `[Seto Kaiba]` in red). The
-line also reaches everyone else in the Lobby, as before. Nothing in the packet says the player is dueling an NPC, so the
-route is the server's: `front.rs` `chat`, after a delivered `chat_type` 1 line that is not a whisper, hands the cleaned
-text to the hub's `npc_chats` entry for that player (`Hub::npc_said`), which exists only while the player is in an NPC
-duel whose NPC speaks with the language model ([guide](guide.md#npc-minds-the-chat-voice)). Commands (`!…`, `/…`), whispers
-(`to_name`), other tabs (`chat_type` 2, 3, 4) and a muted player's lines never reach it. The NPC's answer is a later
-`0x2455` push to the player's front connection, `{from_id: npc_id, pname, chat_type: 0, chat_str}` like its other lines.
-No other message is involved: `!dev` (#104) goes through `dev_duels` and the duel session's lock, but a model call must not
-wait behind the duel's thread, so the chat is a small object of its own (`llm_voice::NpcChat`) the session lends the hub.
-**Status: confirmed** live (2026-12-06, scratch server and fake provider, private display `:78`: the packet log shows the
-request above; the NPC's answer appeared in the Lobby tab about a second later, in red). The reply gap (5 s) and cap
-(10 replies a duel) are ours ([guesses](guesses.md)).
+As in a duel between players, the duel screen's chat window has an **Opponent tab** beside Lobby and TRADE. The game
+opens it itself only in a duel between players: the duel scene's first step (`0x50FC00`) calls ChatWindow's tab switch
+(vtable `+0x50`, `0x439BF0`, thiscall `(window, tab, on)`) with `(2, 1)` when MainGamen `+0x808` is 0 and the duel's
+kind (`+0x94`) is 2, and `+0x808` holds the NPC in an NPC duel. The connection DLL (`tools/mod/npc-chat.h`) makes the
+same call at an NPC duel's first scene update and `(2, 0)` at the map chat's reset (slot 14). The tab switch keeps a
+mask at `+0xEC` (bit 0 the room, 1 TRADE, 2/3/4 the partner slot's Opponent, Rental and Trade Partner, which share one
+place, 5 Team, 6 Event; `0x4398F0` sends it to `chatwindow_00.swf` `SetTabList` as seven digits). The Opponent tab sends
+`0x2134` item tag 10 `{chat_str, chat_type: 4, to_id: 0}`, and `chat_type` 4 lines show there (`0x435FD0`). The server
+(`front.rs` `chat`) delivers such a line to the matched player when there is one. Otherwise, in an NPC duel
+(`Hub::npc_dueling`), it echoes the line (`0x2456`, the `0x2455` of chat type 4) and hands the cleaned text to the
+player's `npc_chats` entry (`Hub::npc_said`). That entry exists while the NPC speaks with the language model
+([guide](guide.md#npc-minds-the-chat-voice)). The NPC's lines, its answers included, are `0x2455`
+`{from_id: npc_id, pname, chat_type: 4, chat_str}` (`banter::NPC_CHAT`). The Lobby tab is room chat, as in a duel between
+players: not the NPC's. The duel's own notes ("Effect", "Duel", "Server", titles) stay chat type 0, which every tab shows.
+Commands (`!…`, `/…`), whispers (`to_name`) and a muted player's lines never reach the NPC. The chat is a small object of
+its own (`llm_voice::NpcChat`) that the session lends the hub: a model call must not wait behind the duel's thread.
+
+**Tag duels (#97)** also get a **Partner tab**, the window's fifth slot (switch 6, bit 6): the official events' "Event"
+tab otherwise (`tabNameArray[6]`). The Team slot can't serve: the game keeps bit 5 for the player's real team and clears
+it again (live: the bit was set, and no tab was drawn). The DLL opens it at the duel's first tag marker (`0x5F2`). Each
+scene update, it names the last tab "Partner" and sets its rollover help, because the movie renames its tabs at every
+redraw. The tab sends `{chat_str, chat_type: 5, to_id: 0}` (live). In an NPC duel the server echoes it with chat type 5
+(`banter::PARTNER_CHAT`). It reaches the player's partner's chat (`npc_partner_chats`, `Hub::partner_said`, an
+`NpcChat::as_partner` whose model is told it is the player's partner), whose answers come back with chat type 5. On the
+NPC side, whoever plays now speaks: the leader's partner has its own lines (`Mind::tag_banter`, watching the same
+messages; its lines are kept while it plays, `Said::who`). The Opponent tab's words go to the one playing
+(`DuelSession::tag_chat_turn` lends the hub that NPC's chat at each swap), and the one playing first greets.
+
+**Status: confirmed** live (2026-12-11, scratch server, private display `:78`): an NPC duel showed Lobby, TRADE and
+Opponent, with Kaiba's greeting in the Opponent tab. A `--duel-tag` duel added Partner, with its help text on rollover.
+A line typed there arrived as `chat_type` 5 and was echoed in that tab. Kaiba greeted for turn 1, and Mai Valentine
+spoke in the Opponent tab on her turn 3. The model's answer in the Opponent tab was confirmed on 2026-12-06 (then in the
+Lobby tab), and the contract tests cover it in the new tab. The reply gap (5 s) and cap (10 replies a duel) are ours
+([guesses](guesses.md)).
 
 ### Friends and the ignore list (community agent `0x4A4EE0`)
 
@@ -1605,6 +1623,22 @@ while Kaiba's stood at 180 and 10:00, each mirrored on the other client with "No
 duel 1 by time out (his total down to 07:00), the match went on, and in duel 2 Yugi's screen read "YOU LOSE — Yugi
 has ran out of time." with its turn clock at 3 (hence the grace).
 
+**An NPC deciding slowly shows it as a player does** (#122). The cockpit (`duel_cockpit.swf`) has two GameDelegate
+callbacks for whoever decides: `setActivePlayer(player)` plays the portrait's "active" glow on that side (the game
+calls it from `0x503220` for the phase's player), and `setThinkingPlayer(player, on)` fades "Now Thinking" in or out
+(`0x503300`, for the clocks above and a CPU duel's phase command, handler `0x502EB0` event 5 when cockpit `+0x38` →
+`+0x110` is set). In an NPC duel only the glow ran, and only for the turn player (live), so the NPC deciding in the
+player's turn (a chain) showed nothing. When the NPC's brain calls a decision slow (`Brain::slow`: the language model's,
+which waits on the provider), the server ends the piece it sends before the call with our marker `0x5F5`
+(`translate::THINKING`) `{side, 1}` and follows the decision with `{side, 0}`. The duel bot, which answers at once,
+sends neither. The DLL (`tools/mod/duel-thinking.h`) calls `setThinkingPlayer(side, on)` on the cockpit movie, moves
+the glow to that side meanwhile, and puts it back where the game last put it afterwards. Because the client plays a
+piece's commands after its animations, the on can land just before the off, so the fade stays at least 700 ms
+(**ours**). A new side's on clears the other side's first. In a tag duel the side is the team's, so a slow NPC on the
+opposing team shows on its portrait. **Status: confirmed** live (2026-12-11, `YO3_NPC_SLOW_MS=1200` on a scratch server:
+the DLL logged "side 1 on/off" around each of Kaiba's decisions); contract test
+`an_npc_deciding_slowly_shows_now_thinking_on_its_side_and_stops_after_issue_122`.
+
 **The client says when it has played a batch** (issue #11, through the connection DLL). The server ends the waited-on
 player's batch with engine command `0x5F1 {seq}`, after its animations and before the prompt that ends it (the input
 wait 4, a dialog `0x36`/`0x37` and their data, which hold the queue until the player answers; `clock::mark_settle`).
@@ -2235,7 +2269,7 @@ fills them from the NPC id, UI text `(id + 500) * 100 + slot`, and its name from
 slot 1 held "My Turn!\nDraw!"). The `/preset 0` fill around `0x428295` (slots listed at `0x792660`) is the avatar settings
 screen's, the player's own. So whatever the roster item carries: speech fields sent in an NPC's `0x2711` item were ignored (live,
 2026-11-13). Our NPCs speak in the chat window instead (`crates/yo3-server/src/banter.rs`, lines in `npc_lines.txt`):
-a `0x2455` push to the player's front connection (`{from_id: npc_id, pname, chat_type: 0, chat_str}`), sent as the
+a `0x2455` push to the player's front connection (`{from_id: npc_id, pname, chat_type: 4, chat_str}`), sent as the
 client plays the moment it belongs to (see the chat table above). Not sent, with reasons
 (Konami's logs and the client's handlers, 2026-11-13): CardBreak `0x20` `{owner, monster zone 0–4, uid}`, 578 times, only
 after a battle (its move kind 8; an effect's destruction got CardVanish), only drops the zone's label (`0x4FF000` case
@@ -2726,8 +2760,11 @@ On the levels (client behaviour confirmed: only three bands are observable, belo
 
 **Stopping on request** (EDOPro's "always chain": `duelclient.cpp` MSG_SELECT_CHAIN, system strings 201 "No card or
 effect can be activated right now." and 202 "Check the field?"; never by default, as Manual would then ask at every
-window and each would cost a round trip). The gesture is three quick clicks of the left mouse button while the duel
-plays: holding the button stays the game's own gesture (it shows a question below the player's Activation Message
+window and each would cost a round trip). The gesture is three quick clicks of the left mouse button on the duel field
+while the duel plays (not on the card text panel, x < 250, the cockpit, y < 90, or the chat window and menu bar, the
+frame's last 168 rows: `yo3_chain_stop_on_field`, the window's point taken back to the game's frame under the higher
+resolution, `res_game_point`). Three clicks on the chat window during Kaiba's turn had asked (live 2026-12-11), which
+is how a player who never meant to stop saw the question. Holding the button stays the game's own gesture (it shows a question below the player's Activation Message
 level, and the game's help for Auto Cancel teaches it), so a hold never stops. The connection DLL counts the presses
 (`WM_LBUTTONDOWN`, `WM_LBUTTONDBLCLK`) from the game thread's messages with a `WH_GETMESSAGE` hook on that thread alone,
 installed from the duel scene's update (`chain-stop.h`): sampling the button once per frame (the game object `0x40A500`'s

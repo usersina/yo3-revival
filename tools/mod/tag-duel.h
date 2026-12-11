@@ -163,14 +163,16 @@ static void tag_box(void *movie, unsigned side, double x, double y) {
     gfx_set(movie,(snprintf(path,sizeof path,"_root.%s._xscale",box),path),gfx_num(100*scale));
     gfx_set(movie,(snprintf(path,sizeof path,"_root.%s._yscale",box),path),gfx_num(100*scale));
 }
-/* setActivePlayer(player) on the cockpit: each strip's box plays as its side's big one does. */
+/* setActivePlayer(player) on the cockpit: the strips' boxes stay unlit (the waiting partner doesn't glow with the
+ * side's portrait, the owner's call 2026-12-11), whoever plays. */
 static void tag_box_active(void *movie, unsigned player) {
+    (void)player;
     if(!movie || movie!=tag_cockpit_movie) return;
     for(unsigned side=0;side<2;++side) {
         char path[48]; double v;
         snprintf(path,sizeof path,"_root.yo3TagBox%u._x",side);
         if(!gfx_number(movie,path,&v)) continue;
-        GfxValue label=gfx_text(side==player?"active":"deactive");
+        GfxValue label=gfx_text("deactive");
         snprintf(path,sizeof path,"_root.yo3TagBox%u.gotoAndPlay",side);
         gfx_invoke(movie,path,&label,1);
     }
@@ -355,8 +357,10 @@ static void tag_cutin_install(void) {
     }
 }
 
+void npc_chat_partner_tab(void *scene); /* npc-chat.h: the partners' chat tab */
 void tag_duel_command(const uint32_t *params, void *scene) {
     char line[400], name[YO3_TEXT_UNITS*3];
+    npc_chat_partner_tab(scene);
     if(tag_partner_end_hook) tag_partner_end_hook();
     unsigned side=params[0]&1, face=params[1], slot=params[2], wait_slot=params[3]&0xffff, partner=params[3]>>16;
     if(tag_faces_scene!=scene) { memset(tag_saved,0,sizeof tag_saved); memset(tag_partner_face,0,sizeof tag_partner_face); tag_faces_scene=scene; }

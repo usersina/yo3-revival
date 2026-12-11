@@ -750,7 +750,7 @@ pub const ANIME_ONLY_OFF: &str = "is an anime card: this server has anime cards 
 
 pub fn chat_note(from: &str, text: &str) -> Message {
     let line = Message::record().with("from_id", Value::U32(0)).with("pname", Value::text(from))
-        .with("chat_type", Value::U32(crate::banter::NPC_CHAT)).with("chat_str", Value::text(text));
+        .with("chat_type", Value::U32(crate::banter::NOTE_CHAT)).with("chat_str", Value::text(text));
     Message::reply(0x2455).item(line)
 }
 
@@ -973,6 +973,8 @@ pub struct Hub {
     /// The chat of each player's NPC duel whose NPC speaks with the language model (#124), by player_id: what the duel's
     /// chat window sends goes to it (`Hub::npc_said`).
     pub(crate) npc_chats: HashMap<u32, Arc<crate::llm_voice::NpcChat>>,
+    /// The chat with each player's tag partner (#97), by player_id: what the partners' tab sends (`Hub::partner_said`).
+    pub(crate) npc_partner_chats: HashMap<u32, Arc<crate::llm_voice::NpcChat>>,
     /// Friends, ignore lists and friend requests.
     social: Social,
     /// D-Mail waiting for its recipients.
@@ -3159,6 +3161,23 @@ impl Hub {
         self.npc_chats.insert(player_id, chat);
     }
 
+    /// Lends the chat with `player_id`'s tag partner to the front connection (#97).
+    pub fn lend_partner_chat(&mut self, player_id: u32, chat: Arc<crate::llm_voice::NpcChat>) {
+        self.npc_partner_chats.insert(player_id, chat);
+    }
+
+    /// The player's line in a tag duel's partners' tab reaches their partner (#97), if it speaks with the language model.
+    pub fn partner_said(&self, player_id: u32, text: &str) {
+        if let Some(chat) = self.npc_partner_chats.get(&player_id) {
+            chat.said(text);
+        }
+    }
+
+    /// Whether the player duels an NPC now (their newest duel's entry names one).
+    pub fn npc_dueling(&self, player_id: u32) -> bool {
+        self.npc_chats.contains_key(&player_id) || self.duel_entries.get(&player_id).is_some_and(|e| e.npc_id.is_some())
+    }
+
     /// The player's line in the duel's chat window reaches the NPC they duel (#124), if it speaks with the language model.
     /// Returns at once: the model's answer comes later, to the player's outbox.
     pub fn npc_said(&self, player_id: u32, text: &str) {
@@ -4696,6 +4715,8 @@ impl FrontSession {
         const TEAM_CHAT: u32 = 3;
         // The partner tab (Trade Partner in a trade or rental, Opponent when matched for a duel): `to_id` 0 (live).
         const PARTNER_CHAT: u32 = 4;
+        // A tag duel's partners' tab (#97), the window's fifth slot the connection DLL opens there (tools/mod/npc-chat.h).
+        const TAG_CHAT: u32 = crate::banter::PARTNER_CHAT;
         let Some(id) = self.online else { return vec![Message::reply(0x2457)] };
         // The server's chat commands (`/p Server banlist`, `!draw5`): answered to the sender alone, even when muted.
         {
@@ -4724,6 +4745,7 @@ impl FrontSession {
         let chat_type = match (sent_type, to_id, whispered) {
             (_, _, true) => WHISPER_CHAT,
             (PARTNER_CHAT, _, false) | (TEAM_CHAT | ROOM_CHAT | ROOM_TRADE_CHAT, Some(_), false) => sent_type,
+            (TAG_CHAT, _, false) if self.hub().npc_dueling(self.player().player_id) => sent_type,
             _ => return vec![Message::reply(0x2457)],
         };
         let player = self.player();
@@ -4736,7 +4758,14 @@ impl FrontSession {
         let hub = self.hub();
         let delivered = match (chat_type, to_id, to_name) {
             (_, _, Some(name)) => hub.send_player(None, Some(&name), &push),
-            (PARTNER_CHAT, _, None) => hub.partner_of(player.player_id).is_some_and(|partner| hub.send_player(Some(partner), None, &push)),
+            (PARTNER_CHAT, _, None) => match hub.partner_of(player.player_id) {
+                Some(partner) => hub.send_player(Some(partner), None, &push),
+                // An NPC duel's Opponent tab (the connection DLL's, tools/mod/npc-chat.h): the NPC hears it when it
+                // speaks with the language model (#124); either way the line shows, as to a player.
+                None => hub.npc_dueling(player.player_id),
+            },
+            // The partner is an NPC: the line shows, and reaches them when they speak with the language model.
+            (TAG_CHAT, _, None) => true,
             (TEAM_CHAT, Some(team), None) => match hub.teams.of(player.player_id).filter(|t| t.id == team) {
                 Some(t) => {
                     hub.tell_team(&t.ids(), Some(player.player_id), &push);
@@ -4756,10 +4785,12 @@ impl FrontSession {
         if !delivered {
             return vec![Message::reply(0x2457)];
         }
-        // In an NPC duel the chat window's tab is the Lobby's (chat type 1, live 2026-12-06): the line is also the player's
-        // words to an NPC that speaks with the language model (#124).
-        if chat_type == ROOM_CHAT && !whispered {
+        // In an NPC duel the Opponent tab's line is the player's words to an NPC that speaks with the language model (#124).
+        if chat_type == PARTNER_CHAT && !whispered && hub.partner_of(player.player_id).is_none() {
             hub.npc_said(player.player_id, &chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default()));
+        }
+        if chat_type == TAG_CHAT && !whispered {
+            hub.partner_said(player.player_id, &chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default()));
         }
         vec![Message::reply(0x2456), push]
     }

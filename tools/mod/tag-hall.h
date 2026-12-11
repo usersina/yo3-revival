@@ -286,8 +286,10 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
     if(method && !strcmp(method,"Janken.beginJanken") && !tag_replaying()) tag_janken_strips(movie);
     if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
-    if(method && !strcmp(method,"setActivePlayer") && count>=2 && (((const GfxValue *)args)[1].type & 0x8f)==3)
+    if(method && !strcmp(method,"setActivePlayer") && count>=2 && (((const GfxValue *)args)[1].type & 0x8f)==3) {
         tag_box_active(movie,(unsigned)((const GfxValue *)args)[1].v.number);
+        if(movie==tag_cockpit_movie) duel_thinking_glow((unsigned)((const GfxValue *)args)[1].v.number);
+    }
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
     /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */

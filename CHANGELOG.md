@@ -18,6 +18,14 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Tag duels swap partners as in Tag Force.** When a partner takes over, the leaving duelist's hand, Deck and Extra
   Deck drop off their edge of the screen and the partner's come straight back in, in about a third of a second,
   instead of the hand flying back onto the Deck and the new one being drawn card by card.
+- **An NPC thinking with the language model shows "Now Thinking".** While a model-driven NPC decides, its side shows
+  "Now Thinking" and its portrait glows, as a player's does in a duel between players.
+- **NPC duels have an Opponent chat tab.** What the NPC says, and your talk with it, go to an Opponent tab next to
+  Lobby and TRADE, as in a duel between players; the Lobby stays the Lobby. In tag duels a Partner tab lets you talk
+  with your partner, and on the other side whoever plays now is the one who speaks.
+- **"No card or effect can be activated" no longer pops up by surprise.** Only three quick clicks on the duel field ask
+  to stop at the next chance; clicks on the chat window, the card text or the top bar don't.
+- **Tag duels: the waiting partner's picture no longer glows** with the one playing.
 
 ## v0.1.56 (2026-12-11)
 

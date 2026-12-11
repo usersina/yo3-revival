@@ -27,8 +27,10 @@ static void chat_lobby_reply(void *message) {
     yo3_chat_lobby_reply(&chat_lobby, game_uint(game_field(game_get(message, 0x68), "request")));
 }
 
+void npc_chat_reset(void *window); /* npc-chat.h: an NPC duel's Opponent tab closes */
 static void __attribute__((thiscall, force_align_arg_pointer)) chat_reset(void *window) {
     chat_reset_original(window);
+    npc_chat_reset(window);
     BYTE *w = window;
     void *agent = *(void **)(w + 0x12c);
     Yo3ChatRoomState room = chat_room_state(w);

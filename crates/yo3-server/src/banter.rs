@@ -27,9 +27,16 @@ use crate::ocg::msg;
 const LINES: &str = include_str!("npc_lines.txt");
 
 
-/// The chat type of an NPC's line: shown in the duel's chat window with the speaker's name in red (ChatWindow
-/// `0x435950`: colour 0xB for chat type 0, its tab 7).
-pub const NPC_CHAT: u32 = 0;
+/// The chat type of an NPC's line: the partner tab's, 4, so it shows in the duel's Opponent tab (ChatWindow `0x435FD0`:
+/// chat type 4 is tab 2), which the connection DLL opens in an NPC duel as the game does in a duel between players
+/// (`tools/mod/npc-chat.h`); the name in the colour of anyone who is not a friend or team mate, as an opponent's is.
+pub const NPC_CHAT: u32 = 4;
+/// The chat type of the server's own notes (the duel's "Effect" lines, titles, moderators): 0, which every tab shows,
+/// the speaker's name in red (ChatWindow `0x435950`: colour 0xB for chat type 0, its tab 7).
+pub const NOTE_CHAT: u32 = 0;
+/// The chat type of a tag duel's partners' tab (#97): 5, the window's fifth slot (ChatWindow `0x435FD0`: chat type 5 is
+/// tab 4, tab switch 6), which the connection DLL opens in a tag duel and names "Partner" (`tools/mod/npc-chat.h`).
+pub const PARTNER_CHAT: u32 = 5;
 
 /// How the client's pace compares with `pace()`'s estimate (a line's `after` is multiplied by it). Live (Xvfb,
 /// 2026-11-13): Pegasus' direct attack showed 21.6 s into his turn, `pace()` put it at 14.2 s.
@@ -81,6 +88,8 @@ pub struct Said {
     /// The language model's line for this moment, still being written (crate::llm_voice): sent instead of `text` when it is in
     /// by the time the client shows the moment (`deliver`).
     pub pending: Option<crate::llm_voice::Pending>,
+    /// Who says it in a tag duel (#97): 0 the NPC leader, 1 its partner (the one playing when the moment came).
+    pub who: u8,
 }
 
 /// What goes to the chat window for `said` at `at`: the model's line if it is in by `at` (or `LATE` after), else `text`.
@@ -119,10 +128,15 @@ impl Duel for Live<'_> {
 
 /// An NPC's line as the chat window's push (`0x2455`, read like a player's: from_id, pname, chat_type, chat_str).
 pub fn chat_line(npc_id: u32, npc_name: &str, text: &str) -> Message {
+    chat_line_as(npc_id, npc_name, text, NPC_CHAT)
+}
+
+/// [`chat_line`] in the tab of chat type `kind` (the Opponent tab's, or a tag duel's partners' tab, [`PARTNER_CHAT`]).
+pub fn chat_line_as(npc_id: u32, npc_name: &str, text: &str, kind: u32) -> Message {
     let line = Message::record()
         .with("from_id", Value::U32(npc_id))
         .with("pname", Value::text(npc_name))
-        .with("chat_type", Value::U32(NPC_CHAT))
+        .with("chat_type", Value::U32(kind))
         .with("chat_str", Value::text(text));
     Message::reply(0x2455).item(line)
 }
@@ -138,7 +152,7 @@ pub fn line_from(speaker: &str, text: &str) -> Message {
     let line = Message::record()
         .with("from_id", Value::U32(0))
         .with("pname", Value::text(speaker))
-        .with("chat_type", Value::U32(NPC_CHAT))
+        .with("chat_type", Value::U32(NOTE_CHAT))
         .with("chat_str", Value::text(text));
     Message::reply(0x2455).item(line)
 }
@@ -210,7 +224,7 @@ impl Banter {
             return None;
         }
         self.said_this_turn += 1;
-        Some(Said { after: self.clock, text, pending: None })
+        Some(Said { after: self.clock, text, pending: None, who: 0 })
     }
 
     /// This NPC can't read the player (they wear the Millennium Eye): its `blind_greet`, `blind` and `blind_lose`
@@ -223,7 +237,7 @@ impl Banter {
     /// The opening line.
     pub fn greet(&mut self) -> Vec<Said> {
         let kind = if self.blind { "blind_greet" } else { "greet" };
-        self.line(kind, None).map(|text| vec![Said { after: 1.0, text, pending: self.pending.take() }]).unwrap_or_default()
+        self.line(kind, None).map(|text| vec![Said { after: 1.0, text, pending: self.pending.take(), who: 0 }]).unwrap_or_default()
     }
 
     /// The client is about to play a new batch of events: the times start again (after the opening's setup, the
@@ -313,7 +327,7 @@ impl Banter {
                 _ => None,
             };
             if let Some(text) = said {
-                out.push(Said { after: self.clock, text, pending: self.pending.take() });
+                out.push(Said { after: self.clock, text, pending: self.pending.take(), who: 0 });
             }
         }
         out

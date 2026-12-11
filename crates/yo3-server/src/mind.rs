@@ -147,12 +147,15 @@ pub fn voice(name: &str) -> Option<Box<dyn Voice>> {
 pub struct Mind {
     pub brain: Box<dyn Brain>,
     pub banter: Option<(crate::banter::Banter, u32, String)>,
+    /// A tag duel's NPC leader's partner's voice (#97): it watches the duel as the leader's does, and its lines are the
+    /// ones said while it plays.
+    pub tag_banter: Option<(crate::banter::Banter, u32, String)>,
 }
 
 impl Default for Mind {
     /// The duel bot with no style and no voice: before a duel starts, and an NPC the client names but we don't know.
     fn default() -> Mind {
-        Mind { brain: brain(&Json::Null), banter: None }
+        Mind { brain: brain(&Json::Null), banter: None, tag_banter: None }
     }
 }
 

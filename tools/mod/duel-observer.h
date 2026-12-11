@@ -25,6 +25,11 @@ void tag_duel_command(const uint32_t *params, void *scene); /* tag-duel.h */
 void tag_slide_command(const uint32_t *params, void *scene);
 int tag_slide_frame(void *scene);
 static int tag_slide_holding;
+/* An NPC's slow decision's marker 0x5F5 {side, on} (duel-thinking.h): "Now Thinking" and the glow on that side. */
+#define YO3_THINKING_COMMAND 0x5f5u
+void duel_thinking_command(const uint32_t *params);
+void duel_thinking_tick(void);
+void npc_chat_frame(void *scene); /* npc-chat.h: an NPC duel's Opponent tab */
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
     (void)ctx; SIZE_T got=0;
     return ReadProcessMemory(GetCurrentProcess(),(const void *)(uintptr_t)at,out,n,&got) && got==n;
@@ -116,6 +121,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
     }
     if(id==YO3_TAG_COMMAND) { tag_duel_command(params,scene); return; }
     if(id==YO3_TAG_SLIDE_COMMAND) { tag_slide_command(params,scene); tag_slide_holding=1; return; }
+    if(id==YO3_THINKING_COMMAND) { duel_thinking_command(params); return; }
     if(id==YO3_PAUSE) {
         if(duel_pause.active) duel_request_send(YO3_CAUGHT_UP,"seq",duel_pause.seq);
         duel_pause.seq=params[0];duel_pause.scene=(uint32_t)(uintptr_t)scene;duel_pause.started=GetTickCount();duel_pause.active=1;
@@ -135,6 +141,8 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_upda
     duel_settle_poll(scene);
     duel_pause_poll(scene);
     chain_stop_poll();
+    duel_thinking_tick();
+    npc_chat_frame(scene);
 }
 static int duel_observer_install(void) {
     BYTE *base=(BYTE *)GetModuleHandleA(NULL);
