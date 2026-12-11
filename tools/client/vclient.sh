@@ -24,7 +24,7 @@
 #   tools/client/vclient.sh check           process state, client trace, crash, last packets
 #   tools/client/vclient.sh stop            close this instance's client (wineserver -k on its prefix); without
 #                                           YO3_INSTANCE it refuses unless YO3_STOP_DEFAULT=1 (the default ~/.wine)
-#   tools/client/vclient.sh prefix          create this instance's Wine prefix (reflinked copy of ~/.wine)
+#   tools/client/vclient.sh prefix          create this instance's Wine prefix (reflinked copy of ~/.wine, its user folders its own)
 #
 # Several games on one display (the Desktop's Play as…): `xdotool search --name '^Yu-Gi-Oh! ONLINE 3'` lists their windows;
 # YO3_WINDOW=ID makes shot, click, key, type, pixel and login act on one of them (key and type go to that window).
@@ -178,6 +178,11 @@ case "${1:-}" in
     if [ ! -d "$WINEPREFIX" ]; then
       cp -a --reflink=auto "$HOME/.wine" "$WINEPREFIX"   # btrfs: near-instant, shares blocks
     fi
+    # The copy keeps Wine's links from its user folders to your real ones (Documents...), so its game would write its
+    # players, options and saved user into your own game's Documents folder: each becomes an empty folder of its own.
+    for link in "$WINEPREFIX"/drive_c/users/*/{Documents,Desktop,Downloads,Music,Pictures,Videos,Templates}; do
+      if [ -L "$link" ]; then rm "$link" && mkdir "$link"; fi
+    done
     echo "$WINEPREFIX" ;;
   key)
     shift; xdotool key --delay 80 ${YO3_WINDOW:+--window "$YO3_WINDOW"} "$@" ;;
