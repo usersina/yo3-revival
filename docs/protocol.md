@@ -514,7 +514,17 @@ place, 5 Team, 6 Event; `0x4398F0` sends it to `chatwindow_00.swf` `SetTabList` 
 player's `npc_chats` entry (`Hub::npc_said`). That entry exists while the NPC speaks with the language model
 ([guide](guide.md#npc-minds-the-chat-voice)). The NPC's lines, its answers included, are `0x2455`
 `{from_id: npc_id, pname, chat_type: 4, chat_str}` (`banter::NPC_CHAT`). The Lobby tab is room chat, as in a duel between
-players: not the NPC's. The duel's own notes ("Effect", "Duel", "Server", titles) stay chat type 0, which every tab shows.
+players: not the NPC's.
+
+Two more things the game leaves to a duel between players (live 2026-12-11, the first build left Enter doing nothing).
+The window sends a line from that tab only to the id at its `+0x10C` (`0x439D20`, cases 2-4: nothing below 0), which a
+duel between players sets from the match reply's `player_1`/`player_2`. An NPC duel left it -1, so the DLL sets 0 as it
+opens the tab and -1 again at the reset, as the game's own `0x2BCD`/`0x2C37` do. The server routes the line by the player,
+not by `to_id`. And the name's colour comes from `0x7F67C0`'s table at `0x435DAF`: chat type 0 red, the player's own line
+cyan, a friend green, a team member orange, anyone else near-white, so in a duel between players the opponent's name is
+white too. The NPC's lines were chat type 0 before, red like its name plate, so the DLL keeps them red: a `call` over
+`0x435DFD` makes a chat type 4 or 5 line from an NPC's id (120 up to the players' first id, 1001) red when it got the
+default colour. The duel's own notes ("Effect", "Duel", "Server", titles) stay chat type 0, which every tab shows.
 Commands (`!…`, `/…`), whispers (`to_name`) and a muted player's lines never reach the NPC. The chat is a small object of
 its own (`llm_voice::NpcChat`) that the session lends the hub: a model call must not wait behind the duel's thread.
 
@@ -530,7 +540,9 @@ messages; its lines are kept while it plays, `Said::who`). The Opponent tab's wo
 (`DuelSession::tag_chat_turn` lends the hub that NPC's chat at each swap), and the one playing first greets.
 
 **Status: confirmed** live (2026-12-11, scratch server, private display `:78`): an NPC duel showed Lobby, TRADE and
-Opponent, with Kaiba's greeting in the Opponent tab. A `--duel-tag` duel added Partner, with its help text on rollover.
+Opponent, with Kaiba's greeting in the Opponent tab. After the fix, a line typed in the Opponent tab
+went out as `{chat_type: 4, to_id: 0}` and showed under it in the player's cyan, and Kaiba's greeting showed in red.
+A `--duel-tag` duel added Partner, with its help text on rollover.
 A line typed there arrived as `chat_type` 5 and was echoed in that tab. Kaiba greeted for turn 1, and Mai Valentine
 spoke in the Opponent tab on her turn 3. The model's answer in the Opponent tab was confirmed on 2026-12-06 (then in the
 Lobby tab), and the contract tests cover it in the new tab. The reply gap (5 s) and cap (10 replies a duel) are ours

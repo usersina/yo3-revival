@@ -15,13 +15,54 @@
  * duel's first tag marker (tag-duel.h) and is named "Partner": the movie names its tabs from tabNameArray at each redraw
  * ("init"), so each duel scene update names the last tab (bit 6 is the highest, so the partners' tab is always last)
  * again. The server sends the partner's lines with chat type 5 and hears that tab's lines as the player's words to the
- * partner (crates/yo3-server/src/front.rs, chat). */
+ * partner (crates/yo3-server/src/front.rs, chat).
+ *
+ * Sending: the window sends a line from the partner slot's tab only to the id at its +0x10C (0x439D20, its cases 2-4: none
+ * below 0). A duel between players sets it from the match's player_1/player_2 (the window's reply handler, after 0x435AB1); an NPC duel
+ * leaves it -1, so Enter did nothing in the Opponent tab (live 2026-12-11). The tab's opening sets 0 (the server routes
+ * the line by the player, not by to_id), and the reset puts -1 back, as the game's own 0x2BCD/0x2C37 do.
+ *
+ * The name's colour: 0x2455's handler picks it at 0x435DAF from 0x7F67C0's table: chat type 0 red (11), the player's own
+ * line cyan (10), a friend green (12), a team member orange (13), anyone else near-white (0). So in a duel between players
+ * the opponent's name is white; the NPC's lines were chat type 0 before, red like its name plate. An NPC's chat type 4
+ * or 5 line (its from_id an NPC's id, 120 up to the players' first id 1001: crates/yo3-server/src/front.rs NPC_ID_BASE,
+ * accounts.rs next_player) left at the default colour is red again: a `call` over 0x435DFD's `sub esp,0x1C; mov ecx,esp`,
+ * where ebx holds the colour, [esp+0x3C] the line's from_id (0x435DD2 compares it with the player's own) and [esp+0x48]
+ * its chat type (eax is free there: the next read of it is a call's result). The sender, not a flag of the duel: the
+ * NPC's greeting arrives before the duel scene's first update. Installed at the map chat's first reset, before any duel. */
 #define YO3_CHAT_WINDOW_ID 0xffffd8fcu
 #define YO3_CHAT_TAB_OPPONENT 2u
 #define YO3_CHAT_TAB_PARTNERS 6u
 static int npc_chat_partners;   /* the partners' tab is ours this duel */
 static void *npc_chat_window;   /* the window whose Opponent tab we opened, until the map's chat resets */
 static void *npc_chat_scene;    /* the duel scene it was opened for */
+#define YO3_CHAT_PARTNER_ID 0x10c
+#define YO3_CHAT_COLOUR_AT 0x435dfdu
+
+/* The colour patch's stub: called with the colour in ebx, it keeps the replaced two instructions. */
+__asm__(".text\n\t.globl _npc_chat_colour\n_npc_chat_colour:\n\t"
+        "popl %eax\n\t"
+        "testl %ebx,%ebx\n\tjnz 1f\n\t"
+        "cmpl $120,0x3c(%esp)\n\tjb 1f\n\t"
+        "cmpl $1000,0x3c(%esp)\n\tja 1f\n\t"
+        "cmpl $4,0x48(%esp)\n\tje 2f\n\t"
+        "cmpl $5,0x48(%esp)\n\tjne 1f\n"
+        "2:\n\tmovl $11,%ebx\n"
+        "1:\n\tsubl $0x1c,%esp\n\tmovl %esp,%ecx\n\tjmp *%eax");
+void npc_chat_colour(void);
+static void npc_chat_colour_install(void) {
+    static int tried;
+    if(tried++) return;
+    static const unsigned char was[5]={0x83,0xec,0x1c,0x8b,0xcc};
+    unsigned char *at=(unsigned char *)game_address(YO3_CHAT_COLOUR_AT);
+    DWORD previous, ignored;
+    if(memcmp(at,was,5) || !VirtualProtect(at,5,PAGE_EXECUTE_READWRITE,&previous)) {
+        starter_log("[YO3 MOD] npc chat: the name colour's code is not the expected one, names stay white\r\n"); return;
+    }
+    int32_t rel=(int32_t)((uintptr_t)npc_chat_colour-((uintptr_t)at+5));
+    at[0]=0xe8; memcpy(at+1,&rel,4);
+    FlushInstructionCache(GetCurrentProcess(),at,5); VirtualProtect(at,5,previous,&ignored);
+}
 
 static void *npc_chat_find(void) {
     BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
@@ -69,6 +110,7 @@ void npc_chat_frame(void *scene) {
     void *window=npc_chat_find();
     if(!window) return;
     npc_chat_tab(window,YO3_CHAT_TAB_OPPONENT,1);
+    if(*(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)<0) *(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)=0;
     npc_chat_window=window;
     char line[80]; snprintf(line,sizeof line,"[YO3 MOD] npc chat: the Opponent tab (NPC %lu)\r\n",(unsigned long)*(DWORD *)(main+0x808));
     starter_log(line);
@@ -76,9 +118,11 @@ void npc_chat_frame(void *scene) {
 
 /* The map's chat appears (ChatWindow's reset): the duel is over, its tab goes. */
 void npc_chat_reset(void *window) {
+    npc_chat_colour_install();
     if(!npc_chat_window || window!=npc_chat_window) return;
     npc_chat_window=NULL;
     npc_chat_scene=NULL;
+    *(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)=-1;
     npc_chat_tab(window,YO3_CHAT_TAB_OPPONENT,0);
     if(npc_chat_partners) npc_chat_tab(window,YO3_CHAT_TAB_PARTNERS,0);
     npc_chat_partners=0;
