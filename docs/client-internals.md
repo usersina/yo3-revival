@@ -754,6 +754,17 @@ serves `data/gfx/yo3_*.swf` and, for `data/gfx/kaiba_main.swf`, our copy. A movi
 over it): the hall polls `hitTest` with a Mouse listener. The map tells its movie the 1024×600 frame with `setH600(true)`,
 which moves `bg_menu` to y 38; the team screen reads that for its 600-pixel layout.
 
+**The two tiles the game never finished**, `btn5` (the Arcade: text 11004, help 11024 "Play a minigame.") and `btn6`
+(the Team Meeting Place: 11007, help 11027 "Exchange information with a team member."): `sisetuStart` wires only
+`btn0`-`btn4` and `btn7`, their `sw` frames `btn5`/`btn6` have the larger tile and an empty balloon, and the game
+ships no screen for either. The hall's movie gives these game buttons the handlers `sisetuStart` would (they are the
+game's clips, so they get mouse events, unlike ours inside `bg_menu`): `gray` frame 2, `sw` at `btnN` with the balloon's
+`comment` named each frame, the sounds and a help line; a click opens our "Coming Soon" note, `_root.yo3Soon` at depth
+9050. A clip that high on `_root` gets mouse events (live: its OK button's `onRelease`, a dimming clip whose empty
+`onRelease` takes the clicks around the panel). While it shows, the other tiles' handlers are set aside (as the game
+blanks a tile's while its screen opens) and put back when it closes (OK, Escape, Enter, Space, or `bg_menu.enabled`
+going false when the menu bar opens a screen).
+
 **The team screen's pictures** (the owner's design, 2026-12-04: `tools/mod/art/tag-duel/`) are PNGs a movie loads by a
 relative name, as it loads faces (`../face/...`): the launcher writes them as `data/gfx/yo3_NAME.png` among the screen
 files, and the DLL's screen redirect serves `data/gfx/yo3_*.png` as it serves our `.swf`. Scaleform's `loadMovie` of a PNG

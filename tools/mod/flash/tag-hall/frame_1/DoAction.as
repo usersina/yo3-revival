@@ -244,7 +244,7 @@ function nameBalloon() {
 // The map's own hover and click, as sisetuStart wires the other tiles: the help line, the sounds and the other tiles
 // greyed. Nothing while the map is locked (the startup steps, another screen opening).
 function usable() {
-    return _root.sisetuEnable != false && map.enabled != false && _root.yo3TeamOpen != true;
+    return _root.sisetuEnable != false && map.enabled != false && _root.yo3TeamOpen != true && _root.yo3SoonOpen != true;
 }
 // The game's movies here get no mouse events on a clip of their own (live: onRollOver never ran, inside bg_menu or
 // over it), so the hall follows the pointer itself each frame (hitTest on its hexagon) and takes the click from a Mouse
@@ -301,3 +301,169 @@ hall.yo3Opened = function (text) {
     var team = _root.createEmptyMovieClip("yo3Team", 9000);
     team.loadMovie("yo3_tag_team.swf");
 };
+
+// The map's two tiles the game never finished: btn5, the Arcade (text 11004, help 11024 "Play a minigame."), and btn6,
+// the Team Meeting Place (11007, help 11027 "Exchange information with a team member."). main.swf's sisetuStart wires
+// btn0-btn4 and btn7 only, and the game ships no screen for either (docs/client-internals.md, "The map"). They get the
+// other tiles' hover (the larger tile, its name balloon, the others greyed, the sounds and the help line) and a click
+// opens a "coming soon" note of ours.
+var SOON = [
+    {btn: 5, name: "Arcade", help: "Arcade: minigames, coming soon.",
+     text: "Minigames are coming to the Arcade in a future update. Check back soon!"},
+    {btn: 6, name: "Team Meeting Place", help: "Team Meeting Place: a board for your team, coming soon.",
+     text: "A place to leave news and plans for your team is coming in a future update. Check back soon!"}
+];
+// The larger tile's name balloon (the hover clip's frame "btnN" draws it; its `comment` field appears on the balloon's
+// ninth frame and is empty for these two): named while pointed at.
+function nameSoonBalloon(name) {
+    for (var k in map.sw) {
+        var b = map.sw[k];
+        if (b instanceof MovieClip && b.comment != undefined && b.comment.text != name) {
+            b.comment.text = name;
+        }
+    }
+}
+var soonOver = null;
+function wireSoon(entry) {
+    var b = map["btn" + entry.btn];
+    b.onRollOver = function () {
+        if (!usable()) {
+            return;
+        }
+        soonOver = entry;
+        GD.call("playSE", ["SE_FOCUS"]);
+        GD.call("setHelpText", [entry.help]);
+        map.gray.gotoAndStop(2);
+        map.sw.gotoAndStop("btn" + entry.btn);
+    };
+    b.onRollOut = b.onDragOut = function () {
+        if (soonOver != entry) {
+            return;
+        }
+        soonOver = null;
+        GD.call("setHelpText", [""]);
+        map.gray.gotoAndStop(1);
+        map.sw.gotoAndStop(1);
+    };
+    b.onRelease = function () {
+        if (!usable()) {
+            return;
+        }
+        GD.call("playSE", ["SE_CURSOR"]);
+        this.onRollOut();
+        openSoon(entry);
+    };
+}
+for (var e = 0; e < SOON.length; e++) {
+    wireSoon(SOON[e]);
+}
+var soonWatch = _root.createEmptyMovieClip("yo3SoonWatch", 9049);
+soonWatch.onEnterFrame = function () {
+    if (soonOver != null) {
+        nameSoonBalloon(soonOver.name);
+    }
+    // Another screen took the map (the menu bar's buttons stay usable): the note goes with it.
+    if (_root.yo3SoonOpen == true && map.enabled == false) {
+        closeSoon(false);
+    }
+};
+
+// The note: a panel in the duel screens' colours over a dimmed map, the tile's name, a line and OK. While it shows the
+// map's other tiles are off (their handlers set aside, as the game blanks a tile's while its screen opens) and put
+// back when it closes.
+var stashed = null;
+function textField(mc, name, d, x, y, ww, hh, html) {
+    mc.createTextField(name, d, x, y, ww, hh);
+    var t = mc[name];
+    t.embedFonts = true;
+    t.selectable = false;
+    t.multiline = true;
+    t.wordWrap = true;
+    t.html = true;
+    t.htmlText = html;
+    return t;
+}
+function openSoon(entry) {
+    closeSoon(false);
+    _root.yo3SoonOpen = true;
+    stashed = [];
+    for (var b = 0; b < 8; b++) {
+        var btn = map["btn" + b];
+        stashed[b] = {btn: btn, r: btn.onRelease, o: btn.onRollOver, u: btn.onRollOut, d: btn.onDragOut};
+        btn.onRelease = btn.onRollOver = btn.onRollOut = btn.onDragOut = undefined;
+    }
+    var W = 400;
+    var H = 170;
+    var X = 512 - W / 2;
+    var Y = 300 - H / 2;
+    var note = _root.createEmptyMovieClip("yo3Soon", 9050);
+    // The dimmed map, which also takes the clicks around the panel.
+    var dim = note.createEmptyMovieClip("dim", 1);
+    rect(dim, -1024, -768, 3072, 2304, 0x000000, 45);
+    dim.onRelease = function () {};
+    dim.useHandCursor = false;
+    var panel = note.createEmptyMovieClip("panel", 2);
+    panel.lineStyle(2, 0x5AB4E6, 100);
+    rect(panel, X, Y, W, H, 0x001A33, 96);
+    panel.lineStyle();
+    rect(panel, X + 2, Y + 2, W - 4, 32, 0x0B3A66, 100);
+    textField(note, "title", 3, X + 14, Y + 6, W - 28, 28,
+        "<font face=\"$DefaultFont\" size=\"16\" color=\"#FFFFFF\"><b>" + entry.name + "</b></font>");
+    textField(note, "soon", 4, X + 14, Y + 44, W - 28, 22,
+        "<font face=\"$DefaultFont\" size=\"15\" color=\"#FFE08A\"><b>Coming Soon</b></font>");
+    textField(note, "body", 5, X + 14, Y + 68, W - 28, 50,
+        "<font face=\"$DefaultFont\" size=\"13\" color=\"#D6E6F2\">" + entry.text + "</font>");
+    var ok = note.createEmptyMovieClip("ok", 6);
+    var BW = 110;
+    var BH = 30;
+    ok._x = 512 - BW / 2;
+    ok._y = Y + H - BH - 12;
+    function paintOk(colour) {
+        ok.clear();
+        ok.lineStyle(1, 0xBFE8FF, 100);
+        rect(ok, 0, 0, BW, BH, colour, 100);
+        ok.lineStyle();
+    }
+    paintOk(0x1C5F99);
+    textField(ok, "label", 1, 0, 5, BW, 22,
+        "<p align=\"center\"><font face=\"$DefaultFont\" size=\"14\" color=\"#FFFFFF\"><b>OK</b></font></p>");
+    ok.onRollOver = function () {
+        GD.call("playSE", ["SE_FOCUS"]);
+        paintOk(0x2E86CC);
+    };
+    ok.onRollOut = ok.onDragOut = function () {
+        paintOk(0x1C5F99);
+    };
+    ok.onRelease = function () {
+        closeSoon(true);
+    };
+    var keys = {};
+    keys.onKeyDown = function () {
+        var code = Key.getCode();
+        if (code == Key.ESCAPE || code == Key.ENTER || code == Key.SPACE) {
+            closeSoon(true);
+        }
+    };
+    Key.addListener(keys);
+    note.keys = keys;
+}
+function closeSoon(sound) {
+    var note = _root.yo3Soon;
+    if (note == undefined) {
+        return;
+    }
+    if (sound) {
+        GD.call("playSE", ["SE_CURSOR"]);
+    }
+    Key.removeListener(note.keys);
+    note.removeMovieClip();
+    for (var b = 0; stashed != null && b < 8; b++) {
+        var s = stashed[b];
+        s.btn.onRelease = s.r;
+        s.btn.onRollOver = s.o;
+        s.btn.onRollOut = s.u;
+        s.btn.onDragOut = s.d;
+    }
+    stashed = null;
+    _root.yo3SoonOpen = false;
+}

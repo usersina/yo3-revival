@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **The map's Arcade and Team Meeting Place say hello.** The two tiles the original game never finished (the shop front
+  and the shack) now light up and show their names like the others, and clicking one says what's coming there.
+
 ## v0.1.56 (2026-12-11)
 
 - **Opening the game directly stays up to date.** With **Open the game without the launcher** on, an update reached a
