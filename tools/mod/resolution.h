@@ -101,6 +101,15 @@ static int res_window_fit(HWND window, Yo3Fit *f) {
     yo3_fit(f, res_vw, res_vh, client.right, client.bottom); return 1;
 }
 static int res_mouse_fit(Yo3Fit *f) { return res_window_fit(res_window, f); }
+/* A point of the window's client area in the game's frame, and the frame's height (chain-stop.h): unscaled, the client
+ * area is the frame (1024x768, or 1024x600 for the smaller window). */
+static int __attribute__((unused)) res_game_point(HWND window, int *x, int *y, int *frame_h) {
+    Yo3Fit f;
+    if (res_window_fit(window, &f)) { *x = yo3_unfit_x(&f, *x); *y = yo3_unfit_y(&f, *y); *frame_h = res_vh; return 1; }
+    RECT client;
+    if (window && GetClientRect(window, &client) && client.bottom > 0 && client.bottom <= 600) *frame_h = 600;
+    return 0;
+}
 static short res_clamp16(int v) { return (short)(v < -32768 ? -32768 : v > 32767 ? 32767 : v); }
 
 /* Every move the game makes of a captioned window lands in its monitor's work area (yo3_keep_inside): Irrlicht centres

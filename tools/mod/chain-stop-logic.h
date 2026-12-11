@@ -27,6 +27,17 @@ static int yo3_chain_stop_press(Yo3ChainStop *s, unsigned now) {
     return 1;
 }
 
+/* Whether a click at (x, y) in the game's frame (1024 wide, `frame_h` 768 or 600 high) is on the duel field, the only
+ * place the gesture counts: not the card text panel on the left (x < 250), the cockpit along the top (y < 90), or the
+ * chat window and the menu bar at the bottom (the last 168 pixels: the chat window's top is at 600 of 768, when open).
+ * Clicks there (scrolling the chat, picking its tab, reading a card) ask nothing: three on the chat window during
+ * Kaiba's turn brought "No card or effect can be activated right now." up (live 2026-12-11). */
+#define YO3_STOP_FIELD_LEFT 250
+#define YO3_STOP_FIELD_TOP 90
+#define YO3_STOP_FIELD_BOTTOM_MARGIN 168
+static int yo3_chain_stop_on_field(int x, int y, int frame_h) {
+    return x >= YO3_STOP_FIELD_LEFT && x < 1024 && y >= YO3_STOP_FIELD_TOP && y < frame_h - YO3_STOP_FIELD_BOTTOM_MARGIN;
+}
 /* The game waits on the player: clicks there are answers, and a burst starts over. */
 static void yo3_chain_stop_reset(Yo3ChainStop *s) { s->count = 0; }
 #endif

@@ -31,6 +31,13 @@ int main(void) {
     assert(presses(&s, (unsigned[]){40000, 40150, 40300, 40450, 40600, 40750}, 6) == 1);
     /* A later burst asks again. */
     assert(presses(&s, (unsigned[]){50000, 50200, 50400}, 3) == 1);
-    puts("PASS: three quick clicks ask to stop once; fewer, slower, a hold or clicks that answered the game never");
+    /* Only clicks on the field count: the chat window, the card text panel, the cockpit and the menu bar are elsewhere. */
+    assert(yo3_chain_stop_on_field(600, 300, 768) && yo3_chain_stop_on_field(870, 540, 768));  /* the field, the hand */
+    assert(!yo3_chain_stop_on_field(600, 660, 768));                                          /* the chat window */
+    assert(!yo3_chain_stop_on_field(100, 400, 768));                                          /* the card text */
+    assert(!yo3_chain_stop_on_field(600, 40, 768) && !yo3_chain_stop_on_field(600, 750, 768)); /* cockpit, menu bar */
+    assert(yo3_chain_stop_on_field(600, 400, 600) && !yo3_chain_stop_on_field(600, 450, 600)); /* the 1024x600 frame */
+    puts("PASS: three quick clicks on the field ask to stop once; fewer, slower, a hold, clicks that answered the game "
+         "or clicks off the field never");
     return 0;
 }
