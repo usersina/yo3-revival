@@ -63,9 +63,9 @@ Antivirus warning? [Check the download and what to allow](docs/antivirus.md). So
 ## What's next
 
 The next release, **v0.2.0**, is planned in one issue:
-[the v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111). Its highlights: one place to manage your own
-server and hosted ones, tag duels between players, card tags with your own ace monster and trump card, and Riding
-Duels with Speed Counters. What works today, and how it was checked: [features](docs/features.md).
+[the v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111): one place to manage your own server and hosted
+ones, and the end of the beta. Everything else planned (tag duels between players, card tags with your own ace monster
+and trump card, Riding Duels with Speed Counters, presents between players…) is in the [backlog](https://github.com/usersina/yo3-revival/issues/138). What works today, and how it was checked: [features](docs/features.md).
 
 ## Support the project
 

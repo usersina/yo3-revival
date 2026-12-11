@@ -21,7 +21,8 @@ for anyone, human or AI agent, working on the repo. The project overview is the 
 
 The [docs index](docs/README.md) says what each document is for. The ones you will use most:
 [docs/features.md](docs/features.md) (what works today, per feature, and how it was verified), the release plan (what
-is open and next: the open GitHub issue labelled `epic`, with its sub-issues; there is no roadmap file),
+is next: the open GitHub issue labelled `epic`, with its sub-issues; everything else open is the Backlog issue, #138;
+there is no roadmap file),
 [docs/guesses.md](docs/guesses.md) (the guesses table), [docs/history.md](docs/history.md) (dated records),
 [docs/protocol.md](docs/protocol.md) (every request/reply pair with its client evidence),
 [docs/client-internals.md](docs/client-internals.md) (client addresses, data formats, crash history) and
@@ -42,7 +43,7 @@ checks and releases). Keep the root README short; link to those guides for detai
 4. **Keep four places in step:** `docs/protocol.md`, `crates/yo3-server/src/front.rs`, the contract tests
    (`crates/yo3-server/tests/front_contract.rs`, `chat_contract.rs`, one file per screen family) and
    `docs/features.md` (the feature's row: status and "Verified by" change with the work, and "Since" says
-   "Unreleased" until the release that ships it; open work lives in the release plan, the open `epic` issue on GitHub,
+   "Unreleased" until the release that ships it; open work lives in the release plan, the open `epic` issue on GitHub, and the Backlog (#138),
    `docs/guesses.md` keeps the guesses table, and `docs/history.md` the dated records). A change a host or player sees also
    goes in the relevant Desktop/Scripts/playing guide; keep command details in `docs/guide.md`. Run `tools/docs/docs-check.py` after
    moving or renaming anything in the docs: it checks every relative link and anchor.
@@ -335,7 +336,7 @@ by reading first: [lessons from the tag duels](docs/development.md#hooking-a-gam
 7. **Live:** restart the server, rerun the traced client, confirm the tracer now shows the fields as `found`, check
    the client's own trace line (e.g. `… recv success`), and take a screenshot.
 8. **Commit** test, code and docs together; update the feature's row in `docs/features.md` and tick its item in the
-   release plan (the open `epic` issue on GitHub).
+   release plan (the open `epic` issue on GitHub) or the Backlog (#138).
 
 ## Conventions
 

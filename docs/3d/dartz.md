@@ -89,5 +89,5 @@ Dartz's motion was made again after [the left-eye fix](limitations.md#tool-bugs-
 
 ## Still open
 
-In the [v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111) ("3D characters: the full rigging system"): the hair's export (its spikes over the picker's
+In the [backlog](https://github.com/usersina/yo3-revival/issues/138) ("3D characters: the full rigging system"): the hair's export (its spikes over the picker's
 limit, judged in the game first), his width, the gaps between the hair locks and the neck, and the live check.

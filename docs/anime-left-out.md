@@ -1,8 +1,8 @@
 # Anime cards still to add
 
 The anime cards of Duel Monsters, GX and 5D's that are not in the game yet, each with why and what adding it takes. All of
-them but the 42 ProjectIgnis lacks are **planned for v0.2.0**, in the
-[v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111) (its "Duels and cards" section), with Riding Duels as a
+them but the 42 ProjectIgnis lacks are **planned**, in the
+[backlog](https://github.com/usersina/yo3-revival/issues/138) (its "Duels and cards" section), with Riding Duels as a
 headline; tick them there as they land, and take a card off this page once it is added (its row then is in
 [added cards](added-cards.md) or [anime versions](anime-cards.md)). Everything after 5D's (ZEXAL on: Xyz, Pendulum and Link
 Monsters) is out of scope by the owner's decision of 2026-11-27, and is not listed. The list comes from the
