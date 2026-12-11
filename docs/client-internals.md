@@ -1378,7 +1378,7 @@ Normal Summon, Dartz's draw and Set). The designer's side: [which set plays when
   stored at `0x5149A4`): the card by uid (`0x500470`), its cut-in (effect `0x2F`; from the hand `0x4E5540`, else `0x4E5410`),
   and when the card's row is the duelist's `ace_monster` or `trump_card` and `0x505EA0` says the cut-in may play (`0x514A15`,
   2) motion 17 (`shock_00`) or line 18. Konami's logs send it before the destroyed card's CardVanish with the same player,
-  zone and uid (105 in 60 duels). The server sends it before every destruction's CardVanish since Unreleased
+  zone and uid (105 in 60 duels). The server sends it before every destruction's CardVanish since v0.1.56
   (`translate_contract.rs` `a_destroyed_card_shatters_only_when_its_actual_move_confirms_it`).
 
 ### Avatar parts
