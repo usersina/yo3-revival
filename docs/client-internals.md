@@ -519,6 +519,42 @@ but nothing in the executable names it. `tools/mod/chat-filter.h` makes the func
 `xor eax,eax; ret` (after checking its opcodes), so nothing is starred; moderation stays the server's (mute, report).
 Live 2026-11-30: `!dev place blue-eyes white dragon` reached the server whole.
 
+### Select Player waits for its model (#132)
+
+A player on a slow Android emulator froze on Select Player after clicking a name; waiting for the character's model to
+show before clicking avoided it. Not reproduced here (2026-12-11, under CPU throttling, slow reads and slow frames), so
+the guard is preventive and the log says where a screen stops. Mapped:
+
+- login.swf calls LoginWindow (vtable `0x7A684C`) itself: a hover calls `goROverS` (`0x46BBE0`) at once and, 30 frames
+  later, `goROver` (`0x46BBB0`), whose call at `0x46BBD1` loads that slot's model (`0x46C130`, ESI the window, EDI the
+  slot) into the window's one AvatarViewer (`+0xA4`; every slot loads into it). A click runs the movie's `btn_erase`,
+  which empties the buttons' handlers but not the hover's frame counter, then `goSelect` (`0x46B840`), `hideAvator`
+  (`0x46C030`, an empty slot), `goCansel`/`goMain` (`0x46BB60`), `goAvatar` (`0x46BC70`) or later `goDelete`
+  (`0x46B980`). Each handler takes the call's arguments at `[esp+4]`; the window is `[[esp+4]+0x10] - 0x2C`.
+- The viewer loads a model in parts, each on its own thread of the resource service (group `0x85`); `+0x8C` holds the
+  pending request (non-zero while one loads), `+0x88` the load step (9 shown, `0xB` failed).
+- LoginWindow's frame handler (`0x469440`) closes the window once the select reply came and the fade is done: at
+  `0x46967D` it sets its own and the viewer's close flags (`+0x28`). The manager's sweep (`0x404160`) then deletes both;
+  the viewer's destructor (`0x4DCA00`) cancels a pending request and spins on the main thread until the loader thread
+  ends (`0x4E9160`, `0x4E8DE0`). The loader checks the cancel only between its slow steps (reading the archive,
+  making the mesh and textures), so on a slow PC the game stops drawing there. Hovering another name while a model
+  loads waits the same way (`0x4DCDF0` releases the old request first).
+
+The connection DLL (`player-select.h`, logic in `player-select-logic.h`, tested by `player-select-test.c`):
+
+- **the close waits for the model**: at `0x46967D` the two flags are set only when the viewer has no pending request,
+  so the load finishes while the game keeps drawing and the destructor has nothing to wait for; after 20 s it closes
+  anyway;
+- **no model load after a click**: a `goROver` after a pick is skipped until a new hover shows the list is live again
+  (after a cancelled player creation or a deletion). Live, the movie's fade-out came before a late `goROver`, so this
+  is the second line;
+- **the log**: each click and model load with the viewer's state, the close (and how long it waited), a screen still
+  open 20 s after a pick (its fade, the select reply, the flags), and a watchdog thread's line when the game drew no
+  frame for 5 s on this screen, then when it drew again.
+
+Live 2026-12-11 under Wine: a click while the model loaded (`model LOADING (step 1)`) closed 0.3 s later with it shown;
+a build pretending each load takes 3 s held the close 2.7 s, then reached the map.
+
 ### What else runs in the game (#68)
 
 Evidence for a player whose shop disconnected them (#65): the game's own connection was aborted on their PC (Windows

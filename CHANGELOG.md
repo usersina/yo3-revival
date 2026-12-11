@@ -18,6 +18,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Opening the game directly stays up to date.** With **Open the game without the launcher** on, an update reached a
   game opened from its own shortcut only after a PLAY. Now YO3 Revival's next start gives it the new version by
   itself. If the game is open then, or its folder needs permission, the next PLAY still does it.
+- **Select Player on slow PCs.** Clicking a name while your character was still loading could freeze the game on
+  some slow PCs and emulators. The screen now waits for the character to finish loading before it moves on. If it
+  still gets stuck, a problem report shows where.
 
 ## v0.1.55 (2026-12-10)
 
