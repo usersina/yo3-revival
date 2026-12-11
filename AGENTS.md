@@ -405,7 +405,7 @@ by reading first: [lessons from the tag duels](docs/development.md#hooking-a-gam
   firewalld's `libvirt` zone allows TLS port 7443 (its catch-all reject blocks
   them; the user runs `sudo firewall-cmd --zone=libvirt --add-port=7443/tcp`).
 - Drive the Windows VMs (`win7`, `win10`, `win11` in `tools/vm/vms.toml`) with `task vm -- …`, never with scratch
-  scripts: `shot VM FILE` (looking never needs permission), `click`/`type`/`key` (QEMU's virtual tablet and keyboard),
+  scripts: `shot VM FILE` (looking never needs permission), `click`/`scroll`/`type`/`key` (QEMU's virtual tablet and keyboard; `scroll` is the mouse wheel),
   `run VM -- CMD` (a cmd.exe command in the signed-in session through the shared folder: its output and exit code come
   back; OpenSSH instead when the VM has `ssh`), `put` (files into `Z:`) and `wait --changed | --pixel`. The guest's
   screen size is read from each screenshot, so coordinates are always the screenshot's. An elevated prompt can't see

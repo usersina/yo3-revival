@@ -10,9 +10,10 @@
 //
 // The rows' names (#135): each row state's frames (up, over, down, selected_*, disabled) place a new text field whose
 // authored text is "Npc Name", and the row writes the character's name into it after each state change. Players saw
-// that placeholder for about a second on a row after hovering or clicking rows of the list. A row whose frame changed
-// since the last frame, or whose text is not its name, gets the name written again (cleared first, so the text is laid
-// out afresh).
+// that placeholder for about a second on a row after hovering or clicking rows of the list. A row whose frame, text
+// field or name changed since the last frame gets the name written again (cleared first, so the text is laid
+// out afresh), and so does a row whose text was changed by anything else. The text is compared with what the field held
+// right after our own write, not with the name, so a name the field stores differently isn't rewritten every frame.
 function yo3KeepNpcList(list, bar) {
     if (list == undefined || bar == undefined || !list.initialized || !bar.initialized) {
         return;
@@ -31,10 +32,14 @@ function yo3KeepNpcList(list, bar) {
         if (!row._visible || name == undefined || row.textField == undefined) {
             continue;
         }
-        if (row.yo3Frame != row._currentframe || row.textField.text != name) {
+        if (row.yo3Frame != row._currentframe || row.yo3Field != row.textField || row.yo3Name != name
+                || row.textField.text != row.yo3Shown) {
             row.textField.text = "";
             row.textField.text = name;
             row.yo3Frame = row._currentframe;
+            row.yo3Field = row.textField;
+            row.yo3Name = name;
+            row.yo3Shown = row.textField.text;
         }
     }
 }

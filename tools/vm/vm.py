@@ -8,6 +8,7 @@
     vm.py size VM                               the guest screen's size
     vm.py click VM X Y [--right] [--double]     screen coordinates as in `shot`
     vm.py move VM X Y
+    vm.py scroll VM X Y [--up] [--ticks N]      the mouse wheel over a point (down by default, one tick per N)
     vm.py type VM TEXT                          US keyboard layout
     vm.py key VM KEY...                         one combination: `key win7 ctrl shift esc`, `key win7 meta_l r`
     vm.py run VM [--timeout S] -- COMMAND       a cmd.exe command in the guest: prints its output, exits with its code
@@ -157,6 +158,17 @@ def click(vm, x, y, button='left', count=1, size=None):
             time.sleep(0.06)
 
 
+def scroll(vm, x, y, up=False, ticks=1, size=None):
+    """The wheel over (x, y): QEMU's virtual tablet sends a tick as a press and release of wheel-up or wheel-down."""
+    move(vm, x, y, size)
+    time.sleep(0.15)
+    for _ in range(ticks):
+        for down in (True, False):
+            qmp(vm, 'input-send-event', {'events': [{'type': 'btn', 'data': {'down': down, 'button': 'wheel-up' if up else 'wheel-down'}}]})
+            time.sleep(0.06)
+        time.sleep(0.15)
+
+
 SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
            '_': 'minus', '+': 'equal', ':': 'semicolon', '"': 'apostrophe', '<': 'comma', '>': 'dot', '?': 'slash',
            '|': 'backslash', '{': 'bracket_left', '}': 'bracket_right', '~': 'grave_accent'}
@@ -290,6 +302,8 @@ def main(argv):
     p = sub.add_parser('click'); p.add_argument('vm'); p.add_argument('x', type=int); p.add_argument('y', type=int)
     p.add_argument('--right', action='store_true'); p.add_argument('--double', action='store_true')
     p = sub.add_parser('move'); p.add_argument('vm'); p.add_argument('x', type=int); p.add_argument('y', type=int)
+    p = sub.add_parser('scroll'); p.add_argument('vm'); p.add_argument('x', type=int); p.add_argument('y', type=int)
+    p.add_argument('--up', action='store_true'); p.add_argument('--ticks', type=int, default=1)
     p = sub.add_parser('type'); p.add_argument('vm'); p.add_argument('text')
     p = sub.add_parser('key'); p.add_argument('vm'); p.add_argument('keys', nargs='+')
     p = sub.add_parser('run'); p.add_argument('vm'); p.add_argument('--timeout', type=float, default=120)
@@ -321,6 +335,7 @@ def main(argv):
         elif args.command == 'click':
             click(vm, args.x, args.y, 'right' if args.right else 'left', 2 if args.double else 1)
         elif args.command == 'move': move(vm, args.x, args.y)
+        elif args.command == 'scroll': scroll(vm, args.x, args.y, args.up, args.ticks)
         elif args.command == 'type': type_text(vm, args.text)
         elif args.command == 'key': keys(vm, *args.keys)
         elif args.command == 'run':
