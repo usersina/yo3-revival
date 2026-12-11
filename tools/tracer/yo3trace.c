@@ -13,6 +13,8 @@
  * handler logs the hit, runs the original byte with the trap flag set, then re-arms. An address
  * is logged at most %YO3_TRACE_HITS_MAX% times (default 20), then its int3 is removed for good.
  *
+ * Addresses in and out are Ghidra's; the game loading elsewhere (ASLR) is allowed for.
+ *
  * Log lines (tab separated), to %YO3_TRACE_FILE% (default yo3_fields.tsv):
  *   F  ms tid getter key found(0/1) value-type request-value field-caller getter-caller tree
  *   (tree identifies the dataset: the same tree as a message's "request" = a top-level field)
@@ -28,18 +30,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FIND_ADDR 0x41A980u
-#define ITEM_ADDR 0x410D60u
-#define IMAGE_LO 0x400000u
-#define IMAGE_HI 0x894000u
-#define TEXT_LO 0x401000u
-#define TEXT_HI 0x758000u
+/* Addresses are Ghidra's (image base 0x400000). The game may load elsewhere (ASLR; current Wine puts it at 0x8C0000):
+   `slide` is the difference, added before use and taken off again in every logged address. */
+static DWORD slide;
+#define G(a) ((DWORD)(a) - slide) /* a running address as Ghidra's */
+#define FIND_ADDR (0x41A980u + slide)
+#define ITEM_ADDR (0x410D60u + slide)
+#define IMAGE_LO (0x400000u + slide)
+#define IMAGE_HI (0x894000u + slide)
+#define TEXT_LO (0x401000u + slide)
+#define TEXT_HI (0x758000u + slide)
 
 static const unsigned char FIND_PROLOGUE[5] = {0x83, 0xEC, 0x18, 0x53, 0x55}; /* sub esp,18; push ebx; push ebp */
 static const unsigned char ITEM_PROLOGUE[6] = {0x8B, 0x46, 0x48, 0x2B, 0x46, 0x44}; /* mov eax,[esi+48]; sub eax,[esi+44] */
 
-DWORD find_resume = FIND_ADDR + 5;
-DWORD item_resume = ITEM_ADDR + 6;
+DWORD find_resume; /* FIND_ADDR + 5, set at load */
+DWORD item_resume; /* ITEM_ADDR + 6 */
 
 static CRITICAL_SECTION log_lock;
 static HANDLE log_file = INVALID_HANDLE_VALUE;
@@ -152,6 +158,7 @@ static DWORD value_u32(DWORD obj) {
 }
 
 static const char *getter_name(DWORD ret) {
+    ret = G(ret);
     if (ret >= 0x408F50 && ret < 0x409020) return "uint";
     if (ret >= 0x409020 && ret < 0x4090F0) return "int";
     if (ret >= 0x4090F0 && ret < 0x409200) return "string";
@@ -189,8 +196,8 @@ void __cdecl on_find(DWORD tree, DWORD key, DWORD ret) {
         caller = r >= TEXT_LO && r < TEXT_HI ? r : 0;
     }
     sprintf(line, "F\t%lu\t%lu\t%s\t%s\t%d\t%s\t%s\t%#lx\t%#lx\t%#lx\n", (unsigned long)(GetTickCount() - t0),
-            (unsigned long)GetCurrentThreadId(), getter, name, found, type, req, (unsigned long)caller,
-            (unsigned long)ret, (unsigned long)tree);
+            (unsigned long)GetCurrentThreadId(), getter, name, found, type, req, (unsigned long)(caller ? G(caller) : 0),
+            (unsigned long)G(ret), (unsigned long)tree);
     log_line(line);
     InterlockedDecrement(&in_hook);
 }
@@ -200,7 +207,7 @@ void __cdecl on_item(DWORD list, DWORD index, DWORD ret) {
     if (in_hook || !readable(list + 0x44, 8)) return;
     DWORD count = (*(DWORD *)(list + 0x48) - *(DWORD *)(list + 0x44)) >> 2;
     sprintf(line, "I\t%lu\t%lu\t%lu\t%lu\t%#lx\n", (unsigned long)(GetTickCount() - t0),
-            (unsigned long)GetCurrentThreadId(), (unsigned long)index, (unsigned long)count, (unsigned long)ret);
+            (unsigned long)GetCurrentThreadId(), (unsigned long)index, (unsigned long)count, (unsigned long)G(ret));
     log_line(line);
 }
 
@@ -234,8 +241,9 @@ static LONG CALLBACK on_exception(EXCEPTION_POINTERS *ep) {
                 char line[160];
                 DWORD caller = readable(ctx->Esp, 4) ? *(DWORD *)ctx->Esp : 0;
                 sprintf(line, "H\t%lu\t%lu\t%#lx\t%#lx\t%#lx\t%#lx\n", (unsigned long)(GetTickCount() - t0),
-                        (unsigned long)GetCurrentThreadId(), (unsigned long)at, (unsigned long)ctx->Ecx,
-                        (unsigned long)caller, (unsigned long)ctx->Eax);
+                        (unsigned long)GetCurrentThreadId(), (unsigned long)G(at), (unsigned long)ctx->Ecx,
+                        (unsigned long)(caller >= TEXT_LO && caller < TEXT_HI ? G(caller) : caller),
+                        (unsigned long)ctx->Eax);
                 log_line(line);
             }
             poke(at, hit_orig[i]);
@@ -260,11 +268,11 @@ static LONG CALLBACK on_exception(EXCEPTION_POINTERS *ep) {
         char line[600];
         int n = sprintf(line, "E\t%lu\t%lu\t%#lx\t%#lx\t", (unsigned long)(GetTickCount() - t0),
                         (unsigned long)GetCurrentThreadId(), (unsigned long)code,
-                        (unsigned long)(DWORD)ep->ExceptionRecord->ExceptionAddress);
+                        (unsigned long)G(ep->ExceptionRecord->ExceptionAddress));
         int found = 0;
         for (DWORD p = ctx->Esp; found < 16 && p < ctx->Esp + 0x1000 && readable(p, 4); p += 4) {
             DWORD v = *(DWORD *)p;
-            if (v >= TEXT_LO && v < TEXT_HI) n += sprintf(line + n, found++ ? ",%#lx" : "%#lx", (unsigned long)v);
+            if (v >= TEXT_LO && v < TEXT_HI) n += sprintf(line + n, found++ ? ",%#lx" : "%#lx", (unsigned long)G(v));
         }
         strcpy(line + n, "\n");
         log_line(line);
@@ -277,7 +285,7 @@ static int install_hits(void) {
     if (!GetEnvironmentVariableA("YO3_TRACE_HITS", spec, sizeof spec)) return 0;
     if (GetEnvironmentVariableA("YO3_TRACE_HITS_MAX", max, sizeof max)) hit_max = atoi(max);
     for (char *tok = strtok(spec, ", "); tok && hit_n < MAX_HITS; tok = strtok(NULL, ", ")) {
-        DWORD at = strtoul(tok, NULL, 16);
+        DWORD at = strtoul(tok, NULL, 16) + slide;
         if (at < TEXT_LO || at >= TEXT_HI) continue;
         hit_addr[hit_n] = at;
         hit_orig[hit_n] = *(unsigned char *)at;
@@ -309,6 +317,9 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     InitializeCriticalSection(&log_lock);
     t0 = GetTickCount();
+    slide = (DWORD)GetModuleHandleA(NULL) - 0x400000u;
+    find_resume = FIND_ADDR + 5;
+    item_resume = ITEM_ADDR + 6;
     char path[MAX_PATH];
     if (!GetEnvironmentVariableA("YO3_TRACE_FILE", path, sizeof path)) strcpy(path, "yo3_fields.tsv");
     log_file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -319,8 +330,8 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     rearm_tls = TlsAlloc();
     AddVectoredExceptionHandler(1, on_exception);
     int hits = install_hits();
-    sprintf(line, "#\tyo3trace\tfind=%s\titem=%s\thits=%d\n", ok_find ? "hooked" : "SKIPPED (bytes differ)",
-            ok_item ? "hooked" : "SKIPPED (bytes differ)", hits);
+    sprintf(line, "#\tyo3trace\tfind=%s\titem=%s\thits=%d\tbase=%#lx\n", ok_find ? "hooked" : "SKIPPED (bytes differ)",
+            ok_item ? "hooked" : "SKIPPED (bytes differ)", hits, (unsigned long)(0x400000u + slide));
     log_line(line);
     return TRUE;
 }
