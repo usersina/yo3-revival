@@ -2764,7 +2764,10 @@ window and each would cost a round trip). The gesture is three quick clicks of t
 while the duel plays (not on the card text panel, x < 250, the cockpit, y < 90, or the chat window and menu bar, the
 frame's last 168 rows: `yo3_chain_stop_on_field`, the window's point taken back to the game's frame under the higher
 resolution, `res_game_point`). Three clicks on the chat window during Kaiba's turn had asked (live 2026-12-11), which
-is how a player who never meant to stop saw the question. Holding the button stays the game's own gesture (it shows a question below the player's Activation Message
+is how a player who never meant to stop saw the question. Live the same day under each option, with two Set Mystical
+Space Typhoons: Manual showed all 7 chances of Kaiba's first turn (his Draw Phase included); Auto Cancel showed none of
+his next turn's, three clicks on the chat sent no `0x7A17`, and three on the field, landing a second after his turn
+ended, brought the empty question up at the next chance, his following Draw Phase. Holding the button stays the game's own gesture (it shows a question below the player's Activation Message
 level, and the game's help for Auto Cancel teaches it), so a hold never stops. The connection DLL counts the presses
 (`WM_LBUTTONDOWN`, `WM_LBUTTONDBLCLK`) from the game thread's messages with a `WH_GETMESSAGE` hook on that thread alone,
 installed from the duel scene's update (`chain-stop.h`): sampling the button once per frame (the game object `0x40A500`'s
