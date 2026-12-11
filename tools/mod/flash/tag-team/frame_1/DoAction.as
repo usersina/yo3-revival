@@ -844,7 +844,8 @@ function banlistName(id) {
     return id == UNLIMITED ? "Unlimited" : "";
 }
 var BANLIST_ROWS = 12;
-var BANLIST_ROW = 22;
+var BANLIST_ROW = 24;
+var BANLIST_BAR = 16;
 function banlistBox() {
     var yours = holderSeat.slot == YOU;
     holder.regName = banlistName(yours ? myBanlist : UNLIMITED);
@@ -902,20 +903,12 @@ function openBanlists() {
     list.first = 0;
     for (var i = 0; i < banlists.length; i++) {
         if (banlists[i].id == myBanlist) {
-            list.first = Math.max(0, Math.min(i - 4, banlists.length - BANLIST_ROWS));
+            list.first = clampFirst(i - Math.floor(BANLIST_ROWS / 2));
         }
     }
     drawBanlists(list);
     list.wheel = {onMouseWheel: function (delta) {
-        var l = holder.yo3BanlistList;
-        if (l == undefined) {
-            return;
-        }
-        var first = Math.max(0, Math.min(l.first - (delta > 0 ? 1 : -1), banlists.length - BANLIST_ROWS));
-        if (first != l.first) {
-            l.first = first;
-            drawBanlists(l);
-        }
+        scrollBanlists(delta > 0 ? -1 : 1);
     }};
     Mouse.addListener(list.wheel);
     // A press anywhere but the list or the box closes it, as a drop-down does (the box toggles it itself).
@@ -929,12 +922,62 @@ function openBanlists() {
         if (!(x >= 560 && x <= 774 && y >= 6 && y <= 32)) {
             l.removeMovieClip();
         }
+    }, onMouseMove: function () {
+        // The thumb follows the pointer while it is held, wherever the pointer goes.
+        var l = holder.yo3BanlistList;
+        if (l == undefined || l.drag == undefined) {
+            return;
+        }
+        var step = l.drag.track / (banlists.length - BANLIST_ROWS);
+        var first = clampFirst(l.drag.first + Math.round((holder._ymouse - l.drag.y) / step));
+        if (first != l.first) {
+            l.first = first;
+            drawBanlists(l);
+        }
+    }, onMouseUp: function () {
+        var l = holder.yo3BanlistList;
+        if (l != undefined) {
+            l.drag = undefined;
+            l.repeat = undefined;
+        }
     }};
     Mouse.addListener(list.press);
+    // Escape closes it.
+    list.keys = {onKeyDown: function () {
+        if (Key.getCode() == Key.ESCAPE) {
+            holder.yo3BanlistList.removeMovieClip();
+        }
+    }};
+    Key.addListener(list.keys);
+    // An arrow held down keeps scrolling: after a short wait, a row every other frame.
+    list.onEnterFrame = function () {
+        if (this.repeat == undefined) {
+            return;
+        }
+        this.repeat.frames++;
+        if (this.repeat.frames > 12 && this.repeat.frames % 2 == 0) {
+            scrollBanlists(this.repeat.by);
+        }
+    };
     list.onUnload = function () {
         Mouse.removeListener(this.wheel);
         Mouse.removeListener(this.press);
+        Key.removeListener(this.keys);
     };
+}
+function clampFirst(first) {
+    return Math.max(0, Math.min(first, banlists.length - BANLIST_ROWS));
+}
+function scrollBanlists(by) {
+    var l = holder.yo3BanlistList;
+    if (l == undefined) {
+        return;
+    }
+    var first = clampFirst(l.first + by);
+    if (first != l.first) {
+        l.first = first;
+        drawBanlists(l);
+    }
 }
 // The pointer is on the open banlists' list (its box as drawn: list.x0..x1, y0..y1 in the holder's coordinates).
 function overBanlists() {
@@ -946,24 +989,59 @@ function overBanlists() {
     var y = holder._ymouse;
     return x >= l.x0 && x <= l.x1 && y >= l.y0 && y <= l.y1;
 }
-function drawBanlists(list) {
-    for (var k in list) {
-        if (typeof list[k] == "movieclip" || list[k] instanceof TextField) {
-            list[k].removeMovieClip();
-            list[k].removeTextField();
-        }
+function box(clip, x0, y0, x1, y1, color, alpha) {
+    clip.beginFill(color, alpha);
+    clip.moveTo(x0, y0);
+    clip.lineTo(x1, y0);
+    clip.lineTo(x1, y1);
+    clip.lineTo(x0, y1);
+    clip.lineTo(x0, y0);
+    clip.endFill();
+}
+function triangle(clip, cx, cy, up, color) {
+    clip.beginFill(color, 100);
+    clip.moveTo(cx - 4, cy + 2 * up);
+    clip.lineTo(cx + 4, cy + 2 * up);
+    clip.lineTo(cx, cy - 2 * up);
+    clip.lineTo(cx - 4, cy + 2 * up);
+    clip.endFill();
+}
+// A row's look: the current banlist filled and checked, the one under the pointer lit.
+function paintRow(row) {
+    var bg = row.bg;
+    bg.clear();
+    var mine = row.banlist.id == myBanlist;
+    if (mine || row.hot) {
+        box(bg, row.x0, row.y0, row.x1, row.y0 + BANLIST_ROW, row.hot ? 0x4AA8DD : 0x2A7FB0, row.hot ? 70 : 60);
     }
+    row.t.textColor = row.hot || mine ? 0xFFFFFF : 0xCCE6FF;
+    row.check._visible = mine;
+}
+// The list is built once (drawBanlists) and only refreshed as it scrolls (refreshBanlists): a button rebuilt while
+// it is pressed loses the press, and a row rebuilt under the pointer its hover.
+function drawBanlists(list) {
+    if (list.built) {
+        refreshBanlists(list);
+        return;
+    }
+    list.built = true;
     var shown = Math.min(BANLIST_ROWS, banlists.length);
+    var scrolls = banlists.length > BANLIST_ROWS;
     var x0 = 558;
     var x1 = 776;
     var y0 = 35;
-    // A row's bar stays clear of the 2-pixel border: 3 pixels inside it, top and bottom.
+    // Rows 3 pixels inside the 2-pixel border; the scrollbar, when there is more, along the right.
     var h = shown * BANLIST_ROW + 6;
+    var top = y0 + 3;
+    var bottom = top + shown * BANLIST_ROW;
+    var bx1 = x1 - 3;
+    var bx0 = bx1 - BANLIST_BAR;
+    var rx1 = scrolls ? bx0 - 2 : x1 - 3;
     list.x0 = x0;
     list.x1 = x1;
     list.y0 = y0;
     list.y1 = y0 + h;
-    list.clear();
+    list.shown = shown;
     list.lineStyle(2, 0x66CCFF, 100);
     // Opaque: the cards and the deck's counts behind it don't show through the names.
     list.beginFill(0x001A33, 100);
@@ -973,41 +1051,122 @@ function drawBanlists(list) {
     list.lineTo(x0, y0 + h);
     list.lineTo(x0, y0);
     list.endFill();
+    list.lineStyle();
     for (var r = 0; r < shown; r++) {
-        var i = list.first + r;
-        var b = banlists[i];
         var row = list.createEmptyMovieClip("row" + r, 10 + r);
-        var mine = b.id == myBanlist;
-        row.beginFill(mine ? 0x3399CC : 0x66CCFF, mine ? 60 : 0);
-        row.moveTo(x0 + 2, y0 + 3 + r * BANLIST_ROW);
-        row.lineTo(x1 - 2, y0 + 3 + r * BANLIST_ROW);
-        row.lineTo(x1 - 2, y0 + 3 + (r + 1) * BANLIST_ROW);
-        row.lineTo(x0 + 2, y0 + 3 + (r + 1) * BANLIST_ROW);
-        row.endFill();
-        var more = (r == 0 && list.first > 0) || (r == shown - 1 && i < banlists.length - 1);
-        banlistText(row, "t", x0 + 8, y0 + 3 + r * BANLIST_ROW, x1 - x0 - 16, b.name, mine ? 0xFFFFFF : 0xCCE6FF);
-        // More above or below (the wheel scrolls): a small arrow at the row's end.
-        if (more) {
-            var cy = y0 + 3 + r * BANLIST_ROW + BANLIST_ROW / 2;
-            var up = r == 0 ? -1 : 1;
-            row.lineStyle(0, 0x66CCFF, 0);
-            row.beginFill(0x66CCFF, 100);
-            row.moveTo(x1 - 18, cy - 3 * up);
-            row.lineTo(x1 - 8, cy - 3 * up);
-            row.lineTo(x1 - 13, cy + 3 * up);
-            row.lineTo(x1 - 18, cy - 3 * up);
-            row.endFill();
+        row.x0 = x0 + 3;
+        row.x1 = rx1;
+        row.y0 = top + r * BANLIST_ROW;
+        row.createEmptyMovieClip("bg", 1);
+        // The whole row takes the pointer, not only its text.
+        box(row, row.x0, row.y0, row.x1, row.y0 + BANLIST_ROW, 0, 0);
+        if (r > 0) {
+            row.lineStyle(1, 0x1E4A6E, 100);
+            row.moveTo(row.x0 + 4, row.y0);
+            row.lineTo(row.x1 - 4, row.y0);
+            row.lineStyle();
         }
-        row.banlist = b;
+        banlistText(row, "t", x0 + 10, row.y0 + 2, rx1 - x0 - 34, "", 0xCCE6FF);
+        // A check mark at the row's end for the current banlist.
+        var check = row.createEmptyMovieClip("check", 5);
+        var cx = row.x1 - 16;
+        var cy = row.y0 + BANLIST_ROW / 2;
+        check.lineStyle(2, 0xFFFFFF, 100);
+        check.moveTo(cx - 5, cy);
+        check.lineTo(cx - 1, cy + 4);
+        check.lineTo(cx + 6, cy - 4);
         row.onRollOver = function () {
-            this.t.textColor = 0xFFFF99;
+            this.hot = true;
+            paintRow(this);
         };
         row.onRollOut = row.onReleaseOutside = function () {
-            this.t.textColor = this.banlist.id == myBanlist ? 0xFFFFFF : 0xCCE6FF;
+            this.hot = false;
+            paintRow(this);
         };
         row.onRelease = function () {
             chooseBanlist(this.banlist.id);
         };
+    }
+    if (scrolls) {
+        // The scrollbar: an arrow button at each end, the track between them and the thumb, its size the share shown.
+        var bar = list.createEmptyMovieClip("bar", 100);
+        box(bar, bx0, top, bx1, bottom, 0x0A2740, 100);
+        var trackTop = top + BANLIST_BAR;
+        var trackH = bottom - BANLIST_BAR - trackTop;
+        var thumbH = Math.max(24, Math.round(trackH * BANLIST_ROWS / banlists.length));
+        list.bar = {trackTop: trackTop, travel: trackH - thumbH};
+        var track = bar.createEmptyMovieClip("track", 1);
+        box(track, bx0, trackTop, bx1, trackTop + trackH, 0, 0);
+        track.onPress = function () {
+            // A page towards the pointer.
+            var l = holder.yo3BanlistList;
+            scrollBanlists(holder._ymouse < l.bar.trackTop + l.thumb._y ? 1 - BANLIST_ROWS : BANLIST_ROWS - 1);
+        };
+        var thumb = bar.createEmptyMovieClip("thumb", 2);
+        thumb.paint = function (color) {
+            this.clear();
+            box(this, bx0 + 2, trackTop, bx1 - 2, trackTop + thumbH, color, 100);
+        };
+        thumb.paint(0x5AB4E6);
+        list.thumb = thumb;
+        thumb.onRollOver = function () {
+            this.paint(0x8AD2FF);
+        };
+        thumb.onRollOut = function () {
+            if (holder.yo3BanlistList.drag == undefined) {
+                this.paint(0x5AB4E6);
+            }
+        };
+        thumb.onPress = function () {
+            var l = holder.yo3BanlistList;
+            l.drag = {y: holder._ymouse, first: l.first, track: l.bar.travel};
+            this.paint(0x9ADCFF);
+        };
+        thumb.onRelease = function () {
+            this.paint(0x8AD2FF);
+        };
+        thumb.onReleaseOutside = function () {
+            this.paint(0x5AB4E6);
+        };
+        list.arrows = [];
+        var ends = [[top, -1], [bottom - BANLIST_BAR, 1]];
+        for (var a = 0; a < 2; a++) {
+            var btn = bar.createEmptyMovieClip("arrow" + a, 3 + a);
+            var ay = ends[a][0];
+            btn.by = ends[a][1];
+            box(btn, bx0, ay, bx1, ay + BANLIST_BAR, 0x1F4F78, 100);
+            btn.tri = btn.createEmptyMovieClip("tri", 1);
+            btn.cx = (bx0 + bx1) / 2;
+            btn.cy = ay + BANLIST_BAR / 2;
+            btn.onPress = function () {
+                scrollBanlists(this.by);
+                holder.yo3BanlistList.repeat = {by: this.by, frames: 0};
+            };
+            btn.onRelease = btn.onReleaseOutside = function () {
+                holder.yo3BanlistList.repeat = undefined;
+            };
+            list.arrows.push(btn);
+        }
+    }
+    refreshBanlists(list);
+}
+function refreshBanlists(list) {
+    for (var r = 0; r < list.shown; r++) {
+        var row = list["row" + r];
+        row.banlist = banlists[list.first + r];
+        row.t.text = row.banlist.name;
+        paintRow(row);
+    }
+    if (list.thumb == undefined) {
+        return;
+    }
+    var last = banlists.length - BANLIST_ROWS;
+    list.thumb._y = Math.round(list.bar.travel * list.first / last);
+    for (var a = 0; a < 2; a++) {
+        var btn = list.arrows[a];
+        var enabled = btn.by < 0 ? list.first > 0 : list.first < last;
+        btn.tri.clear();
+        triangle(btn.tri, btn.cx, btn.cy, -btn.by, enabled ? 0xBFE8FF : 0x4F7A99);
     }
 }
 function chooseBanlist(id) {

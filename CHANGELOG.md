@@ -30,8 +30,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **More titles to earn.** MR. 1 TURN SURRENDER, KING OF DESTRUCTION (win in one turn from your opponent's full LP),
   MARITIME PILOT (10 friends), Jaden's second titles (THE SEEKER OF TRUTH, TRUE JADEN FAN, MAGNET FOR DESTRUCTION) and
   Jim Crocodile Cook's three can now be earned.
-- **The Tag Duel Hall's banlist list behaves.** In the deck picker, the list of banlists is no longer see-through, the
-  card under it no longer opens in the card window while you point at a banlist, and a click anywhere else closes it.
+- **A better banlist list in the Tag Duel Hall.** The deck picker's list of banlists has a scrollbar you can drag,
+  click or hold, the whole row lights up under the pointer, and your banlist has a check mark. It no longer shows the
+  cards through it or opens the card under it in the card window, and a click elsewhere or Escape closes it.
 - **Duelists react when their ace is destroyed.** A destroyed card now shows its cut-in, and when it is the duelist's
   ace monster or trump card they react to it, as in the original game.
 
