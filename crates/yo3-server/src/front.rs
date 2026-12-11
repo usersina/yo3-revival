@@ -2402,6 +2402,18 @@ impl Hub {
         self.social.seen(a, a_name);
         self.social.seen(b, b_name);
         self.social.befriend(a, b);
+        self.count_friends(&[a, b]);
+    }
+
+    /// The friend list's size as the players' FRIENDS counter (its largest), for MARITIME PILOT (`crate::titles`).
+    fn count_friends(&mut self, players: &[u32]) {
+        for &p in players {
+            let n = self.social.friends(p).len() as u32;
+            self.award_titles_with(p, None, |c| {
+                let top = c.entry(crate::titles::FRIENDS.to_string()).or_default();
+                *top = (*top).max(n);
+            });
+        }
     }
 
     /// A player's friends, with their names.
@@ -2453,6 +2465,7 @@ impl Hub {
         self.social.requests.remove(&me);
         if answer == ACCEPTED {
             self.social.befriend(me, from);
+            self.count_friends(&[me, from]);
         }
         let told = |reply, friend: u32| {
             Message::reply(reply)

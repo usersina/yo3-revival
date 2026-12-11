@@ -494,6 +494,9 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![], protector: 0 });
         }
     }
+    // Their names for titles (a custom NPC that is one of the client's characters earns its titles: `titles::CUSTOM_NPCS`).
+    let titles = std::sync::Arc::make_mut(&mut world.titles);
+    titles.npcs.extend(world.added.npcs.iter().flat_map(|n| n.ids().into_iter().map(|id| (id, n.name.clone()))));
     let npcs = world.added.npcs.clone();
     for npc in &npcs {
         let rows = |names: &[String]| -> Vec<u16> {

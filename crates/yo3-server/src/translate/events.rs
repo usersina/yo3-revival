@@ -41,6 +41,7 @@ impl Translator {
                     }
                     self.turn_player = self.side(t.player);
                     self.turns += 1;
+                    self.foe_full_at_turn = (0..2).any(|team| self.side(team as u64) != CLIENT && self.lp[team] >= self.start_lp);
                     // The client starts on turn 1; 6 would count it again.
                     if self.turns > 1 {
                         out.push(command(cmd::TURN, [self.turn_player, 0, 0, 0]));
@@ -208,6 +209,8 @@ impl Translator {
                     };
                     if result == result::WON {
                         self.stats.win_reason = Some(w.reason);
+                        // The opponent's LP from their start to 0 in one turn (the engine's WIN_REASON_LP_ZERO).
+                        self.stats.wiped_out = w.reason == 0x01 && self.foe_full_at_turn;
                     }
                     let reason = end_reason(w.reason);
                     out.push(command(cmd::DUEL_END, [result, reason, 0, 0]));

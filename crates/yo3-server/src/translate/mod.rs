@@ -505,6 +505,8 @@ pub struct Translator {
     cards: HashMap<u16, CardStats>,
     turn_player: u32,
     turns: u32,
+    /// The opponent's LP was still their starting LP when this turn began (a win this turn is KING OF DESTRUCTION's).
+    foe_full_at_turn: bool,
     /// The client's pending prompt (idle or battle command, card choice, question), and whether its chain chance shows
     /// the card list (after Yes).
     pending: Option<Json>,
@@ -789,6 +791,7 @@ impl Translator {
             cards,
             turn_player: first,
             turns: 0,
+            foe_full_at_turn: false,
             pending: None,
             coin_call: None,
             unshown: HashSet::new(),

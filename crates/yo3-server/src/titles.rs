@@ -16,6 +16,8 @@ pub const SYNCHROS: &str = "synchro_summons";
 pub const SPELLS: &str = "spells_activated";
 pub const TRAPS: &str = "traps_activated";
 pub const COMEBACKS: &str = "comeback_wins";
+/// Accepted friends in the player's friend list, at its largest (`social.rs`): MARITIME PILOT.
+pub const FRIENDS: &str = "friends";
 
 /// What the Stadium's events add: the best Gunslinger win streak, the Duelist Trial wins, the Evolution and Ultimate
 /// Match stars (both feed the EVOLUTION ladder), the Anniversary Trial wins, and the events won (first place).
@@ -43,6 +45,9 @@ const COUNTED: &[(&str, &[(u32, &str)])] = &[
     (TRAPS, &[(20, "BRONZE TRAP ARTIST"), (100, "SILVER TRAP ARTIST"), (500, "GOLDEN TRAP ARTIST")]),
     (SPELLS, &[(20, "BRONZE SPELLCASTER"), (100, "SILVER SPELLCASTER"), (500, "GOLDEN SPELLCASTER")]),
     (COMEBACKS, &[(1, "NEVER SAY DIE WARRIOR"), (10, "NEVER SAY DIE CHAMPION"), (30, "NEVER SAY DIE HERO")]),
+    // "A title for the user who invites many friends": the friend list, whose requests the game calls invitations (10
+    // friends: ours, a **guess** at the meaning).
+    (FRIENDS, &[(10, "MARITIME PILOT")]),
     // The numbers are the client's own lines: "3 win streak in GUNSLINGER", "7", "10", "15"; "3 wins in the DUELIST
     // TRIAL", "10", "30"; "collected 30 stars in EVOLUTION MATCH", "100", "300", "500".
     (STREAK, &[(3, "GUNSLINGER"), (7, "SUPER GUNSLINGER"), (10, "ULTRA GUNSLINGER"), (15, "ULTIMATE GUNSLINGER")]),
@@ -96,8 +101,25 @@ const NPCS: &[(&str, &str, &str, &str)] = &[
     ("Carly Carmine", "SUPER REPORTER", "CARLY FAN", "BUMBLING REPORTER"),
     ("Kalin Kessler", "THE ENFORCERS NO.5", "KALIN FAN", "EARTHBOUND IMMORTAL OFFERING"),
 ];
-/// Friendship with every NPC.
+/// Friendship with every NPC (the game's 25 above).
 const EVERYBODY: &str = "EVERYBODY'S FRIEND";
+
+/// The client's titles for characters that are custom NPCs here (`engine/added/npcs/custom/`), as `NPCS`: not counted
+/// for EVERYBODY'S FRIEND, which a server without its custom NPCs must still give.
+const CUSTOM_NPCS: &[(&str, &str, &str, &str)] = &[("Jim Crocodile Cook", "TOMMOROW'S HERO", "JIM FAN", "THE CHALLENGER KID")];
+
+/// Jaden Yuki's second titles (the client has two sets and one Jaden): further along than the first, our numbers.
+/// THE SEEKER OF TRUTH ("your interest in me is starting to worry me") for this many duels against him, TRUE JADEN FAN
+/// ("lasting friendship") for `JADEN_TRUE_WINS` wins, MAGNET FOR DESTRUCTION ("I might have really overdone it") for
+/// `JADEN_MAGNET_LOSSES` losses.
+const JADEN: &str = "Jaden Yuki";
+pub const JADEN_SEEKER_DUELS: u32 = 50;
+pub const JADEN_TRUE_WINS: u32 = 30;
+pub const JADEN_MAGNET_LOSSES: u32 = 10;
+
+/// MR. 1 TURN SURRENDER ("surrendered way too early"): a surrender as soon as the game lets one, on the turn Surrender
+/// opens (`wire::SURRENDER_TURN`) or the next (each player's first chance).
+pub const EARLY_SURRENDER_TURNS: u32 = crate::wire::SURRENDER_TURN + 1;
 
 /// What a player did in one duel, as their side's translator saw it (`translate::Translator::stats`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -113,6 +135,10 @@ pub struct DuelStats {
     pub lowest_change: i64,
     /// The engine's win reason, when the player won.
     pub win_reason: Option<u64>,
+    /// The duel's turn (1 the first) on which the player surrendered.
+    pub surrendered_on_turn: Option<u32>,
+    /// The player won in a turn that began with the opponent at their starting LP (KING OF DESTRUCTION).
+    pub wiped_out: bool,
 }
 
 impl DuelStats {
@@ -126,6 +152,8 @@ impl DuelStats {
         self.traps += other.traps;
         self.lowest_change = self.lowest_change.min(other.lowest_change);
         self.win_reason = other.win_reason.or(self.win_reason);
+        self.surrendered_on_turn = other.surrendered_on_turn.or(self.surrendered_on_turn);
+        self.wiped_out |= other.wiped_out;
     }
 }
 
@@ -290,8 +318,23 @@ pub fn earned(data: &TitleData, progress: &Progress, stats: Option<&DuelStats>) 
     if friends == NPCS.len() {
         names.push(EVERYBODY);
     }
+    for (npc, friendship, lasting, defeat) in CUSTOM_NPCS {
+        let Some(&([wins, losses, _], mastered)) = progress.npcs.get(*npc) else { continue };
+        names.extend([(mastered, friendship), (wins >= LASTING_WINS, lasting), (losses > 0, defeat)].into_iter().filter(|(on, _)| *on).map(|(_, t)| *t));
+    }
+    if let Some(&([wins, losses, draws], _)) = progress.npcs.get(JADEN) {
+        names.extend([(wins + losses + draws >= JADEN_SEEKER_DUELS, "THE SEEKER OF TRUTH"), (wins >= JADEN_TRUE_WINS, "TRUE JADEN FAN"),
+            (losses >= JADEN_MAGNET_LOSSES, "MAGNET FOR DESTRUCTION")].into_iter().filter(|(on, _)| *on).map(|(_, t)| t));
+    }
     if let Some(stats) = stats {
         names.extend(SPECIAL_WINS.iter().filter(|(r, _)| stats.win_reason == Some(*r)).map(|(_, t)| *t));
+        // "The proof that you have annihilated your foe": the opponent's LP from their start to 0 in one turn (a guess).
+        if stats.wiped_out {
+            names.push("KING OF DESTRUCTION");
+        }
+        if stats.surrendered_on_turn.is_some_and(|t| t <= EARLY_SURRENDER_TURNS) {
+            names.push("MR. 1 TURN SURRENDER");
+        }
         for (god, title) in GODS {
             if stats.summoned.iter().any(|c| data.card_names.get(c).is_some_and(|n| n == god)) {
                 names.push(title);
@@ -315,7 +358,9 @@ mod tests {
             "GUNSLINGER", "ULTIMATE GUNSLINGER", "TRIALIST", "EVOLUTION", "THE ANNIVERSARIAN", "CHAMPION TRIALIST",
             "BRONZE DUELIST", "SILVER DUELIST", "BRONZE SUMMONER", "BRONZE TUNER", "NEVER SAY DIE WARRIOR", "THE CARD ENTHUSIAST",
             "THE AFRO KAISER", "KING OF DOMINO CITY", "YUGI FAN", "ASPIRING DUELIST", EVERYBODY, "SUMMONER OF EXODIA",
-            "MASTER OF THE SUN", "GAME MASTER",
+            "MASTER OF THE SUN", "GAME MASTER", "KING OF DESTRUCTION", "MR. 1 TURN SURRENDER", "MARITIME PILOT",
+            "THE SEEKER OF TRUTH", "TRUE JADEN FAN", "MAGNET FOR DESTRUCTION", "TOMMOROW'S HERO", "JIM FAN", "THE CHALLENGER KID",
+            "KING OF DUEL ACADEMY", "JADEN FAN", "THE DROP OUT KID",
         ];
         TitleData {
             by_name: names.iter().enumerate().map(|(i, n)| (n.to_string(), 300 + i as u16)).collect(),
@@ -414,5 +459,34 @@ mod tests {
         );
         assert_eq!(by_name(&d, "game master"), d.by_name.get("GAME MASTER").copied());
         assert_eq!(by_name(&d, "NOT A TITLE"), None);
+    }
+
+    #[test]
+    fn the_titles_nobody_could_earn_have_rules() {
+        let d = data();
+        let none = BTreeMap::new();
+        let names = |counters: &BTreeMap<String, u32>, npcs: HashMap<String, ([u32; 3], bool)>, stats: Option<&DuelStats>| {
+            named(&d, &earned(&d, &Progress { counters, collection: 0, wearing: vec![], npcs }, stats))
+        };
+        // A surrender at each player's first chance (turns 5 and 6), not later.
+        let early = DuelStats { surrendered_on_turn: Some(6), ..DuelStats::default() };
+        assert_eq!(names(&none, HashMap::new(), Some(&early)), ["MR. 1 TURN SURRENDER"]);
+        let late = DuelStats { surrendered_on_turn: Some(7), ..DuelStats::default() };
+        assert!(names(&none, HashMap::new(), Some(&late)).is_empty());
+        let wiped = DuelStats { wiped_out: true, ..DuelStats::default() };
+        assert_eq!(names(&none, HashMap::new(), Some(&wiped)), ["KING OF DESTRUCTION"]);
+        // Ten friends.
+        let friends = BTreeMap::from([(FRIENDS.to_string(), 9)]);
+        assert!(names(&friends, HashMap::new(), None).is_empty());
+        let friends = BTreeMap::from([(FRIENDS.to_string(), 10)]);
+        assert_eq!(names(&friends, HashMap::new(), None), ["MARITIME PILOT"]);
+        // Jaden's second set, further along than the first.
+        let jaden = |w, l, d| HashMap::from([(JADEN.to_string(), ([w, l, d], false))]);
+        assert_eq!(names(&none, jaden(LASTING_WINS, 1, 0), None), ["JADEN FAN", "THE DROP OUT KID"]);
+        assert_eq!(names(&none, jaden(JADEN_TRUE_WINS, JADEN_MAGNET_LOSSES, 10), None),
+            ["JADEN FAN", "MAGNET FOR DESTRUCTION", "THE DROP OUT KID", "THE SEEKER OF TRUTH", "TRUE JADEN FAN"]);
+        // Jim Crocodile Cook, a custom NPC here.
+        let jim = HashMap::from([("Jim Crocodile Cook".to_string(), ([LASTING_WINS, 1, 0], true))]);
+        assert_eq!(names(&none, jim, None), ["JIM FAN", "THE CHALLENGER KID", "TOMMOROW'S HERO"]);
     }
 }

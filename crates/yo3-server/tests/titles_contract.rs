@@ -58,3 +58,26 @@ fn a_duels_end_earns_titles_kept_with_the_account_and_announced() {
     drop(again);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ten_friends_earn_maritime_pilot() {
+    let dir = std::env::temp_dir().join(format!("yo3-titles-friends-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let directory = Arc::new(Mutex::new(Directory::open(vec!["Yugi".into()], &dir.join("accounts.json")).unwrap()));
+    let s = Server::new();
+    s.hub.lock().unwrap().set_directory(directory.clone());
+    s.hub.lock().unwrap().set_titles(Arc::new(TitleData { by_name: [("MARITIME PILOT".to_string(), 552)].into(), ..TitleData::default() }));
+    let mut c = s.join_from(&directory, IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)));
+    let me = one(c.send(req(0x2CEE))).items.remove(0);
+    let player_id = me.get("player_id").and_then(Value::as_u32).unwrap();
+    let owned = || directory.lock().unwrap().player(player_id).unwrap().items.contains(&552);
+    for friend in 0..9 {
+        s.hub.lock().unwrap().befriend((player_id, "Yugi"), (90_000 + friend, "Friend"));
+    }
+    assert!(!owned(), "nine friends are not many");
+    s.hub.lock().unwrap().befriend((player_id, "Yugi"), (90_009, "Friend"));
+    assert!(owned());
+    let friends = directory.lock().unwrap().player(player_id).unwrap().counters.get(yo3_server::titles::FRIENDS).copied();
+    assert_eq!(friends, Some(10));
+    let _ = std::fs::remove_dir_all(&dir);
+}

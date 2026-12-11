@@ -352,6 +352,9 @@ impl Translator {
     /// RunSurrender, has no handler in the client). `loser` is whether this view's player is the one who surrendered.
     pub fn surrender_end(&mut self, loser: bool) -> Vec<Message> {
         self.result = Some(if loser { result::LOST } else { result::WON });
+        if loser {
+            self.stats.surrendered_on_turn = Some(self.turns.max(1));
+        }
         surrender_commands(loser)
     }
 
