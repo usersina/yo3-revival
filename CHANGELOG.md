@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Tag duels swap partners as in Tag Force.** When a partner takes over, the leaving duelist's hand, Deck and Extra
+  Deck drop off their edge of the screen and the partner's come straight back in, in about a third of a second,
+  instead of the hand flying back onto the Deck and the new one being drawn card by card.
+
 ## v0.1.56 (2026-12-11)
 
 - **The map's Arcade and Team Meeting Place say hello.** The two tiles the original game never finished (the shop front

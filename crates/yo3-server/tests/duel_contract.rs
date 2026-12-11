@@ -335,6 +335,38 @@ fn a_tag_duels_replay_swaps_in_the_partners_and_says_who_plays_issue_97() {
 }
 
 #[test]
+fn a_tag_swap_slides_the_leaving_cards_out_and_the_partners_in_issue_97() {
+    // Phase 2 of the tag duels: the swap is wrapped in the slide marker 0x5F4 {side, phase}, which the connection DLL
+    // (tag-slide.h) plays as Tag Force does: phase 0 before the leaving hand goes back onto its Deck slides that side's
+    // hand, Deck and Extra Deck off the screen, and phase 1 after the partner's hand is drawn and their portrait shown
+    // slides the new ones in.
+    use serde_json::json;
+    use yo3_server::duel::{lead_janken, tag_replay_commands, ReplayTag};
+    use yo3_server::front::Deck;
+    let world = yo3_server::front::World::new(vec![]);
+    let first = Deck { main: (100..140).collect(), ..Deck::default() };
+    let second = Deck { main: (200..240).collect(), ..Deck::default() };
+    let tag = ReplayTag {
+        partners: [((300..340).collect(), vec![]), ((400..440).collect(), vec![])],
+        faces: Some([("You".into(), "Yami Yugi".into(), 0x10000 | 3), ("Seto Kaiba".into(), "Joey Wheeler".into(), 0x10000 | 6)]),
+    };
+    let history = [json!({ "type": 161, "player": 0, "deck_size": 35, "hand": [], "extra": [] })];
+    let commands = tag_replay_commands(&world, [&first, &second], Some(&tag), lead_janken([1, 2, 0], true), 8000, &history);
+    let slides: Vec<(usize, &[u32; 6])> = commands.iter().enumerate().filter(|(_, c)| c[0] == 0x5F4).collect();
+    assert_eq!(slides.len(), 2, "one slide out and one slide in for the one swap: {slides:?}");
+    let ((out_at, out), (in_at, back)) = (slides[0], slides[1]);
+    assert_eq!((out[2], out[3]), (0, 0), "side 0 slides out first");
+    assert_eq!((back[2], back[3]), (0, 1), "then the same side slides in");
+    let swap = &commands[out_at + 1..in_at];
+    assert!(swap.iter().any(|c| c[0] == 1000 && (300..340).contains(&c[3])), "the partner's Deck arrives between the two");
+    assert!(swap.iter().any(|c| c[0] == 0x5F2), "the partner's portrait is shown before their cards slide in");
+    assert!(!commands[..out_at].iter().any(|c| c[0] == 1000 && (300..340).contains(&c[3])), "nothing of theirs before");
+    // A duel that isn't a tag duel never slides.
+    let plain = tag_replay_commands(&world, [&first, &second], None, lead_janken([1, 2, 0], true), 8000, &history);
+    assert!(!plain.iter().any(|c| c[0] == 0x5F4));
+}
+
+#[test]
 fn a_replay_sets_each_piles_count_before_drawing_it() {
     // #101: a replay has no setup message, so the piles' counts (the duel record 0x1C8/0x1CC, pop 0x522A50 case
     // 0x3FF) stayed 0 and both Decks and Extra Decks were drawn empty. Konami's replays send 1023 {player, place,

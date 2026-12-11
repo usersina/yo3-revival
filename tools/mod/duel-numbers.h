@@ -183,6 +183,10 @@ static void damage_show(void *movie, unsigned player, int sign) {
 #include "new-types.h"
 /* The duel cockpit's movie, the one its LP are set through (tag-duel.h shows a partner's name in its name bar). */
 static void *tag_cockpit_movie;
+/* The field's movie (duel_fieldinfo.swf), the one its piles' counts are set through (FxDelegate `call` of
+ * `setDeckCount`, 0x50BED0 through 0x539760): tag-slide.h fades
+ * the sliding side's counts. */
+static void *tag_fieldinfo_movie;
 /* Called after every Flash invoke the hook passes on (tag-hall.h loads the Tag Duel Hall into the map). */
 static void (*yo3_invoke_after)(void *,const char *,const void *,unsigned);
 static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook(void *movie,const char *name,const void *args,unsigned count) {
@@ -191,6 +195,10 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
     int scale=yo3_numbers_field(name,(const Yo3Gfx *)args,count,&field,&infinite);
     int lp_call=yo3_lp_call(name,(const Yo3Gfx *)args,count,&player,&lp);
     if(lp_call) tag_cockpit_movie=movie;
+    if(name && !strcmp(name,"call") && count>=1) {
+        const char *method=yo3_gfx_string(&((const Yo3Gfx *)args)[0]); /* FxDelegate's call: the method first */
+        if(method && !strcmp(method,"setDeckCount")) tag_fieldinfo_movie=movie;
+    }
     int damage=yo3_damage_call(name,(const Yo3Gfx *)args,count,&popup,&change);
     if(yo3_numbers_rewrite(name,(const Yo3Gfx *)args,count,out,texts,12)) args=out;
     else if(lp_call && lp>YO3_SHOWN_MAX && count<=12) {

@@ -500,7 +500,8 @@ impl Translator {
         let side = p as usize;
         let Some((mut pool, mut extra_in)) = self.bench[side].take() else { return vec![] };
         let cid_of = |cards: &HashMap<u16, CardStats>, c: &Card| cards.get(&c.row).map(|s| s.cid).unwrap_or(0);
-        let mut out = vec![];
+        // The leaving hand, Deck and Extra Deck slide off the screen first (the DLL holds what follows until they have).
+        let mut out = vec![command(TAG_SLIDE, [p, 0, 0, 0])];
         // The hand back onto the Deck, last card first.
         while let Some(&card) = self.sides[side].zone(zone::HAND).last() {
             let i = self.sides[side].zone(zone::HAND).len() - 1;
@@ -553,6 +554,8 @@ impl Translator {
         self.bench[side] = Some((out_deck, out_extra));
         self.partner_turn[side] = !self.partner_turn[side];
         out.extend(self.tag_face(side));
+        // Then the partner's slide in.
+        out.push(command(TAG_SLIDE, [p, 1, 0, 0]));
         out
     }
 

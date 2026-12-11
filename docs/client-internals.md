@@ -828,6 +828,40 @@ janken but our model isn't: its node would stay in the 3D scene every duel cut-i
 (`call("Janken.beginScene")`) the DLL takes it out as the game takes a model's node out when it changes character
 (`0x4E4640`: node `+0x40`, `+0x44`, then the model forgets it) and puts the leader's back at the origin.
 
+### The tag swap's slide (#97, phase 2)
+
+What the slide around a partner swap uses of the client, read 2026-12-11 and checked live (`tools/mod/tag-slide.h`,
+`tag-slide-logic.h`).
+
+- **The hand and the piles are 3D scene nodes, placed only when a command moves them.** A card is a DuelCard (0x138
+  bytes, `0x5003A0`): its scene node `+0x20`, its place `+0x82` (bit 0 the side, bits 1-5 the zone: 11 the hand, 12 the
+  Extra Deck, 13 the Deck; bits 6-13 the index; `0x4000` face up), placed by `0x4FB3F0` (the position at `+0x48`, node
+  vtable `+0x70` setPosition; `+0x6C` getPosition) and by a move's tween state `0x4FC1D0`. Every card is in the card
+  manager's map (`scene+0xBC`, `+0x44`, an MSVC tree, the card at node `+0x10`); the hands are also lists at `+0xE0` /
+  `+0xE4` + side × 24. A pile is a DuelDeckNew at the manager's slot `+0x4C + (side × 17 + zone) × 4`, its
+  DuelDeckSceneNode `+0x20`, placed once at the duel's start (`0x4FE400`: `±table[zone]`, the table at `0x7888E8`, the
+  sign by the side: the table is (x, z) pairs, side 0's half at negative z, the camera's side) and hidden at count 0
+  (`0x4FE4D0`, node vtable `+0x2C`). No group node or base position exists, so the DLL moves each node, along z: towards
+  side 0's edge of the screen is more negative z, side 1's more positive, as Tag Force moves a leaving duelist's cards.
+- **The card manager animates its cards in its own frame**: its event handler (vtable `0x7B24E8`, slot 6 `0x4FEE70`)
+  runs, for event 1, `0x4FEEB0`, which runs each card's state (`+0x110`), the moves' tweens among them. The scene's
+  command step `0x515A30` is a task (registered by `0x5161E0`), and a tween run after it put a moving card back on
+  the screen every frame; the DLL wraps slot 6 and applies the offset after the game's own frame. Each node takes the
+  game's new place as its base whenever a command moved it, so an offset never adds up. The swap frees the leaving
+  hand's cards (they go into the Deck), so the slide's end places the live nodes once more without the offset and
+  touches nothing else.
+- **The commands wait** while a slide plays: the DLL doesn't call `0x515A30` (which pops one command a frame once the
+  last one's animation is over, `0x515300`), as it waits for an animation anyway.
+- **The swap's own moves are fast-forwarded** while the cards are away. A move's tween advances by the frame's
+  milliseconds each time its card's state runs (`0x4FD990`: progress `+0xF4`, the clock at card `+0x10`, its `+0x38`),
+  not by the time since it began, so running the command step and the manager's frame (slot 6, event 1) many times in
+  one frame plays the hand back onto the Deck and the partner's draws within a few frames. Tag Force 3 has no pause
+  there either: measured frame by frame, about 0.1 s out, 0.13 s away and 0.1 s in.
+- **The piles' counts are Flash**: text fields `tfDeck<side × 4 + pile>` (pile 0 the Extra Deck, 1 the Deck, 2 the
+  Graveyard) of `duel_fieldinfo.swf`, set by its `setDeckCount(side, pile, count, x, y)` (FxDelegate `call`, from
+  `0x50BED0` through `0x539760`), which sets their text and `_visible` but never `_alpha`: the DLL fades them with the
+  slide.
+
 **The duel's cut-ins.** DuelManager (component `0xFFFFD8FD`, vtable `0x7B317C`) makes them: its setup task `0x50F450`
 (queued at `0x50FB9A`, state at `+0xBC`) builds in state 0 a model a side from the duel's player blocks (`+0x58`, 0x408
 bytes a side: `+0x400` the NPC id, 0 for the player; `+0x3C4` the name; `+0x44` thirty speech strings 0x1C apart),

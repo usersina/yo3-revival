@@ -20,6 +20,11 @@ static struct { uint32_t seq,scene; DWORD started; int active; } duel_settle;
 static struct { uint32_t seq,scene; DWORD started; int active; } duel_pause;
 #define YO3_TAG_COMMAND 0x5f2u
 void tag_duel_command(const uint32_t *params, void *scene); /* tag-duel.h */
+/* The tag swap's slide marker 0x5F4 and its frames (tag-slide.h): while a slide plays, the scene's command step waits. */
+#define YO3_TAG_SLIDE_COMMAND 0x5f4u
+void tag_slide_command(const uint32_t *params, void *scene);
+int tag_slide_frame(void *scene);
+static int tag_slide_holding;
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
     (void)ctx; SIZE_T got=0;
     return ReadProcessMemory(GetCurrentProcess(),(const void *)(uintptr_t)at,out,n,&got) && got==n;
@@ -110,6 +115,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
         return;
     }
     if(id==YO3_TAG_COMMAND) { tag_duel_command(params,scene); return; }
+    if(id==YO3_TAG_SLIDE_COMMAND) { tag_slide_command(params,scene); tag_slide_holding=1; return; }
     if(id==YO3_PAUSE) {
         if(duel_pause.active) duel_request_send(YO3_CAUGHT_UP,"seq",duel_pause.seq);
         duel_pause.seq=params[0];duel_pause.scene=(uint32_t)(uintptr_t)scene;duel_pause.started=GetTickCount();duel_pause.active=1;
@@ -123,7 +129,8 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
 }
 static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_update(void *scene,void *unused) {
     (void)unused;
-    ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
+    if(!tag_slide_holding) ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
+    tag_slide_holding=tag_slide_frame(scene);
     duel_observer_poll(scene);
     duel_settle_poll(scene);
     duel_pause_poll(scene);

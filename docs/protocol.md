@@ -2895,7 +2895,10 @@ the partner's prompts and knows every card of its team.
 check): the leaving hand back onto its Deck (CardMove `0x1A`), card table entries (1000) for the arriving Deck, Extra
 Deck and hand, pile counts 1023 (`{player, zone 0xC Deck | 0xD Extra Deck | 0xE Graveyard, count}`, the client's pop case
 `0x3FF`) for the piles the client shows, DeckReset `0x16`, the new hand drawn (CardMove), then our marker command
-`0x5F2` (`translate::TAG_FACE`) `{side, face, name slot + 1, 0}`. The client's own dispatcher has no `0x5F2`; the
+`0x5F2` (`translate::TAG_FACE`) `{side, face, name slot + 1, 0}`. The whole swap sits between two of our slide markers
+`0x5F4` (`translate::TAG_SLIDE`) `{side, phase}`: phase 0 first, phase 1 last; the DLL (`tools/mod/tag-slide.h`) slides
+the side's hand, Deck and Extra Deck off the screen towards that side's edge and the partner's back in, holding the commands while each slide plays and fast-forwarding the swap's moves in between
+([client internals](client-internals.md#the-tag-swaps-slide-97-phase-2); status **confirmed**, live 2026-12-11). The client's own dispatcher has no `0x5F2`; the
 connection DLL takes it at the scene's command pop (`duel-observer.h`) and changes the side's duel portrait: the face
 object is the cockpit's duel `scene+0x8C` → `+0x38` → `+0xB8` (five textures per side at `+0x34 + (side * 5 + i) * 4`,
 the current one at `+0x5C + side * 4`, its sprite `+0x2C + side * 4`), redrawn by `0x4F81D0` (EAX the face, EDI the

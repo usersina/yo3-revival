@@ -308,6 +308,11 @@ pub const TAG_FACE: u32 = 0x5F2;
 /// turn waits for it (`Translator::pacing`); the connection DLL (`tools/mod/duel-observer.h`) answers duelRequestName
 /// `REVIVAL_CAUGHT_UP {seq}` once the client has played the batch before it, can't tell, or after 5 s.
 pub const PAUSE: u32 = 0x5F3;
+/// Tag duels' slide marker {side, phase} (#97, phase 2), an engine command no stock dispatcher handles: around a
+/// partner swap, the connection DLL (`tools/mod/tag-slide.h`) slides that side's hand, Deck and Extra Deck off the
+/// screen (phase 0, before the leaving hand goes back onto its Deck) and the partner's in (phase 1, once their hand is
+/// drawn and their portrait shown), holding the duel's commands while each slide plays, as Tag Force swaps partners.
+pub const TAG_SLIDE: u32 = 0x5F4;
 
 /// What to do with an engine prompt.
 #[derive(Debug, PartialEq)]
