@@ -725,7 +725,8 @@ function holderCall(name, params, scope, callBack) {
     }
     // The card under the pointer goes to the game's card window (the DLL: YO3TagCard); a deck comment there is none.
     if (name == "CardSelect") {
-        if (params[0] > 0) {
+        // Not for a card under the banlists' list: the pointer is on the list, not the card.
+        if (params[0] > 0 && !overBanlists()) {
             gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagCard", [params[0]]]);
         }
         return;
@@ -917,9 +918,33 @@ function openBanlists() {
         }
     }};
     Mouse.addListener(list.wheel);
+    // A press anywhere but the list or the box closes it, as a drop-down does (the box toggles it itself).
+    list.press = {onMouseDown: function () {
+        var l = holder.yo3BanlistList;
+        if (l == undefined || overBanlists()) {
+            return;
+        }
+        var x = holder._xmouse;
+        var y = holder._ymouse;
+        if (!(x >= 560 && x <= 774 && y >= 6 && y <= 32)) {
+            l.removeMovieClip();
+        }
+    }};
+    Mouse.addListener(list.press);
     list.onUnload = function () {
         Mouse.removeListener(this.wheel);
+        Mouse.removeListener(this.press);
     };
+}
+// The pointer is on the open banlists' list (its box as drawn: list.x0..x1, y0..y1 in the holder's coordinates).
+function overBanlists() {
+    var l = holder.yo3BanlistList;
+    if (l == undefined) {
+        return false;
+    }
+    var x = holder._xmouse;
+    var y = holder._ymouse;
+    return x >= l.x0 && x <= l.x1 && y >= l.y0 && y <= l.y1;
 }
 function drawBanlists(list) {
     for (var k in list) {
@@ -932,10 +957,16 @@ function drawBanlists(list) {
     var x0 = 558;
     var x1 = 776;
     var y0 = 35;
-    var h = shown * BANLIST_ROW + 4;
+    // A row's bar stays clear of the 2-pixel border: 3 pixels inside it, top and bottom.
+    var h = shown * BANLIST_ROW + 6;
+    list.x0 = x0;
+    list.x1 = x1;
+    list.y0 = y0;
+    list.y1 = y0 + h;
     list.clear();
     list.lineStyle(2, 0x66CCFF, 100);
-    list.beginFill(0x001A33, 94);
+    // Opaque: the cards and the deck's counts behind it don't show through the names.
+    list.beginFill(0x001A33, 100);
     list.moveTo(x0, y0);
     list.lineTo(x1, y0);
     list.lineTo(x1, y0 + h);
@@ -948,16 +979,16 @@ function drawBanlists(list) {
         var row = list.createEmptyMovieClip("row" + r, 10 + r);
         var mine = b.id == myBanlist;
         row.beginFill(mine ? 0x3399CC : 0x66CCFF, mine ? 60 : 0);
-        row.moveTo(x0 + 2, y0 + 2 + r * BANLIST_ROW);
-        row.lineTo(x1 - 2, y0 + 2 + r * BANLIST_ROW);
-        row.lineTo(x1 - 2, y0 + 2 + (r + 1) * BANLIST_ROW);
-        row.lineTo(x0 + 2, y0 + 2 + (r + 1) * BANLIST_ROW);
+        row.moveTo(x0 + 2, y0 + 3 + r * BANLIST_ROW);
+        row.lineTo(x1 - 2, y0 + 3 + r * BANLIST_ROW);
+        row.lineTo(x1 - 2, y0 + 3 + (r + 1) * BANLIST_ROW);
+        row.lineTo(x0 + 2, y0 + 3 + (r + 1) * BANLIST_ROW);
         row.endFill();
         var more = (r == 0 && list.first > 0) || (r == shown - 1 && i < banlists.length - 1);
-        banlistText(row, "t", x0 + 8, y0 + 2 + r * BANLIST_ROW, x1 - x0 - 16, b.name, mine ? 0xFFFFFF : 0xCCE6FF);
+        banlistText(row, "t", x0 + 8, y0 + 3 + r * BANLIST_ROW, x1 - x0 - 16, b.name, mine ? 0xFFFFFF : 0xCCE6FF);
         // More above or below (the wheel scrolls): a small arrow at the row's end.
         if (more) {
-            var cy = y0 + 2 + r * BANLIST_ROW + BANLIST_ROW / 2;
+            var cy = y0 + 3 + r * BANLIST_ROW + BANLIST_ROW / 2;
             var up = r == 0 ? -1 : 1;
             row.lineStyle(0, 0x66CCFF, 0);
             row.beginFill(0x66CCFF, 100);
