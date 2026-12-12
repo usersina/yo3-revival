@@ -354,10 +354,7 @@ impl Api {
                 Ok((None, if used { format!("{} is removed: NPCs use no language model.", gone.name) } else { format!("{} is removed.", gone.name) }))
             }
             ProviderRequest::Clear => {
-                if let Some(id) = providers.active.take() && let Some(at) = providers.list.iter().position(|p| p.id == id) {
-                    let service = providers.list[at].service;
-                    if id == service.slug() { providers.list[at] = Stored::starter(service) } else { providers.list.remove(at); }
-                }
+                if let Some(id) = providers.active.take() { providers.list.retain(|p| p.id != id) }
                 Ok((None, "The language-model provider is removed: NPCs play and speak as the duel bot and their lines file.".into()))
             }
         }
@@ -676,20 +673,18 @@ mod tests {
     }
 
     #[test]
-    fn the_list_offers_each_service_and_none_is_used_until_one_is_saved_or_picked() {
+    fn the_list_starts_empty_and_none_is_used_until_one_is_added_or_picked() {
         let f = Fixture::new("list");
         let host = Actor::Host { by: "host" };
         let view = f.api.read_provider(host).unwrap();
-        assert!(!view.configured && view.active.is_none());
-        assert_eq!(view.providers.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["OpenAI", "Anthropic", "Google Gemini", "OpenRouter", "OpenAI-compatible"]);
-        assert_eq!(view.providers[3].missing.as_deref(), Some("an API key"));
-        assert_eq!(view.services.len(), 5);
+        assert!(!view.configured && view.active.is_none() && view.providers.is_empty(), "only providers the host added are listed");
+        assert_eq!(view.services.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["OpenAI", "Anthropic", "Google Gemini", "DeepSeek", "OpenRouter", "OpenAI-compatible"]);
         // A service that needs a key is refused without one, in words that say where to get it.
-        let e = change(&f, 1, save(Some("openrouter"), "OpenRouter", Service::OpenRouter, None, "openrouter/free", None)).unwrap_err();
+        let e = change(&f, 1, save(None, "OpenRouter", Service::OpenRouter, None, "openrouter/free", None)).unwrap_err();
         assert!(e.to_string().contains("needs an API key") && e.to_string().contains("openrouter.ai/settings/keys"), "{e}");
-        assert!(change(&f, 2, ProviderRequest::Use { id: Some("openrouter".into()) }).unwrap_err().to_string().contains("needs an API key first"));
-        // Saved with its key: used, at its own address whatever was typed.
-        let done = change(&f, 3, save(Some("openrouter"), "OpenRouter", Service::OpenRouter, Some("http://elsewhere/v1"), "openrouter/free", Some("sk-or"))).unwrap();
+        assert!(change(&f, 2, ProviderRequest::Use { id: Some("openrouter".into()) }).unwrap_err().to_string().contains("no provider has the id"));
+        // Added with its key: used, at its own address whatever was typed.
+        let done = change(&f, 3, save(None, "OpenRouter", Service::OpenRouter, Some("http://elsewhere/v1"), "openrouter/free", Some("sk-or"))).unwrap();
         assert_eq!((done.provider.active.as_deref(), done.provider.url.as_str(), done.provider.model.as_str()), (Some("openrouter"), "https://openrouter.ai/api/v1", "openrouter/free"));
         assert_eq!(f.api.provider_endpoint().unwrap().service, Service::OpenRouter);
         // A copy keeps the key, gets a number, and isn't used until picked.
@@ -702,16 +697,19 @@ mod tests {
         assert_eq!(picked.provider.active.as_deref(), Some("openrouter-2"));
         // None: NPCs use no model, and the list stays.
         let none = change(&f, 7, ProviderRequest::Use { id: None }).unwrap();
-        assert!(!none.provider.configured && f.api.provider_endpoint().is_none() && none.provider.providers.len() == 6);
+        assert!(!none.provider.configured && f.api.provider_endpoint().is_none() && none.provider.providers.len() == 2);
         // An OpenAI-compatible one at its typed address, needing no key; moved to another address it drops its key.
         let local = change(&f, 8, save(None, "Ollama", Service::Compatible, Some("http://localhost:11434/v1/"), "qwen3", Some("sk-local"))).unwrap();
-        assert_eq!((local.changed.as_deref(), local.provider.url.as_str()), (Some("compatible-2"), "http://localhost:11434/v1"));
-        let moved = change(&f, 9, save(Some("compatible-2"), "Ollama", Service::Compatible, Some("http://other:1234/v1"), "qwen3", None)).unwrap();
+        assert_eq!((local.changed.as_deref(), local.provider.url.as_str()), (Some("compatible"), "http://localhost:11434/v1"));
+        let moved = change(&f, 9, save(Some("compatible"), "Ollama", Service::Compatible, Some("http://other:1234/v1"), "qwen3", None)).unwrap();
         assert!(!moved.provider.token_saved, "a key goes only where it was given");
         assert!(change(&f, 10, save(None, "Bare", Service::Compatible, None, "m", None)).unwrap_err().to_string().contains("address"));
         // Removing the one used: none is used.
-        let gone = change(&f, 11, ProviderRequest::Remove { id: "compatible-2".into() }).unwrap();
-        assert!(gone.provider.active.is_none() && gone.provider.providers.iter().all(|p| p.id != "compatible-2"));
+        let gone = change(&f, 11, ProviderRequest::Remove { id: "compatible".into() }).unwrap();
+        assert!(gone.provider.active.is_none() && gone.provider.providers.iter().all(|p| p.id != "compatible"));
+        // DeepSeek at its own address, with its key.
+        let deep = change(&f, 12, save(None, "DeepSeek", Service::DeepSeek, None, "deepseek-chat", Some("sk-ds"))).unwrap();
+        assert_eq!((deep.changed.as_deref(), deep.provider.url.as_str()), (Some("deepseek"), "https://api.deepseek.com"));
         let ops: Vec<String> = f.api.audit(20).unwrap().into_iter().map(|r| r.op).collect();
         for op in ["save-provider", "use-provider", "duplicate-provider", "remove-provider"] { assert!(ops.contains(&op.to_string()), "{op} audited") }
         assert!(!format!("{:?}", f.api.audit(20).unwrap()).contains("sk-or"));
@@ -724,14 +722,14 @@ mod tests {
         let host = Actor::Host { by: "host" };
         change(&f, 1, save(None, "Mine", Service::Compatible, Some(&fake.base), "qwen3:8b", Some("sk-1"))).unwrap();
         change(&f, 2, ProviderRequest::Use { id: None }).unwrap();
-        let by_id = f.api.provider_models(&ModelsRequest { id: Some("compatible-2".into()), ..ModelsRequest::default() }, host, "server").unwrap();
+        let by_id = f.api.provider_models(&ModelsRequest { id: Some("compatible".into()), ..ModelsRequest::default() }, host, "server").unwrap();
         assert!(by_id.listed, "the saved provider's own token, though none is used");
-        let tested = f.api.test_provider(&TestRequest { id: Some("compatible-2".into()), ..TestRequest::default() }, host, "server").unwrap();
+        let tested = f.api.test_provider(&TestRequest { id: Some("compatible".into()), ..TestRequest::default() }, host, "server").unwrap();
         assert!(tested.report.failed.is_none() && tested.recorded, "{tested:?}");
         let elsewhere = fake::start(Behaviour { token: Some("sk-1".into()), ..Behaviour::default() });
-        let other = f.api.provider_models(&ModelsRequest { id: Some("compatible-2".into()), url: Some(elsewhere.base.clone()), ..ModelsRequest::default() }, host, "server");
+        let other = f.api.provider_models(&ModelsRequest { id: Some("compatible".into()), url: Some(elsewhere.base.clone()), ..ModelsRequest::default() }, host, "server");
         assert!(other.is_err(), "a typed address never gets the saved token");
-        let failed = f.api.test_provider(&TestRequest { id: Some("compatible-2".into()), model: Some("m".into()), url: Some(elsewhere.base.clone()), ..TestRequest::default() }, host, "server").unwrap();
+        let failed = f.api.test_provider(&TestRequest { id: Some("compatible".into()), model: Some("m".into()), url: Some(elsewhere.base.clone()), ..TestRequest::default() }, host, "server").unwrap();
         assert_eq!(failed.report.failed.as_deref(), Some("token"));
         assert!(failed.report.message.contains("refused the API key"), "{:?}", failed.report);
     }

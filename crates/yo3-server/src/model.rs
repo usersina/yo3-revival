@@ -98,6 +98,9 @@ pub enum Service {
     /// names models `models/…`, which its chat takes without the prefix.
     #[serde(rename = "gemini")]
     Gemini,
+    /// DeepSeek (`https://api.deepseek.com`), OpenAI-compatible; its model list needs the key.
+    #[serde(rename = "deepseek")]
+    DeepSeek,
     /// OpenRouter (`https://openrouter.ai/api/v1`): its model list says which models are free.
     #[serde(rename = "openrouter")]
     OpenRouter,
@@ -108,16 +111,16 @@ pub enum Service {
 }
 
 impl Service {
-    pub const ALL: [Service; 5] = [Service::OpenAi, Service::Anthropic, Service::Gemini, Service::OpenRouter, Service::Compatible];
+    pub const ALL: [Service; 6] = [Service::OpenAi, Service::Anthropic, Service::Gemini, Service::DeepSeek, Service::OpenRouter, Service::Compatible];
 
     /// Its name in the API and in provider ids (`openrouter`).
     pub fn slug(self) -> &'static str {
-        match self { Service::OpenAi => "openai", Service::Anthropic => "anthropic", Service::Gemini => "gemini", Service::OpenRouter => "openrouter", Service::Compatible => "compatible" }
+        match self { Service::OpenAi => "openai", Service::Anthropic => "anthropic", Service::Gemini => "gemini", Service::DeepSeek => "deepseek", Service::OpenRouter => "openrouter", Service::Compatible => "compatible" }
     }
 
     /// Its name for people.
     pub fn label(self) -> &'static str {
-        match self { Service::OpenAi => "OpenAI", Service::Anthropic => "Anthropic", Service::Gemini => "Google Gemini", Service::OpenRouter => "OpenRouter", Service::Compatible => "OpenAI-compatible" }
+        match self { Service::OpenAi => "OpenAI", Service::Anthropic => "Anthropic", Service::Gemini => "Google Gemini", Service::DeepSeek => "DeepSeek", Service::OpenRouter => "OpenRouter", Service::Compatible => "OpenAI-compatible" }
     }
 
     /// Its fixed address (none: the host types one).
@@ -126,6 +129,7 @@ impl Service {
             Service::OpenAi => Some("https://api.openai.com/v1"),
             Service::Anthropic => Some("https://api.anthropic.com/v1"),
             Service::Gemini => Some("https://generativelanguage.googleapis.com/v1beta/openai"),
+            Service::DeepSeek => Some("https://api.deepseek.com"),
             Service::OpenRouter => Some("https://openrouter.ai/api/v1"),
             Service::Compatible => None,
         }
@@ -137,6 +141,7 @@ impl Service {
             Service::OpenAi => Some("https://platform.openai.com/api-keys"),
             Service::Anthropic => Some("https://platform.claude.com/settings/keys"),
             Service::Gemini => Some("https://aistudio.google.com/apikey"),
+            Service::DeepSeek => Some("https://platform.deepseek.com/api_keys"),
             Service::OpenRouter => Some("https://openrouter.ai/settings/keys"),
             Service::Compatible => None,
         }
@@ -145,8 +150,8 @@ impl Service {
     /// Whether it needs an API key (an OpenAI-compatible service on this PC doesn't).
     pub fn needs_key(self) -> bool { self != Service::Compatible }
 
-    /// Whether it lists its models without a key (OpenRouter's list is public; the other three named services ask for
-    /// the key first).
+    /// Whether it lists its models without a key (OpenRouter's list is public; the other named services ask for the
+    /// key first).
     pub fn lists_without_key(self) -> bool { matches!(self, Service::OpenRouter | Service::Compatible) }
 
     /// The service a URL is, for a provider kept before services had names: the one whose address it is, else
@@ -205,8 +210,8 @@ pub struct Providers {
 }
 
 impl Default for Providers {
-    /// A server's list before the host changes it: one entry per service, none used.
-    fn default() -> Providers { Providers { active: None, list: Service::ALL.into_iter().map(Stored::starter).collect() } }
+    /// A server's list before the host adds one: empty, none used.
+    fn default() -> Providers { Providers { active: None, list: vec![] } }
 }
 
 impl Providers {
@@ -220,6 +225,15 @@ impl Providers {
     }
 
     pub fn get_mut(&mut self, id: &str) -> Option<&mut Stored> { self.list.iter_mut().find(|p| p.id == id) }
+
+    /// Drops the entries never set up (the list of v0.1.48 to now started with one per service): no key, no model and
+    /// the service's own address, unless NPCs use it. The launcher's list then holds only providers the host added.
+    pub fn prune(&mut self) {
+        let active = self.active.clone();
+        self.list.retain(|p| {
+            active.as_deref() == Some(p.id.as_str()) || p.token.is_some() || !p.model.trim().is_empty() || p.url.trim() != p.service.address().unwrap_or_default()
+        });
+    }
 
     /// The provider NPCs use, if one is chosen and ready.
     pub fn used(&self) -> Option<&Stored> { self.active.as_deref().and_then(|id| self.get(id)).filter(|p| p.missing().is_none()) }
@@ -248,6 +262,7 @@ pub fn load(dir: &Path) -> std::io::Result<Providers> {
     let Some(object) = value.as_object().filter(|o| !o.is_empty()) else { return Ok(Providers::default()) };
     if object.contains_key("list") || object.contains_key("active") {
         let mut providers: Providers = serde_json::from_value(value).map_err(std::io::Error::other)?;
+        providers.prune();
         providers.sort();
         return Ok(providers);
     }
@@ -255,10 +270,7 @@ pub fn load(dir: &Path) -> std::io::Result<Providers> {
     old.service = Service::of_url(&old.url);
     old.id = old.service.slug().into();
     old.name = old.service.label().into();
-    let mut providers = Providers::default();
-    if let Some(entry) = providers.get_mut(&old.id) { *entry = old.clone() }
-    providers.active = Some(old.id);
-    Ok(providers)
+    Ok(Providers { active: Some(old.id.clone()), list: vec![old] })
 }
 
 /// Keeps `providers` as the data folder's.
@@ -1214,7 +1226,7 @@ mod tests {
 
     #[test]
     fn anthropic_is_asked_on_its_own_api_with_the_schema_enforced_and_no_thinking() {
-        assert_eq!((Service::of_url("https://api.anthropic.com/v1/"), Service::of_url("https://api.deepseek.com")), (Service::Anthropic, Service::Compatible));
+        assert_eq!((Service::of_url("https://api.anthropic.com/v1/"), Service::of_url("https://api.deepseek.com/")), (Service::Anthropic, Service::DeepSeek));
         let f = fake::start(Behaviour { content: r#"{"ok": true}"#.into(), ..Behaviour::default() });
         let mut asked = ask_ok();
         asked.schema["properties"]["note"] = json!({ "type": "string", "maxLength": 90 });
@@ -1444,13 +1456,14 @@ mod tests {
     }
 
     #[test]
-    fn the_list_starts_with_each_service_and_names_copies_with_a_number() {
-        let p = Providers::default();
-        assert_eq!(p.list.iter().map(|s| s.service).collect::<Vec<_>>(), Service::ALL);
-        assert!(p.active.is_none() && p.used().is_none(), "none is used until the host picks one");
-        assert_eq!(p.get("openrouter").unwrap().url, "https://openrouter.ai/api/v1");
-        assert_eq!(p.get("openrouter").unwrap().missing(), Some("an API key"));
-        assert_eq!(p.get("compatible").unwrap().missing(), Some("an address"));
+    fn the_list_starts_empty_and_names_copies_with_a_number() {
+        let mut p = Providers::default();
+        assert!(p.list.is_empty() && p.active.is_none() && p.used().is_none(), "nothing until the host adds one");
+        assert_eq!(Stored::starter(Service::OpenRouter).url, "https://openrouter.ai/api/v1");
+        assert_eq!(Stored::starter(Service::DeepSeek).url, "https://api.deepseek.com");
+        assert_eq!(Stored::starter(Service::DeepSeek).missing(), Some("an API key"));
+        assert_eq!(Stored::starter(Service::Compatible).missing(), Some("an address"));
+        p.list.push(Stored::starter(Service::OpenRouter));
         assert_eq!((p.new_id(Service::OpenRouter), p.new_name("OpenRouter"), p.new_name("Mine")), ("openrouter-2".into(), "OpenRouter 2".into(), "Mine".into()));
         let mut two = p.clone();
         two.list.push(Stored { id: "openrouter-2".into(), name: "OpenRouter 2".into(), ..Stored::starter(Service::OpenRouter) });
@@ -1469,13 +1482,22 @@ mod tests {
         assert_eq!(p.active.as_deref(), Some("openrouter"));
         let used = p.used().unwrap();
         assert_eq!((used.service, used.model.as_str(), used.token.as_deref(), used.json_mode), (Service::OpenRouter, "openrouter/free", Some("v1.x.y"), Some(JsonMode::JsonObject)));
-        assert_eq!(p.list.len(), 5, "the other services stay offered");
+        assert_eq!(p.list.len(), 1, "only the provider it had");
         crate::store::write(&dir.join(DOMAIN), &json!({ "url": "http://localhost:11434/v1", "model": "qwen3" })).unwrap();
         assert_eq!(load(&dir).unwrap().used().unwrap().service, Service::Compatible);
         crate::store::write(&dir.join(DOMAIN), &json!({})).unwrap();
-        assert_eq!(load(&dir).unwrap(), Providers::default(), "a provider removed before: the starting list");
+        assert_eq!(load(&dir).unwrap(), Providers::default(), "a provider removed before: the empty list");
         save(&dir, &p).unwrap();
         assert_eq!(load(&dir).unwrap(), p);
+        // A list of v0.1.48 to now: one entry per service, most never set up. Only what the host added stays, and the
+        // one used.
+        let mut old = Providers { active: Some("anthropic".into()), list: Service::ALL.into_iter().map(Stored::starter).collect() };
+        old.get_mut("openrouter").unwrap().token = Some("v1.x.y".into());
+        old.get_mut("compatible").unwrap().url = "http://localhost:11434/v1".into();
+        old.list.push(Stored { id: "openai-2".into(), model: "gpt-5".into(), ..Stored::starter(Service::OpenAi) });
+        save(&dir, &old).unwrap();
+        let kept: Vec<String> = load(&dir).unwrap().list.into_iter().map(|s| s.id).collect();
+        assert_eq!(kept, ["openai-2", "anthropic", "openrouter", "compatible"]);
         crate::store::close(&dir);
         let _ = std::fs::remove_dir_all(dir);
     }

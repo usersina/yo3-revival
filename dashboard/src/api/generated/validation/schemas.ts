@@ -1421,7 +1421,7 @@ export const ModelList = zod.object({
 export type ModelList = zod.input<typeof ModelList>;
 export type ModelListOutput = zod.output<typeof ModelList>;
 
-export const Service = zod.enum(['openai', 'anthropic', 'gemini', 'openrouter', 'compatible']).describe('The service a provider is: four by name, each with its address fixed and its own way of being called, and any other\nthat speaks OpenAI\'s API, at the address the host gives.');
+export const Service = zod.enum(['openai', 'anthropic', 'gemini', 'deepseek', 'openrouter', 'compatible']).describe('The service a provider is: four by name, each with its address fixed and its own way of being called, and any other\nthat speaks OpenAI\'s API, at the address the host gives.');
 
 export type Service = zod.input<typeof Service>;
 export type ServiceOutput = zod.output<typeof Service>;

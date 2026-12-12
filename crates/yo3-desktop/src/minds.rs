@@ -1,8 +1,8 @@
 //! Settings → Singleplayer → NPCs (#126, #130): the language models NPCs may play and speak with on your own server,
-//! and the settings that use them. The Language model row is a list: None (the default), then each provider, OpenAI,
-//! Anthropic, Google Gemini, OpenRouter and an OpenAI-compatible one to start with; **+** adds another, and each one's
-//! dialog edits, tests, copies or removes it. Picking one that is set up uses it at once; one that isn't opens its dialog,
-//! whose Save also uses it. What goes wrong is a toast that says what to do, the provider's own words behind Details.
+//! and the settings that use them. The Language model row is a list of the providers you added, None (the default)
+//! first; **Add…** opens the dialog for a new one (OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter or any
+//! OpenAI-compatible service), whose Save adds it and uses it, and **Edit…** opens the one used, to change, test, copy or
+//! remove it. Picking one uses it at once; one that lost something (its key unreadable) opens its dialog instead. What goes wrong is a toast that says what to do, the provider's own words behind Details.
 //! Every value is your own server's (`yo3_desktop::npc_minds`), read when Settings opens.
 use iced::widget::{Space, checkbox, column, combo_box, container, pick_list, row, scrollable, text, text_input, toggler};
 use iced::{Alignment::Center, Element, Length::Fill, Task};
@@ -41,7 +41,7 @@ impl std::fmt::Display for Pick { fn fmt(&self, f: &mut std::fmt::Formatter<'_>)
 fn none_pick() -> Pick { Pick { id: None, label: "None".into() } }
 
 fn pick_of(p: &ProviderEntry) -> Pick {
-    Pick { id: Some(p.id.clone()), label: if p.missing.is_some() { format!("{} (set up…)", p.name) } else { p.name.clone() } }
+    Pick { id: Some(p.id.clone()), label: match &p.missing { Some(missing) => format!("{} (needs {missing})", p.name), None => p.name.clone() } }
 }
 
 /// A service in the dialog's Service list.
@@ -377,7 +377,7 @@ impl State {
             Message::MindsRead(read) => { self.minds = read.ok(); Task::none() }
             Message::Pick(pick) => {
                 let view = self.provider.clone().unwrap_or_default();
-                // Not set up yet: its dialog, whose Save uses it.
+                // Something missing (its key unreadable): its dialog, whose Save uses it.
                 if let Some(p) = pick.id.as_deref().and_then(|id| view.providers.iter().find(|p| p.id == id)).filter(|p| p.missing.is_some()) {
                     return (self.open(Form::of(Some(p), p.service, &view)), None);
                 }
@@ -395,7 +395,7 @@ impl State {
             }
             Message::Add => {
                 let view = self.provider.clone().unwrap_or_default();
-                return (self.open(Form::of(None, Service::Compatible, &view)), None);
+                return (self.open(Form::of(None, Service::ALL[0], &view)), None);
             }
             Message::Close => { self.dialog = None; Task::none() }
             Message::Name(name) => { if let Some(form) = self.form() { form.name = name } Task::none() }
@@ -625,13 +625,14 @@ impl State {
                     pick_list(picks, selected, Message::Pick).style(yo3_skin::choice).menu_style(yo3_skin::choice_menu).width(230).padding([6, 10]).into()
                 } else { text(selected.map(|p| p.label).unwrap_or_default()).size(15).color(color::INK).width(200).into() };
                 let edit = pill("Edit…", (idle && used.is_some()).then_some(Message::Edit), Kind::Secondary, 90, 32);
-                let add = yo3_skin::icon_button(Icon::Plus, idle.then_some(Message::Add), "Add a provider", false);
+                let add = pill("Add…", idle.then_some(Message::Add), Kind::Secondary, 90, 32);
                 (line, Some(row![list, edit, add].spacing(8).align_y(Center).into()))
             }
         };
-        let mut rows = vec![yo3_skin::setting_tip("Language model", "An AI model NPCs can play and talk with: OpenAI, Anthropic, Google Gemini, OpenRouter, \
-            or any other service that works like OpenAI's, one on this PC too (Ollama, LM Studio). None, the default, keeps them as they are; + adds another \
-            provider, a copy with another model say. Your own server asks the one picked; the duel bot and the NPCs' usual lines take over whenever it is slow or fails.",
+        let mut rows = vec![yo3_skin::setting_tip("Language model", "An AI model NPCs can play and talk with. Add… adds a provider: OpenAI, Anthropic, Google \
+            Gemini, DeepSeek, OpenRouter, or any other service that works like OpenAI's, one on this PC too (Ollama, LM Studio); add as many as you like, and pick \
+            the one to use in the list. None, the default, keeps NPCs as they are. Your own server asks the one picked; the duel bot and the NPCs' usual lines take \
+            over whenever it is slow or fails.",
             line, control, below)];
         if self.configured() && let Some(m) = &self.minds {
             let selected = PLAY_CHOICES.iter().find(|c| c.value == m.play).copied();
@@ -860,11 +861,11 @@ mod tests {
         ProviderEntry { id: id.into(), name: if id.contains('-') { format!("{} 2", service.label()) } else { service.label().into() }, service, url, model: model.into(), token_saved: key, missing, ..ProviderEntry::default() }
     }
 
-    /// The list a fresh server has, OpenRouter set up with a key and used when `used`.
+    /// The providers the host added: Google Gemini, whose key can't be read any more, and OpenRouter with a key, used when
+    /// `used`.
     fn view(used: bool) -> ProviderView {
-        let providers = vec![entry("openai", Service::OpenAi, "", false), entry("anthropic", Service::Anthropic, "", false), entry("gemini", Service::Gemini, "", false),
-            entry("openrouter", Service::OpenRouter, "openrouter/free", true), entry("compatible", Service::Compatible, "", false)];
-        let p = &providers[3];
+        let providers = vec![entry("gemini", Service::Gemini, "gemini-3.5-flash", false), entry("openrouter", Service::OpenRouter, "openrouter/free", true)];
+        let p = &providers[1];
         ProviderView { configured: used, active: used.then(|| "openrouter".into()), url: if used { p.url.clone() } else { String::new() }, model: if used { p.model.clone() } else { String::new() },
             token_saved: used, default_model: "qwen3".into(), providers, ..ProviderView::default() }
     }
@@ -884,7 +885,9 @@ mod tests {
         let ctx = ctx();
         let mut state = State { provider: Some(view(false)), ..State::default() };
         let _ = state.update(Message::Add, &ctx);
-        assert_eq!((form(&state).id.as_ref(), form(&state).service, form(&state).name.as_str()), (None, Service::Compatible, "OpenAI-compatible 2"), "a new one, named apart");
+        assert_eq!((form(&state).id.as_ref(), form(&state).service, form(&state).name.as_str()), (None, Service::OpenAi, "OpenAI"), "a new one, the first service");
+        let _ = state.update(Message::Service(ServiceChoice(Service::Compatible)), &ctx);
+        assert_eq!(form(&state).name, "OpenAI-compatible", "its name follows the service");
         let _ = state.update(Message::Url("ftp://x".into()), &ctx);
         assert_eq!(form(&state).listing, Listing::Nothing, "not an address the server takes: nothing asked");
         let _ = state.update(Message::Url("http://localhost:11434/v1".into()), &ctx);
@@ -907,8 +910,8 @@ mod tests {
         let ctx = ctx();
         let mut state = State { provider: Some(view(true)), ..State::default() };
         let _ = state.update(Message::Add, &ctx);
-        let _ = state.update(Message::Service(ServiceChoice(Service::OpenAi)), &ctx);
-        assert_eq!((form(&state).name.as_str(), form(&state).address().as_str()), ("OpenAI 2", "https://api.openai.com/v1"), "its name and address follow the service");
+        let _ = state.update(Message::Service(ServiceChoice(Service::DeepSeek)), &ctx);
+        assert_eq!((form(&state).name.as_str(), form(&state).address().as_str()), ("DeepSeek", "https://api.deepseek.com"), "its name and address follow the service");
         assert_eq!((form(&state).listing.clone(), form(&state).missing()), (Listing::Nothing, Some("Paste its API key.")), "its list waits for the key");
         let _ = state.update(Message::Key("sk-typed".into()), &ctx);
         assert_eq!(form(&state).listing, Listing::Looking);
@@ -924,12 +927,14 @@ mod tests {
     }
 
     #[test]
-    fn picking_a_provider_set_up_uses_it_and_one_that_isnt_opens_its_dialog() {
+    fn the_list_holds_only_added_providers_and_one_missing_something_opens_its_dialog() {
         let ctx = ctx();
         let mut state = State { provider: Some(view(false)), minds: Some(minds()), ..State::default() };
-        let _ = state.update(Message::Pick(pick_of(&entry("gemini", Service::Gemini, "", false))), &ctx);
-        assert_eq!((form(&state).id.as_deref(), form(&state).service), (Some("gemini"), Service::Gemini), "not set up: its dialog");
-        assert_eq!(pick_of(&entry("gemini", Service::Gemini, "", false)).label, "Google Gemini (set up…)");
+        let gemini = &view(false).providers[0];
+        let _ = state.update(Message::Pick(pick_of(gemini)), &ctx);
+        assert_eq!((form(&state).id.as_deref(), form(&state).service), (Some("gemini"), Service::Gemini), "its key is missing: its dialog");
+        assert_eq!(pick_of(gemini).label, "Google Gemini (needs an API key)");
+        assert_eq!(pick_of(&view(false).providers[1]).label, "OpenRouter");
         let _ = state.update(Message::Close, &ctx);
         let (_, outcome) = state.update(Message::Used(changed(view(true), Some("openrouter"))), &ctx);
         assert!(state.configured() && state.dialog.is_none() && outcome == Some(Outcome::Good("Done.".into())));

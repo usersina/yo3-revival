@@ -174,7 +174,7 @@ never its token.
 ./yo3-server provider-models --id openrouter                         # the models a saved provider lists (free ones marked)
 ./yo3-server provider-models http://localhost:11434/v1               # or at a URL (its /models)
 ./yo3-server test-provider --id openrouter                           # reachable? token accepted? does the model answer?
-pass show openrouter | ./yo3-server save-provider --id openrouter --name OpenRouter --service openrouter --model openrouter/free --token-stdin
+pass show openrouter | ./yo3-server save-provider --name OpenRouter --service openrouter --model openrouter/free --token-stdin
 ./yo3-server save-provider --name Ollama --service compatible --url http://localhost:11434/v1 --model qwen3:8b   # a new one
 ./yo3-server duplicate-provider openrouter                           # openrouter-2, key too: another model to try
 ./yo3-server use-provider ollama                                     # which one NPCs use; `none` for none

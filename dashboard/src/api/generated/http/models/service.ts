@@ -14,6 +14,7 @@ export const Service = {
   openai: 'openai',
   anthropic: 'anthropic',
   gemini: 'gemini',
+  deepseek: 'deepseek',
   openrouter: 'openrouter',
   compatible: 'compatible',
 } as const;

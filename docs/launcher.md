@@ -330,9 +330,10 @@ The whole picture, for any host: [NPC minds](npc-minds.md).
 
 Settings → Singleplayer → **NPCs** (v0.1.46 (2026-12-07), #126) sets up the language model your own server's NPCs will play and
 speak with (#117; NPCs speak with it from the duel's chat, #123, and play their moves with it, #121). **Language model**
-is a list: **None** (the default: NPCs play and speak as before), then your providers, OpenAI, Anthropic, Google
-Gemini, OpenRouter and OpenAI-compatible to start with (#130). Picking one that is set up uses it; picking one that
-isn't, **Edit…** or **+** (another provider, of any service) opens its dialog: a **Name**, the **Service**, the
+is a list: **None** (the default: NPCs play and speak as before), then the providers you added, as many as you like
+(#130). Picking one uses it; **Add…** opens the dialog for a new one and **Edit…** the one used (one whose key can no
+longer be read says what it needs and opens its dialog when picked): a **Name**, the **Service** (OpenAI, Anthropic,
+Google Gemini, DeepSeek, OpenRouter or OpenAI-compatible), the
 **Address** (the named services' own, shown; an OpenAI-compatible one's typed, such as Ollama's
 `http://localhost:11434/v1`), the **API key** (with **Get a key** to the service's keys page) and the **Model**, searched
 in the list the service gives (OpenRouter's lists without a key, with **Free ones only**). A saved key is never shown

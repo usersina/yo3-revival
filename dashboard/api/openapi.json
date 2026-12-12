@@ -11031,6 +11031,7 @@
           "openai",
           "anthropic",
           "gemini",
+          "deepseek",
           "openrouter",
           "compatible"
         ]

@@ -28,11 +28,12 @@ A provider from the list's services, each called the way it documents:
 | **OpenAI** | its own | needed ([keys](https://platform.openai.com/api-keys)) | its chat models listed; the token cap sent as `max_completion_tokens` |
 | **Anthropic** | its own | needed ([keys](https://console.anthropic.com/settings/keys)) | Anthropic's own Messages API, not its OpenAI-compatible layer |
 | **Google Gemini** | its own | needed ([keys](https://aistudio.google.com/apikey)) | its OpenAI-compatible API; its chat models listed |
+| **DeepSeek** | its own | needed ([keys](https://platform.deepseek.com/api_keys)) | its OpenAI-compatible API; its models listed with the key |
 | **OpenRouter** | its own | needed ([keys](https://openrouter.ai/settings/keys)) | its models listed without a key, the free ones marked; `openrouter/free` sends each request to a free model that is up |
-| **OpenAI-compatible** | typed | only if it needs one | a model on your own PC with [Ollama](https://ollama.com) or LM Studio (free, nothing leaves your PC), or any other service with that API (DeepSeek, NVIDIA NIM, Cohere…) |
+| **OpenAI-compatible** | typed | only if it needs one | a model on your own PC with [Ollama](https://ollama.com) or LM Studio (free, nothing leaves your PC), or any other service with that API (NVIDIA NIM, Cohere…) |
 
-The list may hold any number of them, several of one service too (another key, or another model to try); one is used
-at a time, or none (the default: NPCs play and speak as before). One model is used for both play and chat.
+The list holds the providers you add, any number of them, several of one service too (another key, or another model to
+try); one is used at a time, or none (the default: NPCs play and speak as before). One model is used for both play and chat.
 
 With Ollama, the example used below:
 
@@ -51,14 +52,14 @@ model such as qwen3 otherwise spends tens of seconds thinking first.
 
 ## Add the provider
 
-- **Desktop:** Settings → Singleplayer → **NPCs** → **Language model**: pick a service in the list (or **+** for
-  another), fill it in, **Save** ([Desktop guide](launcher.md#npc-minds)).
+- **Desktop:** Settings → Singleplayer → **NPCs** → **Language model**: **Add…**, pick the service, fill it in,
+  **Save**; the list then holds it, to pick or **Edit…** ([Desktop guide](launcher.md#npc-minds)).
 - **A hosted server:** the [command line](guide.md#npc-minds-the-language-model-provider); the staff dashboard's **NPC
   language model** page sets the provider in use ([dashboard](dashboard.md)).
 
 What a provider takes:
 
-1. **Service** and **Address:** the four named services have theirs; an OpenAI-compatible one takes the API's base
+1. **Service** and **Address:** the named services have theirs; an OpenAI-compatible one takes the API's base
    address, the part before `/chat/completions`. For Ollama, `http://localhost:11434/v1` (on a hosted server, the
    address as the server reaches it).
 2. **API key:** the named services need one; an OpenAI-compatible one only if it asks. A saved key never comes back:

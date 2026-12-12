@@ -15,6 +15,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Adding language models is clearer, and DeepSeek is there.** Settings → Singleplayer → NPCs → Language model lists
+  only the providers you added, as many as you like; **Add…** opens the dialog for a new one, where you pick the
+  service: OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter or any OpenAI-compatible one. The services you never
+  set up no longer fill the list.
 - **Tag duels swap partners as in Tag Force.** When a partner takes over, the leaving duelist's hand, Deck and Extra
   Deck drop off their edge of the screen and the partner's come straight back in, in about a third of a second,
   instead of the hand flying back onto the Deck and the new one being drawn card by card.
