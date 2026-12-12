@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.57 (2026-12-12)
 
 - **Updated Desktops use their own card list.** A Desktop updated from an older download and opened from a shortcut
   could read the first download's card list: Unlock all cards and EDOPro deck imports then stopped at the cards that
