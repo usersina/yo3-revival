@@ -156,6 +156,9 @@ const MIGRATIONS: &[&str] = &[
     "DROP TABLE IF EXISTS servers;",
     // 4: the notifications behind the bell (`notifications`), newest kept. Additive: a released launcher ignores it.
     "CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY, body TEXT NOT NULL);",
+    // 5: the funding goals the Information panel has celebrated once (`funded`): a goal's key while it stays met.
+    // Additive: a released launcher ignores it.
+    "CREATE TABLE IF NOT EXISTS funded (goal TEXT PRIMARY KEY);",
 ];
 /// The schema this launcher writes.
 pub const LAUNCHER_SCHEMA: u32 = MIGRATIONS.len() as u32;
@@ -273,6 +276,20 @@ impl LauncherDb {
         Ok(())
     }
 
+    /// The funding goals already celebrated (met, and the panel's shine played once).
+    pub fn funded_goals(&self) -> anyhow::Result<std::collections::BTreeSet<String>> {
+        let mut statement = self.conn.prepare("SELECT goal FROM funded")?;
+        let goals = statement.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<_, _>>()?;
+        Ok(goals)
+    }
+
+    /// Remembers that goal `met` was celebrated, and forgets the goals in `unmet` (no longer met: met again, they
+    /// celebrate again).
+    pub fn save_funded(&self, met: &[String], unmet: &[String]) -> anyhow::Result<()> {
+        for goal in met { self.conn.execute("INSERT OR IGNORE INTO funded (goal) VALUES (?1)", [goal])?; }
+        for goal in unmet { self.conn.execute("DELETE FROM funded WHERE goal=?1", [goal])?; }
+        Ok(())
+    }
 }
 
 pub fn default_root() -> PathBuf {

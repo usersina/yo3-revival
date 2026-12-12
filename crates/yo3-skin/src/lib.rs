@@ -73,6 +73,11 @@ pub mod color {
     pub const GOOD: Color = hex(0x2f9e4f);
     pub const GOOD_ON_DARK: Color = hex(0x6fdc8c);
     pub const WARN: Color = hex(0xf0b43c);
+    /// A goal met (a funded bar): gold, and the darker gold its words take on a light face.
+    pub const GOLD_TOP: Color = hex(0xffe9a3);
+    pub const GOLD: Color = hex(0xe3a92b);
+    pub const GOLD_LOW: Color = hex(0xa66d0f);
+    pub const GOLD_INK: Color = hex(0x9a6408);
     pub const BAD: Color = hex(0xc0392b);
     pub const LINK: Color = hex(0x1f4fb4);
     pub const LINK_HOVER: Color = hex(0x3a78f0);
@@ -709,13 +714,16 @@ pub enum Bar {
     Done,
     /// Stopped by a problem after getting this far: in red.
     Failed(f32),
+    /// A goal met: full, in gold, with a mark where the goal is (0 to 1 along the bar; 1 when exactly met) and what
+    /// came past it brighter.
+    Funded(f32),
 }
 impl Bar {
     /// `done` of `total` steps; nothing to do counts as full.
     pub fn of(done: u32, total: u32) -> Self { Bar::Fraction(if total == 0 { 1.0 } else { (done as f32 / total as f32).clamp(0.0, 1.0) }) }
     /// Where the fill ends, 0 to 1, when the length is known.
     pub fn target(self) -> Option<f32> {
-        match self { Bar::Starting => None, Bar::Fraction(f) | Bar::Failed(f) => Some(f.clamp(0.0, 1.0)), Bar::Done => Some(1.0) }
+        match self { Bar::Starting => None, Bar::Fraction(f) | Bar::Failed(f) => Some(f.clamp(0.0, 1.0)), Bar::Done | Bar::Funded(_) => Some(1.0) }
     }
 }
 
@@ -731,14 +739,23 @@ fn band_at(seconds: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-struct ProgressBar { bar: Bar, label: String, still: bool }
+struct ProgressBar { bar: Bar, label: String, still: bool, shine: bool }
 #[derive(Default)]
-pub struct BarState { shown: f32, last: Option<std::time::Instant>, start: Option<std::time::Instant>, seconds: f32, memo: Memo }
+pub struct BarState { shown: f32, last: Option<std::time::Instant>, start: Option<std::time::Instant>, seconds: f32, memo: Memo,
+    /// How far a [`funded_bar`]'s shine has run, 0 to 1 (None before it starts, and once it is over).
+    shine: Option<f32> }
 
 impl<M> canvas::Program<M> for ProgressBar {
     type State = BarState;
     fn update(&self, state: &mut BarState, event: &canvas::Event, _bounds: Rectangle, _cursor: mouse::Cursor) -> Option<canvas::Action<M>> {
         let canvas::Event::Window(iced::window::Event::RedrawRequested(now)) = event else { return None };
+        if self.shine {
+            // One pass of light along the bar from its first frame, then still.
+            let start = *state.start.get_or_insert(*now);
+            let run = now.saturating_duration_since(start).as_secs_f32() / SHINE.as_secs_f32();
+            state.shine = (run < 1.0).then_some(run);
+            return state.shine.map(|_| canvas::Action::request_redraw());
+        }
         if self.still { return None }
         let start = *state.start.get_or_insert(*now);
         let dt = state.last.map_or(0.0, |last| now.saturating_duration_since(last).as_secs_f32());
@@ -753,7 +770,8 @@ impl<M> canvas::Program<M> for ProgressBar {
     }
     fn draw(&self, state: &BarState, renderer: &Renderer, _theme: &Theme, bounds: Rectangle, _cursor: mouse::Cursor) -> Vec<Geometry> {
         let shown = match self.bar.target() { Some(target) if self.still => target, Some(_) => state.shown, None => band_at(state.seconds) };
-        let key = format!("{:?}|{}|{}|{}", std::mem::discriminant(&self.bar), self.label, (shown * 400.0).round(), bounds.width);
+        let shine = if self.shine { state.shine } else { None };
+        let key = format!("{:?}|{}|{}|{}|{:?}", self.bar, self.label, (shown * 400.0).round(), bounds.width, shine.map(|s| (s * 200.0).round()));
         let bar = self.bar;
         vec![state.memo.draw(renderer, bounds.size(), key, |frame| {
             let whole = Rectangle::new(Point::ORIGIN, bounds.size());
@@ -769,8 +787,44 @@ impl<M> canvas::Program<M> for ProgressBar {
             };
             if width > 1.0 {
                 let fill = Rectangle { x, y: room.y, width, height: room.height };
-                let (top, mid, low) = match bar { Bar::Done => (GOOD_ON_DARK, GOOD, GOOD), Bar::Failed(_) => (DANGER_TOP, DANGER, DANGER_LOW), _ => (PLAY_TOP, PLAY, PLAY_LOW) };
+                let (top, mid, low) = match bar { Bar::Done => (GOOD_ON_DARK, GOOD, GOOD), Bar::Failed(_) => (DANGER_TOP, DANGER, DANGER_LOW),
+                    Bar::Funded(_) => (GOLD_TOP, GOLD, GOLD_LOW), _ => (PLAY_TOP, PLAY, PLAY_LOW) };
                 frame.fill(&chamfer(fill, cut - 3.0), vertical(fill, &[(0.0, top), (0.5, mid), (1.0, low)]));
+                if let Bar::Funded(goal) = bar {
+                    // What came past the goal: the whole fill brighter, the part up to the goal gold again over it (its
+                    // right end straight, at the goal), and a dark mark between.
+                    let at = fill.x + fill.width * goal.clamp(0.0, 1.0);
+                    let c = (cut - 3.0).min((fill.width / 2.0 - 1.0).max(0.0));
+                    if at < fill.x + fill.width - c - 2.0 {
+                        frame.fill(&chamfer(fill, cut - 3.0), vertical(fill, &[(0.0, Color::WHITE), (0.5, GOLD_TOP), (1.0, GOLD)]));
+                        let (half, bottom) = (fill.y + fill.height / 2.0, fill.y + fill.height);
+                        let gold = Path::new(|b| {
+                            b.move_to(Point::new(fill.x + c, fill.y)); b.line_to(Point::new(at, fill.y)); b.line_to(Point::new(at, bottom));
+                            b.line_to(Point::new(fill.x + c, bottom)); b.line_to(Point::new(fill.x, half)); b.close();
+                        });
+                        frame.fill(&gold, vertical(fill, &[(0.0, top), (0.5, mid), (1.0, low)]));
+                        frame.stroke(&Path::line(Point::new(at, fill.y + 1.0), Point::new(at, bottom - 1.0)),
+                            Stroke::default().with_color(alpha(GOLD_LOW, 0.9)).with_width(2.0));
+                    }
+                    // The shine: a slanted band of light crossing the bar once, kept within its straight middle.
+                    if let Some(run) = shine {
+                        let eased = 1.0 - (1.0 - run).powi(3);
+                        let band = fill.height * 1.6;
+                        let x = fill.x - band * 2.0 + (fill.width + band * 3.0) * eased;
+                        let (lo, hi) = (fill.x + c, fill.x + fill.width - c);
+                        let px = |v: f32| v.clamp(lo, hi);
+                        if px(x + band * 1.6) > px(x) {
+                            let light = Path::new(|b| {
+                                b.move_to(Point::new(px(x + band * 0.6), fill.y));
+                                b.line_to(Point::new(px(x + band * 1.6), fill.y));
+                                b.line_to(Point::new(px(x + band), fill.y + fill.height));
+                                b.line_to(Point::new(px(x), fill.y + fill.height));
+                                b.close();
+                            });
+                            frame.fill(&light, alpha(Color::WHITE, 0.6 * (1.0 - run * 0.5)));
+                        }
+                    }
+                }
                 // A light line along the top of the bevel, and a glow on the leading edge while it is still moving.
                 frame.stroke(&Path::line(Point::new(fill.x + cut * 0.6, fill.y + 1.5), Point::new(fill.x + fill.width - cut * 0.6, fill.y + 1.5)),
                     Stroke::default().with_color(alpha(Color::WHITE, 0.35)).with_width(1.0));
@@ -780,7 +834,23 @@ impl<M> canvas::Program<M> for ProgressBar {
                         Stroke::default().with_color(alpha(GLOW, 0.9)).with_width(2.0));
                 }
             }
-            label(frame, &self.label, Point::new(whole.width / 2.0, whole.height / 2.0), (whole.height * 0.55).clamp(11.0, 15.0), BODY_BOLD, ON_DARK, true);
+            let size = (whole.height * 0.55).clamp(11.0, 15.0);
+            if matches!(bar, Bar::Funded(_)) {
+                // A drawn tick before the words (the fonts have no ✓), dark on the gold.
+                // The words' width, roughly (capitals and figures in the bold face), to put the tick before them.
+                let width = self.label.chars().map(|c| if c == ' ' || c == '·' { 0.3 } else { 0.62 }).sum::<f32>() * size;
+                let centre = Point::new(whole.width / 2.0 + size * 0.5, whole.height / 2.0);
+                let (x, y) = (centre.x - width / 2.0 - size * 1.15, centre.y);
+                let tick = Path::new(|b| {
+                    b.move_to(Point::new(x, y));
+                    b.line_to(Point::new(x + size * 0.28, y + size * 0.3));
+                    b.line_to(Point::new(x + size * 0.75, y - size * 0.32));
+                });
+                frame.stroke(&tick, Stroke::default().with_color(BAR_LOW).with_width(2.2));
+                label(frame, &self.label, centre, size, BODY_BOLD, BAR_LOW, false);
+            } else {
+                label(frame, &self.label, Point::new(whole.width / 2.0, whole.height / 2.0), size, BODY_BOLD, ON_DARK, true);
+            }
         })]
     }
 }
@@ -789,13 +859,23 @@ impl<M> canvas::Program<M> for ProgressBar {
 /// Fills the width it is given. [`Bar::Starting`] shows a travelling band for waits of unknown length, [`Bar::Done`] turns green
 /// and [`Bar::Failed`] red; it only animates while there is something to animate.
 pub fn progress_bar<'a, M: 'a>(bar: Bar, label: impl Into<String>, height: f32) -> Element<'a, M> {
-    canvas::Canvas::new(ProgressBar { bar, label: label.into(), still: false }).width(Grow).height(height).into()
+    canvas::Canvas::new(ProgressBar { bar, label: label.into(), still: false, shine: false }).width(Grow).height(height).into()
 }
 
 /// A [`progress_bar`] that shows its value at once, without gliding to it: an amount to read (a funding goal), not work
 /// in progress.
 pub fn still_bar<'a, M: 'a>(bar: Bar, label: impl Into<String>, height: f32) -> Element<'a, M> {
-    canvas::Canvas::new(ProgressBar { bar, label: label.into(), still: true }).width(Grow).height(height).into()
+    canvas::Canvas::new(ProgressBar { bar, label: label.into(), still: true, shine: false }).width(Grow).height(height).into()
+}
+
+/// How long a [`funded_bar`]'s shine takes to cross it.
+pub const SHINE: std::time::Duration = std::time::Duration::from_millis(1100);
+
+/// A goal met: a [`still_bar`] in gold with a drawn tick before `label` ("FUNDED"), a mark at `goal` (0 to 1 along the
+/// bar, 1 when exactly met) with what came past it brighter, and when `shine`, one pass of light along it ([`SHINE`])
+/// from the first frame it is drawn.
+pub fn funded_bar<'a, M: 'a>(goal: f32, label: impl Into<String>, height: f32, shine: bool) -> Element<'a, M> {
+    canvas::Canvas::new(ProgressBar { bar: Bar::Funded(goal), label: label.into(), still: true, shine }).width(Grow).height(height).into()
 }
 
 /// A small count on a corner of a control (unread notices).
@@ -1033,7 +1113,7 @@ mod tests {
     /// A bar asks for the next frame only while it moves: gliding or waiting, never when it sits still.
     #[test]
     fn a_bar_redraws_only_while_it_has_something_to_animate() {
-        let redraw = |bar: Bar, state: &mut BarState, at: std::time::Instant| canvas::Program::<()>::update(&ProgressBar { bar, label: String::new(), still: false }, state,
+        let redraw = |bar: Bar, state: &mut BarState, at: std::time::Instant| canvas::Program::<()>::update(&ProgressBar { bar, label: String::new(), still: false, shine: false }, state,
             &canvas::Event::Window(iced::window::Event::RedrawRequested(at)), BOUNDS, OUTSIDE).is_some();
         let (mut state, t0) = (BarState::default(), std::time::Instant::now());
         assert!(redraw(Bar::Fraction(0.5), &mut state, t0), "it has to glide up from nothing");
@@ -1044,8 +1124,15 @@ mod tests {
         assert!(redraw(Bar::Starting, &mut state, at), "waiting never rests");
         assert!(!redraw(Bar::Done, &mut BarState { shown: 1.0, ..BarState::default() }, at));
         // A still bar (a funding goal) is drawn at its value at once and never asks for a frame.
-        let still = ProgressBar { bar: Bar::Fraction(0.33), label: String::new(), still: true };
+        let still = ProgressBar { bar: Bar::Fraction(0.33), label: String::new(), still: true, shine: false };
         assert!(canvas::Program::<()>::update(&still, &mut BarState::default(), &canvas::Event::Window(iced::window::Event::RedrawRequested(t0)), BOUNDS, OUTSIDE).is_none());
+        // A funded bar's shine asks for frames while it crosses, once, then stops.
+        let funded = ProgressBar { bar: Bar::Funded(0.7), label: "FUNDED".into(), still: true, shine: true };
+        let mut state = BarState::default();
+        let shine = |state: &mut BarState, at| canvas::Program::<()>::update(&funded, state, &canvas::Event::Window(iced::window::Event::RedrawRequested(at)), BOUNDS, OUTSIDE).is_some();
+        assert!(shine(&mut state, t0) && shine(&mut state, t0 + SHINE / 2), "crossing");
+        assert!(!shine(&mut state, t0 + SHINE) && state.shine.is_none(), "over");
+        assert_eq!(Bar::Funded(0.7).target(), Some(1.0), "full");
     }
 
     /// A pill sends its message on a release over it after a press over it, like a native button.

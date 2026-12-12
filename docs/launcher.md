@@ -114,6 +114,11 @@ setting). Both are Markdown: bold, italics, lists, tables and links (only `https
     button: Donate
     ```
 
+A goal met turns its bar gold, marked **FUNDED**, with its Donate button quieter; money past the goal shows too
+("FUNDED · 147%", the part past the goal brighter, after a mark where the goal is). The first time the launcher sees a
+goal met, a light passes once along the bar; it remembers that (`launcher.db`), and a goal that drops below its target
+again (next month's costs) shines again when met.
+
 Long news scrolls. The game's own Information list shows the same news as plain words.
 
 The **Multiplayer** tab signs in to servers with a User ID and password ([accounts](authentication.md#accounts)):

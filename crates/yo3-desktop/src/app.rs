@@ -225,6 +225,7 @@ impl App {
         // The bell's list as it was left (`launcher.db`).
         if let Some(store) = &ctx.store {
             tasks.push(Task::perform(store.run(|db| db.notifications()), |saved| Message::Home(home::Message::Saved(saved.unwrap_or_default()))));
+            tasks.push(Task::perform(store.run(|db| db.funded_goals()), |goals| Message::Home(home::Message::Funded(goals.unwrap_or_default()))));
         }
         if let Some(setup) = &mut setup { tasks.push(setup.start(&ctx).map(Message::Setup)) }
         let mut app = Self { ctx, home, setup, settings: None, help: help::State::at(None), report: Report::default(), foreign: None, host: host::State::default(), dialog: None, updater, transfer: Default::default(), startup, quitting: false, good_toast: None, recorded: Default::default(), pictures: None };

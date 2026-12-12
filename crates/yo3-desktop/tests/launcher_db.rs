@@ -31,7 +31,7 @@ fn a_v0_0_21_database_upgrades_without_its_saved_connections_and_their_keys() {
     assert_eq!(schema, yo3_desktop::LAUNCHER_SCHEMA);
     let tables: Vec<String> = raw.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").unwrap()
         .query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
-    assert_eq!(tables, ["launcher_schema", "notifications", "remote_servers", "settings"], "the old saved connections are dropped, the bell's list added");
+    assert_eq!(tables, ["funded", "launcher_schema", "notifications", "remote_servers", "settings"], "the old saved connections are dropped, the bell's list added");
     drop(raw);
     let bytes = std::fs::read(root.join("launcher.db")).unwrap();
     assert!(!bytes.windows(key.len()).any(|w| w == key.as_bytes()), "the dropped rows' keys are overwritten, not left in free pages");

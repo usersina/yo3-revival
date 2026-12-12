@@ -245,6 +245,8 @@ pub enum Message {
     Saved(Vec<notifications::Entry>),
     /// A frame while a dismissed notification slides out.
     Frame(Instant),
+    /// The funding goals already celebrated, read from `launcher.db`.
+    Funded(std::collections::BTreeSet<String>),
     Multi(multi::Message),
     /// Handled by the window: a server needs a newer launcher (What's new when the update is known, else the releases page).
     Releases,
@@ -312,6 +314,8 @@ pub struct State {
     /// The Information panel's entries on each tab, parsed when they change.
     info_single: crate::info::Info,
     info_multi: crate::info::Info,
+    /// The funding goals celebrated already (None until read from `launcher.db`: nothing shines before).
+    funded: Option<std::collections::BTreeSet<String>>,
 }
 
 impl State {
@@ -375,7 +379,29 @@ impl State {
         self.lift_multi_notices();
         let server_news: Vec<_> = self.multi.news().into_iter().map(|(title, body)| yo3_tunnel::News { title, body }).collect();
         self.info_multi.show(&server_news);
+        self.celebrate_goals();
         task
+    }
+
+    /// A funding goal the news shows met for the first time shines once; one no longer met is forgotten, so it
+    /// shines again when met again (next month's costs). `launcher.db` remembers which.
+    fn celebrate_goals(&mut self) {
+        let Some(funded) = &mut self.funded else { return };
+        let (mut met, mut unmet) = (vec![], vec![]);
+        for info in [&mut self.info_single, &mut self.info_multi] {
+            for (key, is_met) in info.goals() {
+                if is_met && !funded.contains(&key) {
+                    info.celebrate(key.clone());
+                    funded.insert(key.clone());
+                    met.push(key);
+                } else if !is_met && funded.remove(&key) {
+                    unmet.push(key);
+                }
+            }
+        }
+        if !(met.is_empty() && unmet.is_empty()) && let Some(store) = &self.store {
+            store.spawn(move |db| db.save_funded(&met, &unmet));
+        }
     }
 
     /// The project's news for the Singleplayer tab: the built-in lines now, then the signed file from GitHub (or the
@@ -703,6 +729,7 @@ impl State {
                 self.inbox.truncate(notifications::KEEP);
             }
             Message::Frame(now) => self.frame(now),
+            Message::Funded(goals) => self.funded = Some(goals),
             Message::SetUp | Message::Repair | Message::Restore | Message::Foreign(_) | Message::Settings(_) | Message::Report(_) | Message::Help(_) | Message::Copy(_) | Message::Link(_) | Message::Friends(_) => {}
         }
         Task::none()
@@ -1030,6 +1057,33 @@ mod tests {
     /// The bell's list: a notice told again moves up instead of showing twice; only notices meant for the bell count as
     /// unread; a dismissed one slides out before it goes; Clear all empties it; the saved list joins below what was told
     /// at startup; and a dismissed toast slides out too.
+    /// A funding goal met shines once: not again on the next start, and again only once it was unmet in between (next
+    /// month's costs). Nothing shines before `launcher.db` says what was celebrated.
+    #[test]
+    fn a_funding_goal_met_shines_once_and_again_after_it_was_unmet() {
+        let mut ctx = crate::app::Ctx { root: std::env::temp_dir(), backend: None, store: None, settings: Default::default() };
+        let news = |raised: u32| Message::News(vec![yo3_tunnel::News { title: "Funding".into(),
+            body: format!("```progress\nlabel: Server costs\nraised: {raised}\ngoal: 15\nunit: $\n```") }]);
+        let key = "Funding|Server costs|$15".to_string();
+        let mut state = State::default();
+        let _ = state.update(news(15), &mut ctx);
+        assert!(state.info_single.shining().is_empty(), "not before the celebrated goals are known");
+        let _ = state.update(Message::Funded(Default::default()), &mut ctx);
+        assert!(state.info_single.shining().contains(&key), "met, never celebrated: it shines");
+        assert!(state.funded.as_ref().unwrap().contains(&key), "and is remembered");
+
+        // The next start: remembered, so it stays still.
+        let mut state = State::default();
+        let _ = state.update(Message::Funded([key.clone()].into()), &mut ctx);
+        let _ = state.update(news(20), &mut ctx);
+        assert!(state.info_single.shining().is_empty(), "celebrated already");
+        // A new month starts from nothing: forgotten, so meeting it again shines.
+        let _ = state.update(news(3), &mut ctx);
+        assert!(!state.funded.as_ref().unwrap().contains(&key));
+        let _ = state.update(news(15), &mut ctx);
+        assert!(state.info_single.shining().contains(&key), "met again");
+    }
+
     #[test]
     fn the_bells_list_keeps_dismisses_clears_and_reloads_notifications() {
         let mut state = State::default();
