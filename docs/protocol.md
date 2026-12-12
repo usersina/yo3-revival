@@ -2484,7 +2484,8 @@ Ritual banner: see "Tributes and a Ritual's Levels picked by clicks" below.
   the extended one, `0x5131E0`), `dlg_cardlist.swf`. It shows the list the data commands left in the engine state
   (pop `0x522A50`): `0x3EF {count, max picks, _}` (`+0x2A8`, `+0x9B8`; max 0 = view only) resets the lists, `0x3F2`
   gives CARD_Prop rows four at a time (`+0x9BC`, read by getCardInfo `0x4C78A0`), `0x3F3` a mark per card four at a
-  time (`+0xE6C`: bit 15 the opponent's card, low bits icons whose meaning is open); `0x3F0` gives u32 values four at a
+  time (`+0xE6C`: bit 15 the opponent's card, low bits icons: bit n draws `CardAttr` frame `en`, the field, hand, Deck, Graveyard
+and banished icons among them; none marks a pick); `0x3F0` gives u32 values four at a
   time (`+0x2B0`, low 31 bits kept). `0x3F1` (1009) is not needed: Konami sent each card's place there (0 field, `0xB`
   hand, `0xC` extra, `0xD` deck, `0xE` graveyard, `0xF` banished, `+0x80` the opponent's), the pop keeps it at `+0x760`,
   and only the pick sender `0x521CC0` touches it, writing the pick order into its high byte; nothing shows it. The kind sets how many picks
@@ -2685,8 +2686,14 @@ the entries and the banner; then the map and command 4, and a chat line. A click
 1014: the banner lights the stars); a click on a picked one takes it back (Reset, the others marked again, the banner
 opened again). Two or more candidates in one pile: the click opens a card list of them, whose pick takes one. Once the
 picks make the choice (a sum by `sum_fits`; Tributes by their release values, when no other card still fits under
-`max`) the engine is answered, and Reset and 1014 `{0}` go ahead of what follows. Picks past a sum's total with a card to
-spare get a chat line, and so do picks past an exact total. The right-click no longer opens the card list (2026-12-11,
+`max`) the engine is answered, and Reset and 1014 `{0}` go ahead of what follows. Only the candidates that can still
+lead to an answer are lit (`open_picks`, 2026-12-12): for a sum, those some fitting pick holding the picked ones has
+(`sum_open`), so an exact Ritual's banner never counts past its total (live, it closed there: its stars all lit) and an
+"or more" one never leaves a card to spare; for Tributes, those some Tribute of `min..=max` release values holds (a
+monster beside only Double Coston, for a Tribute of 2, is never lit). Past 16 candidates every one stays lit, and picks
+past the total get a chat line. A pile's list of several candidates is titled by the server ("Pick a card from the
+Graveyard."), naming the pile's picked ones ("Picked: …, pick it again to take it back"): the list's marks
+(`0x3F3`'s low bits, dlg_cardlist.swf's `CardAttr` frames `e0`–`e11`) are place and state icons, none a pick. The right-click no longer opens the card list (2026-12-11,
 the player's call: it only undid the clicks). `right_click_works` decides whether the map carries other-flag 6: a
 cancellable Tribute backs out with nothing picked (one picked of two, the right-click shows the clicks again), and a
 sum (the Ritual banner) gets none, as the engine has no cancel for it and its picks answer as they make it: the banner

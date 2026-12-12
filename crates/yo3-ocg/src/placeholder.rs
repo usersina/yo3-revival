@@ -164,6 +164,35 @@ pub fn sum_fits(s: &SelectSum, picked: &[usize]) -> bool {
     distinct && (min.min(selects.len())..=max).contains(&picked.len()) && sum_reached(s, &picked.iter().map(|&i| selects[i]).collect::<Vec<_>>())
 }
 
+/// Which of MSG_SELECT_SUM's `selects` can still be picked with these (indices): each that some fitting pick holding
+/// all of them has ([`sum_fits`]), the picked ones among them. A card no fitting pick has would only lead past the
+/// total (an exact Ritual's) or leave a card to spare. None past 16 candidates (too many to try): any may be.
+pub fn sum_open(s: &SelectSum, picked: &[usize]) -> Option<Vec<bool>> {
+    let n = s.selects.len();
+    if n > 16 {
+        return None;
+    }
+    let base: u32 = picked.iter().filter(|&&i| i < n).fold(0, |m, &i| m | 1 << i);
+    let rest = !base & ((1u32 << n) - 1);
+    let mut open = vec![false; n];
+    let mut sub = rest;
+    loop {
+        let mask = base | sub;
+        // Only a mask that would open a card not yet known open is worth trying.
+        if (0..n).any(|i| mask >> i & 1 == 1 && !open[i]) {
+            let chosen: Vec<usize> = (0..n).filter(|i| mask >> i & 1 == 1).collect();
+            if sum_fits(s, &chosen) {
+                chosen.into_iter().for_each(|i| open[i] = true);
+            }
+        }
+        if sub == 0 {
+            break;
+        }
+        sub = (sub - 1) & rest;
+    }
+    Some(open)
+}
+
 /// Whether cards of these amounts (with the `selects_must`) count to MSG_SELECT_SUM's target: exactly, or with
 /// `select_max` at least it with no card to spare. A card's `amount` is its level, or two levels (low and high 16
 /// bits) it may count as.

@@ -43,6 +43,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Graveyard cards in a click pick are clearer.** When an effect such as Chaos Form can use a Graveyard card that lies
   under others, the Graveyard shows that card on top, so clicking it picks the card you see. A picked Graveyard card
   flashes and the chat line names it, and the line says the Graveyard is among the places to pick from.
+- **Only the cards that still fit stay lit.** When you pick a Ritual's Tributes, picking a Level 4 for a Ritual that
+  needs exactly 6 used to let you pick another Level 4 too: the banner closed and you had to take one back. Now a card
+  that can't complete the Ritual goes dark as soon as it can't, so every card you can click leads to a summon. Tribute
+  Summons work the same way with monsters that count as two Tributes.
+- **A Graveyard list says what you picked there.** When several cards in your Graveyard can be used, clicking the pile
+  lists them; the list's title now names the ones you already picked, so picking one again takes it back.
 
 ## v0.1.56 (2026-12-11)
 

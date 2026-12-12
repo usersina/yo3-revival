@@ -1,6 +1,6 @@
 //! The placeholder CPU's answers (`yo3_ocg::placeholder`, shared with the engine's bot) and the repeat guard.
 use super::*;
-pub(super) use crate::ocg::placeholder::{free_zones, sum_bounds, sum_choice, sum_fits};
+pub(super) use crate::ocg::placeholder::{free_zones, sum_bounds, sum_choice, sum_fits, sum_open};
 
 /// The placeholder CPU's answer to any prompt (`yo3_ocg::placeholder::respond`).
 pub fn bot_answer(m: &Json) -> Json {

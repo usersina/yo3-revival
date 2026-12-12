@@ -43,7 +43,10 @@ When an effect asks you to pick cards, the ones you can pick light up on the fie
 there. To Tribute (a Tribute Summon, a Ritual Spell), click the monsters in your hand and on the field: each picked one glows,
 and a Ritual's banner lights a star per Level until the total is reached. The banner says which kind of Ritual it is:
 one whose Levels must add up to **exactly** its number (Dragon Eyes Max Dragon's), or one that takes that number **or more**
-(Black Luster Ritual's). Click a card again to take it back; a card in the Graveyard is clicked on the Graveyard pile.
+(Black Luster Ritual's). Only the cards that can still make the total stay lit, so a Ritual never goes past it: after a
+Level 4 for an exact 6, the other Level 4s go dark and the Level 2s stay lit. Click a card again to take it back; a card
+in the Graveyard is clicked on the Graveyard pile, and when several there can be used, their list's title names the ones
+you already picked.
 An effect that picks from the field and the Graveyard works the same way (click the Graveyard pile for its card: the
 pile shows it on top, and the chat line names it once picked); one
 that picks only from the Graveyard shows a list. An effect that lets you look at your opponent's hand (Confiscation)

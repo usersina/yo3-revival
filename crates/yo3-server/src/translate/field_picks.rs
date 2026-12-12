@@ -97,13 +97,17 @@ impl Translator {
         out.extend(self.hand_opened(&cards));
         // A Graveyard with one candidate shows it on top (Chaos Form's Blue-Eyes under other cards): the click there picks
         // the card the pile shows. Several: the pile's list says which.
+        let open = open_picks(m, ask, &[]);
         for player in [CLIENT, 1 - CLIENT] {
-            let in_grave: Vec<&Loc> = cards.iter().filter(|c| self.engine_place(c).is_some_and(|p| p.zone == zone::GRAVE && p.player == player)).collect();
+            let in_grave: Vec<&Loc> = (0..cards.len())
+                .filter(|&i| open[i] && self.engine_place(&cards[i]).is_some_and(|p| p.zone == zone::GRAVE && p.player == player))
+                .map(|i| &cards[i])
+                .collect();
             if let [card] = in_grave[..] {
                 out.extend(self.grave_shown(card));
             }
         }
-        out.extend(self.pick_map(&cards, right_click_works(ask)));
+        out.extend(self.pick_map(&cards, &open, right_click_works(ask)));
         Some(out)
     }
 
@@ -124,14 +128,21 @@ impl Translator {
         let key = table_place(cmd.player, zone, index);
         let ask = Ask::lenient(m).ok()??;
         let cards = pick_candidates(&ask)?;
-        let at: Vec<usize> = (0..cards.len()).filter(|&i| self.pick_key(&cards[i]) == Some(key)).collect();
+        // Only a card that can still be picked (`open_picks`), or a picked one to take back.
+        let open = open_picks(m, &ask, &picked);
+        let at: Vec<usize> = (0..cards.len()).filter(|&i| open[i] && self.pick_key(&cards[i]) == Some(key)).collect();
         let index = match at[..] {
             [] => return None,
             [i] => i,
             _ => {
-                // Several candidates in a pile: which one, in the card list (a pick takes or gives it back).
+                // Several candidates in a pile: which one, in the card list (a pick takes or gives it back), its title
+                // naming the pile's picked ones (the list can't mark them: its marks are place icons, dlg_cardlist.swf).
                 let selects: Vec<Loc> = at.iter().map(|&i| cards[i].clone()).collect();
-                let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(text::SUM));
+                let grave = self.engine_place(&cards[at[0]]).is_some_and(|p| p.zone == zone::GRAVE);
+                let names: Vec<String> = at.iter().filter(|i| picked.contains(i)).map(|&i| self.card_name(&cards[i])).collect();
+                let mut out = vec![];
+                let title = self.text(&mut out, &pile_words(self.lang, grave, &names));
+                out.extend(self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(title)));
                 self.picks.clear();
                 self.asking = Asking::FieldPicks { hint, banner, picked, listing: Some(at) };
                 return Some(Prompt::Client(out));
@@ -155,8 +166,9 @@ impl Translator {
         let pick = (count >= 1).then(|| self.picks.first().and_then(|&i| at.get(i).copied())).flatten();
         self.picks.clear();
         let Some(index) = pick else {
+            let open = open_picks(&m, &ask, &picked);
             self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
-            return Some(Prompt::Client(self.pick_map(&cards, right_click_works(&ask))));
+            return Some(Prompt::Client(self.pick_map(&cards, &open, right_click_works(&ask))));
         };
         let taken_back = picked.contains(&index);
         if taken_back {
@@ -211,23 +223,30 @@ impl Translator {
                 && let Some(place) = self.engine_place(card).filter(|p| p.zone >= zone::EXTRA)
             {
                 let pile = if place.zone == zone::GRAVE { "the Graveyard" } else { "the banished cards" };
-                let name = card.cid.and_then(|c| self.card_names.get(&(c as u16)).cloned()).unwrap_or_else(|| "a card".to_string());
+                let name = self.card_name(card);
                 self.note(format!("Picked {name} from {pile} (click the pile again to take it back)."));
             }
             if banner {
                 out.push(command(cmd::COUNTS, [stars_needed(ask, &picked), 0, 0, 0]));
             }
         }
-        if let Ask::Sum(s) = ask
+        // A card that would lead past the total (or leave one to spare) is not offered, so the banner never counts past
+        // it, and every lit card leads to an answer. Past 16 candidates (not all tried) a pick may still lead nowhere:
+        // then nothing more lights up, and the chat says why.
+        let open = open_picks(m, ask, &picked);
+        if !picked.is_empty() && (0..cards.len()).all(|i| picked.contains(&i) || !open[i]) {
+            self.note("No other card fits with those: click one again to take it back.".to_string());
+        } else if let Ask::Sum(s) = ask
             && sum_passed(s, &picked)
         {
+            // Past 16 candidates every card stays offered (`sum_open`), so a pick may still pass the total.
             self.note(if s.select_max == 0 {
                 format!("Those Levels pass {}, which must be exact: click one again to take it back.", s.amount)
             } else {
                 "Those Levels pass the total with a card to spare: click one again to take it back.".to_string()
             });
         }
-        out.extend(self.pick_map(cards, right_click_works(ask)));
+        out.extend(self.pick_map(cards, &open, right_click_works(ask)));
         self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
         Prompt::Client(out)
     }
@@ -243,7 +262,8 @@ impl Translator {
         }
         let Some(answer) = right_click_answer(&m, &ask, &picked) else {
             let cards = pick_candidates(&ask)?;
-            return Some(Prompt::Client(self.pick_map(&cards, true)));
+            let open = open_picks(&m, &ask, &picked);
+            return Some(Prompt::Client(self.pick_map(&cards, &open, true)));
         };
         let marked = matches!(&ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
         if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
@@ -340,11 +360,16 @@ impl Translator {
         out
     }
 
-    /// Confirm on every candidate (a pile's at index 0, once), the field's right-click where it finishes or backs out
+    /// A candidate's name for the chat and a pile's list (its Konami id's name), "a card" when it is hidden.
+    fn card_name(&self, card: &Loc) -> String {
+        card.cid.and_then(|c| self.card_names.get(&(c as u16)).cloned()).unwrap_or_else(|| "a card".to_string())
+    }
+
+    /// Confirm on every candidate that can still be picked (`open`; a pile's at index 0, once), the field's right-click where it finishes or backs out
     /// (`right_click_works`), and the wait for the player.
-    fn pick_map(&self, cards: &[Loc], right_click: bool) -> Vec<Message> {
+    fn pick_map(&self, cards: &[Loc], open: &[bool], right_click: bool) -> Vec<Message> {
         let mut map: Vec<(u32, u32)> = vec![];
-        for key in cards.iter().filter_map(|c| self.pick_key(c)) {
+        for key in cards.iter().zip(open).filter(|(_, o)| **o).filter_map(|(c, _)| self.pick_key(c)) {
             if !map.iter().any(|(p, _)| *p == key) {
                 map.push((key, 1 << menu::CONFIRM));
             }
@@ -391,6 +416,81 @@ impl Translator {
         let c = pile.get(place.index).filter(|_| place.index + 1 < pile.len())?;
         Some(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, c.uid, 0]))
     }
+}
+
+/// Which candidates a click can pick now: every one, but for a sum only those some fitting pick with these has
+/// (`sum_open`: an exact Ritual's banner never counts past its total, live 2026-12-12 it closed there), and for
+/// Tributes those some Tribute the engine takes has (`tribute_open`: a Tribute of 2 never picks a Double Coston after
+/// a monster). The picked ones stay open to be taken back.
+fn open_picks(m: &Json, ask: &Ask, picked: &[usize]) -> Vec<bool> {
+    let Some(cards) = pick_candidates(ask) else { return vec![] };
+    let open: Vec<bool> = match ask {
+        Ask::Sum(s) => sum_open(s, picked).unwrap_or_else(|| vec![true; cards.len()]),
+        Ask::Tribute(c) => tribute_open(&release_params(m), c, picked),
+        _ => vec![true; cards.len()],
+    };
+    open.into_iter().enumerate().map(|(i, o)| o || picked.contains(&i)).collect()
+}
+
+/// Which Tribute candidates some Tribute the engine takes (`release_param`s adding up to `min..=max`) holds with the
+/// picked ones. Past 16 candidates, those that keep the count within `max`.
+fn tribute_open(params: &[u64], c: &SelectCard, picked: &[usize]) -> Vec<bool> {
+    let n = c.selects.len();
+    let param = |i: usize| params.get(i).copied().unwrap_or(1);
+    let have: u64 = picked.iter().map(|&i| param(i)).sum();
+    if n > 16 {
+        return (0..n).map(|i| have + param(i) <= c.max).collect();
+    }
+    let base: u32 = picked.iter().filter(|&&i| i < n).fold(0, |m, &i| m | 1 << i);
+    let rest = !base & ((1u32 << n) - 1);
+    let mut open = vec![false; n];
+    let mut sub = rest;
+    loop {
+        let mask = base | sub;
+        let sum: u64 = (0..n).filter(|i| mask >> i & 1 == 1).map(param).sum();
+        if (c.min..=c.max).contains(&sum) {
+            (0..n).filter(|i| mask >> i & 1 == 1).for_each(|i| open[i] = true);
+        }
+        if sub == 0 {
+            break;
+        }
+        sub = (sub - 1) & rest;
+    }
+    open
+}
+
+/// A pile's list of candidates: where they are, and the picked ones by name (picked again, one is taken back).
+fn pile_words(lang: u32, grave: bool, picked: &[String]) -> String {
+    let names = picked.join(", ");
+    let head = match (lang, grave) {
+        (0, true) => "墓地から選ぶカードを選択してください。",
+        (0, false) => "除外されたカードから選ぶカードを選択してください。",
+        (2, true) => "Wähle eine Karte aus dem Friedhof.",
+        (2, false) => "Wähle eine der verbannten Karten.",
+        (3, true) => "Sélectionnez une carte du Cimetière.",
+        (3, false) => "Sélectionnez une des cartes bannies.",
+        (4, true) => "Seleziona una carta dal Cimitero.",
+        (4, false) => "Seleziona una delle carte bandite.",
+        (5, true) => "Selecciona una carta del Cementerio.",
+        (5, false) => "Selecciona una de las cartas desterradas.",
+        (6, true) => "묘지에서 카드를 선택하세요.",
+        (6, false) => "제외된 카드 중에서 선택하세요.",
+        (_, true) => "Pick a card from the Graveyard.",
+        (_, false) => "Pick one of the banished cards.",
+    };
+    if picked.is_empty() {
+        return head.to_string();
+    }
+    let tail = match lang {
+        0 => format!("選択済み：{names}（もう一度選ぶと取り消します）"),
+        2 => format!("Gewählt: {names} (erneut wählen, um es zurückzunehmen)."),
+        3 => format!("Choisi : {names} (choisissez-le à nouveau pour l'annuler)."),
+        4 => format!("Scelto: {names} (sceglilo di nuovo per annullare)."),
+        5 => format!("Elegido: {names} (elígelo otra vez para devolverlo)."),
+        6 => format!("선택함: {names} (다시 선택하면 취소됩니다)."),
+        _ => format!("Picked: {names} (pick it again to take it back)."),
+    };
+    format!("{head} {tail}")
 }
 
 /// Where a sum's cards are, after "in your hand": the field, and the Graveyard and banished piles when it has

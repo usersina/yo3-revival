@@ -4211,17 +4211,17 @@ fn a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_
     // The Level 8 on the field alone, clicked where it lies (zone 2, index 0).
     ritual(&mut t);
     assert_eq!(t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }), Some(Prompt::Answer(json!({ "type": 14, "indicies": [2] }))));
-    // A Level 4 and the Level 8 pass 8 with a card to spare: no answer, and the chat says to take one back.
+    // A Level 4 and the Level 8 would pass 8 with a card to spare: once a Level 4 is picked the Level 8 is no longer lit
+    // (the map holds the hand's two), and a click there does nothing.
     ritual(&mut t);
-    t.take_notes();
-    t.command(hand(0));
-    assert!(matches!(t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }), Some(Prompt::Client(_))));
-    assert_eq!(t.take_notes(), ["Those Levels pass the total with a card to spare: click one again to take it back."]);
-    // A right-click (the client sends none under the banner) changes nothing: no list, the picks stay.
+    let Some(Prompt::Client(out)) = t.command(hand(0)) else { panic!("more to pick") };
+    assert_eq!(map_bits(&out), [(11 << 8, 1 << 11), (11 << 8 | 1 << 16, 1 << 11)]);
+    assert_eq!(t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }), None);
+    // A right-click (the client sends none under the banner) changes nothing: no list, the pick stays.
     assert_eq!(t.finish(), None);
-    let back = commands_any_text(t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }).unwrap());
-    assert_eq!(back[0], (0x2B, [0; 4]), "the Level 8 was still picked, and is taken back: {back:?}");
-    assert!(back.contains(&(1014, [4, 0, 0, 0])), "the hand's Level 4 still counts: {back:?}");
+    let back = commands_any_text(t.command(hand(0)).unwrap());
+    assert_eq!(back[0], (0x2B, [0; 4]), "the Level 4 was still picked, and is taken back: {back:?}");
+    assert!(back.contains(&(1014, [8, 0, 0, 0])), "8 to go again: {back:?}");
 }
 
 #[test]
@@ -4239,14 +4239,21 @@ fn an_exact_ritual_says_so_and_takes_no_levels_past_its_total() {
     assert_eq!(server_texts(&out).iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>(), ["Tribute monsters whose Levels add up to exactly 6."]);
     assert!(commands_any_text(out).contains(&(0x36, [14, 1, 6, 0])), "the banner of 6 stars");
     assert!(t.take_notes()[0].starts_with("Click the monsters to Tribute in your hand and on the field until their Levels make exactly 6 (click one"));
-    // 4 + 4 = 8 passes an exact 6: no answer, and the chat says so.
+    // 4 + 4 = 8 would pass an exact 6 (live, 2026-12-12: the banner, all its stars lit, closed): with a Level 4
+    // picked, the other is no longer lit, a click on it does nothing, and the banner counts the 2 still needed.
     let hand = |index: u32| CardCommand { command: 11, player: 0, zone: 11, index };
-    t.command(hand(0));
-    assert!(matches!(t.command(hand(1)), Some(Prompt::Client(_))));
-    assert_eq!(t.take_notes(), ["Those Levels pass 6, which must be exact: click one again to take it back."]);
-    // One Level 4 back, the Level 2 in: exactly 6.
-    t.command(hand(1));
+    let Some(Prompt::Client(out)) = t.command(hand(0)) else { panic!("more to pick") };
+    assert_eq!(map_bits(&out), [(11 << 8, 1 << 11), (11 << 8 | 2 << 16, 1 << 11)]);
+    assert!(commands_any_text(Prompt::Client(out)).contains(&(1014, [2, 0, 0, 0])));
+    assert_eq!(t.command(hand(1)), None);
+    // The Level 2 in: exactly 6.
     assert_eq!(t.command(hand(2)), Some(Prompt::Answer(json!({ "type": 14, "indicies": [0, 2] }))));
+    // A Level that fits no pick at all (an 8 for an exact 6) is never lit.
+    let big = json!({ "type": 23, "player": 0, "amount": 6, "select_max": 0, "min": 0, "max": 0, "selects_must": [],
+        "selects": [card(0, 4100, 4), card(1, 4101, 8), card(2, 4102, 2)] });
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 500 })]);
+    let Prompt::Client(out) = t.prompt(&big) else { panic!("picked by clicks") };
+    assert_eq!(map_bits(&out), [(11 << 8, 1 << 11), (11 << 8 | 2 << 16, 1 << 11)]);
     assert_eq!(t.unreachable_answers(), Vec::<String>::new());
 }
 
@@ -4294,7 +4301,8 @@ fn a_ritual_tribute_in_the_graveyard_is_picked_on_its_pile() {
         "selects": [card(2, 0, 4100, 4), card(16, 0, 4103, 8)] });
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 500 })]);
     let Prompt::Client(out) = t.prompt(&one) else { panic!("picked by clicks") };
-    assert_eq!(map_bits(&out), [(11 << 8, 1 << 11), (14 << 8, 1 << 11)]);
+    // The hand's Level 4 makes 8 with nothing (with the 8 it is a card to spare): only the pile is lit.
+    assert_eq!(map_bits(&out), [(14 << 8, 1 << 11)]);
     assert_eq!(t.unreachable_answers(), Vec::<String>::new());
     let pile = CardCommand { command: 11, player: 0, zone: 14, index: 0 };
     assert_eq!(t.command(pile), Some(Prompt::Answer(json!({ "type": 14, "indicies": [1] }))));
@@ -4314,6 +4322,58 @@ fn a_ritual_tribute_in_the_graveyard_is_picked_on_its_pile() {
     t.prompt(&two);
     t.command(pile);
     assert_eq!(client_commands(t.dialog_result(0).unwrap()), [(4, [4, 0, 0, 0])]);
+}
+
+#[test]
+fn a_piles_list_names_the_cards_already_picked_there() {
+    // Two candidates in one Graveyard: the pile's click lists them, and the list can't mark a picked one (its marks are
+    // place icons, dlg_cardlist.swf), so its title names the pile's picks: picked again there, one is taken back.
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
+    t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 1, 1) })]);
+    let grave = |seq: u32, cid: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": 16, "sequence": seq, "position": 1, "amount": 8 });
+    let sum = json!({ "type": 23, "player": 0, "amount": 16, "select_max": 0, "min": 0, "max": 0, "selects_must": [],
+        "selects": [grave(0, 4100), grave(1, 4101)] });
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 500 })]);
+    t.prompt(&sum);
+    let pile = CardCommand { command: 11, player: 0, zone: 14, index: 0 };
+    let listed = t.command(pile).unwrap();
+    assert_eq!(server_texts(&listed).iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>(), ["Pick a card from the Graveyard."]);
+    t.pick(0);
+    assert!(matches!(t.dialog_result(1), Some(Prompt::Client(_))), "one of 16 picked: more to pick");
+    let listed = t.command(pile).unwrap();
+    let words = server_texts(&listed);
+    assert_eq!(words.len(), 1);
+    assert!(words[0].1.starts_with("Pick a card from the Graveyard. Picked: ") && words[0].1.ends_with(" (pick it again to take it back)."), "{words:?}");
+}
+
+#[test]
+fn a_tribute_lights_only_the_monsters_that_still_fit() {
+    // A Tribute of 2 (MSG_SELECT_TRIBUTE min 2 max 2) from two monsters and Double Coston (release_param 2: two
+    // Tributes): with one monster picked Double Coston would make 3, so it is no longer lit and its click does nothing.
+    // A monster that no Tribute holds (only Double Coston beside it: 1 alone is too few, 1 + 2 too many) is never lit.
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }] })]);
+    for (cid, seq) in [(4100, 0), (4101, 1), (4102, 2)] {
+        t.events(&[json!({ "type": 50, "cid": cid, "from": loc(0, 2, 0, 10), "to": loc(0, 4, seq, 1) })]);
+    }
+    let mut coston = card_at(0, 4, 1, 4101);
+    coston["release_param"] = json!(2);
+    let three = json!({ "type": 20, "player": 0, "can_cancel": false, "min": 2, "max": 2,
+        "selects": [card_at(0, 4, 0, 4100), coston.clone(), card_at(0, 4, 2, 4102)] });
+    let Prompt::Client(out) = t.prompt(&three) else { panic!("picked by clicks") };
+    assert_eq!(map_bits(&out), [(0, 1 << 11), (1 << 16, 1 << 11), (2 << 16, 1 << 11)]);
+    let field = |zone: u32| CardCommand { command: 11, player: 0, zone, index: 0 };
+    let Some(Prompt::Client(out)) = t.command(field(0)) else { panic!("more to pick") };
+    assert_eq!(map_bits(&out), [(0, 1 << 11), (2 << 16, 1 << 11)]);
+    assert_eq!(t.command(field(1)), None);
+    assert_eq!(t.command(field(2)), Some(Prompt::Answer(json!({ "type": 12, "indicies": [0, 2] }))));
+    let two = json!({ "type": 20, "player": 0, "can_cancel": false, "min": 2, "max": 2, "selects": [card_at(0, 4, 0, 4100), coston] });
+    let Prompt::Client(out) = t.prompt(&two) else { panic!("picked by clicks") };
+    assert_eq!(map_bits(&out), [(1 << 16, 1 << 11)]);
+    assert_eq!(t.command(field(0)), None);
+    assert_eq!(t.command(field(1)), Some(Prompt::Answer(json!({ "type": 12, "indicies": [1] }))));
 }
 
 #[test]
