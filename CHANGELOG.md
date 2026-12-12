@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **NPCs Set their monsters again when face-up Defense Summons are on.** With that house rule, the computer had stopped
+  Setting: it Summoned weak monsters face up in Defense instead, even Flip monsters such as Man-Eater Bug, whose
+  effect then never came. A monster it would put in Defense is now Set face down.
+
 ## v0.1.57 (2026-12-12)
 
 - **Updated Desktops use their own card list.** A Desktop updated from an older download and opened from a shortcut

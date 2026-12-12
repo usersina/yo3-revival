@@ -103,6 +103,8 @@ pub struct Board {
     pub style: Style,
     /// What the bot knows of its deck: its bosses and the pieces that bring them out.
     pub knowledge: Arc<Knowledge>,
+    /// Whether a Normal Summon may be in face-up Defense Position (the `face-up-defense-summons` house rule).
+    pub defense_summons: bool,
     library: Arc<Library>,
 }
 
@@ -158,7 +160,7 @@ impl Board {
                 }
             }
         }
-        Board { me, sides, attacker: None, style, knowledge: knowledge.clone(), library: library.clone() }
+        Board { me, sides, attacker: None, style, knowledge: knowledge.clone(), defense_summons: super::defense_summons(), library: library.clone() }
     }
 
     /// The opponent's monster zones holding a card the bot can't see now (for the look-ahead's `hidden`).
@@ -169,6 +171,12 @@ impl Board {
             .filter(|(_, c)| c.as_ref().is_some_and(|c| c.get(decode::QUERY_POSITION).unwrap_or(0) & POS_FACEUP == 0))
             .map(|(seq, _)| seq as u8)
             .collect()
+    }
+
+    /// A board made by hand, for the bot's rules' tests.
+    #[cfg(test)]
+    pub fn by_hand(me: u8, sides: [Side; 2], library: &Arc<Library>, defense_summons: bool) -> Board {
+        Board { me, sides, attacker: None, style: Style::default(), knowledge: Knowledge::none(), defense_summons, library: library.clone() }
     }
 
     /// Whether the card has a Flip effect (it works only when the card is Set and flipped face up).

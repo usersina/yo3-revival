@@ -364,8 +364,17 @@ fn options(m: &Json, board: &Board, hint: Option<u64>) -> Option<Vec<Json>> {
     let mut out = match kind {
         msg::SELECT_IDLECMD => {
             let mut out = vec![];
-            for (key, action) in [("summons", idle::SUMMON), ("special_summons", idle::SPSUMMON), ("activates", idle::ACTIVATE),
-                ("monster_sets", idle::MONSTER_SET), ("spell_sets", idle::SPELL_SET), ("pos_changes", idle::REPOS)]
+            // A tie goes to the option tried first. Where a Normal Summon may be in face-up Defense (the
+            // `face-up-defense-summons` rule) it is often worth exactly a Set to the bot, which values its own monsters
+            // the same face up or down: the Sets come first, so the monster is Set (it tells the opponent nothing, and a
+            // Flip monster's effect needs it). Bandit Keith Summoned his Wall of Illusion and Man-Eater Bug face up.
+            let (first, second) = if board.defense_summons {
+                (("monster_sets", idle::MONSTER_SET), ("summons", idle::SUMMON))
+            } else {
+                (("summons", idle::SUMMON), ("monster_sets", idle::MONSTER_SET))
+            };
+            for (key, action) in [first, ("special_summons", idle::SPSUMMON), ("activates", idle::ACTIVATE),
+                second, ("spell_sets", idle::SPELL_SET), ("pos_changes", idle::REPOS)]
             {
                 // A monster that would destroy itself on arrival is no option (#103: a look-ahead read just after the
                 // summon, before the core destroyed it, saw a 3000 ATK monster on the field).

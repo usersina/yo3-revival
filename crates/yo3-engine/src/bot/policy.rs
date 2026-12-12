@@ -3,7 +3,7 @@
 //! Every rule reads only what the bot's player may see ([`Board`] hides the opponent's hand and Set cards).
 use serde_json::Value as Json;
 
-use super::board::{Board, Monster};
+use super::board::{Board, Monster, Side};
 use yo3_ocg::{Response, battle, hintmsg, idle, loc, msg, pos};
 
 /// What a monster you face can do in a battle: its ATK in Attack Position, its DEF in Defense Position, and a guess
@@ -86,6 +86,14 @@ pub fn attack_target(atk: i32, opponent: &[Monster], aggression: f64) -> Option<
         .max_by_key(|t| t.worth())
 }
 
+/// Whether the bot puts monster `code` in Attack Position when it may choose (its ATK at least its DEF, or above the
+/// opponent's strongest face-up attacker), else in Defense.
+fn summons_to_attack(code: u32, board: &Board, opponent: &Side) -> bool {
+    let (atk, def) = (board.base_atk(code), board.base_def(code));
+    let threat = opponent.monsters.iter().filter(|o| o.faceup && o.attack_pos).map(|o| o.atk).max().unwrap_or(0);
+    atk >= def || atk > threat
+}
+
 /// The bot's answer to a prompt without looking ahead. `me` is the bot's engine player, `board` what it sees,
 /// `hint` the last selection hint it was given.
 pub fn answer(m: &Json, me: u8, board: &Board, hint: Option<u64>) -> Json {
@@ -95,10 +103,13 @@ pub fn answer(m: &Json, me: u8, board: &Board, hint: Option<u64>) -> Json {
     match kind {
         msg::SELECT_IDLECMD => {
             // Summon the strongest, else Set (a Flip monster first: its effect works only when Set and flipped, #80),
-            // else battle (when anything can attack), else end.
+            // else battle (when anything can attack), else end. Where a Normal Summon may be in face-up Defense (the
+            // `face-up-defense-summons` rule) a monster that would go there is Set instead: face down it tells the
+            // opponent nothing.
             let flip = |c: &Json| board.is_flip(u(&c["code"]) as u32);
+            let to_attack = |c: &Json| !board.defense_summons || summons_to_attack(u(&c["code"]) as u32, board, opponent);
             let strongest = |k: &str, flips: bool| {
-                list(m, k).iter().enumerate().filter(|(_, c)| flips || !flip(c))
+                list(m, k).iter().enumerate().filter(|(_, c)| flips || !flip(c) && to_attack(c))
                     .max_by_key(|(_, c)| (flip(c), board.base_worth(u(&c["code"]) as u32))).map(|(i, _)| i)
             };
             if let Some(i) = strongest("summons", false) {
@@ -143,10 +154,7 @@ pub fn answer(m: &Json, me: u8, board: &Board, hint: Option<u64>) -> Json {
         msg::SELECT_OPTION => Response::Option(0).json(),
         msg::SELECT_POSITION => {
             let allowed = u(&m["positions"]);
-            let atk = board.base_atk(u(&m["code"]) as u32);
-            let def = board.base_def(u(&m["code"]) as u32);
-            let threat = opponent.monsters.iter().filter(|o| o.faceup && o.attack_pos).map(|o| o.atk).max().unwrap_or(0);
-            let attack = atk >= def || atk > threat;
+            let attack = summons_to_attack(u(&m["code"]) as u32, board, opponent);
             let order: [u64; 4] = if attack {
                 [pos::FACEUP_ATTACK, pos::FACEUP_DEFENSE, pos::FACEDOWN_DEFENSE, pos::FACEDOWN_ATTACK]
             } else {
@@ -246,4 +254,55 @@ pub fn passive(m: &Json) -> Json {
 /// for the prompts they don't cover; alone it is the baseline the bot is measured against.
 pub fn simple(m: &Json) -> Json {
     yo3_ocg::placeholder::answer(m).json()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const WALL_OF_ILLUSION: u32 = 13945283; // 1000/1850
+    const MAN_EATER_BUG: u32 = 54652250; // 450/600, Flip
+    const WARWOLF: u32 = 69247929; // Gene-Warped Warwolf, 2000/100
+    const SUMMONED_SKULL: u32 = 70781052; // 2500/1200
+
+    /// The bot (team 1) in its Main Phase with `hand` to Normal Summon or Set, facing a Summoned Skull in Attack
+    /// Position: its answer by the rules and the options its look-ahead tries, in order.
+    fn main_phase(hand: &[u32], defense_summons: bool) -> Option<(Json, Vec<Json>)> {
+        let vendor = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/vendor");
+        if !vendor.join("BabelCDB/cards.cdb").is_file() {
+            return None; // engine/fetch.sh not run
+        }
+        let cards = crate::cards::Cards::open(&vendor).expect("the card data");
+        let skull = Monster { seq: 0, code: SUMMONED_SKULL, faceup: true, attack_pos: true, atk: 2500, def: 1200, known: true, flip_set: false };
+        let them = Side { lp: 8000, hand: 5, deck: 30, monsters: vec![skull], ..Side::default() };
+        let me = Side { lp: 8000, hand: hand.len() as u32, deck: 30, own: hand.to_vec(), ..Side::default() };
+        let board = Board::by_hand(1, [them, me], &cards.library, defense_summons);
+        let cards: Vec<Json> = hand.iter().enumerate().map(|(i, c)| json!({ "code": c, "controller": 1, "location": 2, "sequence": i })).collect();
+        let m = json!({ "type": msg::SELECT_IDLECMD, "player": 1, "summons": cards, "monster_sets": cards, "special_summons": [],
+            "activates": [], "spell_sets": [], "pos_changes": [], "to_bp": false, "to_ep": true });
+        Some((answer(&m, 1, &board, None), super::super::options(&m, &board, None).unwrap()))
+    }
+
+    fn idle(action: u64, index: usize) -> Json {
+        Response::IdleCmd { action, index: Some(index) }.json()
+    }
+
+    #[test]
+    fn where_a_summon_may_be_in_face_up_defense_the_bot_sets_what_would_go_there() {
+        // The face-up-defense-summons rule made a Summon in face-up Defense worth as much to the bot as a Set, and the
+        // Summon, tried first, won the tie: Bandit Keith Summoned his Wall of Illusion and Man-Eater Bug face up, the
+        // Bug's Flip effect lost. With the rule a monster that would go to Defense is Set, the Sets tried first.
+        let Some((rules, options)) = main_phase(&[WALL_OF_ILLUSION, MAN_EATER_BUG], true) else { return };
+        assert_eq!(rules, idle(idle::MONSTER_SET, 1), "the rules Set (the Flip monster first)");
+        assert_eq!(options[..4], [idle(idle::MONSTER_SET, 0), idle(idle::MONSTER_SET, 1), idle(idle::SUMMON, 0), idle(idle::SUMMON, 1)],
+            "the look-ahead tries the Sets first: a tie goes to the Set");
+        // A monster strong enough to attack is still Summoned.
+        let (rules, _) = main_phase(&[WARWOLF, WALL_OF_ILLUSION], true).unwrap();
+        assert_eq!(rules, idle(idle::SUMMON, 0), "Gene-Warped Warwolf goes to Attack");
+        // Without the rule a Normal Summon is always in Attack Position: the rules Summon, the Summons tried first.
+        let (rules, options) = main_phase(&[WALL_OF_ILLUSION, MAN_EATER_BUG], false).unwrap();
+        assert_eq!(rules, idle(idle::SUMMON, 0));
+        assert_eq!(options[0], idle(idle::SUMMON, 0));
+    }
 }
