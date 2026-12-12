@@ -45,6 +45,8 @@ impl Translator {
         if !on_table && matches!(ask, Ask::Card(_) | Ask::UnselectCard(_)) {
             return None;
         }
+        let piles = (cards.iter().any(|c| self.engine_place(c).is_some_and(|p| p.zone == zone::GRAVE)),
+            cards.iter().any(|c| self.engine_place(c).is_some_and(|p| p.zone == zone::REMOVED)));
         let banner = match ask {
             Ask::Sum(s) => hint == hintmsg::RELEASE && (1..=MAX_STARS).contains(&s.amount),
             _ => false,
@@ -54,10 +56,13 @@ impl Translator {
         self.picks.clear();
         self.note(match ask {
             Ask::Sum(s) if banner => format!(
-                "Click the monsters to Tribute in your hand and on the field until their Levels make {} (click one again to take it back).",
+                "Click the monsters to {} in your hand{} until their Levels make {} (click one again to take it back).",
+                // Chaos Form banishes its Graveyard monsters rather than Tributing them.
+                if piles.0 || piles.1 { "use" } else { "Tribute" },
+                places_words(piles),
                 if s.select_max == 0 { format!("exactly {}", s.amount) } else { format!("{} or more", s.amount) }
             ),
-            Ask::Sum(_) => "Click the cards to pick in your hand and on the field (click one again to take it back).".to_string(),
+            Ask::Sum(_) => format!("Click the cards to pick in your hand{} (click one again to take it back).", places_words(piles)),
             Ask::Card(c) => {
                 let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
                 let count = match (c.min, c.max) {
@@ -84,12 +89,20 @@ impl Translator {
         let mut out = vec![];
         // One card at a time: the ones already picked keep their marks (cleared ahead of each answer).
         if let Ask::UnselectCard(u) = ask {
-            out.extend(u.unselect_cards.iter().filter_map(|c| self.pick_mark(c)));
+            out.extend(u.unselect_cards.iter().flat_map(|c| self.pick_mark(c)));
         }
         if banner {
             out.extend(self.ritual_banner(ask, &[]));
         }
         out.extend(self.hand_opened(&cards));
+        // A Graveyard with one candidate shows it on top (Chaos Form's Blue-Eyes under other cards): the click there picks
+        // the card the pile shows. Several: the pile's list says which.
+        for player in [CLIENT, 1 - CLIENT] {
+            let in_grave: Vec<&Loc> = cards.iter().filter(|c| self.engine_place(c).is_some_and(|p| p.zone == zone::GRAVE && p.player == player)).collect();
+            if let [card] = in_grave[..] {
+                out.extend(self.grave_shown(card));
+            }
+        }
         out.extend(self.pick_map(&cards, right_click_works(ask)));
         Some(out)
     }
@@ -187,12 +200,20 @@ impl Translator {
         if taken_back {
             // Reset clears every mark (and closes the banner): the others are marked again.
             out.push(command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0]));
-            out.extend(picked.iter().filter_map(|&i| self.pick_mark(&cards[i])));
+            out.extend(picked.iter().flat_map(|&i| self.pick_mark(&cards[i])));
             if banner {
                 out.extend(self.ritual_banner(ask, &picked));
             }
         } else {
-            out.extend(picked.last().and_then(|&i| self.pick_mark(&cards[i])));
+            out.extend(picked.last().into_iter().flat_map(|&i| self.pick_mark(&cards[i])));
+            // A pile shows no mark on a picked card: the chat line says which was picked.
+            if let Some(card) = picked.last().map(|&i| &cards[i])
+                && let Some(place) = self.engine_place(card).filter(|p| p.zone >= zone::EXTRA)
+            {
+                let pile = if place.zone == zone::GRAVE { "the Graveyard" } else { "the banished cards" };
+                let name = card.cid.and_then(|c| self.card_names.get(&(c as u16)).cloned()).unwrap_or_else(|| "a card".to_string());
+                self.note(format!("Picked {name} from {pile} (click the pile again to take it back)."));
+            }
             if banner {
                 out.push(command(cmd::COUNTS, [stars_needed(ask, &picked), 0, 0, 0]));
             }
@@ -343,14 +364,43 @@ impl Translator {
     }
 
     /// A picked card's Tribute mark {player, zone, uid, 0} (DuelSummon 0x5165A0: the white glow on the field, its own
-    /// in the hand). None for a card in a pile, which has no object of its own to mark.
-    fn pick_mark(&self, card: &Loc) -> Option<Message> {
-        let place = self.engine_place(card)?;
-        if place.zone >= zone::EXTRA {
-            return None;
+    /// in the hand). A Graveyard card has no mark there (live, Chaos Form, 2026-12-12: none showed on the pile): it is
+    /// shown on its pile (`grave_shown`) and flashed by its lock-on, and the chat line names it (`picked`). None for a
+    /// card in another pile, which has no object of its own.
+    fn pick_mark(&self, card: &Loc) -> Vec<Message> {
+        let Some(place) = self.engine_place(card) else { return vec![] };
+        if place.zone >= zone::EXTRA && place.zone != zone::GRAVE {
+            return vec![];
         }
-        let uid = self.sides[place.player as usize].zones.get(&place.zone)?.get(place.index)?.uid;
-        Some(command(cmd::TRIBUTE_SET, [place.player, place.zone, uid, 0]))
+        let Some(uid) = self.sides[place.player as usize].zones.get(&place.zone).and_then(|z| z.get(place.index)).map(|c| c.uid) else {
+            return vec![];
+        };
+        if place.zone == zone::GRAVE {
+            let mut out: Vec<Message> = self.grave_shown(card).into_iter().collect();
+            out.push(command(cmd::CARD_LOCKON, [place.player, zone::GRAVE | (place.index as u32) << 8, 0, 0]));
+            return out;
+        }
+        vec![command(cmd::TRIBUTE_SET, [place.player, place.zone, uid, 0])]
+    }
+
+    /// A Graveyard card under the pile's top given its own face-up object on the top (GraveTop, as a target's lock-on
+    /// does): the pile shows the card a click there picks. None for the top card (it has its object) or another place.
+    fn grave_shown(&self, card: &Loc) -> Option<Message> {
+        let place = self.engine_place(card).filter(|p| p.zone == zone::GRAVE)?;
+        let pile = self.sides[place.player as usize].zones.get(&zone::GRAVE)?;
+        let c = pile.get(place.index).filter(|_| place.index + 1 < pile.len())?;
+        Some(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, c.uid, 0]))
+    }
+}
+
+/// Where a sum's cards are, after "in your hand": the field, and the Graveyard and banished piles when it has
+/// candidates there (Chaos Form banishes a Blue-Eyes from the Graveyard).
+fn places_words((grave, banished): (bool, bool)) -> &'static str {
+    match (grave, banished) {
+        (true, true) => ", on the field, in the Graveyard and among the banished cards",
+        (true, false) => ", on the field and in the Graveyard",
+        (false, true) => ", on the field and among the banished cards",
+        (false, false) => " and on the field",
     }
 }
 

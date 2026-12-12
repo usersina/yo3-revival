@@ -6,7 +6,7 @@ const MAX_DECK_REVEAL: usize = 5;
 
 
 /// How many times a random pick's outline runs along the hand before it stops (`roulette`).
-const ROULETTE_ROUNDS: usize = 2;
+const ROULETTE_ROUNDS: u32 = 2;
 impl Translator {
     /// The client commands for the engine's events (prompts excluded).
     pub fn events(&mut self, messages: &[Json]) -> Vec<Message> {
@@ -433,17 +433,18 @@ impl Translator {
     /// The lock-on cursor on each card (`target_lockons`), with the target marker from the chain link's card when
     /// `marked`.
     /// MSG_RANDOM_SELECTED: a card picked at random from a hand (Delinquent Duo) is shown as the pick it is (the
-    /// player's call, 2026-12-12): the lock-on's outline runs along the hand twice and stops on the card. Elsewhere,
-    /// or several cards, each gets its lock-on.
+    /// player's call, 2026-12-12): the hand's hover frame runs along the hand and stops on the card (the ROULETTE
+    /// marker, the connection DLL's), then the card's lock-on. Lock-ons alone were too slow for it: the client plays each
+    /// to its end, about half a second, before the next command. Elsewhere, or several cards, each gets its lock-on.
     fn roulette(&mut self, cards: &[Loc]) -> Vec<Message> {
         let hand = match cards {
             [card] => self.engine_place(card).filter(|p| p.zone == zone::HAND),
             _ => None,
         };
         let Some(place) = hand else { return self.lockons(cards, false) };
-        let size = self.sides[place.player as usize].zones.get(&zone::HAND).map_or(0, Vec::len);
-        let at = |i: usize| command(cmd::CARD_LOCKON, [place.player, zone::HAND | (i as u32) << 8, 0, 0]);
-        (0..ROULETTE_ROUNDS * size).map(|i| i % size).chain(0..=place.index).map(at).collect()
+        let mut out = vec![command(super::ROULETTE, [place.player, place.index as u32, ROULETTE_ROUNDS, 0])];
+        out.extend(self.lockons(cards, false));
+        out
     }
 
     pub(super) fn lockons(&mut self, targets: &[Loc], marked: bool) -> Vec<Message> {

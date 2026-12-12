@@ -228,6 +228,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "tag-duel.h"
 #include "tag-slide.h"
 #include "duel-thinking.h"
+#include "hand-roulette.h"
 #include "npc-chat.h"
 #include "tag-hall.h"
 #include "npc-duel-log.h"

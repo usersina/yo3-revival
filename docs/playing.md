@@ -44,7 +44,8 @@ there. To Tribute (a Tribute Summon, a Ritual Spell), click the monsters in your
 and a Ritual's banner lights a star per Level until the total is reached. The banner says which kind of Ritual it is:
 one whose Levels must add up to **exactly** its number (Dragon Eyes Max Dragon's), or one that takes that number **or more**
 (Black Luster Ritual's). Click a card again to take it back; a card in the Graveyard is clicked on the Graveyard pile.
-An effect that picks from the field and the Graveyard works the same way (click the Graveyard pile for its card); one
+An effect that picks from the field and the Graveyard works the same way (click the Graveyard pile for its card: the
+pile shows it on top, and the chat line names it once picked); one
 that picks only from the Graveyard shows a list. An effect that lets you look at your opponent's hand (Confiscation)
 turns it face up where it is, lit: click the card; it turns back and is shuffled afterwards. A card picked at random
 from a hand (Delinquent Duo) is shown by the outline running along the hand and stopping on it. A right-click finishes an "up to" choice with the cards picked so far, or cancels when nothing is picked and the card

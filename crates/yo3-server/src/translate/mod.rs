@@ -318,6 +318,11 @@ pub const TAG_SLIDE: u32 = 0x5F4;
 /// connection DLL (`tools/mod/duel-thinking.h`) fades the cockpit's "Now Thinking" in on that side and puts the
 /// portrait's glow there meanwhile, as a duel between players shows the player who decides.
 pub const THINKING: u32 = 0x5F5;
+/// The random pick's marker {player, index, rounds}, an engine command no stock dispatcher handles: a card picked at
+/// random from a hand (MSG_RANDOM_SELECTED, Delinquent Duo) is shown being picked: the connection DLL
+/// (`tools/mod/hand-roulette.h`) runs the hand's hover frame along that player's hand `rounds` times, a card every
+/// 70 ms, and stops it on the card at `index`, holding the duel's commands meanwhile; the card's lock-on follows.
+pub const ROULETTE: u32 = 0x5F6;
 
 /// What to do with an engine prompt.
 #[derive(Debug, PartialEq)]

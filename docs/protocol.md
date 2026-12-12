@@ -2245,10 +2245,14 @@ no animation for it (Konami's `0x15` always had param2 0). `MSG_SHOW_HINT` is fo
 command or text exists for them (the table of commands above), and Konami's logs show nothing for the non-target ones.
 `MSG_RANDOM_SELECTED` (Delinquent Duo's discard) gets the targets' CardLockon on each card, with no target marker, since
 2026-12-12: the random pick went to the Graveyard with nothing to show which. It works on a face-down hand card without
-its face. One card in a hand gets a run of lock-ons along the hand, twice, then up to the card (`roulette`, the
-player's call: a pick being made): the client plays each lock-on to its end, about half a second, before the next
-command (live, Kaiba's five cards: about 6 s in all). A faster run would need the connection DLL to drive the outline
-itself. Contract test
+its face. One card in a hand is shown being picked (`roulette`, the player's call): the marker `ROULETTE` 0x5F6
+{player, index, rounds} has the connection DLL (`tools/mod/hand-roulette.h`) run the hand's hover frame (the outline
+round the card under the mouse, DuelFieldManager `0x50AC20`: one node per side at fm+0x84, a child of the card's node)
+along the hand, a card every 70 ms, twice, and stop it on the card for 450 ms, holding the scene's command step
+meanwhile; the card's lock-on follows. Lock-ons alone were too slow: the client plays each to its end, about half a
+second, before the next command (live, Kaiba's five cards: about 6 s). Live (2026-12-12, Delinquent Duo): the outline
+ran over Kaiba's five face-down cards twice and stopped on the fifth, which flashed and went to the Graveyard, about
+2 s in all. Contract test
 `a_random_pick_runs_along_the_hand_and_stops_on_its_card`.
 
 **Attack effects by Type** (#51). The client does play a per-Type effect, but it is the damage/destroy effect, not the
@@ -2594,7 +2598,12 @@ several picks, a hand card among them), is picked as Tributes are (`field_picks`
 marks it (the Tribute mark) or takes it back, and the picks answer once they reach the choice's most (or are every
 candidate and enough). A candidate in the Graveyard or banished pile is picked on its pile as a Tribute's is, when at least
 one candidate is in the hand or on the field (2026-12-12; a choice from piles alone keeps the list, contract test
-`an_effects_cards_on_the_field_and_in_the_graveyard_are_clicked_there`); one in the Extra Deck keeps the list. A
+`an_effects_cards_on_the_field_and_in_the_graveyard_are_clicked_there`); one in the Extra Deck keeps the list. A lone
+Graveyard candidate under the pile's top gets GraveTop as the pick starts, so the pile shows the card a click there
+picks; a picked Graveyard card flashes its lock-on on the pile and the chat line names it ("Picked Blue-Eyes White
+Dragon from the Graveyard"), since the Tribute mark shows nothing on a pile (live, Chaos Form with Blue-Eyes under a
+Giant Orc, 2026-12-12; contract test `a_lone_graveyard_candidate_shows_on_its_pile_and_flashes_when_picked`). The line
+names the Graveyard and banished cards when the sum has candidates there. A
 candidate in the opponent's hand is clicked there (the player's call, 2026-12-12: an effect on the opponent's hand acts
 on the hand, not a list). The cards MSG_CONFIRM_CARDS showed the player this turn (`seen_hand`) are held face up where
 they lie for the pick (`hand_opened`: their entries with rows, then HandOpen `0x14`) and turned back ahead of the answer

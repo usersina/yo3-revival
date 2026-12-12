@@ -508,6 +508,22 @@ card's owner from its uid's parity; Konami's server numbered each side's cards s
 player's, odd the second's). Ours numbered both decks 1, 2, 3… in turn, and half of anyone's monsters hovered red; each
 side's cards (deck, Extra Deck, tokens, cards a debug duel makes) now take their own parity (`moves::uid_for`).
 
+### The hover frame and the lock-on, for a random pick
+
+The hover frame is a scene node, not a flag on the card. DuelFieldManager (scene+0x90) keeps the hovered place word at
+fm+0x1EC (bit 0 the side, bits 1-5 the zone, bits 6-13 the index, 0x4000 hovering), hover on at fm+0x1E3, the shown
+frame at fm+0x80, and one hand frame per side at fm+0x84 + side*4. For a hand card `0x50AC20` hides the shown frame
+(node vtable +0x2C with 0), makes the side's frame a child of the card's node (card+0x14, vtable +0x38), shows it,
+lifts it to the card node's +0x100 less 0.1 (+0xFC) and keeps it at fm+0x80. Only a mouse move to another place
+(`0x50B700`) or the input wait's start and end (`0x50ABA0`) redo it, so the connection DLL can place the frame itself
+each frame (`tools/mod/hand-roulette.h`, the random pick's roulette, 2026-12-12; static analysis, then live).
+
+A lock-on (DuelCardManager `0x4FF000` case 0x19) pushes the card's step `0x4FD650` (state 0xE of `0x4FB7F0`, the card
+in EAX, the state in EDX), which spawns effect 0xD6 (`0x4E5540` for a hand card) and ends when the effect does, about
+half a second. The scene's command step waits while any card's step queue (card+0x114) is not empty, or a pile's
+lock-on effect (manager+0x110) lives (`0x5004E0`): so lock-ons run one after another, never quickly. Effects are
+removed by `0x4E6F50` (the effect manager on the stack, the effect's id in EBX; a negative id removes all of them).
+
 ### The chat's word filter is off
 
 The game stars out every word of four lists compiled into it (the counts at `0x792550`, the wide-string tables at

@@ -39,7 +39,10 @@ Older entries describe their release at the time. For current setup, use the [RE
   of card backs. Now the cards the effect revealed turn face up in your opponent's hand, lit: click the one to discard.
   They turn back face down afterwards, and the hand is shuffled in front of you.
 - **A card picked at random is shown being picked.** For Delinquent Duo's random discard (and any random pick from a
-  hand), the outline runs along the hand twice and stops on the card picked, without showing its face.
+  hand), the outline runs quickly along the hand twice and stops on the card picked, without showing its face.
+- **Graveyard cards in a click pick are clearer.** When an effect such as Chaos Form can use a Graveyard card that lies
+  under others, the Graveyard shows that card on top, so clicking it picks the card you see. A picked Graveyard card
+  flashes and the chat line names it, and the line says the Graveyard is among the places to pick from.
 
 ## v0.1.56 (2026-12-11)
 
