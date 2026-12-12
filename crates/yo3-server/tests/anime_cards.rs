@@ -619,4 +619,15 @@ fn a_tribute_of_the_opponents_face_up_monster_shows_its_face() {
         .flat_map(|m| ["param1", "param2", "param3", "param4"].map(|k| m.get(k).and_then(yo3_proto::Value::as_u32).unwrap_or(0))).collect();
     assert_ne!(rows[0], 0, "the opponent's face-up Warwolf shows its face, not a card back: {list:?}");
     clean(&s);
+    // The clicks (2026-12-12): the opponent's Warwolf is lit with Confirm where it lies, and one click Tributes it.
+    let Some(mut s) = start(true, [(&deck, &[]), (&[WARWOLF; 40], &[])]) else { return };
+    s.run_both([&[EndTurn, Activate(SOUL_EXCHANGE)], &[Summon(WARWOLF)]]).unwrap();
+    let i = s.prompt()["summons"].as_array().unwrap().iter().position(|c| c["cid"] == SKULL).unwrap();
+    s.respond(json!({"type": 1, "action": idle::SUMMON, "index": i})).unwrap();
+    let seq = s.prompt()["selects"][0]["sequence"].as_u64().unwrap() as u32;
+    assert_eq!(s.prompt()["selects"][0]["controller"], 1, "the candidate is the opponent's");
+    s.windows(0).expect("the Tribute is picked by clicks");
+    assert_eq!(s.click(0, 1, seq, 0), Ok(None), "one click on the opponent's Warwolf answers the Tribute");
+    assert_ne!(s.prompt()["type"], msg::SELECT_TRIBUTE, "the summon went on: {}", s.prompt());
+    clean(&s);
 }
