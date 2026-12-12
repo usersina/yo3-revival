@@ -4,6 +4,9 @@ use super::*;
 /// The most Deck cards a reveal turns over one at a time (Ancient Telescope's five); more is a whole Deck (#94).
 const MAX_DECK_REVEAL: usize = 5;
 
+
+/// How many times a random pick's outline runs along the hand before it stops (`roulette`).
+const ROULETTE_ROUNDS: usize = 2;
 impl Translator {
     /// The client commands for the engine's events (prompts excluded).
     pub fn events(&mut self, messages: &[Json]) -> Vec<Message> {
@@ -186,7 +189,7 @@ impl Translator {
                 // A random pick (Delinquent Duo's discard) gets the lock-on cursor where it lies, a face-down hand card
                 // too, without its face or a target marker: it went to the Graveyard with nothing to show which
                 // (2026-12-12, the player's call).
-                Event::RandomSelected(r) => out.extend(self.lockons(&r.cards, false)),
+                Event::RandomSelected(r) => out.extend(self.roulette(&r.cards)),
                 Event::RemoveCards(r) => {
                     out.extend(self.remove_cards(&r.cards));
                     out.extend(self.sync_relations());
@@ -429,6 +432,20 @@ impl Translator {
 
     /// The lock-on cursor on each card (`target_lockons`), with the target marker from the chain link's card when
     /// `marked`.
+    /// MSG_RANDOM_SELECTED: a card picked at random from a hand (Delinquent Duo) is shown as the pick it is (the
+    /// player's call, 2026-12-12): the lock-on's outline runs along the hand twice and stops on the card. Elsewhere,
+    /// or several cards, each gets its lock-on.
+    fn roulette(&mut self, cards: &[Loc]) -> Vec<Message> {
+        let hand = match cards {
+            [card] => self.engine_place(card).filter(|p| p.zone == zone::HAND),
+            _ => None,
+        };
+        let Some(place) = hand else { return self.lockons(cards, false) };
+        let size = self.sides[place.player as usize].zones.get(&zone::HAND).map_or(0, Vec::len);
+        let at = |i: usize| command(cmd::CARD_LOCKON, [place.player, zone::HAND | (i as u32) << 8, 0, 0]);
+        (0..ROULETTE_ROUNDS * size).map(|i| i % size).chain(0..=place.index).map(at).collect()
+    }
+
     pub(super) fn lockons(&mut self, targets: &[Loc], marked: bool) -> Vec<Message> {
         let uid_at = |t: &Self, loc: &Loc| {
             let place = t.engine_place(loc).filter(|p| p.zone <= zone::FIELD_SPELL)?;
@@ -862,6 +879,14 @@ impl Translator {
     pub(super) fn shuffle_hand(&mut self, h: &Shuffle) -> Vec<Message> {
         let p = self.side(h.player);
         let cids: Vec<u16> = h.cids.iter().map(|&c| c as u16).collect();
+        // A hand the player just looked at (Confiscation: MSG_CONFIRM_CARDS, then ShuffleHand) is shuffled on screen
+        // even when the engine kept its order, and its places are no longer known to the player.
+        let seen = &mut self.seen_hand;
+        let looked = self.sides[p as usize].zone(zone::HAND).iter().fold(false, |any, c| {
+            let had = seen.contains(&c.uid);
+            seen.retain(|&u| u != c.uid);
+            any | had
+        });
         let cards = &self.cards;
         let hand = self.sides[p as usize].zone(zone::HAND);
         if cids.len() != hand.len() {
@@ -877,7 +902,7 @@ impl Translator {
             };
             order.push(left.remove(at));
         }
-        if order.iter().map(|c| c.uid).eq(hand.iter().map(|c| c.uid)) {
+        if !looked && order.iter().map(|c| c.uid).eq(hand.iter().map(|c| c.uid)) {
             return vec![];
         }
         *hand = order.clone();

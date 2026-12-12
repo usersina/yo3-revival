@@ -1870,7 +1870,9 @@ seats, rejects mismatches/crashes, and rejects a fully validated result when `[Y
 observer it reports missing acknowledgements. No credential or account identifier is sent in the checkpoint.
 
 `0x14` HandOpen {player, open flag, uid or 0 for the whole hand} (`0x4FF1E7`: effect mode `0xD` closes, `0xC` opens, the
-card's face bit set to the flag) is the way to hold a hand open; not used. Temporary Set-card and Deck-top reveals,
+card's face bit set to the flag) holds a hand open: a pick from the opponent's hand the player was shown (see **Click
+picks** below). The face comes from the card's table entry, so each card gets its entry with its row first; per card,
+the last of a five-card hand stayed a card back live, so a fully shown hand is opened with uid 0. Temporary Set-card and Deck-top reveals,
 including CardLockon `0x19`, are implemented: see **Reveals** below. RunDetail `0x3B` is not sent (it has no case in
 DuelScene `0x514290`).
 
@@ -2243,9 +2245,11 @@ no animation for it (Konami's `0x15` always had param2 0). `MSG_SHOW_HINT` is fo
 command or text exists for them (the table of commands above), and Konami's logs show nothing for the non-target ones.
 `MSG_RANDOM_SELECTED` (Delinquent Duo's discard) gets the targets' CardLockon on each card, with no target marker, since
 2026-12-12: the random pick went to the Graveyard with nothing to show which. It works on a face-down hand card without
-its face (live: Kaiba's fifth hand card lit, then left). It lasts under half a second, as the move follows at once;
-holding it longer would need a wait the duel connection doesn't have. Contract test
-`a_random_pick_gets_the_lock_on_where_it_lies`.
+its face. One card in a hand gets a run of lock-ons along the hand, twice, then up to the card (`roulette`, the
+player's call: a pick being made): the client plays each lock-on to its end, about half a second, before the next
+command (live, Kaiba's five cards: about 6 s in all). A faster run would need the connection DLL to drive the outline
+itself. Contract test
+`a_random_pick_runs_along_the_hand_and_stops_on_its_card`.
 
 **Attack effects by Type** (#51). The client does play a per-Type effect, but it is the damage/destroy effect, not the
 strike: BattleRun's states 5-6 (`0x4F8430` → `0x4F8920`) look up each side's monster record (`0x5222D0`: the 9 values
@@ -2591,12 +2595,15 @@ marks it (the Tribute mark) or takes it back, and the picks answer once they rea
 candidate and enough). A candidate in the Graveyard or banished pile is picked on its pile as a Tribute's is, when at least
 one candidate is in the hand or on the field (2026-12-12; a choice from piles alone keeps the list, contract test
 `an_effects_cards_on_the_field_and_in_the_graveyard_are_clicked_there`); one in the Extra Deck keeps the list. A
-candidate in the opponent's hand keeps the list too: that hand is face down on the client, its cards aren't lit, and a
-click there answered blind (live, Confiscation, 2026-12-12). The list shows the faces of the opponent's hand cards
-MSG_CONFIRM_CARDS showed the player this turn (`seen_hand`), under the server's "Select the card(s) in your opponent's
-hand to discard." for the discard hint (the game's 501 says "in your hand"); contract test
-`a_choice_from_the_opponents_hand_is_the_card_list`. Live: Confiscation's list showed Kaiba's five cards face up, and
-the one picked (La Jinn) was discarded. An "up to" choice answered with fewer is finished by the right-click (`right_click_answer`:
+candidate in the opponent's hand is clicked there (the player's call, 2026-12-12: an effect on the opponent's hand acts
+on the hand, not a list). The cards MSG_CONFIRM_CARDS showed the player this turn (`seen_hand`) are held face up where
+they lie for the pick (`hand_opened`: their entries with rows, then HandOpen `0x14`) and turned back ahead of the answer
+(HandOpen with flag 0); the engine's MSG_SHUFFLE_HAND after the look (Confiscation's `Duel.ShuffleHand`) is shown as a
+HandShuffle even when the engine kept the order, and those cards are no longer `seen_hand`. Contract test
+`a_choice_from_the_opponents_hand_is_made_on_the_hand`. Live: Confiscation turned Kaiba's four cards face up in his
+hand, lit (the hand's pulsing glow); a click on Blue-Eyes White Dragon discarded it and the rest turned back. The list's
+title for that case stays the server's "Select the card(s) in your opponent's hand to discard." (the game's 501 says
+"in your hand"). An "up to" choice answered with fewer is finished by the right-click (`right_click_answer`:
 the picks so far, once at least `min`; none picked and `can_cancel`, it backs out). A candidate in a pile is picked on
 its pile (several there: a list of them). The chat line says what the right-click does. Contract test
 `the_right_click_finishes_or_cancels_a_pick_on_the_field_and_opens_no_list`. Contract test `an_effects_one_target_is_picked_on_the_field`

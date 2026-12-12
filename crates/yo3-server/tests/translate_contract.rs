@@ -4349,10 +4349,11 @@ fn an_effects_cards_on_the_field_and_in_the_graveyard_are_clicked_there() {
 }
 
 #[test]
-fn a_choice_from_the_opponents_hand_is_the_card_list() {
-    // Confiscation (2026-12-12, live): the choice of a card in the opponent's hand went to the clicks, but that hand is
-    // face down on the client (MSG_CONFIRM_CARDS shows it for a moment) and its cards weren't lit: the player clicked a
-    // card back blind. The list, with the faces of the cards the engine showed the player.
+fn a_choice_from_the_opponents_hand_is_made_on_the_hand() {
+    // The player's call (2026-12-12): an effect on the opponent's hand acts on the hand itself, never a list. Confiscation
+    // shows the hand (MSG_CONFIRM_CARDS), then asks for a card of it: each shown card gets its table entry with its row
+    // and HandOpen {player, 1, uid} holds it face up where it lies (uid 0 when it is the whole hand); Confirm on each; a
+    // click on one answers, and HandOpen {player, 0, uid} turns them back ahead of what follows. A card never shown stays face down (no entry, no open).
     let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
@@ -4360,35 +4361,49 @@ fn a_choice_from_the_opponents_hand_is_the_card_list() {
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
     let hand = |seq: u32, cid: u32| json!({ "code": cid, "cid": cid, "controller": 1, "location": 2, "sequence": seq, "position": 10 });
     let pick = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": [hand(0, 4200), hand(1, 4201)] });
-    let out = client_commands(t.prompt(&pick));
-    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(2).collect();
-    assert_eq!(rows, [0, 0], "never shown: card backs");
-    // Shown to the player first (Confiscation's MSG_CONFIRM_CARDS): the list shows their faces, under its own title (the
-    // game's 501 says "in your hand").
     t.events(&[json!({ "type": 31, "player": 0, "cards": [hand(0, 4200), hand(1, 4201)] })]);
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 501 })]);
-    let out = t.prompt(&pick);
-    assert_eq!(server_texts(&out).iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>(), ["Select the card(s) in your opponent's hand to discard."]);
-    let out = client_commands(out);
-    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(2).collect();
-    assert_eq!(rows, [200, 201], "their faces: {out:?}");
-    // The next turn they are backs again.
+    let Prompt::Client(raw) = t.prompt(&pick) else { panic!("picked on the hand") };
+    let out = client_commands(Prompt::Client(raw.clone()));
+    let opened: Vec<_> = out.iter().filter(|(id, _)| *id == 0x14).collect();
+    // The whole hand shown: one HandOpen for it (uid 0; per card, live, the last of five stayed a card back).
+    assert_eq!(opened, [&(0x14, [1, 1, 0, 0])], "the hand held face up: {out:?}");
+    assert_eq!(out.iter().filter(|(id, _)| *id == 1000).count(), 2, "each card's entry with its row: {out:?}");
+    assert!(!out.iter().any(|(id, _)| *id == 0x3F2), "no list: {out:?}");
+    assert_eq!(command_bits(&raw[raw.len() - 2..]), [(1 | 11 << 8, 1 << 11), (1 | 11 << 8 | 1 << 16, 1 << 11)]);
+    // The second card clicked: the answer, the hand face down again ahead of the events.
+    assert_eq!(t.command(CardCommand { command: 11, player: 1, zone: 11, index: 1 }), Some(Prompt::Answer(json!({ "type": 5, "indicies": [1] }))));
+    let after: Vec<_> = t.events(&[]).iter().map(cmd).filter(|(id, _)| *id == 0x14).collect();
+    assert_eq!(after.len(), 2, "turned back: {after:?}");
+    assert!(after.iter().all(|(_, p)| p[1] == 0));
+    // Shuffled after the look (Duel.ShuffleHand): on screen, even in the order it had; a second shuffle in that order
+    // isn't (the player no longer knows the places).
+    let shuffle = json!({ "type": 33, "player": 1, "cards": [], "cids": [4200, 4201] });
+    let ids = |t: &mut Translator| t.events(std::slice::from_ref(&shuffle)).iter().map(cmd).map(|(id, _)| id).collect::<Vec<_>>();
+    assert!(ids(&mut t).contains(&0x12), "the looked-at hand shuffled");
+    assert!(!ids(&mut t).contains(&0x12));
+    // Never shown (a new turn): no entry, no open, still clicked on the hand.
     t.events(&[json!({ "type": 40, "player": 1 })]);
     let out = client_commands(t.prompt(&pick));
-    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(2).collect();
-    assert_eq!(rows, [0, 0]);
+    assert!(!out.iter().any(|(id, _)| *id == 0x14 || *id == 0x3F2), "{out:?}");
 }
 
 #[test]
-fn a_random_pick_gets_the_lock_on_where_it_lies() {
+fn a_random_pick_runs_along_the_hand_and_stops_on_its_card() {
     // Delinquent Duo (2026-12-12, live): the opponent's randomly picked card went to the Graveyard with nothing to show
-    // which. MSG_RANDOM_SELECTED puts the lock-on cursor (CardLockon 0x19 {player, zone | index << 8}) on it, a face-down
-    // hand card included, as a target's but with no target marker and no face shown.
+    // which. MSG_RANDOM_SELECTED of a hand card runs the lock-on cursor (CardLockon 0x19 {player, zone | index << 8})
+    // along the hand twice and stops it on the card (the player's call): a face-down card's, with no face shown.
     let (mut t, _) = translator();
-    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }, { "cid": 4202 }] })]);
     let out: Vec<_> = t.events(&[json!({ "type": 81, "player": 0,
         "cards": [{ "controller": 1, "location": 2, "sequence": 1, "position": 10 }] })]).iter().map(cmd).collect();
-    assert_eq!(out, [(0x19, [1, 11 | 1 << 8, 0, 0])]);
+    let walked: Vec<_> = out.iter().map(|(id, p)| (*id, p[0], p[1] & 0xFF, p[1] >> 8)).collect();
+    let steps = [0, 1, 2, 0, 1, 2, 0, 1].map(|i| (0x19, 1, 11, i));
+    assert_eq!(walked, steps);
+    // Elsewhere (a card on the field, the client's monster zone 2): its lock-on alone.
+    t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 4, 2, 1) })]);
+    let out: Vec<_> = t.events(&[json!({ "type": 81, "player": 0, "cards": [loc(1, 4, 2, 1)] })]).iter().map(cmd).collect();
+    assert_eq!(out, [(0x19, [1, 2, 0, 0])]);
 }
 
 #[test]

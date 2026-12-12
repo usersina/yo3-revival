@@ -31,11 +31,6 @@ impl Translator {
             let key = self.pick_key(card)?;
             let place = self.engine_place(card)?;
             on_table |= place.zone < zone::EXTRA;
-            // The opponent's hand is face down on the client (an effect shows it for a moment, MSG_CONFIRM_CARDS): its
-            // cards were lit nowhere and clicked blind (live, Confiscation, 2026-12-12). The list shows their faces.
-            if place.zone == zone::HAND && self.side(card.controller) != CLIENT {
-                return None;
-            }
             // An effect's cards are clicked in the hand, on the field and on the Graveyard and banished piles (with the
             // Tributes' pile click, 2026-12-12); one in the Extra Deck keeps the list, which shows it face up.
             if matches!(ask, Ask::Card(_) | Ask::UnselectCard(_)) && place.zone == zone::EXTRA {
@@ -94,6 +89,7 @@ impl Translator {
         if banner {
             out.extend(self.ritual_banner(ask, &[]));
         }
+        out.extend(self.hand_opened(&cards));
         out.extend(self.pick_map(&cards, right_click_works(ask)));
         Some(out)
     }
@@ -172,7 +168,11 @@ impl Translator {
         if done {
             let marked = matches!(ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
             if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
-                self.ahead.extend(self.picks_cleared(banner));
+                let cleared = self.picks_cleared(banner);
+                self.ahead.extend(cleared);
+            } else {
+                let closed = self.hand_closed();
+                self.ahead.extend(closed);
             }
             self.asking = Asking::Prompt;
             self.pending = None;
@@ -226,7 +226,11 @@ impl Translator {
         };
         let marked = matches!(&ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
         if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
-            self.ahead.extend(self.picks_cleared(banner));
+            let cleared = self.picks_cleared(banner);
+            self.ahead.extend(cleared);
+        } else {
+            let closed = self.hand_closed();
+            self.ahead.extend(closed);
         }
         self.asking = Asking::Prompt;
         self.pending = None;
@@ -261,12 +265,47 @@ impl Translator {
     }
 
     /// Clearing what the picks left on the client: the marks (Reset, which also closes the banner) and the banner's count.
-    fn picks_cleared(&self, banner: bool) -> Vec<Message> {
+    fn picks_cleared(&mut self, banner: bool) -> Vec<Message> {
         let mut out = vec![command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0])];
         if banner {
             out.push(command(cmd::COUNTS, [0, 0, 0, 0]));
         }
+        out.extend(self.hand_closed());
         out
+    }
+
+    /// The opponent's hand cards among the candidates that the engine showed the player (`seen_hand`: Confiscation's
+    /// MSG_CONFIRM_CARDS), held face up where they lie for the pick (the player's call, 2026-12-12: the choice is made
+    /// on the hand, not in a list): each card's table entry with its row (the face comes from it), then HandOpen.
+    fn hand_opened(&mut self, cards: &[Loc]) -> Vec<Message> {
+        let mut out = vec![];
+        let mut opened = vec![];
+        for card in cards {
+            let Some(place) = self.engine_place(card).filter(|p| p.zone == zone::HAND && p.player != CLIENT) else { continue };
+            let Some(c) = self.sides[place.player as usize].zones.get(&zone::HAND).and_then(|h| h.get(place.index)).copied() else { continue };
+            if !self.seen_hand.contains(&c.uid) || self.opened_hand.contains(&(place.player, c.uid)) {
+                continue;
+            }
+            out.push(Cmd::Card { uid: c.uid, open: false, row: c.row as u32, place: table_place(place.player, zone::HAND, place.index) }.message());
+            opened.push((place.player, c.uid));
+        }
+        // The whole hand shown (Confiscation): one HandOpen for it (uid 0). Per card, the last of five stayed a card
+        // back (live, 2026-12-12).
+        let whole = opened.first().map(|&(p, _)| p).filter(|&p| {
+            let hand = self.sides[p as usize].zones.get(&zone::HAND).map_or(&[][..], Vec::as_slice);
+            !hand.is_empty() && hand.iter().all(|c| opened.contains(&(p, c.uid)))
+        });
+        match whole {
+            Some(p) => out.push(command(cmd::HAND_OPEN, [p, 1, 0, 0])),
+            None => out.extend(opened.iter().map(|&(p, uid)| command(cmd::HAND_OPEN, [p, 1, uid, 0]))),
+        }
+        self.opened_hand.extend(opened);
+        out
+    }
+
+    /// The opponent's hand cards `hand_opened` held face up, face down again.
+    fn hand_closed(&mut self) -> Vec<Message> {
+        std::mem::take(&mut self.opened_hand).into_iter().map(|(p, uid)| command(cmd::HAND_OPEN, [p, 0, uid, 0])).collect()
     }
 
     /// The Ritual banner over the field: the count first (the banner reads it as it opens), the sum's text and its stars.

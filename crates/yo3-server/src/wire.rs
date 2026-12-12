@@ -33,6 +33,11 @@ pub mod cmd {
         CARD_LOSE = 0x23,
         /// HandShow {player, index}: a hand card shows its face (DuelCardManager 0x4FF15C).
         HAND_SHOW = 0x13,
+        /// HandOpen {player, open, uid}: a hand card held face up (open 1) or face down again (0); uid 0 is the whole
+        /// hand. DuelCardManager 0x4FF000 case 0x14 sets or clears the card's face-up bit 0x4000 at +0x82, which the
+        /// state ending each re-place (0x4FBF30) leaves face up; the face comes from the card's table entry, so a hidden
+        /// card needs its row first. HandShow (0x13) plays a lift and turns the card back.
+        HAND_OPEN = 0x14,
         /// HandShuffle {player}: the client rebuilds the player's hand from its card table, index by index (the card at
         /// (player, hand, i) by 0x523DF0, its object by uid 0x500470; DuelCardManager 0x4FF000 case 0x12). Every index
         /// below the hand's count needs an entry, or the client stops with an error state (0x1200).

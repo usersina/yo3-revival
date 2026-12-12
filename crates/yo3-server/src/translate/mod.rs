@@ -565,6 +565,8 @@ pub struct Translator {
     /// The opponent's hand cards the engine showed the client (MSG_CONFIRM_CARDS: Confiscation), by uid, until the
     /// turn ends: a card list shows their faces (`list_row`), as the player saw them.
     seen_hand: Vec<u32>,
+    /// The opponent's hand cards a pick holds face up (HandOpen), {player, uid}: turned back ahead of the answer.
+    opened_hand: Vec<(u32, u32)>,
     /// The Field Spells the client has a field picture for (`GameData::field_pictures`, and the added Field Spells, whose
     /// picture the launcher puts in its folder: EDOPro's, else a clear one): another one changes the field to the plain
     /// board rather than white. Empty: every Field Spell's id is sent.
@@ -828,6 +830,7 @@ impl Translator {
             result: None,
             hidden,
             seen_hand: vec![],
+            opened_hand: vec![],
             field_pictures: Default::default(),
             lang: 1,
             card_names: Default::default(),
