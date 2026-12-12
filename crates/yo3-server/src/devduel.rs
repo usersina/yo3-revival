@@ -195,6 +195,19 @@ impl Runner {
                     continue;
                 }
             }
+            // A chance listing the power beside real effects (an End Phase's forced list with Swords of Revealing Light's
+            // count): the player sees only theirs. The power, a continuous free-chain effect, is the core's last, so the
+            // indexes before it stay the engine's; anywhere else the list is left whole. Alone it is `answer`'s.
+            if m["type"] == yo3_ocg::msg::SELECT_CHAIN && m["player"].as_u64() == Some(self.team) {
+                let power = |s: &Json| s["description"].as_u64() == Some(DESC);
+                if let Some(selects) = m["selects"].as_array()
+                    && selects.len() > 1 && selects.last().is_some_and(power) && !selects[..selects.len() - 1].iter().any(power) {
+                    let mut m = m.clone();
+                    m["selects"] = Json::Array(selects[..selects.len() - 1].to_vec());
+                    out.push(m);
+                    continue;
+                }
+            }
             out.push(m.clone());
         }
         out
@@ -475,5 +488,23 @@ mod tests {
         r.push(vec![Command::Draw { opp: false, count: 2 }]);
         assert_eq!(r.answer(&chance), Some(json!({"type": 8, "index": 0})));
         assert_eq!(r.answer(&json!({"type": 16, "player": 1, "selects": [{"description": 5}]})), None, "a card's chain: the player's");
+    }
+
+    /// An End Phase's forced list holds Swords of Revealing Light's count and the power (a continuous free-chain effect,
+    /// the core's last): the player saw a face-down card beside Swords and had to pick one (2026-12-12). Without the
+    /// power the list is Swords alone, which needs no choice; the indexes before it stay the engine's.
+    #[test]
+    fn the_power_leaves_a_list_of_real_effects() {
+        let mut r = Runner::new(1);
+        let mixed = json!({"type": 16, "player": 1, "forced": true, "selects": [{"code": 72302403, "description": 0}, {"code": 0, "description": DESC}]});
+        let shown = r.filter(std::slice::from_ref(&mixed));
+        assert_eq!(shown[0]["selects"], json!([{"code": 72302403, "description": 0}]));
+        assert_eq!(shown[0]["forced"], true);
+        let alone = json!({"type": 16, "player": 1, "selects": [{"description": DESC}]});
+        assert_eq!(r.filter(std::slice::from_ref(&alone)), vec![alone.clone()], "the power alone: its own answer (`answer`)");
+        let theirs = json!({"type": 16, "player": 0, "selects": [{"description": 5}, {"description": DESC}]});
+        assert_eq!(r.filter(std::slice::from_ref(&theirs)), vec![theirs.clone()], "another team's list is left as it is");
+        let first = json!({"type": 16, "player": 1, "selects": [{"description": DESC}, {"description": 5}]});
+        assert_eq!(r.filter(std::slice::from_ref(&first)), vec![first.clone()], "not last: the indexes would move");
     }
 }
