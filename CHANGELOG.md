@@ -52,8 +52,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Cards that count turns show the count.** Swords of Revealing Light shows how many of your opponent's turns have
   passed (1, 2, then 3 as it leaves), and Wave-Motion Cannon how many of your Standby Phases, as a turn icon with the
   number on the card, as the original game showed it. Future Fusion, Dark Snake Syndrome and other cards that count
-  turns on the field show theirs too, and Final Countdown pops its count up from the Graveyard at the end of each
-  turn.
+  turns on the field show theirs too, Final Countdown pops its count up from the Graveyard at the end of each
+  turn, and Gold Sarcophagus both of its counts.
 - **A Graveyard card you take back goes back under the pile.** Picking a card buried in your Graveyard shows it on
   top; taking it back (or cancelling) now puts the pile's real top card back on top.
 - **Big choices work like small ones.** With more than 16 cards to pick from, only the cards that still fit stay lit,

@@ -2174,13 +2174,14 @@ The engine has no message for it: its field report carries `turn_counts` {contro
 cards on the field, in the Graveyards and banished whose `Card.SetTurnCounter` count is not 0
 (`crates/yo3-engine/src/query.cpp` `YO3_DuelTurnCounts`). The server sends a field card's count when it changes, without
 the `0x3F5` and `0x3E8` (the case reads neither), and 0 when a card still on the field starts over. An off-field card's
-count (Final Countdown's in the Graveyard, Gold Sarcophagus' banished card's: EDOPro counts on that card, Konami on
-Gold Sarcophagus) gets its card table entry (`0x3E8`, at its pile index) and then `0x25` with zone `0x10`, when it
+count (Final Countdown's and Gold Sarcophagus' in the Graveyard: ProjectIgnis counts Gold Sarcophagus' on the banished
+card, so our override `engine/overrides/c75500286.lua` keeps it on Gold Sarcophagus, as Konami showed it) gets its card table entry (`0x3E8`, at its pile index) and then `0x25` with zone `0x10`, when it
 changed while the card was already off the field: the core never clears a count, so Swords of Revealing Light reaches
-the Graveyard with its 3 and gets no pop-up (translate `sync_turn_counts`). Gold Sarcophagus' second count is made as
-its card goes to the hand, so only the first shows. **Confirmed** live (2026-12-12, NPC duel): Swords of Revealing Light
-and Wave-Motion Cannon showed an hourglass with "1" at their left edge after the opponent's End Phase; Final Countdown's
-Graveyard counts (1, 2) were sent, its pop-up not caught on a screenshot.
+the Graveyard with its 3 and gets no pop-up (translate `sync_turn_counts`), and a card that went out of the report's
+sight (a hand) is remembered with its count, so back in a pile with the same one it gets none. **Confirmed** live
+(2026-12-12, NPC duels): Swords of Revealing Light and Wave-Motion Cannon showed an hourglass with "1" at their left
+edge; Final Countdown's and Gold Sarcophagus' pop-ups showed the card with an hourglass and "01" sweeping across the
+field (Final Countdown 1 to 4, Gold Sarcophagus 1 and 2).
 
 The server translates EDOPro's MSG_ADD_COUNTER / MSG_REMOVE_COUNTER {counter_type, controller, location, sequence,
 count} on a field card to `0x27`, the kind by name from EDOPro's counter ids (strings.conf; the id keeps

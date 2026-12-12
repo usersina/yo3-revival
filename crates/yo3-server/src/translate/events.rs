@@ -1802,6 +1802,7 @@ impl Translator {
     /// pop-up on the card: its card table entry, then the count with zone 0x10 (DuelScene 0x514B87 shows the last
     /// entry's card). The core keeps a card's count when it leaves the field (Swords of Revealing Light leaves with its
     /// 3), so a count is popped up only for a card that was already off the field, or had none, at the last report.
+    /// `turn_counts` remembers every count reported since, the cards gone out of the report's sight included.
     fn sync_turn_counts(&mut self, counts: &[TurnCount]) -> Vec<Message> {
         // uid -> (place, count, on the field, the card table entry for an off-field card).
         let mut now: HashMap<u32, (u32, u32, bool, Option<Message>)> = HashMap::new();
@@ -1826,12 +1827,18 @@ impl Translator {
             })
         };
         let mut out = vec![];
-        // Counts that went back to 0: off the label of a card still on the field.
+        // Counts no longer reported: a card still on the field went back to 0 (off its label); any other card went where
+        // the report doesn't look (a hand, a Deck) and keeps its count in the core, so it is remembered as off the field:
+        // back in a pile with the same count it gets no pop-up (Gold Sarcophagus' card discarded with its 2).
         let gone: Vec<(u32, (u32, bool))> = self.turn_counts.iter().filter(|(u, _)| !now.contains_key(u)).map(|(&u, &v)| (u, v)).collect();
         for (uid, (count, field)) in gone {
-            self.turn_counts.remove(&uid);
-            if let Some(place) = on_field(self, uid).filter(|_| count > 0 && field) {
-                out.push(command(cmd::TURN_COUNT, [place, 0, uid, 0]));
+            match on_field(self, uid) {
+                Some(place) if count > 0 && field => {
+                    out.push(command(cmd::TURN_COUNT, [place, 0, uid, 0]));
+                    self.turn_counts.insert(uid, (0, true));
+                }
+                Some(_) => {}
+                None => { self.turn_counts.insert(uid, (count, false)); }
             }
         }
         let mut changed: Vec<_> = now.into_iter().filter(|(uid, (_, c, field, _))| self.turn_counts.get(uid) != Some(&(*c, *field))).collect();

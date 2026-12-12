@@ -977,6 +977,26 @@ fn final_countdown_pops_up_its_count_from_the_graveyard() {
     clean(&s);
 }
 
+/// Gold Sarcophagus: "Remove from play 1 card from your Deck, face-up. During your second Standby Phase after this
+/// card's activation, add that card to your hand." Konami's server popped its count up on Gold Sarcophagus in the
+/// Graveyard, 1 and then 2 (its logs: 0x25 zone 0x10 after Gold Sarcophagus' 0x3E8 at Graveyard place 0xE). ProjectIgnis
+/// counts on the banished card, whose 2 comes as it goes to the hand, so only its 1 showed (engine/overrides).
+#[test]
+fn gold_sarcophagus_pops_up_both_counts_on_itself() {
+    let sarcophagus = card("Gold Sarcophagus");
+    let Some(mut s) = start([(&deck_with(&[sarcophagus]), &[]), (&[WARWOLF; 40], &[])]) else { return };
+    s.run(&[Activate(sarcophagus)]).unwrap();
+    assert_eq!(s.count(0, "grave", sarcophagus), 1, "{}", s.state());
+    assert_eq!(until_counted(&mut s, 2), [1, 2], "{}", s.context());
+    for _ in 0..2 { s.run(&[EndTurn]).unwrap(); }
+    assert_eq!(s.turn_counts(0).len(), 2, "the banished card, back in a pile later, keeps no count to show: {:?}", s.turn_counts(0));
+    for seat in 0..2 {
+        assert!(s.popups(seat).iter().all(|&place| place >> 8 & 0xFF == 0xE), "on the Graveyard's card, seat {seat}: {:?}", s.popups(seat));
+        assert_eq!(s.popups(seat).len(), 2, "seat {seat}");
+    }
+    clean(&s);
+}
+
 /// Ends turns until seat 0's client was given `n` turn counts (at most eight turns); the counts given.
 fn until_counted(s: &mut Scenario, n: usize) -> Vec<u32> {
     for _ in 0..8 {

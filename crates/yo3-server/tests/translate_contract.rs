@@ -4566,3 +4566,22 @@ fn an_attack_an_effect_makes_is_aimed_from_its_monster_on_the_field() {
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 549 })]);
     assert_eq!(client_commands(t.prompt(&select)).last().map(|&(id, _)| id), Some(0x37));
 }
+
+/// The core never clears a turn count, and the field report doesn't look in hands: a card that popped up its count in
+/// the Graveyard, went to the hand and came back with the same count showed it again (Gold Sarcophagus' card,
+/// discarded at the End Phase with its 2, 2026-12-12). A count is popped up only when it changed.
+#[test]
+fn a_card_back_in_its_pile_with_the_same_count_pops_up_nothing() {
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
+    let field = |counts: serde_json::Value| json!({ "type": "field", "monsters": [], "turn_counts": counts });
+    let counted = json!([{ "controller": 0, "location": 16, "sequence": 0, "count": 2 }]);
+    let popped = |out: &[Message]| cmds(out).into_iter().filter(|c| c.0 == 0x25).count();
+    assert_eq!(popped(&t.events(&[field(counted.clone())])), 1, "the count arrives in the Graveyard: a pop-up");
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 16, 0, 1), "to": loc(0, 2, 0, 10) }), field(json!([]))]);
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
+    assert_eq!(popped(&t.events(&[field(counted)])), 0, "back with the 2 it had");
+    let three = json!([{ "controller": 0, "location": 16, "sequence": 0, "count": 3 }]);
+    assert_eq!(popped(&t.events(&[field(three)])), 1, "a new count still pops up");
+}

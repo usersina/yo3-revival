@@ -376,7 +376,8 @@ and boosted ATK when Snatch Steal changes its controller.
 
 Cards that count turns show the count on the card: Swords of Revealing Light counts your opponent's turns (it leaves at
 the third), and Wave-Motion Cannon counts your Standby Phases (it deals 1000 damage for each when you send it). Final
-Countdown shows its count from the Graveyard at the end of each turn.
+Countdown shows its count from the Graveyard at the end of each turn, and Gold Sarcophagus shows 1 and then 2 at your
+Standby Phases, the second as the card it removed comes back to your hand.
 
 To add a friend, open their Player Information (click them in player search) and press Send Friend Request; they
 get a friends icon at the top left, and accepting adds you to each other's lists. Main Menu → Friend List shows all your

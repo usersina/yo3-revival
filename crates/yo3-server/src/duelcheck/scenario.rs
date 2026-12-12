@@ -417,6 +417,11 @@ impl Scenario {
         self.views[seat].1.turn_counts()
     }
 
+    /// The table place of the card each off-field count popped up on, on seat `seat`'s client.
+    pub fn popups(&self, seat: usize) -> &[u32] {
+        self.views[seat].1.popups()
+    }
+
     /// Card choices (targets, discards, Tributes) take these cards first, (controller, Konami id), when they are on offer:
     /// "Brionac returns the opponent's monster, not itself". Either team's choices; the default answer fills the rest.
     pub fn prefer(&mut self, picks: &[(usize, u16)]) {

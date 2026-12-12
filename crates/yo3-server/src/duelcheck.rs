@@ -102,6 +102,10 @@ pub struct ClientModel {
     relations: Vec<(u32, u32, u32)>,
     /// Every turn count the server put on a card (0x25), in order: (place `player | zone << 8`, count).
     turn_counts: Vec<(u32, u32)>,
+    /// The table place of the last card entry (1000), and for each off-field count (zone 0x10) the place of the card it
+    /// pops up on (DuelScene's last 0x3E8, 0x514B87).
+    last_entry: u32,
+    popups: Vec<u32>,
     /// Per player, the per-zone counts (0x5240F0) and the piles' shown counts, Extra Deck to banished.
     counts: [[i64; 4]; 2],
     piles: [[i64; 4]; 2],
@@ -120,6 +124,11 @@ impl ClientModel {
     /// `player | zone << 8`.
     pub fn turn_counts(&self) -> &[(u32, u32)] {
         &self.turn_counts
+    }
+
+    /// The table place (`player | zone << 8 | index << 16`) of the card each off-field count popped up on.
+    pub fn popups(&self) -> &[u32] {
+        &self.popups
     }
 
     pub fn relations(&self) -> &[(u32, u32, u32)] {
@@ -146,6 +155,8 @@ impl ClientModel {
             profile_seen: Default::default(),
             counters: HashMap::new(),
             turn_counts: vec![],
+            last_entry: 0,
+            popups: vec![],
             turn: (first as usize, 1), phase: None,
             engine_turn: (first as usize, 0), engine_phase: None,
             coverage_gaps: HashSet::new(),
@@ -287,6 +298,7 @@ impl ClientModel {
                         so the client frames it as the wrong player's", place & 1));
                 }
                 self.table.insert(uid, place);
+                self.last_entry = place;
                 self.note(format!("1000 {{uid {uid}, row {row}, place {place:#x}}}"));
             }
             Cmd::Move { uid, from, to, .. } => {
@@ -357,6 +369,7 @@ impl ClientModel {
                 let (p, z) = ((p1 & 1) as usize, (p1 >> 8 & 0xFF) as usize);
                 self.note(format!("0x25 {{{p1:#x}, {p2}}}"));
                 if z != crate::wire::OFF_FIELD as usize && self.slots[p].get(z).copied().flatten().is_none() { self.problem(format!("turn count at empty player {p} zone {z}")); }
+                if z == crate::wire::OFF_FIELD as usize { self.popups.push(self.last_entry); }
                 self.turn_counts.push((p1, p2));
             },
             cmd::HAND_SHUFFLE => {
