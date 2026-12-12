@@ -74,6 +74,11 @@ yo3-tunnel = { path = "crates/yo3-tunnel" }
 
 # The 3D figures (parts composed on a donor, portraits rendered in software, thirty-four of them in the added-cards tests)
 # are far too slow unoptimised.
+# Line numbers only: backtraces keep their file:line, and the test programs (each with the whole server in it) are a
+# fraction of the size. With full debug info target/debug grew past 150 GB and filled the disk twice (2026-12-12).
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package.yo3-data]
 opt-level = 2
 
