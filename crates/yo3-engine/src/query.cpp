@@ -117,3 +117,25 @@ extern "C" void* YO3_DuelRelations(OCG_Duel ocg_duel, uint32_t* length) {
 		return relations.empty() ? nullptr : relations.data();
 	});
 }
+
+// The turn counts of the cards on the field, in the Graveyards and banished (`Card.SetTurnCounter`: Swords of Revealing
+// Light's turns, Wave-Motion Cannon's Standby Phases, Final Countdown's in the Graveyard, Gold Sarcophagus' banished
+// card's), which no message reports, for the client's turn count on the card (the server's `sync_turn_counts`,
+// docs/protocol.md "Turn counts"): 4 bytes each, {controller, location, sequence, count (at most 255)}, for the cards
+// whose count is not 0. The core never clears a count, so a card that left the field keeps its last one.
+namespace {
+std::vector<uint8_t> turn_counts;
+}
+
+extern "C" void* YO3_DuelTurnCounts(OCG_Duel ocg_duel, uint32_t* length) {
+	auto* pduel = static_cast<duel*>(ocg_duel);
+	turn_counts.clear();
+	for(auto& p : pduel->game_field->player)
+		for(auto* zone : { &p.list_mzone, &p.list_szone, &p.list_grave, &p.list_remove })
+			for(auto* c : *zone)
+				if(c && c->turn_counter)
+					turn_counts.insert(turn_counts.end(), { c->current.controler, static_cast<uint8_t>(c->current.location),
+						static_cast<uint8_t>(c->current.sequence), static_cast<uint8_t>(std::min<uint16_t>(c->turn_counter, 255)) });
+	*length = static_cast<uint32_t>(turn_counts.size());
+	return turn_counts.empty() ? nullptr : turn_counts.data();
+}

@@ -2156,7 +2156,31 @@ Bushido, 7 D, 8 Shine, 9 Gate, 10 Worm, 11 Morph, 12 Flower, 13 Plant, 14 Speed,
 Magic Reflector, 37 A-, 38 "Counter", 39 Venom, 40 Fog, 41 Protection, 42 Wedge, 43 Guard; 1 reads "counter"). The
 client empties a card's counters only when it lands or turns face down on the field (`0x4FBF30`, `0x4FBE50` →
 `0x4FB770`); a label loses its icons when its card moves (`removeAllCounter`). `0x25` (key -1) and `0x28` (key -2,
-`param3` low byte) set two special entries (meaning **open**, not sent).
+`param3` low byte) set two special entries: see **Turn counts** below.
+
+**Turn counts.** `0x25` {`param1` the place `player | zone << 8`, `param2` the count, `param3` the card's uid (unread),
+`param4` 0} sets a field card's turn count (DuelCardManager `0x4FF000` case `0x25` at `0x4FFBAD`, zones 0–`0xA`, an
+empty zone skipped): the count is set, not added (`0x4FB730` with key -1; 0 erases it), then effect mode 5 and sound
+`0x5C`. The label draws it (`0x4FC7E0` → `setProp(8, -1, 0, count)`): the fieldinfo movie's `TurnCounterIcon` with the
+number (`DefineSprite_67` `createIcon`); the card info panel skips negative keys (`0x4551DB`), so it isn't listed there.
+The client empties it when the card lands or turns face down (`0x4FBF30`, `0x4FBE50`). With zone byte `0x10` the
+command goes to DuelScene instead (`0x514290` case `0x25`, `0x514B87`): a count on the card of the last `0x3E8` record,
+shown on a spare card with effect `0xBD` (a card off the field: Gold Sarcophagus and Final Countdown in Konami's logs). `0x28` {player, zone, `param3` low byte the count} is the same with key -2 (`DeathCounterIcon`, sound
+`0xDC`, no zone or empty-slot check; never in the logs, **not sent**). Konami's logs (84 `0x25`): Final Countdown 30,
+Gold Sarcophagus 16 (both the `0x10` form), Swords of Revealing Light 13 (1–3 after the opponent's End Phase), Wave-Motion
+Cannon 9 (1–4 after its controller's Standby Phase), Future Fusion 8, Dark Snake Syndrome 6, Different Dimension Capsule
+2, each after the phase change (`0x5`, `0x26`), with a `0x3F5` and the card's `0x3E8` record before it, and never a 0.
+The engine has no message for it: its field report carries `turn_counts` {controller, location, sequence, count}, the
+cards on the field, in the Graveyards and banished whose `Card.SetTurnCounter` count is not 0
+(`crates/yo3-engine/src/query.cpp` `YO3_DuelTurnCounts`). The server sends a field card's count when it changes, without
+the `0x3F5` and `0x3E8` (the case reads neither), and 0 when a card still on the field starts over. An off-field card's
+count (Final Countdown's in the Graveyard, Gold Sarcophagus' banished card's: EDOPro counts on that card, Konami on
+Gold Sarcophagus) gets its card table entry (`0x3E8`, at its pile index) and then `0x25` with zone `0x10`, when it
+changed while the card was already off the field: the core never clears a count, so Swords of Revealing Light reaches
+the Graveyard with its 3 and gets no pop-up (translate `sync_turn_counts`). Gold Sarcophagus' second count is made as
+its card goes to the hand, so only the first shows. **Confirmed** live (2026-12-12, NPC duel): Swords of Revealing Light
+and Wave-Motion Cannon showed an hourglass with "1" at their left edge after the opponent's End Phase; Final Countdown's
+Graveyard counts (1, 2) were sent, its pop-up not caught on a screenshot.
 
 The server translates EDOPro's MSG_ADD_COUNTER / MSG_REMOVE_COUNTER {counter_type, controller, location, sequence,
 count} on a field card to `0x27`, the kind by name from EDOPro's counter ids (strings.conf; the id keeps
@@ -2690,8 +2714,13 @@ picks make the choice (a sum by `sum_fits`; Tributes by their release values, wh
 lead to an answer are lit (`open_picks`, 2026-12-12): for a sum, those some fitting pick holding the picked ones has
 (`sum_open`), so an exact Ritual's banner never counts past its total (live, it closed there: its stars all lit) and an
 "or more" one never leaves a card to spare; for Tributes, those some Tribute of `min..=max` release values holds (a
-monster beside only Double Coston, for a Tribute of 2, is never lit). Past 16 candidates every one stays lit, and picks
-past the total get a chat line. A pile's list of several candidates is titled by the server ("Pick a card from the
+monster beside only Double Coston, for a Tribute of 2, is never lit). Up to 16 candidates every pick is tried; past
+that the sums the other cards can still add are counted (`sum_completes`, `tribute_open`), with the same answer (unit
+test against trying every pick; contract test `past_sixteen_candidates_only_the_cards_that_still_fit_stay_lit`).
+`sum_choice` past 16 candidates builds a fitting pick the same way: before 2026-12-12 it answered every card there, a
+pick the core refuses, so such a sum never reached the player. A buried Graveyard pick raised on its pile by GraveTop
+goes back under it when it is given back or the picks are cleared: GraveTop of the pile's own top card (contract test
+`a_buried_graveyard_pick_given_back_puts_the_piles_top_back`). A pile's list of several candidates is titled by the server ("Pick a card from the
 Graveyard."), naming the pile's picked ones ("Picked: …, pick it again to take it back"): the list's marks
 (`0x3F3`'s low bits, dlg_cardlist.swf's `CardAttr` frames `e0`–`e11`) are place and state icons, none a pick. The right-click no longer opens the card list (2026-12-11,
 the player's call: it only undid the clicks). `right_click_works` decides whether the map carries other-flag 6: a

@@ -166,11 +166,12 @@ pub fn sum_fits(s: &SelectSum, picked: &[usize]) -> bool {
 
 /// Which of MSG_SELECT_SUM's `selects` can still be picked with these (indices): each that some fitting pick holding
 /// all of them has ([`sum_fits`]), the picked ones among them. A card no fitting pick has would only lead past the
-/// total (an exact Ritual's) or leave a card to spare. None past 16 candidates (too many to try): any may be.
+/// total (an exact Ritual's) or leave a card to spare. Every pick is tried up to 16 candidates; past that, by counting
+/// the sums the other cards can still add ([`sum_completes`]), with the same answer.
 pub fn sum_open(s: &SelectSum, picked: &[usize]) -> Option<Vec<bool>> {
     let n = s.selects.len();
     if n > 16 {
-        return None;
+        return Some(sum_open_counted(s, picked));
     }
     let base: u32 = picked.iter().filter(|&&i| i < n).fold(0, |m, &i| m | 1 << i);
     let rest = !base & ((1u32 << n) - 1);
@@ -191,6 +192,84 @@ pub fn sum_open(s: &SelectSum, picked: &[usize]) -> Option<Vec<bool>> {
         sub = (sub - 1) & rest;
     }
     Some(open)
+}
+
+/// [`sum_open`] by counting: a card is open when the picks with it can be completed from the rest ([`sum_completes`]).
+pub fn sum_open_counted(s: &SelectSum, picked: &[usize]) -> Vec<bool> {
+    let n = s.selects.len();
+    let picked: Vec<usize> = picked.iter().copied().filter(|&i| i < n).collect();
+    (0..n)
+        .map(|i| {
+            let mut fixed = picked.clone();
+            if !fixed.contains(&i) {
+                fixed.push(i);
+            }
+            let rest: Vec<usize> = (0..n).filter(|j| !fixed.contains(j)).collect();
+            sum_completes(s, &fixed, &rest)
+        })
+        .collect()
+}
+
+/// Whether some of `rest` (indices into `selects`) added to `fixed` make a pick that fits ([`sum_fits`]): the reachable
+/// (cards added, sum, smallest level) states, cut where no further card could bring the sum back (past an exact total,
+/// or a card to spare in an "or more" one: the sum only grows and the smallest level only falls).
+pub fn sum_completes(s: &SelectSum, fixed: &[usize], rest: &[usize]) -> bool {
+    let values = |a: u64| -> Vec<u64> { [a & 0xFFFF, a >> 16].into_iter().filter(|v| *v > 0).collect() };
+    let smallest_of = |a: u64| values(a).into_iter().min().unwrap_or(0);
+    let target = s.amount;
+    let greater = s.select_max != 0;
+    let (min, max) = sum_bounds(s);
+    let min = min.min(s.selects.len());
+    let fixed_amounts: Vec<u64> = s.selects_must.iter().map(|c| c.amount).chain(fixed.iter().map(|&i| s.selects[i].amount)).collect();
+    let all_amounts = fixed_amounts.iter().copied().chain(rest.iter().map(|&i| s.selects[i].amount));
+    let cap = target + all_amounts.flat_map(values).max().unwrap_or(0);
+    // A state: (cards added from rest, sum, smallest level so far; u64::MAX for none yet).
+    let mut start = vec![];
+    let mut sums = vec![0u64];
+    for &a in &fixed_amounts {
+        let vs = values(a);
+        sums = sums.iter().flat_map(|s| if vs.is_empty() { vec![*s] } else { vs.iter().map(|v| s + v).collect() }).collect();
+        sums.sort_unstable();
+        sums.dedup();
+    }
+    let fixed_smallest = fixed_amounts.iter().map(|&a| smallest_of(a)).min().unwrap_or(u64::MAX);
+    for sum in sums {
+        start.push((0usize, sum, fixed_smallest));
+    }
+    let alive = |&(_, sum, small): &(usize, u64, u64)| {
+        if greater { small == u64::MAX || sum < target || sum - small.min(sum) < target } else { sum <= target }
+    };
+    let done = |&(k, sum, small): &(usize, u64, u64)| {
+        let count = fixed.len() + k;
+        (min..=max).contains(&count)
+            && if greater { sum >= target && (small == u64::MAX && sum >= target || sum - small.min(sum) < target) } else { sum == target }
+    };
+    let mut states: std::collections::HashSet<(usize, u64, u64)> = start.into_iter().filter(alive).collect();
+    if states.iter().any(done) {
+        return true;
+    }
+    for &i in rest {
+        let a = s.selects[i].amount;
+        let vs = values(a);
+        let small = smallest_of(a);
+        let mut next = states.clone();
+        for &(k, sum, smallest) in &states {
+            if fixed.len() + k + 1 > max {
+                continue;
+            }
+            for v in if vs.is_empty() { vec![0] } else { vs.clone() } {
+                let state = (k + 1, (sum + v).min(cap + 1), smallest.min(small));
+                if alive(&state) {
+                    if done(&state) {
+                        return true;
+                    }
+                    next.insert(state);
+                }
+            }
+        }
+        states = next;
+    }
+    false
 }
 
 /// Whether cards of these amounts (with the `selects_must`) count to MSG_SELECT_SUM's target: exactly, or with
@@ -217,8 +296,10 @@ pub fn sum_reached(s: &SelectSum, chosen: &[u64]) -> bool {
     sums.iter().any(|s| *s >= target && (all.is_empty() || s - smallest.min(*s) < target))
 }
 
-/// Indices into MSG_SELECT_SUM's `selects` that make its sum (see [`sum_reached`]), the fewest cards first; none
-/// that fits: every card, which the core refuses and the caller's repeated-prompt check then ends.
+/// Indices into MSG_SELECT_SUM's `selects` that make its sum (see [`sum_reached`]), the fewest cards first up to 16
+/// candidates, past that the first fitting pick in their order (before 2026-12-12 none was looked for there: the
+/// answer was every card); none that fits: every card, which the core refuses and the caller's repeated-prompt check
+/// then ends.
 pub fn sum_choice(s: &SelectSum) -> Vec<usize> {
     let selects: Vec<u64> = s.selects.iter().map(|c| c.amount).collect();
     let (min, max) = sum_bounds(s);
@@ -236,6 +317,65 @@ pub fn sum_choice(s: &SelectSum) -> Vec<usize> {
                 return (0..n).filter(|i| mask >> i & 1 == 1).collect();
             }
         }
+    } else if sum_completes(s, &[], &(0..n).collect::<Vec<_>>()) {
+        // Too many to try every pick: each card in turn is taken when a fitting pick with it can still be made from the
+        // cards after it (`sum_completes`), until the picks fit.
+        let mut picked = vec![];
+        for i in 0..n {
+            if sum_fits(s, &picked) {
+                break;
+            }
+            let mut with = picked.clone();
+            with.push(i);
+            if sum_completes(s, &with, &(i + 1..n).collect::<Vec<_>>()) {
+                picked = with;
+            }
+        }
+        if sum_fits(s, &picked) {
+            return picked;
+        }
     }
     (0..n.min(max)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::message::SumCard;
+
+    /// The counted check agrees with trying every pick, on random sums (exact and "or more", cards with two levels,
+    /// must-cards, card count bounds) and random picks: past 16 candidates it is all there is.
+    #[test]
+    fn counting_the_sums_lights_the_same_cards_as_trying_every_pick() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut next = |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        let card = |amount: u64| SumCard { amount, ..Default::default() };
+        for _ in 0..3000 {
+            let n = 1 + next(9) as usize;
+            let level = |next: &mut dyn FnMut(u64) -> u64| {
+                let low = 1 + next(8);
+                if next(5) == 0 { low | (1 + next(8)) << 16 } else { low }
+            };
+            let selects: Vec<SumCard> = (0..n).map(|_| card(level(&mut next))).collect();
+            let must: Vec<SumCard> = (0..next(3) / 2).map(|_| card(level(&mut next))).collect();
+            let min = next(3);
+            let max = if next(2) == 0 { 0 } else { min.max(1) + next(4) };
+            let s = SelectSum { select_max: next(2), amount: 2 + next(14), min, max, selects_must: must, selects, ..Default::default() };
+            let picked: Vec<usize> = (0..n).filter(|_| next(4) == 0).collect();
+            assert_eq!(sum_open(&s, &picked), Some(sum_open_counted(&s, &picked)), "{s:?} picked {picked:?}");
+            // Past 16 candidates `sum_choice` builds its pick by counting: it fits whenever some pick does (17 more cards
+            // only add picks while the card count's minimum, `min.min(n)`, stays).
+            let mut wide = s.clone();
+            wide.selects.extend((0..17).map(|_| card(20 + next(5))));
+            let some_fit = sum_choice(&s).len() <= n && sum_fits(&s, &sum_choice(&s));
+            if some_fit && s.min as usize <= n {
+                assert!(sum_fits(&wide, &sum_choice(&wide)), "{wide:?}");
+            }
+        }
+    }
 }

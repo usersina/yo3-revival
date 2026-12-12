@@ -625,6 +625,19 @@ pub struct Field {
     /// The lasting effects of field cards on face-up monsters (the native engine's; the old sidecar sent none).
     #[serde(default)]
     pub relations: Vec<FieldRelation>,
+    /// The turn counts (`Card.SetTurnCounter`: Swords of Revealing Light's, Wave-Motion Cannon's, Final Countdown's) of
+    /// the cards on the field, in the Graveyards and banished, those not 0 (the native engine's; the old sidecar sent none).
+    #[serde(default)]
+    pub turn_counts: Vec<TurnCount>,
+}
+
+/// A card's turn count in the field report.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct TurnCount {
+    pub controller: u64,
+    pub location: u64,
+    pub sequence: u64,
+    pub count: u64,
 }
 
 /// A field card's lasting effect on a face-up monster in the field report: `kind` is the client's marker type (3 a

@@ -83,6 +83,7 @@ unsafe extern "C" {
     fn YO3_DuelQueryLocation(duel: *mut c_void, length: *mut u32, info: *const QueryInfo) -> *mut c_void;
     fn YO3_DuelQueryField(duel: *mut c_void, length: *mut u32) -> *mut c_void;
     fn YO3_DuelRelations(duel: *mut c_void, length: *mut u32) -> *mut c_void;
+    fn YO3_DuelTurnCounts(duel: *mut c_void, length: *mut u32) -> *mut c_void;
 }
 
 /// A build without the core (`no_core`, see build.rs): the program says so instead of linking.
@@ -103,6 +104,7 @@ mod missing {
     pub unsafe fn YO3_DuelQueryLocation(_: *mut c_void, length: *mut u32, _: *const QueryInfo) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
     pub unsafe fn YO3_DuelQueryField(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
     pub unsafe fn YO3_DuelRelations(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
+    pub unsafe fn YO3_DuelTurnCounts(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
 }
 #[cfg(no_core)]
 use missing::*;
@@ -310,6 +312,14 @@ impl Duel {
         let mut length = 0;
         let buffer = unsafe { YO3_DuelRelations(self.handle, &mut length) };
         copy(buffer, length).as_chunks::<6>().0.to_vec()
+    }
+
+    /// The turn counts of the cards on the field, in the Graveyards and banished (`Card.SetTurnCounter`, src/query.cpp
+    /// `YO3_DuelTurnCounts`): four bytes each, {controller, location, sequence, count}, the cards whose count is not 0.
+    pub fn turn_counts(&mut self) -> Vec<[u8; 4]> {
+        let mut length = 0;
+        let buffer = unsafe { YO3_DuelTurnCounts(self.handle, &mut length) };
+        copy(buffer, length).as_chunks::<4>().0.to_vec()
     }
 }
 

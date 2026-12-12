@@ -4349,6 +4349,55 @@ fn a_piles_list_names_the_cards_already_picked_there() {
 }
 
 #[test]
+fn a_buried_graveyard_pick_given_back_puts_the_piles_top_back() {
+    // A pick under the Graveyard's top is shown on top (GraveTop 0x18, its own face-up object) so the pile shows the
+    // card a click there picks; given back, the pile's own top goes back on top (it stayed shown until the pile next
+    // changed before, 2026-12-12).
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
+    t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 1, 1) })]);
+    let grave = |seq: u32, cid: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": 16, "sequence": seq, "position": 1, "amount": 8 });
+    let sum = json!({ "type": 23, "player": 0, "amount": 16, "select_max": 0, "min": 0, "max": 0, "selects_must": [],
+        "selects": [grave(0, 4100), grave(1, 4101)] });
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 500 })]);
+    t.prompt(&sum);
+    let pile = CardCommand { command: 11, player: 0, zone: 14, index: 0 };
+    let grave_tops = |out: Prompt| client_commands(out).into_iter().filter(|c| c.0 == 0x18).map(|c| c.1).collect::<Vec<_>>();
+    // The list is newest first: its second card is the buried one.
+    t.command(pile);
+    t.pick(1);
+    let raised = grave_tops(t.dialog_result(1).expect("more to pick"));
+    let [[0, 14, buried, 0]] = raised[..] else { panic!("the buried card on top: {raised:?}") };
+    t.command(pile);
+    t.pick(1);
+    let back = grave_tops(t.dialog_result(1).expect("the clicks again"));
+    let [[0, 14, top, 0]] = back[..] else { panic!("the pile's top back: {back:?}") };
+    assert_ne!(top, buried);
+}
+
+#[test]
+fn past_sixteen_candidates_only_the_cards_that_still_fit_stay_lit() {
+    // Every pick used to be tried up to 16 candidates and every card stayed lit past that; the sums the other cards can
+    // still add are counted now, so 17 Level 4s and a Level 2 for an exact 6 light only the 2 after a 4.
+    let (mut t, _) = translator();
+    let drawn: Vec<serde_json::Value> = (0..18).map(|i| json!({ "cid": if i == 17 { 4102 } else { 4100 } })).collect();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": drawn })]);
+    let card = |seq: u32, cid: u32, level: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": 2, "sequence": seq, "position": 1, "amount": level });
+    let selects: Vec<serde_json::Value> = (0..18).map(|i| if i == 17 { card(i, 4102, 2) } else { card(i, 4100, 4) }).collect();
+    let sum = json!({ "type": 23, "player": 0, "amount": 6, "select_max": 0, "min": 0, "max": 0, "selects_must": [], "selects": selects });
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 500 })]);
+    let got = t.prompt(&sum);
+    let Prompt::Client(out) = got else { panic!("picked by clicks: {got:?}") };
+    assert_eq!(map_bits(&out).len(), 18);
+    let hand = |index: u32| CardCommand { command: 11, player: 0, zone: 11, index };
+    let Some(Prompt::Client(out)) = t.command(hand(0)) else { panic!("more to pick") };
+    assert_eq!(map_bits(&out), [(11 << 8, 1 << 11), (11 << 8 | 17 << 16, 1 << 11)]);
+    assert_eq!(t.command(hand(1)), None);
+    assert_eq!(t.command(hand(17)), Some(Prompt::Answer(json!({ "type": 14, "indicies": [0, 17] }))));
+}
+
+#[test]
 fn a_tribute_lights_only_the_monsters_that_still_fit() {
     // A Tribute of 2 (MSG_SELECT_TRIBUTE min 2 max 2) from two monsters and Double Coston (release_param 2: two
     // Tributes): with one monster picked Double Coston would make 3, so it is no longer lit and its click does nothing.

@@ -411,6 +411,12 @@ impl Scenario {
         self.views[seat].1.relations()
     }
 
+    /// Every turn count seat `seat`'s client was given on a field card (0x25), in order: (place as the client's
+    /// `player | zone << 8`, count).
+    pub fn turn_counts(&self, seat: usize) -> &[(u32, u32)] {
+        self.views[seat].1.turn_counts()
+    }
+
     /// Card choices (targets, discards, Tributes) take these cards first, (controller, Konami id), when they are on offer:
     /// "Brionac returns the opponent's monster, not itself". Either team's choices; the default answer fills the rest.
     pub fn prefer(&mut self, picks: &[(usize, u16)]) {

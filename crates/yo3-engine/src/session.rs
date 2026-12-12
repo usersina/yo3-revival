@@ -469,12 +469,17 @@ impl Session {
         let relations: Vec<Json> = self.duel.as_mut().ok_or("TypeError: no duel")?.relations().into_iter()
             .map(|[c, l, s, mc, ms, kind]| json!({ "from": { "controller": c, "location": l, "sequence": s }, "to": { "controller": mc, "sequence": ms }, "kind": kind }))
             .collect();
-        let report = json!({ "monsters": monsters, "relations": relations });
+        // The cards' turn counts (Swords of Revealing Light, Wave-Motion Cannon, Final Countdown), which no message reports.
+        let turn_counts: Vec<Json> = self.duel.as_mut().ok_or("TypeError: no duel")?.turn_counts().into_iter()
+            .map(|[c, l, s, count]| json!({ "controller": c, "location": l, "sequence": s, "count": count }))
+            .collect();
+        let report = json!({ "monsters": monsters, "relations": relations, "turn_counts": turn_counts });
         if self.last_field.as_ref() == Some(&report) {
             return Ok(None);
         }
         self.last_field = Some(report.clone());
-        Ok(Some(json!({ "type": "field", "monsters": report["monsters"], "relations": report["relations"] })))
+        Ok(Some(json!({ "type": "field", "monsters": report["monsters"], "relations": report["relations"],
+            "turn_counts": report["turn_counts"] })))
     }
 
     /// The bot's answer to the pending prompt (`{"op":"think","style":{…}}`, see bot::Style and its brain), for the

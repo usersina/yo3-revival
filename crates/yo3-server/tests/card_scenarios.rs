@@ -924,3 +924,66 @@ fn cyber_slash_harpie_lady_tunes_a_harpie_treated_as_a_tuner() {
     assert_eq!((s.count(0, "mzone", slash), s.count(0, "grave", channeler), s.count(0, "grave", harpie)), (1, 1, 1), "{}", s.context());
     assert!(s.problems.is_empty(), "the client's view left the engine's: {:?}", s.problems);
 }
+
+/// Swords of Revealing Light (4354): "Destroy this card during your opponent's 3rd End Phase after activation." Its count
+/// of the opponent's End Phases shows on its field label (a player asked where it was), as Konami's server sent it (its
+/// logs: 0x25 with 1, 2, 3 after the opponent's End Phase): 1, 2, then 3 as it goes, on both seats' screens.
+#[test]
+fn swords_of_revealing_light_counts_the_opponents_turns_on_its_label() {
+    let swords = card("Swords of Revealing Light");
+    let Some(mut s) = start([(&deck_with(&[swords]), &[]), (&[WARWOLF; 40], &[])]) else { return };
+    s.run(&[Activate(swords)]).unwrap();
+    let counts = until_counted(&mut s, 2);
+    assert_eq!(counts, [1, 2], "{}", s.context());
+    assert_eq!(s.count(0, "szone", swords), 1, "still there: {}", s.state());
+    assert!(s.turn_counts(0).iter().all(|&(place, _)| place & 0xFF == 0 && (5..=9).contains(&(place >> 8))), "{:?}", s.turn_counts(0));
+    assert!(s.turn_counts(1).iter().all(|&(place, _)| place & 0xFF == 1), "the opponent's screen: {:?}", s.turn_counts(1));
+    assert_eq!(until_counted(&mut s, 3), [1, 2, 3], "{}", s.context());
+    assert_eq!(s.count(0, "grave", swords), 1, "gone at the third: {}", s.state());
+    s.run(&[EndTurn]).unwrap();
+    assert!(s.turn_counts(0).iter().all(|&(place, _)| place >> 8 != 0x10), "no pop-up for the count it took along: {:?}", s.turn_counts(0));
+    clean(&s);
+}
+
+/// Wave-Motion Cannon: "During your Main Phase: You can send this face-up card to the GY; inflict 1000 damage to your
+/// opponent for each of your Standby Phases that have passed since this card was activated." Its count shows on its
+/// label (1, 2, …), and sent it deals 1000 for each, the number its label last showed.
+#[test]
+fn wave_motion_cannon_counts_standby_phases_on_its_label() {
+    let cannon = card("Wave-Motion Cannon");
+    let Some(mut s) = start([(&deck_with(&[cannon]), &[]), (&[WARWOLF; 40], &[])]) else { return };
+    s.run(&[Activate(cannon)]).unwrap();
+    assert_eq!(until_counted(&mut s, 2), [1, 2], "{}", s.context());
+    s.run(&[Activate(cannon)]).unwrap();
+    let shown = s.turn_counts(0).last().map_or(0, |&(_, n)| n);
+    assert!(shown >= 2, "{:?}", s.turn_counts(0));
+    assert_eq!(s.lp(1), 8000 - 1000 * shown as i64, "the label's {shown}: {}", s.context());
+    clean(&s);
+}
+
+/// Final Countdown: "Pay 2000 LP. After 20 turns have passed (counting the turn you activate this card as the 1st
+/// turn), you win the Duel." It counts from the Graveyard, at every turn's end, and Konami's server showed each count as
+/// a pop-up on the card (its logs: 0x25 with zone 0x10, 1 to 19): the card's table entry, then the count.
+#[test]
+fn final_countdown_pops_up_its_count_from_the_graveyard() {
+    let countdown = card("Final Countdown");
+    let Some(mut s) = start([(&deck_with(&[countdown]), &[]), (&[WARWOLF; 40], &[])]) else { return };
+    s.run(&[Activate(countdown)]).unwrap();
+    assert_eq!(s.count(0, "grave", countdown), 1, "{}", s.state());
+    let counts = until_counted(&mut s, 3);
+    assert_eq!(counts[..3], [1, 2, 3], "{}", s.context());
+    assert!(s.turn_counts(0).iter().all(|&(place, _)| place == 0x10 << 8), "the pop-up form, the player's: {:?}", s.turn_counts(0));
+    assert!(s.turn_counts(1).iter().all(|&(place, _)| place == 1 | 0x10 << 8), "the opponent's screen: {:?}", s.turn_counts(1));
+    clean(&s);
+}
+
+/// Ends turns until seat 0's client was given `n` turn counts (at most eight turns); the counts given.
+fn until_counted(s: &mut Scenario, n: usize) -> Vec<u32> {
+    for _ in 0..8 {
+        if s.turn_counts(0).len() >= n {
+            break;
+        }
+        s.run(&[EndTurn]).unwrap();
+    }
+    s.turn_counts(0).iter().map(|&(_, n)| n).collect()
+}

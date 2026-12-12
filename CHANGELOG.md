@@ -49,6 +49,15 @@ Older entries describe their release at the time. For current setup, use the [RE
   Summons work the same way with monsters that count as two Tributes.
 - **A Graveyard list says what you picked there.** When several cards in your Graveyard can be used, clicking the pile
   lists them; the list's title now names the ones you already picked, so picking one again takes it back.
+- **Cards that count turns show the count.** Swords of Revealing Light shows how many of your opponent's turns have
+  passed (1, 2, then 3 as it leaves), and Wave-Motion Cannon how many of your Standby Phases, as a turn icon with the
+  number on the card, as the original game showed it. Future Fusion, Dark Snake Syndrome and other cards that count
+  turns on the field show theirs too, and Final Countdown pops its count up from the Graveyard at the end of each
+  turn.
+- **A Graveyard card you take back goes back under the pile.** Picking a card buried in your Graveyard shows it on
+  top; taking it back (or cancelling) now puts the pile's real top card back on top.
+- **Big choices work like small ones.** With more than 16 cards to pick from, only the cards that still fit stay lit,
+  as with fewer, and such a choice is no longer answered for you with a pick the game refuses.
 
 ## v0.1.56 (2026-12-11)
 

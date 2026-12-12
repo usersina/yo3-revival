@@ -100,6 +100,8 @@ pub struct ClientModel {
     coverage_gaps: HashSet<u64>,
     /// The relations the client holds: (source place, target place, marker type).
     relations: Vec<(u32, u32, u32)>,
+    /// Every turn count the server put on a card (0x25), in order: (place `player | zone << 8`, count).
+    turn_counts: Vec<(u32, u32)>,
     /// Per player, the per-zone counts (0x5240F0) and the piles' shown counts, Extra Deck to banished.
     counts: [[i64; 4]; 2],
     piles: [[i64; 4]; 2],
@@ -116,6 +118,10 @@ pub struct ClientModel {
 impl ClientModel {
     /// The relations (hover markers) the client holds: (source place, target place, marker type), places as
     /// `player | zone << 8`.
+    pub fn turn_counts(&self) -> &[(u32, u32)] {
+        &self.turn_counts
+    }
+
     pub fn relations(&self) -> &[(u32, u32, u32)] {
         &self.relations
     }
@@ -139,6 +145,7 @@ impl ClientModel {
             expect: HashMap::new(),
             profile_seen: Default::default(),
             counters: HashMap::new(),
+            turn_counts: vec![],
             turn: (first as usize, 1), phase: None,
             engine_turn: (first as usize, 0), engine_phase: None,
             coverage_gaps: HashSet::new(),
@@ -344,6 +351,13 @@ impl ClientModel {
                     let count = self.counters.entry((uid, p3)).or_default();
                     *count = (*count + p2 as i32 as i64).max(0);
                 } else { self.problem(format!("counter change at empty player {p} zone {z}")); }
+            },
+            // A turn count on a field card (0x4FFBAD): the card manager skips an empty zone, the server never sends one.
+            cmd::TURN_COUNT => {
+                let (p, z) = ((p1 & 1) as usize, (p1 >> 8 & 0xFF) as usize);
+                self.note(format!("0x25 {{{p1:#x}, {p2}}}"));
+                if z != crate::wire::OFF_FIELD as usize && self.slots[p].get(z).copied().flatten().is_none() { self.problem(format!("turn count at empty player {p} zone {z}")); }
+                self.turn_counts.push((p1, p2));
             },
             cmd::HAND_SHUFFLE => {
                 self.note(format!("0x12 {{{p1}}}"));

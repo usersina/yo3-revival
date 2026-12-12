@@ -63,6 +63,12 @@ pub mod cmd {
         /// to the card's count of that kind (0 erases it; a negative count is ignored), shown on its field label with
         /// the kind's icon (table 0x789020) and named in the card info as UI text 200 + kind (0x4551DB).
         COUNTER = 0x27,
+        /// A field card's turn count {player | zone << 8, count, uid (unread)} (DuelCardManager 0x4FF000 case 0x25 at
+        /// 0x4FFBAD, zones 0–0xA): the count is set, not added (0x4FB730, key -1; 0 takes it away), and the card's field
+        /// label shows the fieldinfo movie's TurnCounterIcon with the number (0x4FC7E0 → setProp(8, -1, 0, count)); the
+        /// card info panel skips it. Konami's server sent it after the phase change that moved the count (its logs: Swords
+        /// of Revealing Light 1–3, Wave-Motion Cannon 1–4, Future Fusion, Dark Snake Syndrome). **Confirmed** in the code.
+        TURN_COUNT = 0x25,
         /// A battle (DuelBattle 0x4F8A90): start; the attack {attacker's player | zone << 8, target's player, target's
         /// zone or DIRECT_TARGET}; damage figures per player, then end. Native BattleRun also accepts destroy flags,
         /// but those hide the card: only a confirmed destruction move can do that, after any battle protection has
@@ -516,6 +522,9 @@ impl Place {
 /// draws its top card's face when its entry has it, else a back (0x4FE4D0 → 0x523DA0), and the pointer over the pile
 /// previews that card (0x50B9C0). Set for the open piles: the Graveyard and the banished cards.
 pub const OPEN: u32 = 1 << 24;
+/// The zone byte of a turn count on a card off the field (`cmd::TURN_COUNT` with `player | OFF_FIELD << 8`): DuelScene
+/// shows the count on the card of the last card table entry (0x514290 case 0x25, 0x514B87), not on a field label.
+pub const OFF_FIELD: u32 = 0x10;
 /// BattleAttack's target zone for "none yet" (Konami's 0xC {attacker, 0, -1} before every 0xB).
 pub const NO_TARGET: u32 = u32::MAX;
 /// A direct attack's target zone: any zone from 5 plays as one (the direct cut-in and strike, 0x4F8430 state 3);

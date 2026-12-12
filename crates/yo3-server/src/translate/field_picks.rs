@@ -148,8 +148,8 @@ impl Translator {
                 return Some(Prompt::Client(out));
             }
         };
-        let taken_back = picked.contains(&index);
-        if taken_back {
+        let taken_back = picked.contains(&index).then_some(index);
+        if taken_back.is_some() {
             picked.retain(|&i| i != index);
         } else {
             picked.push(index);
@@ -170,8 +170,8 @@ impl Translator {
             self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
             return Some(Prompt::Client(self.pick_map(&cards, &open, right_click_works(&ask))));
         };
-        let taken_back = picked.contains(&index);
-        if taken_back {
+        let taken_back = picked.contains(&index).then_some(index);
+        if taken_back.is_some() {
             picked.retain(|&i| i != index);
         } else {
             picked.push(index);
@@ -182,7 +182,7 @@ impl Translator {
     /// After a pick changed: the engine's answer when the picks make the choice (the marks and the banner's count
     /// cleared ahead of what follows), else the marks, the banner and the clicks again.
     #[allow(clippy::too_many_arguments, reason = "the choice, its cards and the picking state, read once each")]
-    fn picked(&mut self, m: &Json, ask: &Ask, cards: &[Loc], hint: u64, banner: bool, picked: Vec<usize>, taken_back: bool) -> Prompt {
+    fn picked(&mut self, m: &Json, ask: &Ask, cards: &[Loc], hint: u64, banner: bool, picked: Vec<usize>, taken_back: Option<usize>) -> Prompt {
         let done = match ask {
             Ask::Tribute(c) => tribute_done(m, c, &picked),
             Ask::Sum(s) => sum_fits(s, &picked),
@@ -193,7 +193,7 @@ impl Translator {
         if done {
             let marked = matches!(ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
             if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
-                let cleared = self.picks_cleared(banner);
+                let cleared = self.picks_cleared(banner, cards, &picked);
                 self.ahead.extend(cleared);
             } else {
                 let closed = self.hand_closed();
@@ -209,9 +209,12 @@ impl Translator {
             });
         }
         let mut out = vec![];
-        if taken_back {
+        if let Some(back) = taken_back {
             // Reset clears every mark (and closes the banner): the others are marked again.
             out.push(command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0]));
+            // A buried Graveyard card given back leaves the pile: its real top card goes back on top (before any other
+            // buried pick there is raised again by its mark).
+            out.extend(self.grave_shown(&cards[back]).and_then(|_| self.grave_top_back(&cards[back])));
             out.extend(picked.iter().flat_map(|&i| self.pick_mark(&cards[i])));
             if banner {
                 out.extend(self.ritual_banner(ask, &picked));
@@ -231,20 +234,11 @@ impl Translator {
             }
         }
         // A card that would lead past the total (or leave one to spare) is not offered, so the banner never counts past
-        // it, and every lit card leads to an answer. Past 16 candidates (not all tried) a pick may still lead nowhere:
-        // then nothing more lights up, and the chat says why.
+        // it, and every lit card leads to an answer, however many candidates there are. Should picks still lead nowhere
+        // (a choice the checks can't read), nothing more lights up and the chat says why.
         let open = open_picks(m, ask, &picked);
         if !picked.is_empty() && (0..cards.len()).all(|i| picked.contains(&i) || !open[i]) {
             self.note("No other card fits with those: click one again to take it back.".to_string());
-        } else if let Ask::Sum(s) = ask
-            && sum_passed(s, &picked)
-        {
-            // Past 16 candidates every card stays offered (`sum_open`), so a pick may still pass the total.
-            self.note(if s.select_max == 0 {
-                format!("Those Levels pass {}, which must be exact: click one again to take it back.", s.amount)
-            } else {
-                "Those Levels pass the total with a card to spare: click one again to take it back.".to_string()
-            });
         }
         out.extend(self.pick_map(cards, &open, right_click_works(ask)));
         self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
@@ -267,7 +261,8 @@ impl Translator {
         };
         let marked = matches!(&ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
         if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
-            let cleared = self.picks_cleared(banner);
+            let cards = pick_candidates(&ask).unwrap_or_default();
+            let cleared = self.picks_cleared(banner, &cards, &picked);
             self.ahead.extend(cleared);
         } else {
             let closed = self.hand_closed();
@@ -290,11 +285,12 @@ impl Translator {
             let list = Prompt::Client(self.choice_list(&m, &choice, hint));
             return Some(self.with_ids(list));
         }
-        let Asking::FieldPicks { hint, banner, .. } = self.asking.clone() else { return None };
+        let Asking::FieldPicks { hint, banner, picked, .. } = self.asking.clone() else { return None };
         let m = self.pending.clone()?;
         let ask = Ask::lenient(&m).ok()??;
         self.asking = Asking::Prompt;
-        let mut out = self.picks_cleared(banner);
+        let cards = pick_candidates(&ask).unwrap_or_default();
+        let mut out = self.picks_cleared(banner, &cards, &picked);
         match &ask {
             Ask::Tribute(c) => out.extend(self.choice_list(&m, &tribute_view(&m, c), hint)),
             Ask::Sum(s) => out.extend(self.sum_list(&m, s, hint)),
@@ -306,8 +302,17 @@ impl Translator {
     }
 
     /// Clearing what the picks left on the client: the marks (Reset, which also closes the banner) and the banner's count.
-    fn picks_cleared(&mut self, banner: bool) -> Vec<Message> {
+    /// A buried Graveyard card a pick raised on its pile goes back under it: the pile's own top on top again.
+    fn picks_cleared(&mut self, banner: bool, cards: &[Loc], picked: &[usize]) -> Vec<Message> {
         let mut out = vec![command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0])];
+        for &i in picked {
+            if let Some(card) = cards.get(i).filter(|c| self.grave_shown(c).is_some())
+                && let Some(back) = self.grave_top_back(card)
+                && !out.contains(&back)
+            {
+                out.push(back);
+            }
+        }
         if banner {
             out.push(command(cmd::COUNTS, [0, 0, 0, 0]));
         }
@@ -408,6 +413,14 @@ impl Translator {
         vec![command(cmd::TRIBUTE_SET, [place.player, place.zone, uid, 0])]
     }
 
+    /// The Graveyard's own top card back on top of the pile `card` lies in (GraveTop of the top card's uid), after a card
+    /// under it was shown there ([`grave_shown`](Self::grave_shown)) and given back.
+    fn grave_top_back(&self, card: &Loc) -> Option<Message> {
+        let place = self.engine_place(card).filter(|p| p.zone == zone::GRAVE)?;
+        let top = self.sides[place.player as usize].zones.get(&zone::GRAVE)?.last()?;
+        Some(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, top.uid, 0]))
+    }
+
     /// A Graveyard card under the pile's top given its own face-up object on the top (GraveTop, as a target's lock-on
     /// does): the pile shows the card a click there picks. None for the top card (it has its object) or another place.
     fn grave_shown(&self, card: &Loc) -> Option<Message> {
@@ -433,13 +446,31 @@ fn open_picks(m: &Json, ask: &Ask, picked: &[usize]) -> Vec<bool> {
 }
 
 /// Which Tribute candidates some Tribute the engine takes (`release_param`s adding up to `min..=max`) holds with the
-/// picked ones. Past 16 candidates, those that keep the count within `max`.
+/// picked ones. Past 16 candidates, by counting the Tribute sums the others can still add.
 fn tribute_open(params: &[u64], c: &SelectCard, picked: &[usize]) -> Vec<bool> {
     let n = c.selects.len();
     let param = |i: usize| params.get(i).copied().unwrap_or(1);
     let have: u64 = picked.iter().map(|&i| param(i)).sum();
     if n > 16 {
-        return (0..n).map(|i| have + param(i) <= c.max).collect();
+        // Too many to try every Tribute: the Tribute sums the other monsters can add, up to the most it may take.
+        return (0..n)
+            .map(|i| {
+                let fixed = if picked.contains(&i) { have } else { have + param(i) };
+                if fixed > c.max {
+                    return false;
+                }
+                let mut reach = vec![false; (c.max - fixed) as usize + 1];
+                reach[0] = true;
+                for j in (0..n).filter(|&j| j != i && !picked.contains(&j)) {
+                    for at in (0..reach.len()).rev() {
+                        if reach[at] && at + (param(j) as usize) < reach.len() {
+                            reach[at + param(j) as usize] = true;
+                        }
+                    }
+                }
+                reach.iter().enumerate().any(|(add, &r)| r && fixed + add as u64 >= c.min)
+            })
+            .collect();
     }
     let base: u32 = picked.iter().filter(|&&i| i < n).fold(0, |m, &i| m | 1 << i);
     let rest = !base & ((1u32 << n) - 1);
@@ -555,14 +586,6 @@ fn stars_needed(ask: &Ask, picked: &[usize]) -> u32 {
     let have: u64 = s.selects_must.iter().map(|c| level(c.amount)).sum::<u64>()
         + picked.iter().filter_map(|&i| s.selects.get(i)).map(|c| level(c.amount)).sum::<u64>();
     s.amount.saturating_sub(have) as u32
-}
-
-/// Whether the picks reach a sum's total yet don't make it (a card to spare, or past an exact total).
-fn sum_passed(s: &SelectSum, picked: &[usize]) -> bool {
-    let level = |a: u64| a & 0xFFFF;
-    let have: u64 = s.selects_must.iter().map(|c| level(c.amount)).sum::<u64>()
-        + picked.iter().filter_map(|&i| s.selects.get(i)).map(|c| level(c.amount)).sum::<u64>();
-    have >= s.amount && !sum_fits(s, picked)
 }
 
 /// Whether an effect's picks are the answer: as many as it takes at most, or every candidate once that is enough. Fewer

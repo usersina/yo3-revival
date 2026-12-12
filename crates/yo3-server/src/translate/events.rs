@@ -1769,8 +1769,8 @@ impl Translator {
                 (r.to.sequence < 5).then(|| (self.side(r.from.controller) | source << 8, self.side(r.to.controller) | (r.to.sequence as u32) << 8, r.kind as u32))
             })
             .collect();
+        let mut out = self.sync_turn_counts(&f.turn_counts);
         self.field_types = f.monsters.iter().filter(|s| s.sequence < 5).filter_map(|s| Some(((self.side(s.controller), s.sequence as u32), s.kind?))).collect();
-        let mut out = vec![];
         for s in &f.monsters {
             let stat = |v: Option<i64>| v.unwrap_or(0).max(0) as u32;
             if s.position.unwrap_or(0) & (pos::FACEUP_ATTACK | pos::FACEUP_DEFENSE) == 0 || s.sequence >= 5 {
@@ -1789,6 +1789,60 @@ impl Translator {
                 if kinds.is_none() {
                     self.kinds.remove(&(player, zone));
                 }
+            }
+        }
+        out
+    }
+
+    /// The cards' turn counts (the field report's `turn_counts`) as Konami's server showed them (`cmd::TURN_COUNT`). On
+    /// the field (Swords of Revealing Light's turns, Wave-Motion Cannon's Standby Phases) the card's label shows the
+    /// count: a card whose count changed gets it, one still on the field whose count went back to 0 (activated again)
+    /// loses it; a card that leaves the field or turns face down loses its icons in the client by itself (0x4FBF30,
+    /// 0x4FBE50). In a Graveyard or banished (Final Countdown, Gold Sarcophagus' card) a count that moved there gets a
+    /// pop-up on the card: its card table entry, then the count with zone 0x10 (DuelScene 0x514B87 shows the last
+    /// entry's card). The core keeps a card's count when it leaves the field (Swords of Revealing Light leaves with its
+    /// 3), so a count is popped up only for a card that was already off the field, or had none, at the last report.
+    fn sync_turn_counts(&mut self, counts: &[TurnCount]) -> Vec<Message> {
+        // uid -> (place, count, on the field, the card table entry for an off-field card).
+        let mut now: HashMap<u32, (u32, u32, bool, Option<Message>)> = HashMap::new();
+        for t in counts {
+            let at = Loc { controller: t.controller, location: t.location, sequence: t.sequence, ..Default::default() };
+            let Some(place) = self.engine_place(&at) else { continue };
+            let field = place.zone <= zone::FIELD_SPELL;
+            if !field && !open(place.zone) {
+                continue;
+            }
+            let index = if field { 0 } else { place.index };
+            let Some(card) = self.sides[place.player as usize].zones.get(&place.zone).and_then(|c| c.get(index)).copied() else { continue };
+            let entry = (!field).then(|| {
+                Cmd::Card { uid: card.uid, open: true, row: card.row as u32, place: table_place(place.player, place.zone, index) }.message()
+            });
+            let shown_at = if field { place.player | place.zone << 8 } else { place.player | crate::wire::OFF_FIELD << 8 };
+            now.insert(card.uid, (shown_at, t.count as u32, field, entry));
+        }
+        let on_field = |t: &Self, uid: u32| {
+            (0..2u32).find_map(|p| {
+                (0..=zone::FIELD_SPELL).find(|z| t.sides[p as usize].zones.get(z).and_then(|c| c.first()).is_some_and(|c| c.uid == uid)).map(|z| p | z << 8)
+            })
+        };
+        let mut out = vec![];
+        // Counts that went back to 0: off the label of a card still on the field.
+        let gone: Vec<(u32, (u32, bool))> = self.turn_counts.iter().filter(|(u, _)| !now.contains_key(u)).map(|(&u, &v)| (u, v)).collect();
+        for (uid, (count, field)) in gone {
+            self.turn_counts.remove(&uid);
+            if let Some(place) = on_field(self, uid).filter(|_| count > 0 && field) {
+                out.push(command(cmd::TURN_COUNT, [place, 0, uid, 0]));
+            }
+        }
+        let mut changed: Vec<_> = now.into_iter().filter(|(uid, (_, c, field, _))| self.turn_counts.get(uid) != Some(&(*c, *field))).collect();
+        changed.sort_by_key(|(uid, _)| *uid);
+        for (uid, (place, count, field, entry)) in changed {
+            let before = self.turn_counts.insert(uid, (count, field));
+            if field {
+                out.push(command(cmd::TURN_COUNT, [place, count, uid, 0]));
+            } else if before.is_none_or(|(was, on)| !on && was != count) {
+                out.extend(entry);
+                out.push(command(cmd::TURN_COUNT, [place, count, uid, 0]));
             }
         }
         out

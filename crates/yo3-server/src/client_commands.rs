@@ -102,7 +102,7 @@ pub const CLIENT_COMMANDS: &[ClientCommand] = &[
     c(0x22, "a card's activation effect", &[SCENE], 3829, Sent(Presentation)),
     c(0x23, "CardLose (a destroyed card's cut-in; the avatar's surprise for its ace or trump card)", &[SCENE], 227, Sent(Presentation)),
     c(0x24, "?", &[SCENE], 97, Undecided(UNREAD)),
-    c(0x25, "CardEquip", &[SCENE, CARDS], 84, Undecided("we show equips with relation markers (1017); what CardEquip adds is unread")),
+    c(0x25, "a card's turn count (CardEquip in Konami's vocabulary)", &[SCENE, CARDS], 84, Sent(Presentation)),
     c(0x26, "CardIncTurn (the relation markers' redraw)", &[CARDS, FIELD], 37597, Sent(Presentation)),
     c(0x27, "CardUpdate (counters)", &[CARDS], 117, Sent(State)),
     c(0x28, "MonstDeathTurn", &[CARDS], 0, NotSent(NEVER)),

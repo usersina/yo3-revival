@@ -374,6 +374,10 @@ running out loses the duel.
 Control changes preserve a monster's counters and current stats. For example, Breaker keeps its Spell Counter
 and boosted ATK when Snatch Steal changes its controller.
 
+Cards that count turns show the count on the card: Swords of Revealing Light counts your opponent's turns (it leaves at
+the third), and Wave-Motion Cannon counts your Standby Phases (it deals 1000 damage for each when you send it). Final
+Countdown shows its count from the Graveyard at the end of each turn.
+
 To add a friend, open their Player Information (click them in player search) and press Send Friend Request; they
 get a friends icon at the top left, and accepting adds you to each other's lists. Main Menu → Friend List shows all your
 friends; the search tab's two-people button shows the ones who are online. Friends are kept by the host's server.

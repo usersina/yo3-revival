@@ -13,7 +13,7 @@ use yo3_proto::{Message, Value};
 
 use crate::card_options::CARD_OPTION_LABELS;
 use crate::duel::{CLIENT, CPU, CardCommand, ClientRequest, TEXT_IDS, TEXT_SLOTS, command, command_data, text_message};
-use crate::ocg::message::{Announce, AnnounceCard, Ask, Attack, Battle, Chaining, Coded, Confirm, Counter, DeckTop, Event, Field, FieldDisabled, Link, Loc, Move, Shuffle, ShuffleSet, Swap, SwapGraveDeck, SelectCard, SelectChain, SelectOption, SelectPlace, SelectPosition, SelectSum, SelectUnselectCard};
+use crate::ocg::message::{Announce, AnnounceCard, Ask, Attack, Battle, Chaining, Coded, Confirm, Counter, DeckTop, Event, Field, FieldDisabled, Link, Loc, Move, Shuffle, ShuffleSet, Swap, SwapGraveDeck, SelectCard, SelectChain, SelectOption, SelectPlace, SelectPosition, SelectSum, SelectUnselectCard, TurnCount};
 use crate::ocg::{Response, battle, hint, hintmsg, idle, loc, msg, pos, reason, resp};
 use crate::wire::{Cmd, INFINITY_FROM, OPEN, LP_BEYOND, LP_SHOWN_MAX, shown_lp, Place, SURRENDERED, SURRENDER_TURN, Target, cmd, dialog, entry, flag, list, menu, mode, move_place, result, table_place, text, zone};
 
@@ -675,6 +675,8 @@ pub struct Translator {
     /// The engine's lasting effects of field cards on monsters (the field report's `relations`): (source place,
     /// monster place, marker type), places as `player | zone << 8`.
     lasting: Vec<(u32, u32, u32)>,
+    /// The cards' turn counts at the last field report, by uid: (count, on the field) (`cmd::TURN_COUNT`).
+    turn_counts: HashMap<u32, (u32, bool)>,
 }
 
 impl Translator {
@@ -882,6 +884,7 @@ impl Translator {
             relations: vec![],
             target_marks: vec![],
             lasting: vec![],
+            turn_counts: HashMap::new(),
         };
         with_card_ids(&t.cards, &mut out);
         let mut t = t;
