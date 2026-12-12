@@ -90,13 +90,16 @@ fn program_from(chosen: Option<std::ffi::OsString>, dir: &Path, exe: Option<&Pat
     [dir.join(program_name()), beside.clone()].into_iter().chain(above).find(|p| p.is_file()).unwrap_or(beside)
 }
 
-fn dir_from(chosen: Option<std::ffi::OsString>, exe: Option<&Path>) -> Option<PathBuf> {
+/// The engine folder `chosen`, else the one beside the program `exe`, else the one in `here` (the current directory). The
+/// program's own comes first: an updated Desktop runs from its install folder while a shortcut still starts it in the
+/// first bundle's, whose engine is older.
+fn dir_from(chosen: Option<std::ffi::OsString>, exe: Option<&Path>, here: &Path) -> Option<PathBuf> {
     let ready = |dir: &Path| dir.join("vendor/cardinfo.json").is_file();
     if let Some(dir) = chosen.filter(|d| !d.is_empty()).map(PathBuf::from) {
         return ready(&dir).then_some(dir);
     }
     let beside = exe.and_then(Path::parent).map(|d| d.join("engine"));
-    [Some(PathBuf::from("engine")), beside].into_iter().flatten().find(|d| ready(d))
+    [beside, Some(here.join("engine"))].into_iter().flatten().find(|d| ready(d))
 }
 
 /// Lists every absent known anchor (the engine `program` among them). Existing unreadable/invalid files and
@@ -260,10 +263,11 @@ type IdentityKey = (PathBuf, PathBuf, bool, House);
 static IDENTITIES: std::sync::Mutex<Vec<(IdentityKey, Json)>> = std::sync::Mutex::new(Vec::new());
 
 impl Engine {
-    /// The engine directory: `YO3_ENGINE_DIR`, else `engine/` under the current directory, else `engine/` beside this
-    /// program (a release bundle's server started from another directory). None until `fetch.sh` has run there.
+    /// The engine directory: `YO3_ENGINE_DIR`, else `engine/` beside this program (a release bundle's server or an
+    /// updated Desktop, wherever it was started), else `engine/` under the current directory (`cargo run` in the
+    /// repository). None until `fetch.sh` has run there.
     pub fn dir() -> Option<PathBuf> {
-        dir_from(std::env::var_os("YO3_ENGINE_DIR"), std::env::current_exe().ok().as_deref())
+        dir_from(std::env::var_os("YO3_ENGINE_DIR"), std::env::current_exe().ok().as_deref(), Path::new(""))
     }
 
     /// A duel's engine with the game's cards as the client has them.
@@ -776,18 +780,35 @@ mod tests {
     }
 
     #[test]
-    fn the_engine_directory_is_the_one_chosen_else_here_else_beside_this_program() {
+    fn the_engine_directory_is_the_one_chosen_else_beside_this_program_else_here() {
         // Live (v0.0.10's Scripts bundle): its server started from another directory found no engine/, so every duel
         // ended at once as a draw.
         let dir = files_fixture("dir-lookup");
         let bundle = dir.join("bundle");
         std::fs::create_dir_all(bundle.join("engine/vendor")).unwrap();
         let exe = bundle.join("yo3-server");
-        assert_eq!(dir_from(None, Some(&exe)), None, "no engine data yet");
+        assert_eq!(dir_from(None, Some(&exe), &dir), None, "no engine data yet");
         std::fs::write(bundle.join("engine/vendor/cardinfo.json"), b"{}").unwrap();
-        assert_eq!(dir_from(None, Some(&exe)), Some(bundle.join("engine")), "beside the server");
-        assert_eq!(dir_from(Some(dir.join("elsewhere").into()), Some(&exe)), None, "the chosen one only");
-        assert_eq!(dir_from(Some(bundle.join("engine").into()), None), Some(bundle.join("engine")));
+        assert_eq!(dir_from(None, Some(&exe), &dir), Some(bundle.join("engine")), "beside the server");
+        assert_eq!(dir_from(Some(dir.join("elsewhere").into()), Some(&exe), &dir), None, "the chosen one only");
+        assert_eq!(dir_from(Some(bundle.join("engine").into()), None, &dir), Some(bundle.join("engine")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_updated_program_uses_its_own_engine_before_the_one_where_it_was_started() {
+        // Reported on v0.1.56 (Windows 10): Desktop, updated from the v0.1.41 bundle and opened by a shortcut starting in
+        // that bundle's folder, read its 1560 added cards rather than its own install's 3295: Unlock all cards and the
+        // EDOPro import stopped at row 6393, while the server it started (given YO3_ENGINE_DIR) had them all.
+        let dir = files_fixture("dir-updated");
+        let (first, install) = (dir.join("first"), dir.join("first/updates/installs/v0.1.56"));
+        for engine in [first.join("engine"), install.join("engine")] {
+            std::fs::create_dir_all(engine.join("vendor")).unwrap();
+            std::fs::write(engine.join("vendor/cardinfo.json"), b"{}").unwrap();
+        }
+        let exe = install.join("yo3-revival.exe");
+        assert_eq!(dir_from(None, Some(&exe), &first), Some(install.join("engine")), "beside the program first");
+        assert_eq!(dir_from(None, Some(&dir.join("target/release/yo3-server")), &first), Some(first.join("engine")), "here when none is beside it (cargo run)");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

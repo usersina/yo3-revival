@@ -81,6 +81,18 @@ impl Ydk {
     }
 }
 
+/// EDOPro's alternate passcodes in the card database `cdb`: (passcode, the main passcode its `alias` names); without
+/// the database (an engine folder from before it shipped), nothing.
+fn aliases(cdb: &Path) -> Result<Vec<(u32, u32)>, String> {
+    if !cdb.is_file() { return Ok(vec![]) }
+    let fail = |e: rusqlite::Error| format!("{}: {e}", cdb.display());
+    let db = rusqlite::Connection::open_with_flags(cdb, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(fail)?;
+    let mut rows = db.prepare("SELECT id, alias FROM datas WHERE alias != 0").map_err(fail)?;
+    let pairs = rows.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).map_err(fail)?
+        .filter_map(|r| r.ok()).filter_map(|(id, alias)| Some((u32::try_from(id).ok()?, u32::try_from(alias).ok()?))).collect();
+    Ok(pairs)
+}
+
 /// Passcodes and the Konami ids the client knows, both ways.
 #[derive(Clone, Debug, Default)]
 pub struct Passcodes {
@@ -89,7 +101,8 @@ pub struct Passcodes {
 }
 
 impl Passcodes {
-    /// From the engine folder (`vendor/cardinfo.json`, `added-cards.json`, `anime-cards.json`).
+    /// From the engine folder (`vendor/cardinfo.json`, `added-cards.json`, `vendor/BabelCDB/cards.cdb`'s aliases,
+    /// `anime-cards.json`).
     pub fn load(engine_dir: &Path) -> Result<Passcodes, String> {
         let read = |name: &str| -> Result<Option<Json>, String> {
             match std::fs::read(engine_dir.join(name)) {
@@ -128,6 +141,11 @@ impl Passcodes {
                 map.cid_of.insert(code, cid);
                 map.passcode_of.insert(cid, code);
             }
+        }
+        // An alternate artwork EDOPro knows but YGOPRODeck's list doesn't (Dark Magician's 46986409, alias 46986414) names
+        // what its main passcode names; one whose main card names nothing here names nothing either.
+        for (code, main) in aliases(&engine_dir.join("vendor/BabelCDB/cards.cdb"))? {
+            if let Some(&cid) = map.cid_of.get(&main) { map.cid_of.entry(code).or_insert(cid); }
         }
         // An anime version's passcode names the game's card; a deck written back keeps the printed passcode.
         if let Some(anime) = read("anime-cards.json")? {
@@ -339,6 +357,25 @@ mod tests {
         assert_eq!((map.cid(111), map.cid(112)), (None, None), "the Xyz Monster names nothing the client has");
         assert_eq!((map.cid(511000040), map.passcode(9600)), (Some(9600), Some(511000040)));
         assert_eq!((map.cid(300), map.cid(301), map.cid(200)), (Some(9800), Some(9800), Some(9700)), "other cards as before");
+    }
+
+    #[test]
+    fn an_alternate_artwork_only_edopro_knows_names_its_main_card() {
+        // Reported on v0.1.56: Dark Magician's arts 46986409-46986413 and 46986422-46986423 are in EDOPro's database (alias
+        // 46986414) but not in YGOPRODeck's list, so an EDOPro deck holding one lost that card.
+        let engine = std::env::temp_dir().join(format!("yo3-ydk-alias-{}", std::process::id()));
+        std::fs::create_dir_all(engine.join("vendor/BabelCDB")).unwrap();
+        let info = serde_json::json!({"data": [{"id": 46986414, "card_images": [{"id": 46986414}], "misc_info": [{"konami_id": 4041}]}]});
+        std::fs::write(engine.join("vendor/cardinfo.json"), info.to_string()).unwrap();
+        let db = rusqlite::Connection::open(engine.join("vendor/BabelCDB/cards.cdb")).unwrap();
+        db.execute_batch("CREATE TABLE datas (id INTEGER PRIMARY KEY, alias INTEGER);
+            INSERT INTO datas VALUES (46986414, 0), (46986409, 46986414), (46986423, 46986414), (99999999, 12345);").unwrap();
+        drop(db);
+        let map = Passcodes::load(&engine).unwrap();
+        std::fs::remove_dir_all(&engine).unwrap();
+        assert_eq!((map.cid(46986409), map.cid(46986423)), (Some(4041), Some(4041)), "an art names its main card");
+        assert_eq!(map.passcode(4041), Some(46986414), "a deck written back keeps the main passcode");
+        assert_eq!(map.cid(99999999), None, "an alias of a card the server doesn't have names nothing");
     }
 
     #[test]

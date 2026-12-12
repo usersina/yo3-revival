@@ -15,6 +15,11 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Updated Desktops use their own card list.** A Desktop updated from an older download and opened from a shortcut
+  could read the first download's card list: Unlock all cards and EDOPro deck imports then stopped at the cards that
+  download had. Run Unlock all cards again once updated to get the rest.
+- **EDOPro decks keep their alternate artworks.** A deck holding an artwork EDOPro knows under its own number (several
+  of Dark Magician's, for example) now imports it as that card instead of leaving it out.
 - **Adding language models is clearer, and DeepSeek is there.** Settings → Singleplayer → NPCs → Language model lists
   only the providers you added, as many as you like; **Add…** opens the dialog for a new one, where you pick the
   service: OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter or any OpenAI-compatible one. The services you never
