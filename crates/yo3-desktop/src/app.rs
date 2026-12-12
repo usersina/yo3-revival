@@ -118,6 +118,20 @@ pub enum Message {
     LinkOpened(Result<(), String>),
     /// Each second while a good toast shows: it goes by itself after `TOAST_SECONDS`.
     ToastTick,
+    /// A frame while a dismissed notification slides out (`yo3_skin::leaving`).
+    Frame(std::time::Instant),
+}
+
+/// The toasts in `shown` (one place each: the main screen, Settings, Setup) that weren't there at the last look
+/// (`recorded`, updated): each goes in the bell once while it shows, and again only if it comes back after going.
+fn new_toasts(recorded: &mut [Option<(String, Option<String>)>; 3], shown: [Option<home::Notice>; 3]) -> Vec<home::Notice> {
+    let mut new = Vec::new();
+    for (slot, notice) in shown.into_iter().enumerate() {
+        let key = notice.as_ref().map(|n| (n.summary.clone(), n.details.clone()));
+        if let Some(notice) = notice && key != recorded[slot] { new.push(notice) }
+        recorded[slot] = key;
+    }
+    new
 }
 
 /// How long good news stays in the corner; a problem stays until it is dismissed.
@@ -152,6 +166,8 @@ pub struct App {
     quitting: bool,
     /// The good toast on screen and since when, for its own time out.
     good_toast: Option<(String, std::time::Instant)>,
+    /// The toast each place (the main screen, Settings, Setup) showed last, so each new one goes in the bell once.
+    recorded: [Option<(String, Option<String>)>; 3],
     /// The anime pictures download, while Settings is closed: it goes on, and its end is a toast on the main screen.
     pictures: Option<settings::Run>,
 }
@@ -192,6 +208,7 @@ impl App {
         }
         let ctx = Ctx { root, backend, store, settings };
         let mut home = home::State::default();
+        home.store = ctx.store.clone();
         if let Some(problem) = problem { home.fail(&ctx, problem) }
         // The update downloaded last time didn't start, and this version was kept (#32).
         if let Some((summary, details)) = update_failed { home.update_notice(&ctx, summary, details) }
@@ -205,8 +222,12 @@ impl App {
             Task::done(Message::UpdateTick),
             listen_for_second_starts(&ctx.root, claim),
         ];
+        // The bell's list as it was left (`launcher.db`).
+        if let Some(store) = &ctx.store {
+            tasks.push(Task::perform(store.run(|db| db.notifications()), |saved| Message::Home(home::Message::Saved(saved.unwrap_or_default()))));
+        }
         if let Some(setup) = &mut setup { tasks.push(setup.start(&ctx).map(Message::Setup)) }
-        let mut app = Self { ctx, home, setup, settings: None, help: help::State::at(None), report: Report::default(), foreign: None, host: host::State::default(), dialog: None, updater, transfer: Default::default(), startup, quitting: false, good_toast: None, pictures: None };
+        let mut app = Self { ctx, home, setup, settings: None, help: help::State::at(None), report: Report::default(), foreign: None, host: host::State::default(), dialog: None, updater, transfer: Default::default(), startup, quitting: false, good_toast: None, recorded: Default::default(), pictures: None };
         // Card pictures download by themselves (setup's tick): the missing ones, quietly, with their progress in the footer.
         if app.ctx.settings.setup_complete && app.ctx.settings.card_pictures { tasks.push(app.get_missing_pictures()) }
         (app, Task::batch(tasks))
@@ -245,7 +266,15 @@ impl App {
         if let Some(settings) = &mut self.settings && let Some((good, note)) = self.home.multi.take_account_note() {
             if good { settings.good(note) } else { settings.told(note) }
         }
+        self.record_toasts();
         task
+    }
+
+    /// Every toast goes in the bell's list once, as it appears, wherever it was raised (seen already, so not counted as
+    /// unread). One told again after it went is a new one.
+    fn record_toasts(&mut self) {
+        let shown = [self.home.shown().cloned(), self.settings.as_ref().and_then(|s| s.shown()), self.setup.as_ref().and_then(|s| s.shown())];
+        for notice in new_toasts(&mut self.recorded, shown) { self.home.record(notice, false) }
     }
 
     fn update_inner(&mut self, message: Message) -> Task<Message> {
@@ -294,6 +323,7 @@ impl App {
             Message::Setup(setup::Message::Open(url)) => return self.update(Message::OpenLink(url.into())),
             Message::Setup(setup::Message::Repair) => self.dialog = Some(Dialog::Repair),
             Message::Setup(setup::Message::Cancel) => self.setup = None,
+            Message::Setup(setup::Message::Copy(text)) => return self.update(Message::Copy(text)),
             Message::Setup(message) => if let Some(setup) = &mut self.setup { return setup.update(message, &self.ctx).map(Message::Setup) },
             Message::Settings(message) => return self.settings_update(message),
             Message::OpenSettings(section) => {
@@ -439,7 +469,11 @@ impl App {
                     Ok(())
                 }, |_| Message::Exit);
             }
-            Message::Exit => return iced::exit(),
+            // The database's last writes (a notification dismissed just before) land before the window goes.
+            Message::Exit => return match self.ctx.store.clone() {
+                Some(store) => Task::perform(store.run(|_| Ok(())), |_| ()).then(|_| iced::exit()),
+                None => iced::exit(),
+            },
             Message::WindowOpened => {
                 // The updater waits for this before it switches versions.
                 if let Some(readiness) = self.startup.readiness.take() && let Err(error) = readiness.write(yo3_tunnel::BUILD_VERSION) {
@@ -521,6 +555,11 @@ impl App {
             }
             Message::OpenLink(url) => return job(move || external::open(&url), Message::LinkOpened),
             Message::LinkOpened(result) => if let Err(error) = result { self.home.fail(&self.ctx, error) },
+            Message::Frame(now) => {
+                if let Some(settings) = &mut self.settings { settings.frame(now) }
+                if let Some(setup) = &mut self.setup { setup.frame(now) }
+                return self.update(Message::Home(home::Message::Frame(now)));
+            }
             Message::ToastTick => {
                 let now = std::time::Instant::now();
                 let (settings, home) = (self.settings.as_ref().and_then(|s| s.good_toast()).map(str::to_owned), self.home.good_toast().map(str::to_owned));
@@ -655,6 +694,9 @@ impl App {
         all.push(iced::time::every(std::time::Duration::from_secs(10 * 60)).map(|_| Message::UpdateTick));
         if self.home.good_toast().is_some() || self.settings.as_ref().is_some_and(|s| s.good_toast().is_some()) {
             all.push(iced::time::every(std::time::Duration::from_secs(1)).map(|_| Message::ToastTick));
+        }
+        if self.home.animating() || self.settings.as_ref().is_some_and(|s| s.animating()) || self.setup.as_ref().is_some_and(|s| s.animating()) {
+            all.push(window::frames().map(Message::Frame));
         }
         if matches!(self.updater.stage, updates::flow::Stage::Downloading(_)) && self.dialog.is_some() {
             all.push(iced::time::every(std::time::Duration::from_millis(400)).map(|_| Message::DownloadTick));
@@ -1181,5 +1223,21 @@ mod tests {
         let (timed, gone) = toast_step(timed, Some("Backed up.".into()), start + Duration::from_secs(TOAST_SECONDS));
         assert!(gone && timed.is_none(), "its time is up");
         assert_eq!(toast_step(Some(("x".into(), start)), None, start), (None, false), "dismissed by hand: nothing to time");
+    }
+
+    /// Every toast goes in the bell once as it shows, from whichever place raised it; the same one again only after it went.
+    #[test]
+    fn each_toast_goes_in_the_bell_once_while_it_shows() {
+        let mut recorded = Default::default();
+        let saved = || Some(home::Notice::good("Saved."));
+        let failed = || Some(home::Notice { details: Some("port in use".into()), ..home::Notice::problem("The server couldn't start.", None) });
+        let names = |v: Vec<home::Notice>| v.into_iter().map(|n| n.summary).collect::<Vec<_>>();
+        assert_eq!(names(new_toasts(&mut recorded, [failed(), saved(), None])), ["The server couldn't start.", "Saved."], "the main screen's and Settings'");
+        assert!(new_toasts(&mut recorded, [failed(), saved(), None]).is_empty(), "still showing: not again");
+        assert!(new_toasts(&mut recorded, [None, saved(), None]).is_empty(), "the problem dismissed");
+        assert_eq!(names(new_toasts(&mut recorded, [failed(), saved(), None])), ["The server couldn't start."], "told again after it went");
+        let other = Some(home::Notice { details: Some("another cause".into()), ..home::Notice::problem("The server couldn't start.", None) });
+        assert_eq!(new_toasts(&mut recorded, [other, None, None]).len(), 1, "other details are another notification");
+        assert_eq!(names(new_toasts(&mut recorded, [None, None, failed()])), ["The server couldn't start."], "Setup's too");
     }
 }

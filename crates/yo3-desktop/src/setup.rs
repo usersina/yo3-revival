@@ -43,6 +43,8 @@ pub enum Message {
     ErrorDetails,
     /// The error toast's Dismiss.
     ErrorDismiss,
+    /// Handled by the window: the error's text to the clipboard.
+    Copy(String),
 }
 
 pub struct State {
@@ -69,6 +71,8 @@ pub struct State {
     error: Option<String>,
     error_details: Option<String>,
     error_open: bool,
+    /// The error just dismissed (its sentence and details), sliding out, and since when.
+    leaving: Option<(String, Option<String>, std::time::Instant)>,
     /// Opened from the main screen, so Cancel goes back to it.
     cancellable: bool,
 }
@@ -81,7 +85,7 @@ impl State {
         Self { step, candidates: Vec::new(), path: ctx.settings.game_dir.clone(), prefix: ctx.settings.wine_prefix.clone(),
             more_options: !ctx.settings.wine_prefix.is_empty(), revision: 0, lines: None, details: None,
             direct: ctx.settings.direct_start && ctx.settings.setup_complete, asking: false, direct_note: None, shortcut: !ctx.settings.setup_complete,
-            logs: ctx.settings.problem_reports, pictures: ctx.settings.card_pictures || !ctx.settings.setup_complete, picking: false, saving: false, error: None, error_details: None, error_open: false, cancellable }
+            logs: ctx.settings.problem_reports, pictures: ctx.settings.card_pictures || !ctx.settings.setup_complete, picking: false, saving: false, error: None, error_details: None, error_open: false, leaving: None, cancellable }
     }
 
     /// The first tasks: find installed copies, and check the folder when the wizard opens at the Game step.
@@ -159,8 +163,11 @@ impl State {
                 self.error_open = false;
             }
             Message::ErrorDetails => self.error_open = !self.error_open,
-            Message::ErrorDismiss => { self.error = None; self.error_details = None; self.error_open = false }
-            Message::Saved(Ok(_)) | Message::Cancel | Message::Open(_) | Message::Repair => {}
+            Message::ErrorDismiss => {
+                if let Some(error) = self.error.take() { self.leaving = Some((error, self.error_details.take(), std::time::Instant::now())) }
+                self.error_open = false;
+            }
+            Message::Saved(Ok(_)) | Message::Cancel | Message::Open(_) | Message::Repair | Message::Copy(_) => {}
         }
         Task::none()
     }
@@ -351,13 +358,31 @@ impl State {
 
     /// What went wrong at the last step, as a toast (the window lays it out): its sentence, Details and Dismiss.
     pub fn toast(&self) -> Option<Element<'_, Message>> {
+        fn card<'a>(error: &'a str, details: Option<&'a str>, open: bool) -> Element<'a, Message> {
+            yo3_skin::toast(crate::notice::view(crate::notice::Shown {
+                summary: error, details, open, good: false, when: None, action: None, report: None, help: None,
+                toggle: Message::ErrorDetails, dismiss: Message::ErrorDismiss,
+                copy: Message::Copy(yo3_desktop::notifications::copy_text(error, details, None)),
+            }), yo3_skin::Tone::Bad)
+        }
+        if let Some(error) = &self.error { return Some(card(error, self.error_details.as_deref(), self.error_open)) }
+        // The dismissed one slides out towards its corner (bottom right).
+        let (error, details, since) = self.leaving.as_ref()?;
+        Some(yo3_skin::leaving(card(error, details.as_deref(), false), yo3_skin::leave_progress(*since, std::time::Instant::now()), false, 380))
+    }
+
+    /// The error on screen, as the bell keeps it.
+    pub fn shown(&self) -> Option<crate::home::Notice> {
         let error = self.error.as_ref()?;
-        let mut links = row![].spacing(14);
-        if self.error_details.is_some() { links = links.push(yo3_skin::link(if self.error_open { "Hide details" } else { "Details" }, Message::ErrorDetails, false)) }
-        links = links.push(yo3_skin::link("Dismiss", Message::ErrorDismiss, false));
-        let mut col = column![text(error).size(14).font(BODY_BOLD).color(color::INK)].spacing(6);
-        if self.error_open && let Some(details) = &self.error_details { col = col.push(text(details).size(13).color(color::INK_SOFT)) }
-        Some(yo3_skin::toast(col.push(links), yo3_skin::Tone::Bad))
+        Some(crate::home::Notice { details: self.error_details.clone(), ..crate::home::Notice::problem(error.clone(), None) })
+    }
+
+    /// A dismissed error is sliding out.
+    pub fn animating(&self) -> bool { self.leaving.is_some() }
+
+    /// The dismissed error has finished sliding out.
+    pub fn frame(&mut self, now: std::time::Instant) {
+        if self.leaving.as_ref().is_some_and(|(_, _, since)| now.saturating_duration_since(*since) >= yo3_skin::LEAVE) { self.leaving = None }
     }
 
     fn ready(&self) -> Element<'_, Message> {
@@ -402,7 +427,7 @@ mod tests {
 
     fn state() -> State {
         State { step: Step::Game, candidates: vec![], path: "/games/yo3".into(), prefix: String::new(), more_options: false, revision: 3,
-            lines: None, details: None, direct: true, asking: false, direct_note: None, shortcut: true, logs: true, pictures: true, picking: false, saving: false, error: None, error_details: None, error_open: false, cancellable: false }
+            lines: None, details: None, direct: true, asking: false, direct_note: None, shortcut: true, logs: true, pictures: true, picking: false, saving: false, error: None, error_details: None, error_open: false, leaving: None, cancellable: false }
     }
     fn line(check: Check, state: Outcome) -> Line { Line { check, state, sentence: String::new(), details: None } }
 

@@ -34,6 +34,7 @@ pub mod pictures;
 pub mod anime_cards;
 pub mod npc_minds;
 pub mod news;
+pub mod notifications;
 mod game_data_platform;
 mod process;
 mod github_http;
@@ -153,6 +154,8 @@ const MIGRATIONS: &[&str] = &[
     // 3: no `servers`, v0.0.21's connections saved with a friend's account key (#23). A released launcher that opens
     // the database again recreates it empty, which is harmless.
     "DROP TABLE IF EXISTS servers;",
+    // 4: the notifications behind the bell (`notifications`), newest kept. Additive: a released launcher ignores it.
+    "CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY, body TEXT NOT NULL);",
 ];
 /// The schema this launcher writes.
 pub const LAUNCHER_SCHEMA: u32 = MIGRATIONS.len() as u32;
@@ -249,6 +252,27 @@ impl LauncherDb {
         self.conn.execute("DELETE FROM remote_servers WHERE key=?1", [key])?;
         Ok(())
     }
+    /// The notifications behind the bell, newest first (at most `notifications::KEEP`); one that can't be read is left out.
+    pub fn notifications(&self) -> anyhow::Result<Vec<notifications::Entry>> {
+        let mut stmt = self.conn.prepare("SELECT body FROM notifications ORDER BY id DESC LIMIT ?1")?;
+        let rows = stmt.query_map([notifications::KEEP as i64], |r| r.get::<_, String>(0))?;
+        Ok(rows.filter_map(|body| serde_json::from_str(&body.ok()?).ok()).collect())
+    }
+    /// Keeps `entry` (replacing one of its id), then only the newest `notifications::KEEP`.
+    pub fn add_notification(&self, entry: &notifications::Entry) -> anyhow::Result<()> {
+        self.conn.execute("INSERT INTO notifications VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET body=excluded.body", (entry.id, serde_json::to_string(entry)?))?;
+        self.conn.execute("DELETE FROM notifications WHERE id NOT IN (SELECT id FROM notifications ORDER BY id DESC LIMIT ?1)", [notifications::KEEP as i64])?;
+        Ok(())
+    }
+    pub fn remove_notifications(&self, ids: &[i64]) -> anyhow::Result<()> {
+        for id in ids { self.conn.execute("DELETE FROM notifications WHERE id=?1", [id])?; }
+        Ok(())
+    }
+    pub fn clear_notifications(&self) -> anyhow::Result<()> {
+        self.conn.execute("DELETE FROM notifications", [])?;
+        Ok(())
+    }
+
 }
 
 pub fn default_root() -> PathBuf {

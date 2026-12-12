@@ -909,6 +909,30 @@ pub fn toast<'a, M: 'a>(content: impl Into<Element<'a, M>>, tone: Tone) -> Eleme
         ..container::Style::default() }).into()
 }
 
+/// How long a dismissed notification takes to leave (`leaving`).
+pub const LEAVE: std::time::Duration = std::time::Duration::from_millis(280);
+
+/// How far a notification dismissed at `since` has gone at `now`, from 0 (just dismissed) to 1 (gone).
+pub fn leave_progress(since: std::time::Instant, now: std::time::Instant) -> f32 {
+    (now.saturating_duration_since(since).as_secs_f32() / LEAVE.as_secs_f32()).clamp(0.0, 1.0)
+}
+
+/// A notification on its way out, `progress` from 0 to 1: it slides aside (right, or left with `to_left`) while its height
+/// folds up, easing in, so the ones under it close the gap instead of jumping. `width` is the space it slides out of.
+pub fn leaving<'a, M: 'a>(content: impl Into<Element<'a, M>>, progress: f32, to_left: bool, width: impl Into<iced::Length>) -> Element<'a, M> {
+    use iced::widget::scrollable::{Direction, Scrollbar};
+    let eased = progress.clamp(0.0, 1.0).powi(2);
+    let gap = iced::widget::Space::new().width(420.0 * eased);
+    // A horizontal scrollable (its bar hidden) lets the card keep its own width while the gap pushes it out of view:
+    // inside a plain container it would be squeezed and its text rewrapped. Anchored right, the gap after it shows it
+    // moving left.
+    let strip = if to_left { iced::widget::row![content.into(), gap] } else { iced::widget::row![gap, content.into()] };
+    let mut slide = iced::widget::scrollable(strip).direction(Direction::Horizontal(Scrollbar::hidden())).width(width);
+    if to_left { slide = slide.anchor_right() }
+    // The fold starts from about a notification's height, so the gap closes over the whole time instead of at its end.
+    container(slide).max_height(150.0 * (1.0 - progress.clamp(0.0, 1.0))).clip(true).into()
+}
+
 /// A text field on a panel: white well, dark text, a blue ring when focused.
 pub fn field(_theme: &Theme, status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });

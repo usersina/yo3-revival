@@ -418,7 +418,12 @@ backup**) or **Report**. It shows as a toast above the footer (bottom left on th
 there too, with a waiting bar. Those about both tabs (a game opened without the
 launcher that couldn't play, an update that didn't install) go to the **bell** in the title
 bar, which counts the new ones; click it to see them. **Help** opens the topic for that error. **Details** shows the technical text, with your
-folders written as names such as `<game>` or `<app data>`, and **Copy** puts it on the clipboard.
+folders written as names such as `<game>` or `<app data>`.
+
+Every notification, wherever it showed, is also kept in the bell's list: the newest hundred,
+across restarts, each with when it came; the same message twice moves to the top instead of showing again. Each has a
+**Copy** button (the message, its details and when, for a friend or a bug report) and a **✕** that slides it away;
+**Clear all** empties the list.
 
 ![Help: the guide inside the launcher](../screenshots/help.png)
 

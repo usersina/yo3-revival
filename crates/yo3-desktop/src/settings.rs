@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use yo3_desktop::{Settings, direct, pictures, updates};
 use yo3_skin::{BODY_BOLD, Bar, DISPLAY, Icon, Kind, color, pill};
-use crate::app::{Ctx, dot, job};
+use crate::app::{Ctx, job};
 use crate::{error_presentation, home, minds, multi};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -239,6 +239,8 @@ pub struct Note { pub good: bool, pub sentence: String, pub details: Option<Stri
 pub struct State {
     pub section: Section,
     note: Option<Note>,
+    /// The note just dismissed, sliding out, and since when.
+    leaving: Option<(Note, std::time::Instant)>,
     busy: Option<&'static str>,
     direct: Direct,
     prefix: String,
@@ -308,7 +310,7 @@ The full licences come with YO3 Revival, in its notices folder.";
 
 impl State {
     pub fn new(ctx: &Ctx, section: Section) -> Self {
-        Self { section, note: None, busy: None, direct: Direct::Unknown, prefix: ctx.settings.wine_prefix.clone(), wine: ctx.settings.wine_binary.clone(),
+        Self { section, note: None, leaving: None, busy: None, direct: Direct::Unknown, prefix: ctx.settings.wine_prefix.clone(), wine: ctx.settings.wine_binary.clone(),
             confirm_reset: false, confirm_game_reset: false, confirm_unlock: false, collection: None, decks: vec![], banlists: vec![], confirm_banlist: None, show_decks: false, show_banlists: false, licences: false, update: None, shortcut: yo3_desktop::shortcut::exists(),
             moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, destiny: None, defense: None, debug: None, revival: None, dialog: None, offer_when_counted: false, minds: minds::State::default() }
     }
@@ -942,7 +944,7 @@ impl State {
             Message::PutBackDone(Ok(left)) => { self.moved = left; self.good("Put back: the file is in your game folder again, as before.") }
             Message::PutBackDone(Err(error)) => if error.contains("declined") { self.note = Some(Note { good: false, sentence: yo3_desktop::foreign::DECLINED_PUT_BACK.into(), details: None, open: false, plain: false }) } else { self.fail(ctx, &error) },
             Message::ToggleDetails => if let Some(note) = &mut self.note { note.open = !note.open },
-            Message::Dismiss => self.note = None,
+            Message::Dismiss => if let Some(note) = self.note.take() { self.leaving = Some((note, std::time::Instant::now())) },
             Message::AutoUpdates(on) => return self.update(Message::Change(Change::AutoUpdates(on)), ctx, playing),
             Message::ChangeGame | Message::Account(_) | Message::Restore | Message::ShowUpdate | Message::Open(_) | Message::Copy(_) | Message::Report(_) | Message::Close => {}
         }
@@ -983,25 +985,41 @@ impl State {
     pub fn toasts(&self) -> Vec<Element<'_, Message>> {
         let mut out = Vec::new();
         if let Some(busy) = self.busy.filter(|_| self.art_busy.is_none()) { out.push(yo3_skin::toast(yo3_skin::progress_bar(Bar::Starting, busy, 22.0), yo3_skin::Tone::Busy)) }
-        if let Some(note) = &self.note { out.push(yo3_skin::toast(self.note(note), if note.good { yo3_skin::Tone::Good } else { yo3_skin::Tone::Bad })) }
+        let tone = |note: &Note| if note.good { yo3_skin::Tone::Good } else { yo3_skin::Tone::Bad };
+        if let Some(note) = &self.note { out.push(yo3_skin::toast(self.note(note), tone(note))) }
+        // The dismissed one slides out towards its corner (Settings' toasts sit bottom right).
+        else if let Some((note, since)) = &self.leaving {
+            out.push(yo3_skin::leaving(yo3_skin::toast(self.note(note), tone(note)), yo3_skin::leave_progress(*since, std::time::Instant::now()), false, 380));
+        }
         out
+    }
+
+    /// The note on screen, as the bell keeps it.
+    pub fn shown(&self) -> Option<home::Notice> {
+        let note = self.note.as_ref()?;
+        let mut notice = if note.good { home::Notice::good(note.sentence.clone()) } else { home::Notice::problem(note.sentence.clone(), None) };
+        (notice.details, notice.plain) = (note.details.clone(), note.plain);
+        Some(notice)
+    }
+
+    /// A dismissed note is sliding out.
+    pub fn animating(&self) -> bool { self.leaving.is_some() }
+
+    /// The dismissed note has finished sliding out.
+    pub fn frame(&mut self, now: std::time::Instant) {
+        if self.leaving.as_ref().is_some_and(|(_, since)| now.saturating_duration_since(*since) >= yo3_skin::LEAVE) { self.leaving = None }
     }
 
     /// A good note's sentence (it goes by itself after a few seconds); a problem stays until dismissed.
     pub fn good_toast(&self) -> Option<&str> { self.note.as_ref().filter(|n| n.good).map(|n| n.sentence.as_str()) }
 
     fn note<'a>(&'a self, note: &'a Note) -> Element<'a, Message> {
-        let shade = if note.good { color::GOOD } else { color::BAD };
-        let mut links = row![].spacing(14);
-        if !note.good && !note.plain { links = links.push(yo3_skin::link("Report", Message::Report(note.details.clone().unwrap_or_else(|| note.sentence.clone())), false)) }
-        if note.details.is_some() { links = links.push(yo3_skin::link(if note.open { "Hide details" } else { "Details" }, Message::ToggleDetails, false)) }
-        links = links.push(yo3_skin::link("Dismiss", Message::Dismiss, false));
-        let mut col = column![row![container(Space::new().width(9).height(9)).style(move |_| dot(shade)), text(&note.sentence).size(14).font(BODY_BOLD).color(color::INK).width(Fill)]
-            .spacing(8).align_y(Center)].spacing(6);
-        if note.open && let Some(details) = &note.details {
-            col = col.push(text(details).size(13).color(color::INK_SOFT)).push(yo3_skin::link("Copy", Message::Copy(details.clone()), false));
-        }
-        col.push(links).into()
+        crate::notice::view(crate::notice::Shown {
+            summary: &note.sentence, details: note.details.as_deref(), open: note.open, good: note.good, when: None, action: None,
+            report: (!note.good && !note.plain).then(|| Message::Report(note.details.clone().unwrap_or_else(|| note.sentence.clone()))),
+            help: None, toggle: Message::ToggleDetails, dismiss: Message::Dismiss,
+            copy: Message::Copy(yo3_desktop::notifications::copy_text(&note.sentence, note.details.as_deref(), None)),
+        })
     }
 
     fn game<'a>(&'a self, ctx: &'a Ctx, playing: bool, needs_permission: bool) -> Element<'a, Message> {

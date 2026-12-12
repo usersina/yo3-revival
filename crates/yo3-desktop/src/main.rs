@@ -7,6 +7,7 @@ mod external;
 mod help;
 mod info;
 mod minds;
+mod notice;
 mod home;
 mod host;
 mod multi;

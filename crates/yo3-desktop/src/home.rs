@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment::Center, Element, Length::Fill, Subscription, Task};
-use yo3_desktop::Readiness;
+use yo3_desktop::{Readiness, notifications};
 use yo3_desktop::direct::DirectProblem;
 use yo3_desktop::singleplayer::{self, Backup};
 use yo3_skin::{BODY_BOLD, Kind, color, pill};
@@ -141,11 +141,25 @@ pub struct Notice { pub summary: String, pub details: Option<String>, pub open: 
     /// Shown on both tabs, not only your own server's panel: a game opened directly may have played either.
     pub everywhere: bool,
     /// A player's own slip (a wrong password, a used invite code): nothing to report.
-    pub plain: bool }
+    pub plain: bool,
+    /// Its id in the bell's list (`notifications::Entry::id`, also when it came); 0 until it is there.
+    pub id: i64,
+    /// Dismissed from the bell at this time: it slides out (`yo3_skin::leaving`), then goes.
+    pub leaving: Option<Instant> }
 
 impl Notice {
-    pub fn good(summary: impl Into<String>) -> Self { Self { summary: summary.into(), details: None, open: false, action: None, good: true, everywhere: false, plain: false } }
-    pub fn problem(summary: impl Into<String>, action: Option<(&'static str, Message)>) -> Self { Self { summary: summary.into(), details: None, open: false, action, good: false, everywhere: false, plain: false } }
+    pub fn good(summary: impl Into<String>) -> Self { Self { summary: summary.into(), details: None, open: false, action: None, good: true, everywhere: false, plain: false, id: 0, leaving: None } }
+    pub fn problem(summary: impl Into<String>, action: Option<(&'static str, Message)>) -> Self { Self { summary: summary.into(), details: None, open: false, action, good: false, everywhere: false, plain: false, id: 0, leaving: None } }
+    /// A saved notification, as the bell shows it after a restart (what it could do went with the launcher that raised it).
+    pub fn saved(entry: notifications::Entry) -> Self {
+        Self { details: entry.details, good: entry.good, plain: entry.plain, everywhere: true, id: entry.id, ..Self::problem(entry.summary, None) }
+    }
+    /// What is saved of it.
+    pub fn entry(&self) -> notifications::Entry {
+        notifications::Entry { id: self.id, summary: self.summary.clone(), details: self.details.clone(), good: self.good, plain: self.plain }
+    }
+    /// The same notification as `other`: the same sentence and details.
+    fn same(&self, other: &Notice) -> bool { self.summary == other.summary && self.details == other.details }
     /// A game opened directly couldn't play (#33): said once, on whichever tab is open.
     pub fn direct(problem: &DirectProblem) -> Self { Self { details: Some(problem.reason.clone()), everywhere: true, ..Self::problem(problem.summary(), None) } }
     /// Another program's `winmm.dll` runs inside the game (#65): said at each Play, in the bell, without stopping it.
@@ -221,9 +235,16 @@ pub enum Message {
     DirectShown,
     /// The title bar's bell: open or close the notifications.
     Bell(bool),
-    /// A notification's Details (its place in the list).
-    InboxDetails(usize),
-    InboxDismiss(usize),
+    /// A notification's Details in the bell (its id).
+    InboxDetails(i64),
+    /// Dismiss a notification from the bell (its id): it slides out, then goes, from the saved list too.
+    InboxDismiss(i64),
+    /// The bell's Clear all.
+    InboxClear,
+    /// The notifications saved before this start, read from `launcher.db`.
+    Saved(Vec<notifications::Entry>),
+    /// A frame while a dismissed notification slides out.
+    Frame(Instant),
     Multi(multi::Message),
     /// Handled by the window: a server needs a newer launcher (What's new when the update is known, else the releases page).
     Releases,
@@ -275,11 +296,16 @@ pub struct State {
     allow_for: Option<yo3_desktop::multiplayer::Server>,
     /// A downloaded, checked update (its version): the ribbon above PLAY (#32). Set by the window.
     pub update_ready: Option<String>,
-    /// The notifications behind the title bar's bell: notices about both tabs (a game opened directly that couldn't
-    /// play, an update that didn't install, a permission to give), newest first.
+    /// The notifications behind the title bar's bell, newest first: notices about both tabs (a game opened directly that
+    /// couldn't play, an update that didn't install, a permission to give), every toast shown, and those saved before.
     pub inbox: Vec<Notice>,
-    /// How many came since the bell was last opened.
+    /// How many came since the bell was last opened (toasts were seen as they came, so they don't count).
     pub unread: usize,
+    /// Where the bell's list is saved (`launcher.db`); None in tests.
+    pub store: Option<yo3_desktop::store::Store>,
+    clock: notifications::Clock,
+    /// The toast just dismissed, sliding out, and since when.
+    leaving_toast: Option<(Notice, Instant)>,
     pub bell_open: bool,
     /// The problem reports' IDs known already, so only a game's new one is told.
     reports_known: std::collections::HashSet<String>,
@@ -300,14 +326,36 @@ impl State {
 
     /// A notice for the bell (one about both tabs), or for your own server's panel.
     fn tell(&mut self, notice: Notice) {
-        if notice.everywhere {
-            self.inbox.retain(|n| n.summary != notice.summary);
-            self.inbox.insert(0, notice);
-            self.inbox.truncate(20);
-            if !self.bell_open { self.unread += 1 }
-        } else {
-            self.notice = Some(notice);
+        if notice.everywhere { let unread = !self.bell_open; self.record(notice, unread) } else { self.notice = Some(notice) }
+    }
+
+    /// Puts `notice` at the top of the bell's list and saves it (`unread`: counted on the bell). The same one told again
+    /// moves up with its new time instead of showing twice.
+    pub fn record(&mut self, mut notice: Notice, unread: bool) {
+        let gone: Vec<i64> = self.inbox.iter().filter(|n| n.same(&notice)).map(|n| n.id).collect();
+        self.inbox.retain(|n| !n.same(&notice));
+        notice.id = self.clock.next(notifications::now_ms());
+        (notice.open, notice.leaving, notice.everywhere) = (false, None, true);
+        let entry = notice.entry();
+        self.inbox.insert(0, notice);
+        let dropped: Vec<i64> = self.inbox.drain(self.inbox.len().min(notifications::KEEP)..).map(|n| n.id).collect();
+        if unread { self.unread += 1 }
+        if let Some(store) = &self.store {
+            store.spawn(move |db| { db.remove_notifications(&gone)?; db.remove_notifications(&dropped)?; db.add_notification(&entry) });
         }
+    }
+
+    /// The toast on screen now, as the bell keeps it.
+    pub fn shown(&self) -> Option<&Notice> { self.notice.as_ref() }
+
+    /// Something is sliding out, so the window draws each frame.
+    pub fn animating(&self) -> bool { self.leaving_toast.is_some() || self.inbox.iter().any(|n| n.leaving.is_some()) }
+
+    /// Notifications that have finished sliding out go.
+    fn frame(&mut self, now: Instant) {
+        let done = |since: Instant| now.saturating_duration_since(since) >= yo3_skin::LEAVE;
+        if self.leaving_toast.as_ref().is_some_and(|(_, since)| done(*since)) { self.leaving_toast = None }
+        self.inbox.retain(|n| !n.leaving.is_some_and(done));
     }
 
     /// Multiplayer's Play, once its sign-in is known to play: the game on the selected server.
@@ -631,11 +679,30 @@ impl State {
                 Err(error) => self.fail(ctx, error),
             },
             Message::ToggleDetails => if let Some(notice) = &mut self.notice { notice.open = !notice.open },
-            Message::Dismiss => self.notice = None,
+            Message::Dismiss => if let Some(notice) = self.notice.take() { self.leaving_toast = Some((notice, Instant::now())) },
             Message::DirectShown => {}
             Message::Bell(open) => { self.bell_open = open; if open { self.unread = 0 } }
-            Message::InboxDetails(i) => if let Some(n) = self.inbox.get_mut(i) { n.open = !n.open },
-            Message::InboxDismiss(i) => if i < self.inbox.len() { self.inbox.remove(i); },
+            Message::InboxDetails(id) => if let Some(n) = self.inbox.iter_mut().find(|n| n.id == id) { n.open = !n.open },
+            Message::InboxDismiss(id) => if let Some(n) = self.inbox.iter_mut().find(|n| n.id == id && n.leaving.is_none()) {
+                n.leaving = Some(Instant::now());
+                if let Some(store) = &self.store { store.spawn(move |db| db.remove_notifications(&[id])) }
+            },
+            Message::InboxClear => {
+                let now = Instant::now();
+                for n in &mut self.inbox { n.leaving.get_or_insert(now); }
+                self.unread = 0;
+                if let Some(store) = &self.store { store.spawn(|db| db.clear_notifications()) }
+            }
+            Message::Saved(entries) => {
+                // Told before the saved list came (a problem at startup): kept above it.
+                for entry in entries {
+                    self.clock.after(entry.id);
+                    if !self.inbox.iter().any(|n| n.id == entry.id) { self.inbox.push(Notice::saved(entry)) }
+                }
+                self.inbox.sort_by_key(|n| std::cmp::Reverse(n.id));
+                self.inbox.truncate(notifications::KEEP);
+            }
+            Message::Frame(now) => self.frame(now),
             Message::SetUp | Message::Repair | Message::Restore | Message::Foreign(_) | Message::Settings(_) | Message::Report(_) | Message::Help(_) | Message::Copy(_) | Message::Link(_) | Message::Friends(_) => {}
         }
         Task::none()
@@ -822,8 +889,12 @@ impl State {
     /// The notice of the moment as a toast, whichever tab it was raised on: it floats over the corner instead of moving
     /// the panels (the player's request, 2026-11-20).
     pub fn toast(&self) -> Option<Element<'_, Message>> {
-        let notice = self.notice.as_ref()?;
-        Some(yo3_skin::toast(notice_view(notice, Message::ToggleDetails, Message::Dismiss), if notice.good { yo3_skin::Tone::Good } else { yo3_skin::Tone::Bad }))
+        let tone = |n: &Notice| if n.good { yo3_skin::Tone::Good } else { yo3_skin::Tone::Bad };
+        if let Some(notice) = &self.notice { return Some(yo3_skin::toast(notice_view(notice, Message::ToggleDetails, Message::Dismiss, None), tone(notice))) }
+        // The dismissed one slides out towards its corner (the main screen's toasts sit bottom left).
+        let (notice, since) = self.leaving_toast.as_ref()?;
+        let card = yo3_skin::toast(notice_view(notice, Message::ToggleDetails, Message::Dismiss, None), tone(notice));
+        Some(yo3_skin::leaving(card, yo3_skin::leave_progress(*since, Instant::now()), true, 380))
     }
 
     /// A good toast's sentence (it goes by itself after a few seconds); a problem stays until dismissed.
@@ -831,43 +902,41 @@ impl State {
 
     /// The bell's list: each notice with its links, or a line saying there is nothing.
     pub fn inbox_view(&self) -> Element<'_, Message> {
-        let mut list = column![text("Notifications").size(16).font(yo3_skin::DISPLAY).color(color::NAVY)].spacing(10);
+        let (now, now_ms) = (Instant::now(), notifications::now_ms());
+        let mut head = row![text("Notifications").size(16).font(yo3_skin::DISPLAY).color(color::NAVY).width(Fill)].align_y(Center);
+        if self.inbox.iter().any(|n| n.leaving.is_none()) { head = head.push(yo3_skin::link("Clear all", Message::InboxClear, false)) }
+        let mut list = column![].spacing(8);
         if self.inbox.is_empty() { list = list.push(text("Nothing new.").size(14).color(color::INK_SOFT)) }
-        for (i, notice) in self.inbox.iter().enumerate() {
-            list = list.push(container(notice_view(notice, Message::InboxDetails(i), Message::InboxDismiss(i))).padding([8, 10]).width(Fill)
-                .style(|_| container::Style { background: Some(color::ROW.into()), border: iced::Border { color: color::CHROME_DARK, width: 1.0, radius: 3.0.into() }, ..container::Style::default() }));
+        for notice in &self.inbox {
+            // A row sliding out keeps a fixed width (the list's, `BELL_ROW`): it moves rather than squeezing.
+            let width = if notice.leaving.is_some() { iced::Length::Fixed(BELL_ROW) } else { Fill };
+            let line: Element<'_, Message> = container(notice_view(notice, Message::InboxDetails(notice.id), Message::InboxDismiss(notice.id), Some(notifications::when(notice.id, now_ms))))
+                .padding([8, 10]).width(width)
+                .style(|_| container::Style { background: Some(color::ROW.into()), border: iced::Border { color: color::CHROME_DARK, width: 1.0, radius: 3.0.into() }, ..container::Style::default() }).into();
+            list = list.push(match notice.leaving { Some(since) => yo3_skin::leaving(line, yo3_skin::leave_progress(since, now), false, Fill), None => line });
         }
-        container(iced::widget::scrollable(list).height(iced::Length::Shrink)).padding(12).width(380).max_height(420).style(|_| container::Style {
+        let body = column![head, iced::widget::scrollable(list).height(iced::Length::Shrink)].spacing(10);
+        container(body).padding(12).width(400).max_height(480).style(|_| container::Style {
             background: Some(color::PANEL_TOP.into()), border: iced::Border { color: color::CHROME_EDGE, width: 1.0, radius: 4.0.into() },
             shadow: iced::Shadow { color: iced::Color { a: 0.45, ..iced::Color::BLACK }, offset: iced::Vector::new(0.0, 4.0), blur_radius: 12.0 },
             ..container::Style::default() }).into()
     }
 }
 
-/// A notice: its sentence, then its links: its own action (or Report), Help, Details, Dismiss.
-fn notice_view(notice: &Notice, details: Message, dismiss: Message) -> Element<'_, Message> {
-    {
-        let mut links = row![].spacing(14);
-        match &notice.action {
-            Some((label, action)) => links = links.push(yo3_skin::link(*label, action.clone(), false)),
-            None if !notice.good && !notice.plain => links = links.push(yo3_skin::link("Report", Message::Report(notice.details.clone().unwrap_or_else(|| notice.summary.clone())), false)),
-            None => {}
-        }
-        if !notice.good { links = links.push(yo3_skin::link("Help", Message::Help(crate::help::topic_for(&notice.summary)), false)) }
-        if notice.details.is_some() {
-            links = links.push(yo3_skin::link(if notice.open { "Hide details" } else { "Details" }, details, false));
-        }
-        links = links.push(yo3_skin::link("Dismiss", dismiss, false));
-        let shade = if notice.good { color::GOOD } else { color::BAD };
-        let mut body = column![
-            row![container(Space::new().width(9).height(9)).style(move |_| dot(shade)), text(&notice.summary).size(14).font(BODY_BOLD).color(color::INK).width(Fill)]
-                .spacing(8).align_y(Center),
-        ].spacing(6);
-        if notice.open && let Some(details) = &notice.details {
-            body = body.push(text(details).size(13).color(color::INK_SOFT)).push(yo3_skin::link("Copy", Message::Copy(details.clone()), false));
-        }
-        body.push(links).into()
-    }
+/// The width of a row in the bell's list (the list's 400 less its padding and the scrollbar's room).
+const BELL_ROW: f32 = 366.0;
+
+/// A notice in the shared look (`notice::view`): `when` it came, in the bell.
+fn notice_view(notice: &Notice, details: Message, dismiss: Message, when: Option<String>) -> Element<'_, Message> {
+    let problem = !notice.good;
+    crate::notice::view(crate::notice::Shown {
+        summary: &notice.summary, details: notice.details.as_deref(), open: notice.open, good: notice.good, when,
+        action: notice.action.as_ref().map(|(label, action)| (*label, action.clone())),
+        report: (problem && !notice.plain).then(|| Message::Report(notice.details.clone().unwrap_or_else(|| notice.summary.clone()))),
+        help: problem.then(|| Message::Help(crate::help::topic_for(&notice.summary))),
+        toggle: details, dismiss,
+        copy: Message::Copy(notifications::copy_text(&notice.summary, notice.details.as_deref(), (notice.id > 0).then_some(notice.id))),
+    })
 }
 
 /// Setup was finished, but `yo3.exe` isn't where it was.
@@ -956,6 +1025,51 @@ mod tests {
             assert_eq!(play.waiting(), bar, "{play:?}");
         }
         for idle in [Play::Ready, Play::Checking, Play::SetUp, Play::Repair, Play::Retry] { assert_eq!(busy(idle, None), None) }
+    }
+
+    /// The bell's list: a notice told again moves up instead of showing twice; only notices meant for the bell count as
+    /// unread; a dismissed one slides out before it goes; Clear all empties it; the saved list joins below what was told
+    /// at startup; and a dismissed toast slides out too.
+    #[test]
+    fn the_bells_list_keeps_dismisses_clears_and_reloads_notifications() {
+        let mut state = State::default();
+        let mut ctx = crate::app::Ctx { root: std::env::temp_dir(), backend: None, store: None, settings: Default::default() };
+        let problem = |s: &str| Notice { details: Some("why".into()), ..Notice::problem(s, None) };
+        state.record(problem("A"), false);
+        state.record(Notice::good("B"), true);
+        state.record(problem("A"), false);
+        assert_eq!(state.inbox.iter().map(|n| n.summary.as_str()).collect::<Vec<_>>(), ["A", "B"], "told again: moved up, once");
+        assert_eq!(state.unread, 1, "toasts were seen as they came");
+        assert!(state.inbox[0].id > state.inbox[1].id && state.inbox[1].id > 0, "newest first, each with its own id");
+        let copy = notifications::copy_text("A", Some("why"), Some(state.inbox[0].id));
+        assert!(copy.starts_with("A\n\nwhy\n\n"), "{copy}");
+
+        let (a, b) = (state.inbox[0].id, state.inbox[1].id);
+        let _ = state.update(Message::InboxDismiss(a), &mut ctx);
+        assert!(state.inbox[0].leaving.is_some() && state.animating(), "it slides out first");
+        let start = state.inbox[0].leaving.unwrap();
+        let _ = state.update(Message::Frame(start + yo3_skin::LEAVE / 2), &mut ctx);
+        assert_eq!(state.inbox.len(), 2, "halfway out: still drawn");
+        let _ = state.update(Message::Frame(start + yo3_skin::LEAVE), &mut ctx);
+        assert_eq!((state.inbox.len(), state.inbox[0].id, state.animating()), (1, b, false), "then it goes");
+
+        // A problem at startup, then the list saved last time: the new one stays on top, ids carry on after the saved.
+        state.record(problem("Startup problem"), true);
+        let saved = vec![notifications::Entry { id: 7, summary: "Old".into(), details: None, good: true, plain: false }];
+        let _ = state.update(Message::Saved(saved), &mut ctx);
+        assert_eq!(state.inbox.last().map(|n| (n.summary.as_str(), n.action.is_none())), Some(("Old", true)), "below, with no action");
+        assert_eq!(state.inbox[0].summary, "Startup problem");
+
+        let _ = state.update(Message::InboxClear, &mut ctx);
+        assert!(state.inbox.iter().all(|n| n.leaving.is_some()) && state.unread == 0, "Clear all: every one slides out");
+        let _ = state.update(Message::Frame(Instant::now() + yo3_skin::LEAVE), &mut ctx);
+        assert!(state.inbox.is_empty());
+
+        state.notice = Some(problem("Toast"));
+        let _ = state.update(Message::Dismiss, &mut ctx);
+        assert!(state.notice.is_none() && state.toast().is_some() && state.animating(), "the toast slides out");
+        let _ = state.update(Message::Frame(Instant::now() + yo3_skin::LEAVE), &mut ctx);
+        assert!(state.toast().is_none() && !state.animating());
     }
 
     /// Restart the game (#60): the click closes the game and remembers to play again; Play starts only once the game is gone and

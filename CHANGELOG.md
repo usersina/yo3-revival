@@ -15,9 +15,15 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Every notification is kept in the bell.** Each message Desktop shows (good news and problems, on any screen) now
+  also goes to the bell's list, which keeps the newest hundred across restarts and says when each came. **Clear all**
+  empties it.
+- **A Copy button on every notification**, for pasting it to a friend or a bug report: the message, its details and
+  when it came.
 - **NPCs Set their monsters again when face-up Defense Summons are on.** With that house rule, the computer had stopped
   Setting: it Summoned weak monsters face up in Defense instead, even Flip monsters such as Man-Eater Bug, whose
   effect then never came. A monster it would put in Defense is now Set face down.
+- **Dismissing slides a notification away** instead of making it vanish, in the corner and in the bell.
 
 ## v0.1.57 (2026-12-12)
 
