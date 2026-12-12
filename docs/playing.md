@@ -44,7 +44,9 @@ there. To Tribute (a Tribute Summon, a Ritual Spell), click the monsters in your
 and a Ritual's banner lights a star per Level until the total is reached. The banner says which kind of Ritual it is:
 one whose Levels must add up to **exactly** its number (Dragon Eyes Max Dragon's), or one that takes that number **or more**
 (Black Luster Ritual's). Click a card again to take it back; a card in the Graveyard is clicked on the Graveyard pile.
-A right-click finishes an "up to" choice with the cards picked so far, or cancels when nothing is picked and the card
+An effect that picks from the field and the Graveyard works the same way (click the Graveyard pile for its card); one
+that picks only from the Graveyard, or from your opponent's hand, shows a list (your opponent's cards face up when the
+effect revealed them). A right-click finishes an "up to" choice with the cards picked so far, or cancels when nothing is picked and the card
 lets you (a Tribute Summon); otherwise it does nothing. The chat line says which.
 To give a duel up, click your own Deck pile (it doesn't light up) and choose **Surrender**, then Yes. From the fifth turn
 on only; before it the game says so. A host can turn Surrender off in Create Duel. The Extra Deck lights up only when a

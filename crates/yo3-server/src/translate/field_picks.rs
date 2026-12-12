@@ -26,17 +26,29 @@ impl Translator {
         }
         let cards = pick_candidates(ask)?;
         let mut seen = vec![];
+        let mut on_table = false;
         for card in &cards {
             let key = self.pick_key(card)?;
             let place = self.engine_place(card)?;
-            // An effect's cards are clicked in the hand and on the field; one in a pile keeps the list, which shows it.
-            if matches!(ask, Ask::Card(_) | Ask::UnselectCard(_)) && place.zone >= zone::EXTRA {
+            on_table |= place.zone < zone::EXTRA;
+            // The opponent's hand is face down on the client (an effect shows it for a moment, MSG_CONFIRM_CARDS): its
+            // cards were lit nowhere and clicked blind (live, Confiscation, 2026-12-12). The list shows their faces.
+            if place.zone == zone::HAND && self.side(card.controller) != CLIENT {
+                return None;
+            }
+            // An effect's cards are clicked in the hand, on the field and on the Graveyard and banished piles (with the
+            // Tributes' pile click, 2026-12-12); one in the Extra Deck keeps the list, which shows it face up.
+            if matches!(ask, Ask::Card(_) | Ask::UnselectCard(_)) && place.zone == zone::EXTRA {
                 return None;
             }
             if place.zone < zone::EXTRA && seen.contains(&key) {
                 return None;
             }
             seen.push(key);
+        }
+        // Only piles (Monster Reborn's Graveyard): the list, the natural view of a stack, as before.
+        if !on_table && matches!(ask, Ask::Card(_) | Ask::UnselectCard(_)) {
+            return None;
         }
         let banner = match ask {
             Ask::Sum(s) => hint == hintmsg::RELEASE && (1..=MAX_STARS).contains(&s.amount),

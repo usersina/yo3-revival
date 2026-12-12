@@ -400,7 +400,7 @@ pub const ENGINE_MESSAGES: &[(u64, &str, Handling)] = &{
         (75, "MSG_CHAIN_NEGATED", Ignored("the client has no negation display: Konami's logs resolve a negated link through the same ChainSet and ChainRun, then the card leaves as any destroyed one does (its move, which is shown)")),
         (76, "MSG_CHAIN_DISABLED", Ignored("as MSG_CHAIN_NEGATED: the link is solved and its effect just does nothing")),
         (80, "MSG_CARD_SELECTED", Ignored("a highlight EDOPro's client draws for choices that do not target; the client has no such command (its one per-card cursor, CardLockon, Konami sent for targets), and Konami's logs show none")),
-        (81, "MSG_RANDOM_SELECTED", Ignored("as MSG_CARD_SELECTED: the moves that follow show what was chosen")),
+        (81, "MSG_RANDOM_SELECTED", Shown),
         (83, "MSG_BECOME_TARGET", Shown),
         (90, "MSG_DRAW", Shown),
         (91, "MSG_DAMAGE", Shown),
@@ -562,6 +562,9 @@ pub struct Translator {
     /// rows: the opponent's against a player or an NPC (`duel::npc_translator`), both for a spectator, none for a
     /// translator that shows everything (`new`: duel log replays, the duel check's view of what the client isn't told).
     hidden: [bool; 2],
+    /// The opponent's hand cards the engine showed the client (MSG_CONFIRM_CARDS: Confiscation), by uid, until the
+    /// turn ends: a card list shows their faces (`list_row`), as the player saw them.
+    seen_hand: Vec<u32>,
     /// The Field Spells the client has a field picture for (`GameData::field_pictures`, and the added Field Spells, whose
     /// picture the launcher puts in its folder: EDOPro's, else a clear one): another one changes the field to the plain
     /// board rather than white. Empty: every Field Spell's id is sent.
@@ -824,6 +827,7 @@ impl Translator {
             list_order: vec![],
             result: None,
             hidden,
+            seen_hand: vec![],
             field_pictures: Default::default(),
             lang: 1,
             card_names: Default::default(),

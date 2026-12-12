@@ -287,7 +287,9 @@ fn a_graveyard_lists_newest_first() {
     assert!(matches!(t.dialog_result(0), Some(Prompt::Client(_))));
     let engine = [card_at(0, 16, 0, 4100), card_at(0, 16, 1, 4101), card_at(0, 16, 2, 4102), card_at(0, 2, 0, 4103)];
     let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": engine });
-    let out = client_commands(t.prompt(&select));
+    // The hand and the Graveyard are clicked since 2026-12-12; the list, where clicks can't pick, keeps its order.
+    t.prompt(&select);
+    let out = client_commands(t.list_instead().expect("the list"));
     let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(engine.len()).collect();
     assert_eq!(rows, [103, 102, 101, 100], "the hand, then the Graveyard from its top: {out:?}");
     t.pick(1);
@@ -4312,6 +4314,81 @@ fn a_ritual_tribute_in_the_graveyard_is_picked_on_its_pile() {
     t.prompt(&two);
     t.command(pile);
     assert_eq!(client_commands(t.dialog_result(0).unwrap()), [(4, [4, 0, 0, 0])]);
+}
+
+#[test]
+fn an_effects_cards_on_the_field_and_in_the_graveyard_are_clicked_there() {
+    // The player asked (2026-12-12): an effect whose cards are on the field and in a pile went to the card list as soon
+    // as one was in the pile. The Graveyard and banished piles are clicked as a Tribute's are: the field card lit and
+    // clicked where it lies, the pile at its index 0 (one candidate there: the click picks it; several: a list of them).
+    // A choice from piles alone (Monster Reborn's) keeps the list, the natural view of a stack.
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 4, 1, 1) })]);
+    t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
+    t.events(&[json!({ "type": 50, "cid": 4102, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 1, 1) })]);
+    let field = card_at(0, 4, 1, 4100);
+    let grave = |seq: u32, cid: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": 16, "sequence": seq, "position": 1 });
+    // One from the field or the Graveyard's two.
+    let one = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": [field, grave(0, 4101), grave(1, 4102)] });
+    let Prompt::Client(out) = t.prompt(&one) else { panic!("picked by clicks") };
+    assert_eq!(map_bits(&out), [(1 << 16, 1 << 11), (14 << 8, 1 << 11)], "the monster's slot and the Graveyard pile");
+    assert_eq!(t.unreachable_answers(), Vec::<String>::new());
+    let pile = CardCommand { command: 11, player: 0, zone: 14, index: 0 };
+    let listed = client_commands(t.command(pile).expect("the pile's two listed"));
+    assert_eq!(listed.last().map(|&(id, p)| (id, p[1])), Some((0x37, 1)), "{listed:?}");
+    t.pick(0);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [2] }))), "the newest, the engine's third");
+    // The field card is clicked where it lies.
+    t.prompt(&one);
+    assert_eq!(t.command(CardCommand { command: 11, player: 0, zone: 1, index: 0 }), Some(Prompt::Answer(json!({ "type": 5, "indicies": [0] }))));
+    // The Graveyard alone: the list.
+    let reborn = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": [grave(0, 4101), grave(1, 4102)] });
+    let out = client_commands(t.prompt(&reborn));
+    assert!(out.iter().any(|(id, _)| *id == 0x3F2), "the card list: {out:?}");
+}
+
+#[test]
+fn a_choice_from_the_opponents_hand_is_the_card_list() {
+    // Confiscation (2026-12-12, live): the choice of a card in the opponent's hand went to the clicks, but that hand is
+    // face down on the client (MSG_CONFIRM_CARDS shows it for a moment) and its cards weren't lit: the player clicked a
+    // card back blind. The list, with the faces of the cards the engine showed the player.
+    let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
+    let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
+    let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
+    let hand = |seq: u32, cid: u32| json!({ "code": cid, "cid": cid, "controller": 1, "location": 2, "sequence": seq, "position": 10 });
+    let pick = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": [hand(0, 4200), hand(1, 4201)] });
+    let out = client_commands(t.prompt(&pick));
+    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(2).collect();
+    assert_eq!(rows, [0, 0], "never shown: card backs");
+    // Shown to the player first (Confiscation's MSG_CONFIRM_CARDS): the list shows their faces, under its own title (the
+    // game's 501 says "in your hand").
+    t.events(&[json!({ "type": 31, "player": 0, "cards": [hand(0, 4200), hand(1, 4201)] })]);
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 501 })]);
+    let out = t.prompt(&pick);
+    assert_eq!(server_texts(&out).iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>(), ["Select the card(s) in your opponent's hand to discard."]);
+    let out = client_commands(out);
+    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(2).collect();
+    assert_eq!(rows, [200, 201], "their faces: {out:?}");
+    // The next turn they are backs again.
+    t.events(&[json!({ "type": 40, "player": 1 })]);
+    let out = client_commands(t.prompt(&pick));
+    let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(2).collect();
+    assert_eq!(rows, [0, 0]);
+}
+
+#[test]
+fn a_random_pick_gets_the_lock_on_where_it_lies() {
+    // Delinquent Duo (2026-12-12, live): the opponent's randomly picked card went to the Graveyard with nothing to show
+    // which. MSG_RANDOM_SELECTED puts the lock-on cursor (CardLockon 0x19 {player, zone | index << 8}) on it, a face-down
+    // hand card included, as a target's but with no target marker and no face shown.
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
+    let out: Vec<_> = t.events(&[json!({ "type": 81, "player": 0,
+        "cards": [{ "controller": 1, "location": 2, "sequence": 1, "position": 10 }] })]).iter().map(cmd).collect();
+    assert_eq!(out, [(0x19, [1, 11 | 1 << 8, 0, 0])]);
 }
 
 #[test]

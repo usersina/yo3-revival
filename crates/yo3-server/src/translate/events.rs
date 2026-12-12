@@ -35,6 +35,7 @@ impl Translator {
                     }
                 }
                 Event::NewTurn(t) => {
+                    self.seen_hand.clear();
                     // The turn's end speaks for the player whose turn it was.
                     if self.turns > 0 {
                         out.push(command(cmd::SPEAK_TURN_END, [self.turn_player, 0, 0, 0]));
@@ -182,6 +183,10 @@ impl Translator {
                     out.extend(self.target_lockons(&t.cards));
                     out.extend(self.sync_relations());
                 }
+                // A random pick (Delinquent Duo's discard) gets the lock-on cursor where it lies, a face-down hand card
+                // too, without its face or a target marker: it went to the Graveyard with nothing to show which
+                // (2026-12-12, the player's call).
+                Event::RandomSelected(r) => out.extend(self.lockons(&r.cards, false)),
                 Event::RemoveCards(r) => {
                     out.extend(self.remove_cards(&r.cards));
                     out.extend(self.sync_relations());
@@ -419,6 +424,12 @@ impl Translator {
     /// card's pop-up instead). Konami sent them before ChainSet; here they follow it. The marker (a relation) follows in
     /// `sync_relations`, from the chain's last link's card, until MSG_CHAIN_SOLVED.
     pub(super) fn target_lockons(&mut self, targets: &[Loc]) -> Vec<Message> {
+        self.lockons(targets, true)
+    }
+
+    /// The lock-on cursor on each card (`target_lockons`), with the target marker from the chain link's card when
+    /// `marked`.
+    pub(super) fn lockons(&mut self, targets: &[Loc], marked: bool) -> Vec<Message> {
         let uid_at = |t: &Self, loc: &Loc| {
             let place = t.engine_place(loc).filter(|p| p.zone <= zone::FIELD_SPELL)?;
             t.sides[place.player as usize].zones.get(&place.zone)?.first().map(|c| c.uid)
@@ -438,6 +449,9 @@ impl Translator {
                 out.push(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, card.uid, 0]));
             }
             out.push(command(cmd::CARD_LOCKON, [place.player, place.zone | (place.index as u32) << 8, 0, 0]));
+            if !marked {
+                continue;
+            }
             if let (Some(c), Some(a), Some(b)) = (&link, source, uid_at(self, loc)) {
                 self.target_marks.push((c.chain_size as u32, a, b));
             }
@@ -1104,7 +1118,14 @@ impl Translator {
             }
             let cid = card.cid.unwrap_or(0) as u16;
             match card.location {
-                loc::HAND => out.extend(self.show_hand(owner, card.sequence as usize)),
+                loc::HAND => {
+                    if viewer == CLIENT && owner != CLIENT
+                        && let Some(c) = self.sides[owner as usize].zones.get(&zone::HAND).and_then(|h| h.get(card.sequence as usize))
+                    {
+                        self.seen_hand.push(c.uid);
+                    }
+                    out.extend(self.show_hand(owner, card.sequence as usize))
+                }
                 loc::MZONE | loc::SZONE => {
                     if viewer == CLIENT && owner != CLIENT {
                         out.extend(self.reveal_field(card));

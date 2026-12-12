@@ -2239,8 +2239,13 @@ sent by this core (a grep of `ygopro-core` for `new_message`): `MSG_REFRESH_DECK
 `MSG_CREATE_RELATION`, `MSG_RELEASE_RELATION`. No card of the client's 4,702 uses (a census of the scripts):
 `Duel.ConfirmExtratop`, `Duel.RockPaperScissors` (`MSG_HAND_RES`); one card shuffles the Extra Deck, and the client has
 no animation for it (Konami's `0x15` always had param2 0). `MSG_SHOW_HINT` is for puzzles. `MSG_CARD_HINT`,
-`MSG_PLAYER_HINT`, `MSG_MISSED_EFFECT`, `MSG_CARD_SELECTED`, `MSG_RANDOM_SELECTED`, `MSG_DAMAGE_STEP_START`: no client
+`MSG_PLAYER_HINT`, `MSG_MISSED_EFFECT`, `MSG_CARD_SELECTED`, `MSG_DAMAGE_STEP_START`: no client
 command or text exists for them (the table of commands above), and Konami's logs show nothing for the non-target ones.
+`MSG_RANDOM_SELECTED` (Delinquent Duo's discard) gets the targets' CardLockon on each card, with no target marker, since
+2026-12-12: the random pick went to the Graveyard with nothing to show which. It works on a face-down hand card without
+its face (live: Kaiba's fifth hand card lit, then left). It lasts under half a second, as the move follows at once;
+holding it longer would need a wait the duel connection doesn't have. Contract test
+`a_random_pick_gets_the_lock_on_where_it_lies`.
 
 **Attack effects by Type** (#51). The client does play a per-Type effect, but it is the damage/destroy effect, not the
 strike: BattleRun's states 5-6 (`0x4F8430` → `0x4F8920`) look up each side's monster record (`0x5222D0`: the 9 values
@@ -2583,7 +2588,15 @@ Status: **confirmed** (code, and live 2026-12-10: Book of Moon's two targets, a 
 candidates are all in the hand or on the field, and which the one-target pick above doesn't take (one candidate,
 several picks, a hand card among them), is picked as Tributes are (`field_picks`, below): each candidate lit, a click
 marks it (the Tribute mark) or takes it back, and the picks answer once they reach the choice's most (or are every
-candidate and enough). An "up to" choice answered with fewer is finished by the right-click (`right_click_answer`:
+candidate and enough). A candidate in the Graveyard or banished pile is picked on its pile as a Tribute's is, when at least
+one candidate is in the hand or on the field (2026-12-12; a choice from piles alone keeps the list, contract test
+`an_effects_cards_on_the_field_and_in_the_graveyard_are_clicked_there`); one in the Extra Deck keeps the list. A
+candidate in the opponent's hand keeps the list too: that hand is face down on the client, its cards aren't lit, and a
+click there answered blind (live, Confiscation, 2026-12-12). The list shows the faces of the opponent's hand cards
+MSG_CONFIRM_CARDS showed the player this turn (`seen_hand`), under the server's "Select the card(s) in your opponent's
+hand to discard." for the discard hint (the game's 501 says "in your hand"); contract test
+`a_choice_from_the_opponents_hand_is_the_card_list`. Live: Confiscation's list showed Kaiba's five cards face up, and
+the one picked (La Jinn) was discarded. An "up to" choice answered with fewer is finished by the right-click (`right_click_answer`:
 the picks so far, once at least `min`; none picked and `can_cancel`, it backs out). A candidate in a pile is picked on
 its pile (several there: a list of them). The chat line says what the right-click does. Contract test
 `the_right_click_finishes_or_cancels_a_pick_on_the_field_and_opens_no_list`. Contract test `an_effects_one_target_is_picked_on_the_field`

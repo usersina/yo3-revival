@@ -716,7 +716,10 @@ impl Translator {
     /// A card's row as a list shows it: none for the opponent's hidden cards when hiding.
     pub(super) fn list_row(&self, loc: &Loc) -> u32 {
         let row = self.row_of(loc);
-        self.engine_place(loc).map_or(row as u32, |place| self.shown_row(&place, row))
+        let Some(place) = self.engine_place(loc) else { return row as u32 };
+        let seen = place.zone == zone::HAND
+            && self.sides[place.player as usize].zones.get(&zone::HAND).and_then(|h| h.get(place.index)).is_some_and(|c| self.seen_hand.contains(&c.uid));
+        if seen { row as u32 } else { self.shown_row(&place, row) }
     }
 
     /// A card's CARD_Prop row: from the mirror at its place (any deck card with its id for the deck), else the

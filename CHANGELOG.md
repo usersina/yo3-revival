@@ -32,6 +32,14 @@ Older entries describe their release at the time. For current setup, use the [RE
   now finishes an "up to" choice with the cards you picked, or cancels with none picked when the card lets you (a
   Tribute Summon you changed your mind about). Where it would do neither, such as under a Ritual's banner, it does
   nothing. The chat line says what a right-click does each time.
+- **Effects that pick from the field and the Graveyard are clicked too.** The cards on the field and in the hand light
+  up, and so does the Graveyard (or banished) pile: click it to pick its card, or choose from its cards when it holds
+  several. An effect that picks only from the Graveyard still shows the list.
+- **Confiscation shows your opponent's hand face up.** Picking a card from your opponent's hand opened a list of card
+  backs (or, briefly, let you click a back blind). The list now shows the cards the effect revealed, titled "Select the
+  card(s) in your opponent's hand to discard."
+- **A card picked at random flashes before it goes.** Delinquent Duo's random discard (and any random pick) points at
+  the card where it lies, without showing its face.
 
 ## v0.1.56 (2026-12-11)
 

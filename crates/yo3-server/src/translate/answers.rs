@@ -188,7 +188,14 @@ impl Translator {
     /// A card choice's list (`choice` as the list shows it, a Tribute's by card) under its hint's message.
     pub(super) fn choice_list(&mut self, m: &Json, choice: &SelectCard, hint: u64) -> Vec<Message> {
         let mut out = vec![];
-        let text = self.hint_message(&mut out, hint);
+        let opponents_hand = !choice.selects.is_empty()
+            && choice.selects.iter().all(|c| c.location == loc::HAND && self.side(c.controller) != CLIENT);
+        let text = if hint == hintmsg::DISCARD && opponents_hand {
+            let words = opponents_discard_words(self.lang);
+            Some(self.text(&mut out, words))
+        } else {
+            self.hint_message(&mut out, hint)
+        };
         let list = CardList { selects: choice.selects.clone(), min: choice.min, max: choice.max, cancelable: choice.can_cancel };
         out.extend(self.card_list(&list, text));
         self.pending = Some(m.clone());

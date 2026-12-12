@@ -513,6 +513,20 @@ pub(super) fn ritual_words(lang: u32, amount: u64, exact: bool) -> String {
     }
 }
 
+/// A card list's title for a discard from the opponent's hand (Confiscation): the game's own text for the discard
+/// hint (501) says "in your hand".
+pub(super) fn opponents_discard_words(lang: u32) -> &'static str {
+    match lang {
+        0 => "相手の手札から捨てるカードを選択してください。",
+        2 => "Wähle die Karte(n) aus der Hand deines Gegners, die abgeworfen werden soll(en).",
+        3 => "Sélectionnez la ou les cartes de la main de votre adversaire à défausser.",
+        4 => "Seleziona la carta o le carte nella mano del tuo avversario da scartare.",
+        5 => "Selecciona la(s) carta(s) de la mano de tu adversario que quieres descartar.",
+        6 => "상대 패에서 버릴 카드를 선택하세요.",
+        _ => "Select the card(s) in your opponent's hand to discard.",
+    }
+}
+
 /// The chat window's line while the stop's look at the field lasts (`look_at_field`), in the game's language.
 pub(super) fn look_words(lang: u32) -> &'static str {
     match lang {
