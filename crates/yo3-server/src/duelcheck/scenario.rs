@@ -468,11 +468,12 @@ impl Scenario {
         Some(out)
     }
 
-    /// The field's right-click (duelRequestName 5) on the windows `windows` opened for `seat`: the messages it brings
-    /// (the client's model fed them and checked; a choice picked by clicks opens its card list), or None.
-    pub fn right_click(&mut self, seat: usize) -> Option<Vec<yo3_proto::Message>> {
+    /// The card list of a choice `windows` opened for `seat` to pick by clicks (`Translator::list_instead`, as shown
+    /// where clicks can't pick; the field's right-click opened it before 2026-12-11): its messages (the client's model fed
+    /// them and checked), or None.
+    pub fn card_list(&mut self, seat: usize) -> Option<Vec<yo3_proto::Message>> {
         let (translator, model) = &mut self.views[seat];
-        let crate::translate::Prompt::Client(out) = translator.finish()? else { return None };
+        let crate::translate::Prompt::Client(out) = translator.list_instead()? else { return None };
         model.apply_all(&out);
         for problem in model.check(&self.state) {
             self.problems.push(format!("seat {seat}, step {}: {problem}", self.steps));

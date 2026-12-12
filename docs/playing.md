@@ -41,8 +41,11 @@ To attack a monster, click your attacker, then click the monster to attack: an a
 Right-click instead to take the attack back. An effect's attack (Obelisk's Soul Energy Max) is aimed the same way.
 When an effect asks you to pick cards, the ones you can pick light up on the field and in your hand: click them
 there. To Tribute (a Tribute Summon, a Ritual Spell), click the monsters in your hand and on the field: each picked one glows,
-and a Ritual's banner lights a star per Level until the total is reached. Click a card again to take it back; a card
-in the Graveyard is clicked on the Graveyard pile. Right-click for the list instead.
+and a Ritual's banner lights a star per Level until the total is reached. The banner says which kind of Ritual it is:
+one whose Levels must add up to **exactly** its number (Dragon Eyes Max Dragon's), or one that takes that number **or more**
+(Black Luster Ritual's). Click a card again to take it back; a card in the Graveyard is clicked on the Graveyard pile.
+A right-click finishes an "up to" choice with the cards picked so far, or cancels when nothing is picked and the card
+lets you (a Tribute Summon); otherwise it does nothing. The chat line says which.
 To give a duel up, click your own Deck pile (it doesn't light up) and choose **Surrender**, then Yes. From the fifth turn
 on only; before it the game says so. A host can turn Surrender off in Create Duel. The Extra Deck lights up only when a
 summon from it is possible; click it anyway to look through it (**See Details**).

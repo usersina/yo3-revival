@@ -26,6 +26,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **"No card or effect can be activated" no longer pops up by surprise.** Only three quick clicks on the duel field ask
   to stop at the next chance; clicks on the chat window, the card text or the top bar don't.
 - **Tag duels: the waiting partner's picture no longer glows** with the one playing.
+- **A Ritual's banner says which kind it is.** "Levels add up to exactly 6" for Rituals that need an exact total (Dragon
+  Eyes Max Dragon's), "8 or more" for those that don't (Black Luster Ritual's), in the chat line too.
+- **Right-click finishes or cancels instead of opening a list.** When you pick cards by clicking them, a right-click
+  now finishes an "up to" choice with the cards you picked, or cancels with none picked when the card lets you (a
+  Tribute Summon you changed your mind about). Where it would do neither, such as under a Ritual's banner, it does
+  nothing. The chat line says what a right-click does each time.
 
 ## v0.1.56 (2026-12-11)
 

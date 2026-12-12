@@ -119,8 +119,8 @@ impl Translator {
         missing
     }
 
-    /// [`unreachable_answers`] for an effect's target on the field: each candidate's Confirm click, and the right-click's
-    /// list.
+    /// [`unreachable_answers`] for an effect's target on the field: each candidate's Confirm click, and the right-click
+    /// backing out where the effect allows it.
     pub(super) fn unreachable_effect_targets(&self, choice: &SelectCard) -> Vec<String> {
         let mut missing = vec![];
         for (i, card) in choice.selects.iter().enumerate() {
@@ -132,14 +132,15 @@ impl Translator {
                 missing.push(format!("selects[{i}] (an effect's target on the field)"));
             }
         }
-        if !matches!(self.clone().finish(), Some(Prompt::Client(_))) {
-            missing.push("the card list (right-click)".into());
+        if choice.can_cancel && self.clone().finish() != Some(Prompt::Answer(Response::Card(None).json())) {
+            missing.push("backing out (right-click)".into());
         }
         missing
     }
 
     /// [`unreachable_answers`] for Tributes or a sum picked by clicks (`field_picks`): a fitting set clicked card by card
-    /// (a pile's through its list) answers it, and the right-click's card list keeps every answer the list gives.
+    /// (a pile's through its list) answers it, the right-click backs out where the engine allows it, and finishes a
+    /// choice of "up to" with its fewest picks.
     pub(super) fn unreachable_field_picks(&self, ask: &Ask) -> Vec<String> {
         let mut missing = vec![];
         let Some(m) = self.pending.clone() else { return missing };
@@ -191,10 +192,40 @@ impl Translator {
                 missing.push(format!("the picks {picks:?} clicked (picking by clicks)"));
             }
         }
-        let mut t = self.clone();
-        match t.finish() {
-            Some(Prompt::Client(_)) => missing.extend(t.unreachable_choices(ask)),
-            _ => missing.push("the card list (right-click)".into()),
+        // Backing out with nothing picked, where the engine allows it: the right-click (`right_click_works`).
+        let cancel = match ask {
+            Ask::Tribute(c) | Ask::Card(c) => c.can_cancel,
+            Ask::UnselectCard(u) => u.can_cancel,
+            _ => false,
+        };
+        if cancel && !matches!(self.clone().finish(), Some(Prompt::Answer(_))) {
+            missing.push("backing out (right-click)".into());
+        }
+        // Finishing a choice of "up to" with its fewest: those picks clicked, then the right-click.
+        if let Ask::Card(c) = ask
+            && c.min >= 1
+            && c.min < c.max
+        {
+            let mut t = self.clone();
+            let picks: Vec<usize> = (0..c.min as usize).collect();
+            for &i in &picks {
+                let Some(key) = c.selects.get(i).and_then(|card| t.pick_key(card)) else { break };
+                let (player, zone, slot) = (key & 0xFF, key >> 8 & 0xFF, key >> 16 & 0xFF);
+                let (zone, index) = match zone {
+                    0 | 5 => (zone + slot, 0),
+                    z => (z, slot),
+                };
+                t.command(CardCommand { command: menu::CONFIRM, player, zone, index });
+                if let Asking::FieldPicks { listing: Some(at), .. } = &t.asking {
+                    let at = at.iter().position(|&a| a == i).unwrap_or(0);
+                    let shown = t.list_order.iter().position(|&e| e == at).unwrap_or(at);
+                    t.pick(shown as u32);
+                    t.dialog_result(1);
+                }
+            }
+            if t.finish() != Some(Prompt::Answer(Response::Card(Some(picks.clone())).json())) {
+                missing.push(format!("the picks {picks:?} finished with the right-click"));
+            }
         }
         missing
     }

@@ -199,8 +199,8 @@ impl Translator {
     /// An effect's one target picked on the field (#91: Mystical Space Typhoon's list made two of the opponent's Set cards
     /// hard to tell apart), as the original's attack targets were (`target_on_field`): every candidate a card on the
     /// field gets Confirm (bit 11) in the command map, nothing else, with the field's right-click, in the main mode; the
-    /// chat window says what to pick. A click on a candidate's Confirm answers; the right-click opens the card list (a
-    /// choice the player may back out of is backed out of there). None (the list) for several picks or a candidate off
+    /// chat window says what to pick. A click on a candidate's Confirm answers; the right-click backs out where the
+    /// effect allows it (it opened the card list before 2026-12-11), and isn't offered otherwise. None (the list) for several picks or a candidate off
     /// the field.
     pub(super) fn effect_target_on_field(&mut self, m: &Json, choice: &SelectCard, hint: u64) -> Option<Vec<Message>> {
         if choice.min != 1 || choice.max != 1 || choice.selects.len() < 2 || self.side(choice.player) != CLIENT || hint == hintmsg::ATTACKTARGET {
@@ -219,11 +219,13 @@ impl Translator {
         self.pending = Some(m.clone());
         self.picks.clear();
         let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
+        let right = if choice.can_cancel { " (right-click to cancel)" } else { "" };
         self.note(match words {
-            Some(words) => format!("{words} Click it on the field (right-click for the list)."),
-            None => "Click the card on the field (right-click for the list).".to_string(),
+            Some(words) => format!("{words} Click it on the field{right}."),
+            None => format!("Click the card on the field{right}."),
         });
-        Some(vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::PICK, CLIENT, 0, 0])])
+        let flags: &[(u8, u8)] = if choice.can_cancel { &[(flag::RIGHT_CLICK, 1)] } else { &[] };
+        Some(vec![command_data(&map, flags), command(cmd::INPUT, [mode::PICK, CLIENT, 0, 0])])
     }
 
     /// A click while an effect's target is picked on the field: Confirm on a candidate answers, anything else waits on.
@@ -256,14 +258,18 @@ impl Translator {
             return Some(self.with_ids(again));
         }
         if matches!(self.asking, Asking::FieldPicks { listing: None, .. }) {
-            return self.field_picks_list();
+            return self.field_picks_right_click();
         }
-        if let Asking::EffectTarget(hint) = self.asking {
+        if let Asking::EffectTarget(_) = self.asking {
+            // Backing out, where the effect allows it (the map has no right-click otherwise): it opened the card list
+            // before (2026-12-11).
             let m = self.pending.clone()?;
-            let choice: SelectCard = typed(&m);
+            if !typed::<SelectCard>(&m).can_cancel {
+                return None;
+            }
             self.asking = Asking::Prompt;
-            let list = Prompt::Client(self.choice_list(&m, &choice, hint));
-            return Some(self.with_ids(list));
+            self.pending = None;
+            return Some(Prompt::Answer(Response::Card(None).json()));
         }
         let m = self.pending.as_ref().filter(|_| self.asking == Asking::FieldTarget)?;
         if !typed::<SelectCard>(m).can_cancel {

@@ -7,7 +7,10 @@
 //! each card picked (0x2A, the white glow; Reset 0x2B clears them all and closes the banner, which Konami's logs show
 //! around its choices) and, for a Ritual, its banner (dialog kind 14) counting the Levels as stars (command 1014). A click on a
 //! picked card takes it back; a candidate in a pile is picked on the pile (several there: a card list of them). The
-//! field's right-click opens the card list as before. The picks answer the engine once they make the choice.
+//! picks answer the engine once they make the choice. The field's right-click finishes with the picks when they are
+//! enough for a choice of "up to" (or one at a time), backs out when none are picked and the engine allows it, and is
+//! not offered where it does neither (a Ritual's banner): it opened the card list before (2026-12-11, the player's
+//! call: the list only undid the clicks). The list stays for choices clicks can't make (a Deck card, two on one place).
 use super::*;
 
 /// The most stars the Ritual banner is asked to show: a Level of 12 is the highest a Ritual Monster has.
@@ -44,10 +47,10 @@ impl Translator {
         self.picks.clear();
         self.note(match ask {
             Ask::Sum(s) if banner => format!(
-                "Click the monsters to Tribute in your hand and on the field until their Levels make {} (click one again to take it back; right-click for the list).",
-                s.amount
+                "Click the monsters to Tribute in your hand and on the field until their Levels make {} (click one again to take it back).",
+                if s.select_max == 0 { format!("exactly {}", s.amount) } else { format!("{} or more", s.amount) }
             ),
-            Ask::Sum(_) => "Click the cards to pick in your hand and on the field (click one again to take it back; right-click for the list).".to_string(),
+            Ask::Sum(_) => "Click the cards to pick in your hand and on the field (click one again to take it back).".to_string(),
             Ask::Card(c) => {
                 let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
                 let count = match (c.min, c.max) {
@@ -55,14 +58,21 @@ impl Translator {
                     (min, max) if min == max => format!("Click {max} of the lit cards"),
                     (_, max) => format!("Click up to {max} of the lit cards"),
                 };
-                format!("{}{count} (click one again to take it back; right-click for the list).", words.map(|w| w + " ").unwrap_or_default())
+                let right = match (c.min < c.max, c.can_cancel) {
+                    (true, true) => "; right-click to finish, or with none picked to cancel",
+                    (true, false) => "; right-click to finish",
+                    (false, true) => "; right-click to cancel",
+                    (false, false) => "",
+                };
+                format!("{}{count} (click one again to take it back{right}).", words.map(|w| w + " ").unwrap_or_default())
             }
             Ask::UnselectCard(u) => {
                 let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
-                let rest = if u.can_finish || u.can_cancel { "right-click to finish or for the list" } else { "right-click for the list" };
-                format!("{}Click the lit cards one at a time ({rest}).", words.map(|w| w + " ").unwrap_or_default())
+                let rest = if u.can_finish || u.can_cancel { " (right-click to finish)" } else { "" };
+                format!("{}Click the lit cards one at a time{rest}.", words.map(|w| w + " ").unwrap_or_default())
             }
-            _ => "Click the monsters to Tribute (click one again to take it back; right-click for the list).".to_string(),
+            Ask::Tribute(c) if c.can_cancel => "Click the monsters to Tribute (click one again to take it back; right-click to cancel).".to_string(),
+            _ => "Click the monsters to Tribute (click one again to take it back).".to_string(),
         });
         let mut out = vec![];
         // One card at a time: the ones already picked keep their marks (cleared ahead of each answer).
@@ -72,7 +82,7 @@ impl Translator {
         if banner {
             out.extend(self.ritual_banner(ask, &[]));
         }
-        out.extend(self.pick_map(&cards));
+        out.extend(self.pick_map(&cards, right_click_works(ask)));
         Some(out)
     }
 
@@ -125,7 +135,7 @@ impl Translator {
         self.picks.clear();
         let Some(index) = pick else {
             self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
-            return Some(Prompt::Client(self.pick_map(&cards)));
+            return Some(Prompt::Client(self.pick_map(&cards, right_click_works(&ask))));
         };
         let taken_back = picked.contains(&index);
         if taken_back {
@@ -178,15 +188,51 @@ impl Translator {
         if let Ask::Sum(s) = ask
             && sum_passed(s, &picked)
         {
-            self.note("Those Levels pass the total with a card to spare: click one again to take it back.");
+            self.note(if s.select_max == 0 {
+                format!("Those Levels pass {}, which must be exact: click one again to take it back.", s.amount)
+            } else {
+                "Those Levels pass the total with a card to spare: click one again to take it back.".to_string()
+            });
         }
-        out.extend(self.pick_map(cards));
+        out.extend(self.pick_map(cards, right_click_works(ask)));
         self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
         Prompt::Client(out)
     }
 
-    /// The field's right-click while cards are picked by clicks: the marks cleared and the choice's card list.
-    pub(super) fn field_picks_list(&mut self) -> Option<Prompt> {
+    /// The field's right-click while cards are picked by clicks (`right_click_answer`): the picks' answer, with their
+    /// marks cleared ahead of what follows, or (a right-click that does nothing now: too few picks) the clicks again.
+    pub(super) fn field_picks_right_click(&mut self) -> Option<Prompt> {
+        let Asking::FieldPicks { banner, picked, listing: None, .. } = self.asking.clone() else { return None };
+        let m = self.pending.clone()?;
+        let ask = Ask::lenient(&m).ok()??;
+        if !right_click_works(&ask) {
+            return None;
+        }
+        let Some(answer) = right_click_answer(&m, &ask, &picked) else {
+            let cards = pick_candidates(&ask)?;
+            return Some(Prompt::Client(self.pick_map(&cards, true)));
+        };
+        let marked = matches!(&ask, Ask::UnselectCard(u) if !u.unselect_cards.is_empty());
+        if banner || marked || !matches!(ask, Ask::UnselectCard(_)) {
+            self.ahead.extend(self.picks_cleared(banner));
+        }
+        self.asking = Asking::Prompt;
+        self.pending = None;
+        Some(Prompt::Answer(answer))
+    }
+
+    /// The choice picked by clicks (or an effect's target on the field) shown as its card list instead, the marks and the
+    /// banner's count cleared: what the
+    /// player gets where clicks can't pick (a Deck candidate, two on one place), callable for the list's own checks (the
+    /// contract tests, the duel check). The right-click opened it before 2026-12-11.
+    pub fn list_instead(&mut self) -> Option<Prompt> {
+        if let Asking::EffectTarget(hint) = self.asking {
+            let m = self.pending.clone()?;
+            let choice: SelectCard = typed(&m);
+            self.asking = Asking::Prompt;
+            let list = Prompt::Client(self.choice_list(&m, &choice, hint));
+            return Some(self.with_ids(list));
+        }
         let Asking::FieldPicks { hint, banner, .. } = self.asking.clone() else { return None };
         let m = self.pending.clone()?;
         let ask = Ask::lenient(&m).ok()??;
@@ -215,20 +261,24 @@ impl Translator {
     fn ritual_banner(&mut self, ask: &Ask, picked: &[usize]) -> Vec<Message> {
         let Ask::Sum(s) = ask else { return vec![] };
         let mut out = vec![command(cmd::COUNTS, [stars_needed(ask, picked), 0, 0, 0])];
-        out.extend(message(&[entry::TEXT | text::SUM]));
+        let words = ritual_words(self.lang, s.amount, s.select_max == 0);
+        let words = self.text(&mut out, &words);
+        out.extend(message(&[entry::TEXT | words]));
         out.push(Cmd::Dialog { kind: dialog::RITUAL, message: dialog::FROM_ENTRIES, param: s.amount as u32 }.message());
         out
     }
 
-    /// Confirm on every candidate (a pile's at index 0, once), the field's right-click, and the wait for the player.
-    fn pick_map(&self, cards: &[Loc]) -> Vec<Message> {
+    /// Confirm on every candidate (a pile's at index 0, once), the field's right-click where it finishes or backs out
+    /// (`right_click_works`), and the wait for the player.
+    fn pick_map(&self, cards: &[Loc], right_click: bool) -> Vec<Message> {
         let mut map: Vec<(u32, u32)> = vec![];
         for key in cards.iter().filter_map(|c| self.pick_key(c)) {
             if !map.iter().any(|(p, _)| *p == key) {
                 map.push((key, 1 << menu::CONFIRM));
             }
         }
-        vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::PICK, CLIENT, 0, 0])]
+        let flags: &[(u8, u8)] = if right_click { &[(flag::RIGHT_CLICK, 1)] } else { &[] };
+        vec![command_data(&map, flags), command(cmd::INPUT, [mode::PICK, CLIENT, 0, 0])]
     }
 
     /// Where a candidate is clicked: its place in the hand or on the field, or its pile at index 0 (a Deck card can't be).
@@ -250,6 +300,30 @@ impl Translator {
         }
         let uid = self.sides[place.player as usize].zones.get(&place.zone)?.get(place.index)?.uid;
         Some(command(cmd::TRIBUTE_SET, [place.player, place.zone, uid, 0]))
+    }
+}
+
+/// Whether the field's right-click does anything for a choice picked by clicks: finishing a choice of "up to" (fewer
+/// than its most), or one at a time, or backing out where the engine allows it. A sum does neither (its picks answer as
+/// they make it, and the engine has no cancel): a Ritual's banner gets no right-click.
+pub(super) fn right_click_works(ask: &Ask) -> bool {
+    match ask {
+        Ask::Tribute(c) | Ask::Card(c) => c.can_cancel || c.min < c.max,
+        Ask::UnselectCard(u) => u.can_finish || u.can_cancel,
+        _ => false,
+    }
+}
+
+/// The right-click's answer for these picks: backing out with none picked (where the engine allows it), finishing with
+/// enough of them, or None when it is too few to finish (the clicks go on).
+fn right_click_answer(m: &Json, ask: &Ask, picked: &[usize]) -> Option<Json> {
+    match ask {
+        Ask::Tribute(c) if picked.is_empty() => c.can_cancel.then(|| Response::cards(resp::TRIBUTE, None).json()),
+        Ask::Tribute(c) => tribute_enough(m, c, picked).then(|| Response::cards(resp::TRIBUTE, Some(picked.to_vec())).json()),
+        Ask::Card(c) if picked.is_empty() => c.can_cancel.then(|| Response::Card(None).json()),
+        Ask::Card(c) => (picked.len() as u64 >= c.min).then(|| Response::Card(Some(picked.to_vec())).json()),
+        Ask::UnselectCard(u) => (u.can_finish || u.can_cancel).then(|| Response::UnselectCard(None).json()),
+        _ => None,
     }
 }
 

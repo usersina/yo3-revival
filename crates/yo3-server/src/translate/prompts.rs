@@ -931,7 +931,7 @@ impl Translator {
             Ask::Sum(sum) => {
                 let picks = std::mem::take(&mut self.picks);
                 if !sum_fits(sum, &picks) {
-                    // The list again (its text kept in `sum_text`), not the clicks the player left for it.
+                    // The list again (its text kept in `sum_text`): it is shown only where clicks can't pick.
                     return Some(Prompt::Client(self.sum_list(&m, sum, 0)));
                 }
                 self.sum_text = None;

@@ -834,6 +834,20 @@ fn card_at(controller: u32, location: u32, sequence: u32, cid: u32) -> serde_jso
     json!({ "code": cid, "cid": cid, "controller": controller, "location": location, "sequence": sequence, "position": 1 })
 }
 
+/// The first server text id (`translate::TEXT_IDS`, 0x3F00): a dialog text the connection DLL answers with the words.
+const SERVER_TEXT: u32 = 0x3F00;
+
+/// [`client_commands`] with a message's server text id (0x3F00 + its slot, which turns) read as SERVER_TEXT, for tests
+/// that check the words with `server_texts` instead.
+fn commands_any_text(p: Prompt) -> Vec<(u32, [u32; 4])> {
+    client_commands(p).into_iter().map(|(id, mut p)| {
+        if id == 0x3ED && (SERVER_TEXT..SERVER_TEXT + 0x100).contains(&(p[0] & 0xFFFF)) {
+            p[0] = p[0] & !0xFFFF | SERVER_TEXT;
+        }
+        (id, p)
+    }).collect()
+}
+
 /// A prompt's engine commands, leaving out the server's dialog texts (see `server_texts`).
 fn client_commands(p: Prompt) -> Vec<(u32, [u32; 4])> {
     match p {
@@ -842,11 +856,12 @@ fn client_commands(p: Prompt) -> Vec<(u32, [u32; 4])> {
     }
 }
 
-/// A choice picked by clicks (Tributes, a sum: `field_picks`) opened in its card list, as the field's right-click does:
+/// A choice picked by clicks (Tributes, a sum: `field_picks`) opened in its card list (`list_instead`, as the player
+/// gets it where clicks can't pick; the field's right-click opened it before 2026-12-11):
 /// the list's commands, without the Reset that clears the picks' marks and the Ritual banner's count.
 fn listed(t: &mut Translator, m: &serde_json::Value) -> Vec<(u32, [u32; 4])> {
     assert!(matches!(t.prompt(m), Prompt::Client(_)), "picked by clicks first");
-    let out = client_commands(t.finish().expect("the right-click's card list"));
+    let out = client_commands(t.list_instead().expect("the right-click's card list"));
     out.into_iter().filter(|(id, _)| *id != 0x2B && *id != 1014).collect()
 }
 
@@ -916,12 +931,12 @@ fn hints_the_client_has_no_text_for_are_worded_by_the_server() {
         "selects": [card_at(0, 2, 1, 4101), card_at(1, 4, 1, 4200)] });
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 513 })]);
     t.prompt(&select);
-    let prompt = t.finish().expect("the list");
+    let prompt = t.list_instead().expect("the list");
     assert_eq!(server_texts(&prompt), [(0x3F00, "Select the @3monsters@0 to use as @3Xyz Material@0.".into())]);
     assert!(client_commands(prompt).contains(&(0x3ED, [1 << 28 | 0x3F00, 0, 0, 0])));
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 4100u64 << 20 | 2, "hint_text": "Select a card to banish" })]);
     t.prompt(&select);
-    let prompt = t.finish().expect("the list");
+    let prompt = t.list_instead().expect("the list");
     assert_eq!(server_texts(&prompt), [(0x3F01, "Select a card to banish".into())]);
     // Taken once: a later list with no hint has no message.
     let out = listed(&mut t, &select);
@@ -957,7 +972,7 @@ fn the_picks_answer_the_engine_when_the_list_closes() {
     let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1,
         "selects": [card_at(0, 2, 1, 4101), card_at(1, 4, 1, 4200)] });
     t.prompt(&select);
-    t.finish();
+    t.list_instead();
     // The list shows the field's card (the engine's second) first: list position 1 is the hand card, the engine's 0.
     t.pick(1);
     assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [0] }))));
@@ -1058,7 +1073,7 @@ fn a_cancelled_or_optional_choice() {
     assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 5, "indicies": null }))));
     // Picked and OK'd, it is a choice as before.
     t.prompt(&cancelable);
-    t.finish();
+    t.list_instead();
     t.pick(0);
     assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [0] }))));
 }
@@ -1089,7 +1104,7 @@ fn the_servers_own_prompt_texts_are_in_the_games_language() {
         let ask = json!({ "type": 26, "player": 0, "can_finish": false, "can_cancel": false, "min": 1, "max": 2,
             "select_cards": [card_at(0, 4, 0, 4100), card_at(0, 4, 1, 4101)], "unselect_cards": [] });
         t.prompt(&ask);
-        server_texts(&t.finish().expect("the list"))[0].1.clone()
+        server_texts(&t.list_instead().expect("the list"))[0].1.clone()
     };
     assert_eq!(synchro(0), "@3シンクロ素材@0にする@3モンスター@0を選択してください。");
     assert_eq!(synchro(2), "Wähle die @3Monster@0, die als @3Synchro-Material@0 verwendet werden.");
@@ -1139,7 +1154,7 @@ fn materials_are_picked_one_at_a_time_in_the_card_list() {
         "select_cards": [card_at(0, 4, 0, 4100), card_at(0, 4, 1, 4101)], "unselect_cards": [] });
     // Clicked on the field first (`materials_are_clicked_one_at_a_time_on_the_field`); the right-click gives the list.
     t.prompt(&first);
-    let prompt = t.finish().expect("the list");
+    let prompt = t.list_instead().expect("the list");
     let texts = server_texts(&prompt);
     assert_eq!(texts.len(), 1);
     assert_eq!(texts[0].1, "Select the @3monster(s)@0 to use as @3Synchro Material@0.");
@@ -1717,7 +1732,7 @@ fn a_list_with_the_opponents_hidden_card_shows_card_backs() {
             card_at(1, 8, 1, 4201)] });
     // One target on the field is picked there (#91); the right-click gives the list.
     t.prompt(&target(false));
-    let out = client_commands(t.finish().expect("the list"));
+    let out = client_commands(t.list_instead().expect("the list"));
     // The list follows the field: the opponent's zone 1 is left of their zone 0 on the player's screen, so the face-up
     // card comes first. The entries at the opponent's banished places 0 and 1 (place 1 | 0xF << 8 | index << 16): the
     // face-up card's with the flag and its row, the Set card's clear.
@@ -1727,14 +1742,14 @@ fn a_list_with_the_opponents_hidden_card_shows_card_backs() {
     assert_eq!(out.last(), Some(&(0x37, [1, 4, 0, 0])), "{out:?}");
     // Even a choice the player could back out of: the card is reachable only this way.
     t.prompt(&target(true));
-    assert_eq!(client_commands(t.finish().expect("the list")).last().map(|&(id, p)| (id, p[1])), Some((0x37, 4)));
+    assert_eq!(client_commands(t.list_instead().expect("the list")).last().map(|&(id, p)| (id, p[1])), Some((0x37, 4)));
     // Closed with nothing picked (a right-click), a forced choice is asked again; picking answers it.
     t.prompt(&target(false));
-    t.finish();
+    t.list_instead();
     // Closed with nothing picked, the choice is asked again, on the field first; the right-click gives the list again.
     let again = client_commands(t.dialog_result(0).expect("asked again"));
     assert_eq!(again.last(), Some(&(4, [4, 0, 0, 0])));
-    let again = client_commands(t.finish().expect("the list"));
+    let again = client_commands(t.list_instead().expect("the list"));
     assert_eq!(again.last().map(|&(id, p)| (id, p[1])), Some((0x37, 4)));
     // The list's second card, the Set one, is the engine's first.
     t.pick(1);
@@ -1773,7 +1788,7 @@ fn a_choice_of_several_cards_with_a_set_one_shows_card_backs_too() {
     t.pick(0);
     let again = client_commands(t.dialog_result(1).expect("asked again"));
     assert_eq!(again.last(), Some(&(4, [4, 0, 0, 0])));
-    let again = client_commands(t.finish().expect("the list"));
+    let again = client_commands(t.list_instead().expect("the list"));
     assert_eq!(again.last().map(|&(id, p)| (id, p[1])), Some((0x37, 4)));
     // Two picks answer it: the list's first (the opponent's zone 2, mirrored) and second (zone 1, the Set card).
     t.pick(0);
@@ -1803,7 +1818,7 @@ fn an_effects_one_target_is_picked_on_the_field() {
     assert_eq!(out.last(), Some(&(4, [4, 0, 0, 0])), "{out:?}");
     let bits = command_bits(&raw);
     assert_eq!(bits, [(1 | 5 << 8, 1 << 11), (1 | 5 << 8 | 3 << 16, 1 << 11)], "{bits:?}");
-    assert_eq!(t.take_notes(), ["Click the card on the field (right-click for the list)."]);
+    assert_eq!(t.take_notes(), ["Click the card on the field."]);
     let other = CardCommand { command: 2, player: 1, zone: 8, index: 0 };
     assert_eq!(t.command(other), None, "not Confirm: waits");
     let click = CardCommand { command: 11, player: 1, zone: 8, index: 0 };
@@ -1812,12 +1827,56 @@ fn an_effects_one_target_is_picked_on_the_field() {
     let two = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 2, "max": 2,
         "selects": [card_at(1, 8, 0, 4200), card_at(1, 8, 3, 4201)] });
     assert_eq!(client_commands(t.prompt(&two)).last(), Some(&(4, [4, 0, 0, 0])));
-    assert_eq!(t.take_notes().last().map(String::as_str), Some("Click 2 of the lit cards (click one again to take it back; right-click for the list)."));
+    assert_eq!(t.take_notes().last().map(String::as_str), Some("Click 2 of the lit cards (click one again to take it back)."));
     let first = t.command(CardCommand { command: 11, player: 1, zone: 5, index: 0 });
     assert!(matches!(first, Some(Prompt::Client(_))), "waits for the second: {first:?}");
     let first = client_commands(first.unwrap());
     assert!(matches!(first[0], (0x2A, [1, 5, uid, 0]) if uid != 0), "the pick glows: {first:?}");
     assert_eq!(t.command(click), Some(Prompt::Answer(json!({ "type": 5, "indicies": [0, 1] }))));
+}
+
+#[test]
+fn the_right_click_finishes_or_cancels_a_pick_on_the_field_and_opens_no_list() {
+    // 2026-12-11 (the player's call): the right-click opened the card list, which only undid the clicks. It now finishes
+    // a choice of "up to" with the picks so far, backs out of a cancellable one with nothing picked, and is left out of
+    // the command map (other flag 6) where it would do neither.
+    let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
+    let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
+    let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }, { "cid": 4202 }] })]);
+    for (cid, seq) in [(4200, 0), (4201, 3), (4202, 4)] {
+        t.events(&[json!({ "type": 50, "cid": cid, "from": loc(1, 2, 0, 10), "to": loc(1, 8, seq, 10) })]);
+    }
+    let selects = json!([card_at(1, 8, 0, 4200), card_at(1, 8, 3, 4201), card_at(1, 8, 4, 4202)]);
+    let flags = |out: &[Message]| command_flags(out).contains(&(6, 1));
+    // One target, cancellable: the right-click backs out.
+    let one = json!({ "type": 15, "player": 0, "can_cancel": true, "min": 1, "max": 1, "selects": selects });
+    let Prompt::Client(out) = t.prompt(&one) else { panic!("the field") };
+    assert!(flags(&out), "the right-click is on");
+    assert_eq!(t.take_notes(), ["Click the card on the field (right-click to cancel)."]);
+    assert_eq!(t.finish(), Some(Prompt::Answer(json!({ "type": 5, "indicies": null }))));
+    // One target, forced: no right-click, and a stray one does nothing.
+    let forced = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": selects });
+    let Prompt::Client(out) = t.prompt(&forced) else { panic!("the field") };
+    assert!(!flags(&out), "no right-click");
+    assert_eq!(t.finish(), None);
+    // Up to 3: one picked, the right-click finishes with it; with none, it cancels.
+    let up_to = json!({ "type": 15, "player": 0, "can_cancel": true, "min": 1, "max": 3, "selects": selects });
+    let Prompt::Client(out) = t.prompt(&up_to) else { panic!("the field") };
+    assert!(flags(&out));
+    assert_eq!(t.take_notes().last().map(String::as_str),
+        Some("Click up to 3 of the lit cards (click one again to take it back; right-click to finish, or with none picked to cancel)."));
+    assert_eq!(t.unreachable_answers(), Vec::<String>::new());
+    assert!(matches!(t.command(CardCommand { command: 11, player: 1, zone: 8, index: 0 }), Some(Prompt::Client(_))));
+    assert_eq!(t.finish(), Some(Prompt::Answer(json!({ "type": 5, "indicies": [1] }))));
+    t.prompt(&up_to);
+    assert_eq!(t.finish(), Some(Prompt::Answer(json!({ "type": 5, "indicies": null }))));
+    // Exactly 2, forced: no right-click.
+    let two = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 2, "max": 2, "selects": selects });
+    let Prompt::Client(out) = t.prompt(&two) else { panic!("the field") };
+    assert!(!flags(&out));
+    assert_eq!(t.finish(), None);
 }
 
 #[test]
@@ -1835,7 +1894,7 @@ fn a_mixed_list_gives_the_opponents_banished_entries_back() {
         "selects": [json!({ "code": 4201, "cid": 4201, "controller": 1, "location": 8, "sequence": 0, "position": 10 }),
             card_at(1, 8, 1, 4202)] });
     t.prompt(&target);
-    t.finish();
+    t.list_instead();
     t.pick(0);
     assert!(matches!(t.dialog_result(1), Some(Prompt::Answer(_))));
     let back: Vec<_> = t.events(&[]).iter().map(cmd).collect();
@@ -3246,7 +3305,7 @@ fn a_sum_is_the_players_choice_in_the_card_list() {
     t.pick(0);
     t.pick(2);
     let Some(Prompt::Client(again)) = t.dialog_result(2) else { panic!("the list again") };
-    assert!(again.iter().map(cmd).any(|c| c == (0x3ED, [1 << 28 | 207, 0, 0, 0])));
+    assert!(again.iter().filter(|m| m.get("id").is_some()).map(cmd).any(|c| c == (0x3ED, [1 << 28 | 207, 0, 0, 0])));
     // 4 + 4 = 8.
     t.pick(1);
     t.pick(0);
@@ -4122,21 +4181,24 @@ fn a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_
         out
     };
     let out = ritual(&mut t);
-    assert_eq!(client_commands(Prompt::Client(out.clone())),
-        [(1014, [8, 0, 0, 0]), (0x3EC, [1, 0, 0, 0]), (0x3ED, [1 << 28 | 207, 0, 0, 0]), (0x36, [14, 1, 8, 0]), (4, [4, 0, 0, 0])]);
+    // The banner's words are the server's (a text slot, any): which kind of Ritual this is (select_max 1: 8 or more).
+    assert_eq!(server_texts(&Prompt::Client(out.clone())).iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>(),
+        ["Tribute monsters whose Levels add up to 8 or more."]);
+    assert_eq!(commands_any_text(Prompt::Client(out.clone())),
+        [(1014, [8, 0, 0, 0]), (0x3EC, [1, 0, 0, 0]), (0x3ED, [1 << 28 | SERVER_TEXT, 0, 0, 0]), (0x36, [14, 1, 8, 0]), (4, [4, 0, 0, 0])]);
     assert_eq!(map_bits(&out), [(11 << 8, 1 << 11), (11 << 8 | 1 << 16, 1 << 11), (2 << 16, 1 << 11)]);
     let data = out.iter().find_map(|m| m.get("COMIDDATA").and_then(Value::as_bytes)).unwrap();
-    assert_eq!(&data[data.len() - 2..], &[6, 1], "the field's right-click");
-    assert!(t.take_notes()[0].starts_with("Click the monsters to Tribute in your hand and on the field until their Levels make 8"));
+    assert_eq!(data.len(), 3 * 8, "three candidates and no right-click: the banner's picks are the clicks alone");
+    assert!(t.take_notes()[0].starts_with("Click the monsters to Tribute in your hand and on the field until their Levels make 8 or more"));
     assert_eq!(t.unreachable_answers(), Vec::<String>::new());
     // A hand card picked: its mark, the banner's count, the clicks again.
     let hand = |index: u32| CardCommand { command: 11, player: 0, zone: 11, index };
     let Some(Prompt::Client(out)) = t.command(hand(0)) else { panic!("more to pick") };
-    let picked = client_commands(Prompt::Client(out));
+    let picked = commands_any_text(Prompt::Client(out));
     assert!(matches!(picked[..], [(0x2A, [0, 11, uid, 0]), (1014, [4, 0, 0, 0]), (4, [4, 0, 0, 0])] if uid != 0), "{picked:?}");
     // Clicked again, it is taken back: Reset clears the marks and closes the banner, which opens again with 8 to go.
-    let back = client_commands(t.command(hand(0)).unwrap());
-    assert_eq!(back, [(0x2B, [0; 4]), (1014, [8, 0, 0, 0]), (0x3EC, [1, 0, 0, 0]), (0x3ED, [1 << 28 | 207, 0, 0, 0]), (0x36, [14, 1, 8, 0]), (4, [4, 0, 0, 0])]);
+    let back = commands_any_text(t.command(hand(0)).unwrap());
+    assert_eq!(back, [(0x2B, [0; 4]), (1014, [8, 0, 0, 0]), (0x3EC, [1, 0, 0, 0]), (0x3ED, [1 << 28 | SERVER_TEXT, 0, 0, 0]), (0x36, [14, 1, 8, 0]), (4, [4, 0, 0, 0])]);
     // Not Confirm, or not a candidate: nothing.
     assert_eq!(t.command(CardCommand { command: 4, player: 0, zone: 11, index: 0 }), None);
     assert_eq!(t.command(CardCommand { command: 11, player: 1, zone: 1, index: 0 }), None);
@@ -4153,10 +4215,37 @@ fn a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_
     t.command(hand(0));
     assert!(matches!(t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }), Some(Prompt::Client(_))));
     assert_eq!(t.take_notes(), ["Those Levels pass the total with a card to spare: click one again to take it back."]);
-    // The right-click: the marks and the count cleared, then the card list as before.
-    let list = client_commands(t.finish().unwrap());
-    assert_eq!(list[..2], [(0x2B, [0; 4]), (1014, [0; 4])]);
-    assert_eq!(list.last(), Some(&(0x37, [0, 1, 1, 0])));
+    // A right-click (the client sends none under the banner) changes nothing: no list, the picks stay.
+    assert_eq!(t.finish(), None);
+    let back = commands_any_text(t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }).unwrap());
+    assert_eq!(back[0], (0x2B, [0; 4]), "the Level 8 was still picked, and is taken back: {back:?}");
+    assert!(back.contains(&(1014, [4, 0, 0, 0])), "the hand's Level 4 still counts: {back:?}");
+}
+
+#[test]
+fn an_exact_ritual_says_so_and_takes_no_levels_past_its_total() {
+    // Two kinds of Ritual (the player, 2026-12-11): Black Luster Ritual's Tributes make 8 or more (MSG_SELECT_SUM
+    // select_max 1, the test above), Dragon Eyes Max Dragon's must make the Level exactly (select_max 0). The game's
+    // 207 said the same for both; the banner and the chat line now say which. Here exactly 6 from Levels 4, 4 and 2.
+    let (mut t, _) = translator();
+    t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }] })]);
+    let card = |seq: u32, cid: u32, level: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": 2, "sequence": seq, "position": 1, "amount": level });
+    let sum = json!({ "type": 23, "player": 0, "amount": 6, "select_max": 0, "min": 0, "max": 0, "selects_must": [],
+        "selects": [card(0, 4100, 4), card(1, 4101, 4), card(2, 4102, 2)] });
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 500 })]);
+    let out = t.prompt(&sum);
+    assert_eq!(server_texts(&out).iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>(), ["Tribute monsters whose Levels add up to exactly 6."]);
+    assert!(commands_any_text(out).contains(&(0x36, [14, 1, 6, 0])), "the banner of 6 stars");
+    assert!(t.take_notes()[0].starts_with("Click the monsters to Tribute in your hand and on the field until their Levels make exactly 6 (click one"));
+    // 4 + 4 = 8 passes an exact 6: no answer, and the chat says so.
+    let hand = |index: u32| CardCommand { command: 11, player: 0, zone: 11, index };
+    t.command(hand(0));
+    assert!(matches!(t.command(hand(1)), Some(Prompt::Client(_))));
+    assert_eq!(t.take_notes(), ["Those Levels pass 6, which must be exact: click one again to take it back."]);
+    // One Level 4 back, the Level 2 in: exactly 6.
+    t.command(hand(1));
+    assert_eq!(t.command(hand(2)), Some(Prompt::Answer(json!({ "type": 14, "indicies": [0, 2] }))));
+    assert_eq!(t.unreachable_answers(), Vec::<String>::new());
 }
 
 #[test]
@@ -4179,11 +4268,12 @@ fn a_tribute_summons_tributes_are_clicked_on_the_field() {
     assert!(matches!(picked[..], [(0x2A, [0, 1, uid, 0]), (4, [4, 0, 0, 0])] if uid != 0), "{picked:?}");
     assert_eq!(t.command(field(0)), Some(Prompt::Answer(json!({ "type": 12, "indicies": [1, 0] }))));
     assert_eq!(t.events(&[]).iter().map(cmd).collect::<Vec<_>>(), [(0x2B, [0; 4])]);
-    // Backing out in the list.
+    // The right-click with one picked of two does nothing yet (the clicks again); with none picked it backs out.
     t.prompt(&tribute);
     t.command(field(0));
-    assert!(matches!(t.finish(), Some(Prompt::Client(_))));
-    assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 12, "indicies": null }))));
+    assert_eq!(client_commands(t.finish().expect("the clicks again")).last(), Some(&(4, [4, 0, 0, 0])));
+    t.command(field(0));
+    assert_eq!(t.finish(), Some(Prompt::Answer(json!({ "type": 12, "indicies": null }))));
     let cpu = json!({ "type": 20, "player": 1, "can_cancel": false, "min": 1, "max": 1, "selects": [card_at(1, 4, 0, 4200)] });
     assert!(matches!(t.prompt(&cpu), Prompt::Answer(_)));
 }

@@ -490,6 +490,29 @@ pub(super) fn stop_words(lang: u32) -> (&'static str, &'static str) {
     }
 }
 
+/// The Ritual banner's words (`ritual_banner`) for a sum of `amount` Levels, in the game's language as [`hint_words`]
+/// picks it: `exact` for a Ritual whose Tributes must make the Level exactly (MSG_SELECT_SUM select_max 0: Dragon Eyes
+/// Max Dragon's), else one that takes it or more (select_max 1: Black Luster Ritual's). The game's own 207 ("Tribute the
+/// necessary monsters to match the required number of Level.") said the same for both (2026-12-11).
+pub(super) fn ritual_words(lang: u32, amount: u64, exact: bool) -> String {
+    match (lang, exact) {
+        (0, true) => format!("レベルの合計がちょうど{amount}になるようにモンスターをリリースしてください。"),
+        (0, false) => format!("レベルの合計が{amount}以上になるようにモンスターをリリースしてください。"),
+        (2, true) => format!("Biete Monster als Tribut an, deren Stufen zusammen genau {amount} ergeben."),
+        (2, false) => format!("Biete Monster als Tribut an, deren Stufen zusammen {amount} oder mehr ergeben."),
+        (3, true) => format!("Sacrifiez des monstres dont les Niveaux font exactement {amount} au total."),
+        (3, false) => format!("Sacrifiez des monstres dont les Niveaux font {amount} ou plus au total."),
+        (4, true) => format!("Offri come Tributo mostri i cui Livelli sommati facciano esattamente {amount}."),
+        (4, false) => format!("Offri come Tributo mostri i cui Livelli sommati facciano {amount} o più."),
+        (5, true) => format!("Sacrifica monstruos cuyos Niveles sumen exactamente {amount}."),
+        (5, false) => format!("Sacrifica monstruos cuyos Niveles sumen {amount} o más."),
+        (6, true) => format!("레벨의 합계가 정확히 {amount}이(가) 되도록 몬스터를 릴리스하세요."),
+        (6, false) => format!("레벨의 합계가 {amount} 이상이 되도록 몬스터를 릴리스하세요."),
+        (_, true) => format!("Tribute monsters whose Levels add up to exactly {amount}."),
+        (_, false) => format!("Tribute monsters whose Levels add up to {amount} or more."),
+    }
+}
+
 /// The chat window's line while the stop's look at the field lasts (`look_at_field`), in the game's language.
 pub(super) fn look_words(lang: u32) -> &'static str {
     match lang {

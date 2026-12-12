@@ -2563,8 +2563,8 @@ targets were the monsters' Confirm entry, and #51's field targeting needs only c
 whose candidates are all on the field (not an attack target) sends the command map with Confirm on each candidate
 (Spells/Traps at zone 5, their slot; the Field Zone at 10) and other-flag 6, then command 4 in the pick mode (4, see
 "Lit candidates" below), with no battle commands, and a chat line from "Effect" saying what to pick. Confirm on a candidate answers with its index;
-the right-click opens the card list (a choice the player may back out of is backed out of there); a forced list closed
-empty asks again, on the field first. Several picks keep the list. Live (2026-11-27, NPC duel, `--duel-field`):
+the right-click backs out when the engine allows it (other-flag 6 is sent only then; until 2026-12-11 it opened the
+card list). Several picks go to the clicks below. Live (2026-11-27, NPC duel, `--duel-field`):
 Mystical Space Typhoon against Kaiba's Set Mirror Force and Sakuretsu Armor opened no list; one click on the Set card
 on the right destroyed Mirror Force, no menu in between, no duel check drift.
 
@@ -2583,15 +2583,17 @@ Status: **confirmed** (code, and live 2026-12-10: Book of Moon's two targets, a 
 candidates are all in the hand or on the field, and which the one-target pick above doesn't take (one candidate,
 several picks, a hand card among them), is picked as Tributes are (`field_picks`, below): each candidate lit, a click
 marks it (the Tribute mark) or takes it back, and the picks answer once they reach the choice's most (or are every
-candidate and enough). An "up to" choice answered with fewer goes through the right-click's list, as does any choice
-with a candidate in a pile (the list shows which). Contract test `an_effects_one_target_is_picked_on_the_field`
+candidate and enough). An "up to" choice answered with fewer is finished by the right-click (`right_click_answer`:
+the picks so far, once at least `min`; none picked and `can_cancel`, it backs out). A candidate in a pile is picked on
+its pile (several there: a list of them). The chat line says what the right-click does. Contract test
+`the_right_click_finishes_or_cancels_a_pick_on_the_field_and_opens_no_list`. Contract test `an_effects_one_target_is_picked_on_the_field`
 (its two-pick half).
 
 **Cards taken one at a time** (MSG_SELECT_UNSELECT_CARD: Soul Energy Max's two Tributes, a Synchro's materials, a
 Ritual that must free a zone). The engine asks again after each card, with those taken so far in `unselect_cards`.
 When every `select_cards` card is in the hand or on the field, each is lit and a click answers it at once; the cards
 taken so far get the Tribute mark on each round, and a Reset goes ahead of the answer's events once any were marked.
-The right-click opens the list, where finishing (no pick) is, when the engine allows it. Contract test
+The right-click finishes (no pick) when the engine allows it; otherwise the map has no right-click. Contract test
 `materials_are_clicked_one_at_a_time_on_the_field`. Live (2026-12-10, anime cards on): Soul Energy Max's Tributes,
 both Feral Imps and Yubel lit, the first Imp clicked kept its glow, the second paid the cost; then the aim, an arc
 from Obelisk (∞ ATK) to Kaiba's Regenerating Rose.
@@ -2640,7 +2642,9 @@ has the original's way, every piece of it confirmed in code and now used togethe
   no input waits, so they can't show the clicks themselves (**shape**: the click-by-click marking is ours, built from
   what each command does).
 - The Ritual banner (dialog kind 14, `DuelRitualDialog` `0x4C6A50`, `dlg_ritual.swf`): the message entries (`0x519870`,
-  here 207 "Tribute the necessary monsters to match the required number of Level.") over `param3` stars, of which
+  the game's 207 "Tribute the necessary monsters to match the required number of Level." until 2026-12-11, now the
+  server's words per kind, `texts::ritual_words`: "…add up to exactly 6." for `select_max` 0, "…add up to 8 or more." for 1)
+  over `param3` stars, of which
   `param3` less command 1014's first count (`0x3F6`, the engine's `+0x1320`) are lit, polled every frame
   (`0x4C6D00`); a second after all are lit it closes itself. It is draggable and jumps to the half of the screen the
   pointer isn't in, so it never covers a card being clicked.
@@ -2653,14 +2657,17 @@ the entries and the banner; then the map and command 4, and a chat line. A click
 opened again). Two or more candidates in one pile: the click opens a card list of them, whose pick takes one. Once the
 picks make the choice (a sum by `sum_fits`; Tributes by their release values, when no other card still fits under
 `max`) the engine is answered, and Reset and 1014 `{0}` go ahead of what follows. Picks past a sum's total with a card to
-spare get a chat line. The right-click clears the marks and opens the card list as before (backing out of a
-cancellable Tribute is there). A choice of the CPU, or one with a Deck candidate or two on one place, keeps the list.
+spare get a chat line, and so do picks past an exact total. The right-click no longer opens the card list (2026-12-11,
+the player's call: it only undid the clicks). `right_click_works` decides whether the map carries other-flag 6: a
+cancellable Tribute backs out with nothing picked (one picked of two, the right-click shows the clicks again), and a
+sum (the Ritual banner) gets none, as the engine has no cancel for it and its picks answer as they make it: the banner
+stays until they do. A choice of the CPU, or one with a Deck candidate or two on one place, keeps the list.
 MSG_SELECT_UNSELECT_CARD is clicked one card at a time (below). Live: the
 banner over a field pick showed 6 stars with 2 lit for a count of 4, and a click on the opponent's Set card still went
 through (2026-12-10, a test build). Contract tests `a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_banner`,
 `a_tribute_summons_tributes_are_clicked_on_the_field`, `a_ritual_tribute_in_the_graveyard_is_picked_on_its_pile`; scenarios
 in `tests/field_picks.rs` (Chaos Form with a hand and a field Feral Imp, and with the Graveyard's Blue-Eyes); the duel
-check asks a fitting set's clicks and the right-click's list to reach their answers.
+check asks a fitting set's clicks, and the right-click's finish and cancel where they apply, to reach their answers.
 
 The client's MSG_SELECT_EFFECTYN opens the Yes/No dialog with 'Activate the effect of "%s"?' (250) and the card's
 name, MSG_SELECT_YESNO with 'Use the effect of "%s"?' (226) naming the card whose script string the question is (the
