@@ -33,6 +33,10 @@ A new account's first player is in the first slot.
 
 Your first starting deck is prepared and selected automatically. You can duel without opening Edit Deck.
 
+Each character has three levels, shown as stars: one win against the first opens the second, two wins against the
+second open the third. The third is their **Boss deck**, the character's archetype at full strength with cards
+printed long after the game closed, and it is meant to be hard. NPCs don't follow a banlist.
+
 ![Kaiba Corporation on the map](../screenshots/kaiba.png)
 
 In a duel, left-click a hand card for its default action; right-click it for the available actions.
@@ -138,7 +142,9 @@ Open **Main Menu → Edit Deck** to customise your cards, use another official c
 Drag a card after briefly hovering it. The Yugi, Jaden and Yusei character decks, your starter deck's original recipe
 and the structure decks you bought are under **Load Deck → Official**: load one, then save it (Save → New) to make it
 one of your decks and use it in duels. The **Deck** tab holds your own decks. Deleting your Starter Deck there is for
-good; its recipe stays under **Official** if you want it back.
+good; its recipe stays under **Official** if you want it back. After the game's own recipes, **Official** also lists
+fifteen archetype decks of ours (Elemental HERO, Dark Magician, Blackwing, the three Gods and more), each legal under
+the server's banlist: cards you don't own yet are marked with a red cross, so a recipe is also a shopping list.
 
 ![Main Menu and Edit Deck](../screenshots/edit-deck.png)
 
