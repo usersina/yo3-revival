@@ -339,9 +339,14 @@ pub struct GameNpc {
     pub levels: Vec<GameNpcLevel>,
 }
 
-/// A game NPC level's anime deck, by card names, as [`AddedNpcLevel`]'s.
+/// A game NPC level's anime deck, by card names, as [`AddedNpcLevel`]'s, and the printed deck it plays instead of the
+/// client's preset when one is given (a Boss deck: the preset stays its first-win recipe).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GameNpcLevel {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deck: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<String>,
     pub anime_deck: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_extra: Vec<String>,
@@ -376,6 +381,9 @@ pub fn check_game_npcs(npcs: &[GameNpc]) -> Result<(), String> {
         }
         if npc.levels.len() != 3 {
             return Err(format!("{}: {} levels, not 3", npc.name, npc.levels.len()));
+        }
+        if let Some(level) = npc.levels.iter().position(|l| l.deck.is_empty() && !l.extra.is_empty()) {
+            return Err(format!("{}: level {} has an Extra Deck but no printed deck", npc.name, level + 1));
         }
     }
     Ok(())
@@ -1599,13 +1607,15 @@ mod tests {
 
     #[test]
     fn game_npcs_anime_decks_take_the_games_slots_once_with_three_levels() {
-        let level = GameNpcLevel { anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![] };
+        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![] };
         let npc = |slot| GameNpc { slot, name: "N".into(), ace: None, trump: None, levels: vec![level.clone(); 3] };
         assert!(check_game_npcs(&[npc(0), npc(24)]).is_ok());
         assert!(check_game_npcs(&[npc(25)]).unwrap_err().contains("(0-24)"));
         assert!(check_game_npcs(&[npc(1), npc(1)]).unwrap_err().contains("twice"));
         assert!(check_game_npcs(&[GameNpc { levels: vec![], ..npc(2) }]).is_err());
-        let waiting = GameNpcLevel { anime_deck: vec!["Old".into(), "Old".into()], anime_extra: vec![],
+        let extra_only = GameNpcLevel { extra: vec!["E".into()], ..level.clone() };
+        assert!(check_game_npcs(&[GameNpc { levels: vec![level.clone(), level.clone(), extra_only], ..npc(3) }]).unwrap_err().contains("no printed deck"));
+        let waiting = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["Old".into(), "Old".into()], anime_extra: vec![],
             anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }] };
         assert_eq!(waiting.anime_cards(|n| n == "New").0, vec!["New".to_string(), "Old".into()]);
         assert_eq!(waiting.anime_cards(|_| false).0, vec!["Old".to_string(), "Old".into()]);

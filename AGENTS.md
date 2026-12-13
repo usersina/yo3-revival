@@ -116,6 +116,8 @@ task check:mod                  # local only: the connection DLL's Wine tests (t
 task check:cards                # the duel check, then which card effects it exercised (tools/engine/coverage.py)
 task check:selfplay             # 300 self-played duels each with the added cards and the anime versions (slow answers fail)
 task check:npcs                 # the custom NPCs' decks in bot self-play under the duel check (YO3_NPC_ONLY=Name)
+task check:difficulty           # every NPC level against a gauntlet of preset decks: its win share (npc-difficulty.tsv)
+python3 tools/engine/card-pool.py --like CARD    # the cards a deck can use, by archetype (--name, --check FILE --no-banlist); docs/npc-decks.md
 task check:fuzz                 # the per-card fuzz (YO3_FUZZ_ROWS=a-b, YO3_FUZZ_DUELS=8): cards to give scenario tests
 task npcs -- check              # the NPC files (engine/added/npcs/) against their schemas; list, new SLOT "Name"
 task check:added                # after adding cards (docs/added-cards.md): generated files, smoke, scenarios, self-play

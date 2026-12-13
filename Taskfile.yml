@@ -70,6 +70,14 @@ tasks:
       YO3_NPC_SELFPLAY: "2"
       YO3_NPC_JOBS: "6"
 
+  check:difficulty:
+    desc: "How hard each NPC is: every NPC level against a gauntlet of the client's preset decks, the score its share of wins (YO3_BENCH_MODE=anime|both, YO3_NPC_ONLY=Name; about 90 minutes for both)"
+    cmds:
+      - cargo nextest run --release -p yo3-server --test npc_difficulty --run-ignored only --no-capture
+    env:
+      YO3_BENCH_DUELS: "4"
+      YO3_NPC_JOBS: "11"
+
   check:added:
     desc: "After adding cards: the generated card files, then every added card's tests (smoke, scenarios, self-played duels)"
     cmds:

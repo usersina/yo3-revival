@@ -23,6 +23,7 @@
 
 - [Adding cards](added-cards.md): adding cards the game never had (Shooting Quasar Dragon first), one or a batch: what fits, testing, pictures, how they reach the game.
 - [Custom NPCs](custom-npcs.md): characters the game never had as Kaiba Corporation opponents (Dartz first): their decks for both card modes, lines, art, and their bodies (a game NPC's or our mannequin), with authoring a 3D body.
+- [NPC decks and difficulty](npc-decks.md): how hard each NPC is (`task check:difficulty`), the three levels, and the plan and method for the Boss decks.
 - [Avatar items](avatar-items.md): player items the game never had (every Avatar Settings category, men's and women's, and character sets): the item tables, the connection DLL's extension, adding an item, room per category, motion sets, Blender's role.
 - [3D characters](3d/README.md): the one guide for 3D work, for the artist and for agents: how the game builds a figure, the character file (one Blender file per character, `task models:new`), the game view and its proof against the game, faces (eyes, mouth, the face joints, a game head reshaped to the character), heads and hair (closing the head, the picker's limit), painting, pieces and motion of your own, donors and figures, checking (the see-through test), export, limits and decisions, and Dartz as the worked example.
 - [Problem report file](report-format.md): what Report a problem's ZIP holds (format 4): the report, the PC, the logs and Singleplayer's duel recordings.

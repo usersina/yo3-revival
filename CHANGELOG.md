@@ -17,6 +17,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Up to fifty decks follow you to another computer.** The server now keeps your fifty most recent decks instead of
   ten, and Desktop writes the ones a computer is missing when you press Play there. Before, a computer only ever got ten.
+- **Seto Kaiba's third level is a Boss deck.** He now plays Blue-Eyes Chaos MAX with the newest Blue-Eyes support, and
+  wins far more often. The other characters' Boss decks follow.
 
 ## v0.1.58 (2026-12-12)
 

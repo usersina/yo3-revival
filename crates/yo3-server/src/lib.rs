@@ -478,19 +478,24 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
     for (ids, sig) in signatures {
         if sig != (0, 0) { for id in ids { world.npc_signatures.insert(id, sig); } }
     }
-    // The game's own NPCs' anime decks: their printed decks stay the client's presets.
+    // The game's own NPCs' anime decks, and a printed deck of ours where a level has one (a Boss deck); the others stay
+    // the client's presets. A deck of ours keeps the preset's id, so the preset stays the level's first-win recipe.
     for npc in world.added.game_npcs.clone() {
         let rows = |names: &[String]| -> Vec<u16> {
             names.iter().filter_map(|n| {
                 let row = row_of.get(n).copied();
-                if row.is_none() { tracing::warn!("game NPC {}: no card named {n:?}; left out of the anime deck", npc.name) }
+                if row.is_none() { tracing::warn!("game NPC {}: no card named {n:?}; left out of its deck", npc.name) }
                 row
             }).collect()
         };
         for (id, level) in npc.ids().into_iter().zip(&npc.levels) {
-            if !world.npcs.contains(&id) || level.anime_deck.is_empty() { continue }
-            let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
+            if !world.npcs.contains(&id) { continue }
             let printed = world.npc_decks.get(&id).map_or(id * 100, |d| d.id);
+            if !level.deck.is_empty() {
+                world.npc_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&level.deck), extra: rows(&level.extra), side: vec![], protector: 0 });
+            }
+            if level.anime_deck.is_empty() { continue }
+            let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
             world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![], protector: 0 });
         }
     }

@@ -112,6 +112,27 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
             }
         }
     }
+    // The game's own NPCs' printed decks of ours (their Boss decks): every name known, legal with anime cards off.
+    world.settings.set("anime-cards", "off").unwrap();
+    for npc in &world.added.game_npcs {
+        for (id, level) in npc.ids().into_iter().zip(&npc.levels) {
+            if level.deck.is_empty() { continue }
+            let printed = &world.npc_decks[&id];
+            if printed.main.len() != level.deck.len() || printed.extra.len() != level.extra.len() {
+                let known: std::collections::HashSet<&String> = world.card_names.values().collect();
+                let unknown: Vec<&String> = level.deck.iter().chain(&level.extra).filter(|n| !known.contains(n)).collect();
+                problems.push(format!("{} level {id}: printed card names the server doesn't know: {unknown:?}", npc.name));
+            }
+            let deck = world.place_deck(world.npc_deck(id).unwrap());
+            let mut owned = std::collections::BTreeMap::new();
+            for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
+            let regulation = yo3_server::front::UNLIMITED_REGULATION;
+            if let Err(refused) = yo3_server::deckcheck::check(&world, regulation, &owned, &deck) {
+                let why = yo3_server::deckcheck::explain(&world, regulation, &owned, &deck);
+                problems.push(format!("{} level {id}, anime cards off: {refused:?} {why:?}", npc.name));
+            }
+        }
+    }
     // The game's own NPCs' anime decks (`game_npcs`): every name known, legal with anime cards on.
     world.settings.set("anime-cards", "on").unwrap();
     for npc in &world.added.game_npcs {
@@ -136,8 +157,9 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The game's own NPCs keep their printed decks (the client's presets, which their recipes give) and play an anime deck
-/// from `engine/added/npcs/game/` while the server has anime cards on.
+/// The game's own NPCs keep their printed decks (the client's presets, which their recipes give) unless a level has a
+/// printed deck of ours (a Boss deck, under the preset's id), and play an anime deck from `engine/added/npcs/game/` while
+/// the server has anime cards on.
 #[test]
 fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise() {
     let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
@@ -146,10 +168,12 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     let mut added = yo3_data::added::Added::load(&engine).unwrap();
     let mut data = yo3_data::GameData::load(&game).unwrap();
     data.cards.add(&added).unwrap();
-    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![] };
+    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![] };
     added.game_npcs = vec![yo3_data::added::GameNpc { slot: 0, name: "Yami Yugi".into(), ace: None, trump: None,
-        levels: vec![level(vec!["Orichalcos Gigas"; 40]), level(vec![]), level(vec!["Dark Magician"; 40])] }];
+        levels: vec![level(vec!["Orichalcos Gigas"; 40]), level(vec![]), yo3_data::added::GameNpcLevel {
+            deck: vec!["Blue-Eyes White Dragon".into(); 40], extra: vec!["Blue-Eyes Ultimate Dragon".into()], ..level(vec!["Dark Magician"; 40]) }] }];
     let preset: Vec<u16> = data.npc_deck(120).unwrap().main.clone();
+    let boss_preset = data.npc_deck(122).unwrap().id;
     let mut world = World { npcs: data.npc_ids(), npc_decks: data.npc_ids().into_iter().filter_map(|id| {
         let d = data.npc_deck(id)?;
         Some((id, yo3_server::front::Deck { id: d.id, name: String::new(), main: d.main.clone(), extra: d.extra.clone(), side: d.side.clone(), protector: 0 }))
@@ -162,6 +186,13 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     assert_eq!(world.npc_deck(120).unwrap().main, vec![row("Orichalcos Gigas"); 40], "the anime deck with anime cards on");
     assert_eq!(world.npc_deck(120).unwrap().id, world.npc_decks[&120].id, "the same deck id: its recipe stays the preset's");
     assert_eq!(world.npc_deck(121).unwrap().main, world.npc_decks[&121].main, "a level with no anime deck plays its preset");
+    // A level with a printed deck of ours (a Boss deck) plays it with anime cards off, under the preset's id (its recipe).
+    world.settings.set("anime-cards", "off").unwrap();
+    let boss = world.npc_deck(122).unwrap();
+    assert_eq!((boss.main.clone(), boss.extra.clone()), (vec![row("Blue-Eyes White Dragon"); 40], vec![row("Blue-Eyes Ultimate Dragon")]));
+    assert_eq!(boss.id, boss_preset, "the Boss deck keeps the preset's id");
+    world.settings.set("anime-cards", "on").unwrap();
+    assert_eq!(world.npc_deck(122).unwrap().main, vec![row("Dark Magician"); 40], "its anime deck with anime cards on");
 }
 
 /// Every NPC, the game's 25 and ours, has an ace monster and a trump card (`engine/added/npcs/` `ace`, `trump`) that it
