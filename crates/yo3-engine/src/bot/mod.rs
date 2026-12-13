@@ -63,6 +63,12 @@ fn threads() -> usize {
 /// decision took up to 2.7 s (tests/npc_bot.rs, seed 9001). The option of doing nothing more is always tried first,
 /// each thread tries at least one option, and the two-step lines wait for time left.
 pub const BUDGET: std::time::Duration = std::time::Duration::from_millis(700);
+/// [`BUDGET`], or `YO3_BOT_BUDGET_MS` when set: a test that compares two decisions gives the look-ahead time to finish,
+/// as a busy machine (the whole test suite at once) could cut one short and not the other.
+pub fn budget() -> std::time::Duration {
+    static BUDGET_SET: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+    *BUDGET_SET.get_or_init(|| std::env::var("YO3_BOT_BUDGET_MS").ok().and_then(|v| v.parse().ok()).map_or(BUDGET, std::time::Duration::from_millis))
+}
 /// A try still playing this long past the deadline is judged where it stands.
 const GRACE: std::time::Duration = std::time::Duration::from_millis(300);
 

@@ -158,6 +158,9 @@ fn a_set_trap_gets_a_chain_decision_with_a_way_to_decline() {
 
 #[test]
 fn the_bots_look_ahead_values_match_the_options_and_leave_its_answer_as_it_was() {
+    // Two decisions compared: time for each look-ahead to finish, even with the whole suite running (it failed under load
+    // when one was cut short at the 700 ms budget). SAFETY: nextest runs each test in its own process, before the engine starts.
+    unsafe { std::env::set_var("YO3_BOT_BUDGET_MS", "30000") };
     let field = [spawn(0, SpawnPlace::Hand, "Blue-Eyes White Dragon"), spawn(0, SpawnPlace::Hand, "Pot of Greed"), spawn(0, SpawnPlace::Hand, "Mirror Force"),
         spawn(1, SpawnPlace::Monster, "Gene-Warped Warwolf")];
     let Some((mut s, track, names)) = start(&field) else { return };

@@ -497,7 +497,7 @@ impl Session {
             crate::bot::policy::simple(&prompt)
         } else {
             let library = self.cards.borrow().library.clone();
-            let deadline = std::time::Instant::now() + crate::bot::BUDGET;
+            let deadline = std::time::Instant::now() + crate::bot::budget();
             let knowledge = if req["style"]["knowledge"] == false { Knowledge::none() } else { self.knowledge_of(me, &req["style"]["plan"]) };
             let thinker = Thinker { library: &library, setup: &self.setup, history: &self.history, pool: &self.pool, style, knowledge, deadline,
                 explain: (req["explain"] == true).then(Default::default) };

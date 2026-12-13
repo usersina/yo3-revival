@@ -440,7 +440,7 @@ pub const ENGINE_MESSAGES: &[(u64, &str, Handling)] = &{
         (163, "MSG_AI_NAME", NOT_HERE),
         (164, "MSG_SHOW_HINT", NOT_HERE),
         (165, "MSG_PLAYER_HINT", Ignored("EDOPro's icons for an effect that binds a player (cannot summon, cannot activate): the client has no command for them")),
-        (170, "MSG_MATCH_KILL", NOT_HERE),
+        (170, "MSG_MATCH_KILL", Ignored("Victory Dragon's match win: every duel here is a single duel, so the LP its attack takes to 0 already ends it")),
         (180, "MSG_CUSTOM_MSG", NOT_HERE),
         (190, "MSG_REMOVE_CARDS", Shown),
     ]
