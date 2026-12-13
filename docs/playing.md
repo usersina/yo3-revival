@@ -120,8 +120,10 @@ yours can be used ("There are no valid Decks available."), the chat window says 
 
 **EDOPro decks.** Desktop imports an EDOPro deck file (`.ydk`) into your decks and exports yours for EDOPro: Settings →
 Singleplayer → Your data → EDOPro decks for your own server, **Decks…** under your User ID on a Multiplayer server
-([launcher](launcher.md#several-games-at-once)). The deck is in Load Deck the next time the game lists your decks; cards
-the server doesn't have are left out, and cards you don't hold are named.
+([launcher](launcher.md#several-games-at-once)). The deck is in Load Deck the next time the game lists your decks, up to
+fifty decks. Cards the server doesn't have are left out and named with why: Link, Xyz and Pendulum Monsters, which the
+game can't show, or cards printed after the game that this server hasn't added (staples such as Ash Blossom). Cards you
+don't hold are named too.
 
 **Your own banlists.** Desktop imports an EDOPro banlist (`lflist.conf`, the format sites such as format libraries
 share: Goat, Edison...) as one of your own, up to 3 on a server: Settings → Singleplayer → Your data → Your banlists for your

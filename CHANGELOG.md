@@ -13,6 +13,14 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **An imported EDOPro deck says which cards it left out, and why.** Before, it listed bare passcodes. Now it names
+  each card: a Link, Xyz or Pendulum Monster the game can't show, or a card printed after the game that this server
+  hasn't added (Ash Blossom, Called by the Grave...).
+- **Fixed: importing an EDOPro deck stopped at ten decks**, although the server keeps fifty since v0.1.59. Imports now go
+  up to fifty too.
+
 ## v0.1.60 (2026-12-13)
 
 - **Rex Goodwin's and Greiger's Boss decks fight back.** Their Earthbound decks now summon the Earthbound Prisoners
