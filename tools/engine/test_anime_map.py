@@ -39,7 +39,7 @@ class AnimeMap(unittest.TestCase):
         self.assertEqual(len(TABLE), len(CARDS), 'a Konami id twice')
         counts = {s: sum(1 for c in CARDS.values() if c['status'] == s) for s in ('mapped', 'default', 'held')}
         self.assertEqual(counts, MAP['counts'])
-        self.assertEqual(sum(counts.values()), 865, '415 candidates, the 3 cards that needed custom work, the added cards with anime versions (#75: Shooting Quasar Dragon, Divine Serpent Geh, Underworld Circle), the three Wicked Gods (their manga versions), 242 of the printed cards added from the anime (#75, 2026-11-25 and 26), Spirit Illusion and 14 of The Dark Side of Dimensions\' cards (2026-11-28), 114 of the DM/GX/5D\'s archetypes\' newer cards and 9 of the cards naming the game\'s (2026-12-07), The Melody of Awakening Dragon (batch 49), 14 of the archetype supporters (batch 50, 2026-12-08) and 37 of the era\'s cards in no archetype (batch 51, 2026-12-09), and nine GX Yokai-family manga versions')
+        self.assertEqual(sum(counts.values()), 863, '415 candidates, the 3 cards that needed custom work, the added cards with anime versions (#75: Shooting Quasar Dragon, Divine Serpent Geh, Underworld Circle), the three Wicked Gods (their manga versions), 242 of the printed cards added from the anime (#75, 2026-11-25 and 26), Spirit Illusion and 14 of The Dark Side of Dimensions\' cards (2026-11-28), 114 of the DM/GX/5D\'s archetypes\' newer cards and 9 of the cards naming the game\'s (2026-12-07), The Melody of Awakening Dragon (batch 49), 14 of the archetype supporters (batch 50, 2026-12-08) and 37 of the era\'s cards in no archetype (batch 51, 2026-12-09), and nine GX Yokai-family manga versions, less printed Amazoness Call and Elemental HERO Clay Guardian, whose anime versions are anime-only added cards (2026-12-13)')
         for c in CARDS.values():
             self.assertEqual(bool(c.get('holds')), c['status'] == 'held', c['name'])
 
@@ -240,6 +240,13 @@ class AnimeMap(unittest.TestCase):
         shown = {cat for c in CARDS.values() if c['status'] == 'mapped' for cat in c.get('differs', [])}
         for category in anime_map.CATEGORY_ORDER:
             self.assertIn(category, shown, 'no mapped card differs in %s: the category is released for nothing' % category)
+
+    def test_no_card_maps_to_a_passcode_an_added_card_plays(self):
+        # Printed Amazoness Call mapped to 511001904, which the anime-only Amazoness Call (Anime) plays: a duel holding both
+        # drew one as the other (the per-card fuzz, 2026-12-13).
+        self.assertEqual(anime_map.shared_codes(ROWS, anime_map.added_anime()), [])
+        rows = [{'cid': '13174', 'name': 'Amazoness Call', 'anime_id': '511001904'}]
+        self.assertEqual(len(anime_map.shared_codes(rows, {'511001904': 'Amazoness Call (Anime)'})), 1)
 
     def test_the_file_is_what_the_table_builds(self):
         data = anime_map.build()

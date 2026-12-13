@@ -80,9 +80,28 @@ def table():
         if bool(r["anime_id"]) != (r["status"] in WITH_ANIME) or (r["anime_id"] and not r["anime_id"].isdigit()):
             bad.append("line %d (%s): anime_id %r with status %r" % (n, r["name"], r["anime_id"], r["status"]))
         rows.append(r)
+    bad += shared_codes(rows, added_anime())
     if bad:
         sys.exit("engine/anime/cards.tsv:\n  " + "\n  ".join(bad))
     return rows
+
+
+def added_anime():
+    """{anime passcode: name} of the added cards that play one (engine/added/cards.tsv's `anime` column: the anime-only cards)."""
+    out = {}
+    for line in read(os.path.join(ENGINE, "added", "cards.tsv")).splitlines()[1:]:
+        f = line.split("\t")
+        if len(f) > 6 and f[4].isdigit():
+            out[f[4]] = f[6]
+    return out
+
+
+def shared_codes(rows, added):
+    """The rows whose anime_id an added card already plays: the engine knows a card by its passcode, so a duel holding both
+    (printed Amazoness Call and the anime-only Amazoness Call (Anime), 2026-12-13) can't tell them apart. Such a printed card
+    keeps its printed script; the anime-only card is its anime version."""
+    return ["%s (Konami id %s): anime_id %s is the added card %r" % (r["name"], r["cid"], r["anime_id"], added[r["anime_id"]])
+            for r in rows if r["anime_id"] in added]
 
 
 def unofficial_card(code):
@@ -174,9 +193,9 @@ def compare_report(edopro):
 def candidates():
     """--candidates: anime cards in the pinned unofficial database that may be a game card's anime version while its row has no
     anime_id: the same name (" (Anime)" aside) or an alias to its EDOPro passcode. A passcode the table already uses or a
-    row's note names (reviewed as another card) is left out. Run after moving the pins (engine/fetch.sh --update)."""
+    row's note names (reviewed as another card), or one an added card plays, is left out. Run after moving the pins (engine/fetch.sh --update)."""
     rows = table()
-    used = {r["anime_id"] for r in rows if r["anime_id"]}
+    used = {r["anime_id"] for r in rows if r["anime_id"]} | set(added_anime())
     db = sqlite3.connect(os.path.join(ENGINE, "vendor", "BabelCDB", "cards-unofficial.cdb"))
     # Anime cards, not the Action Cards (0x10000000) or Skills (0x8000000) of later series, which share names with real cards.
     anime = db.execute("select d.id, d.alias, t.name from datas d join texts t on t.id = d.id where d.ot & 4 and d.type & 0x18000000 = 0").fetchall()
