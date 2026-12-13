@@ -231,9 +231,14 @@
    "deck": [
     "Reptilianne Viper",
     "Reptilianne Viper",
-    "Reptilianne Viper",
-    "Reptilianne Servant",
-    "Reptilianne Servant",
+    "Reptilianne Coatl",
+    "Reptilianne Coatl",
+    "Reptilianne Coatl",
+    "Reptilianne Lamia",
+    "Reptilianne Lamia",
+    "Reptilianne Nyami",
+    "Reptilianne Nyami",
+    "Reptilianne Nyami",
     "Reptilianne Gorgon",
     "Reptilianne Gorgon",
     "Reptilianne Gorgon",
@@ -242,45 +247,47 @@
     "Reptilianne Scylla",
     "Reptilianne Medusa",
     "Reptilianne Medusa",
-    "Reptilianne Medusa",
-    "Reptilianne Gardna",
     "Reptilianne Gardna",
     "Reptilianne Gardna",
     "Reptilianne Naga",
     "Reptilianne Vaskii",
     "Reptilianne Vaskii",
-    "Hydra Viper",
+    "Reptilianne Ramifications",
+    "Reptilianne Ramifications",
+    "Reptilianne Ramifications",
+    "Reptilianne Recoil",
+    "Reptilianne Recoil",
+    "Reptilianne Spawn",
+    "Reptilianne Poison",
     "Monster Reborn",
     "Dark Hole",
-    "Mystical Space Typhoon",
-    "Mystical Space Typhoon",
-    "Book of Moon",
-    "Book of Moon",
-    "Fissure",
-    "Foolish Burial",
-    "Card Destruction",
-    "Upstart Goblin",
-    "Smashing Ground",
     "Mirror Force",
     "Solemn Judgment",
+    "Dimensional Prison",
     "Torrential Tribute",
-    "Sakuretsu Armor",
-    "Sakuretsu Armor",
-    "Dimensional Prison",
-    "Dimensional Prison",
-    "Call of the Haunted"
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Heavy Storm",
+    "Raigeki"
    ],
    "extra": [
     "Reptilianne Hydra",
     "Reptilianne Hydra",
-    "Reptilianne Hydra"
+    "Reptilianne Hydra",
+    "Reptilianne Melusine",
+    "Reptilianne Melusine"
    ],
    "anime_deck": [
     "Reptilianne Viper",
     "Reptilianne Viper",
-    "Reptilianne Viper",
-    "Reptilianne Servant",
-    "Reptilianne Servant",
+    "Reptilianne Coatl",
+    "Reptilianne Coatl",
+    "Reptilianne Coatl",
+    "Reptilianne Lamia",
+    "Reptilianne Lamia",
+    "Reptilianne Nyami",
+    "Reptilianne Nyami",
+    "Reptilianne Nyami",
     "Reptilianne Gorgon",
     "Reptilianne Gorgon",
     "Reptilianne Gorgon",
@@ -289,65 +296,37 @@
     "Reptilianne Scylla",
     "Reptilianne Medusa",
     "Reptilianne Medusa",
-    "Reptilianne Medusa",
-    "Reptilianne Gardna",
     "Reptilianne Gardna",
     "Reptilianne Gardna",
     "Reptilianne Naga",
     "Reptilianne Vaskii",
     "Reptilianne Vaskii",
-    "Hydra Viper",
+    "Reptilianne Ramifications",
+    "Reptilianne Ramifications",
+    "Reptilianne Ramifications",
+    "Reptilianne Recoil",
+    "Reptilianne Recoil",
+    "Sad Story - Atrocious Day",
+    "Sad Story - Atrocious Day",
     "Monster Reborn",
     "Dark Hole",
-    "Mystical Space Typhoon",
-    "Mystical Space Typhoon",
-    "Book of Moon",
-    "Book of Moon",
-    "Fissure",
-    "Foolish Burial",
-    "Card Destruction",
-    "Upstart Goblin",
-    "Smashing Ground",
     "Mirror Force",
     "Solemn Judgment",
+    "Doom Gazer",
     "Torrential Tribute",
-    "Sakuretsu Armor",
-    "Sakuretsu Armor",
-    "Dimensional Prison",
-    "Dimensional Prison",
-    "Call of the Haunted"
+    "Mirror Labyrinth",
+    "Mystical Space Typhoon",
+    "Sad Story - Sorrowful Memories",
+    "Sad Story - Atrocious Day"
    ],
    "anime_extra": [
     "Reptilianne Hydra",
     "Reptilianne Hydra",
-    "Reptilianne Hydra"
+    "Reptilianne Hydra",
+    "Reptilianne Melusine",
+    "Reptilianne Melusine"
    ],
-   "anime_waiting": [
-    {
-     "card": "Sad Story - Atrocious Day",
-     "instead": "Card Destruction"
-    },
-    {
-     "card": "Sorrowful Chain",
-     "instead": "Dimensional Prison"
-    },
-    {
-     "card": "Doom Gazer",
-     "instead": "Dimensional Prison"
-    },
-    {
-     "card": "Sad Story - Sorrowful Memories",
-     "instead": "Foolish Burial"
-    },
-    {
-     "card": "Mirror Labyrinth",
-     "instead": "Upstart Goblin"
-    },
-    {
-     "card": "Sad Story - Unwavering Truth",
-     "instead": "Smashing Ground"
-    }
-   ]
+   "anime_waiting": []
   }
  ],
  "lines": {

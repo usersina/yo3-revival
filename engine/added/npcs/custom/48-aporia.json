@@ -228,6 +228,11 @@
     "Meklord Army of Granel",
     "Meklord Army of Granel",
     "Meklord Army of Granel",
+    "Meklord Army Deployer Obbligato",
+    "Meklord Army Deployer Obbligato",
+    "Meklord Army Deployer Obbligato",
+    "Meklord Nucleus Infinity Core",
+    "Meklord Nucleus Infinity Core",
     "Meklord Emperor Wisel ∞",
     "Meklord Emperor Wisel ∞",
     "Meklord Emperor Skiel ∞",
@@ -236,29 +241,24 @@
     "Meklord Emperor Granel ∞",
     "Meklord Astro Dragon Asterisk",
     "Meklord Astro Mekanikle",
-    "Ancient Gear Soldier",
-    "Ancient Gear Soldier",
-    "Cyber Phoenix",
-    "Machina Defender",
+    "Meklord Astro Mekanikle",
+    "Meklord Astro Dragon Triskelion",
+    "Meklord Assembly",
+    "Meklord Assembly",
+    "Meklord Assembly",
     "Meklord Fortress",
     "Meklord Fortress",
-    "Boon of the Meklord Emperor",
-    "Boon of the Meklord Emperor",
+    "Meklord Fortress",
+    "Machine Duplication",
+    "Machine Duplication",
+    "Meklord Astro the Eradicator",
+    "Meklord Deflection",
     "Monster Reborn",
     "Dark Hole",
-    "Mystical Space Typhoon",
-    "Mystical Space Typhoon",
-    "Machine Duplication",
-    "Machine Duplication",
-    "Fortissimo the Mobile Fortress",
-    "Upstart Goblin",
-    "Pot of Avarice",
-    "Foolish Burial",
-    "Card Destruction",
+    "Heavy Storm",
     "Mirror Force",
-    "Chaos Infinity",
     "Solemn Judgment",
-    "Sakuretsu Armor"
+    "Torrential Tribute"
    ],
    "anime_deck": [
     "Meklord Army of Wisel",
@@ -270,6 +270,11 @@
     "Meklord Army of Granel",
     "Meklord Army of Granel",
     "Meklord Army of Granel",
+    "Meklord Army Deployer Obbligato",
+    "Meklord Army Deployer Obbligato",
+    "Meklord Army Deployer Obbligato",
+    "Meklord Nucleus Infinity Core",
+    "Meklord Nucleus Infinity Core",
     "Meklord Emperor Wisel ∞",
     "Meklord Emperor Wisel ∞",
     "Meklord Emperor Skiel ∞",
@@ -278,72 +283,26 @@
     "Meklord Emperor Granel ∞",
     "Meklord Astro Dragon Asterisk",
     "Meklord Astro Mekanikle",
-    "Ancient Gear Soldier",
-    "Ancient Gear Soldier",
-    "Cyber Phoenix",
-    "Machina Defender",
+    "Meklord Astro Mekanikle",
+    "Meklord Astro Dragon Triskelion",
+    "Meklord Assembly",
+    "Meklord Assembly",
+    "Meklord Assembly",
     "Meklord Fortress",
     "Meklord Fortress",
-    "Boon of the Meklord Emperor",
-    "Boon of the Meklord Emperor",
+    "Meklord Fortress",
+    "Power Gravity",
+    "Machine Duplication",
+    "Damage Boost",
+    "Meklord Emperor Creation",
     "Monster Reborn",
     "Dark Hole",
-    "Mystical Space Typhoon",
-    "Mystical Space Typhoon",
-    "Machine Duplication",
-    "Machine Duplication",
-    "Fortissimo the Mobile Fortress",
-    "Upstart Goblin",
-    "Pot of Avarice",
-    "Foolish Burial",
-    "Card Destruction",
+    "Level Cannon",
     "Mirror Force",
-    "Chaos Infinity",
     "Solemn Judgment",
-    "Sakuretsu Armor"
+    "Double Tribute"
    ],
-   "anime_waiting": [
-    {
-     "card": "Double Tribute",
-     "instead": "Sakuretsu Armor"
-    },
-    {
-     "card": "Damage Boost",
-     "instead": "Meklord Fortress"
-    },
-    {
-     "card": "Level Cannon",
-     "instead": "Meklord Fortress"
-    },
-    {
-     "card": "Lock-On Laser",
-     "instead": "Card Destruction"
-    },
-    {
-     "card": "Power Gravity",
-     "instead": "Boon of the Meklord Emperor"
-    },
-    {
-     "card": "Meklord Emperor Creation",
-     "instead": "Boon of the Meklord Emperor"
-    },
-    {
-     "card": "Aurora Draw",
-     "instead": "Foolish Burial"
-    },
-    {
-     "card": "Chaos Bloom",
-     "instead": "Pot of Avarice"
-    },
-    {
-     "card": "Cursed Synchro",
-     "instead": "Mystical Space Typhoon"
-    },
-    {
-     "card": "Future Destruction",
-     "instead": "Upstart Goblin"
-    }
-   ]
+   "anime_waiting": []
   }
  ],
  "lines": {

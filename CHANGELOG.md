@@ -17,8 +17,16 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Up to fifty decks follow you to another computer.** The server now keeps your fifty most recent decks instead of
   ten, and Desktop writes the ones a computer is missing when you press Play there. Before, a computer only ever got ten.
-- **Seto Kaiba's third level is a Boss deck.** He now plays Blue-Eyes Chaos MAX with the newest Blue-Eyes support, and
-  wins far more often. The other characters' Boss decks follow.
+- **Every NPC's third level is now a Boss deck.** Each character plays their archetype at full strength with the newest
+  support printed since the game closed: Kaiba's Blue-Eyes Chaos MAX, Yugi's Dark Magician, Jaden's Neos, Yusei's
+  Stardust, Crow's Blackwings and so on, for all 59. Their anime decks are the same Boss decks with the show's
+  anime-only cards in. Levels 1 and 2 stay as they were, for warming up.
+- **Fifteen new official decks on Load Deck's Official tab**, archetype decks to start your own from: Elemental HERO,
+  Cyber Dragon, Dark Magician, Obelisk, Ra, Slifer, Stardust, Earthbound Immortal, Blue-Eyes Chaos, Red-Eyes, Destiny
+  HERO, Blackwing, Crystal Beast, Ancient Gear and Red Dragon Archfiend. Every one is legal under the server's banlist.
+- **Fixed: four anime cards broke a duel with anime cards on.** The anime Red-Eyes Black Dragon Sword, Goddess Bow,
+  Time Magic Hammer and Rocket Hermos Cannon are Spells that live in the Extra Deck. A deck with one in its Main Deck
+  started a duel whose card counts didn't match, which ended it. The deck check now asks for them in the Extra Deck.
 
 ## v0.1.58 (2026-12-12)
 

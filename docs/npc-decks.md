@@ -12,6 +12,7 @@ archetypes "in"). The characters themselves are in [Custom NPCs](custom-npcs.md)
 - [Building a Boss deck](#building-a-boss-deck)
 - [Anime decks](#anime-decks)
 - [The Boss plan](#the-boss-plan)
+- [Official decks](#official-decks)
 
 ## The three levels
 
@@ -47,7 +48,8 @@ gauntlet takes the strongest of them as its top, so a Boss deck has to beat othe
 2. List the support: `tools/engine/card-pool.py --like "CARD"` (the card's archetypes), `--name TEXT`. A game card goes by
    the client's spelling ("Trishula, Dragon of the Ice barrier"), which the tool prints.
 3. Write the 40 cards and the Extra Deck in a file, one name a line, and check them:
-   `tools/engine/card-pool.py --check FILE --no-banlist`.
+   `tools/engine/card-pool.py --check FILE --no-banlist --printed` (`--printed`: no anime-only card, for a printed deck;
+   leave it out for an anime deck).
 4. Put them in the NPC's file (a custom NPC's level 3 `deck`/`extra`, a game NPC's level 3 `deck`/`extra`), then
    `python3 tools/engine/added-cards.py` and `cargo nextest run --release -p yo3-server --test custom_npc`.
 5. Measure: `YO3_NPC_ONLY="Name" YO3_BENCH_DUELS=8 task check:difficulty`.
@@ -64,66 +66,80 @@ strength, the show's cards on top), not a separate deck. Official decks (Load De
 
 ## The Boss plan
 
-Each character's level 3. **Done** rows have their deck in the NPC file and a measured score; the others are the plan.
+Each character's level 3, every one in its NPC file. The score is its share of points (a draw counts half) in 2 duels against each of the four presets and the Boss decks of Seto Kaiba, Yusei Fudo, Jaden Yuki and Crow Hogan (`YO3_BENCH_LEVELS=3 YO3_BENCH_RIVALS=...`, 2026-12-13). The presets alone no longer separate them: nearly every Boss deck wins all those duels, so the Boss rivals decide the spread.
 
-| Slot | NPC                    | Boss engine                       | Key cards                                                                                                                 |
-| ---- | ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Yami Yugi              | Dark Magician                     | Dark Magician Girl, Magician's Rod, Dark Magical Circle, Eternal Soul, Dark Magician the Dragon Knight, Illusion Magic       |
-| 1    | Seto Kaiba             | **Done**: Blue-Eyes Chaos MAX     | Sage with Eyes of Blue, Chaos Form, Advanced Ritual Art, Trade-In, Twin Burst, Spirit Dragon (0.94)                       |
-| 2    | Joey Wheeler           | Red-Eyes                          | Red-Eyes Fusion, Red-Eyes Insight, Black Metal Dragon, Red-Eyes Darkness Metal Dragon, Red-Eyes Slash Dragon               |
-| 3    | Mai Valentine          | Harpie                            | Harpie Channeler, Harpie's Feather Duster, Harpies' Hunting Ground, Elegant Egotist, Hysteric Sign, Cyber Slash Harpie Lady |
-| 4    | Bandit Keith           | Machina                           | Machina Fortress, Machina Gearframe, Machina Megaform, Barrel Dragon, Limiter Removal                                      |
-| 5    | Maximillion Pegasus    | Toon                              | Toon World, Toon Kingdom, Toon Table of Contents, Toon Page-Flip, Blue-Eyes Toon Dragon, Toon Dark Magician                |
-| 6    | Yami Bakura            | Destiny Board and Dark Necrofear  | Spirit Message cards, Dark Sanctuary, Dark Necrofear, fiends that protect the board                                         |
-| 7    | Yami Marik             | Winged Dragon of Ra               | Ra's Disciple, Millennium Revelation, Ra Sphere Mode, Immortal Phoenix, tributes from the opponent's field                 |
+| Slot | NPC | Boss engine | Key cards | Score (printed / anime) |
+| ---- | --- | ----------- | --------- | ----------------------- |
+| 0 | Yami Yugi | Dark Magician | Dark Magician Girl, Magician's Rod, Dark Magical Circle, Eternal Soul, Dark Magician the Dragon Knight, Illusion Magic | 0.69 / 0.62 |
+| 1 | Seto Kaiba | Blue-Eyes Chaos MAX | Sage with Eyes of Blue, Chaos Form, Advanced Ritual Art, Trade-In, Twin Burst, Spirit Dragon | 0.93 / 0.79 |
+| 2 | Joey Wheeler | Red-Eyes | Red-Eyes Fusion, Red-Eyes Insight, Black Metal Dragon, Red-Eyes Darkness Metal Dragon, Red-Eyes Slash Dragon | 0.75 / 0.75 |
+| 3 | Mai Valentine | Harpie | Harpie Channeler, Harpie's Feather Duster, Harpies' Hunting Ground, Elegant Egotist, Hysteric Sign, Cyber Slash Harpie Lady | 0.62 / 0.59 |
+| 4 | Bandit Keith | Machina | Machina Fortress, Machina Gearframe, Machina Megaform, Barrel Dragon, Limiter Removal | 0.81 / 1.00 |
+| 5 | Maximillion Pegasus | Toon | Toon World, Toon Kingdom, Toon Table of Contents, Toon Page-Flip, Blue-Eyes Toon Dragon, Toon Dark Magician | 0.75 / 0.75 |
+| 6 | Yami Bakura | Destiny Board and Dark Necrofear | Spirit Message cards, Dark Sanctuary, Dark Necrofear, fiends that protect the board | 0.34 / 0.38 |
+| 7 | Yami Marik | Winged Dragon of Ra | Ra's Disciple, Millennium Revelation, Ra Sphere Mode, Immortal Phoenix, tributes from the opponent's field | 0.47 / 0.66 |
 | 8    | Yugi Muto              | Silent Magician and Magna Warriors| Silent Magician LV8, Magicians Unite, Alpha/Beta/Gamma, Valkyrion the Magna Warrior                                        |
-| 9    | Jaden Yuki             | Elemental HERO and Neos           | Neos Fusion, Miracle Fusion, Elemental HERO Stratos, Shadow Mist, Shining Neos Wingman                                     |
-| 10   | Chazz Princeton        | Armed Dragon and VWXYZ            | Armed Dragon LV7/LV10, the Thunder line, VWXYZ-Dragon Catapult Cannon, Ojama Delta Hurricane!!                             |
-| 11   | Alexis Rhodes          | Cyber Angel ritual                | Machine Angel Ritual, Machine Angel Absolute Ritual, Cyber Angel Benten/Dakini/Idaten, Cyber Blader                        |
-| 12   | Syrus Truesdale        | Vehicroid                         | Super Vehicroid Jumbo Drill, the Roid support, Power Bond                                                                  |
-| 13   | Hell Kaiser            | Cyber Dragon and Cyberdark        | Cyber Emergency, Cyber Dragon Core/Nachster, Power Bond, Cyber End Dragon, Cyberdark End Dragon                            |
-| 14   | Vellian Crowler        | Ancient Gear                      | Ancient Gear Box, Ancient Gear Catapult, Ancient Gear Golem, Chaos Ancient Gear Giant, Ancient Gear Castle                 |
-| 15   | Aster Phoenix          | Destiny HERO                      | Destiny HERO - Dogma, Malicious, Disk Commander, Destiny Draw, Clock Tower Prison, Destroyer Phoenix Enforcer              |
-| 16   | Jesse Andersen         | Crystal Beast                     | Rainbow Dragon, Rainbow Overdragon, Crystal Bond, Crystal Beacon, Rainbow Bridge                                           |
-| 17   | Yusei Fudo             | Synchron and Stardust             | Junk Synchron, Synchron Carrier, Stardust Dragon, Stardust Spark Dragon, Scrap-Iron Scarecrow                              |
+| 9 | Jaden Yuki | Elemental HERO and Neos | Neos Fusion, Miracle Fusion, Elemental HERO Stratos, Shadow Mist, Shining Neos Wingman | 0.93 / 0.64 |
+| 10 | Chazz Princeton | Armed Dragon and VWXYZ | Armed Dragon LV7/LV10, the Thunder line, VWXYZ-Dragon Catapult Cannon, Ojama Delta Hurricane!! | 0.47 / 0.41 |
+| 11 | Alexis Rhodes | Cyber Angel ritual | Machine Angel Ritual, Machine Angel Absolute Ritual, Cyber Angel Benten/Dakini/Idaten, Cyber Blader | 0.62 / 0.50 |
+| 12 | Syrus Truesdale | Vehicroid | Super Vehicroid Jumbo Drill, the Roid support, Power Bond | 0.34 / 0.38 |
+| 13 | Hell Kaiser | Cyber Dragon and Cyberdark | Cyber Emergency, Cyber Dragon Core/Nachster, Power Bond, Cyber End Dragon, Cyberdark End Dragon | 0.81 / 0.75 |
+| 14 | Vellian Crowler | Ancient Gear | Ancient Gear Box, Ancient Gear Catapult, Ancient Gear Golem, Chaos Ancient Gear Giant, Ancient Gear Castle | 0.34 / 0.56 |
+| 15 | Aster Phoenix | Destiny HERO | Destiny HERO - Dogma, Malicious, Disk Commander, Destiny Draw, Clock Tower Prison, Destroyer Phoenix Enforcer | 0.66 / 0.69 |
+| 16 | Jesse Andersen | Crystal Beast | Rainbow Dragon, Rainbow Overdragon, Crystal Bond, Crystal Beacon, Rainbow Bridge | 0.56 / 0.62 |
+| 17 | Yusei Fudo | Synchron and Stardust | Junk Synchron, Synchron Carrier, Stardust Dragon, Stardust Spark Dragon, Scrap-Iron Scarecrow | 0.64 / 0.71 |
 | 18   | Jack Atlas             | Resonator and Red Dragon Archfiend| Red Dragon Archfiend, Scarlight Red Dragon Archfiend, the Resonators, Burning Rebirth                                      |
-| 19   | Akiza Izinski          | Rose Dragon plants                | Black Rose Dragon, Blue/White/Red Rose Dragon, Black Garden                                                                |
-| 20   | Leo                    | Morphtronic and Power Tool        | Power Tool Dragon, Life Stream Dragon, Morphtronic Gearframe, Double Tool C&D                                              |
-| 21   | Luna                   | Ancient Fairy Dragon fairies      | Ancient Fairy Dragon, Ancient Forest, Regulus, the field-spell fairies                                                     |
-| 22   | Crow Hogan             | Blackwing                         | Kalut, Shura, Gale, Black Whirlwind, Black-Winged Dragon, Blackwing Full Armor Master                                     |
-| 23   | Carly Carmine          | Fortune Lady                      | Fortune Lady Light/Every, Fortune's Future, the time spells                                                                |
-| 24   | Kalin Kessler          | Infernity                         | Infernity Archfiend, Infernity Launcher, Infernity Force, Hundred Eyes Dragon                                              |
-| 25   | Dartz                  | Orichalcos                        | The Seal of Orichalcos, Orichalcos Shunoros, Divine Serpent Geh                                                            |
-| 26   | Rafael                 | Guardian                          | Guardian Eatos, Guardian Formation, the Guardians' equips                                                                  |
-| 27   | Valon                  | Armor                             | Armor Exe, Full Armor Gravitation                                                                                          |
-| 28   | Alister                | Air Fortress machines             | Air Fortress Ziggurat, Sky Union                                                                                           |
-| 29   | Noah Kaiba             | Shinato fairies                   | Shinato, King of a Higher Plane, Shinato's Ark                                                                             |
-| 30   | Ishizu Ishtar          | Sphinxes and prediction           | Andro Sphinx, Sphinx Teleia, Mind Crush                                                                                    |
-| 31   | Weevil Underwood       | Insects                           | Perfectly Ultimate Great Moth, Insect Imitation                                                                            |
-| 32   | Rex Raptor             | Jurrac and dinosaurs              | Super Conductor Tyranno, Jurrac Meteor, Jurassic World                                                                     |
-| 33   | Zigfried von Schroeder | Valkyries                         | Valkyrie Brunhilde, Ride of the Valkyries                                                                                  |
-| 34   | Odion                  | Trap monsters                     | Mystical Beast of Serket, Embodiment of Apophis, Temple of the Kings                                                       |
-| 35   | Mako Tsunami           | Umi and sea serpents              | Levia-Dragon - Daedalus, Umi, A Legendary Ocean                                                                            |
-| 36   | Yubel                  | Yubel                             | Yubel's three forms, Eternal Reverse                                                                                       |
-| 37   | Sartorius              | Arcana Force                      | Arcana Force EX - The Light Ruler, Arcana Call, Light Barrier                                                              |
-| 38   | Bastion Misawa         | Bonding                           | Water Dragon, Bonding - H2O                                                                                                |
-| 39   | Nightshroud            | Red-Eyes Darkness                 | Red-Eyes Darkness Dragon, Darkness                                                                                         |
-| 40   | Tyranno Hassleberry    | Dinosaurs                         | Ultimate Tyranno, Jurassic Impact                                                                                          |
-| 41   | Axel Brodie            | Volcanic                          | Volcanic Doomfire, Tri-Blaze Accelerator, Blaze Accelerator                                                                |
-| 42   | Camula                 | Vampires                          | Vampire Genesis, Zombie World                                                                                              |
-| 43   | Lyman Banner           | Alchemy                           | Demiurge Ema, Chaos Distill                                                                                                |
-| 44   | Jim Crocodile Cook     | Fossil                            | Fossil Dragon Skullgios, Fossil Fusion                                                                                     |
-| 45   | Blair Flannigan        | Maiden in Love                    | Maiden in Love, Cupid's Kiss                                                                                               |
-| 46   | Z-one                  | Timelord                          | Sephylon, the Ultimate Timelord, Time Travel                                                                               |
-| 47   | Rex Goodwin            | Earthbound Immortal               | Earthbound Immortal Uru, Call of the Earthbound                                                                            |
-| 48   | Aporia                 | Meklord                           | Meklord Astro Mekanikle, Meklord Fortress                                                                                  |
-| 49   | Primo                  | Meklord Emperor                   | Meklord Emperor Wisel, Infinity Guard Formation                                                                            |
-| 50   | Antinomy               | T.G.                              | T.G. Halberd Cannon, T.G. Hyper Librarian, Sonic Stun                                                                      |
-| 51   | Misty Tredwell         | Reptilianne                       | Reptilianne Vaskii, Sad Story - Atrocious Day                                                                              |
-| 52   | Roman Goodwin          | Spiders and Earthbound            | Underground Arachnid, Spider Web, Earthbound Immortal Uru                                                                  |
-| 53   | Sherry LeBlanc         | Fleur warriors                    | Sorciere de Fleur, Fleur de Vertiges                                                                                       |
-| 54   | Greiger                | Earthbound Immortal               | Earthbound Immortal Chacu Challhua, Ultimate Flare                                                                         |
-| 55   | Tetsu Trudge           | Gate Guardian and Security        | Gate Guardian, Scarlet Security, Goyo Guardian                                                                             |
-| 56   | Anubis                 | Sphinx and Pyramid                | Theinen the Great Sphinx, Pyramid of Light                                                                                 |
-| 57   | Aigami (Diva)          | Cubic                             | Crimson Nova the Dark Cubic Lord, Cubic Karma                                                                              |
-| 58   | Paradox                | Malefic                           | Malefic Truth Dragon, Malefic World, Malefic Paradox Dragon                                                                |
+| 19 | Akiza Izinski | Rose Dragon plants | Black Rose Dragon, Blue/White/Red Rose Dragon, Black Garden | 0.56 / 0.62 |
+| 20 | Leo | Morphtronic and Power Tool | Power Tool Dragon, Life Stream Dragon, Morphtronic Gearframe, Double Tool C&D | 0.62 / 0.38 |
+| 21 | Luna | Ancient Fairy Dragon fairies | Ancient Fairy Dragon, Ancient Forest, Regulus, the field-spell fairies | 0.44 / 0.53 |
+| 22 | Crow Hogan | Blackwing | Kalut, Shura, Gale, Black Whirlwind, Black-Winged Dragon, Blackwing Full Armor Master | 0.79 / 0.86 |
+| 23 | Carly Carmine | Fortune Lady | Fortune Lady Light/Every, Fortune's Future, the time spells | 0.56 / 0.62 |
+| 24 | Kalin Kessler | Infernity | Infernity Archfiend, Infernity Launcher, Infernity Force, Hundred Eyes Dragon | 0.56 / 0.50 |
+| 25 | Dartz | Orichalcos | The Seal of Orichalcos, Orichalcos Shunoros, Divine Serpent Geh | 0.50 / 0.56 |
+| 26 | Rafael | Guardian | Guardian Eatos, Guardian Formation, the Guardians' equips | 0.44 / 0.41 |
+| 27 | Valon | Armor | Armor Exe, Full Armor Gravitation | 0.56 / 0.38 |
+| 28 | Alister | Air Fortress machines | Air Fortress Ziggurat, Sky Union | 0.56 / 0.38 |
+| 29 | Noah Kaiba | Shinato fairies | Shinato, King of a Higher Plane, Shinato's Ark | 0.50 / 0.53 |
+| 30 | Ishizu Ishtar | Sphinxes and prediction | Andro Sphinx, Sphinx Teleia, Mind Crush | 0.75 / 0.66 |
+| 31 | Weevil Underwood | Insects | Perfectly Ultimate Great Moth, Insect Imitation | 0.44 / 0.34 |
+| 32 | Rex Raptor | Jurrac and dinosaurs | Super Conductor Tyranno, Jurrac Meteor, Jurassic World | 0.56 / 0.47 |
+| 33 | Zigfried von Schroeder | Valkyries | Valkyrie Brunhilde, Ride of the Valkyries | 0.41 / 0.41 |
+| 34 | Odion | Trap monsters | Mystical Beast of Serket, Embodiment of Apophis, Temple of the Kings | 0.69 / 0.69 |
+| 35 | Mako Tsunami | Umi and sea serpents | Levia-Dragon - Daedalus, Umi, A Legendary Ocean | 0.44 / 0.53 |
+| 36 | Yubel | Yubel | Yubel's three forms, Eternal Reverse | 0.44 / 0.50 |
+| 37 | Sartorius | Arcana Force | Arcana Force EX - The Light Ruler, Arcana Call, Light Barrier | 0.88 / 0.69 |
+| 38 | Bastion Misawa | Bonding | Water Dragon, Bonding - H2O | 0.44 / 0.38 |
+| 39 | Nightshroud | Red-Eyes Darkness | Red-Eyes Darkness Dragon, Darkness | 0.69 / 0.50 |
+| 40 | Tyranno Hassleberry | Dinosaurs | Ultimate Tyranno, Jurassic Impact | 0.44 / 0.41 |
+| 41 | Axel Brodie | Volcanic | Volcanic Doomfire, Tri-Blaze Accelerator, Blaze Accelerator | 0.56 / 0.56 |
+| 42 | Camula | Vampires | Vampire Genesis, Zombie World | 0.47 / 0.47 |
+| 43 | Lyman Banner | Alchemy | Demiurge Ema, Chaos Distill | 0.38 / 0.38 |
+| 44 | Jim Crocodile Cook | Fossil | Fossil Dragon Skullgios, Fossil Fusion | 0.75 / 0.62 |
+| 45 | Blair Flannigan | Maiden in Love | Maiden in Love, Cupid's Kiss | 0.47 / 0.41 |
+| 46 | Z-one | Timelord | Sephylon, the Ultimate Timelord, Time Travel | 0.94 / 0.56 |
+| 47 | Rex Goodwin | Earthbound Immortal | Earthbound Immortal Uru, Call of the Earthbound | 0.38 / 0.19 |
+| 48 | Aporia | Meklord | Meklord Astro Mekanikle, Meklord Fortress | 0.62 / 0.38 |
+| 49 | Primo | Meklord Emperor | Meklord Emperor Wisel, Infinity Guard Formation | 0.41 / 0.47 |
+| 50 | Antinomy | T.G. | T.G. Halberd Cannon, T.G. Hyper Librarian, Sonic Stun | 0.56 / 0.53 |
+| 51 | Misty Tredwell | Reptilianne | Reptilianne Vaskii, Sad Story - Atrocious Day | 0.62 / 0.31 |
+| 52 | Roman Goodwin | Spiders and Earthbound | Underground Arachnid, Spider Web, Earthbound Immortal Uru | 0.38 / 0.50 |
+| 53 | Sherry LeBlanc | Fleur warriors | Sorciere de Fleur, Fleur de Vertiges | 0.44 / 0.47 |
+| 54 | Greiger | Earthbound Immortal | Earthbound Immortal Chacu Challhua, Ultimate Flare | 0.38 / 0.19 |
+| 55 | Tetsu Trudge | Gate Guardian and Security | Gate Guardian, Scarlet Security, Goyo Guardian | 0.44 / 0.56 |
+| 56 | Anubis | Sphinx and Pyramid | Theinen the Great Sphinx, Pyramid of Light | 0.34 / 0.66 |
+| 57 | Aigami (Diva) | Cubic | Crimson Nova the Dark Cubic Lord, Cubic Karma | 0.50 / 0.47 |
+| 58 | Paradox | Malefic | Malefic Truth Dragon, Malefic World, Malefic Paradox Dragon | 0.59 / 0.44 |
+
+## Official decks
+
+Archetype decks on Load Deck's Official tab, for players to load as a start: one file per deck in
+`engine/added/decks/` (`NN-name.json`: `name` at most 28 characters, `description`, `deck`, `extra`; the number is the
+deck's permanent slot). Unlike NPC decks they are players' decks, so each passes the login banlist
+(`tests/official_decks.rs`; check a list with `tools/engine/card-pool.py --check FILE --printed`). They are archetype
+builds, not copies of a character's deck. `tools/engine/added-cards.py` carries them into `engine/added-cards.json` as
+card rows; the launcher writes each one's recipe, catalogue row and texts, and every player holds them
+([protocol](protocol.md), "Our official decks on the tab").
+
+Measured as the Boss plan's table (2 duels against each of the four presets and the Boss decks of Seto Kaiba, Yusei Fudo,
+Jaden Yuki and Crow Hogan, `YO3_BENCH_OFFICIAL=1`, 2026-12-13): the weakest were Ra 0.25 (now 0.31), Crystal Beast 0.34
+(now 0.41) and Obelisk 0.38 (now 0.41). The score of 16 duels moves by 0.1 or more from a reordered deck list alone.
