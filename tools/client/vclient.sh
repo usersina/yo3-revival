@@ -126,6 +126,10 @@ case "${1:-}" in
     cmd=("$ROOT/target/release/yo3-launcher" --profile "$PROFILE" --game-dir "$GAME"
          --injector "$MOD/yo3-auth-launch.exe" --dll "$MOD/yo3-auth.dll"
          --wine-prefix "${WINEPREFIX:-$HOME/.wine}")
+    # The game's Documents folder, as Desktop passes it: the launcher writes the decks the server keeps that it lacks
+    # and places local decks for the card profile there before releasing the game (yo3_launcher::decks).
+    DOCS="${WINEPREFIX:-$HOME/.wine}/drive_c/users/$(id -un)/Documents"
+    [ -d "$DOCS" ] && cmd+=(--client-data "$DOCS/Yu-Gi-Oh! ONLINE 3")
     # A picture folder (anime pictures, added cards' pictures: card/<id>.png, mini/<id>.png) outside the game folder.
     [ -n "${YO3_ANIME_ART:-}" ] && cmd+=(--anime-art "$YO3_ANIME_ART")
     if [ "${2:-}" = "--trace" ]; then
