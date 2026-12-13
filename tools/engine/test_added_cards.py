@@ -332,28 +332,28 @@ class AddedCards(unittest.TestCase):
 
     def test_find_notes_mechanics_the_game_never_had(self):
         # The client can show a Spell, but Pendulum Call works on Pendulum Zones, Xyz Reborn brings back an Xyz Monster
-        # and Link Restart a Link Monster: --find names those lines to read. Black Rose Moonlight Dragon and Ash Blossom
-        # mention none.
+        # and Link Restart a Link Monster: --find names those lines to read. Black Rose Moonlight Dragon and Crossout
+        # Designator mention none.
         ctx = added.load()
         notes = {name: added.notes(line, ctx) for name, line, _ in added.find(
-            ['Pendulum Call', 'Xyz Reborn', 'Link Restart', 'Black Rose Moonlight Dragon', 'Ash Blossom & Joyous Spring'], ctx)}
+            ['Pendulum Call', 'Xyz Reborn', 'Link Restart', 'Black Rose Moonlight Dragon', 'Crossout Designator'], ctx)}
         self.assertTrue(any('Pendulum' in n for n in notes['Pendulum Call']), notes)
         self.assertTrue(any('Xyz' in n for n in notes['Xyz Reborn']), notes)
         self.assertTrue(any('Link' in n for n in notes['Link Restart']), notes)
-        self.assertEqual((notes['Black Rose Moonlight Dragon'], notes['Ash Blossom & Joyous Spring']), ([], []))
+        self.assertEqual((notes['Black Rose Moonlight Dragon'], notes['Crossout Designator']), ([], []))
 
     def test_find_points_out_what_plays_differently_at_infinity(self):
         # Without holding a card back, --find points out a script that sets LP (Super All In!), works an amount out
-        # from LP and sets it (Lucky Punch's half), for a case at ∞; Ash Blossom touches neither and gets none. The
-        # approved line and the blocking notes are unchanged.
+        # from LP and sets it (Lucky Punch's half), for a case at ∞; Crossout Designator touches neither and gets
+        # none. The approved line and the blocking notes are unchanged.
         ctx = added.load()
         found = {name: (line, added.infinity_hints(line, ctx), added.notes(line, ctx)) for name, line, _ in added.find(
-            ['Super All In!', 'Lucky Punch', 'Ash Blossom & Joyous Spring'], ctx)}
+            ['Super All In!', 'Lucky Punch', 'Crossout Designator'], ctx)}
         self.assertTrue(all(line for line, _, _ in found.values()), found)
         self.assertTrue(any(h.startswith('sets LP') for h in found['Super All In!'][1]), found)
         self.assertTrue({'sets LP', 'works an amount out from LP'} <= {h.split(':')[0] for h in found['Lucky Punch'][1]}, found)
         self.assertTrue(any('infinite_lp.rs' in h for h in found['Lucky Punch'][1]), found)
-        self.assertEqual(found['Ash Blossom & Joyous Spring'][1], [])
+        self.assertEqual(found['Crossout Designator'][1], [])
         self.assertEqual([n for _, _, n in found.values()], [[], [], []])
 
     def test_a_token_is_a_row_and_a_copy_token_stands_in_with_fiend_dark_level_1(self):

@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 862 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 860 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -58,7 +58,6 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Card | What the client shows now |
 | --- | --- |
 | Alchemy Cycle | subtype: +Counter |
-| Amazoness Call | subtype: -Quick-Play |
 | Ancient Gear Statue | def: 800 -> 500 |
 | Anti-Magic Arrows | subtype: -Quick-Play |
 | Ape Fighter | level: 4 -> 5 |
@@ -235,7 +234,7 @@ A card is released only when the client side of each difference is proven: the c
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
 | flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 31 | Wall of Ivy: its token comes when it is attacked face-up |
-| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 32 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
+| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 31 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
 | type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
 | level | Level | 15 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
@@ -370,7 +369,6 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Alchemy Cycle | 511027026 |  |
 | Allure Dance | 511310037 |  |
 | Allure Palace | 511310036 |  |
-| Amazoness Call | 511001904 |  |
 | Amazoness Chain Master | 810000028 |  |
 | Amazoness Empress | 511002962 |  |
 | Amazoness Hall | 511002964 |  |
@@ -651,7 +649,6 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Elemental Hero Aqua Neos | 511023010 |  |
 | Elemental Hero Bubbleman | 810000011 |  |
 | Elemental Hero Chaos Neos | 511001652 |  |
-| Elemental HERO Clay Guardian | 511001013 |  |
 | Elemental HERO Core | 513000024 |  |
 | Elemental Hero Darkbright | 511023005 |  |
 | Elemental Hero Divine Neos | 511001645 | names other anime cards |
@@ -1275,7 +1272,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1301,6 +1298,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Alviss of the Nordic Alfar | added card (#75) |
 | Amazoness Augusta | added card (#75) |
 | Amazoness Baby Tiger | added card (#75) |
+| Amazoness Call | added card (#75); its anime version is the anime-only Amazoness Call (Anime), which plays it (one passcode, one card) |
 | Amazoness Heirloom | added card (#75) |
 | Amazoness Onslaught | added card (#75) |
 | Amazoness Pet Liger King | added card (#75) |
@@ -1392,6 +1390,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Arrive in Light | added card (#75) |
 | Artillery Catapult Turtle | added card (#75) |
 | Ascator, Dawnwalker | added card (#75) |
+| Ash Blossom & Joyous Spring | added card (#75) |
 | Ashoka Pillar | added card (#75) |
 | Assault Blackwing - Chidori the Rain Sprinkling | added card (#75) |
 | Assault Blackwing - Kunai the Drizzle | added card (#75) |
@@ -1489,6 +1488,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Bonding - D2O | added card (#75) |
 | Bonding - DHO | added card (#75) |
 | Bone Archfiend | added card (#75) |
+| Borreload Savage Dragon | added card (#75) |
 | Boss on Parade | added card (#75) |
 | Brain Hazard | added card (#75) |
 | Bramble Rose Dragon | added card (#75) |
@@ -1509,6 +1509,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Cabrera Stone | added card (#75) |
 | Calamity of the Sacred Beasts - Hamon, Lord of Striking Thunder | added card (#75) |
 | Call of the Archfiend | added card (#75) |
+| Called by the Grave | added card (#75) |
 | Canopic Protector | added card (#75) |
 | Capricious Darklord | added card (#75) |
 | Carboneddon | added card (#75) |
@@ -1705,6 +1706,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Diamond Core of Koa'ki Meiru | added card (#75) |
 | Dictator of D. | added card (#75) |
 | Dimension Conjurer | added card (#75) |
+| Dimensional Barrier | added card (#75) |
 | Disciple of Nephthys | added card (#75) |
 | Distrust Paranoia | added card (#75) |
 | Divine Scorpion Beast of Serket | added card (#75) |
@@ -1742,6 +1744,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Dragunity Whirlwind | added card (#75) |
 | Drill Armed Dragon | added card (#75) |
 | Droll & Lock Bird | added card (#75) |
+| Drowning Mirror Force | added card (#75) |
 | Duamutef, Blessing of Horus | added card (#75) |
 | Duel Evolution - Assault Zone | added card (#75) |
 | Duke Archfiend | added card (#75) |
@@ -1763,6 +1766,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Electro Blaster | added card (#75) |
 | Elemental HERO Blazeman | added card (#75) |
 | Elemental HERO Brave Neos | added card (#75) |
+| Elemental HERO Clay Guardian | added card (#75); its anime version is the anime-only Elemental HERO Clay Guardian (Anime), which plays it (one passcode, one card) |
 | Elemental HERO Cosmo Neos | added card (#75) |
 | Elemental HERO Flame Wingman - Infernal Rage | added card (#75) |
 | Elemental HERO Grandmerge | added card (#75) |
@@ -1858,6 +1862,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Flame Swordsrealm | added card (#75) |
 | Flavian - Colosseum of the Gladiator Beasts | added card (#75) |
 | Focused Aquamirror | added card (#75) |
+| Forbidden Droplet | added card (#75) |
 | Force Resonator | added card (#75) |
 | Form Change | added card (#75) |
 | Fortune Fairy Ann | added card (#75) |
@@ -2360,6 +2365,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Possessed Destiny | added card (#75) |
 | Possessed Destiny - Wynn | added card (#75) |
 | Possessed Partnerships | added card (#75) |
+| Pot of Prosperity | added card (#75) |
 | Power Tool Braver Dragon | added card (#75) |
 | Power Vice Dragon | added card (#75) |
 | Power-Up Adapter | added card (#75) |
@@ -2731,6 +2737,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Toy Tank | added card (#75) |
 | Tradetoad | added card (#75) |
 | Trance Archfiend | added card (#75) |
+| Trap Trick | added card (#75) |
 | Treasures of the Kings | added card (#75) |
 | Triangle O | added card (#75) |
 | Trishula, Zero Dragon of the Ice Barrier | added card (#75) |
@@ -2814,6 +2821,7 @@ Every other card of the game (5,901 of 6,794 in `engine/anime/cards.tsv`) has no
 | Weathering Soldier | added card (#75) |
 | Weiss, Lightsworn Archfiend | added card (#75) |
 | Wheel Synchron | added card (#75) |
+| Where Arf Thou? | added card (#75) |
 | Whirlwind of Gusto | added card (#75) |
 | White Dragon Ninja | added card (#75) |
 | White Rose Dragon | added card (#75) |

@@ -18,6 +18,13 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **An imported EDOPro deck says which cards it left out, and why.** Before, it listed bare passcodes. Now it names
   each card: a Link, Xyz or Pendulum Monster the game can't show, or a card printed after the game that this server
   hasn't added (Ash Blossom, Called by the Grave...).
+- **Nine modern staples join the game**: Ash Blossom & Joyous Spring, Called by the Grave, Pot of Prosperity, Forbidden
+  Droplet, Drowning Mirror Force, Trap Trick, Where Arf Thou?, Dimensional Barrier and Borreload Savage Dragon. Popular
+  EDOPro decks import more completely. Borreload Savage Dragon has no usable effect here: both need Link Monsters.
+- **Fixed: with anime cards on, a deck holding both Amazoness Call and Amazoness Call (Anime) could draw one as the
+  other.** The same went for Elemental HERO Clay Guardian. Both played the same anime card in the rules engine, which
+  can't tell two cards apart by one passcode. The printed cards now keep their printed text; the (Anime) cards are their
+  anime versions.
 - **Fixed: importing an EDOPro deck stopped at ten decks**, although the server keeps fifty since v0.1.59. Imports now go
   up to fifty too.
 

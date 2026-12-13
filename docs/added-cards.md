@@ -495,6 +495,12 @@ Each batch is its own branch and commit (`feat(cards): anime-only batch N, …`)
 check above is green. `tools/engine/anime-batches.py --batch N` writes the batch's `--find-file`/`--add-file` list (its
 Tokens first, each card once) and `--list` shows how far the batches are.
 
+**Later staples (2026-12-13).** Generic cards printed after the cut come only by the owner's pick, card by card. The
+first nine came from players' EDOPro decks: Called by the Grave, Drowning Mirror Force, Trap Trick, Where Arf Thou?, Ash
+Blossom & Joyous Spring, Forbidden Droplet, Pot of Prosperity, Dimensional Barrier and Borreload Savage Dragon (rows
+8129-8137, `tests/staples_1.rs`-`staples_3.rs`). Borreload's equip and negate need a Link Monster, so it plays as a 3000 ATK
+Synchro with no usable effect.
+
 ## How it reaches the game
 
 1. **The server** adds the rows after the game's own (`yo3_data::added`: `CardDb::add`), so decks, trunks, trades,

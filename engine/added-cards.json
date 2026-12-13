@@ -38208,6 +38208,105 @@
    "genre": 136,
    "note": "manga R (Refracting Prism: copies with divided stats)",
    "anime_only": true
+  },
+  {
+   "row": 8129,
+   "cid": 13619,
+   "passcode": 24224830,
+   "name": "Called by the Grave",
+   "desc": "Target 1 monster in your opponent's GY; banish it, and if you do, until the end of the next turn, its effects are negated, as well as the activated effects and effects on the field of monsters with the same original name.",
+   "a": 13619,
+   "b": 146606184,
+   "genre": 16400,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8130,
+   "cid": 12347,
+   "passcode": 47475363,
+   "name": "Drowning Mirror Force",
+   "desc": "When an opponent's monster declares a direct attack: Shuffle all your opponent's Attack Position monsters into the Deck.",
+   "a": 12347,
+   "b": 146803056,
+   "genre": 0,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8131,
+   "cid": 13965,
+   "passcode": 80101899,
+   "name": "Trap Trick",
+   "desc": "Banish 1 Normal Trap from your Deck, except \"Trap Trick\", and if you do, Set 1 card with the same name directly from your Deck. It can be activated this turn. You can only activate 1 Trap Card for the rest of this turn after this card resolves. You can only activate 1 \"Trap Trick\" per turn.",
+   "a": 13965,
+   "b": 146803056,
+   "genre": 16384,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8132,
+   "cid": 10192,
+   "passcode": 51405049,
+   "name": "Where Arf Thou?",
+   "desc": "If you control a Level 1 monster: Add 1 Level 1 monster from your Deck to your hand. During the End Phase of this turn, take 2000 damage if you did not Normal Summon the added monster, or a card with the same name, after activating this card.",
+   "a": 10192,
+   "b": 146278504,
+   "genre": 34,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8133,
+   "cid": 12950,
+   "passcode": 14558127,
+   "name": "Ash Blossom & Joyous Spring",
+   "desc": "When a card or effect is activated that includes any of these effects (Quick Effect): You can discard this card; negate that effect.\r● Add a card(s) from the Deck to the hand.\r● Special Summon a Monster Card(s) from the Deck.\r● Send a card(s) from the Deck to the GY.\rYou can only use this effect of \"Ash Blossom & Joyous Spring\" once per turn.",
+   "a": 1509962390,
+   "b": 135279744,
+   "genre": 68719476752,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8134,
+   "cid": 15299,
+   "passcode": 24299458,
+   "name": "Forbidden Droplet",
+   "desc": "Send any number of other cards from your hand and/or field to the GY; choose that many Effect Monsters your opponent controls, and until the end of this turn, their ATK is halved, also their effects are negated. In response to this card's activation, your opponent cannot activate cards, or the effects of cards, with the same original type (Monster/Spell/Trap) as the cards sent to the GY to activate this card. You can only activate 1 \"Forbidden Droplet\" per turn.",
+   "a": 15299,
+   "b": 146606184,
+   "genre": 144,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8135,
+   "cid": 15756,
+   "passcode": 84211599,
+   "name": "Pot of Prosperity",
+   "desc": "Banish 3 or 6 cards of your choice from your Extra Deck, face-down; for the rest of this turn after this card resolves, any damage your opponent takes is halved, also excavate cards from the top of your Deck equal to the number of cards banished, add 1 excavated card to your hand, place the rest on the bottom of your Deck in any order. You can only activate 1 \"Pot of Prosperity\" per turn. You cannot draw cards by card effects the turn you activate this card.",
+   "a": 15756,
+   "b": 146278504,
+   "genre": 16388,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8136,
+   "cid": 12668,
+   "passcode": 83326048,
+   "name": "Dimensional Barrier",
+   "desc": "Declare 1 monster card type (Ritual, Fusion, Synchro, Xyz, or Pendulum); for the rest of this turn, neither player can Special Summon monsters of the declared type, also negate the effects of all monsters of that type while they are on the field. You can only activate 1 \"Dimensional Barrier\" per turn.",
+   "a": 12668,
+   "b": 146803056,
+   "genre": 16,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8137,
+   "cid": 14114,
+   "passcode": 27548199,
+   "name": "Borreload Savage Dragon",
+   "desc": "1 Tuner + 1+ non-Tuner monsters\rIf this card is Synchro Summoned: You can equip 1 Link Monster from your GY to this card, and if you do, place Borrel Counters on this card equal to that Link Monster's Link Rating. This card gains ATK equal to half the ATK of the monster equipped to it by its effect. When your opponent activates a card or effect (Quick Effect): You can remove 1 Borrel Counter from this card; negate the activation. You can only use this effect of \"Borreload Savage Dragon\" once per turn.",
+   "a": 2102081314,
+   "b": 134775440,
+   "genre": 141736018128,
+   "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
   }
  ],
  "npcs": [
