@@ -27,7 +27,7 @@ NAME = 'Revival Season'
 GROUPS = [
     ('forbidden', 'Forbidden (0)', 'Only the three cards that break the duel or the match itself: an endless loop, a two-card kill and a '
      'win of the whole Match.'),
-    ('one-of-a-kind', 'Exactly one: the anime\'s one-of-a-kind cards', 'In the anime each of these exists once. One copy, '
+    ('one-of-a-kind', 'Exactly one: the anime\'s one-of-a-kind cards', 'In the story each of these exists once: the gods, the Signer Dragons and the Crimson Dragon\'s forms, the villains\' bosses. One copy, '
      'printed and anime version alike: an anime version is the same card of the game.'),
     ('limited', 'Limited (1)', 'The strongest cards: free card advantage, board wipes, the searches and engines every deck '
      'of their kind would run three of, locks that can be answered.'),
@@ -87,7 +87,9 @@ def page(rows):
            'The server\'s default banlist since the release after v0.1.60: one list for every card of the game, the Duel '
            'Monsters, GX and 5D\'s cards it shipped with and the ones this project added, judged on what each card does '
            'here (the Synchro, Fusion and Ritual era, without Xyz, Pendulum or Link). It forbids only three cards, the ones that '
-           'break the duel or the match itself; the other strong cards are Limited. A host can still pick another (`login-regulation`, [guide](guide.md#live-settings)) and a player '
+           'break the duel or the match itself; the other strong cards are Limited. A card with an anime version is judged '
+           'by the stronger of the two, as one entry: with anime cards on, the anime one plays. '
+           '`tools/engine/banlist-review.py` shortlists the anime cards worth a look. A host can still pick another (`login-regulation`, [guide](guide.md#live-settings)) and a player '
            'their own (Edit Deck → Change Regulations). Its table is `engine/added/banlist.tsv`.', '']
     for group, title, intro in GROUPS:
         listed = [(name, reason) for name, _, g, reason in rows if g == group]

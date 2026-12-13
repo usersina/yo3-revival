@@ -116,7 +116,7 @@ code from the host.
 
 **Revival Season** is one list for every card, the game's and the added ones. It forbids only Butterfly Dagger - Elma,
 Magical Scientist and Victory Dragon; the other strong cards are Limited or Semi-Limited, and the anime's one-of-a-kind cards (the
-Egyptian and Wicked Gods, the Sacred Beasts, the Legendary Dragons...) are allowed once each. The game's own lists,
+Egyptian and Wicked Gods, the Sacred Beasts, the Signer Dragons...) are allowed once each. The game's own lists,
 Season 16 among them, are still there to choose. The Yugi, Jaden and Yusei character decks hold cards Season 16 forbids
 or limits (Heavy Storm, Premature Burial...): edit them, or choose a list that allows them as your banlist for the
 computer. When no deck of

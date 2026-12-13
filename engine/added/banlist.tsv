@@ -33,6 +33,32 @@ Earthbound Immortal Ccarayhua	1	one-of-a-kind	One Immortal per Dark Signer (prop
 Earthbound Immortal Uru	1	one-of-a-kind	One Immortal per Dark Signer (proposed).
 Earthbound Immortal Wiraqocha Rasca	1	one-of-a-kind	One Immortal per Dark Signer (proposed).
 Earthbound Immortal Red Nova	1	one-of-a-kind	One Immortal per Dark Signer (proposed).
+Stardust Dragon	1	one-of-a-kind	One of the five Signer Dragons: Yusei's.
+Red Dragon Archfiend	1	one-of-a-kind	One of the five Signer Dragons: Jack's.
+Black Rose Dragon	1	one-of-a-kind	One of the five Signer Dragons: Akiza's.
+Ancient Fairy Dragon	1	one-of-a-kind	One of the five Signer Dragons: Luna's.
+Black-Winged Dragon	1	one-of-a-kind	One of the five Signer Dragons: Crow's.
+Life Stream Dragon	1	one-of-a-kind	Leo's Signer Dragon.
+Majestic Star Dragon	1	one-of-a-kind	A form of the Crimson Dragon: Yusei's.
+Majestic Red Dragon	1	one-of-a-kind	A form of the Crimson Dragon: Jack's.
+Shooting Quasar Dragon	1	one-of-a-kind	Yusei's last Synchro, the Crimson Dragon's power.
+Shooting Star Dragon	1	one-of-a-kind	Yusei's Accel Synchro: there is one.
+Red Nova Dragon	1	one-of-a-kind	Jack's Accel Synchro: there is one.
+Odin, Father of the Aesir	1	one-of-a-kind	One of the Nordic gods.
+Thor, Lord of the Aesir	1	one-of-a-kind	One of the Nordic gods.
+Loki, Lord of the Aesir	1	one-of-a-kind	One of the Nordic gods.
+Sun Dragon Inti	1	one-of-a-kind	One of the Dark Signers' dragons.
+Moon Dragon Quilla	1	one-of-a-kind	One of the Dark Signers' dragons.
+Meklord Emperor Wisel	1	one-of-a-kind	One of Yliaster's three Meklord Emperors.
+Meklord Emperor Skiel	1	one-of-a-kind	One of Yliaster's three Meklord Emperors.
+Meklord Emperor Granel	1	one-of-a-kind	One of Yliaster's three Meklord Emperors.
+Malefic Truth Dragon	1	one-of-a-kind	Paradox's dragon: there is one.
+Rainbow Dragon	1	one-of-a-kind	Jesse's: there is one.
+Rainbow Dark Dragon	1	one-of-a-kind	Jesse's dark form's: there is one.
+Yubel	1	one-of-a-kind	Jaden's other half: there is one, in each of its forms.
+Yubel - Terror Incarnate	1	one-of-a-kind	Yubel's second form.
+Yubel - The Ultimate Nightmare	1	one-of-a-kind	Yubel's last form.
+Exodia Necross	1	one-of-a-kind	Exodia brought back: there is one.
 Pot of Greed	1	limited	Free card advantage; one copy is a fair luxury.
 Graceful Charity	1	limited	Free card advantage; one copy is a fair luxury.
 Last Turn	1	limited	A one-card gamble on a single monster fight: legitimate at one copy.
@@ -166,6 +192,18 @@ Toon Bookmark	1	limited	Engines of their decks; Droll & Lock Bird stops every se
 Bonfire	1	limited	Engines of their decks; Droll & Lock Bird stops every search after the first.
 Toon World the Perfect World	1	limited	Engines of their decks; Droll & Lock Bird stops every search after the first.
 Droll & Lock Bird	1	limited	Engines of their decks; Droll & Lock Bird stops every search after the first.
+Card of Variation	1	limited	Anime-only: draw 2 and discard 1 at the End Phase, a Graceful Charity with no cost.
+Akashic Record	1	limited	Anime-only: draw 2 for nothing but the cards already played.
+Roll of Fate	1	limited	Anime-only: up to six cards for one.
+Forceful Deal	1	limited	Anime-only: takes every monster the opponent controls when they summon.
+Eva Abductor	1	limited	Anime-only: takes a monster each turn for a discard.
+Nibelung's Ring	1	limited	Anime-only: two cards every Draw Phase.
+Cursebreaker	1	limited	Anime-only: negates and destroys every Spell the opponent controls.
+Tuner's Explosion	1	limited	Anime-only: wipes the opponent's monsters and burns 1000 for each.
+Silent Pain	1	limited	Anime-only: wipes the opponent's monsters and burns 1000 every turn while it is alone in the Graveyard.
+Infernalvania	1	limited	Anime-only: destroys every monster for a Zombie discard, more than once.
+Monster Recovery	1	limited	Its anime version always draws five.
+Five-Headed Dragon	1	limited	Its anime version destroys every card the opponent controls when summoned.
 Ash Blossom & Joyous Spring	2	semi	Stops the searches the era leans on, but it is a one-for-one trade.
 Mind Crush	2	semi	Strong but fair.
 Allure of Darkness	2	semi	Strong but fair.
@@ -196,6 +234,17 @@ Gravity Bind	2	semi	Strong defence and removal.
 Level Limit - Area B	2	semi	Strong defence and removal.
 Swords of Revealing Light	2	semi	Strong defence and removal.
 Scapegoat	2	semi	Strong defence and removal.
+Brain Dragon	2	semi	Anime-only: two more cards each Draw Phase.
+Command Silencer	2	semi	Anime-only: negates an attack, ends the Battle Phase and draws.
+Twinkle Wall	2	semi	Anime-only: negates an attack and locks the opponent's Spells and Traps for the turn.
+Dazzling Radiance	2	semi	Anime-only: steals a monster from any deck's trap.
+Cross Heart	2	semi	Anime-only: steals a monster from any deck's trap.
+Plunder Decoy	2	semi	Anime-only: steals a monster from any deck's trap.
+Slime Ball	2	semi	Anime-only: destroys any Special Summoned monster and gains its ATK.
+Card of Sanctity	2	semi	Its anime version refills both players to six cards.
+Doll Hammer	2	semi	Its anime version draws two for one of your monsters.
+Formula Synchron	2	semi	Its anime version draws a card every turn.
+Guarded Treasure	2	semi	Its anime version draws a card more every turn.
 Borreload Savage Dragon	3	free	No effect works here (both need a Link Monster).
 Mirror Force	3	free	Good cards, not format-warping: any deck may play three.
 Torrential Tribute	3	free	Good cards, not format-warping: any deck may play three.

@@ -1,6 +1,6 @@
 # Revival Season: the banlist
 
-The server's default banlist since the release after v0.1.60: one list for every card of the game, the Duel Monsters, GX and 5D's cards it shipped with and the ones this project added, judged on what each card does here (the Synchro, Fusion and Ritual era, without Xyz, Pendulum or Link). It forbids only three cards, the ones that break the duel or the match itself; the other strong cards are Limited. A host can still pick another (`login-regulation`, [guide](guide.md#live-settings)) and a player their own (Edit Deck → Change Regulations). Its table is `engine/added/banlist.tsv`.
+The server's default banlist since the release after v0.1.60: one list for every card of the game, the Duel Monsters, GX and 5D's cards it shipped with and the ones this project added, judged on what each card does here (the Synchro, Fusion and Ritual era, without Xyz, Pendulum or Link). It forbids only three cards, the ones that break the duel or the match itself; the other strong cards are Limited. A card with an anime version is judged by the stronger of the two, as one entry: with anime cards on, the anime one plays. `tools/engine/banlist-review.py` shortlists the anime cards worth a look. A host can still pick another (`login-regulation`, [guide](guide.md#live-settings)) and a player their own (Edit Deck → Change Regulations). Its table is `engine/added/banlist.tsv`.
 
 ## Forbidden (0)
 
@@ -14,7 +14,7 @@ Only the three cards that break the duel or the match itself: an endless loop, a
 
 ## Exactly one: the anime's one-of-a-kind cards
 
-In the anime each of these exists once. One copy, printed and anime version alike: an anime version is the same card of the game.
+In the story each of these exists once: the gods, the Signer Dragons and the Crimson Dragon's forms, the villains' bosses. One copy, printed and anime version alike: an anime version is the same card of the game.
 
 | Card | Why |
 | --- | --- |
@@ -49,6 +49,32 @@ In the anime each of these exists once. One copy, printed and anime version alik
 | Earthbound Immortal Uru | One Immortal per Dark Signer (proposed). |
 | Earthbound Immortal Wiraqocha Rasca | One Immortal per Dark Signer (proposed). |
 | Earthbound Immortal Red Nova | One Immortal per Dark Signer (proposed). |
+| Stardust Dragon | One of the five Signer Dragons: Yusei's. |
+| Red Dragon Archfiend | One of the five Signer Dragons: Jack's. |
+| Black Rose Dragon | One of the five Signer Dragons: Akiza's. |
+| Ancient Fairy Dragon | One of the five Signer Dragons: Luna's. |
+| Black-Winged Dragon | One of the five Signer Dragons: Crow's. |
+| Life Stream Dragon | Leo's Signer Dragon. |
+| Majestic Star Dragon | A form of the Crimson Dragon: Yusei's. |
+| Majestic Red Dragon | A form of the Crimson Dragon: Jack's. |
+| Shooting Quasar Dragon | Yusei's last Synchro, the Crimson Dragon's power. |
+| Shooting Star Dragon | Yusei's Accel Synchro: there is one. |
+| Red Nova Dragon | Jack's Accel Synchro: there is one. |
+| Odin, Father of the Aesir | One of the Nordic gods. |
+| Thor, Lord of the Aesir | One of the Nordic gods. |
+| Loki, Lord of the Aesir | One of the Nordic gods. |
+| Sun Dragon Inti | One of the Dark Signers' dragons. |
+| Moon Dragon Quilla | One of the Dark Signers' dragons. |
+| Meklord Emperor Wisel | One of Yliaster's three Meklord Emperors. |
+| Meklord Emperor Skiel | One of Yliaster's three Meklord Emperors. |
+| Meklord Emperor Granel | One of Yliaster's three Meklord Emperors. |
+| Malefic Truth Dragon | Paradox's dragon: there is one. |
+| Rainbow Dragon | Jesse's: there is one. |
+| Rainbow Dark Dragon | Jesse's dark form's: there is one. |
+| Yubel | Jaden's other half: there is one, in each of its forms. |
+| Yubel - Terror Incarnate | Yubel's second form. |
+| Yubel - The Ultimate Nightmare | Yubel's last form. |
+| Exodia Necross | Exodia brought back: there is one. |
 
 ## Limited (1)
 
@@ -189,6 +215,18 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Bonfire | Engines of their decks; Droll & Lock Bird stops every search after the first. |
 | Toon World the Perfect World | Engines of their decks; Droll & Lock Bird stops every search after the first. |
 | Droll & Lock Bird | Engines of their decks; Droll & Lock Bird stops every search after the first. |
+| Card of Variation | Anime-only: draw 2 and discard 1 at the End Phase, a Graceful Charity with no cost. |
+| Akashic Record | Anime-only: draw 2 for nothing but the cards already played. |
+| Roll of Fate | Anime-only: up to six cards for one. |
+| Forceful Deal | Anime-only: takes every monster the opponent controls when they summon. |
+| Eva Abductor | Anime-only: takes a monster each turn for a discard. |
+| Nibelung's Ring | Anime-only: two cards every Draw Phase. |
+| Cursebreaker | Anime-only: negates and destroys every Spell the opponent controls. |
+| Tuner's Explosion | Anime-only: wipes the opponent's monsters and burns 1000 for each. |
+| Silent Pain | Anime-only: wipes the opponent's monsters and burns 1000 every turn while it is alone in the Graveyard. |
+| Infernalvania | Anime-only: destroys every monster for a Zombie discard, more than once. |
+| Monster Recovery | Its anime version always draws five. |
+| Five-Headed Dragon | Its anime version destroys every card the opponent controls when summoned. |
 
 ## Semi-Limited (2)
 
@@ -226,6 +264,17 @@ Strong but fair cards that would warp duels at three.
 | Level Limit - Area B | Strong defence and removal. |
 | Swords of Revealing Light | Strong defence and removal. |
 | Scapegoat | Strong defence and removal. |
+| Brain Dragon | Anime-only: two more cards each Draw Phase. |
+| Command Silencer | Anime-only: negates an attack, ends the Battle Phase and draws. |
+| Twinkle Wall | Anime-only: negates an attack and locks the opponent's Spells and Traps for the turn. |
+| Dazzling Radiance | Anime-only: steals a monster from any deck's trap. |
+| Cross Heart | Anime-only: steals a monster from any deck's trap. |
+| Plunder Decoy | Anime-only: steals a monster from any deck's trap. |
+| Slime Ball | Anime-only: destroys any Special Summoned monster and gains its ATK. |
+| Card of Sanctity | Its anime version refills both players to six cards. |
+| Doll Hammer | Its anime version draws two for one of your monsters. |
+| Formula Synchron | Its anime version draws a card every turn. |
+| Guarded Treasure | Its anime version draws a card more every turn. |
 
 ## Free, though other lists restrict them
 
