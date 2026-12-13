@@ -1959,7 +1959,7 @@ mod tests {
         // A taken row, a slot twice, a short deck: refused.
         let mut taken = files["data/extra/yo3pbininfo.bin"].clone();
         taken[at + 3] = 1;
-        assert!(with_recipe_catalogue(&taken, &[deck.clone()]).unwrap_err().contains("not free"));
+        assert!(with_recipe_catalogue(&taken, std::slice::from_ref(&deck)).unwrap_err().contains("not free"));
         assert!(check_official_decks(&[deck.clone(), deck.clone()]).is_err());
         assert!(check_official_decks(&[OfficialDeck { main: vec![7; 39], ..deck.clone() }]).is_err());
         assert!(catalogue_file(&read, &Added::default()).unwrap().is_empty());
