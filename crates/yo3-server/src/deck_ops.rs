@@ -57,7 +57,7 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
         "decks" => Ok(ydk::list(&p.name, &decks)),
         "export" => ydk::export_named(&p.name, &decks, text("deck"), &cards),
         "import" => ydk::import_for(&p, &decks, text("name"), text("ydk"), &cards).and_then(|kept| {
-            d.update_player(p.player_id, |q| q.uploaded.push(kept.deck.clone()))?;
+            d.update_player(p.player_id, |q| { q.uploaded.push(kept.deck.clone()); crate::front::keep_newest(&mut q.uploaded) })?;
             tracing::info!(user = user_id, player = %p.name, deck = %kept.deck.name, "[decks] an EDOPro deck imported");
             Ok(kept.json(&p.name))
         }),
@@ -69,9 +69,45 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
     }
 }
 
+/// Every deck the server keeps for the players of the account `user_id`, for its launcher (`/web/decks` over the relay):
+/// Edit Deck takes only ten of the game's deck list (0x43FC60), so the launcher writes the files of the others the PC
+/// lacks before the game starts (`yo3_launcher::decks::write_missing`). Each placed for the card profile now in use, as
+/// the deck list places them. `{players: [{name, decks: [{name, protector, main, extra, side}]}]}`, oldest deck first.
+pub fn launcher_decks(world: &World, d: &Directory, user_id: u32) -> Json {
+    let mut players = d.account_of(user_id).map(|a| a.players).unwrap_or_default();
+    players.sort_by_key(|p| p.index);
+    let players: Vec<Json> = players.iter().filter_map(|p| d.player(p.player_id)).map(|p| {
+        let decks: Vec<Json> = p.uploaded.iter().map(|deck| world.place_deck(deck)).map(|deck| json!({
+            "name": deck.name, "protector": deck.protector, "main": deck.main, "extra": deck.extra, "side": deck.side,
+        })).collect();
+        json!({ "name": p.name, "decks": decks })
+    }).collect();
+    json!({ "players": players })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_launcher_gets_every_kept_deck_of_its_own_accounts_players() {
+        let mut d = Directory::new(vec![]);
+        d.add_account(&["Yugi".into(), "Yami".into()]).unwrap();
+        d.add_account(&["Kaiba".into()]).unwrap();
+        let deck = |name: &str, main: Vec<u16>| Deck { id: 0, name: name.into(), main, extra: vec![30], side: vec![], protector: 2 };
+        for (who, decks) in [("Yugi", vec![deck("Dark Magic", vec![10, 11]), deck("Kuriboh", vec![12])]), ("Kaiba", vec![deck("Blue-Eyes", vec![13])])] {
+            let id = d.player_id_named(who).unwrap();
+            d.update_player(id, |p| p.uploaded = decks).unwrap();
+        }
+        let user = d.user_of("Yugi").unwrap();
+        let got = launcher_decks(&World::new(vec![]), &d, user);
+        assert_eq!(got, json!({ "players": [
+            { "name": "Yugi", "decks": [
+                { "name": "Dark Magic", "protector": 2, "main": [10, 11], "extra": [30], "side": [] },
+                { "name": "Kuriboh", "protector": 2, "main": [12], "extra": [30], "side": [] } ] },
+            { "name": "Yami", "decks": [] } ] }), "the account's players only, in their order");
+        assert_eq!(launcher_decks(&World::new(vec![]), &d, 999_999), json!({ "players": [] }));
+    }
 
     #[test]
     fn a_request_acts_on_the_sessions_own_players_only() {

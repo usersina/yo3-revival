@@ -150,7 +150,12 @@ including unfinished decks and any later edits or deletions. It will not recreat
 Editor saves live in your local `Documents/Yu-Gi-Oh! ONLINE 3` folder, and saving in Edit Deck (or selecting a deck
 for a duel) also sends the deck to the server. When you play from another computer, Edit Deck → Load Deck lists it
 there too. A computer that already has a deck of that name keeps its own copy, so give a changed deck a new name (New)
-if the other computer has the old one. The server keeps your ten most recent decks; back up the local folder.
+if the other computer has the old one. The server keeps your fifty most recent decks: the game itself brings ten of
+them to another computer, and Desktop writes the rest when you next press Play there. Back up the local folder all the same.
+
+If Load Deck stays empty while your decks still show at a duel's Select Deck, or a duel finds no deck after a restart
+until you open Edit Deck, the game can't save files in that folder. On Windows, look at Windows Security → Virus &
+threat protection → Ransomware protection: with Controlled folder access on, allow `yo3.exe` (in your game folder).
 
 Each server keeps its own local game data, so a player named "Duelist" on one server doesn't see another server's
 "Duelist" decks. The first server you play on (since v0.0.12) keeps `Documents/Yu-Gi-Oh! ONLINE 3` and the decks

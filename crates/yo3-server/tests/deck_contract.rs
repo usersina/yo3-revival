@@ -165,6 +165,27 @@ mod follow {
         assert_eq!(list.items[1].get("main"), Some(&Value::u16_be_array(&[10])));
     }
 
+    /// Edit Deck takes the first ten decks of 0x22C8 (0x43FC60: `if (10 < count) count = 10`, fixed slots), but the
+    /// server keeps fifty a player: the launcher writes the rest (`/web/decks`). The list carries the starter and the
+    /// nine newest, so a deck just saved on another machine reaches this one's Edit Deck at once.
+    #[test]
+    fn the_server_keeps_fifty_decks_and_lists_the_starter_and_the_nine_newest() {
+        let (server, d) = setup();
+        let mut here = server.join_from(&d, ADDR);
+        for i in 0..52 { assert!(save_in_editor(&mut here, &format!("Deck {i:02}"), &[10]).is_empty()) }
+        let mut there = server.join_from(&d, ADDR);
+        let listed = names(&mut there);
+        let newest: Vec<String> = (43..52).map(|i| format!("Deck {i:02}")).collect();
+        assert_eq!(listed[0], "Starter Deck");
+        assert_eq!(listed[1..], newest[..], "the nine newest, oldest first");
+        let kept = { let d = d.lock().unwrap(); let id = d.player_id_named("Yugi").unwrap(); d.player(id).unwrap().uploaded.iter().map(|u| u.name.clone()).collect::<Vec<_>>() };
+        assert_eq!(kept.len(), 50);
+        assert_eq!((kept[0].as_str(), kept[49].as_str()), ("Deck 02", "Deck 51"), "the oldest two went");
+        // Saving an old one again makes it the newest.
+        assert!(save_in_editor(&mut here, "Deck 02", &[11]).is_empty());
+        assert_eq!(names(&mut there).last().map(String::as_str), Some("Deck 02"));
+    }
+
     #[test]
     fn a_deck_saved_in_the_editor_is_listed_on_another_machine() {
         // Unanswered: the editor's handler (0x43FC60) reloads its deck list on 0x22CA (0x1F4E again, resetting the

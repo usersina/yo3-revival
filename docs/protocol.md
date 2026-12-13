@@ -1160,9 +1160,20 @@ since `0x4159B0` still writes and deletes it. Select Deck always names a duel, s
 save: kept unchecked (a save is not a duel; Select Deck checks it later) and **unanswered**, because the editor reloads its
 deck list on `0x22CA` (`0x4F33D0` sends `0x1F4E`, and the list's cursor resets) and opens a dialog (`0x444BE0`) on
 `0x22CB`, and no timer waits for `0x1F4F` (see "Requests with a timeout"). The server keeps both kinds per player, by
-name (a newer upload replaces it, ten at most, the oldest goes), and lists them after the starter deck in
-`0x22C8`; a client that lacks a deck of the name saves it (`0x43E550`), so a deck saved or used on one machine appears on
-another. A machine that already has a deck of that name keeps its own copy (the client saves only missing names). Not
+name (a newer upload replaces it and becomes the newest; fifty at most, `MAX_KEPT_DECKS`, the oldest goes), and lists
+the newest nine after the starter deck in `0x22C8` (oldest first); a client that lacks a deck of the name saves it
+(`0x43E550`), so a deck saved or used on one machine appears on another. Edit Deck takes only the list's first ten
+(`0x43FC60`: `if (10 < count) count = 10`, into fixed slots), so the launcher writes the rest: before releasing the game
+it asks `/web/decks` over its relay (`transport.rs`, `deck_ops::launcher_decks`: every deck the server keeps for the
+account's players, placed for the card profile, as JSON) and writes each deck a player's `decks` folder lacks by name,
+case aside, with the game's own fields (`deck_name`, `discription`, `card_protector`, `main`, `extra`, `side`; the
+game's files carry no `deck_id`), for players whose folder exists, under names the game can keep as files
+(`yo3_launcher::decks::write_missing`). A new machine therefore has ten at its first Edit Deck and every deck from its
+second start. Edit Deck's Load Deck (both tabs) and Select Deck list every local file and scroll past ten (**confirmed**,
+live 2026-12-13: 27 decks on one client, about 50 recipes on the Official tab; 22 decks written on a second client and
+loaded with their 40 cards). A deck folder the game can't write to (live: made read-only) leaves Load Deck empty while
+Select Deck shows the server's ten, held in memory from the list Edit Deck fetched; after a restart a duel finds no deck
+until Edit Deck has been opened. A machine that already has a deck of that name keeps its own copy (the client saves only missing names). Not
 kept: a Card Swap's deck (`update_type` 2), the starter deck's name (the server's own copy wins), an empty deck. Live
 (Select Deck): "Dragon Test" (a copy of the starter made with New) was picked for a duel, its local file deleted
 (another machine), and Edit Deck → Load Deck listed it again, with its 40 cards, and wrote the file back. Live (editor,
@@ -1171,7 +1182,10 @@ sent `0x1F4F {update_type 1}` with 40 cards and wrote the local file, with no di
 listed it and loaded its 40 cards. There, adding a card and Save → overwrite → OK sent the 41-card deck; on the first
 machine, after a server restart and with its local file deleted, Load Deck brought back the 41-card version. Tests:
 `deck_contract` `a_deck_saved_in_the_editor_is_listed_on_another_machine`,
-`an_editor_save_is_kept_unchecked_but_not_an_empty_deck_or_the_starters_name`.
+`an_editor_save_is_kept_unchecked_but_not_an_empty_deck_or_the_starters_name`,
+`the_server_keeps_fifty_decks_and_lists_the_starter_and_the_nine_newest`; `deck_ops`
+`the_launcher_gets_every_kept_deck_of_its_own_accounts_players`; `yo3_launcher::decks`
+`the_decks_the_pc_lacks_are_written_as_the_game_writes_them`.
 
 **Decks checked on the server.** At Select Deck (`update_type` 1) the server checks the deck as the client does
 (`0x51AB00`): main 40-60 cards, extra and side under 16 (`0x51AC50`), every card owned (the starter and official
@@ -1245,7 +1259,7 @@ kept with the player (`starter_deleted`), on every machine and at the selection'
 later names "Starter Deck" is then their own, kept like any other (`deck_contract`
 `a_deleted_starter_deck_stays_deleted_issue_85`). After it the list
 holds only the decks the player's clients uploaded (see "Decks follow the player"), so the ten the client takes are
-the player's own.
+the player's own (the newest nine with the starter).
 
 **The Official tab.** Load Deck's Official tab (`0x43D8D0`, "Show official Recipe.") reads nothing from the server:
 for each entry of the item catalogue (`yo3pbininfo.bin`, data manager `+0x1C`, 8 bytes each) whose bit is set in the

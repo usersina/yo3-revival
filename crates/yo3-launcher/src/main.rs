@@ -336,6 +336,17 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
     // The local decks follow the card profile the game is about to load (#60); nothing here can stop the game from starting.
     if let (Some(_), Some(original)) = (session, &args.client_data) {
         let folder = yo3_launcher::decks::folder_for(original, &proxy.server_id);
+        // The decks the server keeps that this PC lacks: the game's own deck list brings only ten.
+        match yo3_launcher::decks::fetch_decks(proxy.ports.http, &hex(&proxy.cookie)).await {
+            Ok(body) => {
+                let done = yo3_launcher::decks::write_missing(&folder, &body);
+                if done.written > 0 { log.line(&format!("Local decks: {} deck(s) from the server written", done.written)) }
+                for failed in &done.failed { log.warn(&format!("A deck from the server was not written: {failed}")) }
+            }
+            // A server older than v0.1.59 has no such page: nothing to write.
+            Err(error) if error.to_string().contains(" 404") => {}
+            Err(error) => log.warn(&format!("The decks the server keeps could not be fetched: {error:#}")),
+        }
         match yo3_launcher::decks::fetch(proxy.ports.http, &hex(&proxy.cookie)).await {
             Ok(file) => {
                 let wanted = yo3_launcher::decks::Wanted::parse(&file);

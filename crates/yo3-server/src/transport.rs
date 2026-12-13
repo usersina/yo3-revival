@@ -381,6 +381,16 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                             tls.write_all(body.as_bytes()).await?;
                             return tls.shutdown().await;
                         }
+                        // The account's decks (Select Deck's picks and Edit Deck's saves): the launcher writes the ones the PC
+                        // lacks before releasing the game, since Edit Deck takes only ten of the game's own deck list.
+                        if path.split('?').next() == Some(DECKS_PATH) {
+                            let body = crate::deck_ops::launcher_decks(&world, &accounts.locked(), identity.user_id).to_string();
+                            tracing::debug!(peer = %peer, user = identity.user_id, "[tls] read the account's decks");
+                            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                            tls.write_all(head.as_bytes()).await?;
+                            tls.write_all(body.as_bytes()).await?;
+                            return tls.shutdown().await;
+                        }
                         // The added cards (#75): the launcher extends the game's card files with them before releasing the game.
                         if path.split('?').next() == Some(ADDED_CARDS_PATH) {
                             let body = world.added_render(world.settings.now().anime_cards);
@@ -511,6 +521,9 @@ pub const CARD_PROFILE_PATH: &str = "/web/card-profile";
 
 /// The Tag Duel Hall's routes (#97, `tag.rs`): `roster`, `decks?c=SLOT` and `choose?l=ID&o=ID&p=ID`.
 pub const TAG_PATH: &str = "/web/tag/";
+
+/// The account's decks (`deck_ops::launcher_decks`), read by the launcher through its relay.
+pub const DECKS_PATH: &str = "/web/decks";
 
 /// The path of the added cards (#75, `yo3_data::added`), read by the launcher through its relay.
 pub const ADDED_CARDS_PATH: &str = "/web/added-cards";

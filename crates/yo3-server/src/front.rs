@@ -278,8 +278,18 @@ impl Account {
 /// Limits on what a client can make the server keep (a text is cut at a character boundary): one list of a deck's
 /// rows, a deck's name, an avatar blob, a speech line or comment, a user event's form, a hosted duel's settings.
 pub const MAX_DECK_NAME: usize = 64;
-/// The decks of a deck list the client uses (0x43FC60).
+/// The decks of a deck list the client uses (0x43FC60: `if (10 < count) count = 10`, fixed slots).
 const MAX_LISTED_DECKS: usize = 10;
+/// The decks the server keeps a player (Select Deck's picks and Edit Deck's saves, by name): the deck list carries ten,
+/// the launcher writes the rest (`/web/decks`, `yo3_launcher::decks::write_missing`). Edit Deck's and Select Deck's own
+/// lists scroll past ten (live, 2026-12-13).
+pub const MAX_KEPT_DECKS: usize = 50;
+
+/// `decks` (a player's uploaded decks, oldest first) cut to the newest [`MAX_KEPT_DECKS`].
+pub fn keep_newest(decks: &mut Vec<Deck>) {
+    let extra = decks.len().saturating_sub(MAX_KEPT_DECKS);
+    decks.drain(..extra);
+}
 /// The avatar's length: 41 BE u16 entries, the client's own (its 0x2CEF; fewer abort CharMake at 0x42923F).
 const AVATAR_BYTES: usize = 82;
 const MAX_LINE: usize = 200;
@@ -3512,8 +3522,9 @@ impl FrontSession {
         self.account.players[at].uploaded = decks;
     }
 
-    /// A deck the player picked at Select Deck or saved in Edit Deck: kept by name (a newer upload replaces it; the
-    /// oldest goes when ten are kept), unless the starter deck's name (while the player has it) or an empty deck.
+    /// A deck the player picked at Select Deck or saved in Edit Deck: kept by name (a newer upload replaces it and is
+    /// the newest; the oldest goes past [`MAX_KEPT_DECKS`]), unless the starter deck's name (while the player has it)
+    /// or an empty deck.
     fn keep_deck(&mut self, deck: Deck) {
         let given = self.starter().is_some_and(|s| s.name == deck.name);
         if deck.name.is_empty() || deck.main.is_empty() || given {
@@ -3522,8 +3533,7 @@ impl FrontSession {
         self.change_uploaded(|decks| {
             decks.retain(|d| d.name != deck.name);
             decks.push(deck.clone());
-            let extra = decks.len().saturating_sub(10);
-            decks.drain(..extra);
+            keep_newest(decks);
         });
     }
 
@@ -4035,14 +4045,17 @@ impl FrontSession {
             0x24C4 => Message::reply(0x2530),
             // The player's own user event (UserEventScene 0x4D9BB0): none.
             // Deck list (deck editor 0x43FC60): the player's own decks, which it saves as local files when it lacks one
-            // of the name (the client uses at most 10). The starter deck, then the decks this player's clients uploaded
-            // (the newest account state: another machine may have uploaded since). The official and bought structure
+            // of the name (the client uses at most 10). The starter deck, then the newest decks this player's clients
+            // uploaded, oldest first (the newest account state: another machine may have uploaded since); the launcher
+            // writes the older ones before the game starts (`/web/decks`). The official and bought structure
             // decks are on Load Deck's Official tab instead (their items in the player's pbin, `World::granted_items`).
             0x1F4E => {
                 let uploaded = self.uploaded_decks();
                 let starter = self.starter();
-                let decks = starter.into_iter().chain(uploaded.iter().filter(|u| !starter.is_some_and(|s| s.name == u.name)));
-                decks.take(MAX_LISTED_DECKS).fold(Message::reply(0x22C8), |m, d| m.item(self.world.place_deck(d).record()))
+                let own: Vec<&Deck> = uploaded.iter().filter(|u| !starter.is_some_and(|s| s.name == u.name)).collect();
+                let room = MAX_LISTED_DECKS - usize::from(starter.is_some());
+                let decks = starter.into_iter().chain(own[own.len().saturating_sub(room)..].iter().copied());
+                decks.fold(Message::reply(0x22C8), |m, d| m.item(self.world.place_deck(d).record()))
             }
             0x17D4 => return self.duel_ready(msg),
             // Deck updated: the deck editor's save, and the deck a player picks for a duel (DuelManager

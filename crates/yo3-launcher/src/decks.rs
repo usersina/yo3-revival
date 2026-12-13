@@ -197,6 +197,66 @@ fn adapt_file(file: &Path, wanted: &Wanted, moved: &mut Moved) -> Result<usize, 
     Ok(count.max(1))
 }
 
+/// What [`write_missing`] did: deck files written, and each deck it could not write with why.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Written {
+    pub written: usize,
+    pub failed: Vec<String>,
+}
+
+/// Whether the game can keep `name` as a file name (a deck's or a player's), the connection DLL's rule
+/// (`yo3_starter_safe_name`, tools/mod/starter-policy.h): 1 to 64 bytes, no control or `\/:*?"<>|`, no trailing dot or
+/// space, not a device name.
+pub fn safe_name(name: &str) -> bool {
+    let base = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
+    !name.is_empty() && name.len() <= 64 && !name.ends_with(['.', ' '])
+        && !name.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
+        && !["CON", "PRN", "AUX", "NUL"].contains(&base.as_str())
+}
+
+/// Writes, in `folder` (the game's `Yu-Gi-Oh! ONLINE 3` folder), each deck the server keeps (`body`, `/web/decks`:
+/// `{players: [{name, decks: [{name, protector, main, extra, side}]}]}`) that its player's `decks` folder lacks by name
+/// (case aside, as Windows names files). Edit Deck takes only ten decks of the game's own deck list (0x43FC60) and
+/// writes those it lacks, so the others would never reach a new PC. Only players who have played here (their folder
+/// exists) get files, written as the game writes them (`deck_name`, `discription`, `card_protector`, `main`, `extra`,
+/// `side`); a file already there is never touched.
+pub fn write_missing(folder: &Path, body: &str) -> Written {
+    let mut out = Written::default();
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(body) else {
+        out.failed.push("the server's deck list could not be read".into());
+        return out;
+    };
+    let rows = |deck: &serde_json::Value, key: &str| -> Vec<u16> {
+        deck[key].as_array().map(|a| a.iter().filter_map(|v| v.as_u64()).filter_map(|v| u16::try_from(v).ok()).collect()).unwrap_or_default()
+    };
+    for player in json["players"].as_array().into_iter().flatten() {
+        let Some(name) = player["name"].as_str().filter(|n| safe_name(n)) else { continue };
+        let home = folder.join("players").join(name);
+        if !home.is_dir() { continue }
+        let decks = home.join("decks");
+        let have: HashSet<String> = std::fs::read_dir(&decks).into_iter().flatten().filter_map(Result::ok)
+            .filter_map(|e| e.file_name().to_str()?.strip_suffix(".y3d").map(str::to_lowercase)).collect();
+        for deck in player["decks"].as_array().into_iter().flatten() {
+            let Some(deck_name) = deck["name"].as_str() else { continue };
+            if have.contains(&deck_name.to_lowercase()) { continue }
+            if !safe_name(deck_name) {
+                out.failed.push(format!("{name}'s deck \"{deck_name}\": not a name the game can keep as a file"));
+                continue;
+            }
+            let protector = deck["protector"].as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
+            let message = Message::deck().with("deck_name", Value::text(deck_name)).with("discription", Value::text(""))
+                .with("card_protector", Value::U32(protector)).with("main", Value::u16_be_array(&rows(deck, "main")))
+                .with("extra", Value::u16_be_array(&rows(deck, "extra"))).with("side", Value::u16_be_array(&rows(deck, "side")));
+            let written = std::fs::create_dir_all(&decks).and_then(|()| write_atomic(&decks.join(format!("{deck_name}.y3d")), &frame(&message.encode())));
+            match written {
+                Ok(()) => out.written += 1,
+                Err(error) => out.failed.push(format!("{name}'s deck \"{deck_name}\": {error}")),
+            }
+        }
+    }
+    out
+}
+
 /// The game's `Yu-Gi-Oh! ONLINE 3` folder for the server with this game data id, given the original one: the original
 /// folder when it is unclaimed or claimed by this id (`revival-server.txt`, tools/mod/documents.h), else
 /// `<Documents>/YO3 Revival/servers/<id>/Yu-Gi-Oh! ONLINE 3`.
@@ -209,9 +269,19 @@ pub fn folder_for(original: &Path, server_id: &str) -> PathBuf {
 
 /// The profile file as the game will get it, asked of the launcher's own local relay (`port`, under the launch cookie).
 pub async fn fetch(port: u16, cookie: &str) -> anyhow::Result<String> {
+    get(port, cookie, "card-profile?for=decks").await
+}
+
+/// The account's decks the server keeps (`/web/decks`), for [`write_missing`].
+pub async fn fetch_decks(port: u16, cookie: &str) -> anyhow::Result<String> {
+    get(port, cookie, "decks").await
+}
+
+/// `GET /web/<page>` of the launcher's own local relay (`port`, under the launch cookie): the body of a 200 answer.
+async fn get(port: u16, cookie: &str, page: &str) -> anyhow::Result<String> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut stream = tokio::time::timeout(std::time::Duration::from_secs(5), tokio::net::TcpStream::connect(("127.0.0.1", port))).await??;
-    stream.write_all(format!("GET /session/{cookie}/web/card-profile?for=decks HTTP/1.0\r\nHost: localhost\r\n\r\n").as_bytes()).await?;
+    stream.write_all(format!("GET /session/{cookie}/web/{page} HTTP/1.0\r\nHost: localhost\r\n\r\n").as_bytes()).await?;
     let mut reply = vec![];
     tokio::time::timeout(std::time::Duration::from_secs(10), stream.take(4 << 20).read_to_end(&mut reply)).await??;
     let text = String::from_utf8_lossy(&reply).into_owned();
@@ -262,6 +332,40 @@ mod tests {
             pub fn path(&self) -> &std::path::Path { &self.0 }
         }
         impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+    }
+
+    /// The decks the game's list of ten left out reach this PC: written as the game writes them, for players who have
+    /// played here, never over a file of that name (case aside), and never under a name Windows can't keep.
+    #[test]
+    fn the_decks_the_pc_lacks_are_written_as_the_game_writes_them() {
+        let dir = fixture(&[("Deck A.y3d", deck(&[1], &[]))]);
+        let before = std::fs::read(dir.path().join("players/Duelist/decks/Deck A.y3d")).unwrap();
+        let body = serde_json::json!({ "players": [
+            { "name": "Duelist", "decks": [
+                { "name": "deck a", "protector": 0, "main": [9], "extra": [], "side": [] },
+                { "name": "Deck B", "protector": 3, "main": [10, 10, 20], "extra": [30], "side": [40] },
+                { "name": "a/b", "protector": 0, "main": [10], "extra": [], "side": [] } ] },
+            { "name": "Ghost", "decks": [{ "name": "Haunt", "protector": 0, "main": [10], "extra": [], "side": [] }] },
+            { "name": "../x", "decks": [{ "name": "Out", "protector": 0, "main": [10], "extra": [], "side": [] }] } ] }).to_string();
+        let done = write_missing(dir.path(), &body);
+        assert_eq!(done.written, 1, "{done:?}");
+        assert_eq!(done.failed.len(), 1, "{done:?}");
+        assert!(done.failed[0].contains("a/b"), "{done:?}");
+        assert_eq!(std::fs::read(dir.path().join("players/Duelist/decks/Deck A.y3d")).unwrap(), before, "a file of that name stays");
+        assert!(!dir.path().join("players/Ghost").exists() && !dir.path().join("x").exists(), "only players who played here");
+        let written = decode_file(&std::fs::read(dir.path().join("players/Duelist/decks/Deck B.y3d")).unwrap()).unwrap();
+        let fields: Vec<&str> = written.fields.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(fields, ["deck_name", "discription", "card_protector", "main", "extra", "side"], "the game's own fields");
+        assert_eq!((written.get("deck_name"), written.get("card_protector")), (Some(&Value::text("Deck B")), Some(&Value::U32(3))));
+        assert_eq!((rows(&written, "main"), rows(&written, "extra"), rows(&written, "side")), (Some(vec![10, 10, 20]), Some(vec![30]), Some(vec![40])));
+        assert_eq!(write_missing(dir.path(), &body).written, 0, "nothing again");
+        assert_eq!(write_missing(dir.path(), "not json").failed.len(), 1);
+    }
+
+    #[test]
+    fn deck_names_follow_the_games_file_name_rule() {
+        for ok in ["Deck A", "Blue-Eyes (2)", "Dark.Magic", "デッキ"] { assert!(safe_name(ok), "{ok}") }
+        for bad in ["", "a/b", "a\\b", "x:y", "end.", "end ", "CON", "nul.txt", "tab\tname", &"x".repeat(65)] { assert!(!safe_name(bad), "{bad:?}") }
     }
 
     #[test]
