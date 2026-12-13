@@ -145,8 +145,9 @@ Each character's level 3, every one in its NPC file. The score is its share of p
 
 Archetype decks on Load Deck's Official tab, for players to load as a start: one file per deck in
 `engine/added/decks/` (`NN-name.json`: `name` at most 28 characters, `description`, `deck`, `extra`; the number is the
-deck's permanent slot). Unlike NPC decks they are players' decks, so each passes the login banlist
-(`tests/official_decks.rs`; check a list with `tools/engine/card-pool.py --check FILE --printed`). They are archetype
+deck's permanent slot). Unlike NPC decks they are players' decks, so each passes the login banlist, [Revival Season](banlist.md)
+(`tests/official_decks.rs`; check a list with `tools/engine/card-pool.py --check FILE --printed`, which counts Revival
+Season's limits; `--season16` the game's): one copy of each God and of the story's other one-of-a-kind cards. They are archetype
 builds, not copies of a character's deck. `tools/engine/added-cards.py` carries them into `engine/added-cards.json` as
 card rows; the launcher writes each one's recipe, catalogue row and texts, and every player holds them
 ([protocol](protocol.md), "Our official decks on the tab").

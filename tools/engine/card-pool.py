@@ -10,7 +10,8 @@ archetype or name, for designing NPC and official decks (docs/custom-npcs.md).
                                                                  --printed: a printed deck, no anime-only card)
 
 Each line: where it comes from (game / added / anime: an anime-only added card), how many the login banlist allows
-(Season 16, the client's regulation 20: 0 Forbidden, 1 Limited, 2 Semi-Limited, else 3), its kind (monster level and
+(Revival Season, the server's default: 0 Forbidden, 1 Limited and the one-of-a-kind cards, 2 Semi-Limited, else 3;
+--season16: the game's Season 16, the client's regulation 20), its kind (monster level and
 ATK/DEF, spell, trap, extra) and its name. `--check` also flags a card that appears more often than the banlist allows. Needs the game (YO3_GAME_DIR) and engine/fetch.sh's data.
 """
 import argparse
@@ -31,6 +32,20 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 're'))
 added_cards = module('added_cards', 'tools', 'engine', 'added-cards.py')
 emp = module('emp', 'tools', 're', 'emp.py')
 BANLIST = 'data/regulation/20.y3r'
+REVIVAL = os.path.join(ROOT, 'crates', 'yo3-server', 'src', 'revival-season.conf')
+SEASON16 = False
+
+
+def revival(konami):
+    """Konami id -> copies allowed, for the cards Revival Season limits (its built-in lflist, by passcode)."""
+    by_passcode = {pc: cid for cid, pc in konami.items()}
+    out = {}
+    with open(REVIVAL, encoding='utf-8') as f:
+        for line in f:
+            words = line.split()
+            if len(words) >= 2 and words[0].isdigit() and words[1].isdigit() and int(words[0]) in by_passcode:
+                out[by_passcode[int(words[0])]] = int(words[1])
+    return out
 
 
 def banlist():
@@ -77,8 +92,8 @@ def pool():
     rows = {name: (setcode, kind, atk, df, level) for name, setcode, kind, atk, df, level in
             db.execute('select texts.name, setcode, type, atk, def, level from datas join texts on datas.id = texts.id where alias = 0')}
     out = {}
-    limits = banlist()
     konami = added_cards.passcodes({pc: 0 for (pc,) in db.execute('select id from datas where alias = 0')})
+    limits = banlist() if SEASON16 else revival(konami)
     names = {pc: name for pc, name in db.execute('select id, name from texts')}
     for cid in set(game) | set(added):
         name = names.get(konami.get(cid))
@@ -115,7 +130,10 @@ def main():
     g.add_argument('--check', help='a file of card names, one per line')
     ap.add_argument('--no-banlist', action='store_true', help='with --check: no banlist limits (an NPC deck: three of any card)')
     ap.add_argument('--printed', action='store_true', help='with --check: a printed deck, so no anime-only card')
+    ap.add_argument('--season16', action='store_true', help="the game's Season 16 limits instead of Revival Season's")
     a = ap.parse_args()
+    global SEASON16
+    SEASON16 = a.season16
     cards = pool()
     if a.check:
         missing = 0

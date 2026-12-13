@@ -3,8 +3,6 @@
  "description": "Keep a full hand to power up Slifer; refill with Card Destruction and Upstart Goblin.",
  "deck": [
   "Slifer the Sky Dragon",
-  "Slifer the Sky Dragon",
-  "Slifer the Sky Dragon",
   "Ra's Disciple",
   "Ra's Disciple",
   "Ra's Disciple",
@@ -26,6 +24,8 @@
   "Hand Destruction",
   "Honest",
   "Upstart Goblin",
+  "Upstart Goblin",
+  "Gold Sarcophagus",
   "Gold Sarcophagus",
   "Pyramid Turtle",
   "Pot of Duality",

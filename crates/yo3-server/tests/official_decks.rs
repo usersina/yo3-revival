@@ -1,5 +1,5 @@
 //! Our official decks (`engine/added/decks/`, Load Deck's Official tab): each one is a deck a player may duel with, so it
-//! passes the server's deck check under the login banlist (sizes, the Extra Deck's placement, the banlist's limits, cards
+//! passes the server's deck check under the login banlist, Revival Season (sizes, the Extra Deck's placement, the banlist's limits, cards
 //! the engine has), and no two share a name. Skipped without the game or the engine.
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -19,6 +19,9 @@ fn every_official_deck_passes_the_deck_check_under_the_login_banlist() {
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
     world.settings.set("anime-cards", "off").unwrap();
+    // The login banlist is the server's default, Revival Season (banlists::BUILT_IN), not the game's Season 16.
+    let regulation = world.settings.now().login_regulation;
+    assert_eq!(world.banlists.iter().find(|(id, _)| *id == regulation).map(|(_, n)| n.as_str()), Some(yo3_server::banlists::BUILT_IN_NAME));
     let decks = world.added.official_decks.clone();
     yo3_data::added::check_official_decks(&decks).unwrap();
     let mut problems = vec![];
@@ -32,7 +35,6 @@ fn every_official_deck_passes_the_deck_check_under_the_login_banlist() {
         for row in deck.cards() {
             *owned.entry(row).or_insert(0) += 1;
         }
-        let regulation = world.settings.now().login_regulation;
         if let Err(refused) = yo3_server::deckcheck::check(&world, regulation, &owned, &deck) {
             let why = yo3_server::deckcheck::explain(&world, regulation, &owned, &deck);
             problems.push(format!("{} (slot {}): {refused:?} {why:?}", d.name, d.slot));

@@ -3,8 +3,6 @@
  "description": "Tribute three for Obelisk with Ra's Disciple and Soul Crossing, then Soul Energy MAX!!!",
  "deck": [
   "Obelisk the Tormentor",
-  "Obelisk the Tormentor",
-  "Obelisk the Tormentor",
   "Ra's Disciple",
   "Ra's Disciple",
   "Ra's Disciple",
@@ -41,7 +39,9 @@
   "Dimensional Prison",
   "Thunder King Rai-Oh",
   "Thunder King Rai-Oh",
-  "Thunder King Rai-Oh"
+  "Thunder King Rai-Oh",
+  "Gold Sarcophagus",
+  "Gold Sarcophagus"
  ],
  "extra": []
 }

@@ -13,17 +13,20 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.61 (2026-12-13)
 
 - **An imported EDOPro deck says which cards it left out, and why.** Before, it listed bare passcodes. Now it names
   each card: a Link, Xyz or Pendulum Monster the game can't show, or a card printed after the game that this server
-  hasn't added (Ash Blossom, Called by the Grave...).
+  hasn't added (Infinite Impermanence...).
 - **A new banlist of our own, Revival Season, is every server's default.** One list for every card of the game, from
-  every era, and the cards we added, each judged on how it plays here. Only Butterfly Dagger - Elma, Magical
-  Scientist and Victory Dragon are forbidden; the other strong cards are Limited or Semi-Limited, and the story's one-of-a-kind cards,
-  from the Egyptian and Wicked Gods to the Signer Dragons and the Nordic gods, are allowed once each. A card with
-  an anime version is judged by the stronger one, such as Card of Sanctity refilling both hands to six. The game's own lists, Season 16 among them, are still there
-  to pick. Every card and why: the banlist page in the docs.
+  every era, and the cards we added, each judged on how it plays here. Only Butterfly Dagger - Elma, Magical Scientist
+  and Victory Dragon are forbidden; the other strong cards are Limited or Semi-Limited, and the story's one-of-a-kind
+  cards, from the Egyptian and Wicked Gods to the Signer Dragons and the Nordic gods, are allowed once each. A card with
+  an anime version is judged by the stronger one, such as Card of Sanctity refilling both hands to six. The game's own
+  lists, Season 16 among them, are still there to pick. Every card and why: the banlist page in the docs.
+- **The official decks on Load Deck's Official tab follow Revival Season.** The God decks hold one copy of their God, with
+  Gold Sarcophagus to fetch it (the Ra deck adds Sphere Mode); the Stardust, Red Dragon Archfiend, Blackwing,
+  Red-Eyes, Crystal Beast, Earthbound and Dark Magician decks drop their extra copies of one-of-a-kind or Limited cards.
 - **Nine modern staples join the game**: Ash Blossom & Joyous Spring, Called by the Grave, Pot of Prosperity, Forbidden
   Droplet, Drowning Mirror Force, Trap Trick, Where Arf Thou?, Dimensional Barrier and Borreload Savage Dragon. Popular
   EDOPro decks import more completely. Borreload Savage Dragon has no usable effect here: both need Link Monsters.

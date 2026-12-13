@@ -641,7 +641,10 @@ fn add_host_banlists(world: &mut World, data: &yo3_data::GameData, dir: &std::pa
 /// The world a server with `cfg` starts with (no listeners: duel and HTTP ports 0), for tests that need the game's
 /// whole data as the server sees it (the custom NPCs' decks under the login banlist).
 pub fn game_world(cfg: &Config) -> anyhow::Result<World> {
-    world(cfg, 0, 0)
+    let mut world = world(cfg, 0, 0)?;
+    // The settings as a server opens them, after the banlists: the default login banlist is Revival Season.
+    world.settings = Arc::new(settings::Live::open(None, world.banlists.clone())?);
+    Ok(world)
 }
 
 fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> {

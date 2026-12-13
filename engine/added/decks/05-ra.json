@@ -3,8 +3,6 @@
  "description": "Fetch Ra with Ancient Chant, rise again as the Immortal Phoenix and shift to Sphere Mode.",
  "deck": [
   "The Winged Dragon of Ra",
-  "The Winged Dragon of Ra",
-  "The Winged Dragon of Ra",
   "The Winged Dragon of Ra - Immortal Phoenix",
   "Ra's Disciple",
   "Ra's Disciple",
@@ -28,6 +26,7 @@
   "Divine Evolution",
   "Card Destruction",
   "Gold Sarcophagus",
+  "Gold Sarcophagus",
   "Upstart Goblin",
   "Pot of Duality",
   "Reinforcement of the Army",
@@ -41,7 +40,8 @@
   "Solemn Warning",
   "Torrential Tribute",
   "Mirror Force",
-  "Call of the Haunted"
+  "Call of the Haunted",
+  "The Winged Dragon of Ra - Sphere Mode"
  ],
  "extra": []
 }
