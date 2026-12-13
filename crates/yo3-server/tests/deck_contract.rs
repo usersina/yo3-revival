@@ -331,6 +331,22 @@ fn the_official_decks_are_on_the_official_tab() {
 }
 
 #[test]
+fn every_player_holds_our_official_decks() {
+    // Our official decks (engine/added/decks/) are recipes the launcher adds to the game: catalogue row 3000 + slot
+    // (kind 5, its recipe id 900 + slot), which the Official tab (0x43D8D0) lists for a player whose pbin bit is set
+    // (live, 2026-12-13: recipe 900 at row 3000 listed last, Load filled the editor). Every player holds them.
+    let deck = yo3_data::added::OfficialDeck { slot: 4, name: "Cyber Dragon".into(), description: String::new(), main: vec![1; 40], extra: vec![] };
+    let added = yo3_data::added::Added { official_decks: vec![deck], ..Default::default() };
+    let world = World { added: std::sync::Arc::new(added), ..world() };
+    let mut c = Server::with_world(world).join(1001, "Yugi");
+    let me = one(c.send(req(0x2CEE))).items.remove(0);
+    assert!(has_item(&me, 3004));
+    assert!(!has_item(&me, 3005));
+    let list = one(c.send(req(0x1F49)));
+    assert!(list.items.iter().all(|p| has_item(p, 3004)), "the player list too");
+}
+
+#[test]
 fn the_player_list_carries_the_official_items_too() {
     // The player list's records (0x1F49 -> 0x2260) are what the client loads as its own player data at selection.
     let world = World { official_items: vec![773], ..world() };

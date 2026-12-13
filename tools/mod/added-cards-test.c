@@ -75,6 +75,11 @@ int main(void) {
     /* The Anime Collection pack: its file, the text tables and its picture, however Flash names the folder. */
     assert(yo3_added_pack_path("C:/x", "data/pack/300.y3a", out, sizeof out) && !strcmp(out, "C:/x/pack/300.y3a"));
     assert(!yo3_added_pack_path("C:/x", "data/pack/300.y3d", out, sizeof out));
+    assert(yo3_added_pack_path("C:/x", "data/recipe/900.y3d", out, sizeof out) && !strcmp(out, "C:/x/recipe/900.y3d"));
+    assert(yo3_added_pack_path("C:/x", "data/recipe/232.y3a", out, sizeof out) && !strcmp(out, "C:/x/recipe/232.y3a"));
+    assert(!yo3_added_pack_path("C:/x", "data/recipe/900.png", out, sizeof out));
+    assert(!yo3_added_pack_path("C:/x", "data/recipe/../900.y3d", out, sizeof out));
+    assert(!yo3_added_pack_path("C:/x", "data/recipe/x.y3d", out, sizeof out));
     assert(!yo3_added_pack_path("C:/x", "data/pack/../300.y3a", out, sizeof out));
     assert(yo3_added_pack_path("C:/x", "data/text/txttbl_E.bin", out, sizeof out) && !strcmp(out, "C:/x/text/txttbl_E.bin"));
     assert(!yo3_added_pack_path("C:/x", "data/text/countrytbl.bin", out, sizeof out));

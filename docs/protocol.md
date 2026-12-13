@@ -1277,6 +1277,17 @@ with its 42 + 3 cards and saved as the player's deck. A bought structure deck on
 test (`shop_contract` `a_bought_structure_deck_is_on_the_official_tab`; `deck_contract`
 `the_official_decks_are_on_the_official_tab`).
 
+**Our official decks on the tab** (live 2026-12-13, scratch server, a hand-made recipe 900 at catalogue row 3000: listed
+last, its 40 cards and description shown, Load offered). The tab's recipe open goes through the game's file manager
+(`0x52C5E0`), which reads its archives first, so the connection DLL sends `data/recipe/<id>.y3d` (or `.y3a`) to the
+launcher's copy when one exists (`tools/mod/added-cards-logic.h`, `yo3_added_pack_path`). The launcher writes, per
+deck of `engine/added/decks/` (slot N): the recipe `data/recipe/<900+N>.y3d` (a Structure Deck's recipe, preset 15,
+with its own `deck_id`, `name_id`/`discription_id` texts 24200 + 2N and + 1 as digit strings, `pbin_no`, cards), the
+catalogue row 3000 + N (kind 5, `a` the recipe id) and the texts (`yo3_data::added::official_deck_files`,
+`catalogue_file`, `text_files`). The server sets row 3000 + N in every player's items (`World::granted_items`); an
+older launcher's catalogue has no row there, which the tab skips. Status: confirmed (live, hand-made); contract
+`deck_contract.rs` `every_player_holds_our_official_decks`, `yo3-data` `official_decks_are_recipes_with_a_catalogue_row_and_texts`.
+
 ### NPC duels and duel start
 
 The NPC roster comes from the main screen's startup poll `0x2710`; the global dispatcher keeps `0x2711` in slot 4.

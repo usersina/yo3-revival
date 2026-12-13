@@ -71,7 +71,8 @@ static int yo3_added_regulation_path(const char *folder, const char *path, char 
     memcpy(out, folder, a); memcpy(out + a, "/regulation/", 12); memcpy(out + a + 12, leaf, b + 1);
     return 1;
 }
-/* The Anime Collection pack (yo3_data::added::anime_pack_files): the game's open of `data/pack/<id>.y3a` (0x52DCF0),
+/* The Anime Collection pack (yo3_data::added::anime_pack_files): the game's open of `data/pack/<id>.y3a` (0x52DCF0), a
+ * recipe of ours (below),
  * `data/text/txttbl_<lang>.bin` (0x51E5B0) or a pack picture (Flash's loadClip of "../img/pack/<name>", which may come
  * as `data/img/pack/<name>` or with the Flash folder before it, `data/gfx/../img/pack/<name>`) becomes `folder/pack/...`,
  * `folder/text/...` or `folder/img/pack/<name>`. The caller redirects only when that file exists, so the game's own
@@ -90,6 +91,14 @@ static int yo3_added_pack_path(const char *folder, const char *path, char *out, 
         while (*p >= '0' && *p <= '9') ++p;
         if (p == leaf || p - leaf > 5 || strcmp(p, ".y3a")) return 0;
         return yo3_added_join(folder, "pack", leaf, out, size);
+    }
+    /* A deck recipe of ours (Load Deck's Official tab, 0x43D8D0 -> 0x52DC10): `data/recipe/<id>.y3d` (or `.y3a`, as the
+     * game's 232) becomes `folder/recipe/<id>.y3d`. */
+    if (!strncmp(path, "data/recipe/", 12)) {
+        const char *leaf = path + 12, *p = leaf;
+        while (*p >= '0' && *p <= '9') ++p;
+        if (p == leaf || p - leaf > 5 || (strcmp(p, ".y3d") && strcmp(p, ".y3a"))) return 0;
+        return yo3_added_join(folder, "recipe", leaf, out, size);
     }
     if (!strncmp(path, "data/text/txttbl_", 17)) {
         const char *leaf = path + 10;

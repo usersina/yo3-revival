@@ -927,7 +927,10 @@ impl World {
     /// (`official_items`) and the structure decks they bought.
     pub fn granted_items(&self, player: &Player) -> Vec<u16> {
         let bought = player.decks.iter().filter_map(|&id| self.structure_decks.iter().chain(&self.recipe_decks).find(|s| s.deck.id == id)?.item);
-        self.free_items.iter().chain(&self.official_items).copied().chain(bought).collect()
+        // Our official decks (`engine/added/decks/`): every player holds them, on the Official tab of a launcher that wrote
+        // their recipes (an older launcher's catalogue has no row there, which the tab skips).
+        let ours = self.added.official_decks.iter().map(yo3_data::added::OfficialDeck::item);
+        self.free_items.iter().chain(&self.official_items).copied().chain(bought).chain(ours).collect()
     }
 }
 

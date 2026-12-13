@@ -6,7 +6,8 @@ archetype or name, for designing NPC and official decks (docs/custom-npcs.md).
     tools/engine/card-pool.py --set 0xdd                        every card of one set code
     tools/engine/card-pool.py --name "Chaos"                    every card whose name holds the text (case-blind)
     tools/engine/card-pool.py --check FILE [--no-banlist]       each card name in FILE (one per line): in the pool or not
-                                                                (--no-banlist: an NPC deck, three of any card)
+                                                                (--no-banlist: an NPC deck, three of any card;
+                                                                 --printed: a printed deck, no anime-only card)
 
 Each line: where it comes from (game / added / anime: an anime-only added card), how many the login banlist allows
 (Season 16, the client's regulation 20: 0 Forbidden, 1 Limited, 2 Semi-Limited, else 3), its kind (monster level and
@@ -113,6 +114,7 @@ def main():
     g.add_argument('--name', help='every card whose name holds this text')
     g.add_argument('--check', help='a file of card names, one per line')
     ap.add_argument('--no-banlist', action='store_true', help='with --check: no banlist limits (an NPC deck: three of any card)')
+    ap.add_argument('--printed', action='store_true', help='with --check: a printed deck, so no anime-only card')
     a = ap.parse_args()
     cards = pool()
     if a.check:
@@ -125,6 +127,9 @@ def main():
                 missing += 1
             elif name:
                 counts[name] = counts.get(name, 0) + 1
+                if a.printed and cards[name][0] == 'anime' and counts[name] == 1:
+                    print(f'anime-only, not in a printed deck: {name}')
+                    missing += 1
         for name, n in counts.items():
             allowed = 3 if a.no_banlist else cards[name][3]
             if n > allowed:

@@ -110,6 +110,65 @@ pub struct Added {
     /// `avatar:set=NAME` wears whole. See [`CharacterSet`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub character_sets: Vec<CharacterSet>,
+    /// Official decks of ours (`engine/added/decks/`): archetype decks on Load Deck's Official tab, as the game's own recipes
+    /// ([`official_deck_files`]); every player holds them. See [`OfficialDeck`] and docs/npc-decks.md.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub official_decks: Vec<OfficialDeck>,
+}
+
+/// One official deck of ours: a recipe on Load Deck's Official tab (`0x43D8D0` lists the catalogue's kind-5 rows the
+/// player holds and loads each one's `data/recipe/<id>.y3d`, its name from the recipe's `name_id` text). Its `slot` is
+/// permanent (the file's number) and gives its recipe id, catalogue row and texts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OfficialDeck {
+    pub slot: u16,
+    pub name: String,
+    pub description: String,
+    /// CARD_Prop rows (tools/engine/added-cards.py resolves the file's card names).
+    pub main: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<u16>,
+}
+
+/// The official decks' recipe ids (`data/recipe/<id>.y3d`): past the game's (1-219).
+pub const OFFICIAL_DECK_IDS: u32 = 900;
+/// Their catalogue rows (the item a player holds; `yo3pbininfo.bin` has 4,096, the game's recipes and items below 3000
+/// and none from there; the pbin bitmap covers all 4,096).
+pub const OFFICIAL_DECK_ROWS: u16 = 3000;
+/// Their texts: name `24200 + 2 * slot`, description `+ 1` (24118-24499 is free in every language; the game's recipe
+/// texts are 24000-24117).
+pub const OFFICIAL_DECK_TEXTS: u32 = 24200;
+/// How many slots there are (the texts' room).
+pub const OFFICIAL_DECK_SLOTS: u16 = 100;
+
+impl OfficialDeck {
+    pub fn recipe_id(&self) -> u32 {
+        OFFICIAL_DECK_IDS + u32::from(self.slot)
+    }
+    /// Its catalogue row, the item a player holds to see it on the Official tab.
+    pub fn item(&self) -> u16 {
+        OFFICIAL_DECK_ROWS + self.slot
+    }
+    pub fn name_text(&self) -> u32 {
+        OFFICIAL_DECK_TEXTS + 2 * u32::from(self.slot)
+    }
+    pub fn description_text(&self) -> u32 {
+        self.name_text() + 1
+    }
+}
+
+/// Checks the official decks: slots 1 to [`OFFICIAL_DECK_SLOTS`] - 1, once each, 40-60 main cards and at most 15 extra.
+pub fn check_official_decks(decks: &[OfficialDeck]) -> Result<(), String> {
+    let mut seen = std::collections::HashSet::new();
+    for d in decks {
+        if d.slot == 0 || d.slot >= OFFICIAL_DECK_SLOTS || !seen.insert(d.slot) {
+            return Err(format!("official deck {} ({}): its slot is taken or not 1-{}", d.slot, d.name, OFFICIAL_DECK_SLOTS - 1));
+        }
+        if !(40..=60).contains(&d.main.len()) || d.extra.len() > 15 {
+            return Err(format!("official deck {} ({}): {} main and {} extra cards (40-60, at most 15)", d.slot, d.name, d.main.len(), d.extra.len()));
+        }
+    }
+    Ok(())
 }
 
 fn male() -> u8 {
@@ -709,6 +768,8 @@ pub fn extend_files_with(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &
     out.extend(text_files(&read, added)?);
     out.extend(npc_files_with(&read, added, build)?);
     out.extend(avatar_files(&read, added)?);
+    out.extend(catalogue_file(&read, added)?);
+    out.extend(official_deck_files(&read, added)?);
     out.extend(screen_files(&read)?);
     out.extend(placeholder_portraits(&read));
     let mirrored = mirrored_faces(&read, &out);
@@ -843,8 +904,8 @@ pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
-/// pictures, 10 the map's "coming soon" picture.
-const FILES_FORMAT: &str = "files 10 ";
+/// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts.
+const FILES_FORMAT: &str = "files 11 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -939,6 +1000,7 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
     }
     texts.extend(added.banlists.iter().map(|b| (b.name_id, b.name.clone())));
     texts.extend(added.avatar_items.iter().map(|i| (i.text_id, i.name.clone())));
+    texts.extend(added.official_decks.iter().flat_map(|d| [(d.name_text(), d.name.clone()), (d.description_text(), d.description.clone())]));
     let mut out = vec![];
     for lang in LANGUAGES {
         let name = format!("data/text/txttbl_{lang}.bin");
@@ -1187,9 +1249,65 @@ pub fn avatar_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> R
         manifest += &format!("item {} {} {} {} {}\n", item.id, item.category, item.style, item.model, item.texture);
     }
     out.push(("data/avatar/items.txt".into(), manifest.into_bytes()));
+    Ok(out)
+}
+
+/// The item catalogue (`data/extra/yo3pbininfo.bin`) with the new avatar items' rows ([`with_avatar_catalogue`]) and the
+/// official decks' ([`with_recipe_catalogue`]), when there is either.
+pub fn catalogue_file(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    if added.avatar_items.is_empty() && added.official_decks.is_empty() {
+        return Ok(vec![]);
+    }
     let name = "data/extra/yo3pbininfo.bin";
     let catalogue = read(name).ok_or_else(|| format!("the game has no {name}"))?;
-    out.push((name.into(), with_avatar_catalogue(&catalogue, &added.avatar_items)?));
+    let catalogue = with_avatar_catalogue(&catalogue, &added.avatar_items)?;
+    Ok(vec![(name.into(), with_recipe_catalogue(&catalogue, &added.official_decks)?)])
+}
+
+/// The catalogue with a row per official deck: kind 5 (a deck recipe, what the Official tab lists) and `a` its recipe id,
+/// at [`OfficialDeck::item`], which must be free.
+pub fn with_recipe_catalogue(catalogue: &[u8], decks: &[OfficialDeck]) -> Result<Vec<u8>, String> {
+    check_official_decks(decks)?;
+    let mut out = catalogue.to_vec();
+    let count = catalogue.get(..4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).ok_or("the catalogue is too short")? as usize;
+    for deck in decks {
+        let row = usize::from(deck.item());
+        let at = 4 + 8 * row;
+        if row >= count || out.len() < at + 8 || out[at + 3] != 0 {
+            return Err(format!("official deck {} ({}): the catalogue's row {row} is not free", deck.slot, deck.name));
+        }
+        out[at..at + 2].copy_from_slice(&deck.item().to_le_bytes());
+        out[at + 2] = 0;
+        out[at + 3] = 5;
+        out[at + 4..at + 6].copy_from_slice(&(deck.recipe_id() as u16).to_le_bytes());
+        out[at + 6..at + 8].copy_from_slice(&0u16.to_le_bytes());
+    }
+    Ok(out)
+}
+
+/// Each official deck's recipe (`data/recipe/<id>.y3d`): a Structure Deck's recipe of the game (15, Dragon's Dominion)
+/// with the deck's id, texts, catalogue row and cards; the client reads it like its own (live, 2026-12-13: the Official tab
+/// lists it last and Load fills the editor).
+pub fn official_deck_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    if added.official_decks.is_empty() {
+        return Ok(vec![]);
+    }
+    let template = read("data/recipe/15.y3d").ok_or("the game has no data/recipe/15.y3d")?;
+    let template = yo3_proto::decode_file(&template).map_err(|e| format!("data/recipe/15.y3d: {e}"))?;
+    let rows = |list: &[u16]| yo3_proto::Value::Bin(list.iter().flat_map(|r| r.to_be_bytes()).collect());
+    let mut out = vec![];
+    for deck in &added.official_decks {
+        let mut recipe = template.clone();
+        for (key, value) in [("deck_id", yo3_proto::Value::U32Alt(deck.recipe_id())), ("name_id", yo3_proto::Value::text(&deck.name_text().to_string())),
+            ("discription_id", yo3_proto::Value::text(&deck.description_text().to_string())), ("pbin_no", yo3_proto::Value::U32Alt(u32::from(deck.item()))),
+            ("main", rows(&deck.main)), ("extra", rows(&deck.extra)), ("side", rows(&[]))] {
+            match recipe.fields.iter_mut().find(|(k, _)| k == key) {
+                Some((_, v)) => *v = value,
+                None => recipe.fields.push((key.into(), value)),
+            }
+        }
+        out.push((format!("data/recipe/{}.y3d", deck.recipe_id()), yo3_proto::frame(&recipe.encode())));
+    }
     Ok(out)
 }
 
@@ -1805,6 +1923,49 @@ mod tests {
     }
 
     #[test]
+    fn official_decks_are_recipes_with_a_catalogue_row_and_texts() {
+        let mut files = game();
+        let mut catalogue = 4096u32.to_le_bytes().to_vec();
+        catalogue.extend(vec![0u8; 8 * 4096]);
+        files.insert("data/extra/yo3pbininfo.bin".into(), catalogue);
+        let mut recipe = yo3_proto::Message::deck();
+        for (k, v) in [("deck_id", yo3_proto::Value::U32Alt(15)), ("deck_type", yo3_proto::Value::U32Alt(2)), ("name_id", yo3_proto::Value::text("24014")),
+            ("main", yo3_proto::Value::Bin(vec![0, 1])), ("pbin_no", yo3_proto::Value::U32Alt(786))] {
+            recipe.fields.push((k.into(), v));
+        }
+        files.insert("data/recipe/15.y3d".into(), yo3_proto::frame(&recipe.encode()));
+        let empty = with_texts(&[0u8; 8], &[]).unwrap();
+        for lang in LANGUAGES { files.insert(format!("data/text/txttbl_{lang}.bin"), empty.clone()); }
+        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9] };
+        let added = Added { official_decks: vec![deck.clone()], ..Default::default() };
+        let read = |name: &str| files.get(name).cloned();
+        let out: HashMap<String, Vec<u8>> = catalogue_file(&read, &added).unwrap().into_iter()
+            .chain(official_deck_files(&read, &added).unwrap()).chain(text_files(&read, &added).unwrap()).collect();
+        // The recipe: the template's other fields, the deck's id, texts, row and cards (rows big-endian, as the game's).
+        let r = yo3_proto::decode_file(&out["data/recipe/903.y3d"]).unwrap();
+        assert_eq!(r.get("deck_id").and_then(yo3_proto::Value::as_u32), Some(903));
+        assert_eq!(r.get("deck_type").and_then(yo3_proto::Value::as_u32), Some(2));
+        assert_eq!(r.get("pbin_no").and_then(yo3_proto::Value::as_u32), Some(3003));
+        assert_eq!(r.get("name_id"), Some(&yo3_proto::Value::text("24206")));
+        assert_eq!(r.get("discription_id"), Some(&yo3_proto::Value::text("24207")));
+        assert_eq!(r.get("main"), Some(&yo3_proto::Value::Bin([0u8, 7].repeat(40))));
+        assert_eq!(r.get("extra"), Some(&yo3_proto::Value::Bin(vec![0, 9])));
+        // The catalogue row: kind 5, `a` the recipe id.
+        let at = 4 + 8 * 3003;
+        assert_eq!(&out["data/extra/yo3pbininfo.bin"][at..at + 8], &[0xBB, 0x0B, 0, 5, 0x87, 0x03, 0, 0]);
+        // The texts in every language.
+        let texts = crate::parse_texts(&out["data/text/txttbl_E.bin"]);
+        assert_eq!((texts[&24206].as_str(), texts[&24207].as_str()), ("Blue-Eyes", "Dragons."));
+        // A taken row, a slot twice, a short deck: refused.
+        let mut taken = files["data/extra/yo3pbininfo.bin"].clone();
+        taken[at + 3] = 1;
+        assert!(with_recipe_catalogue(&taken, &[deck.clone()]).unwrap_err().contains("not free"));
+        assert!(check_official_decks(&[deck.clone(), deck.clone()]).is_err());
+        assert!(check_official_decks(&[OfficialDeck { main: vec![7; 39], ..deck.clone() }]).is_err());
+        assert!(catalogue_file(&read, &Added::default()).unwrap().is_empty());
+    }
+
+    #[test]
     fn avatar_files_are_the_games_copies_the_manifest_and_the_catalogue() {
         let mut files = game();
         let material = |textures: &[&str]| crate::mdl::Top::Material(b"hair".to_vec(), crate::mdl::Material {
@@ -1824,7 +1985,8 @@ mod tests {
         assert!(out.contains_key("data/avatar/other.png"));
         assert!(out["data/avatar/mh9000.png"].starts_with(&[0x89, b'P', b'N', b'G']));
         assert_eq!(String::from_utf8_lossy(&out["data/avatar/items.txt"]).lines().last(), Some("item 50 1 21 mh900 mh9000"));
-        assert_eq!(out["data/extra/yo3pbininfo.bin"][4 + 8 * 50 + 3], 1);
+        let catalogue: HashMap<String, Vec<u8>> = catalogue_file(&|name| files.get(name).cloned(), &added).unwrap().into_iter().collect();
+        assert_eq!(catalogue["data/extra/yo3pbininfo.bin"][4 + 8 * 50 + 3], 1);
         assert!(avatar_files(&|_| None, &added).is_err(), "a game without the part's files");
         assert!(avatar_files(&|_| None, &Added::default()).unwrap().is_empty());
         // The names go into every language's texts.

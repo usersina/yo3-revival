@@ -86,6 +86,8 @@ ANIME_TABLE = os.path.join(ENGINE, 'anime', 'cards.tsv')
 OUT = os.path.join(ENGINE, 'added-cards.json')
 NPCS = os.path.join(ENGINE, 'added', 'npcs')     # one file per NPC: tools/engine/npcs.py
 AVATAR_ITEMS = os.path.join(ENGINE, 'added', 'avatar-items.json')
+DECKS = os.path.join(ENGINE, 'added', 'decks')     # one file per official deck: NN-name.json (docs/npc-decks.md)
+DECK_FIELDS = {'$schema', 'name', 'description', 'deck', 'extra'}
 FORMAT = 'yo3-added-cards'
 STAT_MAX = 0x1FE * 10  # nine bits of tens; 0x1FF is the client's "?"
 FIRST_ROW = 4834
@@ -661,6 +663,12 @@ def build():
         for key, value in npcs.load(NPCS).items():
             if value:
                 doc[key] = value
+    # The official decks (engine/added/decks/NN-name.json): card names resolved to CARD_Prop rows (a game card by the
+    # client's English name, its lowest row; an added card by its row), printed cards only.
+    if os.path.isdir(DECKS):
+        decks = official_decks(rows, out)
+        if decks:
+            doc['official_decks'] = decks
     # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md): the file's own items and the
     # items of its character sets, which are also carried as sets (an NPC's figure `avatar:set=NAME` wears them).
     if os.path.isfile(AVATAR_ITEMS):
@@ -671,6 +679,61 @@ def build():
         if sets:
             doc['character_sets'] = sets
     return doc
+
+
+def client_card_names(rows):
+    """The client's English card name -> its lowest CARD_Prop row (CARD_Indx_E: a name offset per row into CARD_Name_E)."""
+    index, names = ypk_file('data/bin#/CARD_Indx_E.bin'), ypk_file('data/bin#/CARD_Name_E.bin')
+    out = {}
+    for row, (a, _) in enumerate(rows):
+        if not a & 0x3FFF or row * 8 + 4 > len(index):
+            continue
+        at = end = struct.unpack_from('<I', index, row * 8)[0]
+        while end + 1 < len(names) and names[end:end + 2] != b'\0\0':
+            end += 2
+        out.setdefault(names[at:end].decode('utf-16le', 'replace'), row)
+    return out
+
+
+def official_decks(rows, cards):
+    """engine/added/decks/NN-name.json as yo3_data::added::OfficialDeck: slot NN, name, description, main and extra as
+    CARD_Prop rows. Raises SystemExit naming every problem (a field, an unknown or anime-only card, a size)."""
+    by_name = client_card_names(rows)
+    added = {c['name']: c['row'] for c in cards if not c.get('anime_only')}
+    anime = {c['name'] for c in cards if c.get('anime_only')}
+    out, problems, slots = [], [], set()
+    for file in sorted(os.listdir(DECKS)):
+        if not file.endswith('.json'):
+            continue
+        where = f'engine/added/decks/{file}'
+        head = file.split('-', 1)[0]
+        if not head.isdigit() or not 1 <= int(head) <= 99 or int(head) in slots:
+            problems.append(f'{where}: the name starts with a free slot, 01-99')
+            continue
+        slots.add(int(head))
+        with open(os.path.join(DECKS, file), encoding='utf-8') as f:
+            d = json.load(f)
+        if set(d) - DECK_FIELDS or not {'name', 'description', 'deck'} <= set(d):
+            problems.append(f'{where}: fields {sorted(d)} (name, description, deck, extra)')
+            continue
+        lists = {}
+        for key in ('deck', 'extra'):
+            lists[key] = []
+            for name in d.get(key, []):
+                row = by_name.get(name, added.get(name))
+                if row is None:
+                    problems.append(f'{where}: {name!r} ' + ('is anime-only' if name in anime else 'is no card the server knows (a game card by the client\'s spelling: tools/engine/card-pool.py)'))
+                else:
+                    lists[key].append(row)
+        if not 40 <= len(d['deck']) <= 60 or len(d.get('extra', [])) > 15:
+            problems.append(f'{where}: {len(d["deck"])} main and {len(d.get("extra", []))} extra cards (40-60, at most 15)')
+        deck = {'slot': int(head), 'name': d['name'], 'description': d['description'], 'main': lists['deck']}
+        if lists['extra']:
+            deck['extra'] = lists['extra']
+        out.append(deck)
+    if problems:
+        raise SystemExit('engine/added/decks:\n  ' + '\n  '.join(problems))
+    return out
 
 
 # What the client's tables take (yo3_data::added's NEW_* ranges and tools/mod/avatar-items-logic.h): a category's styles

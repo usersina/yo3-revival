@@ -117,12 +117,12 @@ pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added
         // A custom NPC's body keeps its own folder: `data/model/np025/np0050.png` -> `model/np025/np0050.png`.
         // Its portrait and faces likewise: `npc/npcsel025.png`, `face/np025f0.png`. A new avatar item's files, its manifest and
         // the item catalogue: `avatar/mh900.mdl`, `avatar/items.txt`, `extra/yo3pbininfo.bin`. Revival's screens made from
-        // the game's movies (#97): `gfx/yo3_tag_team.swf`.
+        // the game's movies (#97): `gfx/yo3_tag_team.swf`. Our official decks' recipes: `recipe/901.y3d`.
         let (sub, leaf) = match name.strip_prefix("data/model/").and_then(|rest| rest.split_once('/')) {
             Some((folder, leaf)) => (folder, leaf),
             None => ("", name.rsplit('/').next().unwrap_or(name)),
         };
-        let at = match ["regulation", "pack", "text", "model", "npc", "face", "avatar", "extra", "gfx"].into_iter().find(|kind| name.starts_with(&format!("data/{kind}/"))) {
+        let at = match ["regulation", "pack", "recipe", "text", "model", "npc", "face", "avatar", "extra", "gfx"].into_iter().find(|kind| name.starts_with(&format!("data/{kind}/"))) {
             Some(kind) => staging.join(kind),
             None => staging.clone(),
         };
@@ -409,6 +409,8 @@ mod tests {
         let done = prepare(&dir, &game, &quasar(), None).unwrap();
         let folder = done.folder.unwrap();
         assert!(folder.join("pack/300.y3a").is_file() && folder.join("text/txttbl_E.bin").is_file());
+        // The official decks' recipes where the DLL opens them (added-cards-logic.h: `recipe/<id>.y3d`), and the catalogue.
+        assert!(folder.join("recipe/901.y3d").is_file() && !folder.join("901.y3d").exists() && folder.join("extra/yo3pbininfo.bin").is_file());
         let (w, h, _) = crate::art::decode_png(std::io::Cursor::new(std::fs::read(folder.join("img/pack/YO3_ANIME_1.png")).unwrap())).unwrap();
         assert_eq!((w, h), (145, 290), "the size of the game's pack pictures");
         let _ = std::fs::remove_dir_all(&dir);
