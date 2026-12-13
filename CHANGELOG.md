@@ -32,7 +32,7 @@ Older entries describe their release at the time. For current setup, use the [RE
   lists, Season 16 among them, are still there to pick. Every card and why: the banlist page in the docs.
 - **The official decks on Load Deck's Official tab follow Revival Season.** The God decks hold one copy of their God, with
   Gold Sarcophagus to fetch it (the Ra deck adds Sphere Mode); the Stardust, Red Dragon Archfiend, Blackwing,
-  Red-Eyes, Crystal Beast, Earthbound and Dark Magician decks drop their extra copies of one-of-a-kind or Limited cards.
+  Crystal Beast, Earthbound and Dark Magician decks drop their extra copies of one-of-a-kind or Limited cards.
 - **Nine modern staples join the game**: Ash Blossom & Joyous Spring, Called by the Grave, Pot of Prosperity, Forbidden
   Droplet, Drowning Mirror Force, Trap Trick, Where Arf Thou?, Dimensional Barrier and Borreload Savage Dragon. Popular
   EDOPro decks import more completely. Borreload Savage Dragon has no usable effect here: both need Link Monsters.

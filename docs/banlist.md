@@ -193,7 +193,6 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Secret Village of the Spellcasters | Floodgates: one copy as a tech card, never a lock built from three. |
 | Mass Driver | Floodgates: one copy as a tech card, never a lock built from three. |
 | Tempest Magician | Floodgates: one copy as a tech card, never a lock built from three. |
-| Red-Eyes Dark Dragoon | Can't be targeted or destroyed and negates repeatedly: at one copy it is a boss, not a plan. |
 | Hot Red Dragon Archfiend King Calamity | Stops the opponent activating anything for the turn. |
 | Maxx "C" | Punishes every big summoning turn; one copy keeps it a tech card. |
 | Soul Charge | Draw and revival power the era never had. |
