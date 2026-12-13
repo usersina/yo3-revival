@@ -15,6 +15,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## v0.1.61 (2026-12-13)
 
+- **Rename and delete your decks in Desktop.** Settings → Singleplayer → Your data → EDOPro decks, and Decks… on a
+  Multiplayer server: each deck has a pencil to rename it right in its line (a name the game can't use, or one you already
+  have, is said as you type) and a bin that deletes it after asking. The game shows the change from your next PLAY, on
+  every PC you play on: a deck deleted on one PC no longer comes back from another.
+- **Deck names up to 32 characters in the game.** Edit Deck's New and Save took only 15, cutting names such as
+  "Blue-Eyes Chaos MAX Dragon Deck". The lists still show a long name cut at their edge.
 - **An imported EDOPro deck says which cards it left out, and why.** Before, it listed bare passcodes. Now it names
   each card: a Link, Xyz or Pendulum Monster the game can't show, or a card printed after the game that this server
   hasn't added (Infinite Impermanence...).
