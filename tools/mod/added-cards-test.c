@@ -56,6 +56,7 @@ int main(void) {
     assert(yo3_added_screen_path("C:/x", "data/gfx/yo3_tag_team.swf", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_tag_team.swf"));
     assert(yo3_added_screen_path("C:/x", "data/gfx/yo3_tag_logo.png", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_tag_logo.png"));
     assert(yo3_added_screen_path("C:/x", "data/gfx/kaiba_main.swf", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_kaiba_main.swf"));
+    assert(yo3_added_screen_path("C:/x", "data/gfx/deck_edit_regist.swf", out, sizeof out) && !strcmp(out, "C:/x/gfx/yo3_deck_edit_regist.swf"));
     assert(!yo3_added_screen_path("C:/x", "data/gfx/main.swf", out, sizeof out));
     assert(!yo3_added_screen_path("C:/x", "data/gfx/yo3_tag.txt", out, sizeof out));
     assert(!yo3_added_screen_path("C:/x", "data/gfx/yo3_../../x.png", out, sizeof out));

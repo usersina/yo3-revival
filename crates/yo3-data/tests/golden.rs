@@ -218,3 +218,23 @@ fn the_client_has_flags_for_two_hundred_countries() {
     assert_eq!((codes[0].as_str(), codes[15].as_str(), codes[143].as_str(), codes[170].as_str()), ("AL", "DE", "JP", "US"));
     assert_eq!(codes[110], "TN");
 }
+
+#[test]
+fn the_save_dialogs_deck_name_takes_32_characters() {
+    // Edit Deck's Save dialog (deck_edit_regist.swf): the game's name field takes 15 characters; the launcher's copy
+    // (yo3_data::added::screen_files) takes DECK_NAME_MAX, the rest of the movie as it was.
+    let dir = need_game!();
+    let ypk = Ypk::open(dir.join("package/data002.ypk")).unwrap();
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let game = read("data/gfx/deck_edit_regist.swf").expect("the Save dialog's movie");
+    let files = yo3_data::added::screen_files(&read).unwrap();
+    let (_, ours) = files.iter().find(|(n, _)| n == "data/gfx/yo3_deck_edit_regist.swf").expect("made");
+    let (before, after) = (yo3_data::swf::parse(&game).unwrap(), yo3_data::swf::parse(ours).unwrap());
+    assert_eq!(before.tags.len(), after.tags.len());
+    let changed: Vec<(usize, Vec<u8>, Vec<u8>)> = before.tags.iter().zip(&after.tags).enumerate().filter(|(_, (a, b))| a != b)
+        .map(|(i, (a, b))| (i, a.body.clone(), b.body.clone())).collect();
+    assert_eq!(changed.len(), 1, "one tag: the name field's definition");
+    let (_, old, new) = &changed[0];
+    let at = old.iter().zip(new).position(|(a, b)| a != b).unwrap();
+    assert_eq!((&old[at..at + 2], &new[at..at + 2]), (&[15u8, 0][..], &yo3_data::added::DECK_NAME_MAX.to_le_bytes()[..]));
+}

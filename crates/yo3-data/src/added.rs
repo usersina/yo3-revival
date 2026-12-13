@@ -867,15 +867,26 @@ pub const KAIBA_TAG_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/kai
 /// Revival's screens made from the game's own movies (crate::swf), served by the connection DLL: the Tag Duel Hall's
 /// team screen (`data/gfx/yo3_tag_team.swf`: Kaiba Corporation's movie with our script as its timeline) and Kaiba
 /// Corporation itself with the hall's start added (`data/gfx/yo3_kaiba_main.swf`, served for the game's
-/// `kaiba_main.swf`). Nothing without the game's movie.
+/// `kaiba_main.swf`), and Edit Deck's Save dialog taking deck names of [`DECK_NAME_MAX`] characters
+/// (`data/gfx/yo3_deck_edit_regist.swf`, served for the game's `deck_edit_regist.swf`). Each needs the game's movie.
 pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let Some(kaiba) = read("data/gfx/kaiba_main.swf") else { return Ok(vec![]) };
-    let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
-    let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
-    let mut out = vec![("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)];
-    out.extend(TAG_TEAM_PICTURES.iter().chain(&MAP_PICTURES).map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
+    let mut out = vec![];
+    if let Some(kaiba) = read("data/gfx/kaiba_main.swf") {
+        let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
+        let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
+        out.extend([("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)]);
+        out.extend(TAG_TEAM_PICTURES.iter().chain(&MAP_PICTURES).map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
+    }
+    if let Some(regist) = read("data/gfx/deck_edit_regist.swf") {
+        let longer = crate::swf::with_text_limit(&regist, "_root.deck_name_s", DECK_NAME_MAX).map_err(|e| format!("Edit Deck's Save dialog: {e}"))?;
+        out.push(("data/gfx/yo3_deck_edit_regist.swf".to_string(), longer));
+    }
     Ok(out)
 }
+
+/// The characters a deck's name takes in Edit Deck's Save dialog: the game's 15 cut names such as "Blue-Eyes Chaos MAX
+/// Dragon Deck" (the official decks' reach 28). The server keeps 64 bytes (`front::MAX_DECK_NAME`).
+pub const DECK_NAME_MAX: u16 = 32;
 
 /// The team screen's pictures (#97, the owner's design: tools/mod/art/tag-duel/, the project's own art), loaded by the
 /// screen beside it as `yo3_NAME.png` (the DLL serves `data/gfx/yo3_*.png` from the launcher's folder).

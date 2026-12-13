@@ -770,6 +770,16 @@ serves `data/gfx/yo3_*.swf` and, for `data/gfx/kaiba_main.swf`, our copy. A movi
 over it): the hall polls `hitTest` with a Mouse listener. The map tells its movie the 1024×600 frame with `setH600(true)`,
 which moves `bg_menu` to y 38; the team screen reads that for its 600-pixel layout.
 
+**Edit Deck's Save dialog** (`deck_edit_regist.swf`, New and Save's name and comment) defines the deck name as a
+DefineEditText (character 178, variable `_root.deck_name_s`, placed unnamed in sprite 181) with MaxLength 15, so the
+dialog cut names such as "Blue-Eyes Chaos MAX Dragon Deck"; the comment takes 240. The field has no instance name, so the
+DLL can't reach it as a path: since v0.1.61 the launcher writes the game's movie with that MaxLength at 32
+(`yo3_data::swf::with_text_limit`, `added::DECK_NAME_MAX`, among `screen_files`) and the DLL's file redirect serves it for
+`data/gfx/deck_edit_regist.swf`. Live (2026-12-13, a scratch server): New took the 31-character name, the game wrote
+`Blue-Eyes Chaos MAX Dragon Deck.y3d`, and its upload reached the server whole (the wire reads 64 bytes, `MAX_DECK_NAME`).
+The game's own code takes the longer name; the Save and Load Deck lists draw it cut at their column ("Blue-Eyes Chaos MAX
+Dragon D"), as text only. A name of wide characters can pass the server's 64 bytes, which then cuts it.
+
 **The two tiles the game never finished**, `btn5` (the Arcade: text 11004, help 11024 "Play a minigame.") and `btn6`
 (the Team Meeting Place: 11007, help 11027 "Exchange information with a team member."): `sisetuStart` wires only
 `btn0`-`btn4` and `btn7`, their `sw` frames `btn5`/`btn6` have the larger tile and an empty balloon, and the game

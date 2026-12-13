@@ -126,6 +126,42 @@ pub fn with_script(game: &[u8], ours: &[u8]) -> Result<Vec<u8>, String> {
     Ok(write(&movie))
 }
 
+/// DefineEditText, a text field's definition.
+const DEFINE_EDIT_TEXT: u16 = 37;
+
+/// Where a DefineEditText body keeps its MaxLength (a u16), when it has one, and its variable name (Adobe's SWF 8
+/// specification: CharacterID, Bounds, two bytes of flags, then FontID, FontClass, FontHeight, TextColor and MaxLength
+/// each when flagged, the layout when flagged, then VariableName).
+fn edit_text_fields(body: &[u8]) -> Option<(Option<usize>, &[u8])> {
+    let mut at = 2 + rect_len(*body.get(2)?);
+    let (a, b) = (*body.get(at)?, *body.get(at + 1)?);
+    at += 2;
+    let (has_font, has_max, has_color, has_class, has_layout) = (a & 0x01 != 0, a & 0x02 != 0, a & 0x04 != 0, b & 0x80 != 0, b & 0x20 != 0);
+    if has_font { at += 2 }
+    if has_class { at += body.get(at..)?.iter().position(|&c| c == 0)? + 1 }
+    if has_font { at += 2 }
+    if has_color { at += 4 }
+    let max = has_max.then_some(at);
+    if has_max { at += 2 }
+    if has_layout { at += 9 }
+    let rest = body.get(at..)?;
+    Some((max, &rest[..rest.iter().position(|&c| c == 0)?]))
+}
+
+/// The game movie `game` with the text field bound to `variable` taking up to `max` characters (its MaxLength), the rest
+/// as it was: Edit Deck's Save dialog's deck name (`deck_edit_regist.swf`, `_root.deck_name_s`) takes 15.
+pub fn with_text_limit(game: &[u8], variable: &str, max: u16) -> Result<Vec<u8>, String> {
+    let mut movie = parse(game)?;
+    let field = movie.tags.iter().enumerate().filter(|(_, t)| t.code == DEFINE_EDIT_TEXT)
+        .find_map(|(i, t)| edit_text_fields(&t.body).filter(|(_, name)| *name == variable.as_bytes()).map(|(at, _)| (i, at)));
+    match field {
+        Some((i, Some(at))) => movie.tags[i].body[at..at + 2].copy_from_slice(&max.to_le_bytes()),
+        Some((_, None)) => return Err(format!("the text field {variable} has no length limit")),
+        None => return Err(format!("no text field {variable}")),
+    }
+    Ok(write(&movie))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,6 +206,18 @@ mod tests {
         assert_eq!(codes, [39, 12, 26, 12, 1, 12, 1, 0]);
         assert_eq!(made.tags[3].body, [9], "ours, last in the first frame");
         assert_eq!(&made.header[made.header.len() - 2..], &2u16.to_le_bytes(), "its frames as they were");
+    }
+
+    #[test]
+    fn a_text_fields_length_limit_is_raised_by_its_variable() {
+        // CharacterID 7, a RECT of 0-bit fields (one byte), flags HasFont|HasMaxLength|HasTextColor and HasLayout, FontID,
+        // FontHeight, RGBA, MaxLength 15, the layout's 9 bytes, then the variable name.
+        let field = |name: &str| [&[7, 0, 0x00, 0x07, 0x20, 1, 0, 0xF0, 0], &[0xFF; 4][..], &[15, 0], &[0; 9], name.as_bytes(), &[0]].concat();
+        let game = movie(&[(37, &field("_root.other")), (37, &field("_root.deck_name_s")), (1, &[]), (0, &[])], 1);
+        let made = parse(&with_text_limit(&game, "_root.deck_name_s", 32).unwrap()).unwrap();
+        assert_eq!(made.tags[1].body[13..15], [32, 0]);
+        assert_eq!(made.tags[0].body, field("_root.other"), "another field stays");
+        assert!(with_text_limit(&game, "_root.nope", 32).is_err());
     }
 
     #[test]

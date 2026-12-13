@@ -142,11 +142,15 @@ static int yo3_added_npc_path(const char *folder, const char *path, char *out, s
 /* Revival's screens made from the game's movies (#97, yo3_data::added::screen_files): the game's open of
  * `data/gfx/yo3_NAME.swf` becomes `folder/gfx/yo3_NAME.swf` (and of a picture they load, `data/gfx/yo3_NAME.png`, the
  * project's own art from tools/mod/art/, `folder/gfx/yo3_NAME.png`), and of `data/gfx/kaiba_main.swf` the launcher's copy with
- * the Tag Duel Hall's start, `folder/gfx/yo3_kaiba_main.swf` (the caller redirects only when the launcher wrote it). */
+ * the Tag Duel Hall's start, `folder/gfx/yo3_kaiba_main.swf`, and of `data/gfx/deck_edit_regist.swf` (Edit Deck's Save
+ * dialog) the copy whose deck name takes 32 characters, not 15, `folder/gfx/yo3_deck_edit_regist.swf` (the caller
+ * redirects only when the launcher wrote it). */
 static __attribute__((unused)) int yo3_added_screen_path(const char *folder, const char *path, char *out, size_t size) {
     /* Kaiba Corporation itself: the launcher's copy with the hall's tag start added. */
     if (folder && folder[0] && path && !strcmp(path, "data/gfx/kaiba_main.swf"))
         return yo3_added_join(folder, "gfx", "yo3_kaiba_main.swf", out, size);
+    if (folder && folder[0] && path && !strcmp(path, "data/gfx/deck_edit_regist.swf"))
+        return yo3_added_join(folder, "gfx", "yo3_deck_edit_regist.swf", out, size);
     if (!folder || !folder[0] || !path || strncmp(path, "data/gfx/yo3_", 13)) return 0;
     const char *leaf = path + 9;
     size_t n = strlen(leaf);
