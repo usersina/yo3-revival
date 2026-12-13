@@ -131,6 +131,15 @@ fn every_card_loads_as_the_client_shows_it(game: &GameData, mut engine: Engine, 
         if !scripts.is_empty() && !vanilla {
             problems.push(format!("{cid} {name}: no script {scripts:?}"));
         }
+        // A Spell or Trap of the Fusion type (the anime Fusion Spells: Red-Eyes Black Dragon Sword...): the core keeps any
+        // card with that type in the Extra Deck (field::add_card), so the client must too.
+        if kind & TYPE_MONSTER == 0 && kind & 0x40 != 0 {
+            let original = game.cards.by_cid(cid).unwrap();
+            let shown = profile.as_ref().and_then(|p| p.targets.values().find(|t| t.cid == cid));
+            if !shown.map_or(original.extra_deck(), |t| t.extra_deck()) {
+                problems.push(format!("{cid} {name}: the engine keeps this Fusion-type card ({kind:#x}) in the Extra Deck, the client doesn't"));
+            }
+        }
         if kind & TYPE_MONSTER != 0 && kind & TYPE_TOKEN == 0 {
             let original = game.cards.by_cid(cid).unwrap();
             // What the client shows: the profile's row for a card it rewrites, else the client's own.

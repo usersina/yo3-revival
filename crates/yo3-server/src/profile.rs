@@ -212,6 +212,9 @@ pub struct Target {
     pub genre: u64,
     pub atk: Stat,
     pub def: Stat,
+    /// Whether the engine keeps the card in the Extra Deck: an Extra Deck kind, or any card with the Fusion type, as the
+    /// anime Fusion Spells (Red-Eyes Black Dragon Sword) are (the core's `field::add_card`).
+    pub extra: bool,
     pub text: Option<String>,
     /// What the profile changes from the client's own row (see [`AnimeData::differs`]).
     pub differs: Vec<String>,
@@ -233,7 +236,7 @@ impl Target {
     }
     /// Whether the card belongs in the Extra Deck as the profile has it.
     pub fn extra_deck(&self) -> bool {
-        extra_kind(self.kind())
+        self.extra
     }
     /// What the duel's card info shows: the profile's data for the Konami id.
     pub fn stats(&self) -> crate::translate::CardStats {
@@ -391,7 +394,8 @@ impl Profile {
             }
             // The game's text panel names an anime card as one: its own line above the anime text.
             let text = (!data.text.is_empty()).then(|| format!("{}\n{}", data.tag, data.text));
-            targets.insert(card.row, Target { row: card.row, cid: card.cid, anime: data.code, words: [a, b], original: card.words, genre: card.genre, atk, def, text, differs: data.differs.clone() });
+            targets.insert(card.row, Target { row: card.row, cid: card.cid, anime: data.code, words: [a, b], original: card.words, genre: card.genre, atk, def,
+                extra: extra_kind(kind) || data.ty & T_FUSION != 0, text, differs: data.differs.clone() });
         }
         skipped.sort_unstable();
         skipped.dedup();
@@ -678,6 +682,18 @@ mod tests {
         assert_eq!(t.kind(), 13, "a Spell");
         assert_eq!(t.words[1] >> 16 & 7, 5, "a Quick-Play Spell");
         assert_eq!((t.words[1] >> 8 & 15, t.words[1] >> 19 & 31), (8, 23), "the type line reads a Spell's attribute and race, not the Trap's");
+    }
+
+    #[test]
+    fn a_fusion_spell_stays_an_extra_deck_card_as_the_engine_keeps_it() {
+        // Red-Eyes Black Dragon Sword: the game's Fusion; the anime card an Equip Spell with the Fusion type (0x40042),
+        // which the core keeps in the Extra Deck (field::add_card): a Spell to the client, an Extra Deck card to the deck check.
+        let game = [card(11891, 4510, [3500, 2000], [3, 7, 1, 13], 0)];
+        let data = HashMap::from([(4510, anime(0x40042, 0, 0, 0, 0, 0))]);
+        let (profile, _) = Profile::build("anime", &game, &data);
+        let t = profile.target(11891).unwrap();
+        assert_eq!((t.kind(), t.words[1] >> 16 & 7), (13, 3), "an Equip Spell");
+        assert!(t.extra_deck() && profile.extra_deck(11891, false));
     }
 
     #[test]
