@@ -110,6 +110,10 @@ pub struct Player {
     pub counters: BTreeMap<String, u32>,
     /// The player deleted the starter deck in Edit Deck (0x1F50): the deck list no longer brings it back (#85).
     pub starter_deleted: bool,
+    /// The names of decks the player renamed or deleted (Desktop, or Edit Deck's delete) that no deck of theirs holds now,
+    /// oldest first: each launcher removes those files from the game's deck folder before the game starts, so a deck
+    /// gone on one PC is gone on every PC (`deck_ops::launcher_decks`, `ydk::rename`).
+    pub removed_decks: Vec<String>,
 }
 
 /// The client language a session starts with (0x1F48 lang 1).
@@ -190,6 +194,7 @@ impl Player {
             counters: BTreeMap::new(),
             country: String::new(),
             starter_deleted: false,
+            removed_decks: vec![],
         }
     }
 
@@ -3512,17 +3517,21 @@ impl FrontSession {
     }
 
     /// Changes the selected player's uploaded decks, here and in the accounts.
-    fn change_uploaded(&mut self, change: impl Fn(&mut Vec<Deck>)) {
+    /// `gone`: a deck the editor deleted, noted for the player's other PCs (`Player::removed_decks`); a name a deck holds
+    /// again is no longer noted.
+    fn change_uploaded(&mut self, gone: Option<&str>, change: impl Fn(&mut Vec<Deck>)) {
         let Some(at) = self.selected else { return };
         let mut decks = self.uploaded_decks();
         change(&mut decks);
+        let starter = self.world.starter_deck.clone();
+        let note = |p: &mut Player| { p.uploaded.clone_from(&decks); crate::ydk::note_removed(p, gone, starter.as_ref()) };
         if let Some(d) = &self.directory
-            && let Err(why) = d.locked().update_player(self.account.players[at].player_id, |p| p.uploaded.clone_from(&decks))
+            && let Err(why) = d.locked().update_player(self.account.players[at].player_id, note)
         {
             tracing::warn!("uploaded decks not kept: {why}");
             return;
         }
-        self.account.players[at].uploaded = decks;
+        note(&mut self.account.players[at]);
     }
 
     /// A deck the player picked at Select Deck or saved in Edit Deck: kept by name (a newer upload replaces it and is
@@ -3533,7 +3542,7 @@ impl FrontSession {
         if deck.name.is_empty() || deck.main.is_empty() || given {
             return;
         }
-        self.change_uploaded(|decks| {
+        self.change_uploaded(None, |decks| {
             decks.retain(|d| d.name != deck.name);
             decks.push(deck.clone());
             keep_newest(decks);
@@ -3553,7 +3562,7 @@ impl FrontSession {
             }
             self.account.players[at].starter_deleted = true;
         }
-        self.change_uploaded(|decks| decks.retain(|d| d.name != name));
+        self.change_uploaded(Some(name), |decks| decks.retain(|d| d.name != name));
     }
 
     /// Select Player's create 0x1F4A {pindex, pname} (builder 0x4F2D50) -> 0x2262, after which the client lists its

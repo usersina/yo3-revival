@@ -1,6 +1,7 @@
 //! EDOPro decks for a player (`crate::ydk`) through the admin API: `decks` lists the player's decks, `export-deck`
 //! writes one as a `.ydk` file and a `ydke://` link, `import-deck` keeps a `.ydk` file or link as one of the player's
-//! uploaded decks, so it is in Load Deck's list the next time the game asks for it. A player is named, else the first
+//! uploaded decks, so it is in Load Deck's list the next time the game asks for it; `rename-deck` and `delete-deck` change
+//! one (`ydk::rename`, `ydk::delete`). A player is named, else the first
 //! player of the server (your own server in Desktop). Players on a friend's server use TLS operation 8 instead.
 use serde_json::{Value, json};
 use crate::{lock::Locked, logins::Role, store::{self, AuditRow, Receipt}, ydk::{self, Passcodes}};
@@ -70,6 +71,38 @@ impl Api {
         let result = kept.json(&player_name);
         let row = AuditRow { at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true), actor: identity.by, origin: origin.into(), op: operation.clone(),
             target: op.target(), before: None, after: Some(json!({ "deck": kept.deck.name, "cards": kept.deck.cards().count() })), detail: Some(json!({ "request_id": id })) };
+        let receipt = Receipt { operation, input: hash, result: result.clone() };
+        match &self.data_dir {
+            Some(dir) => store::together(dir, || { next.persist()?; store::audit(dir, &row)?; store::put_receipt(dir, &identity.scope, id, &receipt) }).map_err(MutationError::persistence)?,
+            None => { self.memory.locked().push(row); self.receipts.locked().insert((identity.scope, id.into()), receipt); }
+        }
+        *d = next;
+        Ok(result)
+    }
+
+    /// `rename-deck` or `delete-deck`: the player's deck changed (`ydk::rename`, `ydk::delete`), in one commit with the
+    /// audit row and the receipt.
+    pub(super) fn change_deck(&self, op: &Op, id: &str, actor: Actor<'_>, origin: &str) -> Result<Value, MutationError> {
+        validate_id(id)?;
+        let (player, deck, new) = match op {
+            Op::RenameDeck { player, deck, name } => (player.as_deref(), deck.as_str(), Some(name.as_str())),
+            Op::DeleteDeck { player, deck } => (player.as_deref(), deck.as_str(), None),
+            _ => return Err(invalid("not a deck change")),
+        };
+        let starter = self.starter();
+        let mut d = self.accounts.locked();
+        let identity = actor.resolve(&d, Role::Admin)?;
+        let operation = op.name(); let hash = fingerprint(op)?;
+        if let Some(result) = self.replay::<Value>(&identity.scope, id, &operation, &hash)? { return Ok(result) }
+        let (player_id, player_name) = Self::deck_player(&d, player).ok_or_else(missing)?;
+        let mut sentence = String::new();
+        let mut next = d.prepare_player(player_id, |p| {
+            sentence = match new { Some(name) => ydk::rename(p, starter.as_ref(), deck, name), None => ydk::delete(p, starter.as_ref(), deck) }?;
+            Ok(())
+        }).map_err(invalid)?;
+        let result = json!({ "player": player_name, "deck": deck, "name": new.map(str::trim), "message": sentence });
+        let row = AuditRow { at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true), actor: identity.by, origin: origin.into(), op: operation.clone(),
+            target: op.target(), before: Some(json!({ "deck": deck })), after: new.map(|n| json!({ "deck": n.trim() })), detail: Some(json!({ "request_id": id })) };
         let receipt = Receipt { operation, input: hash, result: result.clone() };
         match &self.data_dir {
             Some(dir) => store::together(dir, || { next.persist()?; store::audit(dir, &row)?; store::put_receipt(dir, &identity.scope, id, &receipt) }).map_err(MutationError::persistence)?,

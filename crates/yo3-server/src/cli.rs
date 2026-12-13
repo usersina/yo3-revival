@@ -214,6 +214,20 @@ pub enum Admin {
         #[arg(long)] name: Option<String>,
         #[arg(long)] request_id: Option<String>,
     },
+    /// Rename one of PLAYER's decks (the first player when none) to NAME: each PC the player uses removes the old name's
+    /// file and writes the new one at the game's next start.
+    RenameDeck {
+        deck: String,
+        name: String,
+        #[arg(long)] player: Option<String>,
+        #[arg(long)] request_id: Option<String>,
+    },
+    /// Delete one of PLAYER's decks (the first player when none), from every PC the player uses at the game's next start.
+    DeleteDeck {
+        deck: String,
+        #[arg(long)] player: Option<String>,
+        #[arg(long)] request_id: Option<String>,
+    },
     /// Write one of PLAYER's decks as an EDOPro .ydk file (to OUT, else printed) and print its ydke:// link.
     ExportDeck {
         deck: String,

@@ -2,6 +2,7 @@
 //! YO3 Revival, the player's launcher. The window is built from the skin kit (`yo3-skin`); everything it does with
 //! the game, the server and the disk lives in this crate's library (`yo3_desktop`).
 mod app;
+mod deck_lines;
 mod error_presentation;
 mod external;
 mod help;

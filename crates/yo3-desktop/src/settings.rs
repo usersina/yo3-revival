@@ -165,6 +165,15 @@ pub enum Message {
     DeckImported(Result<Option<String>, String>),
     ExportDeck(String),
     DeckExported(Result<Option<String>, String>),
+    /// The pencil on a deck: Some makes its line a field, None takes it back; the name typed; the check (or Enter).
+    RenameDeck(Option<String>),
+    RenameDraft(String),
+    KeepDeckName,
+    DeckRenamed(Result<String, String>),
+    /// The bin on a deck: Some asks in a dialog, None takes the question back.
+    DeleteDeckAsk(Option<String>),
+    DeleteDeck(String),
+    DeckDeleted(Result<String, String>),
     /// Banlists (#77): your own on your own server, Import… (an EDOPro lflist.conf), the one to export or delete.
     BanlistsRead(Result<Vec<String>, String>),
     ImportBanlist,
@@ -256,6 +265,10 @@ pub struct State {
     banlists: Vec<String>,
     /// The banlist whose Delete waits for a yes under its line.
     confirm_banlist: Option<String>,
+    /// The deck whose line is a field for its new name.
+    renaming: Option<crate::deck_lines::Renaming>,
+    /// The deck whose Delete waits for a yes in a dialog.
+    confirm_deck: Option<String>,
     show_decks: bool,
     show_banlists: bool,
     licences: bool,
@@ -311,7 +324,7 @@ The full licences come with YO3 Revival, in its notices folder.";
 impl State {
     pub fn new(ctx: &Ctx, section: Section) -> Self {
         Self { section, note: None, leaving: None, busy: None, direct: Direct::Unknown, prefix: ctx.settings.wine_prefix.clone(), wine: ctx.settings.wine_binary.clone(),
-            confirm_reset: false, confirm_game_reset: false, confirm_unlock: false, collection: None, decks: vec![], banlists: vec![], confirm_banlist: None, show_decks: false, show_banlists: false, licences: false, update: None, shortcut: yo3_desktop::shortcut::exists(),
+            confirm_reset: false, confirm_game_reset: false, confirm_unlock: false, collection: None, decks: vec![], banlists: vec![], confirm_banlist: None, renaming: None, confirm_deck: None, show_decks: false, show_banlists: false, licences: false, update: None, shortcut: yo3_desktop::shortcut::exists(),
             moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, destiny: None, defense: None, debug: None, revival: None, dialog: None, offer_when_counted: false, minds: minds::State::default() }
     }
 
@@ -324,8 +337,9 @@ impl State {
 
     /// Whether Settings' own dialog is open: Escape closes it before it leaves Settings.
     /// A dialog of Settings' own is open: the card pictures' offer, or a question before something that can't be undone.
-    pub fn has_dialog(&self) -> bool { self.dialog.is_some() || self.confirming() || self.minds.dialog.is_some() }
-    fn confirming(&self) -> bool { self.confirm_reset || self.confirm_unlock || self.confirm_game_reset || self.confirm_banlist.is_some() }
+    /// A deck's line being renamed counts too: Escape takes the rename back first.
+    pub fn has_dialog(&self) -> bool { self.dialog.is_some() || self.confirming() || self.minds.dialog.is_some() || self.renaming.is_some() }
+    fn confirming(&self) -> bool { self.confirm_reset || self.confirm_unlock || self.confirm_game_reset || self.confirm_banlist.is_some() || self.confirm_deck.is_some() }
 
     /// The first tasks: what direct start is like now, and how many anime pictures there are.
     pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_anime(ctx), self.read_destiny(ctx), self.read_defense(ctx), self.read_debug(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx), self.minds.start(ctx).map(Message::Minds)]) }
@@ -395,13 +409,14 @@ impl State {
         ]))
     }
 
-    /// Your decks, when shown: each one's download saves it for EDOPro.
-    fn deck_lines(&self) -> Option<Element<'_, Message>> {
+    /// Your decks, when shown: Rename, Save it for EDOPro and Delete (`deck_lines`); Rename and Delete wait for the game
+    /// to close, or it would save the old deck back.
+    fn deck_lines(&self, playing: bool) -> Option<Element<'_, Message>> {
         if self.decks.is_empty() || !self.show_decks { return None }
-        let idle = self.busy.is_none();
-        Some(Self::lines(&self.decks, Icon::Copy, |deck| vec![
-            yo3_skin::icon_button(Icon::Save, idle.then(|| Message::ExportDeck(deck.clone())), "Save it for EDOPro", false),
-        ]))
+        let on = crate::deck_lines::Actions { rename: Message::RenameDeck, draft: Message::RenameDraft, keep: Message::KeepDeckName,
+            export: Message::ExportDeck, delete: |deck| Message::DeleteDeckAsk(Some(deck)) };
+        Some(container(crate::deck_lines::lines(&self.decks, self.renaming.as_ref(), self.busy.is_none(), !playing, on))
+            .padding(iced::Padding { left: 4.0, ..iced::Padding::ZERO }).into())
     }
 
     /// The question before something that can't be undone, as a dialog over Settings: what happens, Cancel and the act.
@@ -412,6 +427,10 @@ impl State {
             for action in actions { buttons = buttons.push(action) }
             yo3_skin::dialog(title, None, Message::PicturesDialogClose, width, 210.0, column![text(body).size(15).color(color::INK), Space::new().height(Fill), buttons])
         };
+        if let Some(deck) = &self.confirm_deck {
+            let (title, body) = crate::deck_lines::delete_question(deck);
+            return Some(ask(title, body, vec![pill("Delete", idle.then(|| Message::DeleteDeck(deck.clone())), Kind::Danger, 120, 38)], 470.0));
+        }
         if let Some(name) = &self.confirm_banlist {
             return Some(ask("Delete this banlist?", format!("\"{name}\" is deleted. Players who picked it are back on the server's banlist."),
                 vec![pill("Delete", idle.then(|| Message::DeleteBanlist(name.clone())), Kind::Danger, 120, 38)], 470.0));
@@ -503,7 +522,7 @@ impl State {
         match message {
             Message::Section(section) => {
                 let recount = self.recounts_on(section);
-                self.section = section; self.note = None; self.confirm_reset = false; self.confirm_game_reset = false;
+                self.section = section; self.note = None; self.confirm_reset = false; self.confirm_game_reset = false; self.renaming = None;
                 // Pictures added or removed by hand while Settings was open show when Game is opened again.
                 if recount { return self.count_pictures(ctx) }
             }
@@ -601,6 +620,8 @@ impl State {
                 return self.read_collection(ctx);
             }
             Message::DecksRead(Ok(decks)) => {
+                if self.renaming.as_ref().is_some_and(|r| !decks.contains(&r.old)) { self.renaming = None }
+                if self.confirm_deck.as_ref().is_some_and(|d| !decks.contains(d)) { self.confirm_deck = None }
                 self.decks = decks;
             }
             Message::DecksRead(Err(_)) => self.decks.clear(),
@@ -677,6 +698,46 @@ impl State {
                     let path = file.path().to_path_buf();
                     tokio::task::spawn_blocking(move || backend.export_deck(&settings, &deck, &path).map_err(|e| format!("{e:#}"))).await.map_err(|e| e.to_string())?.map(Some)
                 }, Message::DeckExported);
+            }
+            Message::RenameDeck(deck) => {
+                self.renaming = deck.as_deref().map(crate::deck_lines::Renaming::new);
+                if self.renaming.is_some() {
+                    let field = crate::deck_lines::field_id();
+                    return Task::batch([iced::widget::operation::focus(field.clone()), iced::widget::operation::select_all(field)]);
+                }
+            }
+            Message::RenameDraft(draft) => if let Some(r) = &mut self.renaming { r.draft = draft },
+            Message::KeepDeckName => {
+                let Some(r) = self.renaming.clone().filter(|r| r.ready(&self.decks) && self.busy.is_none() && !playing) else { return Task::none() };
+                let Some(backend) = ctx.backend.clone() else { return Task::none() };
+                let settings = ctx.settings.clone();
+                self.busy = Some("Renaming the deck…");
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || backend.rename_deck(&settings, &r.old, r.draft.trim()).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string()))
+                }, Message::DeckRenamed);
+            }
+            Message::DeckRenamed(result) => {
+                self.busy = None;
+                match result {
+                    Ok(sentence) => { self.renaming = None; self.good(format!("{sentence} The game shows it from your next PLAY.")); return self.read_decks(ctx) }
+                    // The field stays as typed, to try another name.
+                    Err(error) => self.fail(ctx, &format!("Couldn't rename the deck.\n{error}")), // → Details
+                }
+            }
+            Message::DeleteDeckAsk(deck) => self.confirm_deck = deck,
+            Message::DeleteDeck(deck) => {
+                let Some(backend) = ctx.backend.clone() else { return Task::none() };
+                self.confirm_deck = None;
+                if playing { return Task::none() }
+                let settings = ctx.settings.clone();
+                self.busy = Some("Deleting the deck…");
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || backend.delete_deck(&settings, &deck).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string()))
+                }, Message::DeckDeleted);
+            }
+            Message::DeckDeleted(result) => {
+                self.busy = None;
+                match result { Ok(sentence) => { self.good(sentence); return self.read_decks(ctx) } Err(error) => self.fail(ctx, &format!("Couldn't delete the deck.\n{error}")) } // → Details
             }
             Message::DeckExported(result) => {
                 self.busy = None;
@@ -864,7 +925,7 @@ impl State {
             Message::PicturesDialogClose => {
                 self.dialog = None;
                 self.minds.dialog = None;
-                (self.confirm_reset, self.confirm_unlock, self.confirm_game_reset, self.confirm_banlist) = (false, false, false, None);
+                (self.confirm_reset, self.confirm_unlock, self.confirm_game_reset, self.confirm_banlist, self.confirm_deck, self.renaming) = (false, false, false, None, None, None);
             }
             Message::GetPictures => {
                 if self.getting.is_some() { return Task::none() }
@@ -1207,8 +1268,8 @@ impl State {
                     Some(row![yo3_skin::icon_button(Icon::Folder, Some(Message::OpenData), "Open the data folder", false),
                         yo3_skin::icon_button(Icon::History, (!playing).then_some(Message::Restore), "Restore a backup", false),
                         pill("Back up now", self.busy.is_none().then_some(Message::BackUp), Kind::Secondary, 140, 32)].spacing(4).align_y(Center).into()), None),
-                yo3_skin::setting_tip("EDOPro decks", "Import an EDOPro deck (.ydk) into the game's Load Deck, or save one of your decks for EDOPro. Cards your server doesn't have are left out.", "Bring decks in, or save yours for EDOPro.",
-                    Some(self.list_control(self.decks.len(), "deck", "decks", self.show_decks, Message::ShowDecks, Message::ImportDeck)), self.deck_lines()),
+                yo3_skin::setting_tip("EDOPro decks", "Import an EDOPro deck (.ydk) into the game's Load Deck, save one of yours for EDOPro, or rename or delete one: the game follows at your next PLAY. Cards your server doesn't have are left out.", "Bring decks in, or save yours for EDOPro.",
+                    Some(self.list_control(self.decks.len(), "deck", "decks", self.show_decks, Message::ShowDecks, Message::ImportDeck)), self.deck_lines(playing)),
                 yo3_skin::setting_tip("Your banlists", BANLISTS_TIP, "For your duels against the computer.",
                     Some(self.list_control(self.banlists.len(), "banlist", "banlists", self.show_banlists, Message::ShowBanlists, Message::ImportBanlist)), self.banlist_lines()),
                 yo3_skin::setting_tip("Unlock all cards", "In every artwork, for every player of your own server: once, and again only for cards an update adds.", "Three of every card.",
@@ -1492,6 +1553,38 @@ mod tests {
     }
 
     #[test]
+    fn a_deck_is_renamed_in_its_line_and_deleted_after_a_question() {
+        let mut ctx = ctx();
+        let mut state = State::new(&ctx, Section::Singleplayer);
+        let _ = state.update(Message::DecksRead(Ok(vec!["Dragons".into(), "Spells".into()])), &mut ctx, false);
+        // The pencil: the line is a field holding the name; Escape (the dialog close) takes it back.
+        let _ = state.update(Message::RenameDeck(Some("Dragons".into())), &mut ctx, false);
+        assert_eq!(state.renaming, Some(crate::deck_lines::Renaming::new("Dragons")));
+        assert!(state.has_dialog(), "Escape cancels the rename before it leaves Settings");
+        let _ = state.update(Message::RenameDraft("spells".into()), &mut ctx, false);
+        assert!(!state.renaming.as_ref().unwrap().ready(&state.decks), "a name another deck has");
+        let _ = state.update(Message::KeepDeckName, &mut ctx, false);
+        assert!(state.busy.is_none(), "nothing asked of the server");
+        let _ = state.update(Message::PicturesDialogClose, &mut ctx, false);
+        assert_eq!(state.renaming, None);
+        // A refused rename keeps the field as typed; a kept one closes it and says when the game shows it.
+        let _ = state.update(Message::RenameDeck(Some("Dragons".into())), &mut ctx, false);
+        let _ = state.update(Message::RenameDraft("Blue-Eyes".into()), &mut ctx, false);
+        let _ = state.update(Message::DeckRenamed(Err("refused".into())), &mut ctx, false);
+        assert_eq!(state.renaming.as_ref().map(|r| r.draft.as_str()), Some("Blue-Eyes"));
+        let _ = state.update(Message::DeckRenamed(Ok("\"Dragons\" is now \"Blue-Eyes\".".into())), &mut ctx, false);
+        assert!(state.renaming.is_none() && state.note.as_ref().is_some_and(|n| n.good && n.sentence.contains("next PLAY")));
+        // The bin asks in a dialog first; Cancel (or Escape) takes it back.
+        let _ = state.update(Message::DeleteDeckAsk(Some("Spells".into())), &mut ctx, false);
+        assert!(state.has_dialog() && state.confirm_dialog().is_some());
+        let _ = state.update(Message::PicturesDialogClose, &mut ctx, false);
+        assert!(!state.has_dialog() && state.confirm_dialog().is_none());
+        // While the game is open, Delete does nothing (the game would save the deck back).
+        let _ = state.update(Message::DeleteDeck("Spells".into()), &mut ctx, true);
+        assert!(state.busy.is_none());
+    }
+
+    #[test]
     fn the_anime_cards_switch_offers_the_download_only_when_pictures_are_missing() {
         assert_eq!((offer(None), offer(Some((418, 418))), offer(Some((167, 418))), offer(Some((0, 0)))), (None, None, Some(251), None));
         let mut ctx = ctx();
@@ -1555,10 +1648,10 @@ mod tests {
         }
         state.banlists = vec!["My Goat".into()];
         state.decks = vec!["Starter Deck".into()];
-        assert!(state.banlist_lines().is_none() && state.deck_lines().is_none(), "folded at first");
+        assert!(state.banlist_lines().is_none() && state.deck_lines(false).is_none(), "folded at first");
         let _ = state.update(Message::ShowBanlists(true), &mut ctx, false);
         let _ = state.update(Message::ShowDecks(true), &mut ctx, false);
-        assert!(state.banlist_lines().is_some() && state.deck_lines().is_some());
+        assert!(state.banlist_lines().is_some() && state.deck_lines(false).is_some());
     }
 
     #[test]

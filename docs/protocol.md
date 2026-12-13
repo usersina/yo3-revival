@@ -78,7 +78,7 @@ Old transports are refused.
 | 5 info    | none                                                 | u16 byte length, UTF-8 JSON (1–4096 bytes)               | credential-free build, commit, protocol, DLL interface, game version, readiness and generic engine problem; for the server list (#23) its name, players online, registration mode and minimum launcher |
 | 6 account | u16 byte length, a UTF-8 JSON object (at most 4096)  | u16 byte length, a UTF-8 JSON object                     | password accounts (#23): register, login, resume, sign_out, change_password, recover; see [authentication.md](authentication.md#account-requests). `tests/account_contract.rs` |
 | 7 problem | session token, u32 length (at most 256 KiB), deflated JSON (at most 1 MiB inflated) | 0, u8 length and the report ID (`R-…`), else an error status | a broken game's launcher log, or Report a problem (`problems.rs`); see [authentication](authentication.md) |
-| 8 decks | session token, u32 length (at most 64 KiB), deflated JSON `{op: decks\|import\|export, ...}` | u32 length, deflated JSON with `ok` | Desktop's Decks… on a Multiplayer server: the account's EDOPro decks (`deck_ops.rs`); see [authentication](authentication.md) |
+| 8 decks | session token, u32 length (at most 64 KiB), deflated JSON `{op: decks\|import\|export\|rename\|delete, ...}` | u32 length, deflated JSON with `ok` | Desktop's Decks… on a Multiplayer server: the account's EDOPro decks (`deck_ops.rs`); see [authentication](authentication.md) |
 
 `tests/metadata_contract.rs` verifies discovery without an account, compatibility independent of patch-release labels,
 wrong host names/keys, certificate renewal preserving the identity, expired certificates and bounded metadata.
@@ -1169,7 +1169,11 @@ account's players, placed for the card profile, as JSON) and writes each deck a 
 case aside, with the game's own fields (`deck_name`, `discription`, `card_protector`, `main`, `extra`, `side`; the
 game's files carry no `deck_id`), for players whose folder exists, under names the game can keep as files
 (`yo3_launcher::decks::write_missing`). A new machine therefore has ten at its first Edit Deck and every deck from its
-second start. Edit Deck's Load Deck (both tabs) and Select Deck list every local file and scroll past ten (**confirmed**,
+second start. The same answer names, per player, the decks renamed or deleted (`removed`, `Player::removed_decks`:
+Desktop's rename and delete, `rename-deck` and `delete-deck`, and the editor's own delete, `0x1F50`; a name a deck takes
+again leaves the list, the newest hundred are kept): the launcher moves those files to the player's `removed-decks`
+folder beside `decks` before the game starts, so a deck renamed or deleted on one machine doesn't come back from
+another's folder at its next save (v0.1.61, unit-tested: `decks_renamed_or_deleted_elsewhere_leave_this_pc_too`). Edit Deck's Load Deck (both tabs) and Select Deck list every local file and scroll past ten (**confirmed**,
 live 2026-12-13: 27 decks on one client, about 50 recipes on the Official tab; 22 decks written on a second client and
 loaded with their 40 cards). A deck folder the game can't write to (live: made read-only) leaves Load Deck empty while
 Select Deck shows the server's ten, held in memory from the list Edit Deck fetched; after a restart a duel finds no deck

@@ -1,4 +1,4 @@
-//! TLS operation 8, a player's EDOPro decks (deck_ops.rs): Desktop's Multiplayer tab lists, imports and exports the
+//! TLS operation 8, a player's EDOPro decks (deck_ops.rs): Desktop's Multiplayer tab lists, imports, exports, renames and deletes the
 //! signed-in account's decks on a friend's server, under its session.
 use serde_json::json;
 use yo3_server::{Config, admin, api::{self, Op}, logins, start};
@@ -60,6 +60,15 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
     let file = out["ydk"].as_str().unwrap_or_default();
     assert_eq!(file.lines().filter(|l| *l == "89631139").count(), 3, "{out}");
     assert!(out["link"].as_str().unwrap_or_default().starts_with("ydke://"));
+    // Rename and delete, the session's own player's decks only.
+    let renamed = endpoint.decks(&session, &json!({ "op": "rename", "deck": "Dragons", "name": "Blue-Eyes Chaos MAX Dragon Deck" })).await.unwrap();
+    assert_eq!((renamed["ok"].as_bool(), renamed["message"].as_str()), (Some(true), Some("\"Dragons\" is now \"Blue-Eyes Chaos MAX Dragon Deck\".")), "{renamed}");
+    let bad = endpoint.decks(&session, &json!({ "op": "rename", "deck": "Blue-Eyes Chaos MAX Dragon Deck", "name": "a?" })).await.unwrap();
+    assert_eq!((bad["ok"].as_bool(), bad["error"].as_str(), bad["message"].as_str()), (Some(false), Some("refused"), Some("A deck's name can't hold ?")), "{bad}");
+    let gone = endpoint.decks(&session, &json!({ "op": "delete", "deck": "Blue-Eyes Chaos MAX Dragon Deck" })).await.unwrap();
+    assert_eq!(gone["ok"], true, "{gone}");
+    let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
+    assert_eq!(listed["decks"].as_array().map_or(0, Vec::len), before, "{listed}");
 }
 
 #[tokio::test]

@@ -197,10 +197,11 @@ fn adapt_file(file: &Path, wanted: &Wanted, moved: &mut Moved) -> Result<usize, 
     Ok(count.max(1))
 }
 
-/// What [`write_missing`] did: deck files written, and each deck it could not write with why.
+/// What [`write_missing`] did: deck files written and removed, and each deck it could not write or remove with why.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Written {
     pub written: usize,
+    pub removed: usize,
     pub failed: Vec<String>,
 }
 
@@ -219,7 +220,9 @@ pub fn safe_name(name: &str) -> bool {
 /// (case aside, as Windows names files). Edit Deck takes only ten decks of the game's own deck list (0x43FC60) and
 /// writes those it lacks, so the others would never reach a new PC. Only players who have played here (their folder
 /// exists) get files, written as the game writes them (`deck_name`, `discription`, `card_protector`, `main`, `extra`,
-/// `side`); a file already there is never touched.
+/// `side`); a file already there is never touched. A player's `removed` names (decks renamed or deleted elsewhere, in
+/// Desktop or on another PC) lose their file here first, unless the server still lists a deck of that name: the file
+/// moves to the player's `removed-decks` folder beside `decks`, where the game doesn't look.
 pub fn write_missing(folder: &Path, body: &str) -> Written {
     let mut out = Written::default();
     let Ok(json) = serde_json::from_str::<serde_json::Value>(body) else {
@@ -234,6 +237,19 @@ pub fn write_missing(folder: &Path, body: &str) -> Written {
         let home = folder.join("players").join(name);
         if !home.is_dir() { continue }
         let decks = home.join("decks");
+        let listed: HashSet<String> = player["decks"].as_array().into_iter().flatten().filter_map(|d| d["name"].as_str()).map(str::to_lowercase).collect();
+        let gone: HashSet<String> = player["removed"].as_array().into_iter().flatten().filter_map(|n| n.as_str())
+            .filter(|n| safe_name(n) && !listed.contains(&n.to_lowercase())).map(str::to_lowercase).collect();
+        for entry in std::fs::read_dir(&decks).into_iter().flatten().filter_map(Result::ok) {
+            let file = entry.file_name();
+            let Some(stem) = file.to_str().and_then(|f| f.strip_suffix(".y3d")) else { continue };
+            if !gone.contains(&stem.to_lowercase()) { continue }
+            let aside = home.join("removed-decks");
+            match std::fs::create_dir_all(&aside).and_then(|()| std::fs::rename(entry.path(), aside.join(&file))) {
+                Ok(()) => out.removed += 1,
+                Err(error) => out.failed.push(format!("{name}'s deck \"{stem}\" could not be removed: {error}")),
+            }
+        }
         let have: HashSet<String> = std::fs::read_dir(&decks).into_iter().flatten().filter_map(Result::ok)
             .filter_map(|e| e.file_name().to_str()?.strip_suffix(".y3d").map(str::to_lowercase)).collect();
         for deck in player["decks"].as_array().into_iter().flatten() {
@@ -360,6 +376,22 @@ mod tests {
         assert_eq!((rows(&written, "main"), rows(&written, "extra"), rows(&written, "side")), (Some(vec![10, 10, 20]), Some(vec![30]), Some(vec![40])));
         assert_eq!(write_missing(dir.path(), &body).written, 0, "nothing again");
         assert_eq!(write_missing(dir.path(), "not json").failed.len(), 1);
+    }
+
+    #[test]
+    fn decks_renamed_or_deleted_elsewhere_leave_this_pc_too() {
+        // "Old" was renamed to "New" in Desktop, "Gone" deleted; "Kept" was deleted once, then a deck took its name again.
+        let dir = fixture(&[("Old.y3d", deck(&[1], &[])), ("gone.y3d", deck(&[2], &[])), ("Kept.y3d", deck(&[3], &[])), ("Other.y3d", deck(&[4], &[]))]);
+        let body = serde_json::json!({ "players": [{ "name": "Duelist", "removed": ["Old", "Gone", "Kept", "../x"], "decks": [
+            { "name": "New", "protector": 0, "main": [1], "extra": [], "side": [] },
+            { "name": "Kept", "protector": 0, "main": [3], "extra": [], "side": [] } ] }] }).to_string();
+        let done = write_missing(dir.path(), &body);
+        assert_eq!((done.written, done.removed), (1, 2), "{done:?}");
+        let decks = dir.path().join("players/Duelist/decks");
+        let mut left: Vec<String> = std::fs::read_dir(&decks).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["Kept.y3d", "New.y3d", "Other.y3d"]);
+        assert!(dir.path().join("players/Duelist/removed-decks/gone.y3d").exists(), "set aside, not lost");
     }
 
     #[test]

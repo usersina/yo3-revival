@@ -264,3 +264,38 @@ fn an_edopro_deck_is_imported_for_a_player_and_exported_back() {
     assert!(Op::ImportDeck { player: None, name: String::new(), ydk: String::new() }.changes() && !Op::ExportDeck { player: None, deck: String::new() }.changes());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_players_deck_is_renamed_and_deleted_on_your_own_server() {
+    // Desktop's rename (the pencil) and delete (the bin) on your own server's EDOPro decks: audited, and the old names
+    // noted so every PC's launcher removes those files before the game starts.
+    let dir = std::env::temp_dir().join(format!("yo3-deck-rename-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    yo3_server::store::initialize(&dir).unwrap();
+    let mut d = yo3_server::accounts::Directory::open(vec![], &dir.join("accounts.json")).unwrap();
+    d.add_account(&["Yugi".into()]).unwrap();
+    let id = d.player_id_named("Yugi").unwrap();
+    let deck = |name: &str| yo3_server::front::Deck { id: 0, name: name.into(), main: vec![816; 40], extra: vec![], side: vec![], protector: 0 };
+    d.update_player(id, |p| p.uploaded = vec![deck("Dragons"), deck("Spells")]).unwrap();
+    let accounts = std::sync::Arc::new(std::sync::Mutex::new(d));
+    let settings = std::sync::Arc::new(yo3_server::settings::Live::open(None, vec![]).unwrap());
+    let a = api::Api::new(accounts.clone(), settings, Some(dir.clone()), std::path::PathBuf::new(), "server");
+    let renamed = a.apply(&Op::RenameDeck { player: None, deck: "Dragons".into(), name: "Blue-Eyes Chaos MAX Dragon Deck".into() }, "host").unwrap();
+    assert_eq!(renamed["message"], "\"Dragons\" is now \"Blue-Eyes Chaos MAX Dragon Deck\".", "{renamed}");
+    let taken = a.apply(&Op::RenameDeck { player: None, deck: "Spells".into(), name: "blue-eyes chaos max dragon deck".into() }, "host").unwrap_err();
+    assert!(taken.contains("already has a deck named"), "{taken}");
+    assert!(a.apply(&Op::RenameDeck { player: None, deck: "Spells".into(), name: "a:b".into() }, "host").unwrap_err().contains("can't hold :"));
+    a.apply(&Op::DeleteDeck { player: Some("Yugi".into()), deck: "Spells".into() }, "host").unwrap();
+    assert!(a.apply(&Op::DeleteDeck { player: None, deck: "Spells".into() }, "host").unwrap_err().contains("no deck named"));
+    let listed = a.apply(&Op::Decks { player: None }, "host").unwrap();
+    assert_eq!(listed["decks"], serde_json::json!([{ "name": "Blue-Eyes Chaos MAX Dragon Deck", "main": 40, "extra": 0, "side": 0 }]));
+    let p = { let d = accounts.lock().unwrap(); d.player(id).unwrap().clone() };
+    assert_eq!(p.removed_decks, ["Dragons", "Spells"]);
+    // Kept across a restart, and both changes in the audit log.
+    let reopened = yo3_server::accounts::Directory::open(vec![], &dir.join("accounts.json")).unwrap();
+    assert_eq!(reopened.player(id).unwrap().removed_decks, ["Dragons", "Spells"]);
+    let ops: Vec<String> = yo3_server::store::audit_rows(&dir, 10).unwrap().into_iter().map(|r| r.op).collect();
+    assert!(ops.contains(&"rename-deck".to_owned()) && ops.contains(&"delete-deck".to_owned()), "{ops:?}");
+    assert!(Op::RenameDeck { player: None, deck: String::new(), name: String::new() }.changes() && Op::DeleteDeck { player: None, deck: String::new() }.changes());
+    let _ = std::fs::remove_dir_all(&dir);
+}

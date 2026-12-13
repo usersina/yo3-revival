@@ -276,6 +276,21 @@ mod follow {
     }
 
     #[test]
+    fn a_deck_deleted_in_the_editor_is_noted_for_the_players_other_pcs_until_saved_again() {
+        // Their launchers move the deck's file aside before the game starts (yo3_launcher::decks::write_missing), so the
+        // deck doesn't come back from another PC's folder at its next save.
+        let (server, d) = setup();
+        let mut c = server.join_from(&d, ADDR);
+        upload(&mut c, 1, "Dragons", &[10]);
+        let delete = req_with(0x1F50, &[("delete_type", Value::U32(0)), ("deck_name", Value::text("Dragons"))]);
+        assert_eq!(one(c.send(delete)).request(), Some(0x22CC));
+        let removed = |d: &Arc<Mutex<Directory>>| { let d = d.lock().unwrap(); d.player(d.player_id_named("Yugi").unwrap()).unwrap().removed_decks.clone() };
+        assert_eq!(removed(&d), ["Dragons"]);
+        save_in_editor(&mut c, "Dragons", &[10]);
+        assert!(removed(&d).is_empty(), "the name is a deck again");
+    }
+
+    #[test]
     fn the_client_uses_ten_decks_at_most() {
         let (server, d) = setup();
         let mut c = server.join_from(&d, ADDR);

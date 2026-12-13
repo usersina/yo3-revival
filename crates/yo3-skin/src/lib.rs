@@ -591,11 +591,11 @@ pub fn danger_link<'a, M: Clone + 'a>(label: impl text::IntoFragment<'a>, on_pre
 
 /// The kit's line icons (24 px grid), drawn in one colour: the widget tints them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Icon { Copy, Save, Help, Flag, Heart, More, Check, Cross, Pending, Plus, Trash, Server, User, Open, Bell, Link, Refresh, Cog, Chat, Book, Folder, History, Upload, Disk, ChevronDown, ChevronUp }
+pub enum Icon { Copy, Save, Help, Flag, Heart, More, Check, Cross, Pending, Plus, Trash, Server, User, Open, Bell, Link, Refresh, Cog, Chat, Book, Folder, History, Upload, Disk, ChevronDown, ChevronUp, Pencil, Deck }
 
 static ICONS: LazyLock<Vec<svg::Handle>> = LazyLock::new(|| {
     const LINE: &str = "fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'";
-    let shapes: [String; 26] = [
+    let shapes: [String; 28] = [
         format!("<g {LINE}><rect x='9' y='9' width='12' height='12' rx='2'/><path d='M5 15V5a2 2 0 0 1 2-2h10'/></g>"),
         format!("<g {LINE}><path d='M12 3v12M7 10l5 5 5-5M4 20h16'/></g>"),
         format!("<g {LINE}><circle cx='12' cy='12' r='9'/><path d='M9.4 9.3a2.7 2.7 0 1 1 3.8 2.5c-.7.3-1.2 1-1.2 1.8v.4'/></g><circle cx='12' cy='17.3' r='1.2'/>"),
@@ -622,6 +622,8 @@ static ICONS: LazyLock<Vec<svg::Handle>> = LazyLock::new(|| {
         format!("<g {LINE}><path d='M5 3h11l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v5h8V3M7 21v-7h10v7'/></g>"),
         format!("<g {LINE}><path d='M6 9l6 6 6-6'/></g>"),
         format!("<g {LINE}><path d='M6 15l6-6 6 6'/></g>"),
+        format!("<g {LINE}><path d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z'/><path d='M13.5 6.5l4 4'/></g>"),
+        format!("<g {LINE}><rect x='4' y='9' width='16' height='12' rx='1.5'/><path d='M6 6h12M8 3h8'/></g>"),
     ];
     shapes.iter().map(|shape| svg::Handle::from_memory(format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>{shape}</svg>").into_bytes())).collect()
 });

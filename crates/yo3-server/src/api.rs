@@ -92,6 +92,11 @@ pub enum Op {
     ImportDeck { #[serde(default)] player: Option<String>, #[serde(default)] name: String, ydk: String },
     /// One of the player's decks as an EDOPro `.ydk` file and `ydke://` link.
     ExportDeck { #[serde(default)] player: Option<String>, deck: String },
+    /// One of the player's decks renamed (`ydk::rename`): every PC the player uses drops the old name's file at the game's
+    /// next start, and writes the new one.
+    RenameDeck { #[serde(default)] player: Option<String>, deck: String, name: String },
+    /// One of the player's decks deleted (`ydk::delete`), from every PC the player uses at the game's next start.
+    DeleteDeck { #[serde(default)] player: Option<String>, deck: String },
     /// A deck recipe for Load Deck's Official tab (#19), by its title or preset id; `cards` gives the recipe's cards too.
     /// The game shows it at the player's next login or after their next duel.
     GiveRecipe { player: String, deck: String, #[serde(default)] cards: bool },
@@ -216,7 +221,7 @@ pub enum Op {
 
 impl Op {
     /// Operations migrated to a committed change/audit/receipt boundary.
-    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider | Self::SaveProvider { .. } | Self::UseProvider { .. } | Self::DuplicateProvider { .. } | Self::RemoveProvider { .. }) }
+    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::RenameDeck { .. } | Self::DeleteDeck { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider | Self::SaveProvider { .. } | Self::UseProvider { .. } | Self::DuplicateProvider { .. } | Self::RemoveProvider { .. }) }
     /// Its name in the API's path and the audit log.
     pub fn name(&self) -> String {
         serde_json::to_value(self).ok().and_then(|v| v["op"].as_str().map(str::to_owned)).unwrap_or_default()
@@ -261,6 +266,7 @@ impl Op {
             Op::GrantTitle { player, .. } | Op::GiveCards { player, .. } | Op::GiveRecipe { player, .. } => player.clone(),
             Op::UnlockCards { player } => player.clone().unwrap_or_else(|| "every player".into()),
             Op::ImportDeck { player, name, .. } => format!("{} ({name})", player.clone().unwrap_or_else(|| "the first player".into())),
+            Op::RenameDeck { player, deck, .. } | Op::DeleteDeck { player, deck } => format!("{} ({deck})", player.clone().unwrap_or_else(|| "the first player".into())),
             Op::AddUser { user, .. } | Op::ResetCode { user, .. } | Op::SetRole { user, .. } | Op::StaffMfaReset { user } => user.clone(),
             Op::Kick { who } | Op::Ban { who, .. } | Op::Restrict { who, .. } | Op::Lift { who } | Op::Mute { who, .. }
             | Op::Unmute { who } | Op::SignOut { who } | Op::Dev { who, .. } => who.clone(),
@@ -559,6 +565,7 @@ impl Api {
             Op::GiveCards { .. } | Op::GiveRecipe { .. } | Op::GrantTitle { .. } => self.named_gift(op, id, actor, origin),
             Op::UnlockCards { player } => self.unlock_cards(player.as_deref(), id, actor, origin),
             Op::ImportDeck { player, name, ydk } => self.import_deck(player.as_deref(), name, ydk, id, actor, origin),
+            Op::RenameDeck { .. } | Op::DeleteDeck { .. } => self.change_deck(op, id, actor, origin),
             Op::SetProvider { .. } | Op::ClearProvider | Op::SaveProvider { .. } | Op::UseProvider { .. } | Op::DuplicateProvider { .. } | Op::RemoveProvider { .. } => self.named_provider(op, id, actor, origin),
             _ => Err(MutationError::new(MutationErrorCode::InvalidRequest, "This operation has not migrated to the typed mutation boundary.")),
         }
@@ -763,6 +770,7 @@ impl Api {
             }
             Op::ExportDeck { player, deck } => self.export_deck(player.as_deref(), deck).map(|v| (v, None, None)),
             Op::ImportDeck { .. } => Err("deck imports require the typed mutation boundary".into()),
+            Op::RenameDeck { .. } | Op::DeleteDeck { .. } => Err("deck changes require the typed mutation boundary".into()),
             Op::Recipes => {
                 let gifts = self.gifts()?;
                 let rows: Vec<Value> = gifts.recipes.iter().map(|r| json!({ "id": r.id, "title": r.title, "item": r.item, "cards": r.cards.len() })).collect();

@@ -517,6 +517,17 @@ impl Backend {
         std::fs::write(file, done["ydk"].as_str().unwrap_or_default()).with_context(|| format!("{}", file.display()))?;
         Ok(done["message"].as_str().unwrap_or("Exported.").to_owned())
     }
+    /// One of your player's decks on your own server renamed (the game's local file follows at the next PLAY, on every PC
+    /// the player uses): the server's sentence.
+    pub fn rename_deck(&self, settings: &Settings, deck: &str, name: &str) -> anyhow::Result<String> {
+        let done = self.own_server(settings, &Op::RenameDeck { player: Some(settings.player_name.clone()), deck: deck.to_owned(), name: name.to_owned() })?;
+        Ok(done["message"].as_str().unwrap_or("Renamed.").to_owned())
+    }
+    /// One of your player's decks on your own server deleted (its local file too, at the next PLAY): the server's sentence.
+    pub fn delete_deck(&self, settings: &Settings, deck: &str) -> anyhow::Result<String> {
+        let done = self.own_server(settings, &Op::DeleteDeck { player: Some(settings.player_name.clone()), deck: deck.to_owned() })?;
+        Ok(done["message"].as_str().unwrap_or("Deleted.").to_owned())
+    }
     /// Your account's own banlists on your own server (#77, Settings → Singleplayer → Your data → Banlists): a
     /// `player_banlists::operate` request, through the running server, else on its stopped data folder.
     pub fn player_banlist(&self, settings: &Settings, request: Value) -> anyhow::Result<Value> {

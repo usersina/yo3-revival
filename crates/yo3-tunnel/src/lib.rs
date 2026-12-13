@@ -363,7 +363,7 @@ impl Endpoint {
         finish_response(id, &mut tls).await
     }
 
-    /// A player's EDOPro decks (operation 8, the server's `deck_ops`): `request` (`{op: "decks"|"import"|"export", ...}`)
+    /// A player's EDOPro decks (operation 8, the server's `deck_ops`): `request` (`{op: "decks"|"import"|"export"|"rename"|"delete", ...}`)
     /// for `session`'s account; the answer, with `ok` and the result or `error`.
     pub async fn decks(&self, session: &Token, request: &serde_json::Value) -> anyhow::Result<serde_json::Value> {
         use std::io::Read;

@@ -341,6 +341,7 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
             Ok(body) => {
                 let done = yo3_launcher::decks::write_missing(&folder, &body);
                 if done.written > 0 { log.line(&format!("Local decks: {} deck(s) from the server written", done.written)) }
+                if done.removed > 0 { log.line(&format!("Local decks: {} deck(s) renamed or deleted elsewhere removed", done.removed)) }
                 for failed in &done.failed { log.warn(&format!("A deck from the server was not written: {failed}")) }
             }
             // A server older than v0.1.59 has no such page: nothing to write.

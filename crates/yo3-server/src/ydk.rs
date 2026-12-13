@@ -383,6 +383,76 @@ pub fn list(player: &str, decks: &[crate::front::Deck]) -> serde_json::Value {
     serde_json::json!({ "player": player, "decks": rows, "message": if lines.is_empty() { format!("{player} has no decks.") } else { lines.join("\n") } })
 }
 
+/// The most names of removed decks a player keeps for the launchers (`Player::removed_decks`), the newest.
+pub const MAX_REMOVED_DECKS: usize = 100;
+
+/// Why `name` can't be a deck's name, as a sentence a player reads: the game keeps each deck as a file named after it
+/// (`<name>.y3d` in its deck folder, `yo3_launcher::decks::safe_name`), so a name is what Windows can name a file, at
+/// most [`crate::front::MAX_DECK_NAME`] bytes.
+pub fn deck_name_problem(name: &str) -> Option<String> {
+    let base = name.split('.').next().unwrap_or_default().trim().to_ascii_uppercase();
+    if name.trim().is_empty() { return Some("A deck needs a name.".into()) }
+    if name.len() > crate::front::MAX_DECK_NAME { return Some(format!("A deck's name is at most {} characters.", crate::front::MAX_DECK_NAME)) }
+    if let Some(c) = name.chars().find(|c| c.is_control() || "\\/:*?\"<>|".contains(*c)) {
+        return Some(if c.is_control() { "A deck's name can't hold that character.".into() } else { format!("A deck's name can't hold {c}") })
+    }
+    if name.ends_with(['.', ' ']) { return Some("A deck's name can't end with a dot or a space.".into()) }
+    if ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) || (base.len() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) && base.as_bytes()[3].is_ascii_digit()) {
+        return Some(format!("Windows keeps \"{name}\" for itself: pick another name."))
+    }
+    None
+}
+
+/// Keeps `removed_decks` to the names no deck of the player holds now (case aside, as Windows names files), the newest
+/// [`MAX_REMOVED_DECKS`], after adding `gone` (a deck renamed or deleted).
+pub fn note_removed(p: &mut crate::front::Player, gone: Option<&str>, starter: Option<&crate::front::Deck>) {
+    if let Some(gone) = gone {
+        p.removed_decks.retain(|n| !n.eq_ignore_ascii_case(gone));
+        p.removed_decks.push(gone.to_owned());
+    }
+    let kept: Vec<String> = decks_of(p, starter).into_iter().map(|d| d.name.to_lowercase()).collect();
+    p.removed_decks.retain(|n| !kept.contains(&n.to_lowercase()));
+    let extra = p.removed_decks.len().saturating_sub(MAX_REMOVED_DECKS);
+    p.removed_decks.drain(..extra);
+}
+
+/// Renames the player's deck `old` to `new` (trimmed): its cards and place stay, the old name is noted for the launchers
+/// to remove. The starter deck becomes one of the player's own under its new name. The sentence to show.
+pub fn rename(p: &mut crate::front::Player, starter: Option<&crate::front::Deck>, old: &str, new: &str) -> Result<String, String> {
+    let new = new.trim();
+    let decks = decks_of(p, starter);
+    let deck = decks.iter().find(|d| d.name == old).ok_or_else(|| format!("{} has no deck named \"{old}\".", p.name))?;
+    if new == old { return Ok(format!("\"{old}\" keeps its name.")) }
+    if let Some(why) = deck_name_problem(new) { return Err(why) }
+    if decks.iter().any(|d| d.name != old && d.name.eq_ignore_ascii_case(new)) {
+        return Err(format!("{} already has a deck named \"{new}\".", p.name));
+    }
+    match p.uploaded.iter_mut().find(|d| d.name == old) {
+        Some(kept) => kept.name = new.to_owned(),
+        None => {
+            // The starter deck, given to every player: it becomes the player's own, as Edit Deck's Save As would.
+            p.uploaded.push(crate::front::Deck { name: new.to_owned(), ..deck.clone() });
+            p.starter_deleted = true;
+        }
+    }
+    note_removed(p, Some(old), starter);
+    Ok(format!("\"{old}\" is now \"{new}\"."))
+}
+
+/// Deletes the player's deck `name` (the starter deck is no longer listed, as Edit Deck's delete does, #85); the name is
+/// noted for the launchers to remove. The sentence to show.
+pub fn delete(p: &mut crate::front::Player, starter: Option<&crate::front::Deck>, name: &str) -> Result<String, String> {
+    if p.uploaded.iter().any(|d| d.name == name) {
+        p.uploaded.retain(|d| d.name != name);
+    } else if starter.is_some_and(|s| s.name == name) && !p.starter_deleted {
+        p.starter_deleted = true;
+    } else {
+        return Err(format!("{} has no deck named \"{name}\".", p.name));
+    }
+    note_removed(p, Some(name), starter);
+    Ok(format!("\"{name}\" is deleted."))
+}
+
 /// The `.ydk` file and `ydke://` link of the deck named `name`; cards EDOPro has no passcode for are left out and named.
 pub fn export_named(player: &str, decks: &[crate::front::Deck], name: &str, cards: &Cards) -> Result<serde_json::Value, String> {
     let k = decks.iter().find(|k| k.name == name).ok_or_else(|| format!("{player} has no deck named \"{name}\"."))?;
@@ -440,6 +510,67 @@ mod tests {
     use super::*;
 
     const FILE: &str = "#created by Player\n#main\n89631139\n89631139\n46986414\n#extra\n44508094\n!side\n5318639\n";
+
+    fn kept(name: &str, main: &[u16]) -> crate::front::Deck {
+        crate::front::Deck { id: 0, name: name.into(), main: main.to_vec(), extra: vec![], side: vec![], protector: 2 }
+    }
+
+    #[test]
+    fn a_renamed_deck_keeps_its_cards_and_place_and_its_old_name_is_noted() {
+        let mut p = crate::front::Player::new(1, "Yugi");
+        p.uploaded = vec![kept("Dragons", &[1, 2]), kept("Spells", &[3])];
+        assert_eq!(rename(&mut p, None, "Dragons", "  Blue-Eyes Chaos MAX Dragon Deck "), Ok("\"Dragons\" is now \"Blue-Eyes Chaos MAX Dragon Deck\".".into()));
+        let names: Vec<&str> = p.uploaded.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(names, ["Blue-Eyes Chaos MAX Dragon Deck", "Spells"], "the same place, so its age in the list stays");
+        assert_eq!((p.uploaded[0].main.clone(), p.uploaded[0].protector), (vec![1, 2], 2));
+        assert_eq!(p.removed_decks, ["Dragons"]);
+        // Back to the old name: no longer removed anywhere.
+        rename(&mut p, None, "Blue-Eyes Chaos MAX Dragon Deck", "Dragons").unwrap();
+        assert_eq!(p.removed_decks, ["Blue-Eyes Chaos MAX Dragon Deck"]);
+        assert_eq!(rename(&mut p, None, "Dragons", "Dragons"), Ok("\"Dragons\" keeps its name.".into()));
+    }
+
+    #[test]
+    fn a_rename_refuses_a_taken_name_a_bad_file_name_and_a_missing_deck() {
+        let mut p = crate::front::Player::new(1, "Yugi");
+        p.uploaded = vec![kept("Dragons", &[1]), kept("Spells", &[3])];
+        let before = p.clone();
+        assert_eq!(rename(&mut p, None, "Dragons", "spells"), Err("Yugi already has a deck named \"spells\".".into()), "case aside, as Windows names files");
+        assert_eq!(rename(&mut p, None, "Dragons", "   "), Err("A deck needs a name.".into()));
+        assert_eq!(rename(&mut p, None, "Dragons", "a/b"), Err("A deck's name can't hold /".into()));
+        assert_eq!(rename(&mut p, None, "Dragons", "Deck."), Err("A deck's name can't end with a dot or a space.".into()));
+        assert!(rename(&mut p, None, "Dragons", "com1").unwrap_err().contains("Windows keeps"));
+        assert!(rename(&mut p, None, "Dragons", &"x".repeat(65)).unwrap_err().contains("at most 64"));
+        assert_eq!(rename(&mut p, None, "Nope", "New"), Err("Yugi has no deck named \"Nope\".".into()));
+        assert_eq!((p.uploaded, p.removed_decks), (before.uploaded, before.removed_decks), "nothing changed");
+    }
+
+    #[test]
+    fn the_starter_deck_renamed_becomes_the_players_own_and_deleted_stays_gone() {
+        let starter = kept("Starter Deck", &[9]);
+        let mut p = crate::front::Player::new(1, "Yugi");
+        rename(&mut p, Some(&starter), "Starter Deck", "My first deck").unwrap();
+        assert!(p.starter_deleted);
+        let names: Vec<String> = decks_of(&p, Some(&starter)).into_iter().map(|d| d.name).collect();
+        assert_eq!(names, ["My first deck"]);
+        let mut q = crate::front::Player::new(2, "Joey");
+        assert_eq!(delete(&mut q, Some(&starter), "Starter Deck"), Ok("\"Starter Deck\" is deleted.".into()));
+        assert!(q.starter_deleted && decks_of(&q, Some(&starter)).is_empty());
+        assert!(delete(&mut q, Some(&starter), "Starter Deck").is_err(), "already gone");
+    }
+
+    #[test]
+    fn a_deleted_deck_is_noted_until_a_deck_takes_its_name_again() {
+        let mut p = crate::front::Player::new(1, "Yugi");
+        p.uploaded = vec![kept("Dragons", &[1]), kept("Spells", &[3])];
+        delete(&mut p, None, "Dragons").unwrap();
+        assert_eq!((p.uploaded.len(), p.removed_decks.clone()), (1, vec!["Dragons".to_owned()]));
+        p.uploaded.push(kept("DRAGONS", &[4]));
+        note_removed(&mut p, None, None);
+        assert!(p.removed_decks.is_empty(), "the game saved a deck of that name again");
+        for i in 0..MAX_REMOVED_DECKS + 5 { note_removed(&mut p, Some(&format!("Old {i}")), None) }
+        assert_eq!((p.removed_decks.len(), p.removed_decks[0].as_str()), (MAX_REMOVED_DECKS, "Old 5"), "the newest only");
+    }
 
     #[test]
     fn a_stand_in_on_an_unshown_cards_konami_id_names_the_added_card_only() {

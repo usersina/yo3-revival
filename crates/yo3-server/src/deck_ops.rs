@@ -1,8 +1,9 @@
 //! A player's EDOPro decks on any server they are signed in to (TLS operation 8, `yo3_tunnel::Client::decks`): the same
-//! `decks`, `import` and `export` as the admin API's (`crate::ydk`), for the session's own account only. Desktop's
+//! `decks`, `import`, `export`, `rename` and `delete` as the admin API's (`crate::ydk`), for the session's own account only. Desktop's
 //! Multiplayer tab sends them for a friend's server, where its player is no administrator.
 //!
-//! The request is deflated JSON `{op: "decks"|"import"|"export", player?, name?, ydk?, deck?}` after the session; the
+//! The request is deflated JSON `{op: "decks"|"import"|"export"|"rename"|"delete", player?, name?, ydk?, deck?}` after
+//! the session (`rename`: `deck` to `name`); the
 //! answer is deflated JSON, the result with `ok: true`, or `{ok: false, error}`.
 use std::io::Read;
 use std::sync::{Arc, Mutex};
@@ -61,6 +62,18 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
             tracing::info!(user = user_id, player = %p.name, deck = %kept.deck.name, "[decks] an EDOPro deck imported");
             Ok(kept.json(&p.name))
         }),
+        op @ ("rename" | "delete") => {
+            let mut changed = p.clone();
+            let done = if op == "rename" { ydk::rename(&mut changed, data.starter.as_ref(), text("deck"), text("name")) }
+                else { ydk::delete(&mut changed, data.starter.as_ref(), text("deck")) };
+            done.and_then(|message| {
+                d.update_player(p.player_id, |q| {
+                    (q.uploaded, q.starter_deleted, q.removed_decks) = (changed.uploaded.clone(), changed.starter_deleted, changed.removed_decks.clone());
+                })?;
+                tracing::info!(user = user_id, player = %p.name, deck = %text("deck"), "[decks] a deck {}", if op == "rename" { "renamed" } else { "deleted" });
+                Ok(json!({ "player": p.name, "message": message }))
+            })
+        }
         _ => return refused("bad_request"),
     };
     match answer {
@@ -71,8 +84,9 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
 
 /// Every deck the server keeps for the players of the account `user_id`, for its launcher (`/web/decks` over the relay):
 /// Edit Deck takes only ten of the game's deck list (0x43FC60), so the launcher writes the files of the others the PC
-/// lacks before the game starts (`yo3_launcher::decks::write_missing`). Each placed for the card profile now in use, as
-/// the deck list places them. `{players: [{name, decks: [{name, protector, main, extra, side}]}]}`, oldest deck first.
+/// lacks before the game starts (`yo3_launcher::decks::write_missing`), and removes the files of the decks renamed or
+/// deleted (`removed`, `Player::removed_decks`). Each placed for the card profile now in use, as the deck list places them.
+/// `{players: [{name, decks: [{name, protector, main, extra, side}], removed: [name]}]}`, oldest deck first.
 pub fn launcher_decks(world: &World, d: &Directory, user_id: u32) -> Json {
     let mut players = d.account_of(user_id).map(|a| a.players).unwrap_or_default();
     players.sort_by_key(|p| p.index);
@@ -80,7 +94,7 @@ pub fn launcher_decks(world: &World, d: &Directory, user_id: u32) -> Json {
         let decks: Vec<Json> = p.uploaded.iter().map(|deck| world.place_deck(deck)).map(|deck| json!({
             "name": deck.name, "protector": deck.protector, "main": deck.main, "extra": deck.extra, "side": deck.side,
         })).collect();
-        json!({ "name": p.name, "decks": decks })
+        json!({ "name": p.name, "decks": decks, "removed": p.removed_decks })
     }).collect();
     json!({ "players": players })
 }
@@ -104,8 +118,8 @@ mod tests {
         assert_eq!(got, json!({ "players": [
             { "name": "Yugi", "decks": [
                 { "name": "Dark Magic", "protector": 2, "main": [10, 11], "extra": [30], "side": [] },
-                { "name": "Kuriboh", "protector": 2, "main": [12], "extra": [30], "side": [] } ] },
-            { "name": "Yami", "decks": [] } ] }), "the account's players only, in their order");
+                { "name": "Kuriboh", "protector": 2, "main": [12], "extra": [30], "side": [] } ], "removed": [] },
+            { "name": "Yami", "decks": [], "removed": [] } ] }), "the account's players only, in their order");
         assert_eq!(launcher_decks(&World::new(vec![]), &d, 999_999), json!({ "players": [] }));
     }
 

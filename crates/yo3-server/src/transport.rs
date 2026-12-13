@@ -43,7 +43,7 @@ impl Gate {
         let refused = |e: &str| serde_json::json!({ "ok": false, "error": e });
         let Some(user_id) = self.sessions.locked().user_of(session, Instant::now()) else { return refused("session") };
         let Some(request) = crate::deck_ops::inflate(body)
-            .filter(|r| matches!(r["op"].as_str(), Some("decks" | "import" | "export" | "banlists" | "banlist_import" | "banlist_export" | "banlist_delete"))) else { return refused("bad_request") };
+            .filter(|r| matches!(r["op"].as_str(), Some("decks" | "import" | "export" | "rename" | "delete" | "banlists" | "banlist_import" | "banlist_export" | "banlist_delete"))) else { return refused("bad_request") };
         let Some(world) = &self.world else { return refused("unavailable") };
         // A player's own banlists (#77): the account's, by its first player's name.
         if request["op"].as_str().is_some_and(|op| op.starts_with("banlist")) {
