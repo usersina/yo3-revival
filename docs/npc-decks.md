@@ -64,6 +64,14 @@ With the server's `anime-cards` setting on, an NPC plays its level's anime deck.
 Boss deck with the anime-only versions swapped in where the character played them in the show (the same core and
 strength, the show's cards on top), not a separate deck. Official decks (Load Deck's Official tab) are printed only.
 
+The exception: a printed engine whose cards have anime versions that work differently. With anime cards on, every card
+with an anime version plays it (ProjectIgnis' anime script, unchanged), so a printed combo can stop existing. The anime
+Earthbound Prisoners and Servants are such cards: anime Ground Keeper protects instead of summoning from the Deck, and
+anime Earthbound Prison gives no extra Normal Summon. Rex Goodwin's and Greiger's anime decks therefore keep the
+characters' Immortals and show cards but bring them out with fodder that plays the same either way (Treeborn Frog,
+Spirit Reaper, Stone Sweeper's free summon). Check what a deck's cards turn into with `engine/anime/cards.tsv` (a row
+with an `anime_id` plays its anime script) before copying a printed engine into an anime deck.
+
 ## The Boss plan
 
 Each character's level 3, every one in its NPC file. The score is its share of points (a draw counts half) in 2 duels against each of the four presets and the Boss decks of Seto Kaiba, Yusei Fudo, Jaden Yuki and Crow Hogan (`YO3_BENCH_LEVELS=3 YO3_BENCH_RIVALS=...`, 2026-12-13). The presets alone no longer separate them: nearly every Boss deck wins all those duels, so the Boss rivals decide the spread.
@@ -97,7 +105,7 @@ Each character's level 3, every one in its NPC file. The score is its share of p
 | 24 | Kalin Kessler | Infernity | Infernity Archfiend, Infernity Launcher, Infernity Force, Hundred Eyes Dragon | 0.56 / 0.50 |
 | 25 | Dartz | Orichalcos | The Seal of Orichalcos, Orichalcos Shunoros, Divine Serpent Geh | 0.50 / 0.56 |
 | 26 | Rafael | Guardian | Guardian Eatos, Guardian Formation, the Guardians' equips | 0.44 / 0.41 |
-| 27 | Valon | Armor | Armor Exe, Full Armor Gravitation | 0.56 / 0.38 |
+| 27 | Valon | Armor | Armor Exe, Full Armor Gravitation | 0.50 / 0.44 ¹ |
 | 28 | Alister | Air Fortress machines | Air Fortress Ziggurat, Sky Union | 0.56 / 0.38 |
 | 29 | Noah Kaiba | Shinato fairies | Shinato, King of a Higher Plane, Shinato's Ark | 0.50 / 0.53 |
 | 30 | Ishizu Ishtar | Sphinxes and prediction | Andro Sphinx, Sphinx Teleia, Mind Crush | 0.75 / 0.66 |
@@ -108,27 +116,30 @@ Each character's level 3, every one in its NPC file. The score is its share of p
 | 35 | Mako Tsunami | Umi and sea serpents | Levia-Dragon - Daedalus, Umi, A Legendary Ocean | 0.44 / 0.53 |
 | 36 | Yubel | Yubel | Yubel's three forms, Eternal Reverse | 0.44 / 0.50 |
 | 37 | Sartorius | Arcana Force | Arcana Force EX - The Light Ruler, Arcana Call, Light Barrier | 0.88 / 0.69 |
-| 38 | Bastion Misawa | Bonding | Water Dragon, Bonding - H2O | 0.44 / 0.38 |
+| 38 | Bastion Misawa | Bonding | Water Dragon, Bonding - H2O | 0.39 / 0.33 ¹ |
 | 39 | Nightshroud | Red-Eyes Darkness | Red-Eyes Darkness Dragon, Darkness | 0.69 / 0.50 |
-| 40 | Tyranno Hassleberry | Dinosaurs | Ultimate Tyranno, Jurassic Impact | 0.44 / 0.41 |
+| 40 | Tyranno Hassleberry | Dinosaurs | Ultimate Tyranno, Jurassic Impact | 0.41 / 0.36 ¹ |
 | 41 | Axel Brodie | Volcanic | Volcanic Doomfire, Tri-Blaze Accelerator, Blaze Accelerator | 0.56 / 0.56 |
 | 42 | Camula | Vampires | Vampire Genesis, Zombie World | 0.47 / 0.47 |
 | 43 | Lyman Banner | Alchemy | Demiurge Ema, Chaos Distill | 0.38 / 0.38 |
 | 44 | Jim Crocodile Cook | Fossil | Fossil Dragon Skullgios, Fossil Fusion | 0.75 / 0.62 |
 | 45 | Blair Flannigan | Maiden in Love | Maiden in Love, Cupid's Kiss | 0.47 / 0.41 |
 | 46 | Z-one | Timelord | Sephylon, the Ultimate Timelord, Time Travel | 0.94 / 0.56 |
-| 47 | Rex Goodwin | Earthbound Immortal | Earthbound Immortal Uru, Call of the Earthbound | 0.38 / 0.19 |
+| 47 | Rex Goodwin | Earthbound Prisoners into Immortals | Earthbound Immortal Uru, Ground Keeper, Geo Gremlin and Gryphon, Earthbound Geoglyph, Call of the Earthbound | 0.67 / 0.31 ¹ |
 | 48 | Aporia | Meklord | Meklord Astro Mekanikle, Meklord Fortress | 0.62 / 0.38 |
 | 49 | Primo | Meklord Emperor | Meklord Emperor Wisel, Infinity Guard Formation | 0.41 / 0.47 |
 | 50 | Antinomy | T.G. | T.G. Halberd Cannon, T.G. Hyper Librarian, Sonic Stun | 0.56 / 0.53 |
 | 51 | Misty Tredwell | Reptilianne | Reptilianne Vaskii, Sad Story - Atrocious Day | 0.62 / 0.31 |
 | 52 | Roman Goodwin | Spiders and Earthbound | Underground Arachnid, Spider Web, Earthbound Immortal Uru | 0.38 / 0.50 |
 | 53 | Sherry LeBlanc | Fleur warriors | Sorciere de Fleur, Fleur de Vertiges | 0.44 / 0.47 |
-| 54 | Greiger | Earthbound Immortal | Earthbound Immortal Chacu Challhua, Ultimate Flare | 0.38 / 0.19 |
+| 54 | Greiger | Earthbound Prisoners into Immortals | Earthbound Immortal Chacu Challhua, Ground Keeper, Geo Gremlin and Gryphon, Earthbound Geoglyph, Ultimate Flare | 0.62 / 0.36 ¹ |
 | 55 | Tetsu Trudge | Gate Guardian and Security | Gate Guardian, Scarlet Security, Goyo Guardian | 0.44 / 0.56 |
 | 56 | Anubis | Sphinx and Pyramid | Theinen the Great Sphinx, Pyramid of Light | 0.34 / 0.66 |
 | 57 | Aigami (Diva) | Cubic | Crimson Nova the Dark Cubic Lord, Cubic Karma | 0.50 / 0.47 |
 | 58 | Paradox | Malefic | Malefic Truth Dragon, Malefic World, Malefic Paradox Dragon | 0.59 / 0.44 |
+
+
+¹ 4 duels against each (32 a mode), measured again after the first round: the weakest decks' scores, with half the noise.
 
 ## Official decks
 
@@ -141,5 +152,7 @@ card rows; the launcher writes each one's recipe, catalogue row and texts, and e
 ([protocol](protocol.md), "Our official decks on the tab").
 
 Measured as the Boss plan's table (2 duels against each of the four presets and the Boss decks of Seto Kaiba, Yusei Fudo,
-Jaden Yuki and Crow Hogan, `YO3_BENCH_OFFICIAL=1`, 2026-12-13): the weakest were Ra 0.25 (now 0.31), Crystal Beast 0.34
-(now 0.41) and Obelisk 0.38 (now 0.41). The score of 16 duels moves by 0.1 or more from a reordered deck list alone.
+Jaden Yuki and Crow Hogan, `YO3_BENCH_OFFICIAL=1`, 2026-12-13): the weakest were Ra 0.25, Crystal Beast 0.34 and
+Obelisk 0.38; after a round of tuning, at 4 duels against each, Obelisk 0.42, Crystal Beast 0.39 and Ra 0.38, level with
+the Boss decks. The score of 16 duels moves by 0.1 or more from a reordered deck list alone. `YO3_NPC_ONLY` names an
+official deck as its entry does ("Official: Crystal Beast").

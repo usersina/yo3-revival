@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Rex Goodwin's and Greiger's Boss decks fight back.** Their Earthbound decks now summon the Earthbound Prisoners
+  from the Deck and Synchro Summon the Geo servants, as the newest Earthbound cards do, and win about twice as often.
+  With anime cards on, where those cards work differently, they bring out their Immortals another way.
+
 ## v0.1.59 (2026-12-13)
 
 - **Up to fifty decks follow you to another computer.** The server now keeps your fifty most recent decks instead of
