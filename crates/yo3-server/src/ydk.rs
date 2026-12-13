@@ -93,11 +93,74 @@ fn aliases(cdb: &Path) -> Result<Vec<(u32, u32)>, String> {
     Ok(pairs)
 }
 
+/// Every card's name and type bits in EDOPro's database (`cards.cdb`), by passcode: what an import says of a card it
+/// leaves out. Without the database (an engine folder from before it shipped), nothing.
+fn names(cdb: &Path) -> Result<HashMap<u32, (String, u32)>, String> {
+    if !cdb.is_file() { return Ok(HashMap::new()) }
+    let fail = |e: rusqlite::Error| format!("{}: {e}", cdb.display());
+    let db = rusqlite::Connection::open_with_flags(cdb, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(fail)?;
+    let mut rows = db.prepare("SELECT datas.id, texts.name, datas.type FROM datas JOIN texts ON texts.id = datas.id").map_err(fail)?;
+    let cards = rows.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))).map_err(fail)?
+        .filter_map(|r| r.ok()).filter_map(|(id, name, ty)| Some((u32::try_from(id).ok()?, (name, u32::try_from(ty).ok()?)))).collect();
+    Ok(cards)
+}
+
+/// The type bits of the monsters the client can't show (`constant.lua`'s TYPE_*), and Tokens.
+const TYPE_TOKEN: u32 = 0x4000;
+const TYPE_XYZ: u32 = 0x80_0000;
+const TYPE_PENDULUM: u32 = 0x100_0000;
+const TYPE_LINK: u32 = 0x400_0000;
+/// The newest card the game itself has (its Konami id: `docs/added-cards.md`, "Which cards to add"). A card past it
+/// that the server has no row for was printed after the game and not added.
+const GAME_NEWEST: u16 = 9448;
+
+/// Why an import left a card out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Why {
+    /// A kind of monster the client has no frame or zone for: "Link", "Xyz", "Pendulum".
+    CantShow(&'static str),
+    /// A Token: it is made by an effect, never in a deck.
+    Token,
+    /// Printed after the game (a Konami id past its newest) and not one of the server's added cards.
+    Later,
+    /// A card of the database with no Konami id (not released in the OCG or TCG, or a prize card) and not added.
+    NotAdded,
+    /// A card of the game's time the server's card list has no row for.
+    NoRow,
+    /// A passcode the card data doesn't know.
+    Unknown,
+}
+
+impl Why {
+    /// The reason as the import's message puts it.
+    pub fn text(self) -> String {
+        match self {
+            Why::CantShow(kind) => format!("the game can't show {kind} Monsters"),
+            Why::Token => "Tokens are never in a deck".into(),
+            Why::Later => "printed after the game and not added to this server".into(),
+            Why::NotAdded => "not added to this server".into(),
+            Why::NoRow => "not in this server's card list".into(),
+            Why::Unknown => "passcodes no card data here knows".into(),
+        }
+    }
+}
+
+/// A card an import left out: its passcode, how many copies, and its name when the card data has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    pub passcode: u32,
+    pub copies: usize,
+    pub name: Option<String>,
+    pub why: Why,
+}
+
 /// Passcodes and the Konami ids the client knows, both ways.
 #[derive(Clone, Debug, Default)]
 pub struct Passcodes {
     cid_of: HashMap<u32, u16>,
     passcode_of: HashMap<u16, u32>,
+    /// Each passcode's name and type bits (`cards.cdb`), to say what a left-out card is.
+    cards: HashMap<u32, (String, u32)>,
 }
 
 impl Passcodes {
@@ -144,9 +207,12 @@ impl Passcodes {
         }
         // An alternate artwork EDOPro knows but YGOPRODeck's list doesn't (Dark Magician's 46986409, alias 46986414) names
         // what its main passcode names; one whose main card names nothing here names nothing either.
-        for (code, main) in aliases(&engine_dir.join("vendor/BabelCDB/cards.cdb"))? {
+        let cdb = engine_dir.join("vendor/BabelCDB/cards.cdb");
+        for (code, main) in aliases(&cdb)? {
             if let Some(&cid) = map.cid_of.get(&main) { map.cid_of.entry(code).or_insert(cid); }
         }
+        // The names only explain what an import leaves out: a database without them still imports.
+        map.cards = names(&cdb).unwrap_or_default();
         // An anime version's passcode names the game's card; a deck written back keeps the printed passcode.
         if let Some(anime) = read("anime-cards.json")? {
             for c in anime["cards"].as_array().into_iter().flatten() {
@@ -168,6 +234,24 @@ impl Passcodes {
         self.passcode_of.get(&cid).copied()
     }
 
+    /// What a passcode the server has no row for is, and why it can't come: its name (when the card data has it) and
+    /// the reason, the kinds the client can't show first.
+    pub fn why_left_out(&self, passcode: u32) -> (Option<String>, Why) {
+        let card = self.cards.get(&passcode);
+        let ty = card.map_or(0, |c| c.1);
+        let why = if ty & TYPE_LINK != 0 { Why::CantShow("Link") }
+            else if ty & TYPE_XYZ != 0 { Why::CantShow("Xyz") }
+            else if ty & TYPE_PENDULUM != 0 { Why::CantShow("Pendulum") }
+            else if ty & TYPE_TOKEN != 0 { Why::Token }
+            else { match self.cid(passcode) {
+                Some(cid) if cid > GAME_NEWEST => Why::Later,
+                Some(_) => Why::NoRow,
+                None if card.is_some() => Why::NotAdded,
+                None => Why::Unknown,
+            } };
+        (card.map(|c| c.0.clone()), why)
+    }
+
     #[cfg(test)]
     fn with(pairs: &[(u32, u16)]) -> Passcodes {
         let mut map = Passcodes::default();
@@ -185,22 +269,26 @@ pub struct Imported {
     pub main: Vec<u16>,
     pub extra: Vec<u16>,
     pub side: Vec<u16>,
-    /// Passcodes no card of the game (or the server's added cards) has, once each with how many copies.
-    pub unknown: Vec<(u32, usize)>,
+    /// Passcodes no card of the game (or the server's added cards) has, once each with how many copies, its name and
+    /// why, in the deck's order.
+    pub unknown: Vec<LeftOut>,
 }
 
 /// The rows of `ydk`: each passcode's card by `passcodes`, then its row by `row_of` (the artwork the player owns first;
 /// `None` for a card the client has no row for, which counts as unknown).
 pub fn import(ydk: &Ydk, passcodes: &Passcodes, row_of: impl Fn(u16) -> Option<u16>) -> Imported {
     let mut out = Imported::default();
-    let mut unknown: Vec<(u32, usize)> = vec![];
+    let mut unknown: Vec<LeftOut> = vec![];
     let mut put = |codes: &[u32], rows: &mut Vec<u16>| {
         for &code in codes {
             match passcodes.cid(code).and_then(&row_of) {
                 Some(row) => rows.push(row),
-                None => match unknown.iter_mut().find(|(c, _)| *c == code) {
-                    Some((_, n)) => *n += 1,
-                    None => unknown.push((code, 1)),
+                None => match unknown.iter_mut().find(|l| l.passcode == code) {
+                    Some(l) => l.copies += 1,
+                    None => {
+                        let (name, why) = passcodes.why_left_out(code);
+                        unknown.push(LeftOut { passcode: code, copies: 1, name, why });
+                    }
                 },
             }
         }
@@ -229,8 +317,8 @@ pub fn export(main: &[u16], extra: &[u16], side: &[u16], passcodes: &Passcodes, 
     (ydk, missing)
 }
 
-/// The decks the server keeps for a player (as `keep_deck`: Load Deck reads at most ten).
-pub const MAX_DECKS: usize = 10;
+/// The decks the server keeps for a player, which an import doesn't go past (it is refused, not dropped).
+pub const MAX_DECKS: usize = crate::front::MAX_KEPT_DECKS;
 /// The most rows of a list the client reads (`0x1F4F`, `0x414410`).
 const MAX_ROWS: usize = 100;
 
@@ -246,8 +334,8 @@ pub struct Cards<'a> {
 #[derive(Clone, Debug)]
 pub struct Kept {
     pub deck: crate::front::Deck,
-    /// Passcodes no card here has, with how many copies.
-    pub unknown: Vec<(u32, usize)>,
+    /// Passcodes no card here has, with how many copies, the card's name and why.
+    pub unknown: Vec<LeftOut>,
     /// Cards beyond what the player holds, by name, with how many copies.
     pub unowned: Vec<(String, i64)>,
 }
@@ -257,16 +345,27 @@ impl Kept {
         let d = &self.deck;
         let mut message = format!("Imported \"{}\" for {player}: {} + {} + {} cards. It is in Load Deck the next time the game lists the decks.",
             d.name, d.main.len(), d.extra.len(), d.side.len());
-        if !self.unknown.is_empty() {
-            let codes: Vec<String> = self.unknown.iter().map(|(c, n)| if *n > 1 { format!("{c} ×{n}") } else { c.to_string() }).collect();
-            message.push_str(&format!(" Left out, no card of this server: {}.", codes.join(", ")));
+        // The left-out cards by why (the kinds the client can't show first), each by name, else by passcode.
+        let mut whys: Vec<Why> = self.unknown.iter().map(|l| l.why).collect();
+        whys.sort();
+        whys.dedup();
+        for why in whys {
+            let cards: Vec<String> = self.unknown.iter().filter(|l| l.why == why).map(|l| {
+                let name = l.name.clone().unwrap_or_else(|| l.passcode.to_string());
+                if l.copies > 1 { format!("{name} ×{}", l.copies) } else { name }
+            }).collect();
+            message.push_str(&format!(" Left out, {}: {}.", why.text(), cards.join(", ")));
         }
         if !self.unowned.is_empty() {
             let names: Vec<String> = self.unowned.iter().map(|(n, k)| if *k > 1 { format!("{n} ×{k}") } else { n.clone() }).collect();
             message.push_str(&format!(" Not held: {}.", names.join(", ")));
         }
         serde_json::json!({ "player": player, "deck": d.name, "main": d.main.len(), "extra": d.extra.len(), "side": d.side.len(),
-            "unknown": self.unknown.iter().map(|(c, n)| serde_json::json!({ "passcode": c, "copies": n })).collect::<Vec<_>>(),
+            "unknown": self.unknown.iter().map(|l| {
+                let mut o = serde_json::json!({ "passcode": l.passcode, "copies": l.copies, "reason": l.why.text() });
+                if let Some(name) = &l.name { o["name"] = name.clone().into() }
+                o
+            }).collect::<Vec<_>>(),
             "unowned": self.unowned.iter().map(|(n, k)| serde_json::json!({ "name": n, "copies": k })).collect::<Vec<_>>(), "message": message })
     }
 }
@@ -404,7 +503,41 @@ mod tests {
         let got = import(&Ydk::parse(FILE).unwrap(), &map, row);
         assert_eq!((got.main, got.extra, got.side), (vec![4008, 4008, 4042], vec![], vec![]));
         // Stardust Dragon has no row here, Ash Blossom no card: both unknown.
-        assert_eq!(got.unknown, vec![(44508094, 1), (5318639, 1)]);
+        let left: Vec<(u32, usize)> = got.unknown.iter().map(|l| (l.passcode, l.copies)).collect();
+        assert_eq!(left, vec![(44508094, 1), (5318639, 1)]);
+    }
+
+    #[test]
+    fn import_names_each_left_out_card_and_says_why() {
+        // A Link Monster, a staple printed after the game (Konami id past the game's newest), a card with no Konami id,
+        // a game-era card with no row here, and a passcode the card data doesn't know.
+        let mut map = Passcodes::with(&[(89631139, 4007), (14558127, 12950), (41999284, 13346), (61, 4500)]);
+        map.cards.insert(41999284, ("Linkuriboh".into(), TYPE_LINK | 0x21));
+        map.cards.insert(14558127, ("Ash Blossom & Joyous Spring".into(), 0x1021));
+        map.cards.insert(40000000, ("Some OCG card".into(), 0x2));
+        map.cards.insert(61, ("Old card".into(), 0x11));
+        let ydk = Ydk { main: vec![89631139, 14558127, 14558127, 40000000, 61, 12345678], extra: vec![41999284], side: vec![] };
+        let got = import(&ydk, &map, |cid| (cid == 4007).then_some(816));
+        assert_eq!(got.main, vec![816]);
+        let left: Vec<(u32, usize, Option<&str>, Why)> = got.unknown.iter().map(|l| (l.passcode, l.copies, l.name.as_deref(), l.why)).collect();
+        assert_eq!(left, vec![
+            (14558127, 2, Some("Ash Blossom & Joyous Spring"), Why::Later),
+            (40000000, 1, Some("Some OCG card"), Why::NotAdded),
+            (61, 1, Some("Old card"), Why::NoRow),
+            (12345678, 1, None, Why::Unknown),
+            (41999284, 1, Some("Linkuriboh"), Why::CantShow("Link")),
+        ]);
+        // The message groups them by why, each card by name.
+        let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: got.main, ..Default::default() }, unknown: got.unknown, unowned: vec![] };
+        let message = kept.json("Yugi")["message"].as_str().unwrap().to_string();
+        assert!(message.contains("Left out, the game can't show Link Monsters: Linkuriboh."), "{message}");
+        assert!(message.contains("Left out, printed after the game and not added to this server: Ash Blossom & Joyous Spring ×2."), "{message}");
+        assert!(message.contains("Left out, not added to this server: Some OCG card."), "{message}");
+        assert!(message.contains("Left out, not in this server's card list: Old card."), "{message}");
+        assert!(message.contains("Left out, passcodes no card data here knows: 12345678."), "{message}");
+        let first = &kept.json("Yugi")["unknown"][0];
+        assert_eq!((first["passcode"].as_u64(), first["copies"].as_u64(), first["name"].as_str()), (Some(14558127), Some(2), Some("Ash Blossom & Joyous Spring")));
+        assert_eq!(first["reason"], "printed after the game and not added to this server");
     }
 
     #[test]

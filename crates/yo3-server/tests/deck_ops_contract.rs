@@ -41,11 +41,18 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
     let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
     assert_eq!(listed["ok"], true, "{listed}");
     let before = listed["decks"].as_array().map_or(0, Vec::len);
-    // Three Blue-Eyes and a Dark Magician by an alternate artwork's passcode, and one unknown passcode.
-    let ydk = "#main\n89631139\n89631139\n89631139\n46986414\n12345678\n#extra\n!side\n";
+    // Three Blue-Eyes and a Dark Magician by an alternate artwork's passcode, one unknown passcode, two Ash Blossoms (a
+    // staple printed after the game, never added) and Linkuriboh (a Link Monster): each left out by name, with why.
+    let ydk = "#main\n89631139\n89631139\n89631139\n46986414\n12345678\n14558127\n14558127\n#extra\n41999284\n!side\n";
     let got = endpoint.decks(&session, &json!({ "op": "import", "name": "Dragons", "ydk": ydk })).await.unwrap();
     assert_eq!((got["ok"].as_bool(), got["deck"].as_str(), got["main"].as_u64()), (Some(true), Some("Dragons"), Some(4)), "{got}");
-    assert_eq!(got["unknown"], json!([{ "passcode": 12345678, "copies": 1 }]));
+    assert_eq!(got["unknown"], json!([
+        { "passcode": 12345678, "copies": 1, "reason": "passcodes no card data here knows" },
+        { "passcode": 14558127, "copies": 2, "name": "Ash Blossom & Joyous Spring", "reason": "printed after the game and not added to this server" },
+        { "passcode": 41999284, "copies": 1, "name": "Linkuriboh", "reason": "the game can't show Link Monsters" },
+    ]), "{got}");
+    let message = got["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Left out, the game can't show Link Monsters: Linkuriboh.") && message.contains("Ash Blossom & Joyous Spring ×2"), "{message}");
     let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
     assert_eq!(listed["decks"].as_array().map_or(0, Vec::len), before + 1, "{listed}");
     let out = endpoint.decks(&session, &json!({ "op": "export", "deck": "Dragons" })).await.unwrap();

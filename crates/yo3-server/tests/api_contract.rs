@@ -235,7 +235,7 @@ fn an_edopro_deck_is_imported_for_a_player_and_exported_back() {
     let ydk = "#created by Player\n#main\n89631139\n89631140\n89631139\n10375182\n12345678\n#extra\n!side\n10375182\n";
     let got = a.apply(&Op::ImportDeck { player: None, name: "Dragons".into(), ydk: ydk.into() }, "host").unwrap();
     assert_eq!((got["deck"].as_str(), got["main"].as_u64(), got["side"].as_u64()), (Some("Dragons"), Some(4), Some(1)), "{got}");
-    assert_eq!(got["unknown"], serde_json::json!([{ "passcode": 12345678, "copies": 1 }]));
+    assert_eq!(got["unknown"], serde_json::json!([{ "passcode": 12345678, "copies": 1, "reason": "passcodes no card data here knows" }]));
     assert_eq!(got["unowned"], serde_json::json!([{ "name": "Blue-Eyes White Dragon", "copies": 2 }, { "name": "Command Knight", "copies": 2 }]), "{got}");
     let kept = { let d = accounts.lock().unwrap(); d.player(d.player_id_named("Yugi").unwrap()).unwrap().uploaded.clone() };
     assert_eq!(kept.len(), 1);
@@ -251,6 +251,13 @@ fn an_edopro_deck_is_imported_for_a_player_and_exported_back() {
     assert_eq!(file, "#created by yo3-revival\n#main\n89631139\n89631139\n89631139\n10375182\n#extra\n!side\n10375182\n");
     let back = a.apply(&Op::ImportDeck { player: None, name: "Linked".into(), ydk: out["link"].as_str().unwrap().into() }, "host").unwrap();
     assert_eq!((back["main"].as_u64(), back["side"].as_u64()), (Some(4), Some(1)), "{back}");
+    // Imports go up to the fifty decks the server keeps (front::MAX_KEPT_DECKS), then are refused rather than dropping
+    // the oldest: through v0.1.60 they stopped at ten while Edit Deck's saves went on to fifty.
+    for i in 4..=yo3_server::front::MAX_KEPT_DECKS {
+        a.apply(&Op::ImportDeck { player: None, name: format!("More {i}"), ydk: ydk.into() }, "host").unwrap_or_else(|e| panic!("deck {i}: {e}"));
+    }
+    let full = a.apply(&Op::ImportDeck { player: None, name: "One too many".into(), ydk: ydk.into() }, "host").unwrap_err();
+    assert!(full.contains("already has 50 decks"), "{full}");
     // A deck of nothing the server has, and a deck name that isn't there, are refused.
     assert!(a.apply(&Op::ImportDeck { player: None, name: "x".into(), ydk: "#main\n12345678\n".into() }, "host").is_err());
     assert!(a.apply(&Op::ExportDeck { player: None, deck: "Nope".into() }, "host").is_err());
