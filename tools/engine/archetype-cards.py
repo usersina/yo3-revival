@@ -17,12 +17,13 @@ IsSetCard reads it: one of its four set codes has the archetype's low 12 bits an
 
 A candidate is a printed card (the official database, no alternative artwork) that the game doesn't have, isn't already
 added, belongs to an `in` archetype and to no `block` one, and is not an Xyz, Link or Pendulum Monster or a Token (the
-client can't show those). Whether it can really be added (its script, its stand-in id) is added-cards.py --find's to say.
+client can't show those), and not a monster of a Type it can't show (Cyberse). Whether it can really be added (its script, its stand-in id) is added-cards.py --find's to say.
 
 --named lists the other half: printed cards whose text names one of the game's cards in quotes ("Dark Magician")
 without carrying its archetype (Dark Magical Circle, Kaibaman the Legend). engine/added/named.tsv decides each named
 card: `in` (its namers are candidates), `out` (a staple or generic card such as Polymerization, whose namers are mostly
-other series), and `skip` rows name a namer that is never a candidate. A namer in a `block` archetype or a later series
+other series), and `skip` rows name a card that is never a candidate in any list: one the client could show whose
+effects need what the game never had (Xyz Energy, Astral Kuriboh, The Six Shinobi's sixth monster). A namer in a `block` archetype or a later series
 (an `out` archetype whose reason starts with "later") is left out, as are the kinds the client can't show.
 
 --supporters lists the third kind: printed cards in none of the `in` archetypes that work with one, by its script's
@@ -50,6 +51,20 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 ENGINE = os.path.join(ROOT, 'engine')
 XYZ, PENDULUM, LINK, TOKEN = 0x800000, 0x1000000, 0x4000000, 0x4000
 NEVER = XYZ | PENDULUM | LINK | TOKEN
+# Races the client has no Type for (the game's 1-24 and the DLL's 25-28 are shown: added-cards.py's NEW_RACES): Cyberse.
+UNSHOWN_RACES = 0x1000000
+
+
+def shown(rows):
+    """The database's rows (id, alias, setcode, type, race, name) as cards (id, alias, setcode, type, name), less the
+    monsters of a Type the client can't show (Cyberse: Cyberse Magician, which only shares a set code with Armored Cybern)."""
+    return [(cid, alias, setcode, kind, name) for cid, alias, setcode, kind, race, name in rows if not race & UNSHOWN_RACES]
+
+
+def never(named):
+    """The names named.tsv's `skip` rows keep out of every list: cards the client could show but whose effects need what
+    the game never had (Xyz Monsters, Link Monsters, Pendulum Zones, a sixth Monster Zone)."""
+    return {name for name, d in named.items() if d[0] == 'skip'}
 
 
 def set_codes(setcode):
@@ -219,7 +234,7 @@ def unknown(cards, game, decisions):
 
 def load():
     db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
-    cards = db.execute('select d.id, d.alias, d.setcode, d.type, t.name from datas d join texts t on t.id = d.id').fetchall()
+    cards = shown(db.execute('select d.id, d.alias, d.setcode, d.type, d.race, t.name from datas d join texts t on t.id = d.id').fetchall())
     with open(os.path.join(ENGINE, 'added', 'cards.tsv'), newline='') as f:
         added = {r['name'] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
     # The game's own cards: cards.tsv also lists the added ones, whose set codes are not the game's archetypes.
@@ -246,6 +261,8 @@ def main(argv=None):
         raise SystemExit('the pinned data is missing: run engine/fetch.sh')
     decisions = read_decisions(a.table)
     cards, game, added = load()
+    named = read_named(a.named_table)
+    added = added | never(named)
     for g in unknown(cards, game, decisions):
         print(f'note: archetype {g:#06x} is not in {os.path.relpath(a.table, ROOT)}: decide it', file=sys.stderr)
     if a.generic:
@@ -257,7 +274,7 @@ def main(argv=None):
     if a.named:
         db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
         texts = dict(db.execute('select id, desc from texts'))
-        found, undecided = named_candidates(cards, game, added, decisions, read_named(a.named_table), texts)
+        found, undecided = named_candidates(cards, game, added, decisions, named, texts)
         for q in undecided:
             print(f'note: {q!r} is named but not in {os.path.relpath(a.named_table, ROOT)}: decide it', file=sys.stderr)
         if a.by_name:

@@ -61,6 +61,14 @@ class Candidates(unittest.TestCase):
 
 
 
+class Kept(unittest.TestCase):
+    def test_a_type_the_client_cant_show_and_skipped_names_are_never_candidates(self):
+        rows = [(1, 0, 0x93, 0x21, 0x1000000, 'Cyberse Magician'), (2, 0, 0x93, 0x21, 0x40, 'Cyber Dragon Nova')]
+        self.assertEqual(ac.shown(rows), [(2, 0, 0x93, 0x21, 'Cyber Dragon Nova')])
+        named = {'Xyz Energy': ('skip', '', 'Xyz'), 'Dark Magician': ('in', '', '')}
+        self.assertEqual(ac.never(named), {'Xyz Energy'})
+
+
 class Named(unittest.TestCase):
     NAMED = {'Dark Magician': ('in', '', ''), 'Polymerization': ('out', '', 'staple'), 'Witchcrafter Seed': ('skip', '', '')}
 
