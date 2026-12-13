@@ -11,7 +11,8 @@
 //! with the default style (level 0 in the reports), so their duels run under the duel check as well.
 //! `YO3_BENCH_DUELS` (default 2) duels per gauntlet deck, half with the NPC first; `YO3_BENCH_MODE` printed (default),
 //! anime or both (anime: the server with anime cards on, the decks `World::npc_deck` picks then); `YO3_NPC_ONLY=Name,Name`
-//! only those; `YO3_NPC_JOBS=n` duels at once (4). The duels are played under the duel check, as the self-play's.
+//! only those (an official deck as "Official: NAME"); `YO3_NPC_JOBS=n` duels at once (4). The duels are played under the
+//! duel check, as the self-play's.
 //! Two reports in Cargo's test temporary directory: `npc-difficulty-duels.tsv` (one line per duel) and
 //! `npc-difficulty.tsv` (one line per NPC level and mode: the score, then wins/duels against each gauntlet deck).
 //! Ignored by default: the full run takes an hour or more. Skipped without the game or the engine.
@@ -112,6 +113,10 @@ fn every_npc_level_plays_the_gauntlet() {
     if std::env::var("YO3_BENCH_OFFICIAL").is_ok_and(|v| v == "1") {
         world.settings.set("anime-cards", "off").unwrap();
         for d in &world.added.official_decks {
+            // YO3_NPC_ONLY names an official deck as its entry does: "Official: Ra".
+            if !only.is_empty() && !only.contains(&format!("Official: {}", d.name)) {
+                continue;
+            }
             let placed = world.place_deck(&yo3_server::front::Deck { id: d.recipe_id(), main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });
             entries.push(Entry { name: format!("Official: {}", d.name), id: d.recipe_id(), level: 0, anime: false,
                 deck: [ids(&placed.main), ids(&placed.extra)], style: Json::Null });
