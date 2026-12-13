@@ -292,7 +292,7 @@ time to be running at the start (a Championship the server missed by more than a
   A player can send `report-limit` (5) an hour; `yo3 set report-limit 0` turns reports off. The reported player is
   never told. Reports live in the server's database, so they are in its backups, and go when their account is deleted.
 - **Banlists.** `login-regulation` is the banlist everyone logs in with until they choose their own with `/p Server
-  banlist NAME`. Auto Duel only pairs players on the same list. An account's page shows its list, and any staff may set
+  banlist NAME`: [Revival Season](banlist.md), the project's own, unless you set another (`yo3 set login-regulation "Season 16"`). Auto Duel only pairs players on the same list. An account's page shows its list, and any staff may set
   it (`yo3 set-banlist Someone unlimited`, or `default`); it applies at the player's next login.
 - **Anime card versions.** `yo3 set anime-cards on` (a [live setting](guide.md#live-settings), off by default, at the
   next duel) makes NPC and player duels play 421 cards by their anime effects, the others as the game has them, and the

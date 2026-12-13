@@ -105,7 +105,7 @@ code from the host.
 
 **Banlists.** There are three, and the chat window always says which one a duel uses when you pick your deck:
 
-- **Auto Duel and official events** use the host's banlist (**Season 16** unless they chose another; **Unlimited** on
+- **Auto Duel and official events** use the host's banlist (**[Revival Season](banlist.md)**, the project's own, unless they chose another; **Unlimited** on
   your own Singleplayer server), so everyone meets everyone. An event under its own banlist checks decks against that
   one, and says so when you enter.
 - **Your banlist**, for duels against the computer: choose it in **Edit Deck → Change Regulations** (the fifth button on
@@ -114,8 +114,12 @@ code from the host.
 - **A room** uses the banlist its host picks in Create Duel (Customize → Regulations); challengers see it in Duel
   Conditions.
 
-The Yugi, Jaden and Yusei character decks hold cards Season 16 forbids or limits (Heavy Storm, Premature Burial...):
-edit them, or choose `unlimited` (or another list that allows them) as your banlist for the computer. When no deck of
+**Revival Season** is one list for every card, the game's and the added ones. It forbids only Butterfly Dagger - Elma,
+Magical Scientist and Victory Dragon; the other strong cards are Limited or Semi-Limited, and the anime's one-of-a-kind cards (the
+Egyptian and Wicked Gods, the Sacred Beasts, the Legendary Dragons...) are allowed once each. The game's own lists,
+Season 16 among them, are still there to choose. The Yugi, Jaden and Yusei character decks hold cards Season 16 forbids
+or limits (Heavy Storm, Premature Burial...): edit them, or choose a list that allows them as your banlist for the
+computer. When no deck of
 yours can be used ("There are no valid Decks available."), the chat window says what breaks each one.
 
 **EDOPro decks.** Desktop imports an EDOPro deck file (`.ydk`) into your decks and exports yours for EDOPro: Settings →

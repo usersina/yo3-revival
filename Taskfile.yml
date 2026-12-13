@@ -84,6 +84,7 @@ tasks:
       - python3 tools/engine/added-cards.py --check
       - python3 tools/engine/anime-map.py --check
       - python3 tools/engine/anime-pictures.py --check
+      - python3 tools/engine/banlist.py --check
       - cargo build --release -p yo3-engine
       - cargo nextest run --release -p yo3-server -E 'binary(added_cards_smoke) | binary(added_cards) | binary(added_batch) | binary(material_search) | test(duels_with_the_added_cards)'
     env:

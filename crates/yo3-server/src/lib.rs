@@ -619,7 +619,7 @@ fn add_host_banlists(world: &mut World, data: &yo3_data::GameData, dir: &std::pa
     let custom = match passcodes {
         Some(passcodes) => {
             let taken: Vec<String> = world.banlists.iter().map(|(_, n)| n.clone()).collect();
-            banlists::load(dir, &taken, players.next_free(), |code| passcodes.cid(code).filter(|cid| world.cards.values().any(|c| c.cid == *cid)))
+            banlists::load(dir, banlists::BUILT_IN, &taken, players.next_free(), |code| passcodes.cid(code).filter(|cid| world.cards.values().any(|c| c.cid == *cid)))
         }
         None => vec![],
     };

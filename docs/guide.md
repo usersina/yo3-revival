@@ -113,7 +113,7 @@ while the server runs or stopped, and each applies at its own moment:
 | `headline` | (none) | At once | A line of news under the name in the server list |
 | `registration` | `invite` | At once | How accounts are made: `invite`, `open` or `closed` ([accounts](authentication.md#accounts)) |
 | `min-launcher` | Server release | At once | Raise the minimum launcher version; it cannot be lower than the server release. Older launchers are told to update |
-| `login-regulation` | Season 16 | At each player's next login | The banlist everyone logs in with, by id or name: Auto Duel, "Latest Regulation" and official events without their own use it, and it is the default for duels against the computer. A player's own banlist for those (Edit Deck → Change Regulations or `/banlist`, [playing](playing.md#chat-commands); `set-banlist` sets one account's) applies at once and never changes Auto Duel |
+| `login-regulation` | Revival Season | At each player's next login | The banlist everyone logs in with, by id or name ([Revival Season](banlist.md), built into the server, when empty; Season 16 on a server without a data folder): Auto Duel, "Latest Regulation" and official events without their own use it, and it is the default for duels against the computer. A player's own banlist for those (Edit Deck → Change Regulations or `/banlist`, [playing](playing.md#chat-commands); `set-banlist` sets one account's) applies at once and never changes Auto Duel |
 | `start-lp` | 8000 | At the next duel | LP at the start of an Auto Duel or NPC duel; a hosted duel has its own |
 | `anime-cards` | `off` | At the next duel | `on`: cards with a reviewed anime version play by their anime effects in NPC and player duels and show as the anime cards (the card profile, fetched when a game starts: after a change an open game is refused every duel until it is restarted); the others, and every card the profile does not cover yet, keep the game's ([playing](playing.md#anime-card-versions)) |
 | `destiny-draw` | `off` | At the next duel | `on`: in NPC duels (casual duels against the computer; not duels between players, events or the Ultimate Match) the player may, once per duel at the start of their Draw Phase with 1000 LP or less, pick any card left in their Deck as the card they draw ([playing](playing.md#destiny-draw)) |
@@ -420,6 +420,11 @@ time: players pick it with `/p Server banlist NAME`, `banlists` and Create Duel 
 makes it the default and an event's `--regulation` can require it. The players' launchers write it into the game at
 the game's next start (Edit Deck marks its limits, the game's own deck check uses it). Cards the game doesn't have are
 left out, and a list named like one of the game's is skipped (the server's log says which).
+
+**Revival Season.** Every server also has the project's own banlist built in ([Revival Season](banlist.md)), loaded first
+among the host's lists, so it takes the next free number on a server that already has some (21 on a new one). It is the
+default `login-regulation`; `set login-regulation "Season 16"` (or any other) replaces it, `reset login-regulation`
+brings it back. A host's file can't replace it under the same name.
 
 A report keeps who sent it, who it is about, the reason (300 characters), the time and, once closed, who handled it and
 the note. It stays in `server.db` (so in backups) until its account is deleted. A player can send `report-limit` an hour.

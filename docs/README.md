@@ -29,6 +29,7 @@
 - [Problem report file](report-format.md): what Report a problem's ZIP holds (format 4): the report, the PC, the logs and Singleplayer's duel recordings.
 - [Log format](logs.md): yo3-log/1, the one JSON Lines schema of every log, and reading them with `tools/logs/yo3log.py` or lnav.
 - [Anime cards still to add](anime-left-out.md): the Duel Monsters, GX and 5D's anime cards not in the game yet, each with why and what adding it takes: Riding Duels (Speed Duels), placeholder scripts and the others are planned for v0.2.0; the cards ProjectIgnis lacks wait.
+- [Revival Season](banlist.md): the server's default banlist, every card of the game and the added ones, with why each is restricted.
 - [Anime card versions](anime-cards.md): which cards play by their anime effects with the host's setting on, and which are held back and why.
 - [Development guide](development.md): source builds, checks, duel diagnostics and release packaging.
 - [Standalone dashboard](dashboard.md): current preview, transactional admin operations and the accepted public-management/nginx plan.

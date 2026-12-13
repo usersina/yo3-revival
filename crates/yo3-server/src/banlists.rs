@@ -12,6 +12,12 @@ use yo3_data::added::{AddedBanlist, BANLIST_NAME_TEXT, MAX_BANLISTS};
 /// The first number a host's banlist gets: the game ships 1 to 20.
 pub const FIRST_ID: u32 = 21;
 
+/// The project's banlist, Revival Season (`docs/banlist.md`): built into every server as its first host banlist and the
+/// default `login-regulation`. `tools/engine/banlist.py` writes it from `engine/added/banlist.tsv`.
+pub const BUILT_IN: &str = include_str!("revival-season.conf");
+/// Its name, as `BUILT_IN` names it.
+pub const BUILT_IN_NAME: &str = "Revival Season";
+
 /// One list of an `lflist.conf`: its name, whether unlisted cards are allowed none (`$whitelist`), and its cards by
 /// passcode with their copies (0 to 3).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,24 +74,29 @@ pub fn to_lists(list: &Lflist, cid: impl Fn(u32) -> Option<u16>) -> ([Vec<u16>; 
     (lists, default, unknown)
 }
 
-/// The host's banlists in `dir/banlists/*.conf`, numbered by `dir/banlists/ids.json` (new names get the next number,
+/// `built_in` (the project's list, [`BUILT_IN`], first), then the host's banlists in `dir/banlists/*.conf`, numbered by `dir/banlists/ids.json` (new names get the next number,
 /// at least `floor`, the players' next one, saved there), at most [`MAX_BANLISTS`], none named like a game banlist (`taken`). A problem with one file is logged
 /// and that file left out.
-pub fn load(dir: &Path, taken: &[String], floor: u32, cid: impl Fn(u32) -> Option<u16>) -> Vec<AddedBanlist> {
+pub fn load(dir: &Path, built_in: &str, taken: &[String], floor: u32, cid: impl Fn(u32) -> Option<u16>) -> Vec<AddedBanlist> {
     let folder = dir.join("banlists");
     let mut files: Vec<_> = match std::fs::read_dir(&folder) {
         Ok(entries) => entries.filter_map(Result::ok).map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("conf"))).collect(),
-        Err(_) => return vec![],
+        Err(_) => vec![],
     };
     files.sort();
+    if built_in.is_empty() && files.is_empty() {
+        return vec![];
+    }
     let ids_path = folder.join("ids.json");
     let mut ids: BTreeMap<String, u32> = std::fs::read(&ids_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let before = ids.clone();
     let mut out: Vec<AddedBanlist> = vec![];
-    for file in files {
-        let text = match std::fs::read(&file) {
-            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+    let texts = std::iter::once((Path::new("(built in)").to_path_buf(), Ok(built_in.to_string())))
+        .chain(files.into_iter().map(|f| { let text = std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()); (f, text) }));
+    for (file, text) in texts {
+        let text = match text {
+            Ok(text) => text,
             Err(e) => { tracing::warn!("banlist {}: {e}", file.display()); continue }
         };
         for list in parse(&text) {
@@ -108,7 +119,7 @@ pub fn load(dir: &Path, taken: &[String], floor: u32, cid: impl Fn(u32) -> Optio
             out.push(AddedBanlist { id, name, name_id, lists, default_limit });
         }
     }
-    if ids != before && let Err(e) = std::fs::write(&ids_path, serde_json::to_vec_pretty(&ids).unwrap_or_default()) {
+    if ids != before && let Err(e) = std::fs::create_dir_all(&folder).and_then(|_| std::fs::write(&ids_path, serde_json::to_vec_pretty(&ids).unwrap_or_default())) {
         tracing::warn!("{}: {e}", ids_path.display());
     }
     if !out.is_empty() {
@@ -166,14 +177,49 @@ mod tests {
         std::fs::create_dir_all(dir.join("banlists")).unwrap();
         std::fs::write(dir.join("banlists/a.conf"), GOAT).unwrap();
         let cid = |_| Some(1u16);
-        let first = load(&dir, &["Season 16".into()], 0, cid);
+        let first = load(&dir, "", &["Season 16".into()], 0, cid);
         assert_eq!(first.iter().map(|b| (b.id, b.name.as_str(), b.name_id)).collect::<Vec<_>>(),
             [(21, "2005.4 GOAT", BANLIST_NAME_TEXT), (22, "Edison", BANLIST_NAME_TEXT + 1)]);
         // Goat removed, a new list added: Edison keeps 22, the new one gets 23 (21 is never given again).
         std::fs::write(dir.join("banlists/a.conf"), "!Edison\n!Tengu Plant\n!season 16\n").unwrap();
-        let second = load(&dir, &["Season 16".into()], 0, cid);
+        let second = load(&dir, "", &["Season 16".into()], 0, cid);
         assert_eq!(second.iter().map(|b| (b.id, b.name.as_str())).collect::<Vec<_>>(), [(22, "Edison"), (23, "Tengu Plant")]);
-        assert!(load(&dir.join("none"), &[], 0, cid).is_empty());
+        assert!(load(&dir.join("none"), "", &[], 0, cid).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_built_in_list_comes_first_and_keeps_its_number() {
+        // A fresh server (no banlists folder yet): Revival Season is 21. A host's own list added later gets the next one,
+        // and the built-in list keeps 21. On a server whose host lists already took 21 and 22, it takes 23.
+        let dir = std::env::temp_dir().join(format!("yo3-banlists-built-in-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cid = |_| Some(1u16);
+        let fresh = load(&dir, BUILT_IN, &[], 0, cid);
+        assert_eq!(fresh.iter().map(|b| (b.id, b.name.as_str())).collect::<Vec<_>>(), [(21, BUILT_IN_NAME)]);
+        std::fs::write(dir.join("banlists/a.conf"), GOAT).unwrap();
+        let later = load(&dir, BUILT_IN, &[], 0, cid);
+        assert_eq!(later.iter().map(|b| (b.id, b.name.as_str())).collect::<Vec<_>>(), [(21, BUILT_IN_NAME), (22, "2005.4 GOAT"), (23, "Edison")]);
+        let old = dir.join("old");
+        std::fs::create_dir_all(old.join("banlists")).unwrap();
+        std::fs::write(old.join("banlists/a.conf"), GOAT).unwrap();
+        load(&old, "", &[], 0, cid);
+        assert_eq!(load(&old, BUILT_IN, &[], 0, cid)[0].id, 23);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_built_in_list_forbids_three_cards_and_holds_the_gods_once() {
+        let list = &parse(BUILT_IN)[0];
+        assert_eq!((list.name.as_str(), list.whitelist), (BUILT_IN_NAME, false));
+        // Forbidden: Butterfly Dagger - Elma, Magical Scientist and Victory Dragon alone; everything else Limited or
+        // Semi-Limited.
+        let forbidden: Vec<u32> = list.cards.iter().filter(|c| c.1 == 0).map(|c| c.0).collect();
+        assert_eq!(forbidden, [69243953, 34206604, 44910027]);
+        assert!(list.cards.iter().all(|&(_, n)| n <= 2));
+        for god in [10000000, 10000020, 10000010] {
+            assert!(list.cards.contains(&(god, 1)), "{god}: one copy");
+        }
     }
 }

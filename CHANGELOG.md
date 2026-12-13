@@ -18,6 +18,11 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **An imported EDOPro deck says which cards it left out, and why.** Before, it listed bare passcodes. Now it names
   each card: a Link, Xyz or Pendulum Monster the game can't show, or a card printed after the game that this server
   hasn't added (Ash Blossom, Called by the Grave...).
+- **A new banlist of our own, Revival Season, is every server's default.** One list for every card of the game, from
+  every era, and the cards we added, each judged on how it plays here. Only Butterfly Dagger - Elma, Magical
+  Scientist and Victory Dragon are forbidden; the other strong cards are Limited or Semi-Limited, and the anime's one-of-a-kind cards,
+  the Egyptian and Wicked Gods first, are allowed once each. The game's own lists, Season 16 among them, are still there
+  to pick. Every card and why: the banlist page in the docs.
 - **Nine modern staples join the game**: Ash Blossom & Joyous Spring, Called by the Grave, Pot of Prosperity, Forbidden
   Droplet, Drowning Mirror Force, Trap Trick, Where Arf Thou?, Dimensional Barrier and Borreload Savage Dragon. Popular
   EDOPro decks import more completely. Borreload Savage Dragon has no usable effect here: both need Link Monsters.

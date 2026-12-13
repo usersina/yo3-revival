@@ -441,6 +441,29 @@ fn the_default_banlist_still_lets_a_new_player_duel() {
     assert!(characters.clone().count() == 9 && characters.into_iter().all(|d| !default.allows(cids(d))), "the docs say the character decks break it");
 }
 
+#[test]
+fn revival_season_names_only_cards_of_the_game_and_lets_a_new_player_duel() {
+    // The built-in default (banlists::BUILT_IN, docs/banlist.md): every passcode is a card of the game or an added card, the
+    // starter deck passes it, and the Gods are allowed once. Skipped without the game or the engine data.
+    let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    if !engine.join("vendor/cardinfo.json").is_file() { return }
+    // SAFETY: nextest runs each test in its own process; nothing else reads the environment here.
+    unsafe { std::env::set_var("YO3_ENGINE_DIR", &engine) };
+    let Ok((data, _)) = yo3_server::game_data(&yo3_data::default_game_dir()) else { return };
+    let passcodes = yo3_server::ydk::Passcodes::load(&engine).unwrap();
+    let list = &yo3_server::banlists::parse(yo3_server::banlists::BUILT_IN)[0];
+    let (lists, default, unknown) = yo3_server::banlists::to_lists(list, |code| passcodes.cid(code).filter(|cid| data.cards.iter().any(|c| c.cid == *cid)));
+    assert_eq!((unknown, default), (0, 3), "every card of the list is a card of the server");
+    let rule = Regulation { id: 21, kind: 0, status: 0, name_id: 0, lists, default_limit: default, record: Default::default() };
+    let cids = |d: &yo3_data::Deck| d.cards().filter_map(|row| data.cards.by_row(row)).map(|c| c.cid).collect::<Vec<_>>();
+    let starter = data.starter_deck(yo3_server::front::STARTER_REGULATION).expect("a starter deck");
+    assert!(rule.allows(cids(starter)), "the starter deck breaks Revival Season");
+    // Obelisk, Slifer and Ra (Konami ids 4998-5000): one each. Magical Scientist: none.
+    assert_eq!((rule.limit(4998), rule.limit(4999), rule.limit(5000)), (1, 1, 1));
+    let scientist = passcodes.cid(34206604).unwrap();
+    assert_eq!(rule.limit(scientist), 0);
+}
+
 /// The chat lines the server sent (a 0x2455 chat note's `chat_str`), in order.
 fn chat(c: &mut Client) -> Vec<String> {
     c.pushed().iter().filter(|m| m.request() == Some(0x2455)).flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(Value::as_str)).collect()

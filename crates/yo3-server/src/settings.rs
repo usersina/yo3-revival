@@ -50,7 +50,8 @@ pub enum Kind {
     Choice(&'static [&'static str]),
     /// A launcher version such as 0.2.0, or empty for any.
     Version,
-    /// A banlist of the client's: an id or a name as the game shows it, or empty for the default (Season 16).
+    /// A banlist of the client's: an id or a name as the game shows it, or empty for the default (Revival Season, else
+    /// Season 16).
     Regulation,
     /// The news on the game's Information list: entries of a title and a body.
     News,
@@ -79,7 +80,7 @@ pub const REGISTRY: &[Setting] = &[
         kind: Kind::Choice(&["invite", "open", "closed"]), applies: Applies::AtOnce, default: || json!("invite") },
     Setting { name: "min-launcher", help: "Require at least this launcher version (empty: the server's release; cannot lower that floor)", kind: Kind::Version,
         applies: Applies::AtOnce, default: || json!("") },
-    Setting { name: "login-regulation", help: "The banlist players log in with, for Auto Duel and NPC duels: an id or a name (empty: Season 16)",
+    Setting { name: "login-regulation", help: "The banlist players log in with, for Auto Duel and NPC duels: an id or a name (empty: Revival Season, else Season 16)",
         kind: Kind::Regulation, applies: Applies::NextLogin, default: || json!("") },
     Setting { name: "start-lp", help: "Each player's LP at the start of an Auto Duel or NPC duel (a hosted duel has its own)",
         kind: Kind::Number { min: 100, max: 99_999 }, applies: Applies::NextDuel, default: || json!(8000) },
@@ -383,7 +384,10 @@ impl Settings {
 
 /// The banlist id `value` names: an id or a name of the client's, or empty for the default.
 fn regulation(value: &str, banlists: &[(u32, String)]) -> Result<u32, String> {
-    if value.trim().is_empty() { return Ok(crate::front::LOGIN_REGULATION) }
+    if value.trim().is_empty() {
+        // The project's Revival Season when the server has it (every server with a data folder), else the game's Season 16.
+        return Ok(banlists.iter().find(|(_, n)| n == crate::banlists::BUILT_IN_NAME).map_or(crate::front::LOGIN_REGULATION, |(id, _)| *id));
+    }
     if banlists.is_empty() {
         // Without the game's data the names are unknown: an id is taken as it is.
         return value.trim().parse().map_err(|_| "a banlist by name needs the game's data: give its id".to_string());
@@ -570,6 +574,20 @@ mod tests {
     use super::*;
 
     fn banlists() -> Vec<(u32, String)> { vec![(1, "Beta".into()), (20, "Season 16".into())] }
+
+    #[test]
+    fn the_default_banlist_is_revival_season_when_the_server_has_it() {
+        // A server with a data folder loads the built-in Revival Season among its banlists (lib.rs, banlists::BUILT_IN):
+        // an empty login-regulation means it. Season 16 stays a choice, and the fallback without it.
+        let mut lists = banlists();
+        lists.push((21, crate::banlists::BUILT_IN_NAME.into()));
+        let live = Live::open(None, lists).unwrap();
+        assert_eq!(live.now().login_regulation, 21);
+        live.set("login-regulation", "Season 16").unwrap();
+        assert_eq!(live.now().login_regulation, 20);
+        live.reset("login-regulation").unwrap();
+        assert_eq!(live.now().login_regulation, 21);
+    }
 
     #[test]
     fn every_setting_has_a_valid_default_and_the_defaults_are_todays_behaviour() {
