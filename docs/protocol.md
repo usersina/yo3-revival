@@ -1936,8 +1936,8 @@ whose row is 3, 6, 8 or 9.
 (`0x514E5A`: the effect plays at that zone; the player alone played every summon's effect at the leftmost zone, live on
 the VM round; Konami's logs send `0x4000 | place`, a Special Summon's `0x4000`, `0xC000` or `0x8000`), the summoned
 card's uid, then 0 (Konami's sent 1 in 95 of 1,160 Normal Summons and 1 in 19 of 1,497 Special Summons, not with
-tributes; meaning **open**)} plays the summon effect at the card (`0x21`,
-or `0x23` for the player's `ace_monster`); `0x39` RunSpSummon {player, uid} the Special Summon effect (`0x19`). The
+tributes; meaning **open**)} plays the summon effect at the card (`0x21` for the
+duelist's `ace_monster`, `0x23` for any other card: `0x514E5C` adds 2 when the rows differ); `0x39` RunSpSummon {player, uid} the Special Summon effect (`0x19`). The
 server sends them for MSG_SUMMONING / MSG_SPSUMMONING, which come once the card is in its zone. Live: sparkles around
 a summoned Giant Orc. Confirmed.
 
@@ -3081,6 +3081,7 @@ online). Status **confirmed** (unit tests in `card_tags.rs`; live 2026-12-14).
 | --- | --- |
 | *(none)* | `row\|byte` per tagged card row the player owns: Tag A–D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64 |
 | `/set?row=R&mask=M` | the card of row R (every owned artwork) gets exactly the tags of M; Ace and Trump leave the card that had them. The rows that changed (`row\|byte`, 0 for none left), or `!why` when refused (Ace on a Spell or Trap, a card not owned): nothing changes then. `400` for a malformed request |
+| `/signature` | `ACE TRUMP`: the player's Ace and Trump as card rows (the card's first CARD_Prop row, 0 for none), which the DLL writes into the game's own record after a change (Ace and Trump in duels, below) |
 
 **The DLL's callbacks** (`tag-hall.h`): registered on MainGamen's FxDelegate when it accepts its processor (the
 handler's vtable slot `0x7A7068`, `0x46F320`, wrapped), so the map's movies and ours can call them. Status **confirmed**

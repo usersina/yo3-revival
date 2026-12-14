@@ -247,6 +247,14 @@ impl FrontSession {
         }).collect()
     }
 
+    /// The selected player's Ace and Trump now (`card_signature`), by their collection as saved.
+    pub(crate) fn signature(&self) -> (u32, u32) {
+        let me = self.player();
+        let saved = self.directory.as_ref().and_then(|d| d.locked().player(me.player_id).cloned());
+        let kept = self.hub().card_tags.of(me.player_id);
+        super::card_signature(&self.world, saved.as_ref().unwrap_or(me), kept)
+    }
+
     /// The selected player's cards by row (their collection as saved, starting cards included) with each row's card name.
     fn owned_named(&self) -> (BTreeMap<u16, u32>, BTreeMap<u16, String>) {
         let me = self.player();
@@ -315,6 +323,8 @@ impl FrontSession {
         }
         if changed.is_empty() { return vec![format!("{name} already has {}.", list(has(&current)))] }
         if self.hub().card_tags.write(me, &changed).is_err() { return vec!["Your tags can't be saved right now. Try again later.".into()] }
+        let signature = self.signature();
+        self.hub().sign(me, signature);
         tracing::info!(player = me, card = %name, tag = ?tag, on, "[card tags] changed");
         let mut lines = vec![format!("{name} now has {}.", list(has(&after)))];
         if !moved_from.is_empty() {

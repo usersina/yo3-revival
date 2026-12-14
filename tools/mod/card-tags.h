@@ -164,6 +164,46 @@ static void card_tags_flags_of(unsigned mask, char flags[10]) {
     flags[9] = 0;
 }
 
+/* The game's own record of the selected player: UserData (static at 0x82EC78) holds its PlayerData at +0x28, whose data
+ * set (an EasyMultiPlayDataSet, vtable 0x793B5C) is at +4. Every duel copies it into side 0's PlayerData, where the ace's
+ * summon effect (0x514E5C), its attack line (0x4F8430), the trump card's motion and the surprise when either leaves
+ * (0x514A15) read `ace_monster` and `trump_card` (0x409020). The game sets a field with the data set's own set-int
+ * (0x408640: thiscall, a std::string by value then the int, `ret 0x20`; find, else insert), the key built by msvcp90's
+ * std::string(const char *) through the game's import at 0x7583CC, as 0x514DFD builds "ace_monster". */
+void *card_tags_string_ctor, *card_tags_set_int_fn;
+static void card_tags_set_int(BYTE *set, const char *key, unsigned value) {
+    __asm__ volatile (
+        "push %[value]\n\t"
+        "sub $0x1c, %%esp\n\t"
+        "mov %%esp, %%ecx\n\t"
+        "push %[key]\n\t"
+        "call *%[ctor]\n\t"
+        "mov %[set], %%ecx\n\t"
+        "call *%[setter]\n\t"
+        : : [value]"D"(value), [key]"S"(key), [set]"b"(set), [ctor]"m"(card_tags_string_ctor), [setter]"m"(card_tags_set_int_fn)
+        : "eax", "ecx", "edx", "memory", "cc");
+}
+
+/* After a change, the player's Ace and Trump from the server into the game's record (the next duel's side 0); without
+ * this they would reach the game only with the record after a duel. */
+static void card_tags_sign(void) {
+    static const BYTE head[] = { 0x6a,0xff }, frame[] = { 0x83,0xec,0x2c };
+    char body[64];
+    unsigned ace = 0, trump = 0;
+    if (card_tags_get("/signature", body, sizeof body) < 0 || sscanf(body, "%u %u", &ace, &trump) != 2) return;
+    BYTE *setter = game_address(0x408640), *set = (BYTE *)game_address(0x82ec78) + 0x2c;
+    void *ctor = *(void **)game_address(0x7583cc);
+    if (memcmp(setter, head, sizeof head) || memcmp(setter + 0xe, frame, sizeof frame) || !ctor
+        || *(void **)set != game_address(0x793b5c)) {
+        starter_log("[YO3 MOD] card tags: the player's record is not the expected one; Ace and Trump reach duels after the next one\r\n");
+        return;
+    }
+    card_tags_string_ctor = ctor;
+    card_tags_set_int_fn = setter;
+    card_tags_set_int(set, "ace_monster", ace);
+    card_tags_set_int(set, "trump_card", trump);
+}
+
 /* OK in the Tag dialog for the picked card: its tags set on the server, the byte array and the trunk movie told. */
 static void card_tags_set_picked(const char *flags) {
     static char body[4096], answer[16384];
@@ -173,7 +213,7 @@ static void card_tags_set_picked(const char *flags) {
     snprintf(route, sizeof route, "/set?row=%d&mask=%u", row, card_tags_mask_of(flags));
     if (card_tags_get(route, body, sizeof body) < 0) snprintf(answer, sizeof answer, "!The server didn't answer. Try again.");
     else if (body[0] == '!') snprintf(answer, sizeof answer, "%s", body);
-    else { card_tags_apply(card_tags_object + 0x457e, body); card_tags_by_index(card_tags_object, body, answer, sizeof answer); }
+    else { card_tags_apply(card_tags_object + 0x457e, body); card_tags_by_index(card_tags_object, body, answer, sizeof answer); card_tags_sign(); }
     char *end = answer + strlen(answer);
     while (end > answer && (end[-1] == '\n' || end[-1] == '\r') && answer[0] == '!') *--end = 0;
     if (card_tags_trunk_movie) { GfxValue text = gfx_text(answer); gfx_invoke(card_tags_trunk_movie, "_root.yo3Changed", &text, 1); }

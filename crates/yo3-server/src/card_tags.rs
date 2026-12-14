@@ -91,6 +91,13 @@ pub fn owned(tags: BTreeMap<u16, u8>, owned: &BTreeMap<u16, u32>) -> BTreeMap<u1
     tags.into_iter().filter(|(row, mask)| *mask & BITS != 0 && owned.get(row).is_some_and(|&n| n > 0)).collect()
 }
 
+/// The player's Ace and Trump as a duel reads them (`ace_monster`, `trump_card`: the card's first CARD_Prop row,
+/// `first_row` of a tagged row; 0 when untagged), from their owned tags ([`owned`]).
+pub fn signature(tags: &BTreeMap<u16, u8>, first_row: impl Fn(u16) -> u32) -> (u32, u32) {
+    let of = |tag: Tag| tags.iter().find(|(_, m)| *m & tag.bit() != 0).map_or(0, |(&row, _)| first_row(row));
+    (of(Tag::Ace), of(Tag::Trump))
+}
+
 /// Tags as the connection DLL reads them (`/web/card-tags`): a `row|byte` line per row.
 pub fn listing(tags: &BTreeMap<u16, u8>) -> String {
     tags.iter().map(|(row, mask)| format!("{row}|{}\n", mask & BITS)).collect()

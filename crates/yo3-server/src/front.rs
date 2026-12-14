@@ -142,6 +142,14 @@ const RATINGS: [i32; 5] = [-10, -5, 0, 5, 10];
 
 /// The manner level of `eval_num` ratings adding up to `eval_total`: their average mapped onto the buttons' values
 /// (-10 level 0 ... 10 level 4, rounded). A **guess**: the original server's thresholds are unknown.
+/// A player's Ace and Trump (`card_tags::signature`) from the tags they keep, among the cards they own now; (0, 0) when
+/// their tags can't be read.
+pub(crate) fn card_signature(world: &World, player: &Player, kept: std::io::Result<BTreeMap<u16, u8>>) -> (u32, u32) {
+    let Ok(kept) = kept else { return (0, 0) };
+    let tags = crate::card_tags::owned(kept, &crate::trade::collection(world, player));
+    crate::card_tags::signature(&tags, |row| world.cards.get(&row).and_then(|c| world.row_of(c.cid)).unwrap_or(row) as u32)
+}
+
 pub fn manner_level(eval_num: u32, eval_total: i32) -> u32 {
     if eval_num == 0 {
         return MANNER;
@@ -1014,6 +1022,8 @@ pub struct Hub {
     pub reports: crate::reports::Reports,
     /// Each player's card tags (`card_tags.rs`): Edit Deck's Tag A–D, Destiny, Ace and Trump.
     pub card_tags: crate::card_tags::CardTags,
+    /// Each online player's Ace and Trump (`card_tags::signature`), added to every record of theirs ([`Hub::signed`]).
+    signatures: HashMap<u32, (u32, u32)>,
     /// User events, and the last event id handed out.
     events: Vec<crate::events::Event>,
     last_event: u32,
@@ -1712,13 +1722,37 @@ impl Hub {
         let (eval_num, eval_total) = self.ratings(player.player_id);
         // Tournament Points (My Profile's `tp`, 0x4705D0) and their rank (`tprank`) come from the official events' results.
         let (tp, tprank) = self.official.tp_of(player.player_id);
-        player
+        let record = player
             .record_with(self.totals(player.player_id), team)
             .with("evalnum", Value::U32(eval_num))
             .with("evaltotal", Value::U32(eval_total.max(0) as u32))
             .with("evallevel", Value::U32(manner_level(eval_num, eval_total)))
             .with("tp", Value::U32(tp))
-            .with("tprank", Value::U32(tprank))
+            .with("tprank", Value::U32(tprank));
+        self.signed(player.player_id, record)
+    }
+
+    /// `record` with the player's Ace and Trump as `ace_monster` and `trump_card` (card rows; absent when untagged): the
+    /// duel reads them from each side's PlayerData (0x409020) for the ace's own summon effect (0x514E5C: 0x21, other
+    /// cards 0x23), the ace's attack line (0x4F8430), the trump card's activation motion and the surprise when either
+    /// leaves (0x514A15). The player's own side comes from their record (0x2260, 0x2CF3), the opponent's from vsPlayerData.
+    pub(crate) fn signed(&self, player_id: u32, mut record: Message) -> Message {
+        let (ace, trump) = self.signatures.get(&player_id).copied().unwrap_or((0, 0));
+        record.fields.retain(|(k, _)| k != "ace_monster" && k != "trump_card");
+        if ace != 0 { record = record.with("ace_monster", Value::U32(ace)) }
+        if trump != 0 { record = record.with("trump_card", Value::U32(trump)) }
+        record
+    }
+
+    /// Keeps a player's Ace and Trump, and puts them in the record others are sent while they are online.
+    pub(crate) fn sign(&mut self, player_id: u32, signature: (u32, u32)) {
+        self.signatures.insert(player_id, signature);
+        let ids: Vec<u64> = self.online.iter().filter(|(_, o)| o.player_id == player_id).map(|(&id, _)| id).collect();
+        for id in ids {
+            let record = std::mem::replace(&mut self.online.get_mut(&id).expect("online").record, Message::record());
+            let signed = self.signed(player_id, record);
+            self.online.get_mut(&id).expect("online").record = signed;
+        }
     }
 
     fn join(&mut self, player: &Player, outbox: Outbox, lang: u32, host: String) -> u64 {
@@ -3899,10 +3933,12 @@ impl FrontSession {
                     }
                     return vec![];
                 }
+                let signature = self.signature();
                 let mut hub = self.hub.locked();
                 if let Some(old) = self.online {
                     hub.leave(old);
                 }
+                hub.sign(self.player().player_id, signature);
                 let host = self.duel_server().0;
                 let id = hub.join(self.player(), self.outbox.clone(), self.lang, host);
                 drop(hub);
@@ -4268,7 +4304,7 @@ impl FrontSession {
             0x1798 => {
                 let player = self.player();
                 let mut match_type = msg.get("match_type").and_then(Value::as_u32).unwrap_or(0);
-                let (player_id, record) = (player.player_id, player.record());
+                let (player_id, record) = (player.player_id, self.hub().signed(player.player_id, player.record()));
                 // Participate in an official event (#18): no format is sent, the event's kind decides it.
                 let event_id = msg.get("event_id").and_then(Value::as_u32).unwrap_or(0);
                 let regulation = self.login_regulation();
@@ -4325,7 +4361,7 @@ impl FrontSession {
                 // challengers (0x4A1D10).
                 if rule.iter().any(|(k, _)| k == "status") && !rule.iter().any(|(k, _)| k == "cpu_id") {
                     let player = self.player();
-                    let host = Host { player_id: player.player_id, record: player.record(), settings: rule, offer: None };
+                    let host = Host { player_id: player.player_id, record: self.hub().signed(player.player_id, player.record()), settings: rule, offer: None };
                     // One hosted duel per player: a new Create Duel replaces the old (which no challenger can reach
                     // any more, the client having left that screen).
                     let mut hub = self.hub();
@@ -4684,7 +4720,7 @@ impl FrontSession {
         }
         host.offer = Some(me.player_id);
         let host_id = host.player_id;
-        let offer = Message::reply(0x17B6).with("duel_id", Value::U32(duel_id)).item(me.record().with("name", Value::text("playerInfo")));
+        let offer = Message::reply(0x17B6).with("duel_id", Value::U32(duel_id)).item(hub.signed(me.player_id, me.record()).with("name", Value::text("playerInfo")));
         hub.push(host_id, &offer);
         vec![Message::reply(0x17B7)]
     }

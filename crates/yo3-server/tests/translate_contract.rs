@@ -2331,7 +2331,7 @@ fn battle_damage_to_an_infinite_lp_shows_as_against_0_atk() {
 #[test]
 fn a_summon_plays_its_effect() {
     // DuelScene (0x514290) RunSummon 0x38 {the card's place: player | zone << 1, the summoned card's uid} plays the
-    // summon effect (0x21, or 0x23 when it is the player's "ace_monster") at that zone (0x514E5A: bits 1-5 the zone,
+    // summon effect (0x23, or 0x21 when it is the duelist's "ace_monster": 0x514E5C) at that zone (0x514E5A: bits 1-5 the zone,
     // bit 0 the side); RunSpSummon 0x39 the same with the Special Summon effect (0x19, 0x514F09). Sending only the
     // player played every summon's effect at the leftmost zone (live, the VM round). The engine reports MSG_SUMMONING
     // (60) / MSG_SPSUMMONING (62) once the card is in its zone.

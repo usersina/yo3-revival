@@ -393,6 +393,28 @@ three pills, still there after a restart), Trump on Heavy Storm (its dialog had 
 Gaia alone, and Filter by Tag after a cancelled card dialog showed the game's own title, button and rows. Status:
 confirmed.
 
+### Ace and Trump in duels (card tags phase 4)
+
+A duel reads each side's `ace_monster` and `trump_card` from its PlayerData (`0x409020`, 0 when absent; card rows): the
+ace's own summon effect (`0x514E5C`: `0x21`, any other card `0x23`) and summon motion (moment 23, `summon_30`), its
+attack line (24, `0x4F8430`), the trump card's activation (17) and the surprise when either leaves (`0x514A15`). The
+server puts the player's Ace and Trump tags in every record of theirs (`Hub::signed`: the player list `0x2260`, the
+refresh `0x2CF3`, an opponent's `vsPlayerData` and `playerInfo`), absent when untagged.
+
+The player's own side is copied at each duel's start from the game's record of the selected player: UserData (static
+at `0x82EC78`) `+0x28` is its PlayerData, whose data set (`EasyMultiPlayDataSet`, vtable `0x793B5C`) is at `+4`. That
+record reaches the game only at login and after a duel (leaving Edit Deck or returning to the map sends no `0x2CEE`),
+so after a tag change in Edit Deck the DLL (`card_tags_sign`) asks `/web/card-tags/signature` and sets both fields with
+the data set's own set-int (`0x408640`, its vtable slot 5: thiscall, a `std::string` by value then the int, `ret 0x20`;
+it finds the field, else inserts an `EasyMultiPlayDataInt`), the key built through the game's import of msvcp90's
+`std::string(const char *)` at `0x7583CC`, as `0x514DFD` builds "ace_monster". It checks the setter's bytes and the data
+set's vtable first.
+
+Live (2026-12-14, scratch server, `:78`, `--duel-deck 1449`): Ace put on Giant Orc in Edit Deck, then an NPC duel
+without signing in again (the game had asked for its record once, at login): its summon played the long close-up
+cut-in with the raised hand and the card shown full-size; with Ace on another card, Giant Orc's summon played the
+short full-body one. Status: confirmed.
+
 ### Card profiles (issue #60)
 
 The client draws a card's kind, type, level, attribute, race, ATK, DEF, text and picture from its own files; a *card profile*

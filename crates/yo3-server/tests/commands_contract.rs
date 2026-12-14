@@ -365,6 +365,42 @@ fn tag_puts_several_tags_on_owned_cards_and_ace_and_trump_move() {
     assert_eq!(ask(&mut c, "!tags"), "Ace (1): Card 1005\nTrump (1): Card 1013", "a ! line in a room works too");
 }
 
+/// Ace and Trump in duels: the player's record carries them as `ace_monster` and `trump_card`, the card's first CARD_Prop
+/// row (0x409020 reads them from each side's PlayerData; 0x514E5C plays the ace's own summon effect 0x21, 0x514A15 the
+/// surprise when either leaves). Their own record (0x2CEE -> 0x2CF3, copied into the duel's side 0) and the opponent's
+/// vsPlayerData (0x1978, 0x4A2D30) both have them, and a change reaches both without signing in again.
+#[test]
+fn ace_and_trump_go_into_the_players_record_and_the_opponents() {
+    let s = Server::with_world(World { card_kinds: [(1013, 13)].into(), ..world() });
+    let mut c = s.join(1001, "Yugi");
+    let own = |c: &mut Client| one(c.send(req(0x2CEE))).items[0].clone();
+    let sig = |m: &Message| (m.get("ace_monster").and_then(Value::as_u32), m.get("trump_card").and_then(Value::as_u32));
+    assert_eq!(sig(&own(&mut c)), (None, None), "nothing tagged: absent (the client reads 0)");
+    ask(&mut c, "tag card 1005 ace");
+    ask(&mut c, "tag card 1013 trump");
+    assert_eq!(sig(&own(&mut c)), (Some(5), Some(13)));
+    ask(&mut c, "untag card 1005 ace");
+    assert_eq!(sig(&own(&mut c)), (None, Some(13)), "an Ace taken off leaves the record");
+    ask(&mut c, "tag card 1002 ace");
+    let mut k = s.join(1002, "Kaiba");
+    let auto = |c: &mut Client| {
+        let join = one(c.send(req_with(0x1784, &[("event_id", Value::U32(2))])));
+        let join_id = join.get("join_id").cloned().expect("join_id");
+        c.send(req_with(0x1798, &[("event_id", Value::U32(2)), ("join_id", join_id), ("match_type", Value::U32(1)), ("level", Value::U32(0))]))
+    };
+    auto(&mut c);
+    auto(&mut k);
+    let start = std::time::Instant::now();
+    let mut pushed = k.pushed();
+    while !pushed.iter().any(|m| m.request() == Some(0x1978)) && start.elapsed() < std::time::Duration::from_secs(3) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        pushed.extend(k.pushed());
+    }
+    let push = pushed.iter().find(|m| m.request() == Some(0x1978)).expect("the match");
+    let vs = push.items.iter().find(|i| i.get("name").and_then(Value::as_str).as_deref() == Some("vsPlayerData")).expect("vsPlayerData");
+    assert_eq!(sig(vs), (Some(2), Some(13)), "Kaiba's opponent's Ace and Trump");
+}
+
 /// #73: before buying, `pack NAME` lists every card of a pack, rarest first, at the shop's price; `pack` lists the packs.
 #[test]
 fn pack_lists_a_packs_cards_by_rarity() {
