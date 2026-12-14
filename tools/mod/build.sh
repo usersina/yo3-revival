@@ -31,6 +31,7 @@ PY
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-duel-numbers-test.exe duel-numbers-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-web-links-test.exe web-links-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-search-test.exe card-search-test.c
+"$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-tag-words-test.exe card-tag-words-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-profile-test.exe card-profile-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-language-test.exe language-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-profile-hook-test.exe card-profile-hook-test.c

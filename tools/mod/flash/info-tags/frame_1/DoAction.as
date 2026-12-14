@@ -4,7 +4,10 @@
 // Each tag is a pill in the game's colours with its name in the ATK/DEF line's own text format, in a row ending at that
 // line's right edge, just above it (the space under the card's name). Too wide for that row, only the pills.
 var BITS = [16, 32, 64, 1, 2, 4, 8];
-var NAMES = ["Destiny", "Ace", "Trump", "Tag A", "Tag B", "Tag C", "Tag D"];
+// Names in the game's language: the DLL's _root.yo3TagWords (Destiny|Ace|Trump|Tag A|...|Tag D: the game's own Tag A-D
+// texts, or their ids $14141 to $14144, which the game's translator puts in place in its own font), English without it.
+var NAMES = ["Destiny", "Ace", "Trump", "$14141", "$14142", "$14143", "$14144"];
+if (_root.yo3TagWords != undefined && _root.yo3TagWords.split("|").length == 7) NAMES = _root.yo3TagWords.split("|");
 var COLOURS = [0x8C2AC8, 0x2BE8CE, 0xBE1A84, 0xC81E1E, 0x1E3CC8, 0x6EA92F, 0xF5A409];
 var EDGES = [0x5A1088, 0x00A8B4, 0x7A0A54, 0x7A0A0A, 0x0A1A7A, 0x3A6A10, 0xA06000];
 var W = 13;
@@ -74,6 +77,8 @@ function show(mask) {
         t.autoSize = "left";
         t.setNewTextFormat(format);
         t.text = NAMES[k];
+        // A `$` id's translation arrives without the new text format: the format again over the whole text.
+        t.setTextFormat(format);
         t.textColor = 0xFFFFFF;
         labels.push(t);
         colours.push(k);

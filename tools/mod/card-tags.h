@@ -31,12 +31,46 @@
 #include "detour.h"
 #include "gfx.h"
 #include "flash-movies.h"
+#include "card-tag-words.h"
 
 #define CARD_TAGS_ROWS 0x2000
 #define CARD_TAGS_OURS 0x80
 static int card_tags_ready;                  /* the server's tags are in the byte array */
 static int card_tags_disabled;               /* Filter by Tag couldn't be patched: the game's own tags only */
 static BYTE *card_tags_object;               /* the KabanSelect whose bytes they are */
+static int card_tags_language = 1;          /* the game's language (language.h sets it), English until then */
+static void card_tags_set_language(int language) { card_tags_language = language; }
+/* The card table the game's getters take in ESI, kept by card-profile.h's text wrapper as the game reads a text. */
+static void *card_text_table __attribute__((used));
+/* The game's own name for a card (0x5374B0: EAX the Konami id, ESI the card table), in UTF-8; empty before the game read
+ * any card's text. */
+static void card_tags_card_name(unsigned cid, char *out, int cap) {
+    out[0] = 0;
+    if (!card_text_table) return;
+    const wchar_t *name;
+    __asm__ volatile("push %%esi\n\tmov %%ebx, %%esi\n\tcall *%%edi\n\tpop %%esi"
+                     : "=a"(name) : "a"(cid), "b"(card_text_table), "D"(game_address(0x5374b0)) : "ecx", "edx", "memory", "cc");
+    if (name && !WideCharToMultiByte(CP_UTF8, 0, name, -1, out, cap, NULL, NULL)) out[0] = 0;
+}
+/* One of the game's UI texts in UTF-8 (0x51E6C0, stdcall(table, id), on the game object's (0x406680) table at +0xC,
+ * then +0x10, as its translator 0x40DC20 looks one up); empty when it has none. */
+static void card_tags_game_text(unsigned id, char *out, int cap) {
+    out[0] = 0;
+    BYTE *game = ((BYTE *(*)(void))game_address(0x406680))();
+    const wchar_t *(__stdcall *text)(void *, unsigned) = (const wchar_t *(__stdcall *)(void *, unsigned))game_address(0x51e6c0);
+    if (!game) return;
+    const wchar_t *w = text(*(void **)(game + 0xc), id);
+    if (!w || !*w) w = text(*(void **)(game + 0x10), id);
+    if (!w || !WideCharToMultiByte(CP_UTF8, 0, w, -1, out, cap, NULL, NULL)) out[0] = 0;
+}
+/* The movies' names of the tags in the game's language, `_root.yo3TagWords` (card-tag-words.h): Tag A-D the game's own. */
+static void card_tags_words_to(void *movie) {
+    static char words[512], tag[4][64];
+    const char *tags[4];
+    for (int i = 0; i < 4; ++i) { card_tags_game_text(14141 + i, tag[i], sizeof tag[i]); tags[i] = tag[i]; }
+    yo3_tag_words(words, sizeof words, card_tags_language, tags);
+    gfx_set(movie, "_root.yo3TagWords", gfx_text(words));
+}
 static int card_tags_pick = -1;              /* the card the Tag dialog tags (its row), or -1: filtering */
 static int card_tags_pick_spell;             /* the picked card is a Spell or Trap: no Ace in the dialog */
 void *card_tags_alive;                       /* the KabanSelect alive now: its destructor clears it (card_tags_gone) */
@@ -253,16 +287,45 @@ static void card_tags_set_picked(const char *flags) {
     if (card_tags_get(route, body, sizeof body) < 0) snprintf(answer, sizeof answer, "!The server didn't answer. Try again.");
     else if (body[0] == '!') snprintf(answer, sizeof answer, "%s", body);
     else {
-        card_tags_apply(card_tags_object + 0x457e, body);
+        /* The rows the Ace and Trump were on before (the trunk's bytes), for a note in the game's language. */
+        BYTE *marks = card_tags_object + 0x457e;
+        int before[2] = { -1, -1 };
+        for (int r = 0; r < CARD_TAGS_ROWS; ++r)
+            for (int t = 0; t < 2; ++t)
+                if (before[t] < 0 && (marks[r] & CARD_TAGS_OURS) && (marks[r] & (32 << t))) before[t] = r;
+        card_tags_apply(marks, body);
         card_tags_by_index(card_tags_object, body, answer, sizeof answer);
-        /* `=ACE TRUMP` into the game's record; `#` notes (an Ace or Trump that left another card) to the trunk's help line. */
+        /* `=ACE TRUMP` into the game's record. An Ace or Trump that left another card: a note for the help line, ours in
+         * the game's language with the game's name of that card, else the server's `#` line (English). */
+        char own[2][512] = { "", "" };
+        for (int t = 0; t < 2; ++t) {
+            int r = before[t];
+            if (r < 0 || (marks[r] & (32 << t)) || !card_tags_table) continue;
+            int now = -1;
+            for (int k = 0; k < CARD_TAGS_ROWS && now < 0; ++k) if ((marks[k] & CARD_TAGS_OURS) && (marks[k] & (32 << t))) now = k;
+            if (now < 0 || card_tags_cid((unsigned)now) == card_tags_cid((unsigned)r)) continue;
+            char name[256];
+            card_tags_card_name(card_tags_cid((unsigned)r), name, sizeof name);
+            if (name[0]) {
+                own[t][0] = '#';
+                yo3_tag_moved_note(own[t] + 1, sizeof own[t] - 1, card_tags_language, t + 1, name);
+                char line[96];
+                snprintf(line, sizeof line, "[YO3 MOD] card tags: the %s moved; its note in language %d\r\n", t ? "Trump" : "Ace", card_tags_language);
+                starter_log(line);
+            }
+        }
         for (const char *line = body; line && *line; ) {
             unsigned ace, trump;
             if (*line == '=' && sscanf(line + 1, "%u %u", &ace, &trump) == 2) card_tags_set_record(ace, trump);
             const char *end = strchr(line, '\n');
             size_t n = end ? (size_t)(end - line) : strlen(line), at = strlen(answer);
-            if (*line == '#' && at + n + 2 < sizeof answer) { memcpy(answer + at, line, n); answer[at + n] = '\n'; answer[at + n + 1] = 0; }
+            int replaced = *line == '#' && ((own[0][0] && !strncmp(line, "#Ace ", 5)) || (own[1][0] && !strncmp(line, "#Trump ", 7)));
+            if (*line == '#' && !replaced && at + n + 2 < sizeof answer) { memcpy(answer + at, line, n); answer[at + n] = '\n'; answer[at + n + 1] = 0; }
             line = end ? end + 1 : NULL;
+        }
+        for (int t = 0; t < 2; ++t) {
+            size_t at = strlen(answer), n = strlen(own[t]);
+            if (n && at + n + 2 < sizeof answer) { memcpy(answer + at, own[t], n); answer[at + n] = '\n'; answer[at + n + 1] = 0; }
         }
         card_tags_changed();
     }
@@ -371,6 +434,7 @@ static void card_tags_help_text(void *movie) {
         gfx_set(movie, "_root.GenreFlag", gfx_text(flags));
         gfx_set(movie, "_root.yo3TagCard", gfx_num(card_tags_pick_spell ? 2 : 1));
     }
+    card_tags_words_to(movie);
     GfxValue make[2] = { gfx_text("yo3TagFilter"), gfx_num(16100) }, load[1] = { gfx_text(file) };
     gfx_invoke(movie, "_root.createEmptyMovieClip", make, 2);
     gfx_invoke(movie, "_root.yo3TagFilter.loadMovie", load, 1);
@@ -415,6 +479,7 @@ static void card_tags_after_invoke(void *movie, const char *name, const void *ar
         if (mask && !gfx_number(movie, "_root.yo3InfoTags._x", &v)) {
             const char *file = card_tags_info_file();
             if (file) {
+                card_tags_words_to(movie);
                 GfxValue make[2] = { gfx_text("yo3InfoTags"), gfx_num(16130) }, load[1] = { gfx_text(file) };
                 gfx_invoke(movie, "_root.createEmptyMovieClip", make, 2);
                 gfx_invoke(movie, "_root.yo3InfoTags.loadMovie", load, 1);

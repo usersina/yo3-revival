@@ -11,7 +11,9 @@ var klis = _root.swin.lis.klis;
 var step = klis.l5._y - klis.l4._y;
 var tagging = _root.yo3TagCard == 1 || _root.yo3TagCard == 2;
 var noAce = _root.yo3TagCard == 2;
+// Names in the game's language: the first three of the DLL's _root.yo3TagWords, English without it.
 var NAMES = ["Destiny", "Ace", "Trump"];
+if (_root.yo3TagWords != undefined && _root.yo3TagWords.split("|").length == 7) NAMES = _root.yo3TagWords.split("|").slice(0, 3);
 var added = new Array();
 var j;
 var n;

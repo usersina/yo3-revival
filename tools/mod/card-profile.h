@@ -32,6 +32,8 @@ static unsigned card_nrows, card_ngenre;
 /* Others' additions to every card text (card-tags.h's line of the card's tags), and who wants the card table once it is
  * loaded, profile or not (card-tags.h maps rows to Konami ids). Set by auth.c. */
 static const wchar_t *(*card_text_more)(unsigned cid, const wchar_t *text);
+/* The card table the game's getters take in ESI, as the text wrapper last saw it (card-tags.h names cards with it). */
+static void *card_text_table __attribute__((used));
 static void (*card_table_seen)(const uint32_t *rows, unsigned nrows);
 
 static void card_profile_log(const char *format, ...) {
@@ -487,7 +489,9 @@ static __attribute__((used)) int __attribute__((cdecl)) card_cb_filter_def(unsig
 void card_wrap_atk(void); void card_wrap_def(void); void card_wrap_text(void); void card_wrap_info_atk(void); void card_wrap_info_def(void);
 YO3_CARD_WRAPPER(card_wrap_atk, card_tramp_atk, card_cb_atk);
 YO3_CARD_WRAPPER(card_wrap_def, card_tramp_def, card_cb_def);
-YO3_CARD_WRAPPER(card_wrap_text, card_tramp_text, card_cb_text);
+/* The text's wrapper also keeps the card table (ESI) for the game's name getter (card-tags.h, card_text_table). */
+__asm__(".text\n.globl _card_wrap_text\n_card_wrap_text:\n mov %esi,_card_text_table\n push %eax\n call *_card_tramp_text\n pop %ecx\n"
+        " push %eax\n push %ecx\n call _card_cb_text\n add $8,%esp\n ret\n");
 YO3_CARD_WRAPPER_FORGET(card_wrap_info_atk, card_tramp_info_atk, card_cb_last_atk);
 YO3_CARD_WRAPPER_FORGET(card_wrap_info_def, card_tramp_info_def, card_cb_last_def);
 
