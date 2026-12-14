@@ -29,6 +29,10 @@ static Yo3Profile card_profile;
 static int card_profile_on, card_profile_loaded;
 static uint32_t *card_rows, *card_genre;
 static unsigned card_nrows, card_ngenre;
+/* Others' additions to every card text (card-tags.h's line of the card's tags), and who wants the card table once it is
+ * loaded, profile or not (card-tags.h maps rows to Konami ids). Set by auth.c. */
+static const wchar_t *(*card_text_more)(unsigned cid, const wchar_t *text);
+static void (*card_table_seen)(const uint32_t *rows, unsigned nrows);
 
 static void card_profile_log(const char *format, ...) {
     char line[256]; va_list args; va_start(args, format);
@@ -99,6 +103,7 @@ static void card_profile_patch(void *env) {
     if (!rows || rows_end <= rows || (size_t)(rows_end - rows) % 2 || (size_t)(rows_end - rows) / 2 < 100 || (size_t)(rows_end - rows) / 2 > 60000
         || !card_readable(rows, (size_t)((char *)rows_end - (char *)rows))) { card_profile_log("[YO3 MOD] card profile: the card table is not as expected"); return; }
     unsigned nrows = (unsigned)((rows_end - rows) / 2), ngenre = 0;
+    if (card_table_seen) card_table_seen(rows, nrows);
     if (genre && genre_end > genre && card_readable(genre, (size_t)((char *)genre_end - (char *)genre))) ngenre = (unsigned)((genre_end - genre) / 2); else genre = NULL;
     size_t length = 0; char *text = card_profile_fetch(&length);
     /* An empty answer is the server pinning none (anime cards off): the game's own cards, as with no answer. */
@@ -460,7 +465,9 @@ static unsigned card_last_cid __attribute__((used));
 static __attribute__((used)) int __attribute__((cdecl)) card_cb_atk(unsigned cid, int original) { int v; return card_profile_on && yo3_profile_stat_of(&card_profile, cid, 0, &v) ? v : original; }
 static __attribute__((used)) int __attribute__((cdecl)) card_cb_def(unsigned cid, int original) { int v; return card_profile_on && yo3_profile_stat_of(&card_profile, cid, 1, &v) ? v : original; }
 static __attribute__((used)) const wchar_t *__attribute__((cdecl)) card_cb_text(unsigned cid, const wchar_t *original) {
-    const wchar_t *t = card_profile_on ? yo3_profile_text_of(&card_profile, card_rows, card_nrows, cid) : NULL; return t ? t : original;
+    const wchar_t *t = card_profile_on ? yo3_profile_text_of(&card_profile, card_rows, card_nrows, cid) : NULL;
+    t = t ? t : original;
+    return card_text_more ? card_text_more(cid, t) : t;
 }
 static __attribute__((used)) int __attribute__((cdecl)) card_cb_last_atk(unsigned unused, int original) { (void)unused; return card_cb_atk(card_last_cid, original); }
 static __attribute__((used)) int __attribute__((cdecl)) card_cb_last_def(unsigned unused, int original) { (void)unused; return card_cb_def(card_last_cid, original); }

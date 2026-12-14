@@ -393,6 +393,39 @@ three pills, still there after a restart), Trump on Heavy Storm (its dialog had 
 Gaia alone, and Filter by Tag after a cancelled card dialog showed the game's own title, button and rows. Status:
 confirmed.
 
+**The deck's cards.** Edit Deck's Main, Extra and Side Deck are a movie of their own (`deck_edit.swf`), without the
+trunk's pill. Its cards are `_root.md{n}`, `_root.ed{n}` and `_root.sd{n}` (symbol `d_card`), kept in
+`_root.main_deck`, `extr_deck` and `side_deck`, laid out from `MainDeckGet`'s answers (which come as `respond`, as the
+trunk's do) at x = 266 + n%15·29, y = 65 + int(n/15)·70; each shows a 29 px strip (the last 44), 64 px tall. A card's
+`card_num` is its CARD_Prop row (live: a deck card's right-click tagged Crass Clown's row). Its own right-click is
+unused; a left double-click within 300 ms sends it back (`KabanDrop`).
+- **Showing them.** Our movie `flash/deck-tags` goes into that movie (`_root.yo3DeckPills`, at its first `respond`)
+  and draws each tag as a small tab with the drawing API, in the game's pill and tile colours, stacked up the card's
+  left strip. The pill's shapes (`kaban.swf` sprite 221) are not exported and this player's `BitmapData` has no
+  `draw`, so they are not copies.
+- **Speaking to the DLL.** The deck movie can reach only its own delegate callbacks, so it uses the deck editor's
+  `CardSelect` (`0x4414C0`, the info panel's card: the game sends `[card, 0 or 1]`): the DLL's detour takes a second
+  argument of 512 and above. 516 asks for every tagged row (set into `_root.yo3DeckTags`, again after each change);
+  514 names row R and opens the Tag dialog through the trunk movie's `yo3OpenTag` (`KabanSort(6)` is the trunk's).
+  While a dialog tags a card it is named by row, from either movie.
+- **Lifetime.** KabanSelect's destructor (vtable `0x7A6074` slot 0, `0x463250`, thiscall) is patched to clear the
+  DLL's note of the live trunk first, so nothing is sent to a movie that has gone.
+- **The info panel.** The card details panel is `infowin.swf`; the game fills it with `setCardText(text, name, picture,
+  level, colour, attribute, type, atk, def)` through FxDelegate's `call` invoke (the function's name the first
+  argument), after `0x455E00` fetched the text from `0x537510` (wrapped by card-profile.h, which notes the Konami id:
+  `setCardText` names none). While a trunk is open (Edit Deck, the shop) the DLL sets `_root.yo3InfoTagsMask` to that
+  card's tags (the bytes of every tagged row with its id) and `flash/info-tags` (`_root.yo3InfoTags`) draws them as
+  pills with their names, in the ATK/DEF field's own text format, in the free row above `_root.infwin.atkdef`, ending
+  at its right edge; too many for the row, only the pills.
+- **Help line.** Over a trunk card the game itself says `$14147` "Right-click to insert a Tag." (kaban's rollover);
+  the deck movie says the same over a deck card. An Ace or Trump that left another card is said there once the
+  dialog has closed (its closing clears the line).
+
+Live (2026-12-14, scratch server, `:78`): the hint over Crass Clown in the Main Deck; its right-click opened the Tag
+dialog, Destiny and Ace set it (`card-tags` admin read: "Crass Clown: Destiny, Ace"), two tabs on the card; Ace given to Gaia in the trunk took Crass Clown's teal tab off, and given back from the deck
+card the help line said "Ace moved from Gaia The Fierce Knight: a player has one." The panel showed Destiny, Tag A and Tag C
+above Crass Clown's ATK/DEF and Ace and Trump above The Unhappy Girl's, nothing for an untagged card. Status: confirmed.
+
 ### Ace and Trump in duels (card tags phase 4)
 
 A duel reads each side's `ace_monster` and `trump_card` from its PlayerData (`0x409020`, 0 when absent; card rows): the
@@ -404,7 +437,7 @@ refresh `0x2CF3`, an opponent's `vsPlayerData` and `playerInfo`), absent when un
 The player's own side is copied at each duel's start from the game's record of the selected player: UserData (static
 at `0x82EC78`) `+0x28` is its PlayerData, whose data set (`EasyMultiPlayDataSet`, vtable `0x793B5C`) is at `+4`. That
 record reaches the game only at login and after a duel (leaving Edit Deck or returning to the map sends no `0x2CEE`),
-so after a tag change in Edit Deck the DLL (`card_tags_sign`) asks `/web/card-tags/signature` and sets both fields with
+so after a tag change in Edit Deck the DLL (`card_tags_set_record`, from the save's `=ACE TRUMP` line) sets both fields with
 the data set's own set-int (`0x408640`, its vtable slot 5: thiscall, a `std::string` by value then the int, `ret 0x20`;
 it finds the field, else inserts an `EasyMultiPlayDataInt`), the key built through the game's import of msvcp90's
 `std::string(const char *)` at `0x7583CC`, as `0x514DFD` builds "ace_monster". It checks the setter's bytes and the data

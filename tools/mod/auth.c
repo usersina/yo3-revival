@@ -312,6 +312,8 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     duel_numbers_install(); /* an infinite ATK shows as "\u221e"; before the UI probe, which watches the Flash calls through it */
     language_install(); /* a language the game has no files for plays in English (#108); never a reason to refuse */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
+    card_text_more = card_tags_text;   /* the card text's line of the card's tags (card-profile.h's wrap) */
+    card_table_seen = card_tags_table_seen;
     tag_slide_install(); /* tag duels' partner swap slides the cards (#97); another build swaps without it */
     player_select_install(); /* Select Player waits for a model before it closes, and logs its steps (#132); never a reason to refuse */
     diagnostics_install(); /* each Flash movie loaded and the game's error boxes in the log (#108); never a reason to refuse */

@@ -3080,8 +3080,7 @@ online). Status **confirmed** (unit tests in `card_tags.rs`; live 2026-12-14).
 | Route | Answer |
 | --- | --- |
 | *(none)* | `row\|byte` per tagged card row the player owns: Tag A–D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64 |
-| `/set?row=R&mask=M` | the card of row R (every owned artwork) gets exactly the tags of M; Ace and Trump leave the card that had them. The rows that changed (`row\|byte`, 0 for none left), or `!why` when refused (Ace on a Spell or Trap, a card not owned): nothing changes then. `400` for a malformed request |
-| `/signature` | `ACE TRUMP`: the player's Ace and Trump as card rows (the card's first CARD_Prop row, 0 for none), which the DLL writes into the game's own record after a change (Ace and Trump in duels, below) |
+| `/set?row=R&mask=M` | the card of row R (every owned artwork) gets exactly the tags of M; Ace and Trump leave the card that had them. The rows that changed (`row\|byte`, 0 for none left), then `=ACE TRUMP` when the player's Ace or Trump changed (card rows, the card's first CARD_Prop row, 0 for none: the DLL writes them into the game's own record, Ace and Trump in duels below) and `#Ace moved from NAME: a player has one.` (or Trump) when it left another card (the game's help line); or `!why` when refused (Ace on a Spell or Trap, a card not owned): nothing changes then. `400` for a malformed request. One request per OK, so the game waits on one answer |
 
 **The DLL's callbacks** (`tag-hall.h`): registered on MainGamen's FxDelegate when it accepts its processor (the
 handler's vtable slot `0x7A7068`, `0x46F320`, wrapped), so the map's movies and ours can call them. Status **confirmed**

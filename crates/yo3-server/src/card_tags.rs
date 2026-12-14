@@ -98,6 +98,19 @@ pub fn signature(tags: &BTreeMap<u16, u8>, first_row: impl Fn(u16) -> u32) -> (u
     (of(Tag::Ace), of(Tag::Trump))
 }
 
+/// What Edit Deck's OK is told besides the rows that changed (`changed`, [`answer`]'s): the player's Ace and Trump as
+/// `=ACE TRUMP` (card rows, 0 for none) when either changed, which the DLL writes into the game's own record (no second
+/// request), and a `#` line for each that left another card (`name_of` a card row's name), which Edit Deck shows in
+/// the game's help line, as the chat's `tag` says it.
+pub fn set_reply(changed: String, before: (u32, u32), after: (u32, u32), name_of: impl Fn(u32) -> String) -> String {
+    let mut reply = changed;
+    if before != after { reply.push_str(&format!("={} {}\n", after.0, after.1)) }
+    for (tag, was, now) in [("Ace", before.0, after.0), ("Trump", before.1, after.1)] {
+        if was != 0 && now != 0 && was != now { reply.push_str(&format!("#{tag} moved from {}: a player has one.\n", name_of(was))) }
+    }
+    reply
+}
+
 /// Tags as the connection DLL reads them (`/web/card-tags`): a `row|byte` line per row.
 pub fn listing(tags: &BTreeMap<u16, u8>) -> String {
     tags.iter().map(|(row, mask)| format!("{row}|{}\n", mask & BITS)).collect()
@@ -292,6 +305,15 @@ mod tests {
         assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=10&tag=b&on=1").0, "400 Bad Request");
         assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/x", "").0, "404 Not Found");
         assert_eq!(answer(&mut store, 8, &owned, card_of, monster, "", "").1, "", "another player's own tags");
+    }
+
+    #[test]
+    fn edit_decks_ok_is_told_a_changed_ace_or_trump_and_where_it_moved_from() {
+        let name = |row: u32| format!("Card {row}");
+        assert_eq!(set_reply("5|32\n".into(), (0, 0), (5, 0), name), "5|32\n=5 0\n", "a new Ace: the record's fields");
+        assert_eq!(set_reply("5|32\n9|0\n".into(), (9, 7), (5, 7), name), "5|32\n9|0\n=5 7\n#Ace moved from Card 9: a player has one.\n");
+        assert_eq!(set_reply("5|0\n".into(), (5, 7), (0, 7), name), "5|0\n=0 7\n", "an Ace taken off moved nowhere");
+        assert_eq!(set_reply("5|1\n".into(), (5, 7), (5, 7), name), "5|1\n", "Tag A alone: nothing more");
     }
 
     #[test]

@@ -12,10 +12,14 @@ flash-movies.h:
   type-list    the declare-a-Type dialog's rows of the Types the game never had (tools/mod/new-types.h), carried by
                the DLL
   type-filter  Edit Deck's Filter by Type with those Types' buttons (tools/mod/new-types.h), carried by the DLL
-  card-tags    Edit Deck's card tags: each row's badges and the right-click panel of tags (tools/mod/card-tags.h),
-               carried by the DLL
+  card-tags    Edit Deck's card tags: each trunk row's pills (copies of the game's own) and its right-click to the game's
+               Tag dialog (tools/mod/card-tags.h), carried by the DLL
   tag-filter   Edit Deck's Filter by Tag with the server's Destiny, Ace and Trump (tools/mod/card-tags.h), carried by
                the DLL
+  deck-tags    Edit Deck's Main, Extra and Side Deck cards: their tags as small pills in the game's colours, the game's
+               right-click hint, and a right-click to the Tag dialog (tools/mod/card-tags.h), carried by the DLL
+  info-tags    the card info panel's tags: pills with their names above the card's ATK/DEF line (tools/mod/card-tags.h),
+               carried by the DLL
 
 Usage:
   make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -42,7 +46,8 @@ FLASH = os.path.join(HERE, "flash")
 HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
 MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("type-list", "yo3_type_list_swf"),
-          ("type-filter", "yo3_type_filter_swf"), ("card-tags", "yo3_card_tags_swf"), ("tag-filter", "yo3_tag_filter_swf")]
+          ("type-filter", "yo3_type_filter_swf"), ("card-tags", "yo3_card_tags_swf"), ("tag-filter", "yo3_tag_filter_swf"),
+          ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf")]
 
 
 def tag(code, body):

@@ -19,6 +19,14 @@
  *    filtering: the rows that changed go into the byte array and to the trunk movie's yo3Changed by place in the list
  *    (or "!why", shown in the help line). Cancel (RReadCansel 0x4687D0) forgets the card.
  *  - Filter by Tag keeps a card when any of its tags is chosen (0x417EDA).
+ *  - The save's answer also carries `=ACE TRUMP` when they changed (into the game's record: the next duel's ace and
+ *    trump moments) and `#` notes for the help line (an Ace or Trump that left another card).
+ *  - The deck's cards (deck_edit.swf, a movie of its own): flash/deck-tags draws their tags as small tabs, gives the
+ *    game's right-click hint and opens the Tag dialog on a right-click, through the deck editor's CardSelect (0x4414C0)
+ *    with arguments the game never sends (514 pick row R, 516 every tagged row). KabanSelect's destructor (0x7A6074
+ *    slot 0) ends the trunk's movies' use.
+ *  - The info panel (infowin.swf) shows a card's tags as pills with their names above its ATK/DEF line while a trunk is
+ *    open (flash/info-tags); the card is the one whose text card-profile.h's wrap of 0x537510 last saw.
  * Without the server's route (an older server) nothing changes: the game's own Tag A-D, kept on the PC. */
 #include "detour.h"
 #include "gfx.h"
@@ -29,9 +37,16 @@
 static int card_tags_ready;                  /* the server's tags are in the byte array */
 static int card_tags_disabled;               /* Filter by Tag couldn't be patched: the game's own tags only */
 static BYTE *card_tags_object;               /* the KabanSelect whose bytes they are */
-static int card_tags_pick = -1;              /* the card the Tag dialog tags (its place in the list), or -1: filtering */
-static void *card_tags_trunk_movie;          /* the Edit Deck movie that named it (our movie's yo3Changed) */
+static int card_tags_pick = -1;              /* the card the Tag dialog tags (its row), or -1: filtering */
 static int card_tags_pick_spell;             /* the picked card is a Spell or Trap: no Ace in the dialog */
+void *card_tags_alive;                       /* the KabanSelect alive now: its destructor clears it (card_tags_gone) */
+static void *card_tags_kaban_movie;          /* the trunk's movie (our yo3CardTags in it), while card_tags_alive */
+static void *card_tags_deck_movie;           /* the deck's movie (our yo3DeckPills in it), while card_tags_alive */
+static BYTE card_tags_by_cid[0x4000];        /* each Konami id's tags, the OR of its tagged rows: the card text's line */
+static const uint32_t *card_tags_table;      /* CARD_Prop, 8 bytes a row (card-profile.h hands it over) */
+static unsigned card_tags_table_rows;
+static unsigned card_tags_panel_cid;         /* the card whose text the info panel fetched last */
+static void card_tags_changed(void);
 typedef void (__attribute__((stdcall)) *CardTagsLoad)(void *);
 typedef void (__cdecl *CardTagsMarkSet)(BYTE *);
 static CardTagsLoad card_tags_load_original;
@@ -73,6 +88,9 @@ static void __attribute__((stdcall, force_align_arg_pointer)) card_tags_load(voi
     card_tags_load_original(object);
     card_tags_ready = 0;
     card_tags_object = (BYTE *)object;
+    card_tags_alive = object;
+    card_tags_kaban_movie = card_tags_deck_movie = NULL;
+    card_tags_pick = -1;
     if (!object || card_tags_disabled) return;
     BYTE *marks = card_tags_object + 0x457e;
     static char body[65536];
@@ -94,6 +112,7 @@ static void __attribute__((stdcall, force_align_arg_pointer)) card_tags_load(voi
         if (marks[row] & CARD_TAGS_OURS || (marks[row] >= 1 && marks[row] <= 4)) marks[row] = 0;
     int rows = card_tags_apply(marks, body);
     card_tags_ready = 1;
+    card_tags_changed();
     char line[128];
     snprintf(line, sizeof line, "[YO3 MOD] card tags: %d tagged cards from the server (%d of the game's own sent)\r\n", rows, imported);
     starter_log(line);
@@ -145,9 +164,9 @@ static void __cdecl __attribute__((force_align_arg_pointer)) card_tags_mark_set(
     card_tags_pick = -1;
     double what = args[1].v.number;
     if (!card_tags_ready || object != card_tags_object || (what != 512 && what != 513) || index < 0 || card_tags_row(object, (unsigned)index) < 0) return;
-    card_tags_pick = (int)index;
+    card_tags_pick = card_tags_row(object, (unsigned)index);
     card_tags_pick_spell = what == 513;
-    card_tags_trunk_movie = *(void **)(params + 0x14);
+    card_tags_kaban_movie = *(void **)(params + 0x14);
 }
 
 /* The dialog's 9 characters (Tag A-D, New Card, No Tag, Destiny, Ace, Trump) as a card's tags, and back. */
@@ -184,13 +203,10 @@ static void card_tags_set_int(BYTE *set, const char *key, unsigned value) {
         : "eax", "ecx", "edx", "memory", "cc");
 }
 
-/* After a change, the player's Ace and Trump from the server into the game's record (the next duel's side 0); without
- * this they would reach the game only with the record after a duel. */
-static void card_tags_sign(void) {
+/* After a change, the player's Ace and Trump (the save's `=ACE TRUMP` line) into the game's record (the next duel's side
+ * 0); without this they would reach the game only with the record after a duel. */
+static void card_tags_set_record(unsigned ace, unsigned trump) {
     static const BYTE head[] = { 0x6a,0xff }, frame[] = { 0x83,0xec,0x2c };
-    char body[64];
-    unsigned ace = 0, trump = 0;
-    if (card_tags_get("/signature", body, sizeof body) < 0 || sscanf(body, "%u %u", &ace, &trump) != 2) return;
     BYTE *setter = game_address(0x408640), *set = (BYTE *)game_address(0x82ec78) + 0x2c;
     void *ctor = *(void **)game_address(0x7583cc);
     if (memcmp(setter, head, sizeof head) || memcmp(setter + 0xe, frame, sizeof frame) || !ctor
@@ -204,19 +220,55 @@ static void card_tags_sign(void) {
     card_tags_set_int(set, "trump_card", trump);
 }
 
+/* A row's Konami id and whether it is a Spell or Trap (CARD_Prop: word a bits 0-13, word b's kind bits 3-7, 13 or 14). */
+static int card_tags_cid(unsigned row) { return card_tags_table && row < card_tags_table_rows ? (int)(card_tags_table[row * 2] & 0x3fff) : -1; }
+static int card_tags_is_spell(unsigned row) {
+    unsigned kind = card_tags_table && row < card_tags_table_rows ? (card_tags_table[row * 2 + 1] >> 3) & 0x1f : 0;
+    return kind == 13 || kind == 14;
+}
+/* After the byte array changes: each Konami id's tags again, and the deck's movie told every tagged row. */
+static void card_tags_changed(void) {
+    memset(card_tags_by_cid, 0, sizeof card_tags_by_cid);
+    if (!card_tags_object) return;
+    const BYTE *marks = card_tags_object + 0x457e;
+    static char listing[CARD_TAGS_ROWS * 10];
+    size_t at = 0;
+    for (unsigned row = 0; row < CARD_TAGS_ROWS; ++row) {
+        if (!(marks[row] & CARD_TAGS_OURS) || !(marks[row] & 0x7f)) continue;
+        int cid = card_tags_cid(row);
+        if (cid >= 0) card_tags_by_cid[cid] |= marks[row] & 0x7f;
+        if (at + 16 < sizeof listing) at += (size_t)snprintf(listing + at, sizeof listing - at, "%u|%u\n", row, marks[row] & 0x7f);
+    }
+    listing[at] = 0;
+    if (card_tags_alive && card_tags_deck_movie) gfx_set(card_tags_deck_movie, "_root.yo3DeckTags", gfx_text(listing));
+}
+
 /* OK in the Tag dialog for the picked card: its tags set on the server, the byte array and the trunk movie told. */
 static void card_tags_set_picked(const char *flags) {
-    static char body[4096], answer[16384];
+    static char body[8192], answer[16384];
     char route[64];
-    int row = card_tags_row(card_tags_object, (unsigned)card_tags_pick);
-    if (row < 0) return;
+    int row = card_tags_pick;
+    if (row < 0 || row >= CARD_TAGS_ROWS) return;
     snprintf(route, sizeof route, "/set?row=%d&mask=%u", row, card_tags_mask_of(flags));
     if (card_tags_get(route, body, sizeof body) < 0) snprintf(answer, sizeof answer, "!The server didn't answer. Try again.");
     else if (body[0] == '!') snprintf(answer, sizeof answer, "%s", body);
-    else { card_tags_apply(card_tags_object + 0x457e, body); card_tags_by_index(card_tags_object, body, answer, sizeof answer); card_tags_sign(); }
+    else {
+        card_tags_apply(card_tags_object + 0x457e, body);
+        card_tags_by_index(card_tags_object, body, answer, sizeof answer);
+        /* `=ACE TRUMP` into the game's record; `#` notes (an Ace or Trump that left another card) to the trunk's help line. */
+        for (const char *line = body; line && *line; ) {
+            unsigned ace, trump;
+            if (*line == '=' && sscanf(line + 1, "%u %u", &ace, &trump) == 2) card_tags_set_record(ace, trump);
+            const char *end = strchr(line, '\n');
+            size_t n = end ? (size_t)(end - line) : strlen(line), at = strlen(answer);
+            if (*line == '#' && at + n + 2 < sizeof answer) { memcpy(answer + at, line, n); answer[at + n] = '\n'; answer[at + n + 1] = 0; }
+            line = end ? end + 1 : NULL;
+        }
+        card_tags_changed();
+    }
     char *end = answer + strlen(answer);
     while (end > answer && (end[-1] == '\n' || end[-1] == '\r') && answer[0] == '!') *--end = 0;
-    if (card_tags_trunk_movie) { GfxValue text = gfx_text(answer); gfx_invoke(card_tags_trunk_movie, "_root.yo3Changed", &text, 1); }
+    if (card_tags_alive && card_tags_kaban_movie) { GfxValue text = gfx_text(answer); gfx_invoke(card_tags_kaban_movie, "_root.yo3Changed", &text, 1); }
 }
 
 /* One of our movies' file in the temporary folder, written once (NULL when it can't be). */
@@ -236,6 +288,14 @@ static const char *card_tags_file(const char *name, const unsigned char *bytes, 
 static const char *card_tags_movie_file(void) {
     static char path[MAX_PATH * 2 + 64]; static int tried;
     return card_tags_file("card-tags", yo3_card_tags_swf, sizeof yo3_card_tags_swf, path, sizeof path, &tried);
+}
+static const char *card_tags_deck_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("deck-tags", yo3_deck_tags_swf, sizeof yo3_deck_tags_swf, path, sizeof path, &tried);
+}
+static const char *card_tags_info_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("info-tags", yo3_info_tags_swf, sizeof yo3_info_tags_swf, path, sizeof path, &tried);
 }
 static const char *card_tags_filter_file(void) {
     static char path[MAX_PATH * 2 + 64]; static int tried;
@@ -303,8 +363,8 @@ static void card_tags_help_text(void *movie) {
         || !gfx_number(movie, "_root.tileid.length", &v) || v != 6 || gfx_number(movie, "_root.yo3TagFilter._x", &v)) return;
     const char *file = card_tags_filter_file();
     if (!file) return;
-    int row = card_tags_pick >= 0 ? card_tags_row(card_tags_object, (unsigned)card_tags_pick) : -1;
-    if (row >= 0) {
+    int row = card_tags_pick;
+    if (row >= 0 && row < CARD_TAGS_ROWS) {
         static char flags[10];
         BYTE mark = card_tags_object[0x457e + row];
         card_tags_flags_of(mark & CARD_TAGS_OURS ? mark & 0x7f : 0, flags);
@@ -327,9 +387,82 @@ static void card_tags_after_invoke(void *movie, const char *name, const void *ar
             GfxValue make[2] = { gfx_text("yo3CardTags"), gfx_num(16110) }, load[1] = { gfx_text(file) };
             gfx_invoke(movie, "_root.createEmptyMovieClip", make, 2);
             gfx_invoke(movie, "_root.yo3CardTags.loadMovie", load, 1);
+            card_tags_kaban_movie = movie;
         }
     }
+    /* The deck's movie (deck_edit.swf) as it gets its cards (MainDeckGet's answers come as `respond`, as the trunk's):
+     * our deck movie, once, for the tags on the Main, Extra and Side Deck's cards and their right-click. */
+    if (card_tags_ready && card_tags_alive && name && !strcmp(name, "respond")
+        && gfx_number(movie, "_root.mdeckbg._x", &v) && !gfx_number(movie, "_root.yo3DeckPills._x", &v)) {
+        const char *file = card_tags_deck_file();
+        if (file) {
+            GfxValue make[2] = { gfx_text("yo3DeckPills"), gfx_num(16120) }, load[1] = { gfx_text(file) };
+            gfx_invoke(movie, "_root.createEmptyMovieClip", make, 2);
+            gfx_invoke(movie, "_root.yo3DeckPills.loadMovie", load, 1);
+        }
+    }
+    /* The info panel's card (infowin.swf's setCardText, through FxDelegate's `call` with the name first; setDuelCardText in
+     * a duel): while a trunk is open, the card's
+     * tags as pills above its ATK/DEF line (flash/info-tags, in the panel's movie as _root.yo3InfoTags). */
+    const GfxValue *given = (const GfxValue *)args;
+    const char *callee = NULL;
+    if (name && !strcmp(name, "call") && given && count >= 1 && (given[0].type & 0x8f) == 4)
+        callee = (given[0].type & 0x40) ? (given[0].v.data ? *(const char **)given[0].v.data : NULL) : given[0].v.text;
+    int card = callee && !strcmp(callee, "setCardText"), duel = callee && !strcmp(callee, "setDuelCardText");
+    if ((card || duel) && card_tags_ready && gfx_number(movie, "_root.infwin.atkdef._y", &v)) {
+        unsigned cid = card_tags_panel_cid;
+        int mask = card && card_tags_alive && cid < sizeof card_tags_by_cid ? card_tags_by_cid[cid] : 0;
+        if (mask && !gfx_number(movie, "_root.yo3InfoTags._x", &v)) {
+            const char *file = card_tags_info_file();
+            if (file) {
+                GfxValue make[2] = { gfx_text("yo3InfoTags"), gfx_num(16130) }, load[1] = { gfx_text(file) };
+                gfx_invoke(movie, "_root.createEmptyMovieClip", make, 2);
+                gfx_invoke(movie, "_root.yo3InfoTags.loadMovie", load, 1);
+            }
+        }
+        gfx_set(movie, "_root.yo3InfoTagsMask", gfx_num(mask));
+    }
     if (card_tags_invoke_next) card_tags_invoke_next(movie, name, args, count);
+}
+
+/* The deck editor's CardSelect (0x4414C0, its info panel's card; [cid, 1] on a hover, [cid, 0], [-1, 1]): our deck movie
+ * speaks through it with a second argument of 512 and above, which the game never sends: 516 asks for every tagged row
+ * (set into its `_root.yo3DeckTags`), 514 opens the Tag dialog for card row R, through the trunk's movie (KabanSort 6
+ * is the trunk's callback). */
+static CardTagsCallback card_tags_deck_select_original;
+static int __cdecl __attribute__((force_align_arg_pointer)) card_tags_deck_select(BYTE *params) {
+    const GfxValue *args = *(const GfxValue **)(params + 0x18);
+    unsigned count = *(unsigned *)(params + 0x1c);
+    if (!args || count < 2 || (args[0].type & 0x8f) != 3 || (args[1].type & 0x8f) != 3 || args[1].v.number < 512)
+        return card_tags_deck_select_original(params);
+    double what = args[1].v.number, row = args[0].v.number;
+    if (!card_tags_ready || !card_tags_alive) return 0;
+    card_tags_deck_movie = *(void **)(params + 0x14);
+    if (what == 516) card_tags_changed();
+    else if (what == 514 && card_tags_kaban_movie && row >= 0 && row < CARD_TAGS_ROWS && row == (int)row) {
+        card_tags_pick = (int)row;
+        card_tags_pick_spell = card_tags_is_spell((unsigned)row);
+        gfx_invoke(card_tags_kaban_movie, "_root.yo3OpenTag", NULL, 0);
+    }
+    return 0;
+}
+
+/* KabanSelect's destructor (its vtable 0x7A6074 slot 0, 0x463250, thiscall): the trunk is gone, and its movies with it. */
+void *card_tags_gone_original;
+__attribute__((naked)) static void card_tags_gone(void) {
+    __asm__("cmpl _card_tags_alive,%ecx\n\tjne 1f\n\tmovl $0,_card_tags_alive\n1:\tjmp *_card_tags_gone_original");
+}
+
+/* The card text (card-profile.h's wrap of 0x537510): the info panel fetches it (0x455E00) just before it hands the card
+ * to its movie (setCardText), which names no card id; the id is noted here for that call. The text is unchanged. */
+static const wchar_t *card_tags_text(unsigned cid, const wchar_t *text) {
+    card_tags_panel_cid = cid;
+    return text;
+}
+static void card_tags_table_seen(const uint32_t *rows, unsigned n) {
+    card_tags_table = rows;
+    card_tags_table_rows = n;
+    if (card_tags_ready) card_tags_changed();
 }
 
 /* Never a reason to refuse the game: without these the trunk keeps the game's own tags. */
@@ -360,5 +493,19 @@ static void card_tags_install(void) {
         return;
     }
     nt_help_text_next = card_tags_help_text;
+    /* The deck's cards (pills, right-click) and the card text's line need the deck editor's CardSelect and the trunk's
+     * destructor; without them Edit Deck keeps the tags in the trunk alone. */
+    static const BYTE select[] = { 0x8b,0x4c,0x24,0x04, 0x8b,0x41,0x10, 0x53, 0x56 };
+    void **slot = (void **)game_address(0x7a6074);
+    DWORD previous, ignored;
+    if (*slot != game_address(0x463250) || !VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &previous)) {
+        starter_log("[YO3 MOD] card tags: the trunk's destructor is not the expected one; the deck's cards show no tags\r\n");
+        return;
+    }
+    card_tags_gone_original = *slot;
+    *slot = (void *)card_tags_gone;
+    VirtualProtect(slot, sizeof *slot, previous, &ignored);
+    if (!yo3_detour(0x4414c0, select, sizeof select, (void *)card_tags_deck_select, (void **)&card_tags_deck_select_original))
+        starter_log("[YO3 MOD] card tags: the deck editor's CardSelect is not the expected code; the deck's cards show no tags\r\n");
 }
 #endif

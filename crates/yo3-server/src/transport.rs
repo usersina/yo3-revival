@@ -545,19 +545,15 @@ fn card_tags_route(world: &World, hub: &std::sync::Mutex<crate::front::Hub>, acc
     let card_of = |row: u16| world.cards.get(&row).map_or(row, |c| c.cid);
     let monster = |row: u16| !matches!(world.card_kinds.get(&card_of(row)), Some(13 | 14));
     let mut hub = hub.locked();
-    // The player's Ace and Trump as card rows, "ACE TRUMP" (0: none): the DLL puts them in the game's own record after a
-    // change, as `ace_monster` and `trump_card`, so the next duel has them without a new sign-in.
-    if route == "/signature" {
-        let (ace, trump) = crate::front::card_signature(world, &player, hub.card_tags.of(id));
-        return ("200 OK", format!("{ace} {trump}\n"));
-    }
-    let answer = crate::card_tags::answer(&mut hub.card_tags, id, &owned, card_of, monster, route, query);
-    // A changed Ace or Trump goes into the records others get from now on (an opponent's vsPlayerData).
-    if route == "/set" && answer.0.starts_with("200") {
-        let signature = crate::front::card_signature(world, &player, hub.card_tags.of(id));
-        hub.sign(id, signature);
-    }
-    answer
+    let before = crate::front::card_signature(world, &player, hub.card_tags.of(id));
+    let (status, body) = crate::card_tags::answer(&mut hub.card_tags, id, &owned, card_of, monster, route, query);
+    if route != "/set" || !status.starts_with("200") || body.starts_with('!') { return (status, body) }
+    // A changed Ace or Trump goes into the records others get from now on (an opponent's vsPlayerData), and into the
+    // reply, for the game's own record and the help line.
+    let after = crate::front::card_signature(world, &player, hub.card_tags.of(id));
+    hub.sign(id, after);
+    let name_of = |row: u32| world.cards.get(&(row as u16)).and_then(|c| world.card_names.get(&c.cid)).cloned().unwrap_or_else(|| "another card".into());
+    (status, crate::card_tags::set_reply(body, before, after, name_of))
 }
 
 /// The account's decks (`deck_ops::launcher_decks`), read by the launcher through its relay.

@@ -9,6 +9,10 @@
 //  - A right-click on a row opens the game's own Tag dialog (KabanSort 6, Filter by Tag's) for that card instead of
 //    stepping through the game's one tag: MarkSet(card, 512) first tells the DLL which card (its place in the trunk's
 //    list; 513 for a Spell or Trap, which can't be Ace). The DLL answers yo3Changed("place|byte" lines) when the dialog sets the card's tags, or "!why".
+//  - A deck card's right-click (flash/deck-tags, in the deck's movie) opens the same dialog through yo3OpenTag: KabanSort
+//    is this movie's callback.
+//  - "#..." lines in yo3Changed are notes for the game's help line (an Ace or Trump that left another card), shown once
+//    the dialog has closed (its closing clears the line).
 var GD = gfx.io.GameDelegate;
 var OURS = 128;
 // Each tag's bit and the game's pill colour it is drawn from (1 red, 2 blue, 3 green, 4 yellow).
@@ -70,8 +74,11 @@ function pills(row) {
         shown++;
     }
 }
-// The DLL's answer when the Tag dialog set a card's tags: the places in the list that changed ("place|byte" lines), or
-// "!why" (shown in the game's help line).
+// A note for the help line, and the frames to wait (the dialog's closing clears the line).
+var note = "";
+var noteWait = 0;
+// The DLL's answer when the Tag dialog set a card's tags: the places in the list that changed ("place|byte" lines) and
+// notes ("#..."), or "!why" (shown in the game's help line).
 function yo3Changed(text) {
     if (text.charAt(0) == "!") {
         GD.call("setHelpText", [text.substr(1)]);
@@ -80,11 +87,20 @@ function yo3Changed(text) {
     var lines = text.split("\n");
     var changed = {};
     var k;
+    var notes = [];
     for (k = 0; k < lines.length; k++) {
+        if (lines[k].charAt(0) == "#") {
+            notes.push(lines[k].substr(1));
+            continue;
+        }
         var f = lines[k].split("|");
         if (f.length == 2) {
             changed[f[0]] = Number(f[1]);
         }
+    }
+    if (notes.length > 0) {
+        note = notes.join(" ");
+        noteWait = 8;
     }
     var pos;
     for (pos = 0; pos < 16; pos++) {
@@ -96,6 +112,10 @@ function yo3Changed(text) {
     }
 }
 _root.yo3Changed = yo3Changed;
+// The DLL, for a deck card's right-click (it has named the card): the game's own Tag dialog.
+_root.yo3OpenTag = function () {
+    GD.call("KabanSort", [6]);
+};
 
 // A row's right-click opens the game's Tag dialog for its card (the row's own listener, which stepped the game's one
 // tag, is taken off).
@@ -118,6 +138,9 @@ rightClick.onMouseUp = function (button) {
 Mouse.addListener(rightClick);
 
 this.onEnterFrame = function () {
+    if (noteWait > 0 && --noteWait == 0) {
+        GD.call("setHelpText", [note]);
+    }
     if (!editing()) {
         return;
     }
