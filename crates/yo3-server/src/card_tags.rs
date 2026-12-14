@@ -1,0 +1,264 @@
+//! Card tags: a player's own marks on their cards (Edit Deck's Tag A–D, which the game keeps on the PC, and ours:
+//! Destiny, Ace and Trump), kept on the server so they follow the player (docs/client-internals.md, "Edit Deck's Tags").
+//!
+//! A card's tags are one byte, the bits of [`Tag`], by CARD_Prop row, as the game's own mark byte (`KabanSelect+0x457E`)
+//! will hold them once the connection DLL syncs it; bit 7 stays the DLL's. Ace and Trump are one card each per player
+//! (every artwork of that card): tagging another card moves them. Anime is not a tag kept here: the server puts it on
+//! anime cards ([`crate::profile::ANIME_TAG`] in their text), so nobody can take it off.
+//!
+//! Kept in `server.db` (`card_tags`); without a data folder (tests) in memory. A tag on a card the player no longer owns
+//! is never shown or used: readers go through [`owned`], so a trade or gift needs no clean-up of its own.
+use std::collections::BTreeMap;
+use std::io;
+use std::path::{Path, PathBuf};
+
+pub const TABLE: &str = "CREATE TABLE IF NOT EXISTS card_tags (player_id INTEGER NOT NULL, row INTEGER NOT NULL,
+    mask INTEGER NOT NULL, PRIMARY KEY (player_id, row));";
+
+/// A tag, by its bit in a card's byte.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tag {
+    A,
+    B,
+    C,
+    D,
+    Destiny,
+    Ace,
+    Trump,
+}
+
+/// Every tag, in the order players see them.
+pub const ALL: [Tag; 7] = [Tag::Destiny, Tag::Ace, Tag::Trump, Tag::A, Tag::B, Tag::C, Tag::D];
+
+/// The bits a tag byte may have (bit 7 is the connection DLL's own).
+pub const BITS: u8 = 0x7F;
+
+impl Tag {
+    pub fn bit(self) -> u8 {
+        match self { Tag::A => 1, Tag::B => 2, Tag::C => 4, Tag::D => 8, Tag::Destiny => 16, Tag::Ace => 32, Tag::Trump => 64 }
+    }
+
+    /// Its name, as the game's Tag filter and our chat show it.
+    pub fn name(self) -> &'static str {
+        match self { Tag::A => "Tag A", Tag::B => "Tag B", Tag::C => "Tag C", Tag::D => "Tag D", Tag::Destiny => "Destiny", Tag::Ace => "Ace", Tag::Trump => "Trump" }
+    }
+
+    /// The tag a player typed: destiny, ace, trump, or a–d (also "taga", "tag-a").
+    pub fn parse(word: &str) -> Option<Tag> {
+        let w: String = word.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        Some(match w.strip_prefix("tag").filter(|r| r.len() == 1).unwrap_or(&w) {
+            "destiny" => Tag::Destiny,
+            "ace" => Tag::Ace,
+            "trump" => Tag::Trump,
+            "a" => Tag::A,
+            "b" => Tag::B,
+            "c" => Tag::C,
+            "d" => Tag::D,
+            _ => return None,
+        })
+    }
+
+    /// Whether a player has at most one card with it.
+    pub fn unique(self) -> bool { matches!(self, Tag::Ace | Tag::Trump) }
+}
+
+/// The tags in a byte, in [`ALL`]'s order.
+pub fn tags(mask: u8) -> Vec<Tag> { ALL.into_iter().filter(|t| mask & t.bit() != 0).collect() }
+
+/// What tagging (`on`) or untagging `rows` (every owned artwork of one card) with `tag` changes: each changed row's new
+/// byte (0: no tag left). A unique tag ([`Tag::unique`]) put on a card leaves every row of another card (`card_of` a
+/// row's card, its Konami id).
+pub fn change(current: &BTreeMap<u16, u8>, rows: &[u16], tag: Tag, on: bool, card_of: impl Fn(u16) -> u16) -> BTreeMap<u16, u8> {
+    let mut changed = BTreeMap::new();
+    let mut set = |row: u16, mask: u8| {
+        if current.get(&row).copied().unwrap_or(0) != mask { changed.insert(row, mask); }
+    };
+    if on && tag.unique() {
+        let cards: Vec<u16> = rows.iter().map(|&r| card_of(r)).collect();
+        for (&row, &mask) in current {
+            if mask & tag.bit() != 0 && !cards.contains(&card_of(row)) { set(row, mask & !tag.bit()) }
+        }
+    }
+    for &row in rows {
+        let mask = current.get(&row).copied().unwrap_or(0);
+        set(row, if on { mask | tag.bit() } else { mask & !tag.bit() });
+    }
+    changed
+}
+
+/// `tags` less the rows the player doesn't own (`owned`: their collection by row).
+pub fn owned(tags: BTreeMap<u16, u8>, owned: &BTreeMap<u16, u32>) -> BTreeMap<u16, u8> {
+    tags.into_iter().filter(|(row, mask)| *mask & BITS != 0 && owned.get(row).is_some_and(|&n| n > 0)).collect()
+}
+
+/// Tags as the connection DLL reads them (`/web/card-tags`): a `row|byte` line per row.
+pub fn listing(tags: &BTreeMap<u16, u8>) -> String {
+    tags.iter().map(|(row, mask)| format!("{row}|{}\n", mask & BITS)).collect()
+}
+
+/// Tagging (`on`) or untagging one card from Edit Deck by one of its rows (`/web/card-tags/set`): every owned artwork
+/// of the card changes (`card_of` a row's Konami id, `is_monster` for Ace); the rows that change, or why not.
+pub fn set_row(owned: &BTreeMap<u16, u32>, current: &BTreeMap<u16, u8>, row: u16, tag: Tag, on: bool, card_of: impl Fn(u16) -> u16,
+               is_monster: bool) -> Result<BTreeMap<u16, u8>, String> {
+    if !owned.get(&row).is_some_and(|&n| n > 0) { return Err("You don't own that card.".into()) }
+    if on && tag == Tag::Ace && !is_monster { return Err("Ace is a monster. Trump can be any card.".into()) }
+    let card = card_of(row);
+    let rows: Vec<u16> = owned.iter().filter(|(r, n)| **n > 0 && card_of(**r) == card).map(|(r, _)| *r).collect();
+    Ok(change(current, &rows, tag, on, card_of))
+}
+
+/// Every player's card tags.
+#[derive(Debug, Default)]
+pub struct CardTags {
+    dir: Option<PathBuf>,
+    memory: BTreeMap<(u32, u16), u8>,
+}
+
+impl CardTags {
+    /// The tags kept in `dir`'s database.
+    pub fn at(dir: &Path) -> CardTags { CardTags { dir: Some(dir.to_path_buf()), memory: BTreeMap::new() } }
+
+    /// A player's tags by row, as kept (cards they gave away included: see [`owned`]).
+    pub fn of(&self, player: u32) -> io::Result<BTreeMap<u16, u8>> {
+        match &self.dir {
+            Some(dir) => {
+                let conn = crate::store::hold(dir)?;
+                let mut query = conn.prepare("SELECT row, mask FROM card_tags WHERE player_id=?1").map_err(crate::store::sql)?;
+                let rows = query.query_map([player], |r| Ok((r.get::<_, u16>(0)?, r.get::<_, u8>(1)?))).map_err(crate::store::sql)?;
+                rows.collect::<Result<_, _>>().map_err(crate::store::sql)
+            }
+            None => Ok(self.memory.range((player, 0)..=(player, u16::MAX)).map(|(&(_, row), &mask)| (row, mask)).collect()),
+        }
+    }
+
+    /// Writes `changed` rows' bytes for a player, all or none (0 removes the row).
+    pub fn write(&mut self, player: u32, changed: &BTreeMap<u16, u8>) -> io::Result<()> {
+        match &self.dir {
+            Some(dir) => {
+                let mut conn = crate::store::hold(dir)?;
+                let tx = conn.transaction().map_err(crate::store::sql)?;
+                for (&row, &mask) in changed {
+                    if mask & BITS == 0 {
+                        tx.execute("DELETE FROM card_tags WHERE player_id=?1 AND row=?2", rusqlite::params![player, row]).map_err(crate::store::sql)?;
+                    } else {
+                        tx.execute("INSERT INTO card_tags (player_id, row, mask) VALUES (?1, ?2, ?3) ON CONFLICT (player_id, row) DO UPDATE SET mask=?3",
+                            rusqlite::params![player, row, mask & BITS]).map_err(crate::store::sql)?;
+                    }
+                }
+                tx.commit().map_err(crate::store::sql)
+            }
+            None => {
+                for (&row, &mask) in changed {
+                    if mask & BITS == 0 { self.memory.remove(&(player, row)); } else { self.memory.insert((player, row), mask & BITS); }
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Deletes the tags of any of `players` (a deleted account's).
+pub fn forget(dir: &Path, players: &[u32]) -> io::Result<usize> {
+    if !dir.join("server.db").is_file() { return Ok(0) }
+    let conn = crate::store::hold(dir)?;
+    let mut gone = 0;
+    for p in players {
+        gone += conn.execute("DELETE FROM card_tags WHERE player_id=?1", [p]).map_err(crate::store::sql)?;
+    }
+    Ok(gone)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Rows 10 and 11 are two artworks of card 100; row 20 is card 200, row 30 card 300.
+    fn card_of(row: u16) -> u16 { match row { 10 | 11 => 100, r => r * 10 } }
+
+    #[test]
+    fn tags_parse_by_name_and_letter_and_keep_their_bits() {
+        assert_eq!(Tag::parse("Destiny"), Some(Tag::Destiny));
+        assert_eq!(Tag::parse("ACE"), Some(Tag::Ace));
+        assert_eq!(Tag::parse("b"), Some(Tag::B));
+        assert_eq!(Tag::parse("tag-d"), Some(Tag::D));
+        assert_eq!(Tag::parse("taga"), Some(Tag::A));
+        assert_eq!(Tag::parse("anime"), None, "the server's own, not a player's");
+        assert_eq!(Tag::parse("tag"), None);
+        let all: u8 = ALL.iter().map(|t| t.bit()).fold(0, |a, b| a | b);
+        assert_eq!(all, BITS, "seven distinct bits, bit 7 left to the DLL");
+        assert_eq!(tags(16 | 32 | 2), vec![Tag::Destiny, Tag::Ace, Tag::B]);
+    }
+
+    #[test]
+    fn a_card_holds_several_tags_and_untagging_leaves_the_others() {
+        let mut current = BTreeMap::new();
+        current.extend(change(&current, &[20], Tag::Destiny, true, card_of));
+        current.extend(change(&current, &[20], Tag::B, true, card_of));
+        assert_eq!(current[&20], 16 | 2);
+        let untag = change(&current, &[20], Tag::Destiny, false, card_of);
+        assert_eq!(untag, BTreeMap::from([(20, 2)]));
+        assert!(change(&current, &[20], Tag::B, true, card_of).is_empty(), "already tagged: nothing changes");
+    }
+
+    #[test]
+    fn ace_and_trump_are_one_card_each_and_move() {
+        let mut current = BTreeMap::from([(20, 32 | 16)]);
+        // Ace on card 100 (both artworks) takes it off card 200, which keeps its Destiny.
+        let moved = change(&current, &[10, 11], Tag::Ace, true, card_of);
+        assert_eq!(moved, BTreeMap::from([(10, 32), (11, 32), (20, 16)]));
+        current.extend(moved);
+        // Trump is separate: card 300 gets it, the Ace stays.
+        current.extend(change(&current, &[30], Tag::Trump, true, card_of));
+        assert_eq!(current[&30], 64);
+        assert_eq!(current[&10], 32);
+        // Destiny is not unique.
+        assert_eq!(change(&current, &[30], Tag::Destiny, true, card_of), BTreeMap::from([(30, 64 | 16)]));
+    }
+
+    #[test]
+    fn edit_deck_tags_a_card_by_one_row_and_gets_every_changed_row() {
+        let owned = BTreeMap::from([(10, 1), (11, 2), (20, 1)]);
+        let current = BTreeMap::from([(20, 32)]);
+        let changed = set_row(&owned, &current, 11, Tag::Ace, true, card_of, true).unwrap();
+        assert_eq!(changed, BTreeMap::from([(10, 32), (11, 32), (20, 0)]), "both artworks, and the old Ace loses it");
+        assert_eq!(listing(&changed), "10|32\n11|32\n20|0\n");
+        assert!(set_row(&owned, &current, 30, Tag::Destiny, true, card_of, true).is_err(), "not owned");
+        assert_eq!(set_row(&owned, &current, 10, Tag::Ace, true, card_of, false), Err("Ace is a monster. Trump can be any card.".into()));
+        assert!(set_row(&owned, &current, 20, Tag::Ace, false, card_of, false).is_ok(), "untagging needs no monster");
+    }
+
+    #[test]
+    fn only_owned_cards_show_their_tags() {
+        let tags = BTreeMap::from([(10, 32), (20, 16), (30, 0)]);
+        let have = BTreeMap::from([(10, 1), (20, 0), (30, 3)]);
+        assert_eq!(owned(tags, &have), BTreeMap::from([(10, 32)]), "row 20 given away, row 30 no tag");
+    }
+
+    #[test]
+    fn tags_are_kept_in_server_db_and_forgotten_with_the_account() {
+        let dir = std::env::temp_dir().join(format!("yo3-card-tags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::store::initialize(&dir).unwrap();
+        let mut kept = CardTags::at(&dir);
+        kept.write(7, &BTreeMap::from([(10, 32), (20, 16 | 128)])).unwrap();
+        kept.write(8, &BTreeMap::from([(10, 1)])).unwrap();
+        assert_eq!(CardTags::at(&dir).of(7).unwrap(), BTreeMap::from([(10, 32), (20, 16)]), "bit 7 is never kept");
+        kept.write(7, &BTreeMap::from([(10, 0)])).unwrap();
+        assert_eq!(kept.of(7).unwrap(), BTreeMap::from([(20, 16)]));
+        assert_eq!(forget(&dir, &[7]).unwrap(), 1);
+        assert!(kept.of(7).unwrap().is_empty());
+        assert_eq!(kept.of(8).unwrap(), BTreeMap::from([(10, 1)]));
+        crate::store::close(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn without_a_data_folder_tags_are_kept_in_memory() {
+        let mut kept = CardTags::default();
+        kept.write(7, &BTreeMap::from([(10, 32), (11, 2)])).unwrap();
+        kept.write(8, &BTreeMap::from([(10, 1)])).unwrap();
+        kept.write(7, &BTreeMap::from([(11, 0)])).unwrap();
+        assert_eq!(kept.of(7).unwrap(), BTreeMap::from([(10, 32)]));
+    }
+}

@@ -157,6 +157,32 @@ fn unlock_cards_for_every_player_happens_once_and_then_only_for_new_cards() {
 }
 
 #[test]
+fn card_tags_lists_a_players_tagged_cards_they_still_own() {
+    // The tags a player set in the chat (`card_tags.rs`), read by the host: only cards the player owns, by name.
+    use yo3_server::gifts::{Card, Gifts};
+    let dir = std::env::temp_dir().join(format!("yo3-card-tags-op-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    yo3_server::store::initialize(&dir).unwrap();
+    let mut d = yo3_server::accounts::Directory::open(vec![], &dir.join("accounts.json")).unwrap();
+    d.add_account(&["Yugi".into()]).unwrap();
+    let id = d.player_id_named("Yugi").unwrap();
+    let accounts = std::sync::Arc::new(std::sync::Mutex::new(d));
+    let settings = std::sync::Arc::new(yo3_server::settings::Live::open(None, vec![]).unwrap());
+    let card = |row, cid, name: &str| Card { row, cid, art: 1, name: name.into(), description: String::new() };
+    let a = api::Api::new(accounts.clone(), settings, Some(dir.clone()), std::path::PathBuf::new(), "server")
+        .with_gifts(Gifts { cards: vec![card(816, 4007, "Blue-Eyes White Dragon"), card(1199, 5017, "Command Knight")], recipes: vec![] });
+    assert_eq!(a.apply(&Op::CardTags { player: None }, "host").unwrap()["message"], "Yugi has no tagged cards.");
+    a.apply(&Op::GiveCards { player: "Yugi".into(), card: "4007".into(), art: None, count: Some(1) }, "host").unwrap();
+    yo3_server::card_tags::CardTags::at(&dir).write(id, &[(816, 32 | 16), (1199, 1)].into()).unwrap();
+    let v = a.apply(&Op::CardTags { player: Some("Yugi".into()) }, "host").unwrap();
+    assert_eq!(v["message"], "Blue-Eyes White Dragon: Destiny, Ace", "Command Knight isn't owned: its tag isn't shown");
+    assert_eq!(v["cards"][0]["tags"], serde_json::json!(["Destiny", "Ace"]));
+    assert!(!Op::CardTags { player: None }.changes());
+    yo3_server::store::close(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn an_admin_gives_cards_artworks_and_recipes_and_a_moderator_cannot() {
     use yo3_server::gifts::{Card, Gifts, Recipe};
     let settings = std::sync::Arc::new(yo3_server::settings::Live::open(None, vec![]).unwrap());

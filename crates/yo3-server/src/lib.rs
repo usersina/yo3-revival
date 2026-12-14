@@ -48,6 +48,7 @@ pub mod prizes;
 mod social;
 mod mail;
 pub mod reports;
+pub mod card_tags;
 pub mod recordings;
 pub mod problems;
 pub mod sources;
@@ -932,6 +933,7 @@ pub async fn start(cfg: Config) -> anyhow::Result<Running> {
         hub.keep_rentals(&dir.join("rentals.json"));
         hub.keep_duel_logs(dir, http_addr.port());
         hub.reports = reports::Reports::at(dir);
+        hub.card_tags = card_tags::CardTags::at(dir);
     }
     hub.set_round_delay(EVENT_ROUND_DELAY);
     hub.set_draw_delay(CHAMPIONSHIP_DRAW_DELAY);

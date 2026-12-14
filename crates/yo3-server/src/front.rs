@@ -1012,6 +1012,8 @@ pub struct Hub {
     rentals: crate::rental::Rentals,
     /// Player reports (`/report`, #44).
     pub reports: crate::reports::Reports,
+    /// Each player's card tags (`card_tags.rs`): Edit Deck's Tag A–D, Destiny, Ace and Trump.
+    pub card_tags: crate::card_tags::CardTags,
     /// User events, and the last event id handed out.
     events: Vec<crate::events::Event>,
     last_event: u32,
@@ -1088,6 +1090,11 @@ impl Hub {
     }
 
     /// The name of the first of `players` who is signed in now (an account's player in the game).
+    /// The first of `players` online (an account's player in the game).
+    pub fn online_player(&self, players: &[u32]) -> Option<u32> {
+        players.iter().copied().find(|id| self.online.values().any(|o| o.player_id == *id))
+    }
+
     pub fn online_name(&self, players: &[u32]) -> Option<String> {
         players.iter().find_map(|id| self.online.values().find(|o| o.player_id == *id).map(|o| o.name.clone()))
     }

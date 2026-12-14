@@ -83,6 +83,7 @@ fn operation(command: &Admin) -> anyhow::Result<Option<Op>> {
         Admin::UnlockCards { player, .. } => Op::UnlockCards { player: player.clone() },
         Admin::GiveRecipe { player, deck, cards, .. } => Op::GiveRecipe { player: player.clone(), deck: deck.clone(), cards: *cards },
         Admin::Recipes => Op::Recipes,
+        Admin::CardTags { player } => Op::CardTags { player: player.clone() },
         Admin::Decks { player } => Op::Decks { player: player.clone() },
         Admin::PlayerBanlists { player } => Op::PlayerBanlist { player: player.clone(), request: serde_json::json!({ "op": "banlists" }) },
         Admin::ImportBanlist { file, player, name } => {

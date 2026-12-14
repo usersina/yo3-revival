@@ -85,6 +85,9 @@ pub enum Op {
     /// found), out of how many there are, and how many an unlock for every player would give now (Desktop's Unlock all
     /// cards: `new` is every card before the first unlock, then those an update added since).
     Collection { #[serde(default)] player: Option<String> },
+    /// A player's card tags (`card_tags.rs`; the first player when none or not found): each tagged card they own with its
+    /// tags (Destiny, Ace, Trump, Tag A–D).
+    CardTags { #[serde(default)] player: Option<String> },
     /// The player's decks (the first player when none): the starter deck unless deleted, then the uploaded ones.
     Decks { #[serde(default)] player: Option<String> },
     /// An EDOPro deck (a `.ydk` file's text or a `ydke://` link) kept as one of the player's decks (`name`, a free one
@@ -229,7 +232,7 @@ impl Op {
 
     /// Whether it changes anything (and so writes an audit row).
     pub fn changes(&self) -> bool {
-        !matches!(self, Op::Status | Op::Accounts | Op::Countries | Op::Titles | Op::Recipes | Op::Collection { .. } | Op::Decks { .. } | Op::ExportDeck { .. } | Op::PlayerBanlist { .. } | Op::Codes | Op::Invites | Op::Settings | Op::Audit { .. }
+        !matches!(self, Op::Status | Op::Accounts | Op::Countries | Op::Titles | Op::Recipes | Op::Collection { .. } | Op::CardTags { .. } | Op::Decks { .. } | Op::ExportDeck { .. } | Op::PlayerBanlist { .. } | Op::Codes | Op::Invites | Op::Settings | Op::Audit { .. }
             | Op::Account { .. } | Op::Backups | Op::Logs { .. } | Op::Reports { .. } | Op::Banlists | Op::Events | Op::ProblemReports { .. } | Op::ProblemReport { .. } | Op::Provider
             // A provider's model list and test only read (its key too): no lock held while they wait on the network.
             | Op::ProviderModels { .. } | Op::TestProvider { .. })
@@ -756,6 +759,29 @@ impl Api {
                 let total = gifts.cards.len();
                 Ok((json!({ "player": held.map(|p| p.name.clone()), "owned": owned, "total": total, "new": new, "unlocked": !unlocked.is_empty(),
                     "message": format!("{owned} / {total} cards; {new} to unlock") }), None, None))
+            }
+            Op::CardTags { player } => {
+                let gifts = self.gifts()?;
+                let starting = self.starting_rows();
+                let (id, name, have) = {
+                    let d = self.accounts.locked();
+                    let (id, name) = Self::deck_player(&d, player.as_deref()).ok_or("No such player.")?;
+                    let p = d.player(id).ok_or("No such player.")?;
+                    let mut have: std::collections::BTreeMap<u16, u32> = Default::default();
+                    for &row in &starting { *have.entry(row).or_default() += 1 }
+                    for (&row, &n) in &p.cards { *have.entry(row).or_default() += n }
+                    for (&row, &n) in &p.given { if let Some(h) = have.get_mut(&row) { *h = h.saturating_sub(n) } }
+                    (id, name, have)
+                };
+                let kept = match &self.data_dir { Some(dir) => crate::card_tags::CardTags::at(dir).of(id).map_err(|e| e.to_string())?, None => Default::default() };
+                let tagged = crate::card_tags::owned(kept, &have);
+                let card_name = |row: u16| gifts.cards.iter().find(|c| c.row == row).map_or_else(|| format!("row {row}"), |c| c.name.clone());
+                let cards: Vec<Value> = tagged.iter().map(|(&row, &mask)| json!({ "row": row, "card": card_name(row),
+                    "tags": crate::card_tags::tags(mask).iter().map(|t| t.name()).collect::<Vec<_>>() })).collect();
+                let lines: Vec<String> = tagged.iter().map(|(&row, &mask)| format!("{}: {}", card_name(row),
+                    crate::card_tags::tags(mask).iter().map(|t| t.name()).collect::<Vec<_>>().join(", "))).collect();
+                let message = if lines.is_empty() { format!("{name} has no tagged cards.") } else { lines.join("\n") };
+                Ok((json!({ "player": name, "cards": cards, "message": message }), None, None))
             }
             Op::Decks { player } => self.list_decks(player.as_deref()).map(|v| (v, None, None)),
             Op::PlayerBanlist { player, request } => {

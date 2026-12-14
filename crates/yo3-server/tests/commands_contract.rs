@@ -340,6 +340,31 @@ fn where_lists_the_places_a_card_comes_from() {
     assert!(ask(&mut c, "where").starts_with("Usage"));
 }
 
+/// Card tags (`card_tags.rs`): `tag CARD TAG` on a card the player owns, several per card, Ace (a monster) and Trump one
+/// card each, `untag`, and `tags` listing them; the starter deck's rows 1-20 are owned, Card 1013 is a Spell.
+#[test]
+fn tag_puts_several_tags_on_owned_cards_and_ace_and_trump_move() {
+    let s = Server::with_world(World { card_kinds: [(1013, 13)].into(), ..world() });
+    let mut c = s.join(1001, "Yugi");
+    assert_eq!(ask(&mut c, "tags"), "You have no tagged cards. Tag one: tag CARD destiny (or ace, trump, a-d).");
+    assert_eq!(ask(&mut c, "tag card 1001 destiny"), "Card 1001 now has Destiny.");
+    assert_eq!(ask(&mut c, "tag Card 1001 b"), "Card 1001 now has Destiny, Tag B.", "several tags on one card");
+    assert_eq!(ask(&mut c, "tag card 1001"), "Card 1001: Destiny, Tag B.");
+    assert_eq!(ask(&mut c, "tag card 1001 destiny"), "Card 1001 already has Destiny, Tag B.");
+    assert_eq!(ask(&mut c, "tag card 1002 ace"), "Card 1002 now has Ace.");
+    assert_eq!(ask(&mut c, "tag card 1005 ace"), "Card 1005 now has Ace.\nAce moved from Card 1002: a player has one.");
+    assert_eq!(ask(&mut c, "tag card 1013 ace"), "Ace is a monster, and Card 1013 isn't one. Trump can be any card.");
+    assert_eq!(ask(&mut c, "tag card 1013 trump"), "Card 1013 now has Trump.");
+    assert!(ask(&mut c, "tag card 1050 destiny").starts_with("You don't own"), "not in the collection");
+    assert!(ask(&mut c, "tag zzz destiny").starts_with("No card is named"));
+    assert!(ask(&mut c, "tag card 10 destiny").contains("Be more specific"));
+    assert!(ask(&mut c, "tag destiny").starts_with("Usage"));
+    assert_eq!(ask(&mut c, "tags"), "Destiny (1): Card 1001\nAce (1): Card 1005\nTrump (1): Card 1013\nTag B (1): Card 1001");
+    assert_eq!(ask(&mut c, "untag card 1001 destiny"), "Card 1001 now has Tag B.");
+    assert_eq!(ask(&mut c, "untag card 1001"), "Card 1001 now has no tags.");
+    assert_eq!(ask(&mut c, "!tags"), "Ace (1): Card 1005\nTrump (1): Card 1013", "a ! line in a room works too");
+}
+
 /// #73: before buying, `pack NAME` lists every card of a pack, rarest first, at the shop's price; `pack` lists the packs.
 #[test]
 fn pack_lists_a_packs_cards_by_rarity() {

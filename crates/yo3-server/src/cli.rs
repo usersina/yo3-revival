@@ -188,6 +188,11 @@ pub enum Admin {
     },
     /// List the deck recipes in the client: preset id, title and how many cards.
     Recipes,
+    /// A player's card tags (the first player when none): each tagged card they own and its tags (Destiny, Ace, Trump,
+    /// Tag A–D). Players set them with the chat's `tag CARD TAG`.
+    CardTags {
+        player: Option<String>,
+    },
     /// List a player's decks (the first player when none): name and main, Extra and side deck sizes.
     Decks {
         player: Option<String>,

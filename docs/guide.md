@@ -525,6 +525,7 @@ accounts for the Scripts edition on your own PC. Keep each key profile private (
 ./yo3-server give-recipe Alice "E-HERO EVOLUTION DECK" --cards
 ./yo3-server unlock-cards                    # three of every card, every artwork, for every player (or: unlock-cards Alice)
 ./yo3-server decks Alice                     # Alice's decks: name and main + Extra + side sizes
+./yo3-server card-tags Alice                 # her tagged cards (chat: tag CARD destiny|ace|trump|a-d) and their tags
 ./yo3-server import-deck Dragons.ydk --player Alice      # an EDOPro deck (.ydk file or ydke:// link) into her Load Deck
 ./yo3-server export-deck "Dragons" --player Alice --out Dragons.ydk   # one of her decks as a .ydk file (and its ydke:// link)
 ./yo3-server rename-deck "Dragons" "Blue-Eyes" --player Alice      # renamed: her launchers drop the old file at the next start

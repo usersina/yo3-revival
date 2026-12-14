@@ -5,6 +5,8 @@
 //! NAME, `chat_str` MESSAGE; live). So the server is a player named [`SERVER`]: `/p Server banlist` is the command
 //! `banlist`, answered privately (the game keeps `/p Server ` in the input, so the next command is just typed). A
 //! line in a chat room that starts with `!` and a command's name does the same. Nothing of either is sent on.
+use std::collections::BTreeMap;
+
 use yo3_proto::Message;
 
 use super::{FrontSession, chat_note};
@@ -14,7 +16,7 @@ use crate::lock::Locked;
 pub const SERVER: &str = "Server";
 
 /// The commands, by the word that starts them.
-const COMMANDS: [&str; 15] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev"];
+const COMMANDS: [&str; 18] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags"];
 
 /// The longest reason a command's help line and answers may run: the game's chat window wraps longer lines.
 const LINE: usize = 110;
@@ -105,6 +107,9 @@ impl FrontSession {
             "deck" | "decks" => self.deck_command(&rest),
             "flag" | "country" => self.flag_command(&rest),
             "dev" => self.dev_command(&rest),
+            "tag" => self.tag_command(&rest, true),
+            "untag" => self.tag_command(&rest, false),
+            "tags" => self.tags_command(),
             _ => help(),
         })
     }
@@ -240,6 +245,100 @@ impl FrontSession {
             [one] => format!("\"{}\": {one}", deck.name),
             [first, rest @ ..] => format!("\"{}\": {first} (and {} more: deck {})", deck.name, rest.len(), deck.name),
         }).collect()
+    }
+
+    /// The selected player's cards by row (their collection as saved, starting cards included) with each row's card name.
+    fn owned_named(&self) -> (BTreeMap<u16, u32>, BTreeMap<u16, String>) {
+        let me = self.player();
+        let saved = self.directory.as_ref().and_then(|d| d.locked().player(me.player_id).cloned());
+        let owned = crate::trade::collection(&self.world, saved.as_ref().unwrap_or(me));
+        let names = owned.keys().filter_map(|&row| {
+            let cid = self.world.cards.get(&row)?.cid;
+            Some((row, self.world.card_names.get(&cid)?.clone()))
+        }).collect();
+        (owned, names)
+    }
+
+    /// `tag CARD TAG` puts a tag on a card the player owns (every artwork of it), `untag CARD [TAG]` takes one or all off,
+    /// `tag CARD` says which it has: Destiny, Ace (one monster), Trump (one card), or Edit Deck's Tag A–D (`card_tags.rs`).
+    fn tag_command(&mut self, arg: &str, on: bool) -> Vec<String> {
+        let usage = || if on { "Usage: tag CARD destiny|ace|trump|a|b|c|d (or tag CARD to see its tags; tags lists them all)" }
+            else { "Usage: untag CARD [destiny|ace|trump|a|b|c|d] (without a tag: all of them)" };
+        let words: Vec<&str> = arg.split_whitespace().collect();
+        let (query, tag) = match words.split_last() {
+            Some((last, rest)) if !rest.is_empty() && crate::card_tags::Tag::parse(last).is_some() => (rest.join(" "), crate::card_tags::Tag::parse(last)),
+            Some((last, [])) if crate::card_tags::Tag::parse(last).is_some() => return vec![usage().into()],
+            _ => (words.join(" "), None),
+        };
+        if query.chars().count() < 2 { return vec![usage().into()] }
+        let (owned, names) = self.owned_named();
+        let wanted = query.to_lowercase();
+        let mut matched: BTreeMap<String, Vec<u16>> = BTreeMap::new();
+        for (&row, name) in &names { if name.to_lowercase().contains(&wanted) { matched.entry(name.clone()).or_default().push(row) } }
+        if let Some((name, rows)) = matched.iter().find(|(n, _)| n.to_lowercase() == wanted).map(|(n, r)| (n.clone(), r.clone())) { matched = BTreeMap::from([(name, rows)]) }
+        let shown: String = query.chars().take(40).collect();
+        let (name, rows) = match matched.len() {
+            0 if self.world.card_names.values().any(|n| n.to_lowercase().contains(&wanted)) => return vec![format!("You don't own a card named like \"{shown}\".")],
+            0 => return vec![format!("No card is named like \"{shown}\".")],
+            1 => matched.into_iter().next().unwrap(),
+            n => {
+                let first: Vec<String> = matched.keys().take(6).cloned().collect();
+                return vec![format!("{n} of your cards match \"{shown}\": {}{}. Be more specific.", first.join(", "), if n > 6 { ", ..." } else { "" })];
+            }
+        };
+        let me = self.player().player_id;
+        let kept = self.hub().card_tags.of(me);
+        let Ok(kept) = kept else { return vec!["Your tags can't be read right now. Try again later.".into()] };
+        let current = crate::card_tags::owned(kept, &owned);
+        let has = |current: &BTreeMap<u16, u8>| crate::card_tags::tags(rows.iter().fold(0, |m, r| m | current.get(r).copied().unwrap_or(0)));
+        let list = |tags: Vec<crate::card_tags::Tag>| if tags.is_empty() { "no tags".to_string() } else { tags.iter().map(|t| t.name()).collect::<Vec<_>>().join(", ") };
+        let card_of = |row: u16| self.world.cards.get(&row).map_or(row, |c| c.cid);
+        let tags: Vec<crate::card_tags::Tag> = match (tag, on) {
+            (None, true) => return vec![format!("{name}: {}.", list(has(&current)))],
+            (None, false) => has(&current),
+            (Some(t), _) => vec![t],
+        };
+        if let (Some(crate::card_tags::Tag::Ace), true) = (tag, on)
+            && matches!(self.world.card_kinds.get(&card_of(rows[0])), Some(13 | 14)) {
+            return vec![format!("Ace is a monster, and {name} isn't one. Trump can be any card.")];
+        }
+        let mut changed = BTreeMap::new();
+        let mut after = current.clone();
+        let mut moved_from: Vec<String> = vec![];
+        for t in tags {
+            let step = crate::card_tags::change(&after, &rows, t, on, card_of);
+            for row in step.keys().filter(|r| !rows.contains(r)) {
+                if let Some(other) = names.get(row).filter(|o| !moved_from.contains(o)) { moved_from.push(other.clone()) }
+            }
+            after.extend(step.iter().map(|(&r, &m)| (r, m)));
+            changed.extend(step);
+        }
+        if changed.is_empty() { return vec![format!("{name} already has {}.", list(has(&current)))] }
+        if self.hub().card_tags.write(me, &changed).is_err() { return vec!["Your tags can't be saved right now. Try again later.".into()] }
+        tracing::info!(player = me, card = %name, tag = ?tag, on, "[card tags] changed");
+        let mut lines = vec![format!("{name} now has {}.", list(has(&after)))];
+        if !moved_from.is_empty() {
+            lines.push(format!("{} moved from {}: a player has one.", tag.map_or("The tag", |t| t.name()), moved_from.join(", ")));
+        }
+        lines
+    }
+
+    /// `tags`: every tagged card the player owns, by tag.
+    fn tags_command(&mut self) -> Vec<String> {
+        let (owned, names) = self.owned_named();
+        let me = self.player().player_id;
+        let kept = self.hub().card_tags.of(me);
+        let Ok(kept) = kept else { return vec!["Your tags can't be read right now. Try again later.".into()] };
+        let tagged = crate::card_tags::owned(kept, &owned);
+        if tagged.is_empty() { return vec!["You have no tagged cards. Tag one: tag CARD destiny (or ace, trump, a-d).".into()] }
+        let mut lines = vec![];
+        for t in crate::card_tags::ALL {
+            let mut cards: Vec<String> = tagged.iter().filter(|(_, m)| **m & t.bit() != 0).filter_map(|(r, _)| names.get(r).cloned()).collect();
+            cards.dedup();
+            if cards.is_empty() { continue }
+            lines.extend(wrap(&format!("{} ({}): ", t.name(), cards.len()), &cards, ", "));
+        }
+        lines
     }
 
     fn recipes_command(&mut self, arg: &str) -> Vec<String> {
@@ -439,6 +538,7 @@ fn help() -> Vec<String> {
         "pack NAME: every card a booster pack can give, rarest first (pack alone lists the packs)".into(),
         "recipes [NAME]: the theme deck recipes for sale, or buy one with BP".into(),
         "deck [NAME]: why a deck can't duel (deck alone checks them all)".into(),
+        "tag CARD destiny|ace|trump|a-d: tag your card (untag CARD [TAG] takes it off; tags lists your tags)".into(),
         "flag CODE: the country flag others see (flag BR for Brazil; flag auto for your game's language)".into(),
         "report PLAYER reason: tell the staff about a player".into(),
         "bug what happened: tell the staff a duel went wrong (your duel is sent with it)".into(),
