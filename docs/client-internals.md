@@ -331,6 +331,36 @@ pointing at `yo3_wcsistr` (case-blind, `card-search-logic.h`); `0x416C10` has no
 DLL readiness (`stage=mod-card-search`); a contract fixture's small image is left alone, as `deck-upload.h` does. The
 narrowing is kept: it is how the original searched.
 
+### Edit Deck's Tags (card tags research, 2026-12-14)
+
+The game has its own per-card **Tag** in Edit Deck's trunk (UI texts 14140–14149: "Tag", "Tag A"–"Tag D", "No Tag",
+"Filter by user inserted Tag.", "Right-click to insert a Tag.", "New Card", "Filter by Newly Acquired Card."). Our card
+tags (Destiny, Ace, Trump) build on it.
+
+- **Setting one:** each trunk row (`kaban.swf` `DefineSprite_261`) has a Mouse listener: a right-click on an enabled row
+  cycles its `mark.mark` 0→4 and calls `MarkSet(cardid, mark)`. Native `MarkSet` (registered at `0x4638ED` in
+  `KabanSelect`, vtable `0x7A60B4`; handler `0x465040`) stores the number in a byte per card row at `object+0x457E`
+  (`0x2000` bytes) with no range check. The row's mark clip (`DefineSprite_221`, a 20×10 pill at x 237, y 47 of a
+  ~269×70 row) polls `mark.mark` each frame: 1 red, 2 blue, 3 green, 4 yellow; other values show nothing.
+- **Showing it:** `KabanGet` (`0x464140`) passes each row's byte as `respond`'s 13th argument (`mrk`), unchanged.
+- **The filter** ("Filter by Tag.", the trunk's top-right button): `deck_sort_tag.swf` sends a string of 0/1 flags
+  (Tag A–D, New Card, No Tag in `tileid` order 0,1,2,3,5,4) to `TagSearchExecute` (`0x463A91`, handler `0x467900`),
+  which copies the bytes into list entries (`0x4650B0`: mark at `+0x1C`, new at `+0x28`) and filters with `0x417E40`:
+  a card stays when the flag of its mark is set (`cmp [edi+eax*4], 1` at `0x417EDA`, a 6-int array indexed by the
+  byte) or it is new and New Card is ticked. Ticked flags combine as "any of". Edit Deck only (the shop has none).
+- **Saved locally, per server and player:** `0x465400` (on leaving the trunk, from `0x463F19`, and from `0x4407AF`)
+  writes `Documents\YO3 Revival\servers\<id>\Yu-Gi-Oh! ONLINE 3\players\<name>\local\cardtags.y3t`: a y3 file
+  (`tools/re/y3dec.py`'s format) holding one key/value blob `cards`, 0x2000 bytes, byte *n* = card row *n*'s mark
+  (14-byte header). `0x465210` loads it when the trunk opens.
+
+Live (2026-12-14, scratch server, `:78`): one to four right-clicks on four rows showed red, blue, green and yellow and
+ran `0x465040` each time; Tag B with Tag D kept exactly the blue and the yellow card; the file held rows 31=1, 112=4,
+184=2, 249=3 (the rows `respond` named). Searching "anime" with `anime-cards` on found 37 of 500 cards, all with
+anime versions (each text starts with `[Anime]`, `profile.rs` `ANIME_TAG`); an anime-only added card's text shows
+`[Anime]` too. Leaving Edit Deck sends no player refresh (`0x2CEE`): the player's record reaches the game at login
+(`0x2260`) and after a duel (`0x2CF3`), so a record field changed by Edit Deck reaches duels only after one of those.
+Status: confirmed.
+
 ### Card profiles (issue #60)
 
 The client draws a card's kind, type, level, attribute, race, ATK, DEF, text and picture from its own files; a *card profile*
