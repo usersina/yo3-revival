@@ -31,6 +31,32 @@ int main(void) {
     /* The game's own tests of the query (wcsstr(L"$R", query)) stay as they were. */
     assert(!yo3_wcsistr(L"$R",L"red eyes"));
     assert(yo3_wcsistr(L"$R",L"$"));
+    /* Name and effect text together: the name's call notes the words it found, the text's call adds its own. */
+    const wchar_t *gaia=L"Gaia the Dragon Champion", *gaia_text=L"\"Gaia The Fierce Knight\" + \"Curse of Dragon\"";
+    yo3_search_forget();
+    assert(!yo3_search_name(gaia,L"champion fierce"));
+    assert(yo3_search_text(gaia_text,L"champion fierce")==gaia_text);
+    assert(!yo3_search_name(gaia,L"champion destroy"));
+    assert(!yo3_search_text(gaia_text,L"champion destroy"));
+    /* A name that matches alone, or a text search without the name's, carries nothing over. */
+    assert(yo3_search_name(gaia,L"dragon")==gaia);
+    assert(!yo3_search_text(L"Knight",L"champion knight"));
+    assert(!yo3_search_name(gaia,L"champion fierce"));
+    yo3_search_forget();
+    assert(!yo3_search_text(gaia_text,L"champion fierce"));
+    /* The name's note is for the card's own text alone: used once. */
+    assert(!yo3_search_name(gaia,L"champion fierce"));
+    assert(yo3_search_text(gaia_text,L"champion fierce"));
+    assert(!yo3_search_text(gaia_text,L"champion fierce"));
+    /* Both name forms add to the note. */
+    assert(!yo3_search_name(L"Gaia",L"gaia champion fierce"));
+    assert(!yo3_search_name(gaia,L"gaia champion fierce"));
+    assert(yo3_search_text(L"Fierce",L"gaia champion fierce"));
+    assert(!yo3_search_name(L"Gaia",L"gaia champion fierce"));
+    assert(!yo3_search_text(L"Fierce",L"gaia champion fierce"));
+    /* More than 32 words: each must still be found, in one field or the other. */
+    assert(yo3_wcsistr(gaia,L"a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a gaia"));
+    assert(!yo3_wcsistr(gaia,L"a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a zzz"));
     /* mov edi, [0x758580] -> mov edi, imm32; nop */
     unsigned char code[6]={0x8b,0x3d,0x80,0x85,0x75,0x00};
     assert(yo3_card_search_load_ok(code,0x758580));
@@ -39,6 +65,6 @@ int main(void) {
     const unsigned char swapped[6]={0xbf,0x78,0x56,0x34,0x12,0x90};
     assert(!memcmp(code,swapped,6));
     assert(!yo3_card_search_load_ok(code,0x758580));
-    puts("PASS: the card search matches every word ignoring case and punctuation, and only the expected loads are swapped");
+    puts("PASS: the card search matches every word ignoring case and punctuation, across name and text, and only the expected loads are swapped");
     return 0;
 }

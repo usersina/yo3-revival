@@ -28,26 +28,56 @@ static int yo3_search_word(const wchar_t *haystack, const wchar_t *word, size_t 
     }
     return 0;
 }
-/* The card search's matcher, in wcsstr's place: `haystack` when every word of `needle` (split at spaces) occurs in it,
- * in any order, ignoring case (towlower in the C locale: A-Z) and punctuation; `haystack` for a needle of no words,
- * NULL otherwise or when either is NULL. The game only tests the answer against NULL. cdecl, as the game calls wcsstr. */
-static wchar_t *__attribute__((cdecl)) yo3_wcsistr(const wchar_t *haystack, const wchar_t *needle) {
-    if(!haystack || !needle) return NULL;
+/* The words of `needle` (split at spaces) found in `haystack`, ignoring case (towlower in the C locale: A-Z) and
+ * punctuation: a bit per word, the 32nd standing for every word from there on (found only when all of them are), and in
+ * `*all` the bits of every word. A word of punctuation alone ("$" as the game tests it, "-") is matched as it is. */
+static unsigned yo3_search_found(const wchar_t *haystack, const wchar_t *needle, unsigned *all) {
+    unsigned found=0, rest=1; int index=0;
+    *all=0;
     while(*needle) {
         while(yo3_search_space(*needle)) ++needle;
         const wchar_t *word=needle;
         while(*needle && !yo3_search_space(*needle)) ++needle;
         size_t n=(size_t)(needle-word), letters=0;
-        for(size_t k=0;k<n;++k) letters+=!yo3_search_ignored(word[k]);
         if(!n) continue;
-        /* A word of punctuation alone ("$" stays as the game tests it; "-" matches as ever). */
+        for(size_t k=0;k<n;++k) letters+=!yo3_search_ignored(word[k]);
+        int hit=0;
         if(!letters) {
-            int found=0;
-            for(const wchar_t *h=haystack; *h && !found; ++h) found=!wcsncmp(h,word,n);
-            if(!found) return NULL;
-        } else if(!yo3_search_word(haystack,word,n)) return NULL;
+            for(const wchar_t *h=haystack; *h && !hit; ++h) hit=!wcsncmp(h,word,n);
+        } else hit=yo3_search_word(haystack,word,n);
+        if(index<31) { *all|=1u<<index; if(hit) found|=1u<<index; ++index; }
+        else { *all|=1u<<31; rest&=hit; }
     }
-    return (wchar_t *)haystack;
+    if((*all>>31) && rest) found|=1u<<31;
+    return found;
+}
+/* The card search's matcher, in wcsstr's place: `haystack` when every word of `needle` occurs in it, in any order,
+ * ignoring case and punctuation; `haystack` for a needle of no words, NULL otherwise or when either is NULL. The game
+ * only tests the answer against NULL. cdecl, as the game calls wcsstr. */
+static wchar_t *__attribute__((cdecl)) yo3_wcsistr(const wchar_t *haystack, const wchar_t *needle) {
+    if(!haystack || !needle) return NULL;
+    unsigned all, found=yo3_search_found(haystack,needle,&all);
+    return found==all ? (wchar_t *)haystack : NULL;
+}
+/* Name and effect text together ("champion fierce": one word in each). The game's filter (0x416C10) tests a card's
+ * names first (its reading 0x537570, then its name 0x5374B0), then, when they fail, its text; the names' calls (yo3_search_name)
+ * add the words they found to a note the text's call (yo3_search_text) counts as found. A match or the text's call ends
+ * the card's note; the searches' own start forgets it (a search without Card Text leaves the last card's). */
+static unsigned yo3_search_noted;
+static void yo3_search_forget(void) { yo3_search_noted=0; }
+static wchar_t *__attribute__((cdecl)) yo3_search_name(const wchar_t *haystack, const wchar_t *needle) {
+    if(!haystack || !needle) return NULL;
+    unsigned all, found=yo3_search_found(haystack,needle,&all);
+    if(found==all) { yo3_search_noted=0; return (wchar_t *)haystack; }
+    yo3_search_noted|=found;
+    return NULL;
+}
+static wchar_t *__attribute__((cdecl)) yo3_search_text(const wchar_t *haystack, const wchar_t *needle) {
+    unsigned noted=yo3_search_noted;
+    yo3_search_noted=0;
+    if(!haystack || !needle) return NULL;
+    unsigned all, found=yo3_search_found(haystack,needle,&all)|noted;
+    return found==all ? (wchar_t *)haystack : NULL;
 }
 
 /* The six bytes of `mov edi, dword ptr [wcsstr's import]` with that import slot at `iat`, the instruction the matcher

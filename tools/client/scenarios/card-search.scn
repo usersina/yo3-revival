@@ -40,3 +40,13 @@ click 578 205
 expect flash "Gaia the Dragon Champion"
 expect no-flash "Dark Red Enchanter"
 shot card-search-words
+
+# Name and effect text together: "champion fierce" (its name says Champion, its text "Gaia The Fierce Knight").
+click 960 57
+sleep 1.5
+click 700 98
+key End BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace
+type "champion fierce"
+click 578 205
+expect flash "Gaia the Dragon Champion"
+shot card-search-name-and-text
