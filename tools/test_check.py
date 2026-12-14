@@ -59,6 +59,13 @@ class Registry(unittest.TestCase):
             os.utime(d / 'node_modules' / '.package-lock.json', (1, 1))
             self.assertFalse(check.installed(d), 'the lock changed after the install')
 
+    def test_direct_start_is_skipped_without_its_private_prefix(self):
+        direct = next(argv for name, argv, _ in check.steps('mod') if name == 'direct start')
+        self.assertIn('YO3_WINEPREFIX', check.skip_reason(direct, {}))
+        self.assertIsNone(check.skip_reason(direct, {'YO3_WINEPREFIX': '/tmp/prefix'}))
+        dll = next(argv for name, argv, _ in check.steps('mod') if name == 'dll')
+        self.assertIsNone(check.skip_reason(dll, {}))
+
     def test_unknown_groups_are_refused(self):
         self.assertEqual(check.main(['nonsense']), 2)
 

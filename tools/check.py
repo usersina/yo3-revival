@@ -154,10 +154,22 @@ def plan(groups):
     return out
 
 
+def skip_reason(argv, env):
+    """Why a step can't run here, or None: direct start needs a private Wine prefix of its own, which only its tester
+    can choose, so without one it is reported as skipped rather than failed."""
+    if argv[0].endswith('test-direct.sh') and not env.get('YO3_WINEPREFIX'):
+        return 'set YO3_WINEPREFIX to a fresh private prefix to run it'
+    return None
+
+
 def run(groups, fail_fast):
     results = []
     for group, (name, argv, cwd) in plan(groups):
         label = f'{group}: {name}'
+        reason = skip_reason(argv, os.environ)
+        if reason:
+            results.append((label, 'skipped', 0.0, reason))
+            continue
         if shutil.which(argv[0]) is None and not Path(cwd, argv[0]).exists():
             # actionlint is provisioned by CI; elsewhere a missing tool is reported, not hidden.
             if argv[0] == 'actionlint' and not os.environ.get('CI'):

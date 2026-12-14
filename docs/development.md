@@ -109,7 +109,8 @@ task check:cards        # the duel check's 240 duels, then which card effects th
 `mod` is a local group: CI's release job never runs it, because it needs Wine and a private display.
 `tools/mod/test-direct.sh` needs `YO3_WINEPREFIX` set to a fresh private prefix, `YO3_GAME_DIR` when that prefix has
 no game, and the release builds it names (the Linux server, and the Windows `yo3-launcher` with `cargo build --release
---target x86_64-pc-windows-gnu -p yo3-launcher`); without them that step fails and the group says so:
+--target x86_64-pc-windows-gnu -p yo3-launcher`). Without `YO3_WINEPREFIX` the group reports that step as skipped
+(and passes on the rest); with it but without the rest, the step fails and the group says so:
 
 ```bash
 YO3_WINEPREFIX=/tmp/wine-direct YO3_GAME_DIR="$HOME/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3" task check:mod
