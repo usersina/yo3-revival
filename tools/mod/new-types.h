@@ -316,6 +316,8 @@ static const char *nt_args_text(void *args) {
 }
 typedef int (__cdecl *NtCallback)(void *);
 static NtCallback nt_race_search_original[2], nt_help_text_original;
+/* Another screen's helper loaded as a filter movie opens (card-tags.h: Filter by Tag). */
+static void (*nt_help_text_next)(void *movie);
 /* RaceSearchExecute (0x467BA0; 0x495460 its twin on the other screen with a Trunk): the buttons for 25 to 28 hold
  * while the game filters (0x417F80, only from these two), and none after. */
 static int nt_race_search(int which, void *args) {
@@ -334,6 +336,7 @@ static int __cdecl nt_help_text(void *args) {
         new_types_helper_data(movie, "_root");
         new_types_helper(movie, "_root", &new_types_movies[1]);
     }
+    if (movie && nt_help_text_next) nt_help_text_next(movie);
     return nt_help_text_original(args);
 }
 static void new_types_hooks(void) {

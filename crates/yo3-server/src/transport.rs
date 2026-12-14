@@ -346,6 +346,17 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                             tls.write_all(body.as_bytes()).await?;
                             return tls.shutdown().await;
                         }
+                        // Card tags in Edit Deck (card_tags.rs): the connection DLL reads the player's tags when the trunk opens
+                        // (`row|byte` lines) and sets a card's tags from the game's Tag dialog (`/set?row=R&mask=M`: the rows that
+                        // changed, or `!why`). The player is the account's one in the game.
+                        if let Some(route) = path.split('?').next().and_then(|p| p.strip_prefix(CARD_TAGS_PATH)) {
+                            let query = path.split_once('?').map_or("", |(_, q)| q);
+                            let (status, body) = card_tags_route(&world, &hub, &accounts, identity.user_id, route, query);
+                            let head = format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                            tls.write_all(head.as_bytes()).await?;
+                            tls.write_all(body.as_bytes()).await?;
+                            return tls.shutdown().await;
+                        }
                         // The Tag Duel Hall (#97, tag.rs): its roster and this account's saved choice, and saving a new one.
                         if let Some(route) = path.strip_prefix(TAG_PATH) {
                             let (route, query) = route.split_once('?').unwrap_or((route, ""));
@@ -521,6 +532,21 @@ pub const CARD_PROFILE_PATH: &str = "/web/card-profile";
 
 /// The Tag Duel Hall's routes (#97, `tag.rs`): `roster`, `decks?c=SLOT` and `choose?l=ID&o=ID&p=ID`.
 pub const TAG_PATH: &str = "/web/tag/";
+/// Card tags for Edit Deck (`card_tags.rs`).
+pub const CARD_TAGS_PATH: &str = "/web/card-tags";
+
+/// `/web/card-tags` (the player's tags) and `/web/card-tags/set?row=R&mask=M`: an HTTP status and the body.
+fn card_tags_route(world: &World, hub: &std::sync::Mutex<crate::front::Hub>, accounts: &std::sync::Mutex<crate::accounts::Directory>,
+                   user: u32, route: &str, query: &str) -> (&'static str, String) {
+    let players: Vec<u32> = accounts.locked().account_of(user).map(|a| a.players.iter().map(|p| p.player_id).collect()).unwrap_or_default();
+    let Some(id) = hub.locked().online_player(&players) else { return ("409 Conflict", String::new()) };
+    let Some(player) = accounts.locked().player(id).cloned() else { return ("409 Conflict", String::new()) };
+    let owned = crate::trade::collection(world, &player);
+    let card_of = |row: u16| world.cards.get(&row).map_or(row, |c| c.cid);
+    let monster = |row: u16| !matches!(world.card_kinds.get(&card_of(row)), Some(13 | 14));
+    let mut hub = hub.locked();
+    crate::card_tags::answer(&mut hub.card_tags, id, &owned, card_of, monster, route, query)
+}
 
 /// The account's decks (`deck_ops::launcher_decks`), read by the launcher through its relay.
 pub const DECKS_PATH: &str = "/web/decks";

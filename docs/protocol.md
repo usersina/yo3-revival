@@ -3073,6 +3073,15 @@ Status **confirmed** (unit tests in `tag.rs`; live).
 
 An NPC duel against the saved leader at its level is a tag duel with the saved partners (`duel.rs`).
 
+**Card tags' routes** (Edit Deck, `card-tags.h`) go over the same relay (`/session/<cookie>/web/card-tags...`,
+`transport.rs` `card_tags_route`, `card_tags.rs` `answer`) for the account's player in the game (`409` when none is
+online). Status **confirmed** (unit tests in `card_tags.rs`; live 2026-12-14).
+
+| Route | Answer |
+| --- | --- |
+| *(none)* | `row\|byte` per tagged card row the player owns: Tag A–D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64 |
+| `/set?row=R&mask=M` | the card of row R (every owned artwork) gets exactly the tags of M; Ace and Trump leave the card that had them. The rows that changed (`row\|byte`, 0 for none left), or `!why` when refused (Ace on a Spell or Trap, a card not owned): nothing changes then. `400` for a malformed request |
+
 **The DLL's callbacks** (`tag-hall.h`): registered on MainGamen's FxDelegate when it accepts its processor (the
 handler's vtable slot `0x7A7068`, `0x46F320`, wrapped), so the map's movies and ours can call them. Status **confirmed**
 (live).

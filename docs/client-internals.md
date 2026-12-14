@@ -361,6 +361,38 @@ anime versions (each text starts with `[Anime]`, `profile.rs` `ANIME_TAG`); an a
 (`0x2260`) and after a duel (`0x2CF3`), so a record field changed by Edit Deck reaches duels only after one of those.
 Status: confirmed.
 
+### Card tags in Edit Deck (phase 3)
+
+The game's own Tag pieces carry the server's tags (`tools/mod/card-tags.h`, the movies `flash/card-tags` and
+`flash/tag-filter`); a server without `/web/card-tags` leaves the game's own Tag A–D on the PC.
+
+- **The byte.** After `0x465210` loads the PC's bytes, the DLL replaces them with the server's: bit 7 marks a byte as
+  ours, then Tag A–D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64. A byte of 1 to 4 from before goes to the server once as
+  Tag A–D. The game saves the bytes to `cardtags.y3t` as ever; the next load replaces them again.
+- **Showing them.** Our movie in the Edit Deck movie (`_root.yo3CardTags`, loaded at the trunk's first `respond`) hides
+  a row's own pill (`DefineSprite_221` keeps its last frame for a value above 4) and stacks a copy of it per tag
+  (`duplicateMovieClip`, its `mark` 1 to 4). Destiny, Ace and Trump are the blue, blue and red pill with colour added
+  (`Color.setTransform` offsets; a `ColorMatrixFilter` draws nothing in this player).
+- **Tagging a card.** The row's own right-click listener is taken off; ours calls `MarkSet(cardid, 512)` (513 for a
+  Spell or Trap, race 23 or above) and then `KabanSort(6)`, the trunk's own callback (`0x465A30` → `0x466180` case 6)
+  that opens `deck_sort_tag.swf`. `cardid` is the card's place in the trunk's list, as the game's MarkSet takes it:
+  the list is `object+0x64`, entries of 0x30 bytes from `+0x38` to `+0x3C`, the row the first word (`0x418530`).
+  While a card is picked, GFx's translator (`GFxTranslatorImpl::Translate`, `0x406740`, thiscall, its argument's
+  first field the `$id` key) reads `$14150` "Tag / New" as `$14140` "Tag" and `$14104` "Filter" as `$10102` "OK";
+  the dialog's first `setHelpText` (new-types.h's hook) sets `_root.GenreFlag` to the card's tags and loads our helper,
+  which hides No Tag and New Card and adds Destiny, Ace (not for a Spell or Trap) and Trump as the game's own
+  `listbtn`s with a game tile (`setImage`) in their colour. OK sends 9 flags to `TagSearchExecute`: the DLL's detour
+  of `0x467900` sets the card's tags (`/web/card-tags/set?row=R&mask=M`) instead of filtering, and the helper closes
+  the dialog with `RReadCansel(6)` (`0x4687D0`, whose detour forgets the card, as Cancel does).
+- **Filtering.** Filter by Tag gets the same three buttons and sends 9 flags; the game reads its 6, the detour of
+  `0x467900` the last three. The test at `0x417EDA` becomes a jump to `card_tags_keeps`: a byte of ours stays when any
+  of its tags is ticked (No Tag: none of Tag A–D), a game byte as before.
+
+Live (2026-12-14, scratch server, `:78`): Tag B, Destiny and Ace on Gaia The Fierce Knight from its dialog (mask 50;
+three pills, still there after a restart), Trump on Heavy Storm (its dialog had no Ace), Filter by Tag with Ace left
+Gaia alone, and Filter by Tag after a cancelled card dialog showed the game's own title, button and rows. Status:
+confirmed.
+
 ### Card profiles (issue #60)
 
 The client draws a card's kind, type, level, attribute, race, ATK, DEF, text and picture from its own files; a *card profile*

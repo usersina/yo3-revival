@@ -9,7 +9,10 @@
  * and `*original` calls the copied bytes and jumps back. */
 static int yo3_detour(uint32_t address,const BYTE *prologue,size_t n,void *hook,void **original) {
     BYTE *site=(BYTE *)game_address(address);
-    if(n<5 || n>16 || memcmp(site,prologue,n)) return 0;
+    /* A site outside the mapped image (another build, or a test's smaller image) is not the expected code. */
+    MEMORY_BASIC_INFORMATION info;
+    if(n<5 || n>16 || !VirtualQuery(site,&info,sizeof info) || info.State!=MEM_COMMIT || (info.Protect&(PAGE_NOACCESS|PAGE_GUARD))
+       || (BYTE *)info.BaseAddress+info.RegionSize<site+n || memcmp(site,prologue,n)) return 0;
     BYTE *trampoline=VirtualAlloc(NULL,32,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);
     if(!trampoline) return 0;
     memcpy(trampoline,prologue,n);
