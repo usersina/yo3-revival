@@ -333,7 +333,18 @@ DLL readiness (`stage=mod-card-search`); a contract fixture's small image is lef
 Since 2026-12-14 `yo3_wcsistr` is a word matcher in wcsstr's place: the query is split at spaces and every word must
 occur, in any order, ignoring case and punctuation (hyphens, dots, apostrophes, quotes, brackets, the Japanese middle
 dot) on both sides; a word of punctuation alone is matched as written, so the game's own `wcsstr(L"$R", query)` tests
-still see `$`. The game only tests the answer against NULL. Every field is matched on its own (name, reading, text).
+still see `$`. The game only tests the answer against NULL.
+
+Words count across a card's fields ("champion fierce": Gaia the Dragon Champion by its name and its text "Gaia The
+Fierce Knight" + …). Per card `0x416C10` tests the reading (`0x537570`, the call returning to `0x416DB1`), then on a
+miss the name (`0x5374B0`, back at `0x416E83`), then on a miss and with Card Text ticked the text (`0x537510`, back at
+`0x416E03`). With Card Name ticked the text's test reuses the `edi` the first load set: a miss jumps to `0x416DE3`,
+past the second load at `0x416DDD`, so the two loads can't tell the tests apart. Both point at `card_search_match`,
+which tells them by its return address: the name tests add the words they found to a note (`yo3_search_name`), the
+text test counts them as found and ends the note (`yo3_search_text`), and anything else (the game's `$R`, `$`, `(`, `)`
+tests of the query) gets the plain matcher. A match ends the note too; each search's start forgets it. Words past the
+31st count only when found together in one field. Live (2026-12-14, `:79`): "champion fierce" found Gaia the Dragon
+Champion (and Spiral Spear Strike, by its text), "champion destroy" nothing.
 
 Every trunk filter (Type, Attribute, Tag, Text…) narrows the list shown (`[trunk+0x64]`), and Reset is
 `KabanSortExec(13)` (`0x465D50`, cdecl(params): the trunk at `params+0x10`, the arguments at `+0x18`; case 13 copies
@@ -342,8 +353,23 @@ each filter dialog's saved choices). `card-search.h` detours Edit Deck's `TextSe
 `0x465D50` with `[13, false, 0, 0]` first, then `0x4685E0` (stdcall(trunk, id, on), the button bar's
 `KabanSearchReturn`) with `on` false for ids 0–13, as the Reset button leaves the bar; the search then lights its own.
 So a search always looks at the whole trunk (an empty result no longer makes every later search empty), and any
-other filter is off, as after Reset. Blister's `0x4955C0` is unchanged: its lists still narrow. Without the expected
-bytes (`55 8B EC 83 E4 F8 6A FF` at both) the DLL logs it and the search narrows as before.
+other filter is off, as after Reset.
+
+A chosen sort survives a search: KabanSortExec is detoured too and keeps the last pure sort's arguments (ids 1, 3 and
+9–12; 0, 7 and 8 also filter by a range, which a search clears as Reset does), and the search sorts again by it after
+its Reset. Card Name's sort dialog sends `[1, ascending]` alone; the rest are padded with zeros. The button bar's
+`KabanSort` (`0x465A30`, `[id]`) with id 13 is the Reset button, which brings back the default order: it forgets the
+sort. Live (2026-12-14, `:79`): names sorted Z to A, then "dragon" listed Stardust Dragon/Assault Mode first; after
+Reset, "dragon" listed the default order (Buster Blader first).
+
+Blister's lists (Trade Card, Rental) start from the full list too: their `TextSearchExecute` (`0x4955C0`, opening
+`push -1; push 0x747BCE`, the unwind table relocated with the image) filters the screen's shown list `[screen+0x68]`;
+their Reset is their own `KabanSort` (`0x494190`, registered at `0x48A2E8`): case 13 copies the master list
+`[screen+0x6C]` over it (`0x48F280`), clears their filters' choices and redraws (`TradeUpDate`), and `0x494E80`
+(stdcall(screen, id, on)) is their buttons' `KabanSearchReturn`. The detour runs case 13 and unlights ids 0–13 first.
+Live (2026-12-14, `:79`, Trade Card): "dragon" then "clown" listed the ten clowns. Without the expected bytes
+(`55 8B EC 83 E4 F8 6A FF` at the trunk's three, the same at `0x494190`) the DLL logs it and that search narrows as
+before.
 
 ### Edit Deck's Tags (card tags research, 2026-12-14)
 
@@ -434,6 +460,17 @@ unused; a left double-click within 300 ms sends it back (`KabanDrop`).
 - **Help line.** Over a trunk card the game itself says `$14147` "Right-click to insert a Tag." (kaban's rollover);
   the deck movie says the same over a deck card. An Ace or Trump that left another card is said there once the
   dialog has closed (its closing clears the line).
+- **The game's language.** Tag A–D are the game's own texts 14141–14144, which the DLL reads from its table
+  (`0x51E6C0`, stdcall(table, id), on the game object's `0x406680()+0xC`, then `+0x10`, as its translator `0x40DC20`
+  does) and hands the panel and the Tag dialog with ours in `_root.yo3TagWords` (`card-tag-words.h`: Destiny, Ace and
+  Trump have no text of the game's, so they are ours in Japanese, English, German, French, Italian, Spanish and Korean;
+  Chinese shows English, as the new Types). A `$14141` set as a text field's text is translated by the game too, but in
+  its own default font, not the panel's. The moved note is the DLL's in that language with the game's own name of the
+  card it left: the trunk's bytes before and after the save say where the Ace or Trump was, and `0x5374B0` (EAX the
+  Konami id, ESI the card table, which card-profile.h's text wrapper keeps as the game reads a text) names it
+  (`0x537570` is its Japanese reading). The server's English `#` line for that tag is then left out; an older DLL still
+  shows it. Live (2026-12-14, `:79`, English): "Ace" and "Tag A" in the panel's font, and Ace moved to Giant Orc said
+  "Ace moved from Crass Clown: a player has one." (the DLL's log: "its note in language 1").
 
 Live (2026-12-14, scratch server, `:78`): the hint over Crass Clown in the Main Deck; its right-click opened the Tag
 dialog, Destiny and Ace set it (`card-tags` admin read: "Crass Clown: Destiny, Ace"), two tabs on the card; Ace given to Gaia in the trunk took Crass Clown's teal tab off, and given back from the deck

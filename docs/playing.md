@@ -178,9 +178,11 @@ your display settings and a fresh starter deck. The folder's `revival-server.txt
 **Searching cards.** The pencil button above your trunk opens Search Text. Type words in any order: a card is found
 when its name (or, with Card Text ticked, its effect) has every word. Upper or lower case and hyphens or dots don't
 matter ("red eyes" finds Red-Eyes, "dragon white" finds Blue-Eyes White Dragon). Each search looks at your whole
-trunk and turns any other filter off, as Reset (the circular arrow) does; filter by Type or the others after a search
-to narrow its results. The box keeps your last search: delete it before typing a new one. The card lists at Blister's
-match words the same way, but there a second search still looks only inside the cards listed now.
+trunk and turns any other filter off, as Reset (the circular arrow) does, but keeps the order you sorted by; filter by
+Type or the others after a search to narrow its results. The words may be split between the name and the effect
+("champion fierce" finds Gaia the Dragon Champion, made from Gaia The Fierce Knight). The box keeps your last search:
+delete it before typing a new one. The card lists at Blister's (Trade Card, Rental) search the same way, each search
+over the whole list.
 
 ## Card effects and summon rules
 
