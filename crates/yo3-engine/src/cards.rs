@@ -24,6 +24,7 @@ pub fn skill_string(n: u32) -> Option<&'static str> {
         2 => Some("Debug: the command"),
         3 => Some("Debug: the card"),
         4 => Some("Debug: a digit"),
+        5 => Some("Destiny Draw: draw one of your Destiny cards this turn?"),
         _ => None,
     }
 }

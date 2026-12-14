@@ -111,6 +111,15 @@ pub fn set_reply(changed: String, before: (u32, u32), after: (u32, u32), name_of
     reply
 }
 
+/// The player's Destiny cards in a duel's Deck (`deck`, CARD_Prop rows): the Konami ids of the cards tagged Destiny (on
+/// any of their artworks) that the Deck holds, each once, in order. Destiny Draw draws one of them (#71).
+pub fn destiny_cids(tags: &BTreeMap<u16, u8>, deck: &[u16], cid_of: impl Fn(u16) -> Option<u16>) -> Vec<u16> {
+    let tagged: std::collections::BTreeSet<u16> = tags.iter().filter(|(_, m)| *m & Tag::Destiny.bit() != 0)
+        .filter_map(|(row, _)| cid_of(*row)).collect();
+    let in_deck: std::collections::BTreeSet<u16> = deck.iter().filter_map(|row| cid_of(*row)).collect();
+    tagged.intersection(&in_deck).copied().collect()
+}
+
 /// Tags as the connection DLL reads them (`/web/card-tags`): a `row|byte` line per row.
 pub fn listing(tags: &BTreeMap<u16, u8>) -> String {
     tags.iter().map(|(row, mask)| format!("{row}|{}\n", mask & BITS)).collect()
@@ -305,6 +314,16 @@ mod tests {
         assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=10&tag=b&on=1").0, "400 Bad Request");
         assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/x", "").0, "404 Not Found");
         assert_eq!(answer(&mut store, 8, &owned, card_of, monster, "", "").1, "", "another player's own tags");
+    }
+
+    #[test]
+    fn destiny_cards_are_the_tagged_cards_the_deck_holds_by_card_not_artwork() {
+        // Rows 10 and 11 are two artworks of card 100, 20 is card 200, 30 card 300.
+        let cid_of = |row: u16| Some(row / 10 * 100);
+        let tags = BTreeMap::from([(10, 16 | 32), (20, 1), (30, 16)]);
+        assert_eq!(destiny_cids(&tags, &[11, 11, 20, 30], cid_of), vec![100, 300], "artwork 11 of a Destiny card 100");
+        assert_eq!(destiny_cids(&tags, &[20, 20], cid_of), Vec::<u16>::new(), "Tag A is not Destiny");
+        assert_eq!(destiny_cids(&BTreeMap::new(), &[10], cid_of), Vec::<u16>::new());
     }
 
     #[test]

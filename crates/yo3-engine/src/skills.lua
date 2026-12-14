@@ -24,22 +24,44 @@ function YO3Skill.HeartOfTheCards(p)
 	Duel.RegisterEffect(e,p)
 end
 
--- Destiny Draw (issue #71), the host's option for a casual duel against the computer: once per duel, at the start of
--- the player's Draw Phase with LP at or below 1000, the player may pick any card left in the Deck as the card drawn
--- this turn. Declined, it is offered again at a later draw while unused. The two texts are the engine's own strings
--- (cards.rs `skill_string`), worded by the server through the connection DLL.
+-- Destiny Draw (issue #71), the host's option: once per duel, at the start of the player's Draw Phase with LP at or below
+-- 1000, the player may change the card drawn this turn. Declined, it is offered again at a later draw while unused. The
+-- texts are the engine's own strings (cards.rs `skill_string`), worded by the server through the connection DLL.
+-- `codes` are the player's Destiny cards (the Destiny tag): with one of them left in the Deck, Yes puts a random one of
+-- those on top (the duel's own random number, so copies and recordings replay it); with none, the player picks any card
+-- left in the Deck, unless `tagged` (a duel between players), where it is offered only with a Destiny card in the Deck.
 YO3Skill.DESTINY_ASK=0x7FF00000<<20
 YO3Skill.DESTINY_PICK=(0x7FF00000<<20)|1
-function YO3Skill.DestinyDraw(p)
+YO3Skill.DESTINY_TAGGED=(0x7FF00000<<20)|5
+function YO3Skill.DestinyDraw(p,codes,tagged)
+	codes=codes or {}
 	local used=false
+	local function destined()
+		return Duel.GetMatchingGroup(function(c)
+			for _,code in ipairs(codes) do
+				if c:GetOriginalCode()==code or c:IsCode(code) then return true end
+			end
+			return false
+		end,p,LOCATION_DECK,0,nil)
+	end
 	local e=Effect.GlobalEffect()
 	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	e:SetCode(EVENT_PREDRAW)
 	e:SetCondition(function()
 		return not used and Duel.IsTurnPlayer(p) and Duel.GetDrawCount(p)>0 and Duel.GetLP(p)<=1000
-			and Duel.GetFieldGroupCount(p,LOCATION_DECK,0)>0
+			and Duel.GetFieldGroupCount(p,LOCATION_DECK,0)>0 and (not tagged or #destined()>0)
 	end)
 	e:SetOperation(function()
+		local g=destined()
+		if #g>0 then
+			if not Duel.SelectYesNo(p,YO3Skill.DESTINY_TAGGED) then return end
+			local n=Duel.GetRandomNumber(1,#g)
+			local tc=g:GetFirst()
+			for _=2,n do tc=g:GetNext() end
+			used=true
+			Duel.MoveToDeckTop(tc)
+			return
+		end
 		if not Duel.SelectYesNo(p,YO3Skill.DESTINY_ASK) then return end
 		local names=Group.CreateGroup()
 		for tc in aux.Next(Duel.GetFieldGroup(p,LOCATION_DECK,0)) do

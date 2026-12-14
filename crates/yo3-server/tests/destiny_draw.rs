@@ -116,3 +116,61 @@ fn the_texts_are_the_engines_own_strings() {
     let p: &Json = s.prompt();
     assert_eq!(p["description_text"], "Destiny Draw: choose the card you draw this turn?");
 }
+
+/// The player's Destiny cards (the Destiny tag, card_tags.rs): the skill names them by Konami id.
+fn start_tagged(lp: u32, skill: &str) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    let skills: Vec<(u32, String)> = vec![(0, skill.into())];
+    Some(Scenario::start_skills(&dir, 7, lp, [(&deck(), &[]), (&[WARWOLF; 40], &[])], &skills).expect("the duel starts"))
+}
+
+#[test]
+fn with_destiny_cards_in_the_deck_one_of_them_is_drawn_without_a_pick() {
+    // Spirit Reaper tagged Destiny: Yes draws a Spirit Reaper (the Deck's top is a Warwolf), no card list comes.
+    let Some(mut s) = start_tagged(1000, &format!("destiny_draw:{SPIRIT_REAPER}")) else { return };
+    assert!(until(&mut s, msg::SELECT_YESNO, 80), "never asked: {}", s.context());
+    assert_eq!(s.prompt()["description_text"], "Destiny Draw: draw one of your Destiny cards this turn?");
+    let reapers = hand(&s, SPIRIT_REAPER);
+    s.windows(0).expect("the question's window");
+    s.answer_in_windows(0, &[], 1).unwrap();
+    assert_ne!(s.prompt()["type"], msg::SELECT_CARD, "no pick with Destiny cards: {}", s.context());
+    s.run(&[EndTurn]).unwrap();
+    assert_eq!(hand(&s, SPIRIT_REAPER), reapers + 1, "a Destiny card drawn: {}", s.context());
+    for _ in 0..3 {
+        s.run(&[EndTurn]).unwrap();
+    }
+    assert_eq!(asked(&s, msg::SELECT_YESNO), 1, "once per duel");
+    clean(&s);
+}
+
+#[test]
+fn destiny_cards_none_of_which_is_in_the_deck_leave_the_pick() {
+    // Tagged cards elsewhere (Dark Magician, not in this Deck): an NPC duel's Destiny Draw is the pick, as untagged.
+    let Some(mut s) = start_tagged(1000, "destiny_draw:4041") else { return };
+    assert!(until(&mut s, msg::SELECT_YESNO, 80), "never asked: {}", s.context());
+    assert_eq!(s.prompt()["description_text"], "Destiny Draw: choose the card you draw this turn?");
+    s.windows(0).expect("the question's window");
+    s.answer_in_windows(0, &[], 1).unwrap();
+    assert_eq!(s.prompt()["type"], msg::SELECT_CARD, "the pick: {}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn between_players_only_destiny_cards_in_the_deck_give_it() {
+    // `destiny_tags` (a duel between players): a Destiny card in the Deck gives the random draw ...
+    let Some(mut s) = start_tagged(1000, &format!("destiny_tags:{SPIRIT_REAPER}")) else { return };
+    assert!(until(&mut s, msg::SELECT_YESNO, 80), "never asked: {}", s.context());
+    let reapers = hand(&s, SPIRIT_REAPER);
+    s.windows(0).expect("the question's window");
+    s.answer_in_windows(0, &[], 1).unwrap();
+    s.run(&[EndTurn]).unwrap();
+    assert_eq!(hand(&s, SPIRIT_REAPER), reapers + 1);
+    clean(&s);
+    // ... none in the Deck, nothing: never the pick.
+    let Some(mut s) = start_tagged(1000, "destiny_tags:4041") else { return };
+    for _ in 0..4 {
+        s.run(&[EndTurn]).unwrap();
+    }
+    assert_eq!(asked(&s, msg::SELECT_YESNO), 0, "offered without a Destiny card in the Deck");
+    clean(&s);
+}

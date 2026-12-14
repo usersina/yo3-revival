@@ -101,7 +101,12 @@ pub const REGISTRY: &[Setting] = &[
         Position, as in the anime: the game asks its position (off: face-up Attack Position only, the official rule; Set \
         stays face-down either way)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "destiny-draw", help: "Casual duels against the computer (NPC duels): once per duel, at the start of your Draw Phase with \
-        1000 LP or less, you may pick any card left in your Deck as the card you draw (off: no)",
+        1000 LP or less, you may pick any card left in your Deck as the card you draw, or with Destiny cards (the Destiny tag) \
+        in it, draw one of them at random (off: no)",
+        kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "destiny-draw-players", help: "Duels between players: once per duel, at the start of your Draw Phase with \
+        1000 LP or less, you may draw one of your Destiny cards (the Destiny tag) left in your Deck, at random; never a pick, \
+        and nothing without a Destiny card in the Deck (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "debug-duels", help: "Debug duels for admins (issue #104): in a duel, an admin (the Admin role, or a player on \
         this server's own PC) can type !dev commands in the chat to place, summon, move and clear any card, set LP, draw, mill and print the board (off: the commands only warn)",
@@ -273,6 +278,8 @@ pub struct Settings {
     pub anime_cards: bool,
     /// Destiny Draw in NPC duels (issue #71).
     pub destiny_draw: bool,
+    /// Destiny Draw between players, from Destiny cards only.
+    pub destiny_draw_players: bool,
     /// Debug duels' `!dev` commands for admins (issue #104).
     pub debug_duels: bool,
     /// Whether a duel where they were used still counts (#104).
@@ -345,6 +352,7 @@ impl Settings {
             start_lp: number("start-lp"),
             anime_cards: text("anime-cards") == "on",
             destiny_draw: text("destiny-draw") == "on",
+            destiny_draw_players: text("destiny-draw-players") == "on",
             debug_duels: text("debug-duels") == "on",
             debug_duels_count: text("debug-duels-count") == "on",
             revival_rule: crate::engine::Revival::parse(&text("revival-rule")).unwrap_or_default(),
@@ -656,6 +664,9 @@ mod tests {
         assert!(live.now().destiny_draw);
         live.reset("destiny-draw").unwrap();
         assert!(!live.now().destiny_draw);
+        assert!(!live.now().destiny_draw_players, "Destiny Draw between players is off until a host turns it on");
+        live.set("destiny-draw-players", "on").unwrap();
+        assert!(live.now().destiny_draw_players);
         assert_eq!(live.set("Registration", "OPEN").unwrap(), "registration is now open (applies at once)");
         assert_eq!(live.set("login-regulation", "season 16").unwrap(), "login-regulation is now season 16 (applies at each player's next login)");
         assert_eq!(live.now().login_regulation, 20);

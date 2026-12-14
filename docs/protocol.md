@@ -2451,6 +2451,13 @@ in the Deck as the card list titled with that text; the pick goes to the Deck's 
 with Heart of the Cards: the client just sees the draw) and the draw takes it; the skill is then used up. No: asked again at the next draw.
 Duels between players, events and the Ultimate Match's computer match give no skill (`duel.rs` `destiny_draw_applies`); the duel check's
 `YO3_CHECK_SKILLS=1` gives it to the client's side. The duel's chat gets a line at its start (`engine::DESTINY_NOTE`, as the anime note does).
+With the player's Destiny cards (the Destiny tag, `card_tags::destiny_cids`: the tagged cards the duel's Deck holds, by Konami
+id) the skill is `destiny_draw:CID,…`: the engine resolves them as the decks' cards and, while one is left in the Deck, asks with
+string 5 ("Destiny Draw: draw one of your Destiny cards this turn?") and on Yes puts a random one of them on top
+(`Duel.GetRandomNumber`, the duel's own random numbers, so the bot's copies and recordings replay it), with no card list; with
+none left it is the pick. Between players the `destiny-draw-players` setting gives each player with Destiny cards in their
+Deck `destiny_tags:CID,…` (`table.rs`, `duel.rs` `destiny_skill`): only that random draw, offered only while one is in the Deck,
+and the line `engine::DESTINY_PLAYERS_NOTE`. Status: confirmed by `destiny_draw.rs` and `pvp_contract.rs`; live in an NPC duel.
 
 **Numbers.** The number dialog (`0x4C6430`: max `param3 >> 24`, step and min 4 bits each, format 302 thousands / 303
 hundreds / else ones; `NumberSprite` to five figures) says "Declare monster level." (280) only after the Level hint

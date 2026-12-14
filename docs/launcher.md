@@ -320,7 +320,8 @@ decides.
 
 Settings → Singleplayer → **Destiny Draw** (off by default) is your own server's `destiny-draw` setting, read from and written to it
 the same way as Anime cards. It takes effect at your next duel against the computer, with no restart: once per duel, at your Draw
-Phase with 1000 LP or less, the game asks whether to pick the card you draw ([playing](playing.md#destiny-draw)). A server you join
+Phase with 1000 LP or less, the game asks whether to pick the card you draw, or with Destiny-tagged cards in your Deck, whether to
+draw one of them ([playing](playing.md#destiny-draw)). A server you join
 never shows this switch: its host decides.
 
 ### Debug duels

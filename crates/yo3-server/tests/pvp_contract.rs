@@ -872,3 +872,45 @@ fn card_swap_counts_down_and_a_seat_that_never_finishes_goes_on_to_the_janken() 
     assert_eq!(slot4(&to_a), [(4, 1, secs, secs)]);
     assert_eq!(slot4(&b.pushed()), [(4, 1, secs, secs)], "both janken clocks start together");
 }
+
+/// The server's own texts among `out` (the connection DLL shows them in the duel's dialogs).
+fn server_texts(out: &[Message]) -> Vec<String> {
+    out.iter().filter(|m| m.get("duelRequestName") == Some(&Value::U32(0x7A12))).filter_map(|m| m.get("text")?.as_str()).collect()
+}
+
+#[test]
+fn destiny_draw_between_players_is_for_a_player_with_destiny_cards_in_the_deck() {
+    // `destiny-draw-players` on, at 1000 LP: 1002 tagged its deck's card Destiny (row 2), 1001 tagged nothing. 1001 goes
+    // first (no draw); at 1002's first draw the engine asks it Destiny Draw's question, in the server's text.
+    let Some((mut a, mut b, hub)) = table_of(true, 1, 1000) else { return };
+    a.world.settings.set("destiny-draw-players", "on").unwrap();
+    hub.lock().unwrap().card_tags.write(1002, &std::collections::BTreeMap::from([(2, 16)])).unwrap();
+    enter(&mut a, 1001);
+    enter(&mut b, 1002);
+    a.pushed();
+    a.send(0xC, &[("selectHand", 0)]);
+    b.send(0xC, &[("selectHand", 1)]);
+    a.pushed();
+    a.send(0xD, &[("choice", 1)]);
+    b.pushed();
+    let to_a = a.send(3, &[("phase", 5)]);
+    let to_b = b.pushed();
+    assert!(server_texts(&to_b).iter().any(|t| t.contains("Destiny Draw")), "1002 is asked: {:?}", server_texts(&to_b));
+    assert!(!server_texts(&to_a).iter().any(|t| t.contains("Destiny Draw")), "1001 has no Destiny card");
+}
+
+#[test]
+fn destiny_draw_between_players_is_off_by_default() {
+    let Some((mut a, mut b, hub)) = table_of(true, 1, 1000) else { return };
+    hub.lock().unwrap().card_tags.write(1002, &std::collections::BTreeMap::from([(2, 16)])).unwrap();
+    enter(&mut a, 1001);
+    enter(&mut b, 1002);
+    a.pushed();
+    a.send(0xC, &[("selectHand", 0)]);
+    b.send(0xC, &[("selectHand", 1)]);
+    a.pushed();
+    a.send(0xD, &[("choice", 1)]);
+    b.pushed();
+    a.send(3, &[("phase", 5)]);
+    assert!(!server_texts(&b.pushed()).iter().any(|t| t.contains("Destiny Draw")));
+}
