@@ -13,6 +13,29 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## v0.1.62 (2026-12-14)
+
+- **Tag your cards in Edit Deck.** Right-click a card in your Trunk or your deck and the game's own Tag dialog opens with
+  the card's tags ticked: Tag A to D as before, plus **Destiny**, **Ace** and **Trump**, several on one card. Your tags
+  now live on the server, so they follow you to another PC; tags you had set on this PC move there by themselves. Each
+  tag shows as a pill on Trunk cards, a small tab on deck cards and above the ATK/DEF in the card's details, and Filter
+  by Tag finds them. From the chat: `!tag dark magician ace`, `!untag`, `!tags`.
+- **Your Ace and Trump play in duels.** Your Ace monster gets your character's ace moments (its own summon, its attack
+  line, a surprise when it leaves the field) and your Trump card its trump card moment, as the NPCs' do, for you and for
+  your opponent. Ace is one monster and Trump one card: tagging another moves it, and the help line says where from.
+- **Destiny Draw draws your Destiny cards.** With Destiny Draw on and a Destiny card left in your Deck, saying Yes draws
+  one of them at random instead of picking from the list; with none in your Deck it is the pick, as before. A host can
+  now allow Destiny Draw between players too (`destiny-draw-players`, off by default): there it comes only from Destiny
+  cards, never as a pick.
+- **A better card search.** Words in any order, upper or lower case, hyphens and dots ignored, and the words may be
+  split between the name and the effect ("champion fierce" finds Gaia the Dragon Champion). Each search looks at your
+  whole Trunk again instead of the last results, and keeps the order you sorted by. Blister's Trade Card and Rental lists
+  search the same way.
+- **Tag names in your game's language.** Tag A to D use the game's own words; Destiny, Ace and Trump and the "moved
+  from" note are in Japanese, English, German, French, Italian, Spanish and Korean.
+- **Red-Eyes Dark Dragoon is no longer limited in Revival Season.** Red-Eyes is played like Blue-Eyes, and the official
+  Red-Eyes deck gets its second Dragoon back.
+
 ## v0.1.61 (2026-12-13)
 
 - **Rename and delete your decks in Desktop.** Settings → Singleplayer → Your data → EDOPro decks, and Decks… on a
