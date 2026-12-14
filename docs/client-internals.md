@@ -328,8 +328,22 @@ Neither box ticked keeps the list. Live (2026-11-19, 498-card trunk): "Red" foun
 The comparisons are msvcrt's `wcsstr`, loaded into `edi` at `0x416D40` and `0x416DDD` (`8B 3D 80 85 75 00`, `mov edi,
 [0x758580]`; the operand is relocated under ASLR). `tools/mod/card-search.h` replaces both with `mov edi, imm32; nop`
 pointing at `yo3_wcsistr` (case-blind, `card-search-logic.h`); `0x416C10` has no other caller. An unexpected byte refuses
-DLL readiness (`stage=mod-card-search`); a contract fixture's small image is left alone, as `deck-upload.h` does. The
-narrowing is kept: it is how the original searched.
+DLL readiness (`stage=mod-card-search`); a contract fixture's small image is left alone, as `deck-upload.h` does.
+
+Since 2026-12-14 `yo3_wcsistr` is a word matcher in wcsstr's place: the query is split at spaces and every word must
+occur, in any order, ignoring case and punctuation (hyphens, dots, apostrophes, quotes, brackets, the Japanese middle
+dot) on both sides; a word of punctuation alone is matched as written, so the game's own `wcsstr(L"$R", query)` tests
+still see `$`. The game only tests the answer against NULL. Every field is matched on its own (name, reading, text).
+
+Every trunk filter (Type, Attribute, Tag, Text…) narrows the list shown (`[trunk+0x64]`), and Reset is
+`KabanSortExec(13)` (`0x465D50`, cdecl(params): the trunk at `params+0x10`, the arguments at `+0x18`; case 13 copies
+the master list `[trunk+0x68]` over the shown one with `0x4166F0`, EAX the destination and EDI the source, and clears
+each filter dialog's saved choices). `card-search.h` detours Edit Deck's `TextSearchExecute` (`0x466FA0`) to call
+`0x465D50` with `[13, false, 0, 0]` first, then `0x4685E0` (stdcall(trunk, id, on), the button bar's
+`KabanSearchReturn`) with `on` false for ids 0–13, as the Reset button leaves the bar; the search then lights its own.
+So a search always looks at the whole trunk (an empty result no longer makes every later search empty), and any
+other filter is off, as after Reset. Blister's `0x4955C0` is unchanged: its lists still narrow. Without the expected
+bytes (`55 8B EC 83 E4 F8 6A FF` at both) the DLL logs it and the search narrows as before.
 
 ### Edit Deck's Tags (card tags research, 2026-12-14)
 

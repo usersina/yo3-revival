@@ -175,10 +175,12 @@ Each server keeps its own local game data, so a player named "Duelist" on one se
 already there; every other server gets `Documents/YO3 Revival/servers/<server id>/Yu-Gi-Oh! ONLINE 3`, starting with
 your display settings and a fresh starter deck. The folder's `revival-server.txt` names the server that owns it.
 
-**Searching cards.** The pencil button above your trunk opens Search Text. Upper or lower case doesn't matter
-("red" finds Red-Eyes). Each search looks only inside the cards listed now, so a second search narrows the first
-one's results; press Reset (the circular arrow) to list every card again before a new search. The box keeps your
-last search: delete it before typing a new one. The card lists at Blister's search the same way.
+**Searching cards.** The pencil button above your trunk opens Search Text. Type words in any order: a card is found
+when its name (or, with Card Text ticked, its effect) has every word. Upper or lower case and hyphens or dots don't
+matter ("red eyes" finds Red-Eyes, "dragon white" finds Blue-Eyes White Dragon). Each search looks at your whole
+trunk and turns any other filter off, as Reset (the circular arrow) does; filter by Type or the others after a search
+to narrow its results. The box keeps your last search: delete it before typing a new one. The card lists at Blister's
+match words the same way, but there a second search still looks only inside the cards listed now.
 
 ## Card effects and summon rules
 

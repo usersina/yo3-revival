@@ -1,5 +1,5 @@
-# Issue #54: Edit Deck's Search Text ignores case (the connection DLL's card-search.h) and, as Konami's did, filters
-# the list shown, so Reset brings every card back. From the map, on a new key account's 498-card trunk (it holds
+# Issue #54: Edit Deck's Search Text ignores case and punctuation and takes the words in any order (the connection
+# DLL's card-search.h), and each search looks at the whole trunk, not only the last one's results. From the map, on a new key account's 498-card trunk (it holds
 # B. Skull Dragon, Dark Red Enchanter and Gaia the Dragon Champion).
 click 60 752                     # Main Menu
 sleep 1.5
@@ -20,20 +20,7 @@ expect flash "B. Skull Dragon"
 expect flash "Gaia the Dragon Champion"
 shot card-search-dragon
 
-# A second search looks only inside the first one's results: "red" keeps B. Skull Dragon (its text names Red-Eyes),
-# not Dark Red Enchanter, which isn't a Dragon card.
-click 960 57
-sleep 1.5
-click 700 98
-key End BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace
-type red
-click 578 205
-expect flash "B. Skull Dragon"
-expect no-flash "Dark Red Enchanter"
-
-# Reset, then the same search finds both.
-click 1000 88                    # Reset: the whole trunk again, Tainted Wisdom first
-expect flash "Tainted Wisdom"
+# A second search looks at the whole trunk again: "red" finds Dark Red Enchanter, which isn't a Dragon card.
 click 960 57
 sleep 1.5
 click 700 98
@@ -42,3 +29,14 @@ type red
 click 578 205
 expect flash "Dark Red Enchanter"
 shot card-search-red
+
+# Words in any order: "champion gaia" finds Gaia the Dragon Champion.
+click 960 57
+sleep 1.5
+click 700 98
+key End BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace
+type "champion gaia"
+click 578 205
+expect flash "Gaia the Dragon Champion"
+expect no-flash "Dark Red Enchanter"
+shot card-search-words
