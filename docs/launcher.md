@@ -363,11 +363,10 @@ and the model's weight against the duel bot). Each is your own server's `npc-llm
 ### Banlist
 
 Settings → Singleplayer → **Banlist** sets the Forbidden/Limited list your own server checks decks against. Auto Duel
-and duels against the computer use it, and Edit Deck shows it as the **Latest Regulation**. **Unlimited** is the
-default (v0.1.17 (2026-11-22); Season 16 before): the game's own list with no banned or limited cards, so any deck works,
-the Yugi, Jaden and Yusei character decks included. Choose **Season 16**, the newest list the game has, to play as on the
-original server, or any of the game's other lists. **Create Duel** can still pick another list for one duel. It changes while the game is
-closed and applies at your server's next start. On a server, each player can choose their own with `banlist` in the
+and duels against the computer use it, and Edit Deck shows it as the **Latest Regulation**. **[Revival Season](banlist.md)**
+is the default. Choose **Unlimited** to play without banned or limited cards, or choose one of the game's original lists
+such as **Season 16**. **Create Duel** can still pick another list for one duel. Change the setting while the game is closed.
+It applies at your server's next start. On a server, each player can choose their own with `banlist` in the
 game's chat ([chat commands](playing.md#chat-commands)); the host's list is the one before they choose.
 
 ## Open the game directly

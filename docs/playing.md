@@ -105,9 +105,9 @@ code from the host.
 
 **Banlists.** There are three, and the chat window always says which one a duel uses when you pick your deck:
 
-- **Auto Duel and official events** use the host's banlist (**[Revival Season](banlist.md)**, the project's own, unless they chose another; **Unlimited** on
-  your own Singleplayer server), so everyone meets everyone. An event under its own banlist checks decks against that
-  one, and says so when you enter.
+- **Auto Duel and official events** use the host's banlist, so everyone plays by the same limits. Both hosted servers
+  and Singleplayer default to **[Revival Season](banlist.md)**. An event with its own banlist checks decks against that
+  list and says so when you enter.
 - **Your banlist**, for duels against the computer: choose it in **Edit Deck → Change Regulations** (the fifth button on
   the left), or with [`banlist` in the chat](#chat-commands). It applies at once, no need to log in again; Edit Deck
   shows its limits, and Create Duel starts on it (Detailed Rules → Customize → Regulations).

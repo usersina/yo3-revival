@@ -971,13 +971,13 @@ pub fn game_missing(settings: &yo3_desktop::Settings) -> bool {
     settings.setup_complete && !std::path::Path::new(&settings.game_dir).join("yo3.exe").is_file()
 }
 
-/// The banlists to choose from: the default (the game's unlimited list, `yo3_desktop::unlimited`) first, then the game's
-/// other lists. Without game data, the server's own default.
+/// Revival Season follows the server default. The original lists keep their game IDs.
 fn banlist_choices(lists: &[(u32, String)]) -> Vec<Banlist> {
-    let unlimited = yo3_desktop::unlimited(lists);
-    let name = if unlimited.is_some() { yo3_desktop::DEFAULT_BANLIST } else { "Season 16 (default)" };
-    let mut choices = vec![Banlist { value: String::new(), name: name.into() }];
-    choices.extend(lists.iter().filter(|(id, _)| Some(*id) != unlimited).map(|(id, name)| Banlist { value: id.to_string(), name: name.clone() }));
+    let mut choices = vec![Banlist { value: String::new(), name: yo3_desktop::DEFAULT_BANLIST.into() }];
+    choices.extend(lists.iter().map(|(id, name)| Banlist {
+        value: id.to_string(),
+        name: if name.trim().eq_ignore_ascii_case("unlimited") { "Unlimited".into() } else { name.clone() },
+    }));
     choices
 }
 
@@ -1382,13 +1382,9 @@ mod tests {
 
     #[test]
     fn the_default_banlist_comes_first_and_ids_are_saved() {
-        let choices = banlist_choices(&[(4, "Season 13".into())]);
-        assert_eq!(choices[0].value, "");
-        assert_eq!(choices[1], Banlist { value: "4".into(), name: "Season 13".into() });
-        assert_eq!(choices[0].name, "Season 16 (default)", "a game without an unlimited list: the server's default");
-        // The game's unlimited list is the default, listed once.
+        assert_eq!(banlist_choices(&[]), [Banlist { value: String::new(), name: "Revival Season".into() }]);
         let choices = banlist_choices(&[(4, "Season 13".into()), (9, "unlimited".into()), (16, "Season 16".into())]);
         let names: Vec<_> = choices.iter().map(|c| (c.value.as_str(), c.name.as_str())).collect();
-        assert_eq!(names, [("", "Unlimited (default)"), ("4", "Season 13"), ("16", "Season 16")]);
+        assert_eq!(names, [("", "Revival Season"), ("4", "Season 13"), ("9", "Unlimited"), ("16", "Season 16")]);
     }
 }
