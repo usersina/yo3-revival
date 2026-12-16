@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## v0.1.63 (2026-12-16)
+
+- **Revival Season** is now available and selected by default in Settings → Singleplayer → Banlist. Unlimited and
+  the original lists are still available, and existing choices are kept.
+
 ## v0.1.62 (2026-12-14)
 
 - **Tag your cards in Edit Deck.** Right-click a card in your Trunk or your deck and the game's own Tag dialog opens with
