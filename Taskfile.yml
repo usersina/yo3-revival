@@ -78,6 +78,14 @@ tasks:
       YO3_BENCH_DUELS: "4"
       YO3_NPC_JOBS: "11"
 
+  check:balance:
+    desc: "How balanced the official decks are: each plays every other, the bot on both sides, the score its share of wins (YO3_ROBIN_DUELS=n a pair, YO3_ROBIN_ONLY=Name, YO3_ROBIN_DECKS=FILE your own decks against them, YO3_ROBIN_MODE=anime)"
+    cmds:
+      - cargo nextest run --release -p yo3-server --test deck_round_robin --run-ignored only --no-capture
+    env:
+      YO3_ROBIN_DUELS: '{{.YO3_ROBIN_DUELS | default "10"}}'
+      YO3_NPC_JOBS: "11"
+
   check:added:
     desc: "After adding cards: the generated card files, then every added card's tests (smoke, scenarios, self-played duels)"
     cmds:
