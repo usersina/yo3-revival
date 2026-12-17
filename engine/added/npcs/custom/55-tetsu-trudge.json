@@ -234,11 +234,7 @@
     "Fusion Gate",
     "Scarlet Security",
     "Foolish Burial",
-    "Foolish Burial",
-    "Foolish Burial",
     "Card Destruction",
-    "Card Destruction",
-    "Monster Reborn",
     "Monster Reborn",
     "Dark Hole",
     "Raigeki",
@@ -248,7 +244,11 @@
     "Mirror Force",
     "Torrential Tribute",
     "Solemn Judgment",
-    "Dimensional Prison"
+    "Dimensional Prison",
+    "Solemn Warning",
+    "Upstart Goblin",
+    "Called by the Grave",
+    "Infinite Impermanence"
    ],
    "extra": [
     "Gate Guardians Combined",
@@ -287,11 +287,7 @@
     "Fusion Gate",
     "Scarlet Security",
     "Foolish Burial",
-    "Foolish Burial",
-    "Foolish Burial",
     "Card Destruction",
-    "Card Destruction",
-    "Monster Reborn",
     "Monster Reborn",
     "Dark Hole",
     "Raigeki",
@@ -301,7 +297,11 @@
     "Mirror Force",
     "Torrential Tribute",
     "Solemn Judgment",
-    "Final Penalty"
+    "Final Penalty",
+    "Solemn Warning",
+    "Upstart Goblin",
+    "Called by the Grave",
+    "Infinite Impermanence"
    ],
    "anime_extra": [
     "Gate Guardians Combined",

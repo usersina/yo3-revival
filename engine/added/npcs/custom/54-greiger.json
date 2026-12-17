@@ -47,12 +47,12 @@
     "Spirit Reaper",
     "Torrential Tribute",
     "Ultimate Offering",
-    "Ultimate Offering",
     "Wasteland",
     "Wasteland",
     "Wasteland",
     "Yami",
-    "Yami"
+    "Yami",
+    "Mystic Tomato"
    ],
    "anime_deck": [
     "Basara",
@@ -89,12 +89,12 @@
     "Spirit Reaper",
     "Torrential Tribute",
     "Ultimate Offering",
-    "Ultimate Offering",
     "Wasteland",
     "Wasteland",
     "Wasteland",
     "Yami",
-    "Yami"
+    "Yami",
+    "Mystic Tomato"
    ],
    "anime_waiting": [],
    "extra": [
@@ -144,11 +144,11 @@
     "Torrential Tribute",
     "Trap Hole",
     "Ultimate Offering",
-    "Ultimate Offering",
     "Wasteland",
     "Wasteland",
     "Wasteland",
-    "Yami"
+    "Yami",
+    "Mystic Tomato"
    ],
    "anime_deck": [
     "Basara",
@@ -186,11 +186,11 @@
     "Torrential Tribute",
     "Ultimate Flare",
     "Ultimate Offering",
-    "Ultimate Offering",
     "Wasteland",
     "Wasteland",
     "Wasteland",
-    "Yami"
+    "Yami",
+    "Mystic Tomato"
    ],
    "anime_waiting": [],
    "extra": [
@@ -218,8 +218,6 @@
     "Earthbound Greater Linewalker",
     "Earthbound Greater Linewalker",
     "Earthbound Immortal Chacu Challhua",
-    "Earthbound Immortal Chacu Challhua",
-    "Earthbound Immortal Chacu Challhua",
     "Earthbound Immortal Aslla piscu",
     "Earthbound Immortal Cusillu",
     "Dark Tuner Catastrogue",
@@ -245,7 +243,9 @@
     "Solemn Judgment",
     "Earthbound Resonance",
     "Earthbound Wave",
-    "Zoma the Earthbound Spirit"
+    "Zoma the Earthbound Spirit",
+    "Earthbound Immortal Ccapac Apu",
+    "Earthbound Immortal Ccarayhua"
    ],
    "extra": [
     "Earthbound Servant Geo Gremlin",
@@ -271,8 +271,6 @@
     "Spirit Reaper",
     "Treeborn Frog",
     "Earthbound Immortal Chacu Challhua",
-    "Earthbound Immortal Chacu Challhua",
-    "Earthbound Immortal Chacu Challhua",
     "Earthbound Immortal Aslla piscu",
     "Earthbound Immortal Cusillu",
     "Dark Tuner Doom Submarine",
@@ -297,7 +295,9 @@
     "Bottomless Trap Hole",
     "Bottomless Trap Hole",
     "Ultimate Flare",
-    "Earthbound Wave"
+    "Earthbound Wave",
+    "Earthbound Immortal Ccapac Apu",
+    "Earthbound Immortal Ccarayhua"
    ],
    "anime_extra": [
     "Earthbound Servant Geo Kraken",

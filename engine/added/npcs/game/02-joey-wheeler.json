@@ -37,7 +37,7 @@
     "Roll of Fate",
     "Take One Chance",
     "Reinforcement of the Army",
-    "Monster Reborn",
+    "Graceful Dice",
     "Monster Reborn",
     "Mystical Space Typhoon",
     "Call of the Haunted",
@@ -88,7 +88,7 @@
     "Time Wizard",
     "Reinforcement of the Army",
     "Mystical Space Typhoon",
-    "Monster Reborn",
+    "Graceful Dice",
     "Monster Reborn",
     "Call of the Haunted",
     "Roll of Fate",
@@ -141,14 +141,15 @@
     "Harpie's Feather Duster",
     "Mirror Force",
     "Solemn Judgment",
-    "Torrential Tribute"
+    "Solemn Warning"
    ],
    "extra": [
     "Red-Eyes Slash Dragon",
     "Red-Eyes Slash Dragon",
-    "Red-Eyes Dark Dragoon",
+    "Red-Eyes Slash Dragon",
     "Red-Eyes Dark Dragoon",
     "Red-Eyes Black Dragon Sword",
+    "Meteor Black Comet Dragon",
     "Meteor Black Comet Dragon",
     "Meteor Black Comet Dragon",
     "Red-Eyes Zombie Dragon Lord",
@@ -194,14 +195,15 @@
     "Harpie's Feather Duster",
     "Mirror Force",
     "Solemn Judgment",
-    "Roll of Fate"
+    "Solemn Warning"
    ],
    "anime_extra": [
     "Red-Eyes Slash Dragon",
     "Red-Eyes Slash Dragon",
-    "Red-Eyes Dark Dragoon",
+    "Red-Eyes Slash Dragon",
     "Red-Eyes Dark Dragoon",
     "Red-Eyes Black Dragon Sword",
+    "Meteor Black Comet Dragon",
     "Meteor Black Comet Dragon",
     "Meteor Black Comet Dragon",
     "Thousand Dragon",

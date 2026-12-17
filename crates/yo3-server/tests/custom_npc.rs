@@ -242,3 +242,38 @@ fn every_npc_has_an_ace_and_a_trump_card_it_plays_and_the_roster_sends_them() {
     assert!(kaiba.iter().all(|i| i.get("ace_monster").and_then(Value::as_u32) == blue_eyes), "{kaiba:?}");
     assert!(roster.items.iter().all(|i| i.get("ace_monster").and_then(Value::as_u32).is_some_and(|v| v > 0) && i.get("trump_card").and_then(Value::as_u32).is_some_and(|v| v > 0)));
 }
+
+/// Every NPC's deck at every level, the game's presets included, in both modes, under the login banlist (Revival Season):
+/// NPCs play by the players' banlist.
+#[test]
+fn every_npc_deck_respects_the_banlist_in_both_modes() {
+    let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
+    let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    if !game.join("package/data002.ypk").is_file() || !engine.join("vendor/cardinfo.json").is_file() { return }
+    // nextest runs each test in its own process
+    unsafe { std::env::set_var("YO3_ENGINE_DIR", &engine) };
+    let root = std::env::temp_dir().join(format!("yo3-npc-banlist-{}", std::process::id()));
+    let mut cfg = yo3_server::Config::ephemeral(root.clone());
+    cfg.game_dir = game;
+    let world = yo3_server::game_world(&cfg).unwrap();
+    let regulation = world.settings.now().login_regulation;
+    let mut ids: Vec<u32> = world.npc_decks.keys().chain(world.npc_anime_decks.keys()).copied().collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut problems = vec![];
+    for id in ids {
+        for anime in ["off", "on"] {
+            world.settings.set("anime-cards", anime).unwrap();
+            let Some(deck) = world.npc_deck(id) else { continue };
+            let deck = world.place_deck(deck);
+            let mut owned = std::collections::BTreeMap::new();
+            for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
+            if yo3_server::deckcheck::check(&world, regulation, &owned, &deck).is_err() {
+                let why = yo3_server::deckcheck::explain(&world, regulation, &owned, &deck);
+                problems.push(format!("NPC {id} ({}, level {}), anime cards {anime}: {why:?}", world.npc_names.get(&id).cloned().unwrap_or_default(), (id - 120) % 3 + 1));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(root);
+    assert!(problems.is_empty(), "{} decks break the banlist:\n{}", problems.len(), problems.join("\n"));
+}

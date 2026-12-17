@@ -116,7 +116,6 @@
     "Crystal Beast Topaz Tiger",
     "Crystal Beast Topaz Tiger",
     "Rainbow Dragon",
-    "Rainbow Dragon",
     "Crystal Beast Rainbow Dragon",
     "Crystal Beacon",
     "Crystal Beacon",
@@ -125,8 +124,6 @@
     "Crystal Bond",
     "Crystal Bond",
     "Rainbow Bridge",
-    "Rainbow Bridge",
-    "Crystal Tree",
     "Ancient City - Rainbow Ruins",
     "Crystal Abundance",
     "Heavy Storm",
@@ -134,12 +131,14 @@
     "Mystical Space Typhoon",
     "Pot of Greed",
     "Dark Hole",
-    "Crystal Counter",
     "Crystal Raigeki",
-    "Crystal Promise",
     "Mirror Force",
     "Solemn Judgment",
-    "Call of the Haunted"
+    "Call of the Haunted",
+    "Terraforming",
+    "Terraforming",
+    "Ancient City - Rainbow Ruins",
+    "Mystical Space Typhoon"
    ],
    "extra": [
     "Rainbow Overdragon",
@@ -165,7 +164,6 @@
     "Crystal Beast Topaz Tiger",
     "Crystal Beast Topaz Tiger",
     "Rainbow Dragon",
-    "Rainbow Dragon",
     "Crystal Beast Rainbow Dragon",
     "Crystal Beacon",
     "Crystal Beacon",
@@ -173,7 +171,6 @@
     "Crystal Bond",
     "Crystal Bond",
     "Crystal Bond",
-    "Rainbow Bridge",
     "Rainbow Bridge",
     "Crystal Tree",
     "Ancient City - Rainbow Ruins",
@@ -188,7 +185,8 @@
     "Crystal Flash",
     "Mirror Force",
     "Solemn Judgment",
-    "Call of the Haunted"
+    "Call of the Haunted",
+    "Terraforming"
    ],
    "anime_extra": [
     "Rainbow Overdragon",

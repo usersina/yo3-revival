@@ -22,8 +22,10 @@ archetypes "in"). The characters themselves are in [Custom NPCs](custom-npcs.md)
 | 2     | Solid  | a player with a built deck              | the character's archetype, focused, the support the game itself has                               |
 | 3     | Boss   | a player with a strong deck, to lose to | the archetype at full strength: the newest printed support in the pool, staples, three of anything |
 
-NPCs are not held to a banlist (only players are): a Boss deck may run three of any card. The server's deck check still
-applies its sizes and the Extra Deck's placement (`custom_npc.rs` checks every deck under the Unlimited list).
+NPCs play by the players' banlist: every level's deck, printed and anime, is legal under Revival Season (the login
+banlist), so a Boss is strong without running three of a card players may have one of. `custom_npc.rs`
+(`every_npc_deck_respects_the_banlist_in_both_modes`) checks every deck the server plays, the game's presets included:
+a preset that breaks the banlist gets a legal copy as the level's `deck`, its recipe stays the preset.
 
 The game's own NPCs play the client's preset decks, which are also their first-win recipes. A level of theirs may name a
 printed deck of ours instead (`deck` and `extra` in `engine/added/npcs/game/*.json`): the World plays it under the
@@ -48,7 +50,7 @@ gauntlet takes the strongest of them as its top, so a Boss deck has to beat othe
 2. List the support: `tools/engine/card-pool.py --like "CARD"` (the card's archetypes), `--name TEXT`. A game card goes by
    the client's spelling ("Trishula, Dragon of the Ice barrier"), which the tool prints.
 3. Write the 40 cards and the Extra Deck in a file, one name a line, and check them:
-   `tools/engine/card-pool.py --check FILE --no-banlist --printed` (`--printed`: no anime-only card, for a printed deck;
+   `tools/engine/card-pool.py --check FILE --printed` (`--printed`: no anime-only card, for a printed deck;
    leave it out for an anime deck).
 4. Put them in the NPC's file (a custom NPC's level 3 `deck`/`extra`, a game NPC's level 3 `deck`/`extra`), then
    `python3 tools/engine/added-cards.py` and `cargo nextest run --release -p yo3-server --test custom_npc`.

@@ -163,11 +163,11 @@
     "T.G. Wonder Magician",
     "T.G. Wonder Magician",
     "T.G. Hyper Librarian",
-    "T.G. Hyper Librarian",
     "T.G. Recipro Dragonfly",
     "T.G. Recipro Dragonfly",
     "T.G. Blade Blaster",
-    "T.G. Blade Blaster"
+    "T.G. Blade Blaster",
+    "T.G. Mighty Striker"
    ],
    "anime_deck": [
     "T.G. Striker",
@@ -217,11 +217,11 @@
     "T.G. Wonder Magician",
     "T.G. Wonder Magician",
     "T.G. Hyper Librarian",
-    "T.G. Hyper Librarian",
     "T.G. Recipro Dragonfly",
     "T.G. Recipro Dragonfly",
     "T.G. Blade Blaster",
-    "T.G. Blade Blaster"
+    "T.G. Blade Blaster",
+    "T.G. Mighty Striker"
    ]
   },
   {
@@ -258,15 +258,15 @@
     "Dark Hole",
     "Mystical Space Typhoon",
     "Mystical Space Typhoon",
-    "Heavy Storm",
     "Raigeki",
     "Foolish Burial",
     "Mirror Force",
     "Solemn Judgment",
     "Torrential Tribute",
     "Dimensional Prison",
-    "Book of Moon",
-    "Sonic Stun"
+    "Sonic Stun",
+    "Solemn Warning",
+    "Solemn Strike"
    ],
    "extra": [
     "T.G. Halberd Cannon",
@@ -274,15 +274,16 @@
     "T.G. Blade Blaster",
     "T.G. Blade Blaster",
     "T.G. Hyper Librarian",
-    "T.G. Hyper Librarian",
-    "T.G. Hyper Librarian",
     "T.G. Power Gladiator",
     "T.G. Power Gladiator",
     "T.G. Wonder Magician",
     "T.G. Wonder Magician",
     "T.G. Recipro Dragonfly",
     "T.G. Over Dragonar",
-    "Shooting Star Dragon T.G. EX"
+    "Shooting Star Dragon T.G. EX",
+    "T.G. Mighty Striker",
+    "T.G. Star Guardian",
+    "T.G. Recipro Dragonfly"
    ],
    "anime_deck": [
     "T.G. Striker",
@@ -316,15 +317,15 @@
     "Dark Hole",
     "Mystical Space Typhoon",
     "Mystical Space Typhoon",
-    "Heavy Storm",
     "Raigeki",
     "Foolish Burial",
     "Mirror Force",
     "Solemn Judgment",
     "Torrential Tribute",
     "Dimensional Prison",
-    "Book of Moon",
-    "Sonic Stun"
+    "Sonic Stun",
+    "Solemn Warning",
+    "Solemn Strike"
    ],
    "anime_extra": [
     "T.G. Halberd Cannon",
@@ -332,15 +333,16 @@
     "T.G. Blade Blaster",
     "T.G. Blade Blaster",
     "T.G. Hyper Librarian",
-    "T.G. Hyper Librarian",
-    "T.G. Hyper Librarian",
     "T.G. Power Gladiator",
     "T.G. Power Gladiator",
     "T.G. Wonder Magician",
     "T.G. Wonder Magician",
     "T.G. Recipro Dragonfly",
     "T.G. Over Dragonar",
-    "Shooting Star Dragon T.G. EX"
+    "Shooting Star Dragon T.G. EX",
+    "T.G. Mighty Striker",
+    "T.G. Star Guardian",
+    "T.G. Recipro Dragonfly"
    ]
   }
  ],

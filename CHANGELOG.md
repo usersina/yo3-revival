@@ -17,6 +17,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **The official God decks have anime lists.** With anime cards on, Obelisk, Slifer and The Winged Dragon of Ra on Load Deck's
   Official tab are new decks built on their anime effects. With them off, they are the decks you know.
+- **The NPCs play by the banlist**, and their Boss decks are much harder: every level's deck, with anime cards off and
+  on, is legal under Revival Season, and each character's Boss runs its archetype at full strength with the newer cards.
+- **Seven official decks have anime versions**: with anime cards on, Elemental HERO, Dark Magician, Stardust, Earthbound
+  Immortal, Destiny HERO, Red Dragon Archfiend and Zombies show their anime lists on the Official tab.
 - **Nine more official decks**, the most famous of the era: Exodia, Toon, Harpie Lady, Chaos, Lightsworn, Gladiator Beast,
   Six Samurai, Monarchs and Zombies, on Load Deck's Official tab.
 - **Fiend's Sanctuary is limited to 1** in Revival Season: with anime cards on, its Token can win the duel by itself. A deck

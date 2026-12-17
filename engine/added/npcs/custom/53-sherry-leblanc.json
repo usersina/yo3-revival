@@ -254,7 +254,6 @@
     "Nettles",
     "Gemini Elf",
     "Gemini Elf",
-    "Gemini Elf",
     "Brilliant Rose",
     "Brilliant Rose",
     "Twilight Rose Knight",
@@ -274,13 +273,14 @@
     "Raigeki",
     "Mystical Space Typhoon",
     "Mystical Space Typhoon",
-    "Heavy Storm",
     "Foolish Burial",
     "Mirror Force",
     "Torrential Tribute",
     "Solemn Judgment",
     "Dimensional Prison",
-    "Pot of Greed"
+    "Pot of Greed",
+    "Solemn Warning",
+    "Infinite Impermanence"
    ],
    "extra": [
     "Chevalier de Fleur",
@@ -306,7 +306,6 @@
     "Nettles",
     "Gemini Elf",
     "Gemini Elf",
-    "Gemini Elf",
     "Brilliant Rose",
     "Brilliant Rose",
     "Twilight Rose Knight",
@@ -326,13 +325,14 @@
     "Raigeki",
     "Mystical Space Typhoon",
     "Mystical Space Typhoon",
-    "Heavy Storm",
     "Foolish Burial",
     "Mirror Force",
     "Torrential Tribute",
     "Fleur Guard",
     "Fleur de Vertiges",
-    "Pot of Greed"
+    "Pot of Greed",
+    "Solemn Warning",
+    "Infinite Impermanence"
    ],
    "anime_extra": [
     "Chevalier de Fleur",

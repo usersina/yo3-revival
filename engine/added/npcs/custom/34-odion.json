@@ -50,9 +50,9 @@
     "Negate Attack",
     "Spellbinding Circle",
     "Temple of the Kings",
-    "Temple of the Kings",
     "Mystical Beast of Serket",
-    "Mystical Beast of Serket"
+    "Mystical Beast of Serket",
+    "Compulsory Evacuation Device"
    ],
    "anime_deck": [
     "Marshmallon",
@@ -92,9 +92,9 @@
     "Eye of Ujat",
     "Seal of Serket",
     "Temple of the Kings",
-    "Temple of the Kings",
     "Mystical Beast of Serket",
-    "Mystical Beast of Serket"
+    "Mystical Beast of Serket",
+    "Compulsory Evacuation Device"
    ]
   },
   {
@@ -137,9 +137,9 @@
     "Negate Attack",
     "Torrential Tribute",
     "Temple of the Kings",
-    "Temple of the Kings",
     "Mystical Beast of Serket",
-    "Mystical Beast of Serket"
+    "Mystical Beast of Serket",
+    "Gravity Bind"
    ],
    "anime_deck": [
     "Marshmallon",
@@ -179,9 +179,9 @@
     "Eye of Ujat",
     "Cup of Sealed Soul",
     "Temple of the Kings",
-    "Temple of the Kings",
     "Mystical Beast of Serket",
-    "Mystical Beast of Serket"
+    "Mystical Beast of Serket",
+    "Gravity Bind"
    ]
   },
   {
@@ -200,8 +200,15 @@
     "Marshmallon",
     "Guardian Sphinx",
     "Spirit Reaper",
-    "Temple of the Kings",
-    "Temple of the Kings",
+    "Ash Blossom & Joyous Spring",
+    "Ash Blossom & Joyous Spring",
+    "Embodiment of Apophis",
+    "Embodiment of Apophis",
+    "Embodiment of Apophis",
+    "Apophis the Serpent",
+    "Apophis the Serpent",
+    "Apophis the Swamp Deity",
+    "Apophis the Swamp Deity",
     "Temple of the Kings",
     "Treasures of the Kings",
     "Treasures of the Kings",
@@ -209,24 +216,17 @@
     "Monster Reborn",
     "Mystical Space Typhoon",
     "Pot of Greed",
-    "Embodiment of Apophis",
-    "Embodiment of Apophis",
-    "Embodiment of Apophis",
-    "Apophis the Serpent",
-    "Apophis the Serpent",
-    "Apophis the Swamp Deity",
-    "Apophis the Swamp Deity",
+    "Called by the Grave",
+    "Mirror Force",
     "Mirror Force",
     "Magic Cylinder",
     "Magical Cylinders",
     "Solemn Judgment",
-    "Dimensional Prison",
-    "Sakuretsu Armor",
-    "Call of the Haunted",
-    "Bottomless Trap Hole",
-    "Compulsory Evacuation Device",
+    "Infinite Impermanence",
+    "Infinite Impermanence",
     "Solemn Warning",
-    "Fiendish Chain"
+    "Fiendish Chain",
+    "Call of the Haunted"
    ],
    "anime_deck": [
     "Mystical Beast of Serket",
@@ -242,8 +242,15 @@
     "Marshmallon",
     "Guardian Sphinx",
     "Spirit Reaper",
-    "Temple of the Kings",
-    "Temple of the Kings",
+    "Ash Blossom & Joyous Spring",
+    "Ash Blossom & Joyous Spring",
+    "Embodiment of Apophis",
+    "Embodiment of Apophis",
+    "Embodiment of Apophis",
+    "Apophis the Serpent",
+    "Apophis the Serpent",
+    "Apophis the Swamp Deity",
+    "Apophis the Swamp Deity",
     "Temple of the Kings",
     "Treasures of the Kings",
     "Treasures of the Kings",
@@ -251,24 +258,17 @@
     "Monster Reborn",
     "Mystical Space Typhoon",
     "Pot of Greed",
-    "Embodiment of Apophis",
-    "Embodiment of Apophis",
-    "Embodiment of Apophis",
-    "Apophis the Serpent",
-    "Apophis the Serpent",
-    "Apophis the Swamp Deity",
-    "Apophis the Swamp Deity",
+    "Called by the Grave",
     "Mirror Force",
-    "Magic Cylinder",
-    "Magical Cylinders",
+    "Mirror Force",
+    "Cup of Sealed Soul",
+    "Eye of Ujat",
     "Solemn Judgment",
-    "Dimensional Prison",
-    "Sakuretsu Armor",
-    "Call of the Haunted",
-    "Eye of Ujat",
-    "Eye of Ujat",
+    "Infinite Impermanence",
+    "Infinite Impermanence",
     "Seal of Serket",
-    "Cup of Sealed Soul"
+    "Fiendish Chain",
+    "Eye of Ujat"
    ]
   }
  ],

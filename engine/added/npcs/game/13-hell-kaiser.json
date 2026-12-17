@@ -59,6 +59,53 @@
    "anime_waiting": []
   },
   {
+   "deck": [
+    "Heavy Storm",
+    "Mystical Space Typhoon",
+    "Crush Card Virus",
+    "Card Destruction",
+    "Ring of Destruction",
+    "Premature Burial",
+    "Giant Trunade",
+    "Call of the Haunted",
+    "Twin-Headed Behemoth",
+    "Foolish Burial",
+    "Shrink",
+    "Bottomless Trap Hole",
+    "Bottomless Trap Hole",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Deck Devastation Virus",
+    "Future Fusion",
+    "Cyberdark Horn",
+    "Cyberdark Horn",
+    "Cyberdark Horn",
+    "Cyberdark Edge",
+    "Cyberdark Edge",
+    "Cyberdark Edge",
+    "Cyberdark Keel",
+    "Cyberdark Keel",
+    "Cyberdark Keel",
+    "Fusion Guard",
+    "Gold Sarcophagus",
+    "Hunter Dragon",
+    "Hunter Dragon",
+    "Hunter Dragon",
+    "Cyberdark Impact!",
+    "Cyberdark Impact!",
+    "Cyberdark Impact!",
+    "Double Summon",
+    "Cyberdark Cannon",
+    "Cyberdark Cannon"
+   ],
+   "extra": [
+    "Cyberdark Dragon",
+    "Cyberdark Dragon",
+    "Cyberdark Dragon"
+   ],
    "anime_deck": [
     "Heavy Storm",
     "Mystical Space Typhoon",
@@ -66,8 +113,6 @@
     "Ring of Destruction",
     "Premature Burial",
     "Call of the Haunted",
-    "Foolish Burial",
-    "Foolish Burial",
     "Foolish Burial",
     "Bottomless Trap Hole",
     "Bottomless Trap Hole",
@@ -99,7 +144,9 @@
     "Trap Booster",
     "Lost Pride",
     "Cyber Dragon",
-    "Proto-Cyber Dragon"
+    "Proto-Cyber Dragon",
+    "Cyberdark Cannon",
+    "Cyberdark Cannon"
    ],
    "anime_extra": [
     "Cyberdark Dragon",
@@ -148,8 +195,8 @@
     "Solemn Judgment",
     "Torrential Tribute",
     "Call of the Haunted",
-    "Cyber Summon Blaster",
-    "Raigeki"
+    "Raigeki",
+    "Solemn Warning"
    ],
    "extra": [
     "Cyber End Dragon",
@@ -206,7 +253,7 @@
     "Torrential Tribute",
     "Call of the Haunted",
     "Cyber Repairer",
-    "Raigeki"
+    "Solemn Warning"
    ],
    "anime_extra": [
     "Cyber End Dragon",

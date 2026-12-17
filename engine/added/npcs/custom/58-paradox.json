@@ -56,7 +56,7 @@
    ],
    "extra": [
     "Stardust Dragon",
-    "Stardust Dragon"
+    "Malefic Paradox Dragon"
    ],
    "anime_deck": [
     "Malefic World",
@@ -102,7 +102,7 @@
    ],
    "anime_extra": [
     "Stardust Dragon",
-    "Stardust Dragon"
+    "Malefic Paradox Dragon"
    ]
   },
   {
@@ -151,9 +151,9 @@
    ],
    "extra": [
     "Stardust Dragon",
-    "Stardust Dragon",
-    "Stardust Dragon",
     "Cyber End Dragon",
+    "Cyber End Dragon",
+    "Malefic Paradox Dragon",
     "Cyber End Dragon",
     "Malefic Paradox Dragon"
    ],
@@ -201,9 +201,9 @@
    ],
    "anime_extra": [
     "Stardust Dragon",
-    "Stardust Dragon",
-    "Stardust Dragon",
     "Cyber End Dragon",
+    "Cyber End Dragon",
+    "Malefic Paradox Dragon",
     "Cyber End Dragon",
     "Malefic Paradox Dragon"
    ]
@@ -230,8 +230,6 @@
     "Red-Eyes B. Dragon",
     "Red-Eyes B. Dragon",
     "Malefic Truth Dragon",
-    "Malefic Truth Dragon",
-    "Malefic Truth Dragon",
     "Sangan",
     "Witch of the Black Forest",
     "Malefic World",
@@ -247,18 +245,20 @@
     "Solemn Judgment",
     "Pot of Greed",
     "Graceful Charity",
-    "Raigeki",
     "Torrential Tribute",
     "Terraforming",
-    "Terraforming"
+    "Terraforming",
+    "Malefic Claw Stream",
+    "Malefic Selector",
+    "Malefic Tune"
    ],
    "extra": [
-    "Stardust Dragon",
     "Stardust Dragon",
     "Cyber End Dragon",
     "Cyber End Dragon",
     "Malefic Paradox Dragon",
-    "Malefic Paradox Dragon"
+    "Malefic Paradox Dragon",
+    "Cyber End Dragon"
    ],
    "anime_deck": [
     "Malefic Paradox Gear",
@@ -280,8 +280,6 @@
     "Red-Eyes B. Dragon",
     "Red-Eyes B. Dragon",
     "Malefic Truth Dragon",
-    "Malefic Truth Dragon",
-    "Malefic Truth Dragon",
     "Sangan",
     "Witch of the Black Forest",
     "Malefic World",
@@ -297,18 +295,20 @@
     "Solemn Judgment",
     "Pot of Greed",
     "Graceful Charity",
-    "Raigeki",
     "Torrential Tribute",
     "Terraforming",
-    "Terraforming"
+    "Terraforming",
+    "Malefic Claw Stream",
+    "Malefic Selector",
+    "Malefic Tune"
    ],
    "anime_extra": [
-    "Stardust Dragon",
     "Stardust Dragon",
     "Cyber End Dragon",
     "Cyber End Dragon",
     "Malefic Paradox Dragon",
-    "Malefic Paradox Dragon"
+    "Malefic Paradox Dragon",
+    "Cyber End Dragon"
    ]
   }
  ],

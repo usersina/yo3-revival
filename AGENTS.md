@@ -118,7 +118,7 @@ task check:selfplay             # 300 self-played duels each with the added card
 task check:npcs                 # the custom NPCs' decks in bot self-play under the duel check (YO3_NPC_ONLY=Name)
 task check:difficulty           # every NPC level against a gauntlet of preset decks: its win share (npc-difficulty.tsv)
 task check:balance              # our official decks against each other, bot on both sides: each deck's win share (deck-round-robin.tsv; about an hour)
-python3 tools/engine/card-pool.py --like CARD    # the cards a deck can use, by archetype (--name, --check FILE --no-banlist); docs/npc-decks.md
+python3 tools/engine/card-pool.py --like CARD    # the cards a deck can use, by archetype (--name, --check FILE); docs/npc-decks.md
 task check:fuzz                 # the per-card fuzz (YO3_FUZZ_ROWS=a-b, YO3_FUZZ_DUELS=8): cards to give scenario tests
 task npcs -- check              # the NPC files (engine/added/npcs/) against their schemas; list, new SLOT "Name"
 task check:added                # after adding cards (docs/added-cards.md): generated files, smoke, scenarios, self-play

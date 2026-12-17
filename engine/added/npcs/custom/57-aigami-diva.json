@@ -130,7 +130,6 @@
     "Pot of Greed",
     "Graceful Charity",
     "Foolish Burial",
-    "Foolish Burial",
     "Mystical Space Typhoon",
     "Mirror Force",
     "Trap Hole",
@@ -139,7 +138,8 @@
     "Delinquent Duo",
     "Dimensional Prison",
     "Heavy Storm",
-    "Swords of Revealing Light"
+    "Swords of Revealing Light",
+    "Cubic Dharma"
    ],
    "anime_deck": [
     "Vijam the Cubic Seed",
@@ -172,7 +172,6 @@
     "Pot of Greed",
     "Graceful Charity",
     "Foolish Burial",
-    "Foolish Burial",
     "Mystical Space Typhoon",
     "Mirror Force",
     "Trap Hole",
@@ -181,7 +180,8 @@
     "Delinquent Duo",
     "Dimensional Prison",
     "Heavy Storm",
-    "Swords of Revealing Light"
+    "Swords of Revealing Light",
+    "Cubic Dharma"
    ]
   },
   {
@@ -219,14 +219,14 @@
     "Cubic Ascension",
     "Monster Reborn",
     "Dark Hole",
-    "Heavy Storm",
     "Foolish Burial",
     "Mirror Force",
     "Solemn Judgment",
     "Dimensional Prison",
     "Pot of Greed",
     "Graceful Charity",
-    "Raigeki"
+    "Cubic Causality",
+    "Solemn Warning"
    ],
    "anime_deck": [
     "Vijam the Cubic Seed",
@@ -261,14 +261,14 @@
     "Cubic Ascension",
     "Monster Reborn",
     "Dark Hole",
-    "Heavy Storm",
     "Foolish Burial",
     "Mirror Force",
     "Solemn Judgment",
     "Dimensional Prison",
     "Pot of Greed",
     "Graceful Charity",
-    "Raigeki"
+    "Cubic Causality",
+    "Solemn Warning"
    ]
   }
  ],

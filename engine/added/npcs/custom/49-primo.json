@@ -109,7 +109,6 @@
     "Cyber Dragon",
     "Cyber Phoenix",
     "Dark Hole",
-    "Dark Hole",
     "Dimensional Prison",
     "Dimensional Prison",
     "Foolish Burial",
@@ -140,7 +139,8 @@
     "Sakuretsu Armor",
     "Sakuretsu Armor",
     "Solemn Judgment",
-    "Torrential Tribute"
+    "Torrential Tribute",
+    "Meklord Factory"
    ],
    "anime_deck": [
     "Ancient Gear Soldier",
@@ -149,7 +149,6 @@
     "Cyber Dragon",
     "Cyber Dragon",
     "Cyber Phoenix",
-    "Dark Hole",
     "Dark Hole",
     "Echo Mirror",
     "Foolish Burial",
@@ -182,7 +181,8 @@
     "Torrential Tribute",
     "Wise G3",
     "Wise T3",
-    "Wisel Top 3 (TF6)"
+    "Wisel Top 3 (TF6)",
+    "Meklord Factory"
    ],
    "anime_waiting": [],
    "anime_extra": [],
@@ -207,11 +207,7 @@
     "Meklord Nucleus Infinity Core",
     "Meklord Nucleus Infinity Core",
     "Meklord Emperor Wisel ∞",
-    "Meklord Emperor Wisel ∞",
-    "Meklord Emperor Wisel ∞",
     "Meklord Emperor Skiel ∞",
-    "Meklord Emperor Skiel ∞",
-    "Meklord Emperor Granel ∞",
     "Meklord Emperor Granel ∞",
     "Meklord Emperor Wisel - Synchro Absorption",
     "Meklord Assembly",
@@ -230,7 +226,11 @@
     "Solemn Judgment",
     "Dimensional Prison",
     "Torrential Tribute",
-    "Mystical Space Typhoon"
+    "Mystical Space Typhoon",
+    "Meklord Deflection",
+    "Meklord Factory",
+    "Solemn Warning",
+    "Fortissimo the Mobile Fortress"
    ],
    "extra": [],
    "anime_deck": [
@@ -250,11 +250,7 @@
     "Meklord Nucleus Infinity Core",
     "Meklord Nucleus Infinity Core",
     "Meklord Emperor Wisel ∞",
-    "Meklord Emperor Wisel ∞",
-    "Meklord Emperor Wisel ∞",
     "Meklord Emperor Skiel ∞",
-    "Meklord Emperor Skiel ∞",
-    "Meklord Emperor Granel ∞",
     "Meklord Emperor Granel ∞",
     "Meklord Emperor Wisel - Synchro Absorption",
     "Meklord Assembly",
@@ -273,7 +269,11 @@
     "Solemn Judgment",
     "Infinity Guard Formation",
     "Infinity Guard Formation",
-    "Mystical Space Typhoon"
+    "Mystical Space Typhoon",
+    "Meklord Deflection",
+    "Meklord Factory",
+    "Solemn Warning",
+    "Meklord Astro the Eradicator"
    ],
    "anime_extra": [],
    "anime_waiting": []

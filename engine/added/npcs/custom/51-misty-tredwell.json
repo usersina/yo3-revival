@@ -257,8 +257,6 @@
     "Reptilianne Ramifications",
     "Reptilianne Recoil",
     "Reptilianne Recoil",
-    "Reptilianne Spawn",
-    "Reptilianne Poison",
     "Monster Reborn",
     "Dark Hole",
     "Mirror Force",
@@ -268,7 +266,9 @@
     "Mystical Space Typhoon",
     "Mystical Space Typhoon",
     "Heavy Storm",
-    "Raigeki"
+    "Raigeki",
+    "Reptilianne Viper",
+    "Solemn Warning"
    ],
    "extra": [
     "Reptilianne Hydra",
@@ -314,10 +314,10 @@
     "Solemn Judgment",
     "Doom Gazer",
     "Torrential Tribute",
-    "Mirror Labyrinth",
     "Mystical Space Typhoon",
     "Sad Story - Sorrowful Memories",
-    "Sad Story - Atrocious Day"
+    "Sad Story - Atrocious Day",
+    "Reptilianne Viper"
    ],
    "anime_extra": [
     "Reptilianne Hydra",

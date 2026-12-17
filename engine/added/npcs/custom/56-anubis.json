@@ -36,7 +36,6 @@
     "Pyramid of Light",
     "Pyramid of Light",
     "Dark Hole",
-    "Dark Hole",
     "Monster Reborn",
     "Fissure",
     "Swords of Revealing Light",
@@ -52,7 +51,8 @@
     "Trap Hole",
     "Call of the Haunted",
     "Sakuretsu Armor",
-    "Sakuretsu Armor"
+    "Sakuretsu Armor",
+    "Pyramid of Light"
    ],
    "anime_deck": [
     "Pyramid Turtle",
@@ -78,7 +78,6 @@
     "Pyramid of Light",
     "Pyramid of Light",
     "Dark Hole",
-    "Dark Hole",
     "Monster Reborn",
     "Fissure",
     "Swords of Revealing Light",
@@ -94,7 +93,8 @@
     "Trap Hole",
     "Call of the Haunted",
     "Sakuretsu Armor",
-    "Sakuretsu Armor"
+    "Sakuretsu Armor",
+    "Pyramid of Light"
    ]
   },
   {
@@ -122,8 +122,6 @@
     "Pyramid of Light",
     "Pyramid of Light",
     "Dark Hole",
-    "Dark Hole",
-    "Dark Hole",
     "Monster Reborn",
     "Raigeki",
     "Mystical Space Typhoon",
@@ -139,7 +137,9 @@
     "Trap Hole",
     "Call of the Haunted",
     "Sakuretsu Armor",
-    "Judgment of Anubis"
+    "Judgment of Anubis",
+    "Spirit Reaper",
+    "Wandering Mummy"
    ],
    "anime_deck": [
     "Pyramid Turtle",
@@ -164,8 +164,6 @@
     "Pyramid of Light",
     "Pyramid of Light",
     "Dark Hole",
-    "Dark Hole",
-    "Dark Hole",
     "Monster Reborn",
     "Raigeki",
     "Mystical Space Typhoon",
@@ -181,7 +179,9 @@
     "Trap Hole",
     "Call of the Haunted",
     "Sakuretsu Armor",
-    "Judgment of Anubis"
+    "Judgment of Anubis",
+    "Spirit Reaper",
+    "Wandering Mummy"
    ]
   },
   {
@@ -209,8 +209,6 @@
     "Pyramid of Light",
     "Pyramid of Light",
     "Dark Hole",
-    "Dark Hole",
-    "Dark Hole",
     "Raigeki",
     "Heavy Storm",
     "Mystical Space Typhoon",
@@ -226,7 +224,9 @@
     "Solemn Judgment",
     "Ring of Destruction",
     "Judgment of Anubis",
-    "Dimensional Prison"
+    "Dimensional Prison",
+    "Upstart Goblin",
+    "Pot of Desires"
    ],
    "anime_deck": [
     "Andro Sphinx",
@@ -251,8 +251,6 @@
     "Pyramid of Light",
     "Pyramid of Light",
     "Dark Hole",
-    "Dark Hole",
-    "Dark Hole",
     "Raigeki",
     "Heavy Storm",
     "Mystical Space Typhoon",
@@ -268,7 +266,9 @@
     "Solemn Judgment",
     "Ring of Destruction",
     "Judgment of Anubis",
-    "Dimensional Prison"
+    "Dimensional Prison",
+    "Upstart Goblin",
+    "Pot of Desires"
    ]
   }
  ],
