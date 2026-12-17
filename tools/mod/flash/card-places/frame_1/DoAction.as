@@ -1,17 +1,17 @@
 // Where each card of the duel's card list is (tools/mod/card-places.h). The DLL loads this movie into the list's dialog
 // (dlg_cardlist.swf) as _root.dialog.yo3Places and sets _root.dialog.yo3PlaceNames: one name per card of the list, "|"
 // between them ("Hand|Hand|Deck"), "" for none. The dialog shows up to five cards at a time (mcCards, from `page` on);
-// each gets its name on a dark plate above it, over the strip that says whose the card is, in the message's own font.
+// each gets its name on a plate above it, in the message's own font, blue for the player's card and red for the
+// opponent's: what the game's own strip there says (mcOwner, from the mark's 0x8000), so the plate takes its place.
 var dialog = this._parent;
-// The middle of a card and the plate's bottom edge, from the card's own corner (its owner strip starts at -20).
+// The middle of a card and the plate's bottom edge, from the card's own corner (its hover frame starts at -4).
 var MIDDLE = 25;
-var BOTTOM = -21;
+var BOTTOM = -7;
 var WIDEST = 84;
-// One colour a place, by its first appearance in the list, so a change of place shows at a glance.
-var EDGES = [0x58C8F0, 0xF0B040, 0x9A7AE8, 0x70D080, 0xE87890, 0xC0C0C0];
+var MINE = {edge:0x58C8F0, fill:0x10305C};
+var THEIRS = {edge:0xF07078, fill:0x5C1420};
 var seen = "";
 var names = [];
-var kinds = [];
 
 function plate(i)
 {
@@ -31,16 +31,17 @@ function plate(i)
    return p;
 }
 
-function show(i, name, edge)
+function show(i, name, owner)
 {
    var p = this["plate" + i];
    if(p == undefined)
    {
       p = plate(i);
    }
-   if(p.shown != name)
+   if(p.shown != name || p.owner != owner)
    {
       p.shown = name;
+      p.owner = owner;
       p.name._xscale = 100;
       p.name.text = name;
       p.name.setTextFormat(p.format);
@@ -52,8 +53,8 @@ function show(i, name, edge)
       var w = p.name._width + 6;
       var h = p.name._height;
       p.clear();
-      p.lineStyle(2, edge, 100);
-      p.beginFill(0x101830, 90);
+      p.lineStyle(2, owner.edge, 100);
+      p.beginFill(owner.fill, 95);
       p.moveTo(-w / 2, -h);
       p.lineTo(w / 2, -h);
       p.lineTo(w / 2, 0);
@@ -69,7 +70,6 @@ function show(i, name, edge)
 this.onEnterFrame = function()
 {
    var i;
-   var k;
    var list = dialog.yo3PlaceNames;
    if(list == undefined)
    {
@@ -79,17 +79,6 @@ this.onEnterFrame = function()
    {
       seen = list;
       names = list.split("|");
-      kinds = [];
-      for(i = 0; i < names.length; i++)
-      {
-         for(k = 0; k < kinds.length && kinds[k] != names[i]; k++)
-         {
-         }
-         if(k == kinds.length && names[i] != "")
-         {
-            kinds.push(names[i]);
-         }
-      }
    }
    for(i = 0; i < dialog.displayMax; i++)
    {
@@ -98,12 +87,11 @@ this.onEnterFrame = function()
       if(!card._visible || name == undefined || name == "")
       {
          this["plate" + i]._visible = false;
+         card.mcOwner._visible = true;
          continue;
       }
-      for(k = 0; kinds[k] != name; k++)
-      {
-      }
-      var p = show(i, name, EDGES[k % EDGES.length]);
+      var p = show(i, name, card.attr & 0x8000 ? THEIRS : MINE);
+      card.mcOwner._visible = false;
       p._visible = true;
       p._x = card._x + MIDDLE;
       p._y = card._y + BOTTOM;

@@ -3,8 +3,8 @@
 /* The card list's place names (card-places.h), without the game. A card's place as the server sends it in command 0x3F1
  * (crates/yo3-server/src/wire.rs, `list`): its client zone as Konami's logs give it (0 the field, 0xB the hand, 0xC the
  * Extra Deck, 0xD the Deck, 0xE the Graveyard, 0xF banished), 0x80 for the opponent's, and our 0x40 on every card to
- * label: a server that sends none leaves zeroes, which name nothing. The name is the place alone: the list itself marks
- * whose a card is. Languages as the game numbers them (language.h): J E G F I S K C; Chinese shows English, as the new
+ * label: a server that sends none leaves zeroes, which name nothing. The name is the place alone: its colour
+ * says whose the card is, from the list's own mark. Languages as the game numbers them (language.h): J E G F I S K C; Chinese shows English, as the new
  * Types do. UTF-8, as the game's Flash texts. */
 #include <stdint.h>
 #include <string.h>
