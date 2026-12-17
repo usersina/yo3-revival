@@ -77,6 +77,9 @@ impl Translator {
         if matches!(self.asking, Asking::FieldPicks { .. }) {
             return self.field_pick_click(&m, cmd);
         }
+        if matches!(self.asking, Asking::Chain(_)) {
+            return self.chain_click(&m, cmd);
+        }
         if matches!(ask, Some(Ask::Disfield(_) | Ask::Place(_))) && matches!(self.asking, Asking::Zones(_)) {
             return Some(self.zone_click(&m, cmd));
         }
@@ -86,7 +89,8 @@ impl Translator {
         if (cmd.command == menu::CONFIRM || (cmd.command == menu::DETAILS && cmd.zone == zone::EXTRA))
             && let Some(out) = self.pile_view(cmd.player, cmd.zone)
         {
-            self.asking = Asking::PileView { looking: self.asking == Asking::Looking };
+            let from = if self.asking == Asking::Looking { ViewedFrom::Look } else { ViewedFrom::Prompt };
+            self.asking = Asking::PileView { from };
             return Some(Prompt::Client(out));
         }
         if cmd.zone >= zone::EXTRA {
@@ -254,7 +258,7 @@ impl Translator {
         Some(Prompt::Answer(Response::Card(Some(vec![index])).json()))
     }
 
-    /// The field's right-click (duelRequestName 5): while an attack target is picked on the field, the attack taken
+    /// The field's right-click (duelRequestName 5): while a chain chance is on the field, passing it; while an attack target is picked on the field, the attack taken
     /// back when the engine allows it; while an effect's target is, the card list instead.
     pub fn finish(&mut self) -> Option<Prompt> {
         if self.asking == Asking::Looking {
@@ -266,6 +270,9 @@ impl Translator {
         }
         if matches!(self.asking, Asking::FieldPicks { listing: None, .. }) {
             return self.field_picks_right_click();
+        }
+        if self.asking == Asking::Chain(ChainStep::Field) {
+            return self.chain_pass();
         }
         if let Asking::EffectTarget(_) = self.asking {
             // Backing out, where the effect allows it (the map has no right-click otherwise): it opened the card list

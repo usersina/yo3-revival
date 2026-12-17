@@ -1,0 +1,66 @@
+#ifndef YO3_CARD_PLACES_H
+#define YO3_CARD_PLACES_H
+/* Where each card of the duel's card list is, written over it: a choice from the hand and the Deck showed the cards with
+ * nothing to tell which was which (Red-Eyes Fusion, 2026-12-16). Konami's server sent each card's place with the list
+ * (command 0x3F1, kept in the engine at [0x82D2C0]+0x760, a word a card, the count at +0x2A8: the pop 0x522A50), but no
+ * game code reads them. As the list's movie (dlg_cardlist.swf) gets its cards (DuelCardListDialog's getListInfo, whose
+ * answer comes as `respond`), our movie (flash/card-places) goes into its dialog with the names to draw. The places are
+ * cleared once read, so a list without any shows none. Never a reason to refuse the game. */
+#include "card-places-logic.h"
+
+static const char *card_places_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("card-places", yo3_card_places_swf, sizeof yo3_card_places_swf, path, sizeof path, &tried);
+}
+
+static const char *chain_banner_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("chain-banner", yo3_chain_banner_swf, sizeof yo3_chain_banner_swf, path, sizeof path, &tried);
+}
+/* The banner of a chain answered on the field (chain_field.rs): the Ritual banner (dlg_ritual.swf, 0x4C6A50) told of no
+ * stars at all, which no Ritual Summon does. Our movie cuts its empty star box away. */
+static void chain_banner(void *movie, const char *name, const void *args, unsigned count) {
+    double v;
+    if (!name || strcmp(name, "call") || count < 2) return; /* FxDelegate's call: the method first */
+    const char *method = yo3_gfx_string((const Yo3Gfx *)args);
+    if (!method || strcmp(method, "setMaxStarNum")) return;
+    const Yo3Gfx *stars = (const Yo3Gfx *)args + 1;
+    if ((stars->type & 0x8f) != 3 || stars->v.number != 0 || gfx_number(movie, "_root.dialog.yo3Banner._x", &v)) return;
+    const char *file = chain_banner_file();
+    if (!file) return;
+    GfxValue make[2] = { gfx_text("yo3Banner"), gfx_num(16100) }, load[1] = { gfx_text(file) };
+    gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
+    gfx_invoke(movie, "_root.dialog.yo3Banner.loadMovie", load, 1);
+}
+
+static void (*card_places_next)(void *, const char *, const void *, unsigned);
+static void card_places_after_invoke(void *movie, const char *name, const void *args, unsigned count) {
+    double v;
+    if (name && !strcmp(name, "respond") && gfx_number(movie, "_root.dialog.mcCardListGuide._x", &v)
+        && !gfx_number(movie, "_root.dialog.yo3Places._x", &v)) {
+        static char names[YO3_LIST_CARDS * 32];
+        BYTE *engine = *(BYTE **)game_address(0x82d2c0);
+        if (engine) {
+            uint16_t *places = (uint16_t *)(engine + 0x760);
+            unsigned n = *(uint32_t *)(engine + 0x2a8);
+            int any = yo3_place_names(names, sizeof names, places, n, card_tags_language);
+            memset(places, 0, YO3_LIST_CARDS * sizeof *places);
+            const char *file = any ? card_places_file() : NULL;
+            if (file) {
+                GfxValue make[2] = { gfx_text("yo3Places"), gfx_num(16100) }, load[1] = { gfx_text(file) };
+                gfx_set(movie, "_root.dialog.yo3PlaceNames", gfx_text(names));
+                gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
+                gfx_invoke(movie, "_root.dialog.yo3Places.loadMovie", load, 1);
+            }
+        }
+    }
+    chain_banner(movie, name, args, count);
+    if (card_places_next) card_places_next(movie, name, args, count);
+}
+
+/* After card_tags_install, whose helpers it uses. */
+static void card_places_install(void) {
+    card_places_next = yo3_invoke_after;
+    yo3_invoke_after = card_places_after_invoke;
+}
+#endif

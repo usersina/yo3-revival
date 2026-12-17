@@ -894,9 +894,11 @@ fn the_clients_card_choice_opens_the_card_list() {
         listed(&mut t, &select),
         [
             (0x3EF, [2, 1, 0, 0]),
-            // The field's cards first, as they lie (the opponent's monster), then the hand's.
-            (0x3F2, [200, 101, 0, 0]),
-            (0x3F3, [0x8000, 0, 0, 0]),
+            // Where each is (`wire::list`): the hand 0xB, the field 0, the opponent's with 0x80, each with 0x40 (to label).
+            (0x3F1, [0x4B, 0xC0, 0, 0]),
+            // The hand's card first, then the field's (the opponent's monster).
+            (0x3F2, [101, 200, 0, 0]),
+            (0x3F3, [0, 0x8000, 0, 0]),
             (0x3EC, [1, 0, 0, 0]),
             (0x3ED, [1 << 28 | 94, 0, 0, 0]),
             (0x37, [0, 0x27, 1, 0]),
@@ -975,8 +977,8 @@ fn the_picks_answer_the_engine_when_the_list_closes() {
         "selects": [card_at(0, 2, 1, 4101), card_at(1, 4, 1, 4200)] });
     t.prompt(&select);
     t.list_instead();
-    // The list shows the field's card (the engine's second) first: list position 1 is the hand card, the engine's 0.
-    t.pick(1);
+    // The hand's card comes first, the field's (the engine's second) after it.
+    t.pick(0);
     assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [0] }))));
     // Nothing is pending any more.
     assert_eq!(t.dialog_result(1), None);
@@ -987,18 +989,18 @@ fn a_card_list_shows_the_fields_cards_as_they_lie() {
     // Mystical Space Typhoon's list put the player's own Set card first and the opponent's two after it, by zone
     // number, while the opponent's zones are mirrored on the player's screen (their zone 0 on the right): two card
     // backs couldn't be told apart (live). The list now reads like the field from the player's seat: the opponent's
-    // Spell & Trap row, their monsters, the player's monsters, the player's Spell & Trap row, each left to right; the
-    // cards off the field after, in the engine's order. A pick answers with the engine's index.
+    // Spell & Trap row, their monsters, the player's monsters, the player's Spell & Trap row, each left to right, after
+    // the hand's cards. A pick answers with the engine's index.
     let mut t = with_cards();
     let engine = [card_at(0, 8, 3, 4101), card_at(0, 8, 1, 4100), card_at(1, 8, 0, 4200), card_at(1, 8, 2, 4201),
         card_at(0, 2, 0, 4102), card_at(1, 4, 4, 4202), card_at(0, 4, 0, 4103)];
     let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1, "selects": engine });
     let out = listed(&mut t, &select);
     let rows: Vec<u32> = out.iter().filter(|(id, _)| *id == 0x3F2).flat_map(|(_, p)| *p).take(engine.len()).collect();
-    // Their zone 2 (left of their zone 0), their monster, my monster, my zone 1 then 3, then my hand's card.
-    assert_eq!(rows, [201, 200, 202, 103, 100, 101, 102], "{out:?}");
-    // The list's first card is the engine's fourth (their Spell & Trap zone 2).
-    t.pick(0);
+    // Their zone 2 (left of their zone 0), their monster, my monster, my zone 1 then 3, after my hand's card.
+    assert_eq!(rows, [102, 201, 200, 202, 103, 100, 101], "{out:?}");
+    // The list's second card is the engine's fourth (their Spell & Trap zone 2).
+    t.pick(1);
     assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [3] }))));
 }
 
@@ -1012,8 +1014,8 @@ fn tributes_use_the_card_list_too() {
     let out = listed(&mut t, &tribute);
     assert_eq!(out[0], (0x3EF, [2, 2, 0, 0]));
     // A list that needs two picks names the count (text 592 "Select %d card(s)." and the number entry 8).
-    assert_eq!(out[4], (0x3ED, [1 << 28 | 18, 2 << 28, 1 << 28 | 592, 8 << 28 | 2]));
-    assert_eq!(out[5], (0x37, [0, 6, 1, 0]));
+    assert_eq!(out[5], (0x3ED, [1 << 28 | 18, 2 << 28, 1 << 28 | 592, 8 << 28 | 2]));
+    assert_eq!(out[6], (0x37, [0, 6, 1, 0]));
     t.pick(1);
     t.pick(0);
     assert_eq!(t.dialog_result(2), Some(Prompt::Answer(json!({ "type": 12, "indicies": [1, 0] }))));
@@ -1083,16 +1085,12 @@ fn a_cancelled_or_optional_choice() {
 #[test]
 fn a_chain_list_can_be_left_without_chaining() {
     // After Yes to a chain chance with several cards, the list opens with OK (kind 1): OK with no pick chains nothing.
-    // A forced chain keeps the one-pick list.
     let mut t = with_cards();
     let chain = select_chain(1, false, json!([card_at(0, 8, 0, 4100), card_at(0, 8, 1, 4101)]));
     t.prompt(&chain);
     let Some(Prompt::Client(out)) = t.dialog_result(1) else { panic!("the list") };
     assert_eq!(cmd(out.last().unwrap()), (0x37, [0, 1, 1, 0]));
     assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 8, "index": null }))));
-    let forced = select_chain(1, true, json!([card_at(0, 8, 0, 4100), card_at(0, 8, 1, 4101)]));
-    let Prompt::Client(out) = t.prompt(&forced) else { panic!("the list") };
-    assert_eq!(cmd(out.last().unwrap()), (0x37, [0, 0x27, 1, 0]));
 }
 
 #[test]
@@ -1188,7 +1186,7 @@ fn an_attack_target_is_a_card_choice_with_its_message() {
     t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 549 })]);
     let select = json!({ "type": 15, "player": 0, "can_cancel": true, "min": 1, "max": 1, "selects": [card_at(1, 4, 1, 4200)] });
     let out = client_commands(t.prompt(&select));
-    assert_eq!(out[3..], [(0x3EC, [1, 0, 0, 0]), (0x3ED, [1 << 28 | 222, 0, 0, 0]), (0x37, [0, 1, 1, 0])]);
+    assert_eq!(out[4..], [(0x3EC, [1, 0, 0, 0]), (0x3ED, [1 << 28 | 222, 0, 0, 0]), (0x37, [0, 1, 1, 0])]);
 }
 
 #[test]
@@ -1593,6 +1591,7 @@ fn an_option_the_client_has_labels_for_opens_the_select_dialog() {
         out,
         [
             (0x3EF, [2, 1, 0, 0]),
+            (0x3F1, [0, 0, 0, 0]),
             (0x3F2, [row, row, 0, 0]),
             (0x3F3, [0, 0, 0, 0]),
             (0x3EC, [1, 0, 0, 0]),
@@ -1634,7 +1633,7 @@ fn a_timely_chain_chance_asks_with_the_cards_that_may_chain() {
             (0x3F2, [101, 0, 0, 0]),
             (0x3EC, [2, 0, 0, 0]),
             (0x3ED, [1 << 28 | 7, 5 << 28 | 4200, 0, 0]),
-            (0x36, [3, 1, 3, 0]),
+            (0x36, [3, 1, 3, 1]),
         ]
     );
     assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 8, "index": null }))));
@@ -1652,7 +1651,8 @@ fn a_timely_chain_chance_asks_with_the_cards_that_may_chain() {
 #[test]
 fn with_several_cards_yes_opens_the_card_list() {
     // After Yes, which card: the card list with "Select effect to activate." (276), with OK (kind 1) so no pick leaves
-    // without chaining; a forced chain skips the question, and a forced chain of one card needs no choice.
+    // without chaining; a forced chain of one card needs no choice. A client whose connection DLL knows the field's way
+    // (`a_chain_chance_is_answered_on_the_field`) never comes here.
     let mut t = with_cards();
     let cards = json!([card_at(0, 8, 0, 4101), card_at(0, 2, 0, 4100)]);
     t.prompt(&select_chain(1, false, cards.clone()));
@@ -1661,25 +1661,168 @@ fn with_several_cards_yes_opens_the_card_list() {
         client_commands(list),
         [
             (0x3EF, [2, 1, 0, 0]),
-            (0x3F2, [101, 100, 0, 0]),
+            (0x3F1, [0x4B, 0x40, 0, 0]),
+            (0x3F2, [100, 101, 0, 0]),
             (0x3F3, [0, 0, 0, 0]),
             (0x3EC, [1, 0, 0, 0]),
             (0x3ED, [1 << 28 | 276, 0, 0, 0]),
             (0x37, [0, 1, 1, 0]),
         ]
     );
-    t.pick(1);
+    t.pick(0);
     assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 8, "index": 1 }))));
     // No pick: no chain.
     t.prompt(&select_chain(1, false, cards.clone()));
     t.dialog_result(1);
     assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 8, "index": null }))));
-    // Forced.
-    assert_eq!(client_commands(t.prompt(&select_chain(0, true, cards))).last(), Some(&(0x37, [0, 0x27, 1, 0])));
-    t.pick(0);
-    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 8, "index": 0 }))));
+    // Forced, of one card: no choice (of several: `a_forced_chain_of_several_is_clicked_on_the_field`).
     let one = json!([card_at(0, 2, 0, 4100)]);
     assert_eq!(t.prompt(&select_chain(0, true, one)), Prompt::Answer(json!({ "type": 8, "index": 0 })));
+}
+
+/// The command map among a prompt's messages: each place's bits, and the other flags.
+#[allow(clippy::type_complexity, reason = "the map and the flags, as the client takes them")]
+fn lit(p: &Prompt) -> (Vec<(u32, u32)>, Vec<(u8, u8)>) {
+    let Prompt::Client(out) = p else { panic!("a client prompt, not {p:?}") };
+    let at = out.iter().rposition(|m| m.get("COMIDDATA").is_some()).expect("a command map");
+    (command_bits(&out[at..]), command_flags(&out[at..]))
+}
+
+const CONFIRM: u32 = 1 << 11;
+
+/// The client's answer to a chain question its Activation Message option shows, from the connection DLL
+/// (`tools/mod/chain-field.h`): DLGResult 2, asking for the field.
+fn on_field(t: &mut Translator, m: &serde_json::Value) -> Prompt {
+    let asked = client_commands(t.prompt(m));
+    assert_eq!(asked.last().map(|(id, p)| (*id, p[0], p[3])), Some((0x36, 3, 1)), "the question, marked for the field");
+    t.dialog_result(2).expect("the field")
+}
+
+#[test]
+fn a_chain_chance_is_answered_on_the_field() {
+    // The player's call (2026-12-16): no Yes/No and no card list to chain. The Effect dialog's fourth parameter (the game
+    // reads three, 0x514C0C) marks a question that fits the field; where the player's Activation Message option shows it
+    // (0x4C5560), the connection DLL answers 2. Then each usable card is lit (Confirm, command 4 mode 4), the Ritual
+    // banner (kind 14) with no stars names the chain's last link and says how to pass (its count one past its stars, so
+    // it never closes itself, 0x4C6D00), and the right-click (other-flag 6) passes.
+    let mut t = with_cards();
+    t.events(&[json!({ "type": 70, "code": 4200, "cid": 4200, "controller": 1, "location": 4, "sequence": 1,
+        "position": 1, "triggering_controller": 1, "triggering_location": 4, "triggering_sequence": 1,
+        "description": 0, "chain_size": 1 })]);
+    let chain = select_chain(1, false, json!([card_at(0, 8, 2, 4101), card_at(0, 2, 0, 4100)]));
+    let out = on_field(&mut t, &chain);
+    let (map, flags) = lit(&out);
+    assert_eq!(map, [(5 << 8 | 2 << 16, CONFIRM), (0xB << 8, CONFIRM)], "the Set card and the hand's card");
+    assert_eq!(flags, [(6, 1)]);
+    // One line each: the banner shows two, and the game's own question (text 7) takes both (seen live, 2026-12-17).
+    let texts: Vec<_> = server_texts(&out).into_iter().map(|(_, w)| w).collect();
+    assert_eq!(texts, ["Chain to \"%s\"?", "Click a lit card to activate it, or right-click to pass."]);
+    let commands = commands_any_text(out);
+    assert_eq!(
+        commands,
+        [
+            (1014, [1, 0, 0, 0]),
+            (0x3EC, [4, 0, 0, 0]),
+            (0x3ED, [1 << 28 | SERVER_TEXT, 5 << 28 | 4200, 2 << 28, 1 << 28 | (SERVER_TEXT + 1)]),
+            (0x36, [14, 1, 0, 1]),
+            (4, [4, 0, 0, 0]),
+        ]
+    );
+    // A click on a card that isn't lit waits on; the Set card comes from its own slot (zone 7, index 0).
+    let click = |zone, index| CardCommand { command: 11, player: 0, zone, index };
+    assert_eq!(t.command(click(6, 0)), None);
+    assert_eq!(t.command(click(7, 0)), Some(Prompt::Answer(json!({ "type": 8, "index": 0 }))));
+    // What follows starts with the banner closed and its count cleared.
+    let after: Vec<_> = t.events(&[]).iter().map(cmd).collect();
+    assert_eq!(after, [(0x2B, [0, 0, 0, 0]), (1014, [0, 0, 0, 0])]);
+    // The hand's card, and passing.
+    on_field(&mut t, &chain);
+    assert_eq!(t.command(click(0xB, 0)), Some(Prompt::Answer(json!({ "type": 8, "index": 1 }))));
+    on_field(&mut t, &chain);
+    assert_eq!(t.finish(), Some(Prompt::Answer(json!({ "type": 8, "index": null }))));
+}
+
+#[test]
+fn a_forced_chain_of_several_is_clicked_on_the_field() {
+    // No question to show or hide, so it goes there at once; there is no passing it.
+    let mut t = with_cards();
+    let out = t.prompt(&select_chain(0, true, json!([card_at(0, 8, 0, 4101), card_at(0, 2, 0, 4100)])));
+    assert_eq!(lit(&out).1, []);
+    assert_eq!(server_texts(&out)[0].1, "Click the lit card whose effect activates first.");
+    assert_eq!(t.finish(), None);
+    assert_eq!(t.command(CardCommand { command: 11, player: 0, zone: 0xB, index: 0 }), Some(Prompt::Answer(json!({ "type": 8, "index": 1 }))));
+}
+
+#[test]
+fn a_graveyard_effect_is_activated_on_its_lit_pile() {
+    // The one usable card of the Graveyard is put on its top (GraveTop 0x18) while the pile is lit, so the click activates
+    // the card in sight, and the pile's own top goes back after. Several: the click lists only those. The opponent's
+    // Graveyard, with nothing to activate, can still be looked through (See Details, bit 1: no light, 0x50A690).
+    let mut t = with_cards();
+    let to_grave = |p: u32, from: u32, seq: u32, at: u32, cid: u32| json!({ "type": 50, "cid": cid, "from": loc(p, from, seq, 10), "to": loc(p, 0x10, at, 1) });
+    t.events(&[to_grave(0, 2, 0, 0, 4100)]);
+    t.events(&[to_grave(0, 2, 0, 1, 4101)]);
+    t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 4, 1, 1), "to": loc(1, 0x10, 0, 1) })]);
+    let grave = CardCommand { command: 11, player: 0, zone: 0xE, index: 0 };
+    let buried = select_chain(1, false, json!([card_at(0, 0x10, 0, 4100)]));
+    let out = on_field(&mut t, &buried);
+    assert_eq!(lit(&out).0, [(0xE << 8, CONFIRM), (1 | 0xE << 8, 1 << 1)]);
+    let shown = client_commands(out);
+    let (0x18, [0, 0xE, uid, 0]) = shown[0] else { panic!("the usable card on top: {shown:?}") };
+    assert_eq!(t.command(grave), Some(Prompt::Answer(json!({ "type": 8, "index": 0 }))));
+    let after: Vec<_> = t.events(&[]).iter().map(cmd).collect();
+    let Some((_, [0, 0xE, top, 0])) = after.iter().find(|c| c.0 == 0x18) else { panic!("the pile's own top again: {after:?}") };
+    assert_ne!(*top, uid);
+    // Looking through the opponent's Graveyard goes back to the lit cards.
+    on_field(&mut t, &buried);
+    let Some(view) = t.command(CardCommand { command: 1, player: 1, zone: 0xE, index: 0 }) else { panic!("the view") };
+    assert_eq!(client_commands(view).last(), Some(&(0x37, [0, 1, 1, 0])));
+    assert_eq!(lit(&t.dialog_result(0).expect("the field again")).0[0], (0xE << 8, CONFIRM));
+    // Two usable cards: nothing raised, the list of both (newest first), and closing it goes back to the field.
+    let both = select_chain(1, false, json!([card_at(0, 0x10, 0, 4100), card_at(0, 0x10, 1, 4101)]));
+    let out = client_commands(on_field(&mut t, &both));
+    assert!(!out.iter().any(|c| c.0 == 0x18), "{out:?}");
+    let list = client_commands(t.command(grave).expect("the list"));
+    assert!(list.contains(&(0x3F2, [101, 100, 0, 0])) && list.contains(&(0x3F1, [0x4E, 0x4E, 0, 0])), "{list:?}");
+    assert_eq!(lit(&t.dialog_result(0).expect("the field again")).0[0], (0xE << 8, CONFIRM));
+    t.command(grave);
+    t.pick(1);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 8, "index": 0 }))));
+}
+
+#[test]
+fn a_deck_card_is_listed_before_it_is_activated() {
+    // A card nobody sees (an effect that activates from the Deck) lights the Deck; the click shows it, the pick activates.
+    let mut t = with_cards();
+    on_field(&mut t, &select_chain(1, false, json!([card_at(0, 1, 3, 4105)])));
+    let list = client_commands(t.command(CardCommand { command: 11, player: 0, zone: 0xD, index: 0 }).expect("the list"));
+    assert!(list.contains(&(0x3F2, [105, 0, 0, 0])) && list.contains(&(0x3F1, [0x4D, 0, 0, 0])), "{list:?}");
+    t.pick(0);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 8, "index": 0 }))));
+}
+
+#[test]
+fn a_card_with_two_effects_to_chain_asks_which() {
+    let mut t = with_cards();
+    let effect = |text: &str| { let mut c = card_at(0, 4, 2, 4100); c["description"] = json!(1); c["description_text"] = json!(text); c };
+    on_field(&mut t, &select_chain(1, false, json!([effect("Draw 1 card"), effect("Destroy 1 card")])));
+    let asked = t.command(CardCommand { command: 11, player: 0, zone: 2, index: 0 }).expect("which effect");
+    assert_eq!(server_texts(&asked).iter().map(|t| t.1.as_str()).collect::<Vec<_>>(), ["Draw 1 card", "Destroy 1 card"]);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 8, "index": 1 }))));
+}
+
+#[test]
+fn a_choice_from_the_hand_and_the_deck_never_mixes_them() {
+    // Red-Eyes Fusion's materials (a player's screenshot, 2026-12-16): the engine's order put the hand's and the Deck's
+    // copies side by side with nothing to tell them apart. The list goes place by place, the hand first, and 0x3F1 says
+    // where each card is (Konami's logs: 0xB the hand, 0xD the Deck; 0x40 is ours), which the connection DLL writes over it.
+    let mut t = with_cards();
+    let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1,
+        "selects": [card_at(0, 1, 0, 4105), card_at(0, 2, 0, 4100), card_at(0, 1, 1, 4106), card_at(0, 0x10, 0, 4107), card_at(0, 2, 1, 4101)] });
+    let out = client_commands(t.prompt(&select));
+    let four = |id: u32| out.iter().filter(|c| c.0 == id).flat_map(|c| c.1).take(5).collect::<Vec<_>>();
+    assert_eq!(four(0x3F2), [100, 101, 107, 105, 106]);
+    assert_eq!(four(0x3F1), [0x4B, 0x4B, 0x4E, 0x4D, 0x4D]);
 }
 
 #[test]
@@ -2807,6 +2950,7 @@ fn with_several_cards_able_a_piles_command_asks_which() {
         list.iter().map(cmd).collect::<Vec<_>>(),
         [
             (0x3EF, [2, 1, 0, 0]),
+            (0x3F1, [0x4C, 0x4C, 0, 0]),
             (0x3F2, [151, 150, 0, 0]),
             (0x3F3, [0, 0, 0, 0]),
             (0x3EC, [1, 0, 0, 0]),
@@ -3057,8 +3201,8 @@ fn a_cancelable_list_of_two_names_the_count_too() {
         "selects": [card_at(0, 2, 0, 4100), card_at(0, 2, 1, 4101)] });
     let out = listed(&mut t, &tribute);
     assert_eq!(out[0], (0x3EF, [2, 2, 0, 0]));
-    assert_eq!(out[4], (0x3ED, [1 << 28 | 18, 2 << 28, 1 << 28 | 592, 8 << 28 | 2]));
-    assert_eq!(out[5], (0x37, [0, 1, 1, 0]));
+    assert_eq!(out[5], (0x3ED, [1 << 28 | 18, 2 << 28, 1 << 28 | 592, 8 << 28 | 2]));
+    assert_eq!(out[6], (0x37, [0, 1, 1, 0]));
 }
 
 /// The client's monster zone 0 holds row 100 face-up attack and the CPU's zone 1 row 200 face-down defense.
@@ -3340,6 +3484,7 @@ fn cards_put_back_in_an_order_are_ordered_in_the_card_list() {
         client_commands(t.prompt(&sort)),
         [
             (0x3EF, [3, 3, 0, 0]),
+            (0x3F1, [0x4D, 0x4D, 0x4D, 0]),
             (0x3F2, [105, 106, 107, 0]),
             (0x3F3, [0, 0, 0, 0]),
             (0x3EC, [4, 0, 0, 0]),

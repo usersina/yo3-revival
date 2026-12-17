@@ -67,7 +67,17 @@ monster, Spell and Trap you put on the field (a prompt, then a click on a free z
 default (Semi Auto Cancel) it asks whenever a card of yours could respond (a summon, an attack, a monster destroyed, a
 phase's effects such as Stardust Dragon returning in the End Phase) and skips only the quiet moments (the end of your
 opponent's Main Phase, the Battle Step); Manual asks at all of those too, and Auto Cancel at none. Holding the left mouse
-button makes the game ask anyway, holding the right one skips. To stop and look at the field even when nothing can be
+button makes the game ask anyway, holding the right one skips.
+
+When the game asks, every card you can activate lights up where it is: in your hand, on the field, or the Graveyard or
+banished pile it is in. **Click a lit card to activate it, or right-click to pass**; a line at the top says what you would
+be chaining to. If one card in your Graveyard can be used, it shows on top of the pile; if several can, clicking the pile
+lists just those. You can open any other pile while you decide.
+
+When a list of cards does open, each card has its place written over it (**Hand**, **Deck**, **Graveyard**…), with the cards
+in your hand first.
+
+To stop and look at the field even when nothing can be
 activated, click the left mouse button three times quickly on the duel field while the duel plays (clicks on the chat
 window, the card text or the top bar don't count; the Activation Message descriptions in
 DUEL OPTIONS say so too): at the next chance to respond the game asks "No card or effect can be activated right now.

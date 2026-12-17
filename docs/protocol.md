@@ -2447,8 +2447,9 @@ at EVENT_PREDRAW of their turn, with a draw to make, LP of 1000 or less, a card 
 MSG_SELECT_YESNO with a description of the engine's own (pseudo card code `0x7FF00000`, string 0), which the engine adds as
 `description_text`. It reaches the client as the Yes/No dialog (kind `YES_NO`, 'Use now?' with the server's line under it, through the
 connection DLL's server texts, see Option texts). Yes: MSG_HINT SELECTMSG with string 1 (`hint_text`) and a MSG_SELECT_CARD of one of each name
-in the Deck as the card list titled with that text; the pick goes to the Deck's top (`Duel.MoveToDeckTop`, which sends no message, as
-with Heart of the Cards: the client just sees the draw) and the draw takes it; the skill is then used up. No: asked again at the next draw.
+in the Deck as the card list titled with that text; the Deck is shuffled (MSG_SHUFFLE_DECK, whose
+animation the client plays: the Deck was looked through; since 2026-12-17) and the pick goes on its top (`Duel.MoveToDeckTop`, which
+sends no message) and the draw takes it; the skill is then used up. No: asked again at the next draw.
 Duels between players, events and the Ultimate Match's computer match give no skill (`duel.rs` `destiny_draw_applies`); the duel check's
 `YO3_CHECK_SKILLS=1` gives it to the client's side. The duel's chat gets a line at its start (`engine::DESTINY_NOTE`, as the anime note does).
 With the player's Destiny cards (the Destiny tag, `card_tags::destiny_cids`: the tagged cards the duel's Deck holds, by Konami
@@ -2547,9 +2548,10 @@ Ritual banner: see "Tributes and a Ritual's Levels picked by clicks" below.
   gives CARD_Prop rows four at a time (`+0x9BC`, read by getCardInfo `0x4C78A0`), `0x3F3` a mark per card four at a
   time (`+0xE6C`: bit 15 the opponent's card, low bits icons: bit n draws `CardAttr` frame `en`, the field, hand, Deck, Graveyard
 and banished icons among them; none marks a pick); `0x3F0` gives u32 values four at a
-  time (`+0x2B0`, low 31 bits kept). `0x3F1` (1009) is not needed: Konami sent each card's place there (0 field, `0xB`
+  time (`+0x2B0`, low 31 bits kept). `0x3F1` (1009): Konami sent each card's place there (0 field, `0xB`
   hand, `0xC` extra, `0xD` deck, `0xE` graveyard, `0xF` banished, `+0x80` the opponent's), the pop keeps it at `+0x760`,
-  and only the pick sender `0x521CC0` touches it, writing the pick order into its high byte; nothing shows it. The kind sets how many picks
+  and only the pick sender `0x521CC0` touches it, writing the pick order into its high byte; no game code shows it. Ours sends
+  it again, and the connection DLL shows it (see "The card list's places" below). The kind sets how many picks
   OK needs (`0x4C72D0`): 1–5, `0x48`, `0x4B` none; 6–`0x26` all of max; `0x27`–`0x47`, `0x4A` one. A non-zero message
   builds the dialog's text from `0x3EC {entries}` and `0x3ED {entry ×4}` (`0x519870`); an entry is kind << 28 | value:
   1 a text of the duel prompt table, 2 a line break, 5 a card name by Konami id (`0x5374B0`) put into the text's
@@ -2718,6 +2720,17 @@ MSG_ATTACK (processor.cpp `DamageStep`), which shows the attack as any other. Co
 `an_attack_an_effect_makes_is_aimed_from_its_monster_on_the_field`, scenario `soul_energy_maxs_attack_is_aimed_from_obelisk_on_the_field`
 (`tests/field_picks.rs`). Status: **confirmed** (code and tests; live below).
 
+**The card list's places** (2026-12-17; a player couldn't tell which of Red-Eyes Fusion's materials were in the hand and
+which in the Deck). `card_list` (`prompts.rs`) groups the cards by place: hand, field, Graveyard, banished, Deck, Extra
+Deck, the player's before the opponent's in each. Between `0x3EF` and `0x3F2` it sends `0x3F1` with Konami's own values and
+`0x40` added (ours: "label this one", so a server that sends none, or a pile's view, whose title names it, leaves the cards
+bare). As the list's movie gets its cards, the DLL reads the places at `+0x760` and loads a movie of its own into the dialog
+(`tools/mod/card-places.h`, `flash/card-places`), which writes Hand, Deck, Graveyard… over each card in the game's language
+and follows the list as it scrolls; the bar under the name stays the game's own, blue for the player's card and red for the
+opponent's. Only the place is named, never a position in it: the engine's prompt lists a Deck in order, and a number would
+tell it. Status: **confirmed** (contract test `a_choice_from_the_hand_and_the_deck_never_mixes_them`; live under Wine
+2026-12-17: Red-Eyes Fusion's materials as Hand, Hand, Deck, Deck, Deck).
+
 **Tributes and a Ritual's Levels picked by clicks** (`translate/field_picks.rs`). The card list doesn't say where a card
 is: a Ritual's Tributes from the hand and the field were a blind pick (a player, 2026-12-10, Chaos Form). The client
 has the original's way, every piece of it confirmed in code and now used together:
@@ -2878,6 +2891,28 @@ it is a free-chain window with no chain, chain's end or summon marking it). Live
 the turn's start asked "Activate the effect of a card?" at level 3 under the default option; Yes searched a Giant Orc.
 
 On the levels (client behaviour confirmed: only three bands are observable, below 2 (0 and 1 act the same), 2–3 (the same), 4 and up; which windows the original judged "low priority" is Konami-server-only; `spe_count` is not a client field).
+
+**Chains answered on the field** (`translate/chain_field.rs`, 2026-12-17; before, the Yes/No and then the card list). The
+question is still the Effect dialog's command, with 1 in its fourth parameter, which the game doesn't read (`0x514C0C`
+reads three): only the client knows the player's option and mouse buttons. The connection DLL (`chain-field.h`) sees that
+command first and asks the game's own check (`0x4C5560`, given the level). Hidden: the game goes on and its dialog answers
+No. Shown: no dialog is made, and the game's answer sender (`0x521A70`) sends `DLGResult 2`. The server then lights each card
+that can be activated (Confirm, command 4 mode 4), a pile's on the pile, under the Ritual banner (kind 14, no stars, its
+count one past them so it never closes itself, `0x4C6D00`), which names the card chained to and says how to pass. A click
+activates; the field's right-click (other flag 6, `duelRequestName 5`) passes; every other pile can be looked through. The
+only usable card of a Graveyard is put on top of it (as a lone pick is, above); of several, and for a Deck or Extra Deck
+card, the click lists the usable ones; a card with two effects asks which by their texts. The banner closes with `0x2B`. A
+forced chain of several is asked on the field at once, with no right-click. A chance with a card that can't be clicked (an
+Xyz material) keeps the dialog and the list, and so does a client whose DLL doesn't know the mark.
+Three things the DLL does around it, each seen to matter live: it masks the banner's empty star box away
+(`flash/chain-banner`), which covered the opponent's field; it reads the duel option `auto_focus` as off while such a
+question is up (`0x50B46F`), as the game moved the pointer onto the first Set Trap under a click already on its way and
+activated it; and the field's mouse handler (`0x50B700`) ignores a button's release when its press began before the question,
+as the end of the "ask me" hold over a card activated it. Status: **confirmed** (contract tests `a_chain_chance_is_answered_on_the_field`,
+`a_forced_chain_of_several_is_clicked_on_the_field`, `a_graveyard_effect_is_activated_on_its_lit_pile`,
+`a_deck_card_is_listed_before_it_is_activated`, `a_card_with_two_effects_to_chain_asks_which`; the duel check tries every
+click; live under Wine 2026-12-17 under Semi Auto Cancel; Manual and Auto Cancel, a forced chain and the two-effect choice not
+seen live).
 
 **Stopping on request** (EDOPro's "always chain": `duelclient.cpp` MSG_SELECT_CHAIN, system strings 201 "No card or
 effect can be activated right now." and 202 "Check the field?"; never by default, as Manual would then ask at every

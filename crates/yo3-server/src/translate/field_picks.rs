@@ -118,14 +118,7 @@ impl Translator {
         if cmd.command != menu::CONFIRM {
             return None;
         }
-        // A field card comes from its own slot, index 0 (see `listed`), a pile's at index 0.
-        let (zone, index) = match (cmd.zone, cmd.index) {
-            (z @ 1..=4, 0) => (0, z as usize),
-            (z @ 6..=9, 0) => (5, z as usize - 5),
-            (z, _) if z >= zone::EXTRA => (z, 0),
-            (z, i) => (z, i as usize),
-        };
-        let key = table_place(cmd.player, zone, index);
+        let key = super::chain_field::click_key(&cmd);
         let ask = Ask::lenient(m).ok()??;
         let cards = pick_candidates(&ask)?;
         // Only a card that can still be picked (`open_picks`), or a picked one to take back.
@@ -415,7 +408,7 @@ impl Translator {
 
     /// The Graveyard's own top card back on top of the pile `card` lies in (GraveTop of the top card's uid), after a card
     /// under it was shown there ([`grave_shown`](Self::grave_shown)) and given back.
-    fn grave_top_back(&self, card: &Loc) -> Option<Message> {
+    pub(super) fn grave_top_back(&self, card: &Loc) -> Option<Message> {
         let place = self.engine_place(card).filter(|p| p.zone == zone::GRAVE)?;
         let top = self.sides[place.player as usize].zones.get(&zone::GRAVE)?.last()?;
         Some(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, top.uid, 0]))
@@ -423,7 +416,7 @@ impl Translator {
 
     /// A Graveyard card under the pile's top given its own face-up object on the top (GraveTop, as a target's lock-on
     /// does): the pile shows the card a click there picks. None for the top card (it has its object) or another place.
-    fn grave_shown(&self, card: &Loc) -> Option<Message> {
+    pub(super) fn grave_shown(&self, card: &Loc) -> Option<Message> {
         let place = self.engine_place(card).filter(|p| p.zone == zone::GRAVE)?;
         let pile = self.sides[place.player as usize].zones.get(&zone::GRAVE)?;
         let c = pile.get(place.index).filter(|_| place.index + 1 < pile.len())?;

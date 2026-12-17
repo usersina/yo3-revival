@@ -20,6 +20,10 @@ flash-movies.h:
                right-click hint, and a right-click to the Tag dialog (tools/mod/card-tags.h), carried by the DLL
   info-tags    the card info panel's tags: pills with their names above the card's ATK/DEF line (tools/mod/card-tags.h),
                carried by the DLL
+  card-places  the duel's card list: each card's place (Hand, Deck, Graveyard) above it (tools/mod/card-places.h),
+               carried by the DLL
+  chain-banner the banner over a chain answered on the field: the Ritual banner without its empty star box
+               (tools/mod/card-places.h), carried by the DLL
 
 Usage:
   make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -47,7 +51,8 @@ HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
 MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("type-list", "yo3_type_list_swf"),
           ("type-filter", "yo3_type_filter_swf"), ("card-tags", "yo3_card_tags_swf"), ("tag-filter", "yo3_tag_filter_swf"),
-          ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf")]
+          ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf"),
+          ("card-places", "yo3_card_places_swf"), ("chain-banner", "yo3_chain_banner_swf")]
 
 
 def tag(code, body):

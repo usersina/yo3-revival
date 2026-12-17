@@ -287,13 +287,19 @@ impl Translator {
     /// The Select dialog for one card's several effects (#98), each labelled by its text through the DLL, under "Select
     /// effect to activate.": None for more than the dialog's labels or an effect with no text (the card list then asks).
     pub(super) fn worded_effects(&mut self, texts: &[Option<&str>], kind: u64, action: u64, candidates: Vec<usize>) -> Option<Vec<Message>> {
+        let out = self.effect_labels(texts)?;
+        self.asking = Asking::Steps(Steps::Effects { kind, action, candidates });
+        Some(out)
+    }
+
+    /// The Select dialog of a card's effects by their texts; None when one has none, or there are more than its labels.
+    pub(super) fn effect_labels(&mut self, texts: &[Option<&str>]) -> Option<Vec<Message>> {
         if texts.is_empty() || texts.len() > SELECT_MAX || texts.iter().any(|t| t.is_none_or(str::is_empty)) {
             return None;
         }
         let mut out = vec![];
         let labels: Vec<u32> = texts.iter().map(|t| self.text(&mut out, &shortened(t.unwrap_or_default(), LABEL_CHARS)) | dialog::LISTED).collect();
         out.extend(select_dialog(&labels, text::SELECT_EFFECT));
-        self.asking = Asking::Steps(Steps::Effects { kind, action, candidates });
         Some(out)
     }
 
@@ -564,8 +570,8 @@ impl Translator {
     }
 
     /// MSG_SELECT_CHAIN {spe_count, forced, hint_timing, selects}: the question shows the cards, names the chain's last
-    /// link, and says how much it matters, so the player's Activation Message option decides whether it shows. A forced
-    /// chain of several goes straight to the card list, of one needs no choice.
+    /// link, and says how much it matters, so the player's Activation Message option decides whether it shows; shown, it is
+    /// asked on the field (`chain_field`). A forced chain of several goes straight there, of one needs no choice.
     pub(super) fn chain_chance(&mut self, m: &Json, chain: &SelectChain) -> Prompt {
         let selects = &chain.selects;
         let forced = chain.forced;
@@ -604,7 +610,11 @@ impl Translator {
         }
         self.pending = Some(m.clone());
         self.picks.clear();
-        self.chain_list = forced;
+        let on_field = self.chain_fits_field(chain);
+        self.chain_list = forced && !on_field;
+        if forced && on_field {
+            return Prompt::Client(self.chain_field(chain));
+        }
         if forced {
             return Prompt::Client(self.card_list(&CardList::chain(m), Some(text::SELECT_EFFECT)));
         }
@@ -612,15 +622,7 @@ impl Translator {
         let mut out = self.pile_views_under_question();
         out.push(command(cmd::LIST_BEGIN, [rows.len() as u32, 0, dialog::WITH_CARDS, 0]));
         out.extend(fours(cmd::LIST_ROWS, &rows));
-        let entries = match &self.chaining {
-            Some(link) => {
-                let spell_trap = link.loc.location == loc::SZONE;
-                let text = if spell_trap { text::CHAIN_CARD } else { text::CHAIN_EFFECT };
-                vec![entry::TEXT | text, entry::CARD_NAME | link.loc.cid.unwrap_or(0) as u32]
-            }
-            None => vec![entry::TEXT | text::ACTIVATE_CARD],
-        };
-        out.extend(message(&entries));
+        out.extend(message(&self.chain_question()));
         let timing = chain.hint_timing | chain.hint_timing_other;
         // EDOPro's own client stops by default whenever a card counted in spe_count could be activated (duelclient.cpp,
         // MSG_SELECT_CHAIN), so the game's default Semi Auto Cancel may skip only the windows that hold nothing a player
@@ -639,7 +641,10 @@ impl Translator {
         } else {
             dialog::LEVEL_PHASE
         };
-        out.push(Cmd::Dialog { kind: dialog::EFFECT, message: dialog::FROM_ENTRIES, param: level }.message());
+        // Marked for the connection DLL: shown, the question is asked on the field instead (`chain_field`). The game reads
+        // no fourth parameter (0x514C0C), so a client without that DLL code shows the dialog, then the list.
+        let place = if on_field { dialog::ON_FIELD } else { 0 };
+        out.push(command(cmd::DIALOG, [dialog::EFFECT, dialog::FROM_ENTRIES, level, place]));
         Prompt::Client(out)
     }
 
@@ -679,7 +684,9 @@ impl Translator {
             }
             self.staged = Some(rows.len());
         }
+        let places: Vec<u32> = selects.iter().map(|loc| self.list_place(loc)).collect();
         out.push(command(cmd::LIST_BEGIN, [selects.len() as u32, max, 0, 0]));
+        out.extend(fours(cmd::LIST_PLACES, &places));
         out.extend(fours(cmd::LIST_ROWS, &rows));
         out.extend(fours(cmd::LIST_MARKS, &marks));
         // A list that needs several picks says how many (min == max here): the hint alone left a player of Magical Hats
@@ -762,28 +769,36 @@ impl Translator {
         }
     }
 
-    /// Where a card list puts a card: as the field lies from the player's seat, top to bottom (the opponent's Spell &
-    /// Trap row, their monsters, the player's monsters, the player's Spell & Trap row), each row left to right (the
-    /// opponent's zones are mirrored: their zone 0 is on the player's right), the Field Spells at their rows' ends;
-    /// then the cards off the field (hand, piles) in the engine's order, except the Graveyards and then the banished
-    /// piles: the player's, then the opponent's, each newest first (the pile's top on the left), as the player asked
-    /// (2026-12-05). The engine's order (the
-    /// player's cards first, each side by zone number) didn't match the field, so two Set cards in a list couldn't be told
-    /// apart.
+    /// Where a card of a card list is, for its label (command 0x3F1, [`cmd::LIST_PLACES`]).
+    fn list_place(&self, loc: &Loc) -> u32 {
+        let Some(place) = self.engine_place(loc) else { return 0 };
+        let zone = if place.zone <= zone::FIELD_SPELL { list::IN_FIELD } else { place.zone };
+        list::LABELLED | zone | if place.player == CPU { list::THEIRS } else { 0 }
+    }
+
+    /// Where a card list puts a card: place by place, so a choice from several never mixes them (Red-Eyes Fusion's
+    /// hand and Deck cards came interleaved, two copies of one card side by side, 2026-12-16): the hands, the field,
+    /// the Graveyards, the banished cards, then the Decks and Extra Decks, each the player's first. The field's cards
+    /// go as it lies from the player's seat, top to bottom (the opponent's Spell & Trap row, their monsters, the
+    /// player's monsters, the player's Spell & Trap row), each row left to right (the opponent's zones are mirrored:
+    /// their zone 0 is on the player's right), the Field Spells at their rows' ends: the engine's order (the player's
+    /// cards first, each side by zone number) didn't match the field, so two Set cards in a list couldn't be told apart.
+    /// The Graveyards and banished piles go newest first (the pile's top on the left), as the player asked (2026-12-05);
+    /// the hands and Decks in the engine's order.
     pub(super) fn field_order(&self, loc: &Loc, engine: usize) -> (u32, usize) {
-        let place = self.engine_place(loc);
-        if let Some(p) = place.as_ref().filter(|p| matches!(p.zone, zone::GRAVE | zone::REMOVED)) {
-            let pile = if p.zone == zone::GRAVE { 5 } else { 7 };
-            return (pile + (p.player == CPU) as u32, usize::MAX - p.index);
-        }
-        let Some(place) = place.filter(|p| p.zone <= zone::FIELD_SPELL) else { return (4, engine) };
+        let Some(place) = self.engine_place(loc) else { return (u32::MAX, engine) };
         let theirs = place.player == CPU;
         let (row, x) = match place.zone {
-            zone::FIELD_SPELL => (if theirs { 0 } else { 3 }, 5),
-            z if z >= 5 => (if theirs { 0 } else { 3 }, if theirs { 4 - (z - 5) } else { z - 5 }),
-            z => (if theirs { 1 } else { 2 }, if theirs { 4 - z } else { z }),
+            zone::HAND => (0, engine),
+            zone::GRAVE => (6, usize::MAX - place.index),
+            zone::REMOVED => (8, usize::MAX - place.index),
+            zone::DECK => (10, engine),
+            zone::EXTRA => (12, engine),
+            zone::FIELD_SPELL => return (if theirs { 2 } else { 5 }, 5),
+            z if z >= 5 => return (if theirs { 2 } else { 5 }, if theirs { 4 - (z - 5) } else { z - 5 } as usize),
+            z => return (if theirs { 3 } else { 4 }, if theirs { 4 - z } else { z } as usize),
         };
-        (row, x as usize)
+        (row + theirs as u32, x)
     }
 
     /// A dialog closed (duelRequestName 4 {DLGResult}): the engine response for the pending question (the button: 1
@@ -838,12 +853,19 @@ impl Translator {
             Asking::Steps(steps) => return self.step_result(steps, count),
             Asking::Surrender => return self.surrender_answer(count == 1),
             Asking::SurrenderEarly => return self.surrender_answer(false),
-            Asking::PileView { looking: true } => {
+            Asking::Chain(step) => return self.chain_step_result(step, count),
+            Asking::PileView { from: ViewedFrom::Chain } => {
+                // A pile's view opened while a chain chance is on the field closed: the lit cards again.
+                self.picks.clear();
+                let chain: SelectChain = typed(self.pending.as_ref()?);
+                return Some(Prompt::Client(self.chain_field(&chain)));
+            }
+            Asking::PileView { from: ViewedFrom::Look } => {
                 // A pile's view opened while looking at the field closed: the look again.
                 self.picks.clear();
                 return Some(Prompt::Client(self.look_at_field()));
             }
-            Asking::PileView { looking: false } => {
+            Asking::PileView { from: ViewedFrom::Prompt } => {
                 // A pile's view closed: the prompt it was opened from, again.
                 self.picks.clear();
                 let m = self.pending.clone()?;
@@ -872,6 +894,14 @@ impl Translator {
         // Prompts answered in a dialog or the card list; the others (a command map's, the zones') aren't.
         if matches!(ask, Ask::IdleCmd(_) | Ask::BattleCmd(_) | Ask::Place(_) | Ask::Disfield(_) | Ask::Counter(_) | Ask::RockPaperScissors(_)) {
             return None;
+        }
+        // The connection DLL, in the chain question's place: it shows, so the field asks it (`chain_field`).
+        if let Ask::Chain(c) = &ask
+            && count == chain_field::SHOWN_ON_FIELD
+            && !self.chain_list
+            && self.chain_fits_field(c)
+        {
+            return Some(Prompt::Client(self.chain_field(c)));
         }
         let m = self.pending.take()?;
         // A chance with cards answered: the player's stop (`chain_chance`) is used up.

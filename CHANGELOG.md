@@ -13,6 +13,16 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Chain on the field.** When you can respond, the cards you can activate light up where they are: click one to activate
+  it, or right-click to pass. No more Yes/No and then a list. An effect in the Graveyard lights the pile: a single usable
+  card shows on top, and of several a click lists just those. How often the game asks is still your Activation Message
+  option.
+- **Card lists say where each card is.** Hand, Deck, Graveyard and the rest are written over each card, with your hand
+  first, so Red-Eyes Fusion's materials in your hand and your Deck are no longer mixed up.
+- Destiny Draw shuffles your Deck before the card you chose goes on top.
+
 ## v0.1.63 (2026-12-16)
 
 - **Revival Season** is now available and selected by default in Settings → Singleplayer → Banlist. Unlimited and

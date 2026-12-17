@@ -18,6 +18,8 @@ use crate::ocg::{Response, battle, hint, hintmsg, idle, loc, msg, pos, reason, r
 use crate::wire::{Cmd, INFINITY_FROM, OPEN, LP_BEYOND, LP_SHOWN_MAX, shown_lp, Place, SURRENDERED, SURRENDER_TURN, Target, cmd, dialog, entry, flag, list, menu, mode, move_place, result, table_place, text, zone};
 
 mod answers;
+pub(crate) mod chain_field;
+use chain_field::ChainStep;
 mod cpu;
 mod events;
 mod field_picks;
@@ -458,8 +460,10 @@ enum Asking {
     Choice { kind: u64, action: u64, candidates: Vec<usize> },
     /// A direct attack waiting for the client's Yes: its engine response.
     DirectAttack(Json),
-    /// A pile's view: closing it sends the prompt again, or the look at the field it was opened from (`looking`).
-    PileView { looking: bool },
+    /// A pile's view: closing it goes back to what it was opened from.
+    PileView { from: ViewedFrom },
+    /// A chain chance answered by clicking the cards that can be activated (`chain_field`).
+    Chain(ChainStep),
     /// The stop's look at the field (EDOPro's Yes to "Check the field?", `look_at_field`): the duel waits with the piles
     /// clickable; the field's right-click asks the question again.
     Looking,
@@ -479,6 +483,17 @@ enum Asking {
     SurrenderEarly,
     /// A choice the client's dialogs can't make in one window, asked in steps (#16): see [`Steps`].
     Steps(Steps),
+}
+
+/// What a pile's view was opened from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ViewedFrom {
+    /// The prompt, asked again once the view closes.
+    Prompt,
+    /// The stop's look at the field (`look_at_field`).
+    Look,
+    /// A chain chance on the field (`chain_field`).
+    Chain,
 }
 
 /// Where a choice asked in several windows stands. Each step is a dialog the client has: the engine's prompt stays

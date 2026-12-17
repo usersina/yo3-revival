@@ -2,6 +2,7 @@
 #define YO3_DUEL_OBSERVER_H
 #include "duel-snapshot.h"
 #include "chain-stop.h"
+#include "chain-field.h"
 static struct { uint32_t schema,sequence,inventory,stats,scene; DWORD started; int active; } duel_pending;
 /* Issue #11: the server ends the batch of the player it waits on with engine command 0x5F1 {seq}
  * (crates/yo3-server/src/clock.rs, SETTLE). The scene pops a command only when the ones before it have played
@@ -137,6 +138,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
         duel_settle.seq=params[0];duel_settle.scene=(uint32_t)(uintptr_t)scene;duel_settle.started=GetTickCount();duel_settle.active=1;
         return;
     }
+    if(chain_field_command(id,params)) return;
     ((void (__attribute__((fastcall)) *)(unsigned,uint32_t *,void *))game_address(0x514290))(id,params,scene);
 }
 static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_update(void *scene,void *unused) {

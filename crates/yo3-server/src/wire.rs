@@ -171,6 +171,10 @@ pub mod cmd {
         CARD_LIST = 0x37,
         LIST_BEGIN = 0x3EF,
         LIST_VALUES = 0x3F0,
+        /// Where each of the card list's cards is, four at a time (`list::IN_FIELD`): the engine keeps them at
+        /// `+0x760` (pop 0x522A50) and no game code shows them; the connection DLL labels the cards with them
+        /// (`tools/mod/card-places.h`).
+        LIST_PLACES = 0x3F1,
         LIST_ROWS = 0x3F2,
         LIST_MARKS = 0x3F3,
         MESSAGE_LENGTH = 0x3EC,
@@ -339,6 +343,10 @@ pub mod dialog {
         LEVEL_EVENT = 3,
         LEVEL_PHASE = 1,
         LEVEL_UNFIT = 0,
+        /// The dialog command's fourth parameter, which the game doesn't read, on a chain question that can be answered
+        /// on the field: where the player's option would show it, the connection DLL answers 2 in its place
+        /// (`tools/mod/chain-field.h`, `translate/chain_field.rs`).
+        ON_FIELD = 1,
         /// The option list (DuelSelectDialog 0x4C5750): the 0x3F0 values up to 0x3EF's count, each a duel prompt text
         /// listed with bit 15, at most four (0x4C5880); DLGResult the value's index (0x4C5B20).
         SELECT = 4,
@@ -381,6 +389,13 @@ pub mod list {
     named! { u32;
         /// A list mark: the opponent's card (dlg_cardlist.swf). The low bits add icons, meaning unknown.
         OPPONENTS = 0x8000,
+        /// A card's place in command 0x3F1, as Konami's logs give it: 0 on the field, else its client zone (0xB the hand,
+        /// 0xC the Extra Deck, 0xD the Deck, 0xE the Graveyard, 0xF banished), and 0x80 for the opponent's. LABELLED is
+        /// ours, on every card the connection DLL labels (`tools/mod/card-places-logic.h`), so it never labels a card by a
+        /// place no one sent; a pile's view, whose title names the pile, sends none.
+        IN_FIELD = 0,
+        THEIRS = 0x80,
+        LABELLED = 0x40,
         /// Card list kinds by the picks OK needs (0x4C72D0): none, all `max`, one.
         PICK_ANY = 1,
         PICK_ALL = 6,

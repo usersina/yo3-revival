@@ -540,6 +540,41 @@ pub(super) fn look_words(lang: u32) -> &'static str {
     }
 }
 
+/// The second line of a chain chance's banner (`chain_field`), in the game's language as [`hint_words`] picks it: what to
+/// click, and how to pass unless the chain is forced. The game has no such text: the original asked in a dialog. The
+/// banner shows two lines of 418 pixels (about 64 Latin characters, 26 wide ones), so each is one line.
+pub(super) fn chain_words(lang: u32, forced: bool) -> &'static str {
+    match (lang, forced) {
+        (0, false) => "光るカードをクリックで発動、右クリックでパス。",
+        (0, true) => "先に発動する光るカードをクリック。",
+        (2, false) => "Leuchtende Karte anklicken: aktivieren. Rechtsklick: passen.",
+        (2, true) => "Klicke auf die Karte, deren Effekt zuerst aktiviert wird.",
+        (3, false) => "Clic sur une carte illuminée : l'activer. Clic droit : passer.",
+        (3, true) => "Cliquez sur la carte dont l'effet s'active en premier.",
+        (4, false) => "Clicca una carta illuminata per attivarla; tasto destro: passa.",
+        (4, true) => "Clicca sulla carta il cui effetto si attiva per primo.",
+        (5, false) => "Clic en una carta iluminada: activarla. Clic derecho: pasar.",
+        (5, true) => "Haz clic en la carta cuyo efecto se activa primero.",
+        (6, false) => "빛나는 카드 클릭: 발동, 오른쪽 클릭: 넘기기",
+        (6, true) => "먼저 발동할 빛나는 카드를 클릭하세요.",
+        (_, false) => "Click a lit card to activate it, or right-click to pass.",
+        (_, true) => "Click the lit card whose effect activates first.",
+    }
+}
+
+/// The banner's first line in answer to a card (`%s`): the game's own question names the card too but takes two lines.
+pub(super) fn chain_to_words(lang: u32) -> &'static str {
+    match lang {
+        0 => "「%s」にチェーンしますか？",
+        2 => "An \"%s\" anketten?",
+        3 => "Chaîner à \"%s\" ?",
+        4 => "Incatenare a \"%s\"?",
+        5 => "¿Encadenar a \"%s\"?",
+        6 => "\"%s\"에 체인하시겠습니까?",
+        _ => "Chain to \"%s\"?",
+    }
+}
+
 /// How many characters fit on one of the Select dialog's labels (one line; live, 57 of Pyramid Energy's 61 showed).
 pub(super) const LABEL_CHARS: usize = 56;
 

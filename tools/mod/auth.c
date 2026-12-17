@@ -232,6 +232,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "npc-chat.h"
 #include "tag-hall.h"
 #include "card-tags.h"
+#include "card-places.h"
 #include "npc-duel-log.h"
 #include "rental-return.h"
 #include "web-links.h"
@@ -312,6 +313,8 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     duel_numbers_install(); /* an infinite ATK shows as "\u221e"; before the UI probe, which watches the Flash calls through it */
     language_install(); /* a language the game has no files for plays in English (#108); never a reason to refuse */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
+    if (!chain_field_install()) starter_log("[YO3 MOD] chain on the field: the mouse code is not the expected one; the pointer moves to the first card\r\n");
+    card_places_install(); /* the card list's cards labelled by where they are; after card_tags_install */
     card_text_more = card_tags_text;   /* the card text's line of the card's tags (card-profile.h's wrap) */
     card_table_seen = card_tags_table_seen;
     tag_slide_install(); /* tag duels' partner swap slides the cards (#97); another build swaps without it */

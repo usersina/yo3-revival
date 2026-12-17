@@ -17,6 +17,17 @@ impl Translator {
             Ask::Card(c) if self.asking == Asking::FieldTarget => return self.unreachable_targets(c),
             Ask::Card(c) if matches!(self.asking, Asking::EffectTarget(_)) => return self.unreachable_effect_targets(c),
             Ask::Tribute(_) | Ask::Sum(_) | Ask::Card(_) | Ask::UnselectCard(_) if matches!(self.asking, Asking::FieldPicks { .. }) => return self.unreachable_field_picks(&ask),
+            Ask::Chain(c) if self.asking == Asking::Chain(ChainStep::Field) => return self.unreachable_chain(c),
+            Ask::Chain(c) if !c.selects.is_empty() && !self.chain_list && self.chain_fits_field(c) => {
+                // Both ways the client may go: the dialog and its list, and the field (the connection DLL's answer).
+                let mut missing = self.unreachable_choices(&ask);
+                let mut field = self.clone();
+                match field.dialog_result(chain_field::SHOWN_ON_FIELD) {
+                    Some(Prompt::Client(_)) => missing.extend(field.unreachable_chain(c)),
+                    _ => missing.push("the chain on the field".into()),
+                }
+                return missing;
+            }
             _ => return self.unreachable_choices(&ask),
         };
         let mut reachable: Vec<Json> = vec![];
@@ -226,6 +237,34 @@ impl Translator {
             if t.finish() != Some(Prompt::Answer(Response::Card(Some(picks.clone())).json())) {
                 missing.push(format!("the picks {picks:?} finished with the right-click"));
             }
+        }
+        missing
+    }
+
+    /// [`unreachable_answers`] for a chain chance on the field: each card that can be activated, clicked where it is (and
+    /// picked in its pile's list, and its effect in the Select dialog), and the right-click passing.
+    pub(super) fn unreachable_chain(&self, chain: &SelectChain) -> Vec<String> {
+        let mut missing = vec![];
+        for (i, e) in chain.selects.iter().enumerate() {
+            let place = self.engine_place(&e.loc);
+            let mut t = self.clone();
+            let mut last = place.and_then(|p| t.command(CardCommand { command: menu::CONFIRM, player: p.player, zone: p.zone, index: if p.zone == zone::HAND { p.index as u32 } else { 0 } }));
+            if let Asking::Chain(ChainStep::Listing(cards)) = &t.asking {
+                let at = cards.iter().position(|c| c.contains(&i)).unwrap_or(0);
+                let shown = t.list_order.iter().position(|&o| o == at).unwrap_or(at);
+                t.pick(shown as u32);
+                last = t.dialog_result(1);
+            }
+            if let Asking::Chain(ChainStep::Effects(at)) = &t.asking {
+                let label = at.iter().position(|&a| a == i).unwrap_or(0);
+                last = t.dialog_result(label as u32);
+            }
+            if last != Some(Prompt::Answer(Response::Chain(Some(i)).json())) {
+                missing.push(format!("selects[{i}] (chain on the field)"));
+            }
+        }
+        if !chain.forced && self.clone().finish() != Some(Prompt::Answer(Response::Chain(None).json())) {
+            missing.push("passing the chain (right-click)".into());
         }
         missing
     }
