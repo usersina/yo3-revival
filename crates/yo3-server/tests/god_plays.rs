@@ -64,3 +64,96 @@ fn millennium_revelation_and_ra_make_7999_atk() {
     play(&mut s, &[Attack(ra)]);
     assert_eq!(s.lp(1), 0, "{}", s.context());
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Wicked Gods (their manga versions).
+
+const AVATAR: &str = "The Wicked Avatar";
+const DREADROOT: &str = "The Wicked Dreadroot";
+const ERASER: &str = "The Wicked Eraser";
+
+/// [`field`] with more of the player's side set up.
+fn wicked(hand: &[&str], mine: &[(&str, yo3_server::engine::SpawnPlace)], theirs: &[&str]) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    if !dir.join("vendor/BabelCDB/cards-unofficial.cdb").is_file() { return None }
+    let filler = card("Feral Imp");
+    let spawns: Vec<Spawn> = hand.iter().map(|n| Spawn { team: 0, place: Hand, cid: card(n) })
+        .chain(mine.iter().map(|(n, place)| Spawn { team: 0, place: *place, cid: card(n) }))
+        .chain(theirs.iter().map(|n| Spawn { team: 1, place: Monster, cid: card(n) })).collect();
+    let mut s = Scenario::start_rule(&dir, Revival::GraveyardIsGraveyard, true, 7, 8000, [(&[filler; 40], &[]), (&[filler; 40], &[])], &spawns).unwrap();
+    to_my_second_turn(&mut s);
+    Some(s)
+}
+
+/// "When this card is sent to the Graveyard, Send all cards on the field to the Graveyard": from the hand too.
+#[test]
+fn eraser_discarded_from_the_hand_clears_the_field() {
+    let Some(mut s) = wicked(&["Hand Destruction", ERASER], &[], &["Blue-Eyes White Dragon", "Summoned Skull"]) else { return };
+    s.prefer(&[(0, card(ERASER))]);
+    s.run(&[Activate(card("Hand Destruction"))]).unwrap();
+    assert_eq!(s.count(0, "grave", card(ERASER)), 1, "{}", s.context());
+    assert_eq!((s.count(1, "mzone", card("Blue-Eyes White Dragon")), s.count(1, "mzone", card("Summoned Skull"))), (0, 0), "{}", s.context());
+    play(&mut s, &[]);
+}
+
+/// Eraser's fall clears the field and the anime Call of the Haunted brings all three back: 4000 + 4001 + 0 damage, to an
+/// empty field.
+#[test]
+fn eraser_then_call_of_the_haunted_win_with_the_three_wicked_gods() {
+    let Some(mut s) = wicked(&["Hand Destruction", "Call of the Haunted", ERASER], &[(AVATAR, Grave), (DREADROOT, Grave)], &["Blue-Eyes White Dragon"]) else { return };
+    s.prefer(&[(0, card(ERASER)), (0, card("Feral Imp"))]);
+    s.run(&[Activate(card("Hand Destruction"))]).unwrap();
+    eprintln!("after the discard: {}", s.context());
+    s.prefer(&[(0, card(AVATAR)), (0, card(DREADROOT)), (0, card(ERASER))]);
+    s.prefer_most(true);
+    s.run(&[Activate(card("Call of the Haunted"))]).unwrap();
+    assert_eq!((s.attack_of(0, card(AVATAR)), s.attack_of(0, card(DREADROOT))), (Some(4001), Some(4000)), "{}", s.context());
+    play(&mut s, &[Attack(card(DREADROOT)), Attack(card(AVATAR))]);
+    assert_eq!(s.lp(1), 0, "{}", s.context());
+}
+
+/// Fiend's Sanctuary's Token has the opponent's LP as ATK, and Avatar 1 more: its attack is the duel.
+#[test]
+fn avatar_and_fiends_sanctuary_win_in_one_attack() {
+    let Some(mut s) = wicked(&["Fiend's Sanctuary"], &[(AVATAR, Monster)], &[]) else { return };
+    s.run(&[Activate(card("Fiend's Sanctuary"))]).unwrap();
+    assert_eq!(s.attack_of(0, card(AVATAR)), Some(8001), "{}", s.context());
+    play(&mut s, &[Attack(card(AVATAR))]);
+    assert_eq!(s.lp(1), 0, "{}", s.context());
+}
+
+/// Chameleon Colors: "While there is a Field Spell on the field, the equipped monster can attack directly"; Divine Relic
+/// Mjollnir: it attacks twice. Dreadroot's 4000, twice, past any monster.
+#[test]
+fn dreadroot_attacks_directly_twice_with_chameleon_colors_and_mjollnir() {
+    let Some(mut s) = wicked(&["Chameleon Colors", "Kabuki Stage - The Rough Seas"], &[(DREADROOT, Monster), ("Divine Relic Mjollnir", SpellSet)], &["Blue-Eyes White Dragon"]) else { return };
+    let dreadroot = card(DREADROOT);
+    s.prefer(&[(0, dreadroot)]);
+    s.run(&[Activate(card("Kabuki Stage - The Rough Seas")), Activate(card("Chameleon Colors")), Activate(card("Divine Relic Mjollnir"))]).unwrap();
+    play(&mut s, &[Attack(dreadroot)]);
+    eprintln!("after one attack: {}", s.context());
+    play(&mut s, &[Attack(dreadroot)]);
+    assert_eq!(s.lp(1), 0, "{}", s.context());
+}
+
+/// Soul Barter sends Eraser away for another monster of the Graveyard: the field is cleared, then Dreadroot comes.
+#[test]
+fn soul_barter_trades_eraser_for_dreadroot_on_a_cleared_field() {
+    let Some(mut s) = wicked(&["Soul Barter"], &[(ERASER, Monster), (DREADROOT, Grave)], &["Blue-Eyes White Dragon", "Summoned Skull"]) else { return };
+    s.prefer(&[(0, card(ERASER)), (0, card(DREADROOT))]);
+    s.run(&[Activate(card("Soul Barter"))]).unwrap();
+    eprintln!("after Soul Barter: {}", s.context());
+    assert_eq!(s.count(1, "mzone", card("Blue-Eyes White Dragon")), 0, "{}", s.context());
+    assert_eq!(s.count(0, "mzone", card(DREADROOT)), 1, "{}", s.context());
+    play(&mut s, &[]);
+}
+
+/// Fiend's Sanctuary alone, on an empty field: the Token may attack the turn it comes, with the opponent's LP as ATK.
+#[test]
+fn fiends_sanctuary_alone_wins_on_an_empty_field() {
+    let Some(mut s) = wicked(&["Fiend's Sanctuary"], &[], &[]) else { return };
+    s.run(&[Activate(card("Fiend's Sanctuary"))]).unwrap();
+    let token = s.state()[0]["mzone"].as_array().unwrap().iter().find(|m| m["attack"] == 8000).unwrap_or_else(|| panic!("{}", s.state()))["cid"].as_u64().unwrap() as u16;
+    play(&mut s, &[Attack(token)]);
+    assert_eq!(s.lp(1), 0, "{}", s.context());
+}
