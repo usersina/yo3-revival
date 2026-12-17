@@ -17,6 +17,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **The official God decks have anime lists.** With anime cards on, Obelisk, Slifer and The Winged Dragon of Ra on Load Deck's
   Official tab are new decks built on their anime effects. With them off, they are the decks you know.
+- **Nine more official decks**, the most famous of the era: Exodia, Toon, Harpie Lady, Chaos, Lightsworn, Gladiator Beast,
+  Six Samurai, Monarchs and Zombies, on Load Deck's Official tab.
 - **Fiend's Sanctuary is limited to 1** in Revival Season: with anime cards on, its Token can win the duel by itself. A deck
   with more copies needs a change before its next duel.
 
