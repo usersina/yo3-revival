@@ -942,7 +942,8 @@ impl World {
         let bought = player.decks.iter().filter_map(|&id| self.structure_decks.iter().chain(&self.recipe_decks).find(|s| s.deck.id == id)?.item);
         // Our official decks (`engine/added/decks/`): every player holds them, on the Official tab of a launcher that wrote
         // their recipes (an older launcher's catalogue has no row there, which the tab skips).
-        let ours = self.added.official_decks.iter().map(yo3_data::added::OfficialDeck::item);
+        // With anime cards on, a deck with an anime list shows that list instead (the choice is made at sign-in).
+        let ours = yo3_data::added::official_decks_for(&self.added.official_decks, self.settings.now().anime_cards).map(yo3_data::added::OfficialDeck::item);
         self.free_items.iter().chain(&self.official_items).copied().chain(bought).chain(ours).collect()
     }
 }

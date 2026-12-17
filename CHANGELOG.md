@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **The official God decks have anime lists.** With anime cards on, Obelisk, Slifer and The Winged Dragon of Ra on Load Deck's
+  Official tab are new decks built on their anime effects. With them off, they are the decks you know.
+
 ## v0.1.64 (2026-12-17)
 
 - **Chain on the field.** When you can respond, the cards you can activate light up where they are: click one to activate

@@ -1288,7 +1288,8 @@ launcher's copy when one exists (`tools/mod/added-cards-logic.h`, `yo3_added_pac
 deck of `engine/added/decks/` (slot N): the recipe `data/recipe/<900+N>.y3d` (a Structure Deck's recipe, preset 15,
 with its own `deck_id`, `name_id`/`discription_id` texts 24200 + 2N and + 1 as digit strings, `pbin_no`, cards), the
 catalogue row 3000 + N (kind 5, `a` the recipe id) and the texts (`yo3_data::added::official_deck_files`,
-`catalogue_file`, `text_files`). The server sets row 3000 + N in every player's items (`World::granted_items`); an
+`catalogue_file`, `text_files`). The server sets row 3000 + N in every player's items (`World::granted_items`; of a deck and its
+anime list, `anime_of`, only the one for the `anime-cards` setting); an
 older launcher's catalogue has no row there, which the tab skips. Status: confirmed (live, hand-made); contract
 `deck_contract.rs` `every_player_holds_our_official_decks`, `yo3-data` `official_decks_are_recipes_with_a_catalogue_row_and_texts`.
 

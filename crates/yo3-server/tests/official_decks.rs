@@ -1,6 +1,6 @@
 //! Our official decks (`engine/added/decks/`, Load Deck's Official tab): each one is a deck a player may duel with, so it
 //! passes the server's deck check under the login banlist, Revival Season (sizes, the Extra Deck's placement, the banlist's limits, cards
-//! the engine has), and no two share a name. Skipped without the game or the engine.
+//! the engine has), and no two share a name; an anime list is checked with anime cards on. Skipped without the game or the engine.
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
@@ -18,7 +18,6 @@ fn every_official_deck_passes_the_deck_check_under_the_login_banlist() {
     let mut cfg = yo3_server::Config::ephemeral(root.clone());
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
-    world.settings.set("anime-cards", "off").unwrap();
     // The login banlist is the server's default, Revival Season (banlists::BUILT_IN), not the game's Season 16.
     let regulation = world.settings.now().login_regulation;
     assert_eq!(world.banlists.iter().find(|(id, _)| *id == regulation).map(|(_, n)| n.as_str()), Some(yo3_server::banlists::BUILT_IN_NAME));
@@ -27,7 +26,8 @@ fn every_official_deck_passes_the_deck_check_under_the_login_banlist() {
     let mut problems = vec![];
     let mut names = HashSet::new();
     for d in &decks {
-        if !names.insert(d.name.clone()) {
+        world.settings.set("anime-cards", if d.anime_of.is_some() { "on" } else { "off" }).unwrap();
+        if !names.insert((d.name.clone(), d.anime_of.is_some())) {
             problems.push(format!("{}: a second deck of that name", d.name));
         }
         let deck = world.place_deck(&yo3_server::front::Deck { id: d.recipe_id(), name: d.name.clone(), main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });

@@ -128,6 +128,18 @@ pub struct OfficialDeck {
     pub main: Vec<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra: Vec<u16>,
+    /// The slot of the deck this one takes the place of while the server plays anime cards: a list built on anime effects,
+    /// shown only then ([`official_decks_for`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anime_of: Option<u16>,
+}
+
+/// The official decks a player sees with anime cards on or off: an anime list in place of its deck, or the deck alone.
+pub fn official_decks_for(decks: &[OfficialDeck], anime: bool) -> impl Iterator<Item = &OfficialDeck> {
+    decks.iter().filter(move |d| match d.anime_of {
+        Some(_) => anime,
+        None => !(anime && decks.iter().any(|other| other.anime_of == Some(d.slot))),
+    })
 }
 
 /// The official decks' recipe ids (`data/recipe/<id>.y3d`): past the game's (1-219).
@@ -166,6 +178,9 @@ pub fn check_official_decks(decks: &[OfficialDeck]) -> Result<(), String> {
         }
         if !(40..=60).contains(&d.main.len()) || d.extra.len() > 15 {
             return Err(format!("official deck {} ({}): {} main and {} extra cards (40-60, at most 15)", d.slot, d.name, d.main.len(), d.extra.len()));
+        }
+        if d.anime_of.is_some_and(|of| !decks.iter().any(|o| o.slot == of && o.anime_of.is_none())) {
+            return Err(format!("official deck {} ({}): the deck it is the anime list of is not one", d.slot, d.name));
         }
     }
     Ok(())
@@ -1947,7 +1962,7 @@ mod tests {
         files.insert("data/recipe/15.y3d".into(), yo3_proto::frame(&recipe.encode()));
         let empty = with_texts(&[0u8; 8], &[]).unwrap();
         for lang in LANGUAGES { files.insert(format!("data/text/txttbl_{lang}.bin"), empty.clone()); }
-        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9] };
+        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9], anime_of: None };
         let added = Added { official_decks: vec![deck.clone()], ..Default::default() };
         let read = |name: &str| files.get(name).cloned();
         let out: HashMap<String, Vec<u8>> = catalogue_file(&read, &added).unwrap().into_iter()
@@ -1973,6 +1988,9 @@ mod tests {
         assert!(with_recipe_catalogue(&taken, std::slice::from_ref(&deck)).unwrap_err().contains("not free"));
         assert!(check_official_decks(&[deck.clone(), deck.clone()]).is_err());
         assert!(check_official_decks(&[OfficialDeck { main: vec![7; 39], ..deck.clone() }]).is_err());
+        let anime = OfficialDeck { slot: 4, anime_of: Some(3), ..deck.clone() };
+        assert!(check_official_decks(&[deck.clone(), anime.clone()]).is_ok());
+        assert!(check_official_decks(&[anime]).is_err(), "an anime list of no deck");
         assert!(catalogue_file(&read, &Added::default()).unwrap().is_empty());
     }
 

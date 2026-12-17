@@ -87,7 +87,7 @@ OUT = os.path.join(ENGINE, 'added-cards.json')
 NPCS = os.path.join(ENGINE, 'added', 'npcs')     # one file per NPC: tools/engine/npcs.py
 AVATAR_ITEMS = os.path.join(ENGINE, 'added', 'avatar-items.json')
 DECKS = os.path.join(ENGINE, 'added', 'decks')     # one file per official deck: NN-name.json (docs/npc-decks.md)
-DECK_FIELDS = {'$schema', 'name', 'description', 'deck', 'extra'}
+DECK_FIELDS = {'$schema', 'name', 'description', 'deck', 'extra', 'anime_of'}
 FORMAT = 'yo3-added-cards'
 STAT_MAX = 0x1FE * 10  # nine bits of tens; 0x1FF is the client's "?"
 FIRST_ROW = 4834
@@ -697,10 +697,11 @@ def client_card_names(rows):
 
 def official_decks(rows, cards):
     """engine/added/decks/NN-name.json as yo3_data::added::OfficialDeck: slot NN, name, description, main and extra as
-    CARD_Prop rows. Raises SystemExit naming every problem (a field, an unknown or anime-only card, a size)."""
+    CARD_Prop rows. `anime_of`: the slot of the deck it replaces with anime cards on, so it may have anime-only cards.
+    Raises SystemExit naming every problem (a field, an unknown or anime-only card, a size)."""
     by_name = client_card_names(rows)
     added = {c['name']: c['row'] for c in cards if not c.get('anime_only')}
-    anime = {c['name'] for c in cards if c.get('anime_only')}
+    anime = {c['name']: c['row'] for c in cards if c.get('anime_only')}
     out, problems, slots = [], [], set()
     for file in sorted(os.listdir(DECKS)):
         if not file.endswith('.json'):
@@ -721,6 +722,8 @@ def official_decks(rows, cards):
             lists[key] = []
             for name in d.get(key, []):
                 row = by_name.get(name, added.get(name))
+                if row is None and 'anime_of' in d:
+                    row = anime.get(name)
                 if row is None:
                     problems.append(f'{where}: {name!r} ' + ('is anime-only' if name in anime else 'is no card the server knows (a game card by the client\'s spelling: tools/engine/card-pool.py)'))
                 else:
@@ -730,6 +733,8 @@ def official_decks(rows, cards):
         deck = {'slot': int(head), 'name': d['name'], 'description': d['description'], 'main': lists['deck']}
         if lists['extra']:
             deck['extra'] = lists['extra']
+        if 'anime_of' in d:
+            deck['anime_of'] = d['anime_of']
         out.append(deck)
     if problems:
         raise SystemExit('engine/added/decks:\n  ' + '\n  '.join(problems))
