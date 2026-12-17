@@ -75,6 +75,7 @@ In the story each of these exists once: the gods, the Signer Dragons and the Cri
 | Yubel - Terror Incarnate | Yubel's second form. |
 | Yubel - The Ultimate Nightmare | Yubel's last form. |
 | Exodia Necross | Exodia brought back: there is one. |
+| Clear Wing Synchro Dragon | Yugo's dragon in ARC-V: one, like the Signer Dragons. |
 
 ## Limited (1)
 
@@ -117,7 +118,6 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Time Seal | Shut a whole card type off for a turn or more: answerable, so one copy. |
 | Mirage of Nightmare | Draw engines. |
 | Reasoning | Draw engines. |
-| Destiny Draw | Draw engines. |
 | Chaos Emperor Dragon - Envoy of the End | Bosses that end a duel when they land, easy to reach in the era. |
 | Black Luster Soldier - Envoy of the Beginning | Bosses that end a duel when they land, easy to reach in the era. |
 | Dark Magician of Chaos | Bosses that end a duel when they land, easy to reach in the era. |
@@ -136,9 +136,7 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Witch of the Black Forest | Searches, loops and plus-ones that every deck of their kind would run three of. |
 | Sangan | Searches, loops and plus-ones that every deck of their kind would run three of. |
 | Rescue Cat | Searches, loops and plus-ones that every deck of their kind would run three of. |
-| Magician of Faith | Searches, loops and plus-ones that every deck of their kind would run three of. |
 | Cyber Jar | Searches, loops and plus-ones that every deck of their kind would run three of. |
-| Swap Frog | Searches, loops and plus-ones that every deck of their kind would run three of. |
 | Substitoad | Searches, loops and plus-ones that every deck of their kind would run three of. |
 | Armed Samurai - Ben Kei | Searches, loops and plus-ones that every deck of their kind would run three of. |
 | Sinister Serpent | Searches, loops and plus-ones that every deck of their kind would run three of. |
@@ -153,18 +151,14 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Right Arm of the Forbidden One | One each, as always. |
 | Right Leg of the Forbidden One | One each, as always. |
 | Foolish Burial | Searches that every deck of their kind runs. |
-| Reinforcement of the Army | Searches that every deck of their kind runs. |
 | One for One | Searches that every deck of their kind runs. |
 | Charge of the Light Brigade | Searches that every deck of their kind runs. |
 | Emergency Teleport | Searches that every deck of their kind runs. |
 | Future Fusion | Searches that every deck of their kind runs. |
 | Overload Fusion | Searches that every deck of their kind runs. |
-| Card Trooper | Searches that every deck of their kind runs. |
-| Elemental HERO Stratos | Engines of the era's strongest decks. |
 | Elemental HERO Absolute Zero | Engines of the era's strongest decks. |
 | Plaguespreader Zombie | Engines of the era's strongest decks. |
 | Infernity Launcher | Engines of the era's strongest decks. |
-| Gorz the Emissary of Darkness | Engines of the era's strongest decks. |
 | Dandylion | Engines of the era's strongest decks. |
 | Blackwing - Gale the Whirlwind | Engines of the era's strongest decks. |
 | Royal Oppression | Locks or swings that decide a duel when drawn. |
@@ -226,6 +220,13 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Infernalvania | Anime-only: destroys every monster for a Zombie discard, more than once. |
 | Monster Recovery | Its anime version always draws five. |
 | Five-Headed Dragon | Its anime version destroys every card the opponent controls when summoned. |
+| Red-Eyes Dark Dragoon | Negates a card, destroys and burns every turn, and no card effect targets or destroys it: one boss, not three. |
+| Elder Entity Norden | A free body and a free revival from one Instant Fusion. |
+| PSY-Framelord Omega | Takes a card from the opponent's hand every turn, on either turn. |
+| Solemn Strike | Stops any monster effect or Special Summon: one beside Solemn Judgment and three Solemn Warnings. |
+| Pot of Desires | Draw and revival power the era never had. |
+| Return of the Dragon Lords | A second Monster Reborn for the big Dragons, which already have the most support. |
+| Dragon Shrine | Searches that every deck of their kind runs. |
 
 ## Semi-Limited (2)
 
@@ -233,10 +234,16 @@ Strong but fair cards that would warp duels at three.
 
 | Card | Why |
 | --- | --- |
+| Destiny Draw | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
+| Magician of Faith | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
+| Swap Frog | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
+| Reinforcement of the Army | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
+| Card Trooper | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
+| Elemental HERO Stratos | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
+| Gorz the Emissary of Darkness | Eased from one for the older decks (2026-12-17): strong, but no more than the support added since. |
 | Ash Blossom & Joyous Spring | Stops the searches the era leans on, but it is a one-for-one trade. |
 | Mind Crush | Strong but fair. |
 | Allure of Darkness | Strong but fair. |
-| Call of the Haunted | Strong but fair. |
 | Burial from a Different Dimension | Strong but fair. |
 | Monster Gate | Strong but fair. |
 | The Transmigration Prophecy | Strong but fair. |
@@ -247,22 +254,13 @@ Strong but fair cards that would warp duels at three.
 | Blackwing - Blizzard the Far North | The Blackwings' and burn's engines: two keeps them strong. |
 | Destiny HERO - Malicious | Engines and toolbox monsters. |
 | Lonefire Blossom | Engines and toolbox monsters. |
-| Treeborn Frog | Engines and toolbox monsters. |
-| Debris Dragon | Engines and toolbox monsters. |
 | Goyo Guardian | Engines and toolbox monsters. |
-| Neo-Spacian Grand Mole | Engines and toolbox monsters. |
-| Tragoedia | Engines and toolbox monsters. |
-| Spirit Reaper | Engines and toolbox monsters. |
 | Mezuki | Engines and toolbox monsters. |
 | Lumina, Lightsworn Summoner | Engines and toolbox monsters. |
-| Summoner Monk | Engines and toolbox monsters. |
 | Mind Master | Engines and toolbox monsters. |
-| Chaos Sorcerer | Strong defence and removal. |
 | Gladiator Beast Gyzarus | Strong defence and removal. |
 | Gravity Bind | Strong defence and removal. |
 | Level Limit - Area B | Strong defence and removal. |
-| Swords of Revealing Light | Strong defence and removal. |
-| Scapegoat | Strong defence and removal. |
 | Brain Dragon | Anime-only: two more cards each Draw Phase. |
 | Command Silencer | Anime-only: negates an attack, ends the Battle Phase and draws. |
 | Twinkle Wall | Anime-only: negates an attack and locks the opponent's Spells and Traps for the turn. |
@@ -274,6 +272,19 @@ Strong but fair cards that would warp duels at three.
 | Doll Hammer | Its anime version draws two for one of your monsters. |
 | Formula Synchron | Its anime version draws a card every turn. |
 | Guarded Treasure | Its anime version draws a card more every turn. |
+| Ghost Ogre & Snow Rabbit | Answers from the hand for a deck that goes second: two, like Ash Blossom, so they help without filling every deck. |
+| Ghost Belle & Haunted Mansion | Answers from the hand for a deck that goes second: two, like Ash Blossom, so they help without filling every deck. |
+| Infinite Impermanence | Answers from the hand for a deck that goes second: two, like Ash Blossom, so they help without filling every deck. |
+| Twin Twisters | Two Spells or Traps for two cards: strong, and it answers True Light and Eternal Soul. |
+| Black Dragon Collapserpent | Engines and toolbox monsters: each replaces itself or brings its partner. |
+| White Dragon Wyverburster | Engines and toolbox monsters: each replaces itself or brings its partner. |
+| Eclipse Wyvern | Engines and toolbox monsters: each replaces itself or brings its partner. |
+| Tour Guide From the Underworld | Engines and toolbox monsters: each replaces itself or brings its partner. |
+| Pre-Preparation of Rites | Engines and toolbox monsters: each replaces itself or brings its partner. |
+| One Day of Peace | A card for each player and a turn without damage: fair, but three stall. |
+| Magician's Library | Anime-only: any Spell from the Deck, so a second copy of every Limited one. |
+| Spell Books from the Pot | Anime-only: three cards for both players. |
+| Card of Compensation | Anime-only: two cards for one discarded. |
 
 ## Free, though other lists restrict them
 
@@ -281,6 +292,16 @@ Their restriction elsewhere is for Xyz, Link or later decks, or they are good wi
 
 | Card | Why |
 | --- | --- |
+| Call of the Haunted | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Treeborn Frog | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Debris Dragon | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Neo-Spacian Grand Mole | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Tragoedia | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Spirit Reaper | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Summoner Monk | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Chaos Sorcerer | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Swords of Revealing Light | Freed for the older decks (2026-12-17): fair next to the support added since. |
+| Scapegoat | Freed for the older decks (2026-12-17): fair next to the support added since. |
 | Borreload Savage Dragon | No effect works here (both need a Link Monster). |
 | Mirror Force | Good cards, not format-warping: any deck may play three. |
 | Torrential Tribute | Good cards, not format-warping: any deck may play three. |

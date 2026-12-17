@@ -59,6 +59,7 @@ Yubel	1	one-of-a-kind	Jaden's other half: there is one, in each of its forms.
 Yubel - Terror Incarnate	1	one-of-a-kind	Yubel's second form.
 Yubel - The Ultimate Nightmare	1	one-of-a-kind	Yubel's last form.
 Exodia Necross	1	one-of-a-kind	Exodia brought back: there is one.
+Clear Wing Synchro Dragon	1	one-of-a-kind	Yugo's dragon in ARC-V: one, like the Signer Dragons.
 Pot of Greed	1	limited	Free card advantage; one copy is a fair luxury.
 Graceful Charity	1	limited	Free card advantage; one copy is a fair luxury.
 Last Turn	1	limited	A one-card gamble on a single monster fight: legitimate at one copy.
@@ -94,7 +95,6 @@ Imperial Order	1	limited	Shut a whole card type off for a turn or more: answerab
 Time Seal	1	limited	Shut a whole card type off for a turn or more: answerable, so one copy.
 Mirage of Nightmare	1	limited	Draw engines.
 Reasoning	1	limited	Draw engines.
-Destiny Draw	1	limited	Draw engines.
 Chaos Emperor Dragon - Envoy of the End	1	limited	Bosses that end a duel when they land, easy to reach in the era.
 Black Luster Soldier - Envoy of the Beginning	1	limited	Bosses that end a duel when they land, easy to reach in the era.
 Dark Magician of Chaos	1	limited	Bosses that end a duel when they land, easy to reach in the era.
@@ -113,9 +113,7 @@ Advanced Ritual Art	1	limited	Each warps the format at three (Makyura: Traps fro
 Witch of the Black Forest	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
 Sangan	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
 Rescue Cat	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
-Magician of Faith	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
 Cyber Jar	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
-Swap Frog	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
 Substitoad	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
 Armed Samurai - Ben Kei	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
 Sinister Serpent	1	limited	Searches, loops and plus-ones that every deck of their kind would run three of.
@@ -130,18 +128,14 @@ Left Leg of the Forbidden One	1	limited	One each, as always.
 Right Arm of the Forbidden One	1	limited	One each, as always.
 Right Leg of the Forbidden One	1	limited	One each, as always.
 Foolish Burial	1	limited	Searches that every deck of their kind runs.
-Reinforcement of the Army	1	limited	Searches that every deck of their kind runs.
 One for One	1	limited	Searches that every deck of their kind runs.
 Charge of the Light Brigade	1	limited	Searches that every deck of their kind runs.
 Emergency Teleport	1	limited	Searches that every deck of their kind runs.
 Future Fusion	1	limited	Searches that every deck of their kind runs.
 Overload Fusion	1	limited	Searches that every deck of their kind runs.
-Card Trooper	1	limited	Searches that every deck of their kind runs.
-Elemental HERO Stratos	1	limited	Engines of the era's strongest decks.
 Elemental HERO Absolute Zero	1	limited	Engines of the era's strongest decks.
 Plaguespreader Zombie	1	limited	Engines of the era's strongest decks.
 Infernity Launcher	1	limited	Engines of the era's strongest decks.
-Gorz the Emissary of Darkness	1	limited	Engines of the era's strongest decks.
 Dandylion	1	limited	Engines of the era's strongest decks.
 Blackwing - Gale the Whirlwind	1	limited	Engines of the era's strongest decks.
 Royal Oppression	1	limited	Locks or swings that decide a duel when drawn.
@@ -203,10 +197,23 @@ Silent Pain	1	limited	Anime-only: wipes the opponent's monsters and burns 1000 e
 Infernalvania	1	limited	Anime-only: destroys every monster for a Zombie discard, more than once.
 Monster Recovery	1	limited	Its anime version always draws five.
 Five-Headed Dragon	1	limited	Its anime version destroys every card the opponent controls when summoned.
+Red-Eyes Dark Dragoon	1	limited	Negates a card, destroys and burns every turn, and no card effect targets or destroys it: one boss, not three.
+Elder Entity Norden	1	limited	A free body and a free revival from one Instant Fusion.
+PSY-Framelord Omega	1	limited	Takes a card from the opponent's hand every turn, on either turn.
+Solemn Strike	1	limited	Stops any monster effect or Special Summon: one beside Solemn Judgment and three Solemn Warnings.
+Pot of Desires	1	limited	Draw and revival power the era never had.
+Return of the Dragon Lords	1	limited	A second Monster Reborn for the big Dragons, which already have the most support.
+Dragon Shrine	1	limited	Searches that every deck of their kind runs.
+Destiny Draw	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
+Magician of Faith	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
+Swap Frog	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
+Reinforcement of the Army	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
+Card Trooper	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
+Elemental HERO Stratos	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
+Gorz the Emissary of Darkness	2	semi	Eased from one for the older decks (2026-12-17): strong, but no more than the support added since.
 Ash Blossom & Joyous Spring	2	semi	Stops the searches the era leans on, but it is a one-for-one trade.
 Mind Crush	2	semi	Strong but fair.
 Allure of Darkness	2	semi	Strong but fair.
-Call of the Haunted	2	semi	Strong but fair.
 Burial from a Different Dimension	2	semi	Strong but fair.
 Monster Gate	2	semi	Strong but fair.
 The Transmigration Prophecy	2	semi	Strong but fair.
@@ -217,22 +224,13 @@ Blackwing - Kalut the Moon Shadow	2	semi	The Blackwings' and burn's engines: two
 Blackwing - Blizzard the Far North	2	semi	The Blackwings' and burn's engines: two keeps them strong.
 Destiny HERO - Malicious	2	semi	Engines and toolbox monsters.
 Lonefire Blossom	2	semi	Engines and toolbox monsters.
-Treeborn Frog	2	semi	Engines and toolbox monsters.
-Debris Dragon	2	semi	Engines and toolbox monsters.
 Goyo Guardian	2	semi	Engines and toolbox monsters.
-Neo-Spacian Grand Mole	2	semi	Engines and toolbox monsters.
-Tragoedia	2	semi	Engines and toolbox monsters.
-Spirit Reaper	2	semi	Engines and toolbox monsters.
 Mezuki	2	semi	Engines and toolbox monsters.
 Lumina, Lightsworn Summoner	2	semi	Engines and toolbox monsters.
-Summoner Monk	2	semi	Engines and toolbox monsters.
 Mind Master	2	semi	Engines and toolbox monsters.
-Chaos Sorcerer	2	semi	Strong defence and removal.
 Gladiator Beast Gyzarus	2	semi	Strong defence and removal.
 Gravity Bind	2	semi	Strong defence and removal.
 Level Limit - Area B	2	semi	Strong defence and removal.
-Swords of Revealing Light	2	semi	Strong defence and removal.
-Scapegoat	2	semi	Strong defence and removal.
 Brain Dragon	2	semi	Anime-only: two more cards each Draw Phase.
 Command Silencer	2	semi	Anime-only: negates an attack, ends the Battle Phase and draws.
 Twinkle Wall	2	semi	Anime-only: negates an attack and locks the opponent's Spells and Traps for the turn.
@@ -244,6 +242,29 @@ Card of Sanctity	2	semi	Its anime version refills both players to six cards.
 Doll Hammer	2	semi	Its anime version draws two for one of your monsters.
 Formula Synchron	2	semi	Its anime version draws a card every turn.
 Guarded Treasure	2	semi	Its anime version draws a card more every turn.
+Ghost Ogre & Snow Rabbit	2	semi	Answers from the hand for a deck that goes second: two, like Ash Blossom, so they help without filling every deck.
+Ghost Belle & Haunted Mansion	2	semi	Answers from the hand for a deck that goes second: two, like Ash Blossom, so they help without filling every deck.
+Infinite Impermanence	2	semi	Answers from the hand for a deck that goes second: two, like Ash Blossom, so they help without filling every deck.
+Twin Twisters	2	semi	Two Spells or Traps for two cards: strong, and it answers True Light and Eternal Soul.
+Black Dragon Collapserpent	2	semi	Engines and toolbox monsters: each replaces itself or brings its partner.
+White Dragon Wyverburster	2	semi	Engines and toolbox monsters: each replaces itself or brings its partner.
+Eclipse Wyvern	2	semi	Engines and toolbox monsters: each replaces itself or brings its partner.
+Tour Guide From the Underworld	2	semi	Engines and toolbox monsters: each replaces itself or brings its partner.
+Pre-Preparation of Rites	2	semi	Engines and toolbox monsters: each replaces itself or brings its partner.
+One Day of Peace	2	semi	A card for each player and a turn without damage: fair, but three stall.
+Magician's Library	2	semi	Anime-only: any Spell from the Deck, so a second copy of every Limited one.
+Spell Books from the Pot	2	semi	Anime-only: three cards for both players.
+Card of Compensation	2	semi	Anime-only: two cards for one discarded.
+Call of the Haunted	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Treeborn Frog	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Debris Dragon	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Neo-Spacian Grand Mole	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Tragoedia	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Spirit Reaper	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Summoner Monk	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Chaos Sorcerer	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Swords of Revealing Light	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
+Scapegoat	3	free	Freed for the older decks (2026-12-17): fair next to the support added since.
 Borreload Savage Dragon	3	free	No effect works here (both need a Link Monster).
 Mirror Force	3	free	Good cards, not format-warping: any deck may play three.
 Torrential Tribute	3	free	Good cards, not format-warping: any deck may play three.

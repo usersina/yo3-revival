@@ -514,6 +514,13 @@ YO3_DECKS=/path/to/decks YO3_DECKS_SHOWN=1 cargo nextest run -p yo3-server --tes
 
 `YO3_DECKS_SHOWN=1` leaves out the Xyz, Link and Pendulum Monsters the game can't show.
 
+**More plays for the older decks (2026-12-17).** The owner's recorded duels showed decks with the newer archetype support
+winning every finished duel against decks without it, so 44 generic cards came together (rows 8150-8193,
+`tests/more_plays.rs`), each with its place in the banlist decided in the same change. Do the same for every later staple:
+a strong card added without a row in `engine/added/banlist.tsv` is playable at three. Ten more were considered and wait for
+a scenario: Kuribandit, Fencing Fire Ferret, Fire Formation - Tenki, Leo, the Keeper of the Sacred Tree, Star Eater, Black
+Rose Moonlight Dragon, Ancient Pixie Dragon, Angel of Zera, Lost Wind and Backup Squad.
+
 ## How it reaches the game
 
 1. **The server** adds the rows after the game's own (`yo3_data::added`: `CardDb::add`), so decks, trunks, trades,

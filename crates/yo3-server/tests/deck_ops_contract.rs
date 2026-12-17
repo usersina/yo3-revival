@@ -41,21 +41,23 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
     let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
     assert_eq!(listed["ok"], true, "{listed}");
     let before = listed["decks"].as_array().map_or(0, Vec::len);
-    // Three Blue-Eyes and a Dark Magician by an alternate artwork's passcode, one unknown passcode, two Infinite
-    // Impermanences (a staple printed after the game, never added) and Linkuriboh (a Link Monster): each left out by name,
+    // Three Blue-Eyes and a Dark Magician by an alternate artwork's passcode, one unknown passcode, two Nibirus
+    // (a staple printed after the game, never added) and Linkuriboh (a Link Monster): each left out by name,
     // with why.
-    let ydk = "#main\n89631139\n89631139\n89631139\n46986414\n12345678\n10045474\n10045474\n#extra\n41999284\n!side\n";
+    let ydk = "#main\n89631139\n89631139\n89631139\n46986414\n12345678\n27204311\n27204311\n#extra\n41999284\n!side\n";
     let got = endpoint.decks(&session, &json!({ "op": "import", "name": "Dragons", "ydk": ydk })).await.unwrap();
     assert_eq!((got["ok"].as_bool(), got["deck"].as_str(), got["main"].as_u64()), (Some(true), Some("Dragons"), Some(4)), "{got}");
     assert_eq!(got["unknown"], json!([
         { "passcode": 12345678, "part": "main", "copies": 1, "reason": "passcodes no card data here knows" },
-        { "passcode": 10045474, "part": "main", "copies": 2, "name": "Infinite Impermanence", "reason": "printed after the game and not added to this server" },
+        { "passcode": 27204311, "part": "main", "copies": 2, "name": "Nibiru, the Primal Being", "reason": "printed after the game and not added to this server" },
         { "passcode": 41999284, "part": "extra", "copies": 1, "name": "Linkuriboh", "reason": "the game can't show Link Monsters" },
     ]), "{got}");
     // A short sentence for the launcher's notification, the list behind it by reason and part of the deck.
     assert_eq!(got["summary"], "Imported \"Dragons\" for Yugi: 4 + 0 + 0 cards. 4 cards left out.", "{got}");
     let details = got["details"].as_str().unwrap_or_default();
-    assert!(details.contains("Link Monsters, which the game can't show: 1 card\n  Extra Deck: Linkuriboh") && details.contains("Main Deck: Infinite Impermanence ×2"), "{details}");
+    assert!(details.contains("Link Monsters, which the game can't show: 1 card\n  Extra Deck: Linkuriboh") && details.contains("Main Deck: Nibiru, the Primal Being ×2"), "{details}");
+    // Cards the player doesn't hold, by their own names (they were looked up by row in a table of Konami ids).
+    assert_eq!(got["unowned"], json!([{ "name": "Blue-Eyes White Dragon", "copies": 3 }]), "{got}");
     let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
     assert_eq!(listed["decks"].as_array().map_or(0, Vec::len), before + 1, "{listed}");
     let out = endpoint.decks(&session, &json!({ "op": "export", "deck": "Dragons" })).await.unwrap();

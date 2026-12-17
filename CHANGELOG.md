@@ -43,6 +43,20 @@ Older entries describe their release at the time. For current setup, use the [RE
   Odd-Eyes Meteorburst Dragon, Clear Wing Synchro Dragon, Burning Soul and Jar of Avarice; and, with anime cards on,
   Magician's Library, Spell Books from the Pot, Card of Compensation and Heaven's Lost Property. Odd-Eyes Meteorburst
   Dragon can't bring back a Pendulum Monster, as the game has none.
+- **Importing a deck on a friend's server names the cards you don't hold correctly.** It listed other cards, or blanks.
+- **44 cards that give older decks more to do.** Tributes and Gods: Card Advance, Illusory Snatcher, Eidos the Underworld
+  Squire, The True Name, Back to the Front. Extra summons: Tour Guide From the Underworld, Goblindbergh, Tin Goldfish,
+  Kagetokage, Photon Thrasher, Fire Hand, Ice Hand. Chaos and Dragons: Lightpulsar Dragon, Darkflare Dragon, Eclipse
+  Wyvern, Black Dragon Collapserpent, White Dragon Wyverburster, Dragon Shrine, Return of the Dragon Lords, Divine Dragon
+  Lord Felgrand. Synchros: Vulcan the Divine, Coral Dragon, Mist Bird Clausolas, Armades, Beelze, Beelzeus, Azure-Eyes
+  Silver Dragon. Rituals: Pre-Preparation of Rites, Sprite's Blessing, Sauravis. Answers: Breakthrough Skill, Infinite
+  Impermanence, Ghost Ogre, Ghost Belle, Solemn Strike, Twin Twisters, Cosmic Cyclone, Swords of Burning Light. And Pot of
+  Desires, One Day of Peace, Thunder Short, Alexandrite Dragon, Megalosmasher X and Phantom Gryphon.
+- **Revival Season is kinder to older decks.** Back to three: Treeborn Frog, Call of the Haunted, Swords of Revealing
+  Light, Scapegoat, Spirit Reaper, Summoner Monk, Debris Dragon, Chaos Sorcerer, Tragoedia and Neo-Spacian Grand Mole. Up
+  to two: Swap Frog, Gorz, Card Trooper, Elemental HERO Stratos, Reinforcement of the Army, Magician of Faith and Destiny
+  Draw. Down to one: Red-Eyes Dark Dragoon (the official Red-Eyes deck now has one). The strongest new cards start at one or two: see the
+  [banlist](docs/banlist.md). A deck with more copies than that needs a change before its next duel.
 
 ## v0.1.63 (2026-12-16)
 
