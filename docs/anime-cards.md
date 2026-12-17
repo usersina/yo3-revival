@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 868 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 874 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -383,11 +383,13 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Ancient Gear Hunting Hound | 511001539 |  |
 | Ancient Gear Reborn | 511001542 |  |
 | Ancient Gear Statue | 500000006 |  |
+| Ancient Pixie Dragon | 511002202 |  |
 | Andro Sphinx | 513000028 |  |
 | Anti-Magic Arrows | 513000121 |  |
 | Ape Fighter | 511001396 |  |
 | Ape Magician | 511001395 |  |
 | Apparition | 100000502 |  |
+| Apple Magician Girl | 511600048 |  |
 | Apple of Enlightenment | 100000545 |  |
 | Arcana Force 0 - The Fool | 511016002 |  |
 | Arcana Force EX - The Dark Ruler | 511005639 |  |
@@ -423,6 +425,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Black Garden | 511014000 | makes Rose Token |
 | Black Illusion | 100000536 |  |
 | Black Mamba | 511002282 |  |
+| Black Rose Moonlight Dragon | 511002831 |  |
 | Black-Winged Dragon | 511027112 |  |
 | Blackboost | 810000051 |  |
 | Blackwing - Aurora the Northern Lights | 511002602 |  |
@@ -814,6 +817,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | King's Knight | 511001594 |  |
 | Kuribabylon | 511000150 |  |
 | Kuribah | 511000153 |  |
+| Kuribandit | 511000149 |  |
 | Kuribee | 511000151 |  |
 | Kuribeh | 511000152 |  |
 | Kuriboh | 511002854 |  |
@@ -830,6 +834,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Legendary Knight Critias | 170000203 |  |
 | Legendary Knight Hermos | 170000204 | names other anime cards |
 | Legendary Knight Timaeus | 170000202 |  |
+| Lemon Magician Girl | 511600049 |  |
 | Level Eater | 511013018 |  |
 | Level Modulation | 511756003 |  |
 | Liberty at Last! | 511002574 |  |
@@ -848,6 +853,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Long-Tailed Black Horse | 100001005 |  |
 | Lord Gaia the Fierce Knight | 511600047 | names other anime cards |
 | Lord of the Red | 511002050 |  |
+| Lost Wind | 511247005 |  |
 | Lullaby of Obedience | 511000168 |  |
 | Machine Angel Absolute Ritual | 511600133 |  |
 | Machine Conversion Factory | 511002415 |  |
@@ -1281,7 +1287,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,969 of 6,874 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1342,6 +1348,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Ancient Gear Tanker | added card (#75) |
 | Ancient Gear Wyvern | added card (#75) |
 | Angel O1 | added card (#75) |
+| Angel of Zera | added card (#75) |
 | Animadorned Archosaur | added card (#75) |
 | Ankuriboh | added card (#75) |
 | Annihilator Archfiend | added card (#75) |
@@ -1432,6 +1439,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | B.E.S. Blaster Cannon Core | added card (#75) |
 | B.E.S. Derringer Core | added card (#75) |
 | Back to the Front | added card (#75) |
+| Backup Squad | added card (#75) |
 | Baku the Beast Ninja | added card (#75) |
 | Banishment of the Darklords | added card (#75) |
 | Barrier of the Voiceless Voice | added card (#75) |
@@ -1446,6 +1454,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Beginning Knight | added card (#75) |
 | Beginning of Heaven and Earth | added card (#75) |
 | Berfomet the Mythical King of Phantom Beasts | added card (#75) |
+| Berry Magician Girl | added card (#75) |
 | Berserk Archfiend | added card (#75) |
 | Berserkion the Electromagna Warrior | added card (#75) |
 | Beta Evolution Pill - Ultranscendance | added card (#75) |
@@ -1555,6 +1564,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Chimera the King of Phantom Beasts | added card (#75) |
 | Chimeratech Megafleet Dragon | added card (#75) |
 | Chimeratech Rampage Dragon | added card (#75) |
+| Chocolate Magician Girl | added card (#75) |
 | Chronicle Magician | added card (#75) |
 | Chronicle Sorceress | added card (#75) |
 | Chronicler of Nephthys | added card (#75) |
@@ -1863,6 +1873,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Feast of the Wild LV5 | added card (#75) |
 | Feedback Warrior | added card (#75) |
 | Felis, Lightsworn Archer | added card (#75) |
+| Fencing Fire Ferret | added card (#75) |
 | Fenrir the Nordic Wolf | added card (#75) |
 | Fiend Piece Golem | added card (#75) |
 | Fiend Reflection of the Millennium | added card (#75) |
@@ -1872,6 +1883,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Fighting Flame Swordsman | added card (#75) |
 | Final Light | added card (#75) |
 | Fire Ejection | added card (#75) |
+| Fire Formation - Tenki | added card (#75) |
 | Fire Hand | added card (#75) |
 | Fish Sonar | added card (#75) |
 | Fishborg Archer | added card (#75) |
@@ -2129,6 +2141,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | King Beast Barbaros | added card (#75) |
 | King's Resonance | added card (#75) |
 | King's Sarcophagus | added card (#75) |
+| Kiwi Magician Girl | added card (#75) |
 | Knight Armed Dragon, the Armored Knight Dragon | added card (#75) |
 | Koa'ki Meiru Overload | added card (#75) |
 | Koa'ki Meiru Prototype | added card (#75) |
@@ -2159,6 +2172,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Legendary Lord Six Samurai - Shi En | added card (#75) |
 | Legendary Secret of the Six Samurai | added card (#75) |
 | Legion the Fiend Jester | added card (#75) |
+| Leo, the Keeper of the Sacred Tree | added card (#75) |
 | Leraje the God of Archery | added card (#75) |
 | Level Resist Wall | added card (#75) |
 | Life Extreme | added card (#75) |
@@ -2274,6 +2288,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Merciless Scorpion of Serket | added card (#75) |
 | Metal Illusionist | added card (#75) |
 | Metalzoa X | added card (#75) |
+| Metamorphosed Insect Queen | added card (#75) |
 | Metaphys Armed Dragon | added card (#75) |
 | Metaphys Daedalus | added card (#75) |
 | Metaphys Horus | added card (#75) |
@@ -2301,6 +2316,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Mirror Mage of the Ice Barrier | added card (#75) |
 | Mirror Resonator | added card (#75) |
 | Mirror Swordknight | added card (#75) |
+| Miscellaneousaurus | added card (#75) |
 | Mischief of the Yokai | added card (#75) |
 | Mist Bird Clausolas | added card (#75) |
 | Mitsu the Insect Ninja | added card (#75) |
@@ -2388,6 +2404,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Palladium Oracle Mahad | added card (#75) |
 | Palladium Oracle Mana | added card (#75) |
 | Pantheism of the Monarchs | added card (#75) |
+| Parasite Paranoid | added card (#75) |
 | Parl, Hermit of Dark World | added card (#75) |
 | Particle Fusion | added card (#75) |
 | Penguin Ninja | added card (#75) |
@@ -2619,6 +2636,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Soul Resonator | added card (#75) |
 | Soul Scissors | added card (#75) |
 | Soul Servant | added card (#75) |
+| Souleating Oviraptor | added card (#75) |
 | Soulicer Crystal | added card (#75) |
 | Soundproofed | added card (#75) |
 | Speaker for the Ice Barriers | added card (#75) |
@@ -2638,6 +2656,7 @@ Every other card of the game (5,956 of 6,855 in `engine/anime/cards.tsv`) has no
 | Sprite's Blessing | added card (#75) |
 | Stairway to a Fabled Realm | added card (#75) |
 | Stand-Off | added card (#75) |
+| Star Eater | added card (#75) |
 | Stardust Dragon - Victim Sanctuary | added card (#75) |
 | Stardust Illumination | added card (#75) |
 | Stardust Synchron | added card (#75) |

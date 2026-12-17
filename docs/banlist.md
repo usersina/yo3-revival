@@ -280,6 +280,9 @@ Strong but fair cards that would warp duels at three.
 | White Dragon Wyverburster | Engines and toolbox monsters: each replaces itself or brings its partner. |
 | Eclipse Wyvern | Engines and toolbox monsters: each replaces itself or brings its partner. |
 | Tour Guide From the Underworld | Engines and toolbox monsters: each replaces itself or brings its partner. |
+| Miscellaneousaurus | Protects your Dinosaurs and then brings any of them from the Deck. |
+| Kuribandit | A Spell or Trap of your choice, and up to five cards in the Graveyard. |
+| Fire Formation - Tenki | A search that stays on the field, as Reinforcement of the Army. |
 | Pre-Preparation of Rites | Engines and toolbox monsters: each replaces itself or brings its partner. |
 | One Day of Peace | A card for each player and a turn without damage: fair, but three stall. |
 | Magician's Library | Anime-only: any Spell from the Deck, so a second copy of every Limited one. |

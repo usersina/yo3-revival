@@ -52,6 +52,10 @@ Older entries describe their release at the time. For current setup, use the [RE
   Silver Dragon. Rituals: Pre-Preparation of Rites, Sprite's Blessing, Sauravis. Answers: Breakthrough Skill, Infinite
   Impermanence, Ghost Ogre, Ghost Belle, Solemn Strike, Twin Twisters, Cosmic Cyclone, Swords of Burning Light. And Pot of
   Desires, One Day of Peace, Thunder Short, Alexandrite Dragon, Megalosmasher X and Phantom Gryphon.
+- **19 more.** The five other Magician Girls (Apple, Berry, Chocolate, Kiwi, Lemon); Miscellaneousaurus and Souleating
+  Oviraptor for Dinosaurs; Parasite Paranoid and Metamorphosed Insect Queen for Insects; Fencing Fire Ferret and Fire
+  Formation - Tenki for Beast-Warriors; the Synchros Leo, Star Eater, Black Rose Moonlight Dragon, Ancient Pixie Dragon and
+  Angel of Zera; Kuribandit, Lost Wind and Backup Squad.
 - **Revival Season is kinder to older decks.** Back to three: Treeborn Frog, Call of the Haunted, Swords of Revealing
   Light, Scapegoat, Spirit Reaper, Summoner Monk, Debris Dragon, Chaos Sorcerer, Tragoedia and Neo-Spacian Grand Mole. Up
   to two: Swap Frog, Gorz, Card Trooper, Elemental HERO Stratos, Reinforcement of the Army, Magician of Faith and Destiny

@@ -517,9 +517,11 @@ YO3_DECKS=/path/to/decks YO3_DECKS_SHOWN=1 cargo nextest run -p yo3-server --tes
 **More plays for the older decks (2026-12-17).** The owner's recorded duels showed decks with the newer archetype support
 winning every finished duel against decks without it, so 44 generic cards came together (rows 8150-8193,
 `tests/more_plays.rs`), each with its place in the banlist decided in the same change. Do the same for every later staple:
-a strong card added without a row in `engine/added/banlist.tsv` is playable at three. Ten more were considered and wait for
-a scenario: Kuribandit, Fencing Fire Ferret, Fire Formation - Tenki, Leo, the Keeper of the Sacred Tree, Star Eater, Black
-Rose Moonlight Dragon, Ancient Pixie Dragon, Angel of Zera, Lost Wind and Backup Squad.
+a strong card added without a row in `engine/added/banlist.tsv` is playable at three.
+The second part (rows 8194-8212, `tests/more_plays_2.rs`) brought the other Magician Girls, Dinosaurs' and Insects' newer
+cards and ten staples. Left out on purpose: Shaddoll Fusion (Fusion Materials from the Deck, generic), El Shaddoll Winda (one
+Special Summon a turn for each player) and Predaplant Verte Anaconda (a Link Monster). `task check:balance` plays the official
+decks against each other, to measure a banlist change instead of guessing it.
 
 ## How it reaches the game
 

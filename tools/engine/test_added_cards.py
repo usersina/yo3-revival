@@ -101,10 +101,10 @@ class AddedCards(unittest.TestCase):
 
     def test_find_says_which_cards_fit_and_gives_their_lines(self):
         found = {name: (line, why) for name, line, why in added.find(
-            ['black rose moonlight dragon', 'Number 39: Utopia', 'Stardust Dragon', 'Shooting Quasar Dragon', 'Nope Nope'])}
-        line, why = found['Black Rose Moonlight Dragon']
+            ['crystal wing synchro dragon', 'Number 39: Utopia', 'Stardust Dragon', 'Shooting Quasar Dragon', 'Nope Nope'])}
+        line, why = found['Crystal Wing Synchro Dragon']
         nxt = str(added.FIRST_ROW + len(added.table()))
-        self.assertEqual((line.split('\t')[:7], why), ([nxt, '11123', '', '', '', '', 'Black Rose Moonlight Dragon'], []), 'the next row, its Konami id')
+        self.assertEqual((line.split('\t')[:7], why), ([nxt, '12321', '', '', '', '', 'Crystal Wing Synchro Dragon'], []), 'the next row, its Konami id')
         self.assertIn("can't show it", found['Number 39: Utopia'][1][0])
         self.assertEqual(found['Stardust Dragon'][1], ['the game already has it'])
         self.assertEqual(found['Shooting Quasar Dragon'][1], ['engine/added/cards.tsv already has it'])
@@ -179,7 +179,9 @@ class AddedCards(unittest.TestCase):
 
     def test_a_rarity_sets_the_reveals_glow_bits(self):
         ctx = added.load()
-        (_, line, _), = added.find(['Black Rose Moonlight Dragon'], ctx)
+        # Any card not added yet, from eras far from the project's (the example used to be one it then added).
+        later = ['Tearlaments Scheiren', 'Snake-Eye Ash', 'Sky Striker Ace - Raye', 'Mermail Abyssmegalo']
+        line = next(line for _, line, _ in added.find(later, ctx) if line)
         with tempfile.TemporaryDirectory() as tmp:
             table = os.path.join(tmp, 'cards.tsv')
             with open(added.TABLE) as f:
@@ -312,12 +314,12 @@ class AddedCards(unittest.TestCase):
 
     def test_find_gives_the_anime_table_line_and_what_the_anime_map_would_make_of_it(self):
         # A printed card needs a line in engine/anime/cards.tsv too: --find writes it and runs the anime map's own rules
-        # on it. Black Rose Moonlight Dragon's anime version is mapped; an anime-only card gets no line.
+        # on it. Crystal Wing Synchro Dragon's anime version is mapped; an anime-only card gets no line.
         ctx = added.load()
-        results = added.find(['Black Rose Moonlight Dragon', 'anime:170000172'], ctx)
+        results = added.find(['Crystal Wing Synchro Dragon', 'anime:170000172'], ctx)
         rows = added.anime_rows(results, ctx)
-        self.assertEqual([r['line'] for r in rows], ['11123\tBlack Rose Moonlight Dragon\t33698022\t511002831\tAnime\tadded card (#75)'])
-        self.assertEqual(added.anime_outcomes(rows)[11123][0], 'mapped')
+        self.assertEqual([r['line'] for r in rows], ['12321\tCrystal Wing Synchro Dragon\t50954680\t511003047\tAnime\tadded card (#75)'])
+        self.assertEqual(added.anime_outcomes(rows)[12321][0], 'mapped')
 
     def test_an_anime_version_without_a_script_is_not_given(self):
         # Junk Armor (Manga) 511001638 aliases Junk Armor but has no script: the row gets no anime_id (the engine would
@@ -332,15 +334,15 @@ class AddedCards(unittest.TestCase):
 
     def test_find_notes_mechanics_the_game_never_had(self):
         # The client can show a Spell, but Pendulum Call works on Pendulum Zones, Xyz Reborn brings back an Xyz Monster
-        # and Link Restart a Link Monster: --find names those lines to read. Black Rose Moonlight Dragon and Crossout
+        # and Link Restart a Link Monster: --find names those lines to read. Crystal Wing Synchro Dragon and Crossout
         # Designator mention none.
         ctx = added.load()
         notes = {name: added.notes(line, ctx) for name, line, _ in added.find(
-            ['Pendulum Call', 'Xyz Reborn', 'Link Restart', 'Black Rose Moonlight Dragon', 'Crossout Designator'], ctx)}
+            ['Pendulum Call', 'Xyz Reborn', 'Link Restart', 'Crystal Wing Synchro Dragon', 'Crossout Designator'], ctx)}
         self.assertTrue(any('Pendulum' in n for n in notes['Pendulum Call']), notes)
         self.assertTrue(any('Xyz' in n for n in notes['Xyz Reborn']), notes)
         self.assertTrue(any('Link' in n for n in notes['Link Restart']), notes)
-        self.assertEqual((notes['Black Rose Moonlight Dragon'], notes['Crossout Designator']), ([], []))
+        self.assertEqual((notes['Crystal Wing Synchro Dragon'], notes['Crossout Designator']), ([], []))
 
     def test_find_points_out_what_plays_differently_at_infinity(self):
         # Without holding a card back, --find points out a script that sets LP (Super All In!), works an amount out
@@ -408,14 +410,14 @@ class AddedCards(unittest.TestCase):
             ran = []
             with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime), \
                     mock.patch.object(added, 'regenerate', lambda: ran.append(1) or 0):
-                self.assertEqual(added.main(['--add', 'Black Rose Moonlight Dragon', 'Number 39: Utopia', '--note', 'test']), 1)
+                self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Number 39: Utopia', '--note', 'test']), 1)
                 self.assertEqual(added.main(['--add', 'Pendulum Call', '--note', 'test']), 1)
                 self.assertEqual(([open(table).read(), open(anime).read()], ran), (before, []), 'nothing written')
-                self.assertEqual(added.main(['--add', 'Black Rose Moonlight Dragon', '--note', 'asked by test']), 0)
+                self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', '--note', 'asked by test']), 0)
             last = open(table).read().rstrip('\n').split('\n')[-1].split('\t')
-            self.assertEqual((last[1], last[6], last[7]), ('11123', 'Black Rose Moonlight Dragon', 'asked by test'))
+            self.assertEqual((last[1], last[6], last[7]), ('12321', 'Crystal Wing Synchro Dragon', 'asked by test'))
             ids = [int(l.split('\t')[0]) for l in open(anime).read().rstrip('\n').split('\n')[1:]]
-            self.assertIn(11123, ids)
+            self.assertIn(12321, ids)
             self.assertEqual(ids, sorted(ids), 'the anime table stays in id order')
             self.assertEqual(ran, [1])
 
