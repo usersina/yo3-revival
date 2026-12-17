@@ -29,7 +29,7 @@ impl Backend {
     /// Turns the anime card versions on or off (off is the default) on your own server, and returns the value the server now has.
     pub fn set_anime_cards(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, NAME, on) }
 
-    /// Whether your own server offers Destiny Draw (#71) in duels against the computer: read the same two ways.
+    /// Whether your own server offers Destiny Draw (#71): read the same two ways.
     pub fn destiny_draw(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, DESTINY_DRAW) }
 
     /// Turns Destiny Draw on or off (off is the default) on your own server; it applies at the next duel, no restart.

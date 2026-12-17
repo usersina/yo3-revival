@@ -86,7 +86,7 @@ the next duel ([the settings](guide.md#live-settings)):
 | Which NPCs (`npc-llm-npcs`) | every NPC (default), or the ones you tick | Only these NPCs use the model; the others keep the bot and their lines |
 | Limits | see below | |
 
-Each NPC keeps its skills (Heart of the Cards, the seers, Pegasus' Millennium Eye, Destiny Draw) whoever decides its
+Each NPC keeps its skills (Heart of the Cards, the seers, Pegasus' Millennium Eye) whoever decides its
 moves: those are the rules engine's.
 
 ## Choosing a model

@@ -211,6 +211,8 @@ fn the_bracket_names_its_entrants_and_their_wins() {
         let hub = server.hub.lock().unwrap();
         hub.event_duels(event_id)[0]
     };
+    assert!(server.hub.lock().unwrap().is_event_duel(duel_id), "an event's duel has no Destiny Draw (table.rs)");
+    assert!(!server.hub.lock().unwrap().is_event_duel(9999), "a casual one can");
     server.hub.lock().unwrap().end_match(duel_id, Some(1002));
     let block = ask(&mut kaiba, 0x32CB, event_id, &[("block_index", Value::U32(0))]);
     let wins: Vec<_> = (1..=3).map(|n| int(&block.items[0], &format!("win_count{n}")).unwrap()).collect();

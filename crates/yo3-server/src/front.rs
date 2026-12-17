@@ -2624,6 +2624,11 @@ impl Hub {
         self.push(winner, &duel_left(winner, record));
     }
 
+    /// Whether a duel between players counts for an event: an official one, a player's, or the Championship.
+    pub fn is_event_duel(&self, duel_id: u32) -> bool {
+        self.matches.get(&duel_id).is_some_and(|m| m.event.is_some()) || self.events.iter().any(|e| e.round.iter().any(|(d, _)| *d == duel_id))
+    }
+
     /// The two players of a match not yet over (tests).
     pub fn match_players(&self, duel_id: u32) -> Option<[u32; 2]> {
         self.matches.get(&duel_id).map(|m| m.players)

@@ -24,20 +24,86 @@ function YO3Skill.HeartOfTheCards(p)
 	Duel.RegisterEffect(e,p)
 end
 
--- Destiny Draw (issue #71), the host's option: once per duel, at the start of the player's Draw Phase with LP at or below
--- 1000, the player may change the card drawn this turn. Declined, it is offered again at a later draw while unused. The
--- texts are the engine's own strings (cards.rs `skill_string`), worded by the server through the connection DLL.
--- `codes` are the player's Destiny cards (the Destiny tag): with one of them left in the Deck, Yes puts a random one of
--- those on top (the duel's own random number, so copies and recordings replay it); with none, the player picks any card
--- left in the Deck, unless `tagged` (a duel between players), where it is offered only with a Destiny card in the Deck.
-YO3Skill.DESTINY_ASK=0x7FF00000<<20
-YO3Skill.DESTINY_PICK=(0x7FF00000<<20)|1
-YO3Skill.DESTINY_TAGGED=(0x7FF00000<<20)|5
-function YO3Skill.DestinyDraw(p,codes,tagged)
-	codes=codes or {}
+-- Destiny Draw (issue #71), the host's option: once per duel, at the start of the player's Draw Phase when they are in
+-- danger (below) and one of their Destiny cards (the Destiny tag, `codes`) is left in the Deck, they may draw one of those
+-- this turn, at random (the duel's own random number, so copies and recordings replay it). Declined, it is offered again at
+-- a later draw while unused. The question says why it comes: the engine's own strings (cards.rs `skill_string`), worded by
+-- the server through the connection DLL.
+YO3Skill.DESTINY_LOW=0x7FF00000<<20
+YO3Skill.DESTINY_LETHAL=(0x7FF00000<<20)|1
+YO3Skill.DESTINY_OUTMATCHED=(0x7FF00000<<20)|5
+
+-- The most battle damage `p` could take from the opponent's next Battle Phase, by what `p` can see: every face-up monster
+-- of the opponent attacks once with its present ATK (one in Defense Position can be turned), and `p`'s monsters must be
+-- beaten before the rest attack directly. Set cards are never counted: the offer would give them away.
+function YO3Skill.BattleThreat(p)
+	local attackers,blockers={},{}
+	for tc in aux.Next(Duel.GetMatchingGroup(Card.IsFaceup,p,0,LOCATION_MZONE,nil)) do
+		if not tc:IsHasEffect(EFFECT_CANNOT_ATTACK) then
+			attackers[#attackers+1]={atk=tc:GetAttack(),direct=not tc:IsHasEffect(EFFECT_CANNOT_DIRECT_ATTACK),
+				always=tc:IsHasEffect(EFFECT_DIRECT_ATTACK)~=nil}
+		end
+	end
+	for tc in aux.Next(Duel.GetFieldGroup(p,LOCATION_MZONE,0)) do
+		local atkpos=tc:IsAttackPos()
+		blockers[#blockers+1]={power=atkpos and tc:GetAttack() or tc:GetDefense(),atkpos=atkpos,
+			stays=tc:IsHasEffect(EFFECT_INDESTRUCTABLE_BATTLE)~=nil}
+	end
+	-- Each attacker in turn takes a monster still standing, or the player. `clear`: the direct attacks, which come last,
+	-- count only when every monster of the player's was beaten.
+	local gone={}
+	local function best(i,left,clear)
+		if i>#attackers then return (clear and left>0) and -1 or 0 end
+		local a=attackers[i]
+		local most=-1
+		local function take(damage,rest) if rest>=0 and damage+rest>most then most=damage+rest end end
+		take((a.always or (clear and a.direct)) and a.atk or 0,best(i+1,left,clear))
+		for n,b in ipairs(blockers) do
+			if not gone[n] and a.atk>=b.power and (b.atkpos or a.atk>b.power) then
+				if not b.stays then gone[n]=true end
+				take(b.atkpos and a.atk-b.power or 0,best(i+1,b.stays and left or left-1,clear))
+				gone[n]=nil
+			end
+		end
+		return most
+	end
+	return math.max(best(1,#blockers,true),best(1,#blockers,false))
+end
+
+-- Why `p` is in danger, as the question's text, or nil: they could lose next turn; they have 1000 LP or less; or they are
+-- outmatched: at most half the LP they `started` with, the opponent at least twice theirs, and the opponent's strongest
+-- face-up monster above every monster of theirs.
+function YO3Skill.Danger(p,started)
+	local lp,theirs=Duel.GetLP(p),Duel.GetLP(1-p)
+	if YO3Skill.BattleThreat(p)>=lp then return YO3Skill.DESTINY_LETHAL end
+	if lp<=1000 then return YO3Skill.DESTINY_LOW end
+	if lp*2>started or theirs<lp*2 then return nil end
+	local function strongest(g)
+		local most=-1
+		for tc in aux.Next(g) do most=math.max(most,tc:GetAttack()) end
+		return most
+	end
+	local foe=strongest(Duel.GetMatchingGroup(Card.IsFaceup,p,0,LOCATION_MZONE,nil))
+	if foe>0 and foe>strongest(Duel.GetFieldGroup(p,LOCATION_MZONE,0)) then return YO3Skill.DESTINY_OUTMATCHED end
+end
+
+function YO3Skill.DestinyDraw(p,codes)
 	local used=false
+	local started=0
+	-- The player's own cards: in a tag duel the partner's Deck takes their place at the partner's turns.
+	local own
+	local s=Effect.GlobalEffect()
+	s:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	s:SetCode(EVENT_STARTUP)
+	s:SetOperation(function()
+		started=Duel.GetLP(p)
+		own=Duel.GetFieldGroup(p,0xff,0)
+		own:KeepAlive()
+	end)
+	Duel.RegisterEffect(s,p)
 	local function destined()
 		return Duel.GetMatchingGroup(function(c)
+			if own and not own:IsContains(c) then return false end
 			for _,code in ipairs(codes) do
 				if c:GetOriginalCode()==code or c:IsCode(code) then return true end
 			end
@@ -48,34 +114,19 @@ function YO3Skill.DestinyDraw(p,codes,tagged)
 	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	e:SetCode(EVENT_PREDRAW)
 	e:SetCondition(function()
-		return not used and Duel.IsTurnPlayer(p) and Duel.GetDrawCount(p)>0 and Duel.GetLP(p)<=1000
-			and Duel.GetFieldGroupCount(p,LOCATION_DECK,0)>0 and (not tagged or #destined()>0)
+		return not used and Duel.IsTurnPlayer(p) and Duel.GetDrawCount(p)>0 and #destined()>0
+			and YO3Skill.Danger(p,started)~=nil
 	end)
 	e:SetOperation(function()
-		local g=destined()
-		if #g>0 then
-			if not Duel.SelectYesNo(p,YO3Skill.DESTINY_TAGGED) then return end
-			local n=Duel.GetRandomNumber(1,#g)
-			local tc=g:GetFirst()
-			for _=2,n do tc=g:GetNext() end
-			used=true
-			-- The Deck was looked through: shuffled (the client plays it), then the card goes on top.
-			Duel.ShuffleDeck(p)
-			Duel.MoveToDeckTop(tc)
-			return
-		end
-		if not Duel.SelectYesNo(p,YO3Skill.DESTINY_ASK) then return end
-		local names=Group.CreateGroup()
-		for tc in aux.Next(Duel.GetFieldGroup(p,LOCATION_DECK,0)) do
-			if not names:IsExists(Card.IsCode,1,nil,tc:GetCode()) then names:AddCard(tc) end
-		end
-		Duel.Hint(HINT_SELECTMSG,p,YO3Skill.DESTINY_PICK)
-		local tc=names:Select(p,1,1,nil):GetFirst()
-		if tc then
-			used=true
-			Duel.ShuffleDeck(p)
-			Duel.MoveToDeckTop(tc)
-		end
+		local why,g=YO3Skill.Danger(p,started),destined()
+		if not why or #g==0 or not Duel.SelectYesNo(p,why) then return end
+		used=true
+		local n=Duel.GetRandomNumber(1,#g)
+		local tc=g:GetFirst()
+		for _=2,n do tc=g:GetNext() end
+		-- The Deck was looked through: shuffled (the client plays it), then the card goes on top.
+		Duel.ShuffleDeck(p)
+		Duel.MoveToDeckTop(tc)
 	end)
 	Duel.RegisterEffect(e,p)
 end

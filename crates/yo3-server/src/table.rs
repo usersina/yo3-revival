@@ -266,17 +266,15 @@ impl Table {
         self.dev = if debug { vec![crate::devduel::Runner::new(0), crate::devduel::Runner::new(1)] } else { vec![] };
         self.waiting_on = None;
         let mut skills: Vec<(u32, String)> = if debug { vec![(0, "dev".into()), (1, "dev".into())] } else { vec![] };
-        // Destiny Draw between players (`destiny-draw-players`): each player with Destiny cards in their Deck draws one of
-        // them at random, never a pick (team 0 is the player who goes first).
-        let mut destiny = [false; 2];
-        if settings.destiny_draw_players {
+        // Destiny Draw (`destiny-draw`): each player with Destiny cards in their Deck draws one of them at random when in
+        // danger, as against the computer (team 0 is the player who goes first). Not in an event's duel.
+        let mut destiny: [Option<&'static str>; 2] = [None; 2];
+        if settings.destiny_draw && !self.hub.locked().is_event_duel(self.duel_id) {
             for (team, seat) in [first, 1 - first].into_iter().enumerate() {
                 let tags = self.hub.locked().card_tags.of(self.seats[seat].player_id).unwrap_or_default();
                 let cards = crate::card_tags::destiny_cids(&tags, &self.seats[seat].entry.deck.main, |row| self.world.cards.get(&row).map(|c| c.cid));
-                if let Some(skill) = crate::duel::destiny_skill(&cards, true) {
-                    skills.push((team as u32, skill));
-                    destiny[seat] = true;
-                }
+                destiny[seat] = Some(crate::duel::destiny_note(&cards));
+                if let Some(skill) = crate::duel::destiny_skill(&cards) { skills.push((team as u32, skill)); }
             }
         }
         let answer = engine.new_duel_with(crate::duel::next(&mut self.rng), lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);
@@ -314,7 +312,7 @@ impl Table {
             translator.card_names = std::sync::Arc::new(self.world.card_names.clone());
             translator.lang = self.hub.locked().lang_of(self.seats[s].player_id).unwrap_or(1);
             if anime { translator.note(crate::engine::ANIME_NOTE); }
-            if destiny[s] { translator.note(crate::engine::DESTINY_PLAYERS_NOTE); }
+            if let Some(note) = destiny[s] { translator.note(note); }
             if let Some(user) = self.seats[s].entry.identity.filter(|i| !self.world.profiles.current_for(*i, anime)).map(|i| i.user_id) {
                 tracing::info!("user {user}'s game runs another card profile than the server's now");
                 translator.note(crate::engine::RESTART_NOTE);

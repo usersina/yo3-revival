@@ -24,7 +24,14 @@ Older entries describe their release at the time. For current setup, use the [RE
   is usable, it shows on top of the pile.
 - **Card lists say where each card is.** Hand, Deck, Graveyard and the rest are written over each card, blue for yours
   and red for your opponent's, with your hand first, so Red-Eyes Fusion's materials in your hand and your Deck are no longer mixed up.
-- Destiny Draw shuffles your Deck before the card you chose goes on top.
+- **Destiny Draw comes when you need it.** It used to wait for 1000 LP. Now it is offered at your Draw Phase when you have
+  1000 LP or less, when the monsters you can see could beat you next turn, or when your opponent has the upper hand (you
+  have half your LP or less, they have at least twice yours, and a monster stronger than all of yours). The question says
+  which. Still once per duel.
+- **One Destiny Draw setting, one rule.** Turning it on is enough, against the computer and against friends
+  (`destiny-draw-players` is gone; a host who had it on keeps Destiny Draw on). It always draws one of your cards tagged
+  **Destiny**, at random, and no longer lets you pick any card against the computer: tag a few in Edit Deck first. With
+  none in your deck, the duel's chat tells you at the start. Your Deck is shuffled before the card goes on top.
 
 ## v0.1.63 (2026-12-16)
 

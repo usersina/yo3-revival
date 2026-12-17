@@ -235,16 +235,15 @@ impl Session {
             }
         }
         // Skills: {"player": team, "skill": name} (bot::skill_call). Destiny Draw with the player's Destiny cards:
-        // `destiny_draw:CID,CID` (an NPC duel: the pick without one in the Deck) or `destiny_tags:CID,CID` (between players:
-        // only with one), the Konami ids resolved as the decks' (a card in no deck resolves to nothing, and isn't there).
+        // `destiny_draw:CID,CID`, the Konami ids resolved as the decks' (a card in no deck resolves to nothing, and isn't there).
         for s in req["skills"].as_array().into_iter().flatten() {
             let team = s["player"].as_u64().unwrap_or(0) as u8 & 1;
             let skill = s["skill"].as_str().unwrap_or_default();
-            if let Some((name, cids)) = skill.split_once(':').filter(|(n, _)| matches!(*n, "destiny_draw" | "destiny_tags")) {
+            if let Some(cids) = skill.strip_prefix("destiny_draw:") {
                 let codes: Vec<String> = cids.split(',').filter_map(|c| c.trim().parse::<u32>().ok())
                     .filter_map(|cid| self.prints.resolve(&self.cards.borrow(), cid, names[cid.to_string()].as_str()))
                     .filter(|&code| code != 0).map(|code| code.to_string()).collect();
-                setup.skills.push((team, format!("YO3Skill.DestinyDraw({team},{{{}}},{})", codes.join(","), name == "destiny_tags")));
+                setup.skills.push((team, format!("YO3Skill.DestinyDraw({team},{{{}}})", codes.join(","))));
                 continue;
             }
             match crate::bot::skill_call(skill, team) {

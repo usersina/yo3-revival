@@ -15,16 +15,17 @@ use crate::core::Card;
 /// `SKILL_STRINGS << 20 | n` is [`skill_string`] `n`, as a card's script string would be.
 pub const SKILL_STRINGS: u32 = 0x7FF0_0000;
 
-/// A skill's text (see [`SKILL_STRINGS`]): 0 Destiny Draw's question, 1 its card choice's title; 2-4 the debug duel's
-/// questions (skills.lua `YO3Dev`: the command, a card, a digit), which the server answers and no player sees.
+/// A skill's text (see [`SKILL_STRINGS`]): 0, 1 and 5 Destiny Draw's question by why it is offered (1000 LP or less,
+/// losing next turn, outmatched); 2-4 the debug duel's questions (skills.lua `YO3Dev`: the command, a card,
+/// a digit), which the server answers and no player sees.
 pub fn skill_string(n: u32) -> Option<&'static str> {
     match n {
-        0 => Some("Destiny Draw: choose the card you draw this turn?"),
-        1 => Some("Select the card to draw with Destiny Draw."),
+        0 => Some("Destiny Draw: your LP are low. Draw one of your Destiny cards?"),
+        1 => Some("Destiny Draw: you could lose next turn. Draw one of your Destiny cards?"),
         2 => Some("Debug: the command"),
         3 => Some("Debug: the card"),
         4 => Some("Debug: a digit"),
-        5 => Some("Destiny Draw: draw one of your Destiny cards this turn?"),
+        5 => Some("Destiny Draw: your opponent has the upper hand. Draw one of your Destiny cards?"),
         _ => None,
     }
 }

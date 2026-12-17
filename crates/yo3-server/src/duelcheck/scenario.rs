@@ -189,6 +189,12 @@ impl Scenario {
         Scenario::start_with(dir, House::OFFICIAL, false, seed, lp, decks, skills, vec![], &[])
     }
 
+    /// [`start_skills`](Self::start_skills) from a board, as [`start_field`](Self::start_field).
+    pub fn start_skills_field(dir: &Path, seed: u64, lp: u32, decks: [(&[u16], &[u16]); 2], skills: &[(u32, String)],
+        field: &[crate::engine::Spawn]) -> Result<Scenario, String> {
+        Scenario::start_with(dir, House::OFFICIAL, false, seed, lp, decks, skills, field.to_vec(), &[])
+    }
+
     /// A debug duel (#104): team 0 has the `!dev` power, and the client's card table knows `known` too, as a real
     /// server's knows every card, for the cards its commands make from nothing.
     pub fn start_dev(dir: &Path, seed: u64, lp: u32, decks: [(&[u16], &[u16]); 2], known: &[u16]) -> Result<Scenario, String> {
@@ -658,6 +664,11 @@ impl Scenario {
     /// prompt left unanswered: to answer it through the client's windows ([`windows`](Self::windows)).
     pub fn run_to(&mut self, plan: &[Action], until: impl Fn(&Json) -> bool) -> Result<(), String> {
         self.play([plan, &[]], Some(&until))
+    }
+
+    /// [`run_to`](Self::run_to) with a plan for each team, as [`run_both`](Self::run_both).
+    pub fn run_both_to(&mut self, plans: [&[Action]; 2], until: impl Fn(&Json) -> bool) -> Result<(), String> {
+        self.play(plans, Some(&until))
     }
 
     fn play(&mut self, plans: [&[Action]; 2], until: Option<&dyn Fn(&Json) -> bool>) -> Result<(), String> {

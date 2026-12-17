@@ -880,10 +880,10 @@ fn server_texts(out: &[Message]) -> Vec<String> {
 
 #[test]
 fn destiny_draw_between_players_is_for_a_player_with_destiny_cards_in_the_deck() {
-    // `destiny-draw-players` on, at 1000 LP: 1002 tagged its deck's card Destiny (row 2), 1001 tagged nothing. 1001 goes
+    // `destiny-draw` on, at 1000 LP: 1002 tagged its deck's card Destiny (row 2), 1001 tagged nothing. 1001 goes
     // first (no draw); at 1002's first draw the engine asks it Destiny Draw's question, in the server's text.
     let Some((mut a, mut b, hub)) = table_of(true, 1, 1000) else { return };
-    a.world.settings.set("destiny-draw-players", "on").unwrap();
+    a.world.settings.set("destiny-draw", "on").unwrap();
     hub.lock().unwrap().card_tags.write(1002, &std::collections::BTreeMap::from([(2, 16)])).unwrap();
     enter(&mut a, 1001);
     enter(&mut b, 1002);

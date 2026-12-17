@@ -155,12 +155,10 @@ pub fn problem(dir: Option<&Path>, program: &Path) -> Option<String> {
 /// What a duel tells its players when it plays the anime card versions: the card panel shows the game's text.
 pub const ANIME_NOTE: &str = "Anime card versions are on: cards with one play by their anime effects, whatever their card text says.";
 
-/// What an NPC duel tells the player when Destiny Draw is on (#71).
-pub const DESTINY_NOTE: &str = "Destiny Draw is on: once this duel, at your Draw Phase with 1000 LP or less, you may choose the card you draw.";
-/// The same with Destiny cards (the Destiny tag) in the player's Deck: one of them is drawn instead of a pick.
-pub const DESTINY_TAGGED_NOTE: &str = "Destiny Draw is on: once this duel, at your Draw Phase with 1000 LP or less, you may draw one of your Destiny cards.";
-/// Between players (`destiny-draw-players`), for a player with Destiny cards in the Deck.
-pub const DESTINY_PLAYERS_NOTE: &str = "Destiny Draw is on between players: once this duel, at your Draw Phase with 1000 LP or less, you may draw one of your Destiny cards.";
+/// What a duel tells a player when Destiny Draw is on (#71) and their Deck holds Destiny cards (the Destiny tag).
+pub const DESTINY_NOTE: &str = "Destiny Draw is on: once this duel, when you are in danger at your Draw Phase, you may draw one of your Destiny cards.";
+/// The same without any: it can't come this duel.
+pub const DESTINY_NO_CARDS_NOTE: &str = "Destiny Draw is on, but no card in this deck has the Destiny tag. Tag one in Edit Deck to use it.";
 
 /// What a game is told when it may not duel because its card versions are not the server's (#60): refused at every way
 /// into a duel (Auto Duel, NPC duels, Create Duel and challenges, official and user events, Select Deck).

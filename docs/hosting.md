@@ -304,11 +304,10 @@ time to be running at the start (a Championship the server missed by more than a
   downloaded from ProjectIgnis automatically or on their click, or from a zip; [how](anime-cards.md#artwork)). What changes for players: [playing](playing.md#anime-card-versions); the list of cards:
   [anime cards](anime-cards.md).
 - **Destiny Draw.** `yo3 set destiny-draw on` (a [live setting](guide.md#live-settings), off by default, at the next
-  duel) lets each player, in NPC duels only (not duels between players, events or the Ultimate Match's computer match),
-  use Destiny Draw once per duel: at the start of their Draw Phase with 1000 LP or less they are asked, and a yes lets them pick
-  any card left in their Deck as the card they draw; with Destiny cards (the Destiny tag) in their Deck, Yes draws one of
-  those at random instead. `yo3 set destiny-draw-players on` (off by default) allows it between players too, there only
-  from Destiny cards, never as a pick. [Playing](playing.md#destiny-draw).
+  duel) lets each player draw one of their cards tagged Destiny, at random, once per duel when they are in danger at their
+  Draw Phase: against the computer and between players, not in events or the Ultimate Match. One setting since the release
+  after v0.1.63: `destiny-draw-players` is gone, and a server that had it on starts with `destiny-draw` on.
+  [Playing](playing.md#destiny-draw).
 - **Debug duels.** `yo3 set debug-duels on` (a [live setting](guide.md#live-settings), off by default, at the next
   duel) lets admins (the Admin role, or a key account on Desktop's own server) type `!dev` commands in NPC duels: any card
   anywhere, summons, LP, draws, the board as a `--duel-field` line. Such a duel counts for nothing unless

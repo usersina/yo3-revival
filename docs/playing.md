@@ -322,19 +322,26 @@ one looks wrong, [report it](launcher.md#logs-and-support) with the card and the
 
 ## Destiny Draw
 
-Off by default. Playing alone, turn on **Destiny Draw** in Desktop's Settings → Singleplayer → Cards (your own server's
-`destiny-draw` setting, no restart: it starts at your next duel); a host of a server sets `destiny-draw` to `on`
-([the setting](guide.md#live-settings)). It exists only in duels against the computer (NPC duels): never in duels between
-players, events or the Ultimate Match. Once per duel, at the start of your Draw Phase, when you have 1000 LP or less and
-cards in your Deck, a Yes/No window asks whether to use Destiny Draw. Yes opens the list of your Deck (one of each name)
-and the card you pick is the card you draw that turn. No, and you are asked again at a later draw until you use it. The duel's
-chat window says at the start that it is on.
+Once per duel, when you are in danger at the start of your Draw Phase, you may draw one of your **Destiny cards** instead of
+the Deck's top card. Off by default: playing alone, turn on **Destiny Draw** in Desktop's Settings → Singleplayer → Cards (your
+own server's `destiny-draw` setting, no restart: it starts at your next duel); a host of a server sets `destiny-draw` to `on`
+([the setting](guide.md#live-settings)). It works the same against the computer and between players, but never in events or
+the Ultimate Match.
 
-**Your Destiny cards.** Tag cards **Destiny** (Edit Deck's right-click Tag dialog, or `tag CARD destiny` in the chat) and
-Destiny Draw draws one of them instead: when a Destiny card is left in your Deck, Yes draws one of those at random, with no
-list to pick from. Without one in your Deck it is the pick as above. A host can also allow Destiny Draw **between
-players** (`destiny-draw-players`): there it comes only from Destiny cards, once per duel at 1000 LP or less, and never as
-a pick; a player with no Destiny card in their Deck isn't offered it.
+**First, tag some cards Destiny**: Edit Deck's right-click Tag dialog, or `tag CARD destiny` in the chat. Which of them you draw
+is random. With none in your deck, the duel's chat window says at the start that it can't come.
+
+**When it is offered.** Any one of these, and the question says which:
+
+- **Your LP are low:** 1000 or less.
+- **You could lose next turn:** the monsters you can see, attacking once each at their present ATK, could take the rest of
+  your LP. Your own monsters count: they must be beaten before anything attacks directly.
+- **Your opponent has the upper hand:** you have half your starting LP or less, they have at least twice your LP, and their
+  strongest monster has more ATK than any of yours.
+
+Only face-up monsters count for the last two, so the offer never gives away what is Set, and an effect, a Set card or a
+monster still to be summoned can beat you without a warning. Answer No and you are asked again at a later draw, until you use
+it. It isn't offered when all your Destiny cards have left your Deck.
 
 ## Tag Duels
 

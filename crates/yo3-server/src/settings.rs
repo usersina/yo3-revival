@@ -100,13 +100,9 @@ pub const REGISTRY: &[Setting] = &[
     Setting { name: "face-up-defense-summons", help: "A Normal Summon, Tribute Summons too, may put the monster in face-up Defense \
         Position, as in the anime: the game asks its position (off: face-up Attack Position only, the official rule; Set \
         stays face-down either way)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
-    Setting { name: "destiny-draw", help: "Casual duels against the computer (NPC duels): once per duel, at the start of your Draw Phase with \
-        1000 LP or less, you may pick any card left in your Deck as the card you draw, or with Destiny cards (the Destiny tag) \
-        in it, draw one of them at random (off: no)",
-        kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
-    Setting { name: "destiny-draw-players", help: "Duels between players: once per duel, at the start of your Draw Phase with \
-        1000 LP or less, you may draw one of your Destiny cards (the Destiny tag) left in your Deck, at random; never a pick, \
-        and nothing without a Destiny card in the Deck (off: no)",
+    Setting { name: "destiny-draw", help: "Duels against the computer and between players (not events or the Ultimate Match): once per \
+        duel, at the start of your Draw Phase when you are in danger (1000 LP or less, you could lose next turn, or your opponent \
+        has the upper hand), you may draw one of your Destiny cards (the Destiny tag) left in your Deck, at random (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
     Setting { name: "debug-duels", help: "Debug duels for admins (issue #104): in a duel, an admin (the Admin role, or a player on \
         this server's own PC) can type !dev commands in the chat to place, summon, move and clear any card, set LP, draw, mill and print the board (off: the commands only warn)",
@@ -276,10 +272,8 @@ pub struct Settings {
     pub start_lp: u32,
     /// Duels play the reviewed anime card versions (issue #60).
     pub anime_cards: bool,
-    /// Destiny Draw in NPC duels (issue #71).
+    /// Destiny Draw, in NPC duels and between players (issue #71).
     pub destiny_draw: bool,
-    /// Destiny Draw between players, from Destiny cards only.
-    pub destiny_draw_players: bool,
     /// Debug duels' `!dev` commands for admins (issue #104).
     pub debug_duels: bool,
     /// Whether a duel where they were used still counts (#104).
@@ -352,7 +346,6 @@ impl Settings {
             start_lp: number("start-lp"),
             anime_cards: text("anime-cards") == "on",
             destiny_draw: text("destiny-draw") == "on",
-            destiny_draw_players: text("destiny-draw-players") == "on",
             debug_duels: text("debug-duels") == "on",
             debug_duels_count: text("debug-duels-count") == "on",
             revival_rule: crate::engine::Revival::parse(&text("revival-rule")).unwrap_or_default(),
@@ -464,7 +457,10 @@ impl Live {
     pub fn open(file: Option<&Path>, banlists: Vec<(u32, String)>) -> io::Result<Live> {
         let saved = match file { Some(f) => crate::store::read(f)?, None => None };
         let mut set = Map::new();
-        for (name, value) in saved.and_then(|s| s.as_object().cloned()).unwrap_or_default() {
+        let mut saved = saved.and_then(|s| s.as_object().cloned()).unwrap_or_default();
+        // Until v0.1.63 Destiny Draw between players was a setting of its own: a host who had it on keeps Destiny Draw.
+        if saved.remove("destiny-draw-players").is_some_and(|v| v == "on") { saved.insert("destiny-draw".into(), json!("on")); }
+        for (name, value) in saved {
             let Some(setting) = find(&name) else { tracing::warn!("setting {name} is not known: ignored"); continue };
             let input = match &value { Json::String(s) => s.clone(), other => other.to_string() };
             match parse(setting, &input, &banlists) {
@@ -664,9 +660,7 @@ mod tests {
         assert!(live.now().destiny_draw);
         live.reset("destiny-draw").unwrap();
         assert!(!live.now().destiny_draw);
-        assert!(!live.now().destiny_draw_players, "Destiny Draw between players is off until a host turns it on");
-        live.set("destiny-draw-players", "on").unwrap();
-        assert!(live.now().destiny_draw_players);
+        assert!(live.set("destiny-draw-players", "on").is_err(), "one setting for both kinds of duel");
         assert_eq!(live.set("Registration", "OPEN").unwrap(), "registration is now open (applies at once)");
         assert_eq!(live.set("login-regulation", "season 16").unwrap(), "login-regulation is now season 16 (applies at each player's next login)");
         assert_eq!(live.now().login_regulation, 20);
@@ -692,6 +686,11 @@ mod tests {
         let file = dir.join("settings.json");
         Live::open(Some(&file), banlists()).unwrap().set("turn-seconds", "90").unwrap();
         assert_eq!(Live::open(Some(&file), banlists()).unwrap().now().turn_seconds, 90);
+        // The old setting of Destiny Draw between players (until v0.1.63) becomes the one there is now.
+        for (old, on) in [("on", true), ("off", false)] {
+            crate::store::write(&file, &json!({ "destiny-draw-players": old })).unwrap();
+            assert_eq!(Live::open(Some(&file), banlists()).unwrap().now().destiny_draw, on);
+        }
         crate::store::write(&file, &json!({ "turn-seconds": 90, "start-lp": 5, "gone": 1 })).unwrap();
         let live = Live::open(Some(&file), banlists()).unwrap();
         assert_eq!((live.now().turn_seconds, live.now().start_lp), (90, 8000));

@@ -1541,9 +1541,10 @@ pub mod selfplay {
         // `YO3_CHECK_SKILLS=1`: the side the client faces has the heroes' Heart of the Cards (crate::npc), and the client's side Destiny Draw, which move
         // cards within the Deck without a message: the client's view must still follow.
         let skills: Vec<(u32, String)> = if std::env::var_os("YO3_CHECK_SKILLS").is_some() {
-            // The client's own side has Destiny Draw (#71): its question and card choice go through the translator's
-            // windows, the chosen card moves to the Deck's top without a message.
-            vec![(1 - client_team as u32, "heart_of_the_cards".into()), (client_team as u32, "destiny_draw".into())]
+            // The client's own side has Destiny Draw (#71), from its Deck's first cards: its question goes through the
+            // translator's window, the drawn card moves to the Deck's top without a message.
+            let destiny: Vec<u16> = [&m0, &m1][client_team].iter().take(5).copied().collect();
+            vec![(1 - client_team as u32, "heart_of_the_cards".into()), (client_team as u32, crate::duel::destiny_skill(&destiny).expect("a deck"))]
         } else if let Some(styles) = &data.bots {
             // The bots' skills, as the NPC duel gives the NPC its style's (duel.rs).
             (0..2u32).flat_map(|team| styles[team as usize]["skills"].as_array().into_iter().flatten()

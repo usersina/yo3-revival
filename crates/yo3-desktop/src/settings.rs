@@ -859,7 +859,7 @@ impl State {
                 self.busy = None;
                 self.destiny = Some(now);
                 if now != on { self.fail(ctx, "The server didn't take the change."); return Task::none() }
-                self.good(if on { "Destiny Draw is on. It starts from your next duel against the computer." } else { "Destiny Draw is off from your next duel." });
+                self.good(if on { "Destiny Draw is on from your next duel. Tag cards Destiny in Edit Deck to draw them." } else { "Destiny Draw is off from your next duel." });
             }
             Message::DestinySet(_, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
             Message::DefenseRead(Ok(on)) => self.defense = Some(on),
@@ -1155,7 +1155,7 @@ impl State {
         let idle = self.busy.is_none() && self.getting.is_none();
         let line = if self.destiny.is_none() { UNREAD } else { "Pick your draw once, when you are losing." };
         let switch = toggler(self.destiny == Some(true)).on_toggle_maybe((idle && self.destiny.is_some()).then_some(Message::DestinyDraw)).style(yo3_skin::switch).size(22);
-        yo3_skin::setting_tip("Destiny Draw", "Once a duel against the computer, at your Draw Phase with 1000 LP or less, you may pick the card you draw from your Deck. From your next duel.",
+        yo3_skin::setting_tip("Destiny Draw", "Once a duel, when you are in danger at your Draw Phase, you may draw one of your Deck's cards tagged Destiny (Edit Deck). Friends on your server have it too. From your next duel.",
             line, Some(switch.into()), None)
     }
 

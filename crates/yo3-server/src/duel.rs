@@ -938,9 +938,8 @@ impl DuelSession {
         // Destiny Draw (#71): the host's option, for the player in a casual duel against the computer only (not an
         // Ultimate Match's computer match, not a duel with an event's id).
         let destiny = destiny_draw_applies(self.world.settings.now().destiny_draw, &entry);
-        // With the player's Destiny cards (the Destiny tag) in this Deck, one of them at random instead of the pick.
         let destiny_cards = if destiny { self.destiny_cards(&entry.deck.main) } else { Vec::new() };
-        if let Some(skill) = destiny.then(|| destiny_skill(&destiny_cards, false)).flatten() {
+        if let Some(skill) = destiny_skill(&destiny_cards) {
             skills.push((1 - npc_team, skill));
         }
         // Debug duels (#104): the player's hidden power for `!dev` commands, and the hub's way to this session.
@@ -983,7 +982,7 @@ impl DuelSession {
             self.check = Some(model);
         }
         translator.tokens(self.world.token_rows.clone());
-        if destiny { translator.note(if destiny_cards.is_empty() { crate::engine::DESTINY_NOTE } else { crate::engine::DESTINY_TAGGED_NOTE }); }
+        if destiny { translator.note(destiny_note(&destiny_cards)); }
         if engine.plays_anime() { translator.note(crate::engine::ANIME_NOTE); }
         if let Some(id) = self.identity.filter(|i| !self.world.profiles.current_for(*i, anime)) {
             tracing::info!("user {}'s game runs another card profile than the server's now", id.user_id);
@@ -1475,7 +1474,7 @@ impl DuelSession {
     }
 }
 
-/// Whether the player's duel has Destiny Draw (#71): the host's `destiny-draw` is on and the duel is a casual one against
+/// Whether the player's duel against the computer has Destiny Draw (#71): the host's `destiny-draw` is on and the duel is a casual one against
 /// the computer (an NPC duel), not a duel between players (they never start through `engine_opening`), an official
 /// or user event's match (it has a duel id) or an Ultimate Match's computer match.
 pub fn destiny_draw_applies(on: bool, entry: &DuelEntry) -> bool {
@@ -1483,16 +1482,15 @@ pub fn destiny_draw_applies(on: bool, entry: &DuelEntry) -> bool {
 }
 
 /// The engine's Destiny Draw skill for a player whose Deck holds the Destiny cards `destiny` (Konami ids,
-/// `card_tags::destiny_cids`): in an NPC duel `destiny_draw` (with them, one of them at random; without, the pick), between
-/// players `destiny_tags` and only with some (never the pick), else none.
-pub fn destiny_skill(destiny: &[u16], between_players: bool) -> Option<String> {
+/// `card_tags::destiny_cids`), against the computer or another player alike; none without any.
+pub fn destiny_skill(destiny: &[u16]) -> Option<String> {
     let cids = destiny.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
-    match (between_players, destiny.is_empty()) {
-        (true, true) => None,
-        (true, false) => Some(format!("destiny_tags:{cids}")),
-        (false, true) => Some("destiny_draw".into()),
-        (false, false) => Some(format!("destiny_draw:{cids}")),
-    }
+    (!destiny.is_empty()).then(|| format!("destiny_draw:{cids}"))
+}
+
+/// What the duel's chat window tells that player at the start.
+pub fn destiny_note(destiny: &[u16]) -> &'static str {
+    if destiny.is_empty() { crate::engine::DESTINY_NO_CARDS_NOTE } else { crate::engine::DESTINY_NOTE }
 }
 
 /// Where an NPC duel's tag partners come from.
@@ -1511,11 +1509,11 @@ mod tests {
     use tokio::sync::mpsc::unbounded_channel;
 
     #[test]
-    fn destiny_draw_draws_from_destiny_cards_and_between_players_only_with_them() {
-        assert_eq!(destiny_skill(&[], false).as_deref(), Some("destiny_draw"), "an NPC duel without Destiny cards: the pick");
-        assert_eq!(destiny_skill(&[4041, 5526], false).as_deref(), Some("destiny_draw:4041,5526"));
-        assert_eq!(destiny_skill(&[4041], true).as_deref(), Some("destiny_tags:4041"));
-        assert_eq!(destiny_skill(&[], true), None, "between players never the pick");
+    fn destiny_draw_comes_only_from_destiny_cards_and_says_so_without_any() {
+        assert_eq!(destiny_skill(&[4041, 5526]).as_deref(), Some("destiny_draw:4041,5526"));
+        assert_eq!(destiny_skill(&[]), None);
+        assert_eq!(destiny_note(&[4041]), crate::engine::DESTINY_NOTE);
+        assert_eq!(destiny_note(&[]), crate::engine::DESTINY_NO_CARDS_NOTE);
     }
 
     #[test]

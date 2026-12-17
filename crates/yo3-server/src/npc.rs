@@ -111,7 +111,7 @@ mod tests {
         for c in characters() {
             assert!(names.insert(&c.name), "{} twice", c.name);
             assert!((-1.0..=1.0).contains(&c.aggression) && (0.0..=1.0).contains(&c.caution), "{}", c.name);
-            assert!(c.skills.iter().all(|s| ["heart_of_the_cards", "destiny_draw"].contains(&s.as_str())), "{}", c.name);
+            assert!(c.skills.iter().all(|s| s == "heart_of_the_cards"), "{}", c.name);
             assert!(c.voice.as_deref().is_none_or(|v| crate::mind::VOICES.contains(&v)), "{}", c.name);
         }
         assert_eq!(characters().len(), 59);

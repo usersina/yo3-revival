@@ -2441,24 +2441,23 @@ takes it as its message, and a Yes/No dialog adds it on a line under its client 
 EDOPro's hints with no client text (`HINT_WORDS` in `translate/texts.rs`: Synchro, Xyz and Link Material, positions, …) are
 the server's own words in the table's style (**guess**: the original's wording is unknown).
 
-**Destiny Draw** (#71, the `destiny-draw` setting, **guess**: the original game had it nowhere). In an NPC duel with the setting on,
-the engine gives the player's team the `destiny_draw` skill (`skills.lua`, like the heroes' Heart of the Cards, `bot::give_skills`):
-at EVENT_PREDRAW of their turn, with a draw to make, LP of 1000 or less, a card in the Deck and the skill unused, the core asks
-MSG_SELECT_YESNO with a description of the engine's own (pseudo card code `0x7FF00000`, string 0), which the engine adds as
-`description_text`. It reaches the client as the Yes/No dialog (kind `YES_NO`, 'Use now?' with the server's line under it, through the
-connection DLL's server texts, see Option texts). Yes: MSG_HINT SELECTMSG with string 1 (`hint_text`) and a MSG_SELECT_CARD of one of each name
-in the Deck as the card list titled with that text; the Deck is shuffled (MSG_SHUFFLE_DECK, whose
-animation the client plays: the Deck was looked through; since 2026-12-17) and the pick goes on its top (`Duel.MoveToDeckTop`, which
-sends no message) and the draw takes it; the skill is then used up. No: asked again at the next draw.
-Duels between players, events and the Ultimate Match's computer match give no skill (`duel.rs` `destiny_draw_applies`); the duel check's
-`YO3_CHECK_SKILLS=1` gives it to the client's side. The duel's chat gets a line at its start (`engine::DESTINY_NOTE`, as the anime note does).
-With the player's Destiny cards (the Destiny tag, `card_tags::destiny_cids`: the tagged cards the duel's Deck holds, by Konami
-id) the skill is `destiny_draw:CID,…`: the engine resolves them as the decks' cards and, while one is left in the Deck, asks with
-string 5 ("Destiny Draw: draw one of your Destiny cards this turn?") and on Yes puts a random one of them on top
-(`Duel.GetRandomNumber`, the duel's own random numbers, so the bot's copies and recordings replay it), with no card list; with
-none left it is the pick. Between players the `destiny-draw-players` setting gives each player with Destiny cards in their
-Deck `destiny_tags:CID,…` (`table.rs`, `duel.rs` `destiny_skill`): only that random draw, offered only while one is in the Deck,
-and the line `engine::DESTINY_PLAYERS_NOTE`. Status: confirmed by `destiny_draw.rs` and `pvp_contract.rs`; live in an NPC duel.
+**Destiny Draw** (#71, the `destiny-draw` setting, **guess**: the original game had it nowhere). With the setting on, a player whose
+Deck holds Destiny cards (the Destiny tag, `card_tags::destiny_cids`, by Konami id) gets the engine's skill `destiny_draw:CID,…`
+(`duel.rs` `destiny_skill`; `skills.lua`, like the heroes' Heart of the Cards, `bot::give_skills`), in NPC duels (`destiny_draw_applies`)
+and between players (`table.rs`), not in an event's duel (`Hub::is_event_duel`) or the Ultimate Match's computer match. At
+EVENT_PREDRAW of their turn, with a draw to make, the skill unused, a Destiny card of their own in the Deck and the player in
+danger (`YO3Skill.Danger`), the core asks MSG_SELECT_YESNO with a description of the engine's own (pseudo card code `0x7FF00000`),
+which the engine adds as `description_text`: string 1 when they could lose next turn (`YO3Skill.BattleThreat`: the best order of
+attacks of the opponent's face-up monsters past the player's, at present ATK and DEF), 0 at 1000 LP or less, 5 when outmatched
+(half the starting LP or less, the opponent at twice the player's LP or more, a face-up monster above all of the player's). Set cards of the
+opponent's are never read, so the offer reveals nothing. It reaches the client as the Yes/No dialog (kind `YES_NO`, 'Use the
+effect now?' with the server's line under it, through the connection DLL's server texts, see Option texts). Yes: the Deck is
+shuffled (MSG_SHUFFLE_DECK, whose animation the client plays), a random Destiny card goes on top (`Duel.GetRandomNumber`, the
+duel's own, so the bot's copies and recordings replay it; `Duel.MoveToDeckTop` sends no message) and the draw takes it; the
+skill is then used up. No: asked again at a later draw. The duel's chat gets a line at its start: `engine::DESTINY_NOTE`, or
+`DESTINY_NO_CARDS_NOTE` when the Deck has no Destiny card. The duel check's `YO3_CHECK_SKILLS=1` gives it to the client's side.
+Until v0.1.63 an NPC duel let the player pick any card and `destiny-draw-players` was a setting of its own (`Live::open` carries
+it over). Status: confirmed by `destiny_draw.rs` and `pvp_contract.rs`; live in an NPC duel.
 
 **Numbers.** The number dialog (`0x4C6430`: max `param3 >> 24`, step and min 4 bits each, format 302 thousands / 303
 hundreds / else ones; `NumberSprite` to five figures) says "Declare monster level." (280) only after the Level hint
