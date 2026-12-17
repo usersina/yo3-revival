@@ -13,6 +13,7 @@ impl Translator {
         let staged = self.staged.take();
         let mut out = self.unstage_n(staged);
         out.append(&mut self.ahead);
+        out.extend(self.lower_raised());
         for (i, m) in messages.iter().enumerate() {
             if m["type"] == crate::ocg::msg::TAG_SWAP {
                 out.extend(self.tag_swap(m));

@@ -19,8 +19,11 @@ Older entries describe their release at the time. For current setup, use the [RE
   it, or right-click to pass. No more Yes/No and then a list. An effect in the Graveyard lights the pile: a single usable
   card shows on top, and of several a click lists just those. How often the game asks is still your Activation Message
   option.
-- **Card lists say where each card is.** Hand, Deck, Graveyard and the rest are written over each card, with your hand
-  first, so Red-Eyes Fusion's materials in your hand and your Deck are no longer mixed up.
+- **See what you can use without hovering.** On your turn, your Extra Deck, a pile or a hand card glows gold when you can
+  Special Summon from it, and a pile glows blue when you can activate an effect there. If a single card in your Graveyard
+  is usable, it shows on top of the pile.
+- **Card lists say where each card is.** Hand, Deck, Graveyard and the rest are written over each card, blue for yours
+  and red for your opponent's, with your hand first, so Red-Eyes Fusion's materials in your hand and your Deck are no longer mixed up.
 - Destiny Draw shuffles your Deck before the card you chose goes on top.
 
 ## v0.1.63 (2026-12-16)

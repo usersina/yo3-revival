@@ -63,7 +63,7 @@ impl Translator {
                 map.push((place, 1 << menu::DETAILS));
             }
         }
-        let mut out: Vec<Message> = self.lone_graves(chain).into_iter().filter_map(|card| self.grave_shown(&card)).collect();
+        let mut out: Vec<Message> = self.raise_usable(&chain.selects.iter().map(|e| &e.loc).collect::<Vec<_>>());
         // One more than no stars "to go": the banner closes itself once its stars are all lit (0x4C6D00).
         out.push(command(cmd::COUNTS, [1, 0, 0, 0]));
         let mut entries = match self.chaining.as_ref().map(|link| link.loc.cid.unwrap_or(0) as u32) {
@@ -95,21 +95,30 @@ impl Translator {
         }
     }
 
-    /// The Graveyard cards that are the only usable one of their pile.
-    fn lone_graves(&self, chain: &SelectChain) -> Vec<Loc> {
-        let mut lone = vec![];
+    /// The Graveyards whose one usable card (of `usable`) lies under others show it on top, so a lit pile says what it is
+    /// lit for; what is shown already stays as it is.
+    pub(super) fn raise_usable(&mut self, usable: &[&Loc]) -> Vec<Message> {
+        let mut out = vec![];
         for player in [CLIENT, CPU] {
             let mut cards: Vec<&Loc> = vec![];
-            for e in &chain.selects {
-                if self.engine_place(&e.loc).is_some_and(|p| p.zone == zone::GRAVE && p.player == player) && !cards.iter().any(|c| same_card(c, &e.loc)) {
-                    cards.push(&e.loc);
+            for &card in usable {
+                if self.engine_place(card).is_some_and(|p| p.zone == zone::GRAVE && p.player == player) && !cards.iter().any(|c| same_card(c, card)) {
+                    cards.push(card);
                 }
             }
-            if let [card] = cards[..] {
-                lone.push(card.clone());
+            let [card] = cards[..] else { continue };
+            let (Some(shown), Some(uid)) = (self.grave_shown(card), self.grave_uid(card)) else { continue };
+            if !self.raised.contains(&(player, uid)) {
+                self.raised.push((player, uid));
+                out.push(shown);
             }
         }
-        lone
+        out
+    }
+
+    /// The raised cards' piles as they lie again.
+    pub(super) fn lower_raised(&mut self) -> Vec<Message> {
+        std::mem::take(&mut self.raised).into_iter().filter_map(|(player, _)| self.grave_top_of(player)).collect()
     }
 
     /// A click while a chain chance is on the field: a lit card's activation, a pile's usable cards or any other pile's
@@ -147,7 +156,7 @@ impl Translator {
     /// One card's activation: its effect, or which of its effects.
     fn chain_card(&mut self, chain: &SelectChain, at: Vec<usize>) -> Prompt {
         if let [index] = at[..] {
-            return self.chain_answer(chain, Some(index));
+            return self.chain_answer(Some(index));
         }
         let texts: Vec<Option<&str>> = at.iter().map(|&i| chain.selects[i].description_text.as_deref()).collect();
         match self.effect_labels(&texts) {
@@ -185,7 +194,7 @@ impl Translator {
                 })
             }
             ChainStep::Effects(at) => Some(match at.get(count as usize) {
-                Some(&index) => self.chain_answer(&chain, Some(index)),
+                Some(&index) => self.chain_answer(Some(index)),
                 None => Prompt::Client(self.chain_field(&chain)),
             }),
         }
@@ -194,18 +203,12 @@ impl Translator {
     /// The field's right-click: pass, unless the chain is forced.
     pub(super) fn chain_pass(&mut self) -> Option<Prompt> {
         let chain: SelectChain = typed(self.pending.as_ref()?);
-        (!chain.forced).then(|| self.chain_answer(&chain, None))
+        (!chain.forced).then(|| self.chain_answer(None))
     }
 
-    /// The engine's answer. Ahead of what follows: the banner closed, and a Graveyard whose usable card was shown on top
-    /// as it lies again.
-    fn chain_answer(&mut self, chain: &SelectChain, index: Option<usize>) -> Prompt {
-        let mut cleared = vec![command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0])];
-        for card in self.lone_graves(chain) {
-            cleared.extend(self.grave_shown(&card).and_then(|_| self.grave_top_back(&card)));
-        }
-        cleared.push(command(cmd::COUNTS, [0, 0, 0, 0]));
-        self.ahead.extend(cleared);
+    /// The engine's answer. Ahead of what follows: the banner closed (and the raised Graveyards as they lie, `events`).
+    fn chain_answer(&mut self, index: Option<usize>) -> Prompt {
+        self.ahead.extend([command(cmd::TRIBUTE_RESET, [CLIENT, 0, 0, 0]), command(cmd::COUNTS, [0, 0, 0, 0])]);
         self.asking = Asking::Prompt;
         self.pending = None;
         self.stop &= !std::mem::take(&mut self.stopping);

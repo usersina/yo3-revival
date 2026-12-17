@@ -35,6 +35,7 @@ void npc_chat_frame(void *scene); /* npc-chat.h: an NPC duel's Opponent tab */
 #define YO3_ROULETTE_MARKER 0x5f6u
 void hand_roulette_command(const uint32_t *params, void *scene);
 int hand_roulette_frame(void *scene);
+void usable_lights_frame(void *scene); /* usable-lights.h: the lights of the player's own phases */
 static int hand_roulette_holding;
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
     (void)ctx; SIZE_T got=0;
@@ -143,6 +144,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
 }
 static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_update(void *scene,void *unused) {
     (void)unused;
+    usable_lights_frame(scene); /* before the commands: the next question's lights may come among them */
     if(!tag_slide_holding && !hand_roulette_holding) ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
     tag_slide_holding=tag_slide_frame(scene);
     hand_roulette_holding=hand_roulette_frame(scene);

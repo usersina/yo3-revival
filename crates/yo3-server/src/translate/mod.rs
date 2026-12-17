@@ -610,6 +610,9 @@ pub struct Translator {
     solving: Option<(u32, u32)>,
     /// Client commands that go ahead of the next events (`events`): what a choice answered by clicks left on the client.
     ahead: Vec<Message>,
+    /// The Graveyard cards (player, uid) shown on top of their pile while the player chooses (`raise_usable`): the piles'
+    /// own tops go back with the next events.
+    raised: Vec<(u32, u32)>,
     /// What the client is answering besides the prompt's own window.
     asking: Asking,
     /// An attack taken back on the field: the client still marks its attacker (DuelBattle's state 3, effect 0x39)
@@ -862,6 +865,7 @@ impl Translator {
             attacker: None,
             solving: None,
             ahead: vec![],
+            raised: vec![],
             asking: Asking::Prompt,
             taken_back: false,
             notes: vec![],

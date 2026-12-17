@@ -2656,6 +2656,20 @@ pick that isn't an attack (an effect's target, an effect's cards in the hand and
 Levels) waits in mode 4; an attack's target keeps mode 3 (the battle's aiming, already lit by BattleSelect's arc).
 Status: **confirmed** (code, and live 2026-12-10: Book of Moon's two targets, a Tribute Summon's three candidates, Chaos Form's Ritual Monster in the hand and its Tributes in the hand and on the field each lit; nothing else).
 
+**Usable piles and Special Summons lit in the player's own phases** (2026-12-17; the owner: a Graveyard effect or a Special
+Summon showed only under the pointer). In modes 2 and 3 the game lights nothing, though the command map already says what
+each place can do. The connection DLL (`usable-lights.h`) wraps `0x50A690` and, in those modes, makes the same lights from
+the same map: a pile with Special Summon (bit 2) gold, with Activate Effect (bit 3) blue, with both in both, and a hand card
+with Special Summon gold. A pile that can only be looked through stays dark, and so do the field and the rest of the hand,
+where nearly every card has some command. The colour is the light's entry in the game's table of effect pictures (`0x809380`,
+`0x30` bytes each, ARGB at `+0x24`; `0x59` and `0x5A` are grey `0x999999`), changed only while ours is made, and softer than
+a pick's white. The game takes its lights away on a card click (the field's event `0x2002`) but not on a phase button
+(`0x521180`), so the DLL also removes them once the input flag (`+0x284`) clears. The server puts a Graveyard's one usable
+card on top of its pile meanwhile (`raise_usable`, GraveTop `0x18`, as for a chain) and the pile's own top back with the next
+events. Status: **confirmed** (contract test `in_the_main_phase_a_graveyards_one_usable_card_is_on_top`,
+`usable-lights-test.c`; live under Wine 2026-12-17). The colours and which places light are the owner's and our design, not
+Konami's.
+
 **An effect's cards picked by clicks.** A card choice of the client's (MSG_SELECT_CARD, not an attack target) whose
 candidates are all in the hand or on the field, and which the one-target pick above doesn't take (one candidate,
 several picks, a hand card among them), is picked as Tributes are (`field_picks`, below): each candidate lit, a click
@@ -2726,8 +2740,8 @@ Deck, the player's before the opponent's in each. Between `0x3EF` and `0x3F2` it
 `0x40` added (ours: "label this one", so a server that sends none, or a pile's view, whose title names it, leaves the cards
 bare). As the list's movie gets its cards, the DLL reads the places at `+0x760` and loads a movie of its own into the dialog
 (`tools/mod/card-places.h`, `flash/card-places`), which writes Hand, Deck, Graveyard… over each card in the game's language
-and follows the list as it scrolls; the bar under the name stays the game's own, blue for the player's card and red for the
-opponent's. Only the place is named, never a position in it: the engine's prompt lists a Deck in order, and a number would
+and follows the list as it scrolls. The label is blue for the player's card and red for the opponent's, from the list's own
+mark (`0x8000`), in place of the game's strip that said so (`mcOwner`, hidden under a label; a list without labels keeps it). Only the place is named, never a position in it: the engine's prompt lists a Deck in order, and a number would
 tell it. Status: **confirmed** (contract test `a_choice_from_the_hand_and_the_deck_never_mixes_them`; live under Wine
 2026-12-17: Red-Eyes Fusion's materials as Hand, Hand, Deck, Deck, Deck).
 

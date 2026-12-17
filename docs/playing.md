@@ -58,8 +58,13 @@ turns it face up where it is, lit: click the card; it turns back and is shuffled
 from a hand (Delinquent Duo) is shown by the outline running along the hand and stopping on it. A right-click finishes an "up to" choice with the cards picked so far, or cancels when nothing is picked and the card
 lets you (a Tribute Summon); otherwise it does nothing. The chat line says which.
 To give a duel up, click your own Deck pile (it doesn't light up) and choose **Surrender**, then Yes. From the fifth turn
-on only; before it the game says so. A host can turn Surrender off in Create Duel. The Extra Deck lights up only when a
-summon from it is possible; click it anyway to look through it (**See Details**).
+on only; before it the game says so. A host can turn Surrender off in Create Duel.
+
+In your Main and Battle Phase, what you could easily miss lights up by itself. **Gold** means a Special Summon is possible:
+your Extra Deck, a pile, or a card in your hand such as Cyber Dragon. **Blue** means an effect can be activated from that
+pile, usually your Graveyard. If only one card there can be used, it shows on top of the pile; click the pile to use it. A
+dark pile has nothing to use right now; click it anyway to look through it (**See Details** on the Extra Deck). White lights
+are different: the game is asking you to pick one of those cards.
 
 **Main Menu → DUEL OPTIONS** sets how duels behave for you. With **Auto Card Placing** OFF you choose the zone for each
 monster, Spell and Trap you put on the field (a prompt, then a click on a free zone); ON, the game picks for you.
@@ -75,7 +80,7 @@ be chaining to. If one card in your Graveyard can be used, it shows on top of th
 lists just those. You can open any other pile while you decide.
 
 When a list of cards does open, each card has its place written over it (**Hand**, **Deck**, **Graveyard**…), with the cards
-in your hand first.
+in your hand first. A blue label is your card, a red one your opponent's.
 
 To stop and look at the field even when nothing can be
 activated, click the left mouse button three times quickly on the duel field while the duel plays (clicks on the chat

@@ -409,9 +409,19 @@ impl Translator {
     /// The Graveyard's own top card back on top of the pile `card` lies in (GraveTop of the top card's uid), after a card
     /// under it was shown there ([`grave_shown`](Self::grave_shown)) and given back.
     pub(super) fn grave_top_back(&self, card: &Loc) -> Option<Message> {
+        self.grave_top_of(self.engine_place(card).filter(|p| p.zone == zone::GRAVE)?.player)
+    }
+
+    /// GraveTop of the Graveyard's own top card.
+    pub(super) fn grave_top_of(&self, player: u32) -> Option<Message> {
+        let top = self.sides[player as usize].zones.get(&zone::GRAVE)?.last()?;
+        Some(command(cmd::GRAVE_TOP, [player, zone::GRAVE, top.uid, 0]))
+    }
+
+    /// The uid of a Graveyard card.
+    pub(super) fn grave_uid(&self, card: &Loc) -> Option<u32> {
         let place = self.engine_place(card).filter(|p| p.zone == zone::GRAVE)?;
-        let top = self.sides[place.player as usize].zones.get(&zone::GRAVE)?.last()?;
-        Some(command(cmd::GRAVE_TOP, [place.player, zone::GRAVE, top.uid, 0]))
+        self.sides[place.player as usize].zones.get(&zone::GRAVE)?.get(place.index).map(|c| c.uid)
     }
 
     /// A Graveyard card under the pile's top given its own face-up object on the top (GraveTop, as a target's lock-on

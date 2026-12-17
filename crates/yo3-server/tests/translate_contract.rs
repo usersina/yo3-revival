@@ -1791,6 +1791,45 @@ fn a_graveyard_effect_is_activated_on_its_lit_pile() {
 }
 
 #[test]
+fn in_the_main_phase_a_graveyards_one_usable_card_is_on_top() {
+    // The player's call (2026-12-17): what the Graveyard offers showed only under the pointer. The connection DLL lights
+    // the pile from the command map's bits (2 Special Summon, 3 Activate; usable-lights.h), and the card it is for, when
+    // it lies under others, is shown on top (GraveTop 0x18) until the duel goes on.
+    let mut t = with_cards();
+    let to_grave = |at: u32, cid: u32| json!({ "type": 50, "cid": cid, "from": loc(0, 2, 0, 10), "to": loc(0, 0x10, at, 1) });
+    t.events(&[to_grave(0, 4100)]);
+    t.events(&[to_grave(1, 4101)]);
+    let idle = |activates: serde_json::Value, summons: serde_json::Value| json!({ "type": 11, "player": 0, "summons": [], "special_summons": summons,
+        "pos_changes": [], "monster_sets": [], "spell_sets": [], "activates": activates, "to_bp": true, "to_ep": true, "shuffle": false });
+    let raised = |out: &[(u32, [u32; 4])]| out.iter().filter(|c| c.0 == 0x18).map(|c| c.1).collect::<Vec<_>>();
+    let buried = idle(json!([card_at(0, 0x10, 0, 4100)]), json!([]));
+    let out = client_commands(t.prompt(&buried));
+    let [[0, 0xE, uid, 0]] = raised(&out)[..] else { panic!("the usable card on top: {out:?}") };
+    // The pile looked through and closed: the same question, the card still there.
+    let view = t.command(CardCommand { command: 11, player: 0, zone: 0xE, index: 0 });
+    assert!(view.is_some());
+    assert!(raised(&client_commands(t.dialog_result(0).expect("the field again"))).is_empty());
+    // The duel goes on: the pile's own top first, once.
+    let after: Vec<_> = t.events(&[]).iter().map(cmd).collect();
+    let [[0, 0xE, top, 0]] = raised(&after)[..] else { panic!("the pile's own top again: {after:?}") };
+    assert_ne!(top, uid);
+    assert!(t.events(&[]).is_empty());
+    // A Special Summon from there too; the same card for both counts once.
+    let both = idle(json!([card_at(0, 0x10, 0, 4100)]), json!([card_at(0, 0x10, 0, 4100)]));
+    assert_eq!(raised(&client_commands(t.prompt(&both))).len(), 1);
+    t.events(&[]);
+    // Two usable cards, the top one, or none: the pile as it lies.
+    for m in [
+        idle(json!([card_at(0, 0x10, 0, 4100), card_at(0, 0x10, 1, 4101)]), json!([])),
+        idle(json!([card_at(0, 0x10, 1, 4101)]), json!([])),
+        idle(json!([]), json!([])),
+    ] {
+        assert!(raised(&client_commands(t.prompt(&m))).is_empty());
+        assert!(t.events(&[]).is_empty());
+    }
+}
+
+#[test]
 fn a_deck_card_is_listed_before_it_is_activated() {
     // A card nobody sees (an effect that activates from the Deck) lights the Deck; the click shows it, the pick activates.
     let mut t = with_cards();
