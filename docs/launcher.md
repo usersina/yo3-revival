@@ -168,7 +168,7 @@ saves it as a `.ydk` file; its pencil renames it (the line becomes a field: Ente
 the cross takes it back, and a name the game can't keep, or one another deck has, is said under it as you type) and its
 bin deletes it, after asking in a dialog. The game shows a renamed or deleted deck from your next PLAY, on every PC you play
 on; both wait while that account's game is open, which would save the old deck back. Your player must exist first (the game's Select Player); cards the server doesn't have are left
-out, and cards you don't hold are named, as Edit Deck shows them. Below them, **your banlists**: their **Import…** keeps an EDOPro `lflist.conf` as one of your
+out, and **Show more** on the notification lists them by reason, with the cards you don't hold. Below them, **your banlists**: their **Import…** keeps an EDOPro `lflist.conf` as one of your
 own (the game shows it after its next start, in Edit Deck → Change Regulations), each one's download button saves it as an
 `lflist.conf` and its bin deletes it, after asking in a dialog. **Since v0.1.28 (2026-11-29):** what went wrong (a wrong
 password, a used invite code, a file that couldn't be read) and what was done are toasts at the bottom left, as the
@@ -425,7 +425,8 @@ backup**) or **Report**. It shows as a toast above the footer (bottom left on th
 there too, with a waiting bar. Those about both tabs (a game opened without the
 launcher that couldn't play, an update that didn't install) go to the **bell** in the title
 bar, which counts the new ones; click it to see them. **Help** opens the topic for that error. **Details** shows the technical text, with your
-folders written as names such as `<game>` or `<app data>`.
+folders written as names such as `<game>` or `<app data>`. A long message is cut short: **Show more** opens the rest,
+and good news with more to read stays until you dismiss it.
 
 Every notification, wherever it showed, is also kept in the bell's list: the newest hundred,
 across restarts, each with when it came; the same message twice moves to the top instead of showing again. Each has a

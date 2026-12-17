@@ -48,12 +48,14 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
     let got = endpoint.decks(&session, &json!({ "op": "import", "name": "Dragons", "ydk": ydk })).await.unwrap();
     assert_eq!((got["ok"].as_bool(), got["deck"].as_str(), got["main"].as_u64()), (Some(true), Some("Dragons"), Some(4)), "{got}");
     assert_eq!(got["unknown"], json!([
-        { "passcode": 12345678, "copies": 1, "reason": "passcodes no card data here knows" },
-        { "passcode": 10045474, "copies": 2, "name": "Infinite Impermanence", "reason": "printed after the game and not added to this server" },
-        { "passcode": 41999284, "copies": 1, "name": "Linkuriboh", "reason": "the game can't show Link Monsters" },
+        { "passcode": 12345678, "part": "main", "copies": 1, "reason": "passcodes no card data here knows" },
+        { "passcode": 10045474, "part": "main", "copies": 2, "name": "Infinite Impermanence", "reason": "printed after the game and not added to this server" },
+        { "passcode": 41999284, "part": "extra", "copies": 1, "name": "Linkuriboh", "reason": "the game can't show Link Monsters" },
     ]), "{got}");
-    let message = got["message"].as_str().unwrap_or_default();
-    assert!(message.contains("Left out, the game can't show Link Monsters: Linkuriboh.") && message.contains("Infinite Impermanence ×2"), "{message}");
+    // A short sentence for the launcher's notification, the list behind it by reason and part of the deck.
+    assert_eq!(got["summary"], "Imported \"Dragons\" for Yugi: 4 + 0 + 0 cards. 4 cards left out.", "{got}");
+    let details = got["details"].as_str().unwrap_or_default();
+    assert!(details.contains("Link Monsters, which the game can't show: 1 card\n  Extra Deck: Linkuriboh") && details.contains("Main Deck: Infinite Impermanence ×2"), "{details}");
     let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
     assert_eq!(listed["decks"].as_array().map_or(0, Vec::len), before + 1, "{listed}");
     let out = endpoint.decks(&session, &json!({ "op": "export", "deck": "Dragons" })).await.unwrap();

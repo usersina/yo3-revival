@@ -162,7 +162,7 @@ pub enum Message {
     /// EDOPro decks: your player's decks on your own server, Import… (a .ydk file), the deck to export and Export….
     DecksRead(Result<Vec<String>, String>),
     ImportDeck,
-    DeckImported(Result<Option<String>, String>),
+    DeckImported(Result<Option<yo3_desktop::notifications::Told>, String>),
     ExportDeck(String),
     DeckExported(Result<Option<String>, String>),
     /// The pencil on a deck: Some makes its line a field, None takes it back; the name typed; the check (or Enter).
@@ -637,7 +637,7 @@ impl State {
             }
             Message::DeckImported(result) => {
                 self.busy = None;
-                match result { Ok(Some(sentence)) => { self.good(sentence); return self.read_decks(ctx) } Ok(None) => {} Err(error) => self.fail(ctx, &format!("Couldn't import the deck.\n{error}")) } // → Details
+                match result { Ok(Some(told)) => { self.good(told.sentence); if let Some(note) = &mut self.note { note.details = told.details } return self.read_decks(ctx) } Ok(None) => {} Err(error) => self.fail(ctx, &format!("Couldn't import the deck.\n{error}")) } // → Details
             }
             Message::BanlistsRead(Ok(lists)) => {
                 if self.confirm_banlist.as_ref().is_some_and(|p| !lists.contains(p)) { self.confirm_banlist = None }
@@ -1071,8 +1071,9 @@ impl State {
         if self.leaving.as_ref().is_some_and(|(_, since)| now.saturating_duration_since(*since) >= yo3_skin::LEAVE) { self.leaving = None }
     }
 
-    /// A good note's sentence (it goes by itself after a few seconds); a problem stays until dismissed.
-    pub fn good_toast(&self) -> Option<&str> { self.note.as_ref().filter(|n| n.good).map(|n| n.sentence.as_str()) }
+    /// A good note's sentence (it goes by itself after a few seconds); a problem, or one with more to read, stays until
+    /// dismissed.
+    pub fn good_toast(&self) -> Option<&str> { self.note.as_ref().filter(|n| n.good && n.details.is_none() && !n.open).map(|n| n.sentence.as_str()) }
 
     fn note<'a>(&'a self, note: &'a Note) -> Element<'a, Message> {
         crate::notice::view(crate::notice::Shown {

@@ -261,7 +261,7 @@ fn an_edopro_deck_is_imported_for_a_player_and_exported_back() {
     let ydk = "#created by Player\n#main\n89631139\n89631140\n89631139\n10375182\n12345678\n#extra\n!side\n10375182\n";
     let got = a.apply(&Op::ImportDeck { player: None, name: "Dragons".into(), ydk: ydk.into() }, "host").unwrap();
     assert_eq!((got["deck"].as_str(), got["main"].as_u64(), got["side"].as_u64()), (Some("Dragons"), Some(4), Some(1)), "{got}");
-    assert_eq!(got["unknown"], serde_json::json!([{ "passcode": 12345678, "copies": 1, "reason": "passcodes no card data here knows" }]));
+    assert_eq!(got["unknown"], serde_json::json!([{ "passcode": 12345678, "part": "main", "copies": 1, "reason": "passcodes no card data here knows" }]));
     assert_eq!(got["unowned"], serde_json::json!([{ "name": "Blue-Eyes White Dragon", "copies": 2 }, { "name": "Command Knight", "copies": 2 }]), "{got}");
     let kept = { let d = accounts.lock().unwrap(); d.player(d.player_id_named("Yugi").unwrap()).unwrap().uploaded.clone() };
     assert_eq!(kept.len(), 1);

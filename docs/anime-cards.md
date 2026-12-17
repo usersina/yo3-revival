@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 860 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 862 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -459,6 +459,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Burial from a Different Dimension | 511002813 |  |
 | Burning Dragon | 511002175 |  |
 | Burning Land | 511002578 |  |
+| Burning Soul | 513000011 |  |
 | Buster Gundil the Cubic Behemoth | 511004439 |  |
 | Byroad Sacrifice | 511756006 |  |
 | Call of the Haunted | 511002048 |  |
@@ -491,6 +492,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Clear Kuriboh | 511018001 |  |
 | Clear Vice Dragon | 513000096 | names other anime cards |
 | Clear Wall | 513000165 |  |
+| Clear Wing Synchro Dragon | 511002034 |  |
 | Clock Resonator | 511002880 |  |
 | Clockwork Night | 511000405 |  |
 | Cloning | 511600007 | makes copies of a monster |
@@ -1272,7 +1274,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,918 of 6,811 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1761,6 +1763,7 @@ Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no
 | Eidos the Underworld Monarch | added card (#75) |
 | Ekhajar, Descendant Dragon of the Ice Barrier | added card (#75) |
 | Elborz, the Sacred Lands of Simorgh | added card (#75) |
+| Elder Entity Norden | added card (#75) |
 | Elder of the Six Samurai | added card (#75) |
 | Electric Jellyfish | added card (#75) |
 | Electro Blaster | added card (#75) |
@@ -1899,6 +1902,7 @@ Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no
 | Gaia the Fierce Knight Origin | added card (#75) |
 | Gaia the Magical Knight | added card (#75) |
 | Gaia the Magical Knight of Dragons | added card (#75) |
+| Galaxy Cyclone | added card (#75) |
 | Galloping Gaia | added card (#75) |
 | Gamma The Electromagnet Warrior | added card (#75) |
 | Ganbara Knight | added card (#75) |
@@ -2047,6 +2051,7 @@ Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no
 | Infinity of the Sacred Beasts - Raviel, Lord of Phantasms | added card (#75) |
 | Instant Contact | added card (#75) |
 | Jain, Twilightsworn General | added card (#75) |
+| Jar of Avarice | added card (#75) |
 | Jar Turtle | added card (#75) |
 | Jet Synchron | added card (#75) |
 | Jinzo - Jector | added card (#75) |
@@ -2331,6 +2336,7 @@ Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no
 | Obliterate!!! | added card (#75) |
 | Obliterate!!! Blaze | added card (#75) |
 | Ocean Dragon Lord - Kairyu-Shin | added card (#75) |
+| Odd-Eyes Meteorburst Dragon | added card (#75) |
 | Oil | added card (#75) |
 | Ojama Duo | added card (#75) |
 | Ojama Pajama | added card (#75) |
@@ -2354,6 +2360,7 @@ Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no
 | Particle Fusion | added card (#75) |
 | Penguin Ninja | added card (#75) |
 | Pennant of Revolution | added card (#75) |
+| Peropero Cerperus | added card (#75) |
 | Phantasm Spiral Assault | added card (#75) |
 | Phantasm Spiral Battle | added card (#75) |
 | Phantasm Spiral Power | added card (#75) |
@@ -2379,6 +2386,7 @@ Every other card of the game (5,912 of 6,803 in `engine/anime/cards.tsv`) has no
 | Protector with Eyes of Blue | added card (#75) |
 | Psi-Blocker | added card (#75) |
 | Psi-Reflector | added card (#75) |
+| PSY-Framelord Omega | added card (#75) |
 | Psychic Bounder | added card (#75) |
 | Psychic Feel Zone | added card (#75) |
 | Psychic Megacyber | added card (#75) |

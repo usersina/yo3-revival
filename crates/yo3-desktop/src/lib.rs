@@ -503,12 +503,13 @@ impl Backend {
         let read = self.own_server(settings, &Op::Decks { player: Some(settings.player_name.clone()) })?;
         Ok(read["decks"].as_array().into_iter().flatten().filter_map(|d| d["name"].as_str().map(str::to_owned)).collect())
     }
-    /// An EDOPro deck file (`.ydk`) kept as one of your player's decks on your own server: the server's sentence.
-    pub fn import_deck(&self, settings: &Settings, file: &Path) -> anyhow::Result<String> {
+    /// An EDOPro deck file (`.ydk`) kept as one of your player's decks on your own server: the server's
+    /// sentence, and what was left out and why.
+    pub fn import_deck(&self, settings: &Settings, file: &Path) -> anyhow::Result<notifications::Told> {
         let text = std::fs::read_to_string(file).with_context(|| format!("{}", file.display()))?;
         let name = file.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let done = self.own_server(settings, &Op::ImportDeck { player: Some(settings.player_name.clone()), name, ydk: text })?;
-        Ok(done["message"].as_str().unwrap_or("Imported.").to_owned())
+        Ok(notifications::Told::of(&done, "Imported."))
     }
     /// One of your player's decks on your own server written as an EDOPro deck file (`.ydk`): the server's sentence.
     pub fn export_deck(&self, settings: &Settings, deck: &str, file: &Path) -> anyhow::Result<String> {

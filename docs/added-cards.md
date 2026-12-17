@@ -501,6 +501,19 @@ Blossom & Joyous Spring, Forbidden Droplet, Pot of Prosperity, Dimensional Barri
 8129-8137, `tests/staples_1.rs`-`staples_3.rs`). Borreload's equip and negate need a Link Monster, so it plays as a 3000 ATK
 Synchro with no usable effect.
 
+**Cards imported decks asked for (2026-12-17).** Twelve more from the owner's own EDOPro decks (rows 8138-8149,
+`tests/imported_decks.rs`): Peropero Cerperus, Galaxy Cyclone, Elder Entity Norden, PSY-Framelord Omega, Odd-Eyes
+Meteorburst Dragon, Clear Wing Synchro Dragon, Burning Soul, Jar of Avarice, and the anime-only Magician's Library, Spell
+Books from the Pot, Card of Compensation and Heaven's Lost Property. Odd-Eyes Meteorburst Dragon's summon from the Pendulum
+Zone is never offered. To see what a folder of decks still lacks, through the importer itself, with why and how many decks
+want each card:
+
+```bash
+YO3_DECKS=/path/to/decks YO3_DECKS_SHOWN=1 cargo nextest run -p yo3-server --test deck_folder_check --no-capture
+```
+
+`YO3_DECKS_SHOWN=1` leaves out the Xyz, Link and Pendulum Monsters the game can't show.
+
 ## How it reaches the game
 
 1. **The server** adds the rows after the game's own (`yo3_data::added`: `CardDb::add`), so decks, trunks, trades,

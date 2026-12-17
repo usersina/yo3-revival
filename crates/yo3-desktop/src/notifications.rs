@@ -35,6 +35,34 @@ pub fn copy_text(summary: &str, details: Option<&str>, id: Option<i64>) -> Strin
     out
 }
 
+/// The longest sentence a notification shows whole: about four lines of a toast.
+pub const LONG: usize = 170;
+
+/// A sentence too long for a notification, cut after a word ("…" said); `None` when it fits. The rest shows on demand
+/// ("Show more"), so a long message never fills the corner or the bell's list.
+pub fn cut(summary: &str) -> Option<String> {
+    let first = summary.split("\n\n").next().unwrap_or_default().trim();
+    if first.chars().count() <= LONG { return (first != summary.trim()).then(|| first.to_owned()) }
+    let end = first.char_indices().nth(LONG).map_or(first.len(), |(at, _)| at);
+    let head = &first[..end];
+    Some(format!("{}…", head.rfind(char::is_whitespace).map_or(head, |at| &head[..at]).trim_end_matches([',', ' ', ':', ';'])))
+}
+
+/// What something done has to say: a sentence for the notification, and the rest behind its "Show more".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Told { pub sentence: String, pub details: Option<String> }
+
+impl Told {
+    /// From a server's answer: its `summary` and `details`, or a `message` alone (every other answer, and older servers).
+    pub fn of(answer: &serde_json::Value, otherwise: &str) -> Self {
+        let text = |key: &str| answer[key].as_str().filter(|t| !t.is_empty()).map(str::to_owned);
+        match text("summary") {
+            Some(sentence) => Self { sentence, details: text("details") },
+            None => Self { sentence: text("message").unwrap_or_else(|| otherwise.into()), details: None },
+        }
+    }
+}
+
 fn local(id: i64) -> Option<chrono::DateTime<chrono::Local>> {
     chrono::DateTime::from_timestamp_millis(id).map(|at| at.with_timezone(&chrono::Local))
 }
@@ -81,6 +109,26 @@ mod tests {
         let text = entry.copy_text();
         assert!(text.starts_with("The server couldn't start.\n\nport 7443 in use\n\n20"), "{text}");
         assert_eq!(copy_text(" Saved. ", Some("  "), None), "Saved.", "no empty details, no time without one");
+    }
+
+    #[test]
+    fn a_long_sentence_is_cut_after_a_word_and_a_short_one_is_not() {
+        assert_eq!(cut("The deck is saved."), None);
+        let long = format!("Imported \"Dragons\". Left out: {}", ["Galaxy Cyclone"; 30].join(", "));
+        let shown = cut(&long).unwrap();
+        assert!(shown.chars().count() <= LONG + 1 && shown.ends_with("…") && long.starts_with(shown.trim_end_matches('…')), "{shown}");
+        assert!(!shown.ends_with(",…"), "{shown}");
+        assert_eq!(cut("Imported.\n\nLink Monsters: 1 card").as_deref(), Some("Imported."), "its first paragraph is the sentence");
+        assert_eq!(cut(&"é".repeat(400)).unwrap().chars().count(), LONG + 1, "no space to cut at, and not a byte position");
+    }
+
+    #[test]
+    fn an_answer_is_told_by_its_summary_or_whole_from_an_older_server() {
+        let new = serde_json::json!({ "summary": "Imported.", "details": "Link Monsters: 1 card", "message": "Imported.\n\nLink Monsters: 1 card" });
+        assert_eq!(Told::of(&new, "Done."), Told { sentence: "Imported.".into(), details: Some("Link Monsters: 1 card".into()) });
+        assert_eq!(Told::of(&serde_json::json!({ "message": "Imported. Left out: Linkuriboh." }), "Done."), Told { sentence: "Imported. Left out: Linkuriboh.".into(), details: None });
+        assert_eq!(Told::of(&serde_json::json!({}), "Done.").sentence, "Done.");
+        assert_eq!(Told::of(&serde_json::json!({ "summary": "Imported.", "details": null }), "Done.").details, None);
     }
 
     #[test]

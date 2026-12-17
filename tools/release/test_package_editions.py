@@ -129,7 +129,7 @@ class Editions(unittest.TestCase):
                 "engine/vendor/CardScripts/README.md": "", "engine/vendor/CardScripts/official/c1.lua": "upstream",
                 "engine/vendor/CardScripts/pre-errata/c22222222.lua": "", "engine/vendor/CardScripts/pre-release/c3.lua": "",
                 "engine/vendor/CardScripts/unofficial/c511009416.lua": "anime", "engine/vendor/CardScripts/unofficial/proc_unofficial.lua": "procs",
-                "engine/vendor/BabelCDB/cards.cdb": "", "engine/vendor/BabelCDB/cards-unofficial.cdb": "anime db", "engine/vendor/BabelCDB/README.md": "",
+                "engine/vendor/BabelCDB/cards.cdb": "", "engine/vendor/BabelCDB/cards-unofficial.cdb": "anime db", "engine/vendor/BabelCDB/goat-entries.cdb": "goat db", "engine/vendor/BabelCDB/README.md": "",
                 "engine/anime-cards.json": "{\"cards\":[{\"anime\":511009416}]}",
                 "engine/added-cards.json": "{\"format\":\"yo3-added-cards\"}",
                 "engine/vendor/cardinfo.json": "{}", "engine/vendor/ygopro-core/LICENSE": "",

@@ -165,7 +165,7 @@ pub enum Message {
     /// The Decks form: the account's decks read, Import… (a .ydk file), Export… (a deck by name), and their answers.
     DecksRead(Result<Vec<String>, String>),
     DeckImport,
-    DeckImported(Result<Option<String>, String>),
+    DeckImported(Result<Option<yo3_desktop::notifications::Told>, String>),
     DeckExport(String),
     DeckExported(Result<Option<String>, String>),
     /// The pencil on a deck (Some makes its line a field, None takes it back), the name typed, the check (or Enter), and
@@ -238,6 +238,8 @@ pub struct State {
     busy: bool,
     problem: Option<Problem>,
     note: Option<String>,
+    /// What else the note has to say, behind its Show more.
+    note_details: Option<String>,
     /// A result that went wrong (a file that couldn't be read, a deck refused): a red toast, as `problem` is.
     trouble: Option<String>,
     /// The sign-in on each server (by key).
@@ -549,12 +551,12 @@ impl State {
                     let text = std::fs::read_to_string(file.path()).map_err(|_| "That file couldn't be read.".to_owned())?;
                     let name = file.path().file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "import", "name": name, "ydk": text })).await?;
-                    Ok(Some(answer["message"].as_str().unwrap_or("Imported.").to_owned()))
+                    Ok(Some(yo3_desktop::notifications::Told::of(&answer, "Imported.")))
                 }, Message::DeckImported);
             }
             Message::DeckImported(result) => {
                 self.busy = false;
-                match result { Ok(Some(sentence)) => { self.note = Some(sentence); return self.read_decks() } Ok(None) => {} Err(why) => self.trouble = Some(why) }
+                match result { Ok(Some(told)) => { (self.note, self.note_details) = (Some(told.sentence), told.details); return self.read_decks() } Ok(None) => {} Err(why) => self.trouble = Some(why) }
             }
             Message::DeckExport(deck) => {
                 let Some((server, signed)) = self.session() else { return Task::none() };
@@ -1090,7 +1092,10 @@ impl State {
     }
 
     /// A result to say (an import, a sign-out), for the screen's toast, taken so it is said once.
-    pub fn take_note(&mut self) -> Option<String> { self.note.take() }
+    pub fn take_note(&mut self) -> Option<(String, Option<String>)> {
+        let details = self.note_details.take();
+        self.note.take().map(|note| (note, details))
+    }
 
     /// A result that went wrong, for the screen's red toast, taken so it is said once.
     pub fn take_trouble(&mut self) -> Option<String> { self.trouble.take() }
@@ -1370,8 +1375,9 @@ mod tests {
         let _ = state.update(Message::DecksRead(Err("Make your player in the game first (Select Player), then try again.".into())), &ctx());
         // Said in the decks part, not as the form's note (which the banlists' results use).
         assert_eq!((state.decks.as_deref(), state.decks_note.as_deref(), state.note.as_deref()), (Some(&[][..]), Some("Make your player in the game first (Select Player), then try again."), None));
-        let _ = state.update(Message::DeckImported(Ok(Some("Imported \"Dragons (2)\" for Yugi: 40 + 0 + 0 cards.".into()))), &ctx());
+        let _ = state.update(Message::DeckImported(Ok(Some(yo3_desktop::notifications::Told { sentence: "Imported \"Dragons (2)\" for Yugi: 40 + 0 + 0 cards. 1 card left out.".into(), details: Some("Link Monsters, which the game can't show: 1 card".into()) }))), &ctx());
         assert!(!state.busy && state.note.as_deref().is_some_and(|n| n.starts_with("Imported")));
+        assert!(state.take_note().is_some_and(|(_, details)| details.is_some_and(|d| d.starts_with("Link Monsters"))), "what was left out goes with it, behind Show more");
         assert!(matches!(state.escape(), Some(Message::Show(Form::SignIn))), "Escape goes back");
     }
 

@@ -81,6 +81,11 @@ impl Ydk {
     }
 }
 
+/// EDOPro's card databases an import reads, the first to name a passcode winning: the printed cards, then the anime and
+/// video game ones (`Exchange of the Spirit (Pre-Errata)`, 511000820) and the Goat Format's, whose `alias` names the card
+/// each is another version of. Without one, its passcodes have no name here.
+const DATABASES: [&str; 3] = ["cards.cdb", "cards-unofficial.cdb", "goat-entries.cdb"];
+
 /// EDOPro's alternate passcodes in the card database `cdb`: (passcode, the main passcode its `alias` names); without
 /// the database (an engine folder from before it shipped), nothing.
 fn aliases(cdb: &Path) -> Result<Vec<(u32, u32)>, String> {
@@ -93,7 +98,7 @@ fn aliases(cdb: &Path) -> Result<Vec<(u32, u32)>, String> {
     Ok(pairs)
 }
 
-/// Every card's name and type bits in EDOPro's database (`cards.cdb`), by passcode: what an import says of a card it
+/// Every card's name and type bits in an EDOPro database, by passcode: what an import says of a card it
 /// leaves out. Without the database (an engine folder from before it shipped), nothing.
 fn names(cdb: &Path) -> Result<HashMap<u32, (String, u32)>, String> {
     if !cdb.is_file() { return Ok(HashMap::new()) }
@@ -105,7 +110,9 @@ fn names(cdb: &Path) -> Result<HashMap<u32, (String, u32)>, String> {
     Ok(cards)
 }
 
-/// The type bits of the monsters the client can't show (`constant.lua`'s TYPE_*), and Tokens.
+/// The type bits of the monsters the client can't show (`constant.lua`'s TYPE_*), and Tokens (monsters: ProjectIgnis' database
+/// also sets the bit on a few unfinished anime Spells, "- TBR").
+const TYPE_MONSTER: u32 = 0x1;
 const TYPE_TOKEN: u32 = 0x4000;
 const TYPE_XYZ: u32 = 0x80_0000;
 const TYPE_PENDULUM: u32 = 0x100_0000;
@@ -132,7 +139,19 @@ pub enum Why {
 }
 
 impl Why {
-    /// The reason as the import's message puts it.
+    /// The heading of its part of the import's list.
+    fn heading(self) -> String {
+        match self {
+            Why::CantShow(kind) => format!("{kind} Monsters, which the game can't show"),
+            Why::Token => "Tokens, which are never in a deck".into(),
+            Why::Later => "Printed after the game, not added here".into(),
+            Why::NotAdded => "Anime, video game or prize cards, not added here".into(),
+            Why::NoRow => "Not in this server's card list".into(),
+            Why::Unknown => "Passcodes no card data here knows (retired or custom cards)".into(),
+        }
+    }
+
+    /// The reason in a few words (the answer's `reason`).
     pub fn text(self) -> String {
         match self {
             Why::CantShow(kind) => format!("the game can't show {kind} Monsters"),
@@ -145,10 +164,23 @@ impl Why {
     }
 }
 
-/// A card an import left out: its passcode, how many copies, and its name when the card data has it.
+/// The part of a deck a card is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part { Main, Extra, Side }
+
+impl Part {
+    const ALL: [Part; 3] = [Part::Main, Part::Extra, Part::Side];
+    fn title(self) -> &'static str { match self { Part::Main => "Main Deck", Part::Extra => "Extra Deck", Part::Side => "Side Deck" } }
+    /// The answer's `part`.
+    fn id(self) -> &'static str { match self { Part::Main => "main", Part::Extra => "extra", Part::Side => "side" } }
+}
+
+/// A card an import left out: its passcode, the part of the deck it was in, how many copies there, and its name when the
+/// card data has it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftOut {
     pub passcode: u32,
+    pub part: Part,
     pub copies: usize,
     pub name: Option<String>,
     pub why: Why,
@@ -159,13 +191,15 @@ pub struct LeftOut {
 pub struct Passcodes {
     cid_of: HashMap<u32, u16>,
     passcode_of: HashMap<u16, u32>,
-    /// Each passcode's name and type bits (`cards.cdb`), to say what a left-out card is.
+    /// Each passcode's name and type bits (`DATABASES`), to say what a left-out card is.
     cards: HashMap<u32, (String, u32)>,
+    /// Passcodes of another version of a card (Pre-Errata, Manga, GOAT...) that come as the card this server has.
+    versions: std::collections::HashSet<u32>,
 }
 
 impl Passcodes {
-    /// From the engine folder (`vendor/cardinfo.json`, `added-cards.json`, `vendor/BabelCDB/cards.cdb`'s aliases,
-    /// `anime-cards.json`).
+    /// From the engine folder (`vendor/cardinfo.json`, `added-cards.json`, the aliases of `vendor/BabelCDB`'s
+    /// `DATABASES`, `anime-cards.json`).
     pub fn load(engine_dir: &Path) -> Result<Passcodes, String> {
         let read = |name: &str| -> Result<Option<Json>, String> {
             match std::fs::read(engine_dir.join(name)) {
@@ -207,17 +241,26 @@ impl Passcodes {
         }
         // An alternate artwork EDOPro knows but YGOPRODeck's list doesn't (Dark Magician's 46986409, alias 46986414) names
         // what its main passcode names; one whose main card names nothing here names nothing either.
-        let cdb = engine_dir.join("vendor/BabelCDB/cards.cdb");
-        for (code, main) in aliases(&cdb)? {
-            if let Some(&cid) = map.cid_of.get(&main) { map.cid_of.entry(code).or_insert(cid); }
-        }
         // The names only explain what an import leaves out: a database without them still imports.
-        map.cards = names(&cdb).unwrap_or_default();
+        let folder = engine_dir.join("vendor/BabelCDB");
+        for (i, name) in DATABASES.iter().enumerate() {
+            let cdb = folder.join(name);
+            for (code, card) in names(&cdb).unwrap_or_default() { map.cards.entry(code).or_insert(card); }
+            for (code, main) in aliases(&cdb)? {
+                // An Action Field only counts as the field it is named after (A Legendary Ocean's alias is Umi).
+                let action = map.cards.get(&code).is_some_and(|c| c.0.contains("(Action "));
+                if map.cid_of.contains_key(&code) || action { continue }
+                let Some(&cid) = map.cid_of.get(&main) else { continue };
+                map.cid_of.insert(code, cid);
+                if i > 0 { map.versions.insert(code); }
+            }
+        }
         // An anime version's passcode names the game's card; a deck written back keeps the printed passcode.
         if let Some(anime) = read("anime-cards.json")? {
             for c in anime["cards"].as_array().into_iter().flatten() {
                 if let (Some(cid), Some(code)) = (c["cid"].as_u64().and_then(|c| u16::try_from(c).ok()), c["anime"].as_u64().map(|c| c as u32)) {
                     map.cid_of.entry(code).or_insert(cid);
+                    map.versions.remove(&code); // the anime version itself, played with anime cards on
                 }
             }
         }
@@ -227,6 +270,20 @@ impl Passcodes {
     /// The Konami id (or stand-in) a passcode names.
     pub fn cid(&self, passcode: u32) -> Option<u16> {
         self.cid_of.get(&passcode).copied()
+    }
+
+    /// The card a passcode names, and what to call it when it isn't the card this server has but another version of it.
+    /// A passcode no card data has, just past a printed card's, is an artwork EDOPro has since retired (Card of
+    /// Sanctity's 42664990 beside 42664989): artworks are numbered on from their card's passcode, and EDOPro tells them by
+    /// that too. The numbers from 100,000,000 up are ProjectIgnis' own, one card after the other, so they say nothing.
+    fn card_for(&self, passcode: u32) -> Option<(u16, Option<String>)> {
+        if let Some(cid) = self.cid(passcode) {
+            let version = self.versions.contains(&passcode).then(|| self.cards.get(&passcode).map(|c| c.0.clone())).flatten();
+            return Some((cid, version));
+        }
+        if passcode >= 100_000_000 || self.cards.contains_key(&passcode) { return None }
+        let (code, name) = (1..10).filter_map(|n| passcode.checked_sub(n)).find_map(|code| Some((code, &self.cards.get(&code)?.0)))?;
+        Some((self.cid(code)?, Some(format!("{name} ({passcode})"))))
     }
 
     /// The passcode EDOPro knows a card by.
@@ -242,7 +299,7 @@ impl Passcodes {
         let why = if ty & TYPE_LINK != 0 { Why::CantShow("Link") }
             else if ty & TYPE_XYZ != 0 { Why::CantShow("Xyz") }
             else if ty & TYPE_PENDULUM != 0 { Why::CantShow("Pendulum") }
-            else if ty & TYPE_TOKEN != 0 { Why::Token }
+            else if ty & TYPE_TOKEN != 0 && ty & TYPE_MONSTER != 0 { Why::Token }
             else { match self.cid(passcode) {
                 Some(cid) if cid > GAME_NEWEST => Why::Later,
                 Some(_) => Why::NoRow,
@@ -269,9 +326,11 @@ pub struct Imported {
     pub main: Vec<u16>,
     pub extra: Vec<u16>,
     pub side: Vec<u16>,
-    /// Passcodes no card of the game (or the server's added cards) has, once each with how many copies, its name and
-    /// why, in the deck's order.
+    /// Passcodes no card of the game (or the server's added cards) has, once per part of the deck with how many copies,
+    /// its name and why, in the deck's order.
     pub unknown: Vec<LeftOut>,
+    /// Other versions of a card (Pre-Errata, Manga, GOAT...) that came as the card this server has, by name, once each.
+    pub versions: Vec<String>,
 }
 
 /// The rows of `ydk`: each passcode's card by `passcodes`, then its row by `row_of` (the artwork the player owns first;
@@ -279,24 +338,28 @@ pub struct Imported {
 pub fn import(ydk: &Ydk, passcodes: &Passcodes, row_of: impl Fn(u16) -> Option<u16>) -> Imported {
     let mut out = Imported::default();
     let mut unknown: Vec<LeftOut> = vec![];
-    let mut put = |codes: &[u32], rows: &mut Vec<u16>| {
+    let mut versions: Vec<String> = vec![];
+    let mut put = |part: Part, codes: &[u32], rows: &mut Vec<u16>| {
         for &code in codes {
-            match passcodes.cid(code).and_then(&row_of) {
-                Some(row) => rows.push(row),
-                None => match unknown.iter_mut().find(|l| l.passcode == code) {
+            match passcodes.card_for(code).and_then(|(cid, version)| Some((row_of(cid)?, version))) {
+                Some((row, version)) => {
+                    rows.push(row);
+                    versions.extend(version.filter(|v| !versions.contains(v)));
+                }
+                None => match unknown.iter_mut().find(|l| l.passcode == code && l.part == part) {
                     Some(l) => l.copies += 1,
                     None => {
                         let (name, why) = passcodes.why_left_out(code);
-                        unknown.push(LeftOut { passcode: code, copies: 1, name, why });
+                        unknown.push(LeftOut { passcode: code, part, copies: 1, name, why });
                     }
                 },
             }
         }
     };
-    put(&ydk.main, &mut out.main);
-    put(&ydk.extra, &mut out.extra);
-    put(&ydk.side, &mut out.side);
-    out.unknown = unknown;
+    put(Part::Main, &ydk.main, &mut out.main);
+    put(Part::Extra, &ydk.extra, &mut out.extra);
+    put(Part::Side, &ydk.side, &mut out.side);
+    (out.unknown, out.versions) = (unknown, versions);
     out
 }
 
@@ -336,37 +399,72 @@ pub struct Kept {
     pub deck: crate::front::Deck,
     /// Passcodes no card here has, with how many copies, the card's name and why.
     pub unknown: Vec<LeftOut>,
+    /// Other versions of a card that came as the card this server has, by name.
+    pub versions: Vec<String>,
     /// Cards beyond what the player holds, by name, with how many copies.
     pub unowned: Vec<(String, i64)>,
 }
 
+/// When an imported deck can be played.
+const NEXT: &str = "It is in Load Deck the next time the game lists the decks.";
+
+/// "1 card", "12 cards".
+fn cards(n: usize) -> String { if n == 1 { "1 card".into() } else { format!("{n} cards") } }
+
+/// A card's name and its copies past one: "Galaxy Cyclone ×2".
+fn times(name: &str, copies: i64) -> String { if copies > 1 { format!("{name} ×{copies}") } else { name.into() } }
+
 impl Kept {
-    pub fn json(&self, player: &str) -> serde_json::Value {
+    /// What happened in a sentence or two: the deck, its size, and how many cards didn't come.
+    fn summary(&self, player: &str) -> String {
         let d = &self.deck;
-        let mut message = format!("Imported \"{}\" for {player}: {} + {} + {} cards. It is in Load Deck the next time the game lists the decks.",
-            d.name, d.main.len(), d.extra.len(), d.side.len());
-        // The left-out cards by why (the kinds the client can't show first), each by name, else by passcode.
+        let left: usize = self.unknown.iter().map(|l| l.copies).sum();
+        let mut out = format!("Imported \"{}\" for {player}: {} + {} + {} cards.", d.name, d.main.len(), d.extra.len(), d.side.len());
+        if left > 0 { out.push_str(&format!(" {} left out.", cards(left))) }
+        if self.details().is_none() { out.push_str(&format!(" {NEXT}")) }
+        out
+    }
+
+    /// The whole story, a part per heading with its cards under it by their place in the deck: what was left out, by why
+    /// (the kinds the client can't show first), what came as another version, what the player doesn't hold. `None` when
+    /// every card came and is held.
+    fn details(&self) -> Option<String> {
+        let mut parts: Vec<String> = vec![];
         let mut whys: Vec<Why> = self.unknown.iter().map(|l| l.why).collect();
         whys.sort();
         whys.dedup();
         for why in whys {
-            let cards: Vec<String> = self.unknown.iter().filter(|l| l.why == why).map(|l| {
-                let name = l.name.clone().unwrap_or_else(|| l.passcode.to_string());
-                if l.copies > 1 { format!("{name} ×{}", l.copies) } else { name }
-            }).collect();
-            message.push_str(&format!(" Left out, {}: {}.", why.text(), cards.join(", ")));
+            let of: Vec<&LeftOut> = self.unknown.iter().filter(|l| l.why == why).collect();
+            let mut part = format!("{}: {}", why.heading(), cards(of.iter().map(|l| l.copies).sum()));
+            for place in Part::ALL {
+                let names: Vec<String> = of.iter().filter(|l| l.part == place)
+                    .map(|l| times(&l.name.clone().unwrap_or_else(|| l.passcode.to_string()), l.copies as i64)).collect();
+                if !names.is_empty() { part.push_str(&format!("\n  {}: {}", place.title(), names.join(", "))) }
+            }
+            parts.push(part);
         }
+        if !self.versions.is_empty() { parts.push(format!("Came as this server's version of the card\n  {}", self.versions.join(", "))) }
         if !self.unowned.is_empty() {
-            let names: Vec<String> = self.unowned.iter().map(|(n, k)| if *k > 1 { format!("{n} ×{k}") } else { n.clone() }).collect();
-            message.push_str(&format!(" Not held: {}.", names.join(", ")));
+            let names: Vec<String> = self.unowned.iter().map(|(n, k)| times(n, *k)).collect();
+            parts.push(format!("In the deck, but not held: {}\n  {}", cards(self.unowned.iter().map(|(_, k)| *k as usize).sum()), names.join(", ")));
         }
+        (!parts.is_empty()).then(|| { parts.push(NEXT.into()); parts.join("\n\n") })
+    }
+
+    /// The answer: the counts, the lists, and the words: `summary` and `details` apart for a launcher that shows the rest
+    /// on demand, `message` both (the command line, the panel, older launchers).
+    pub fn json(&self, player: &str) -> serde_json::Value {
+        let d = &self.deck;
+        let (summary, details) = (self.summary(player), self.details());
+        let message = details.iter().fold(summary.clone(), |m, d| format!("{m}\n\n{d}"));
         serde_json::json!({ "player": player, "deck": d.name, "main": d.main.len(), "extra": d.extra.len(), "side": d.side.len(),
             "unknown": self.unknown.iter().map(|l| {
-                let mut o = serde_json::json!({ "passcode": l.passcode, "copies": l.copies, "reason": l.why.text() });
+                let mut o = serde_json::json!({ "passcode": l.passcode, "part": l.part.id(), "copies": l.copies, "reason": l.why.text() });
                 if let Some(name) = &l.name { o["name"] = name.clone().into() }
                 o
             }).collect::<Vec<_>>(),
-            "unowned": self.unowned.iter().map(|(n, k)| serde_json::json!({ "name": n, "copies": k })).collect::<Vec<_>>(), "message": message })
+            "unowned": self.unowned.iter().map(|(n, k)| serde_json::json!({ "name": n, "copies": k })).collect::<Vec<_>>(),
+            "versions": self.versions, "summary": summary, "details": details, "message": message })
     }
 }
 
@@ -502,7 +600,7 @@ pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: 
     unowned.sort();
     let id = p.uploaded.iter().map(|k| k.id).max().unwrap_or(1).max(1000) + 1;
     let deck = crate::front::Deck { id, name: free, main: got.main, extra: got.extra, side: got.side, protector: 0 };
-    Ok(Kept { deck, unknown: got.unknown, unowned })
+    Ok(Kept { deck, unknown: got.unknown, versions: got.versions, unowned })
 }
 
 #[cfg(test)]
@@ -647,7 +745,7 @@ mod tests {
         map.cards.insert(14558127, ("Ash Blossom & Joyous Spring".into(), 0x1021));
         map.cards.insert(40000000, ("Some OCG card".into(), 0x2));
         map.cards.insert(61, ("Old card".into(), 0x11));
-        let ydk = Ydk { main: vec![89631139, 14558127, 14558127, 40000000, 61, 12345678], extra: vec![41999284], side: vec![] };
+        let ydk = Ydk { main: vec![89631139, 14558127, 14558127, 40000000, 61, 12345678], extra: vec![41999284], side: vec![14558127] };
         let got = import(&ydk, &map, |cid| (cid == 4007).then_some(816));
         assert_eq!(got.main, vec![816]);
         let left: Vec<(u32, usize, Option<&str>, Why)> = got.unknown.iter().map(|l| (l.passcode, l.copies, l.name.as_deref(), l.why)).collect();
@@ -657,18 +755,58 @@ mod tests {
             (61, 1, Some("Old card"), Why::NoRow),
             (12345678, 1, None, Why::Unknown),
             (41999284, 1, Some("Linkuriboh"), Why::CantShow("Link")),
+            (14558127, 1, Some("Ash Blossom & Joyous Spring"), Why::Later),
         ]);
-        // The message groups them by why, each card by name.
-        let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: got.main, ..Default::default() }, unknown: got.unknown, unowned: vec![] };
-        let message = kept.json("Yugi")["message"].as_str().unwrap().to_string();
-        assert!(message.contains("Left out, the game can't show Link Monsters: Linkuriboh."), "{message}");
-        assert!(message.contains("Left out, printed after the game and not added to this server: Ash Blossom & Joyous Spring ×2."), "{message}");
-        assert!(message.contains("Left out, not added to this server: Some OCG card."), "{message}");
-        assert!(message.contains("Left out, not in this server's card list: Old card."), "{message}");
-        assert!(message.contains("Left out, passcodes no card data here knows: 12345678."), "{message}");
+        // A short sentence, and apart from it a part per reason, its cards by name under their place in the deck.
+        let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: got.main, ..Default::default() }, unknown: got.unknown, versions: vec![], unowned: vec![("Pot of Greed".into(), 2)] };
+        let json = kept.json("Yugi");
+        assert_eq!(json["summary"], "Imported \"D\" for Yugi: 1 + 0 + 0 cards. 7 cards left out.");
+        assert_eq!(json["details"], "Link Monsters, which the game can't show: 1 card\n  Extra Deck: Linkuriboh\n\n\
+            Printed after the game, not added here: 3 cards\n  Main Deck: Ash Blossom & Joyous Spring ×2\n  Side Deck: Ash Blossom & Joyous Spring\n\n\
+            Anime, video game or prize cards, not added here: 1 card\n  Main Deck: Some OCG card\n\n\
+            Not in this server's card list: 1 card\n  Main Deck: Old card\n\n\
+            Passcodes no card data here knows (retired or custom cards): 1 card\n  Main Deck: 12345678\n\n\
+            In the deck, but not held: 2 cards\n  Pot of Greed ×2\n\n\
+            It is in Load Deck the next time the game lists the decks.");
+        assert_eq!(json["message"].as_str().unwrap(), format!("{}\n\n{}", json["summary"].as_str().unwrap(), json["details"].as_str().unwrap()), "both, for the command line and older launchers");
         let first = &kept.json("Yugi")["unknown"][0];
         assert_eq!((first["passcode"].as_u64(), first["copies"].as_u64(), first["name"].as_str()), (Some(14558127), Some(2), Some("Ash Blossom & Joyous Spring")));
-        assert_eq!(first["reason"], "printed after the game and not added to this server");
+        assert_eq!((first["part"].as_str(), first["reason"].as_str()), (Some("main"), Some("printed after the game and not added to this server")));
+    }
+
+    #[test]
+    fn a_deck_that_came_whole_is_one_sentence() {
+        let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: vec![816], ..Default::default() }, unknown: vec![], versions: vec![], unowned: vec![] };
+        let json = kept.json("Yugi");
+        assert_eq!(json["message"], "Imported \"D\" for Yugi: 1 + 0 + 0 cards. It is in Load Deck the next time the game lists the decks.");
+        assert_eq!((&json["summary"], json["details"].is_null()), (&json["message"], true));
+    }
+
+    #[test]
+    fn another_version_of_a_card_comes_as_the_card_the_server_has_and_anime_cards_have_names() {
+        // EDOPro's decks name Pre-Errata, Manga and GOAT versions by passcodes of their own, kept in its other databases:
+        // Exchange of the Spirit (Pre-Errata), 511000820, was "a passcode no card data here knows".
+        let engine = std::env::temp_dir().join(format!("yo3-ydk-versions-{}", std::process::id()));
+        std::fs::create_dir_all(engine.join("vendor/BabelCDB")).unwrap();
+        std::fs::write(engine.join("vendor/cardinfo.json"), r#"{"data":[{"id":17484499,"card_images":[{"id":17484499}],"misc_info":[{"konami_id":5360}]},{"id":22702055,"card_images":[],"misc_info":[{"konami_id":4346}]}]}"#).unwrap();
+        let fill = |file: &str, rows: &str| {
+            let db = rusqlite::Connection::open(engine.join("vendor/BabelCDB").join(file)).unwrap();
+            db.execute_batch(&format!("CREATE TABLE datas (id INTEGER PRIMARY KEY, alias INTEGER, type INTEGER); CREATE TABLE texts (id INTEGER PRIMARY KEY, name TEXT); {rows}")).unwrap();
+        };
+        fill("cards.cdb", "INSERT INTO datas VALUES (17484499, 0, 4); INSERT INTO texts VALUES (17484499, 'Exchange of the Spirit');");
+        fill("cards-unofficial.cdb", "INSERT INTO datas VALUES (511000820, 17484499, 4), (511000504, 0, 2), (151000026, 22702055, 2), (100000078, 0, 16386), (511000001, 0, 16401);
+            INSERT INTO texts VALUES (511000820, 'Exchange of the Spirit (Pre-Errata)'), (511000504, 'Magician''s Library'), (151000026, 'A Legendary Ocean (Action Field)'), (100000078, 'Quick Summon (Anime) - TBR'), (511000001, 'Some Token');");
+        let map = Passcodes::load(&engine).unwrap();
+        std::fs::remove_dir_all(&engine).unwrap();
+        // 17484500: an artwork number EDOPro has retired, just past the card's own; 511000821 isn't one (ProjectIgnis' own
+        // numbers follow each other card by card).
+        let got = import(&Ydk { main: vec![511000820, 511000820, 17484499, 17484500, 511000504, 151000026, 511000821], ..Default::default() }, &map, Some);
+        assert_eq!(got.main, vec![5360; 4]);
+        assert_eq!(got.versions, ["Exchange of the Spirit (Pre-Errata)", "Exchange of the Spirit (17484500)"], "said once, the printed card not at all");
+        let left: Vec<(Option<&str>, Why)> = got.unknown.iter().map(|l| (l.name.as_deref(), l.why)).collect();
+        assert_eq!(left, [(Some("Magician's Library"), Why::NotAdded), (Some("A Legendary Ocean (Action Field)"), Why::NotAdded), (None, Why::Unknown)], "an Action Field isn't the Umi its alias counts as");
+        assert_eq!((map.why_left_out(100000078).1, map.why_left_out(511000001).1), (Why::NotAdded, Why::Token), "a Spell with the Token bit is no Token");
+        assert_eq!(map.passcode(5360), Some(17484499), "a deck written back names the printed card");
     }
 
     #[test]

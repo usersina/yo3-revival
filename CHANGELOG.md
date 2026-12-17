@@ -32,6 +32,17 @@ Older entries describe their release at the time. For current setup, use the [RE
   (`destiny-draw-players` is gone; a host who had it on keeps Destiny Draw on). It always draws one of your cards tagged
   **Destiny**, at random, and no longer lets you pick any card against the computer: tag a few in Edit Deck first. With
   none in your deck, the duel's chat tells you at the start. Your Deck is shuffled before the card goes on top.
+- **Importing an EDOPro deck says it clearly.** The notification is one sentence: the deck, its size and how many cards
+  were left out. **Show more** opens the list, one part per reason, with the cards under Main, Extra and Side Deck. It
+  stays until you dismiss it, and scrolls instead of filling the corner.
+- **Every long notification is shortened**, with **Show more**, in the corner and behind the bell.
+- **More decks import whole.** Other versions of a card (Pre-Errata, Manga, Goat) come as the card the game has:
+  Exchange of the Spirit (Pre-Errata), for one, was an unknown number before. So does a retired number of Card of
+  Sanctity. Anime cards that can't come are now named.
+- **Twelve cards imported decks asked for**: Peropero Cerperus, Galaxy Cyclone, Elder Entity Norden, PSY-Framelord Omega,
+  Odd-Eyes Meteorburst Dragon, Clear Wing Synchro Dragon, Burning Soul and Jar of Avarice; and, with anime cards on,
+  Magician's Library, Spell Books from the Pot, Card of Compensation and Heaven's Lost Property. Odd-Eyes Meteorburst
+  Dragon can't bring back a Pendulum Monster, as the game has none.
 
 ## v0.1.63 (2026-12-16)
 

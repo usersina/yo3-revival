@@ -419,7 +419,7 @@ impl State {
             let action = action.map(|(label, m)| (label, Message::Multi(m)));
             self.notice = Some(Notice { plain: action.is_none(), ..Notice::problem(problem, action) });
         }
-        if let Some(note) = self.multi.take_note() { self.notice = Some(Notice::good(note)) }
+        if let Some((note, details)) = self.multi.take_note() { self.notice = Some(Notice { details, ..Notice::good(note) }) }
         if let Some(trouble) = self.multi.take_trouble() { self.notice = Some(Notice { plain: true, ..Notice::problem(trouble, None) }) }
     }
 
@@ -924,8 +924,9 @@ impl State {
         Some(yo3_skin::leaving(card, yo3_skin::leave_progress(*since, Instant::now()), true, 380))
     }
 
-    /// A good toast's sentence (it goes by itself after a few seconds); a problem stays until dismissed.
-    pub fn good_toast(&self) -> Option<&str> { self.notice.as_ref().filter(|n| n.good).map(|n| n.summary.as_str()) }
+    /// A good toast's sentence (it goes by itself after a few seconds); a problem, or one with more to read, stays until
+    /// dismissed.
+    pub fn good_toast(&self) -> Option<&str> { self.notice.as_ref().filter(|n| n.good && n.details.is_none() && !n.open).map(|n| n.summary.as_str()) }
 
     /// The bell's list: each notice with its links, or a line saying there is nothing.
     pub fn inbox_view(&self) -> Element<'_, Message> {

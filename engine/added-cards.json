@@ -38307,6 +38307,142 @@
    "b": 134775440,
    "genre": 141736018128,
    "note": "staples from EDOPro imports, the owner's pick 2026-12-13"
+  },
+  {
+   "row": 8138,
+   "cid": 11645,
+   "passcode": 69764158,
+   "name": "Peropero Cerperus",
+   "desc": "If you take damage by battle or an opponent's card effect while this card is in the GY: You can banish this card from the GY, then target 1 card on the field; destroy it.",
+   "a": 1509961085,
+   "b": 139998472,
+   "genre": 3072,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8139,
+   "cid": 11737,
+   "passcode": 5133471,
+   "name": "Galaxy Cyclone",
+   "desc": "Target 1 Set Spell/Trap on the field; destroy it. During your Main Phase, except the turn this card was sent to the GY: You can banish this card from your GY, then target 1 face-up Spell/Trap on the field; destroy it. You can only use this effect of \"Galaxy Cyclone\" once per turn.",
+   "a": 11737,
+   "b": 146278504,
+   "genre": 0,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8140,
+   "cid": 11207,
+   "passcode": 17412721,
+   "name": "Elder Entity Norden",
+   "desc": "1 Synchro or Xyz Monster + 1 Synchro or Xyz Monster\rWhen this card is Special Summoned from the Extra Deck: You can target 1 Level 4 or lower monster in your GY; Special Summon it, but its effects are negated, also banish it when this card leaves the field. You can only use this effect of \"Elder Entity Norden\" once per turn.",
+   "a": 1848781767,
+   "b": 143147800,
+   "genre": 137977937944,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8141,
+   "cid": 12074,
+   "passcode": 74586817,
+   "name": "PSY-Framelord Omega",
+   "desc": "1 Tuner + 1+ non-Tuner monsters\rOnce per turn, during the Main Phase (Quick Effect): You can banish both this face-up card from the field and 1 random card from your opponent's hand, face-up, until your next Standby Phase. Once per turn, during your opponent's Standby Phase: You can target 1 banished card; return it to the GY. If this card is in your GY: You can target 1 other card in the GY; shuffle both that card and this card from the GY into the Deck.",
+   "a": 1850093354,
+   "b": 145260944,
+   "genre": 137441067008,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8142,
+   "cid": 11941,
+   "passcode": 80696379,
+   "name": "Odd-Eyes Meteorburst Dragon",
+   "desc": "1 Tuner + 1+ non-Tuner monsters\rWhen this card is Special Summoned: You can target 1 card in your Pendulum Zone; Special Summon it, also this card cannot attack for the rest of this turn. You can only use this effect of \"Odd-Eyes Meteorburst Dragon\" once per turn. Monsters in your opponent's possession cannot activate their effects during the Battle Phase.",
+   "a": 1681829541,
+   "b": 134771856,
+   "genre": 137441050632,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8143,
+   "cid": 11721,
+   "passcode": 82044279,
+   "name": "Clear Wing Synchro Dragon",
+   "desc": "1 Tuner + 1+ non-Tuner monsters\rOnce per turn, when another Level 5 or higher monster activates its effect on the field (Quick Effect): You can negate the activation, and if you do, destroy it. Once per turn, when a monster effect is activated that targets 1 Level 5 or higher monster on the field (and no other cards) (Quick Effect): You can negate the activation, and if you do, destroy it. If this card's effect destroys a monster, this card gains ATK equal to the destroyed monster's original ATK until the end of this turn.",
+   "a": 1681829321,
+   "b": 134772368,
+   "genre": 137441051792,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8144,
+   "cid": 14979,
+   "passcode": 10723472,
+   "name": "Burning Soul",
+   "desc": "If you control a Level 8 or higher Synchro Monster: Add 1 card from your GY to your hand, except \"Burning Soul\", then, immediately after this effect resolves, Synchro Summon using monsters you control as material. For the rest of this turn after this card resolves, your opponent cannot target Synchro Monsters on the field with card effects. You can only activate 1 \"Burning Soul\" per turn.",
+   "a": 14979,
+   "b": 146606184,
+   "genre": 0,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8145,
+   "cid": 11749,
+   "passcode": 98954106,
+   "name": "Jar of Avarice",
+   "desc": "Target 5 cards in your GY, except \"Jar of Avarice\"; shuffle all 5 into the Deck, then draw 1 card. You can only activate 1 \"Jar of Avarice\" per turn.",
+   "a": 11749,
+   "b": 146803056,
+   "genre": 4,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17"
+  },
+  {
+   "row": 8146,
+   "cid": 13605,
+   "passcode": 511000504,
+   "name": "Magician's Library",
+   "desc": "[Anime]\rAdd 1 Spell from your Deck to your hand.",
+   "a": 13605,
+   "b": 146278504,
+   "genre": 32,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17",
+   "anime_only": true
+  },
+  {
+   "row": 8147,
+   "cid": 13606,
+   "passcode": 511000506,
+   "name": "Spell Books from the Pot",
+   "desc": "[Anime]\rBoth players draw 3 cards.",
+   "a": 13606,
+   "b": 146278504,
+   "genre": 4,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17",
+   "anime_only": true
+  },
+  {
+   "row": 8148,
+   "cid": 13650,
+   "passcode": 511000752,
+   "name": "Card of Compensation",
+   "desc": "[Anime]\rWhen this card is sent from your hand to the Graveyard, draw 2 cards.",
+   "a": 13650,
+   "b": 146278504,
+   "genre": 4,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17",
+   "anime_only": true
+  },
+  {
+   "row": 8149,
+   "cid": 13668,
+   "passcode": 511000554,
+   "name": "Heaven's Lost Property",
+   "desc": "[Anime]\rBoth players draw 3 cards and then discard 2 cards.",
+   "a": 13668,
+   "b": 146278504,
+   "genre": 4,
+   "note": "cards an imported EDOPro deck needed, the owner's ask 2026-12-17",
+   "anime_only": true
   }
  ],
  "npcs": [

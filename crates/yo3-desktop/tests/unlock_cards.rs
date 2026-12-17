@@ -48,8 +48,8 @@ fn an_edopro_deck_is_imported_and_exported_on_a_stopped_server() {
     let settings = Settings { game_dir: game.display().to_string(), data_dir: root.join("data").display().to_string(), player_name: "Yugi".into(), ..Settings::default() };
     let file = root.join("Blue-Eyes.ydk");
     std::fs::write(&file, "#created by Player\n#main\n89631139\n89631139\n89631139\n#extra\n!side\n").unwrap();
-    let sentence = backend.import_deck(&settings, &file).unwrap();
-    assert!(sentence.starts_with("Imported \"Blue-Eyes\" for Yugi: 3 + 0 + 0 cards."), "{sentence}");
+    let told = backend.import_deck(&settings, &file).unwrap();
+    assert!(told.sentence.starts_with("Imported \"Blue-Eyes\" for Yugi: 3 + 0 + 0 cards."), "{told:?}");
     assert!(backend.decks(&settings).unwrap().contains(&"Blue-Eyes".to_owned()));
     let out = root.join("out.ydk");
     backend.export_deck(&settings, "Blue-Eyes", &out).unwrap();

@@ -141,8 +141,9 @@ yours can be used ("There are no valid Decks available."), the chat window says 
 Singleplayer → Your data → EDOPro decks for your own server, **Decks…** under your User ID on a Multiplayer server
 ([launcher](launcher.md#several-games-at-once)). The deck is in Load Deck the next time the game lists your decks, up to
 fifty decks. Cards the server doesn't have are left out and named with why: Link, Xyz and Pendulum Monsters, which the
-game can't show, or cards printed after the game that this server hasn't added (staples such as Ash Blossom). Cards you
-don't hold are named too. The same list renames a deck (the pencil) or deletes it (the bin): the game shows the change
+game can't show, or cards printed after the game that this server hasn't added (**Show more** on the
+notification lists them by reason and by Main, Extra and Side Deck). Another version of a card the game has (Pre-Errata,
+Manga, Goat) comes as the game's own. Cards you don't hold are named too. The same list renames a deck (the pencil) or deletes it (the bin): the game shows the change
 from your next PLAY, on every PC you play on.
 
 **Your own banlists.** Desktop imports an EDOPro banlist (`lflist.conf`, the format sites such as format libraries
