@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.64 (2026-12-17)
 
 - **Chain on the field.** When you can respond, the cards you can activate light up where they are: click one to activate
   it, or right-click to pass. No more Yes/No and then a list. An effect in the Graveyard lights the pile: a single usable
