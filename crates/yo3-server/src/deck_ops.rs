@@ -24,7 +24,7 @@ impl DeckData {
         let dir = world.engine_dir.clone().or_else(crate::engine::Engine::dir).ok_or("the rules engine's folder is missing")?;
         let passcodes = ydk::Passcodes::load(&dir)?;
         let mut cards: Vec<crate::gifts::Card> = world.cards.iter().filter(|(row, _)| world.card_kinds.get(row) != Some(&10))
-            .map(|(&row, s)| crate::gifts::Card { row, cid: s.cid, art: 0, name: world.card_names.get(&row).cloned().unwrap_or_default(), description: String::new() })
+            .map(|(&row, s)| crate::gifts::Card { row, cid: s.cid, art: 0, name: world.card_names.get(&s.cid).cloned().unwrap_or_default(), description: String::new() })
             .collect();
         cards.sort_by_key(|c| c.row);
         let starting = world.starter_deck.iter().chain(&world.official_decks).flat_map(Deck::cards).collect();
