@@ -227,6 +227,7 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Pot of Desires | Draw and revival power the era never had. |
 | Return of the Dragon Lords | A second Monster Reborn for the big Dragons, which already have the most support. |
 | Dragon Shrine | Searches that every deck of their kind runs. |
+| Fiend's Sanctuary | Its anime version's Token has the opponent's LP as ATK and may attack at once: alone, it wins on an empty field. |
 
 ## Semi-Limited (2)
 

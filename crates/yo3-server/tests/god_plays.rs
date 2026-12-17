@@ -148,7 +148,8 @@ fn soul_barter_trades_eraser_for_dreadroot_on_a_cleared_field() {
     play(&mut s, &[]);
 }
 
-/// Fiend's Sanctuary alone, on an empty field: the Token may attack the turn it comes, with the opponent's LP as ATK.
+/// Fiend's Sanctuary alone, on an empty field: the Token may attack the turn it comes, with the opponent's LP as ATK. Why
+/// Revival Season limits it to 1.
 #[test]
 fn fiends_sanctuary_alone_wins_on_an_empty_field() {
     let Some(mut s) = wicked(&["Fiend's Sanctuary"], &[], &[]) else { return };
