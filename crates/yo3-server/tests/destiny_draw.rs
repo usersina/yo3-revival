@@ -134,6 +134,9 @@ fn with_destiny_cards_in_the_deck_one_of_them_is_drawn_without_a_pick() {
     s.windows(0).expect("the question's window");
     s.answer_in_windows(0, &[], 1).unwrap();
     assert_ne!(s.prompt()["type"], msg::SELECT_CARD, "no pick with Destiny cards: {}", s.context());
+    // The Deck was looked through, so it is shuffled before the card goes on top (MSG_SHUFFLE_DECK 32: the client plays it).
+    let shuffles = s.messages().iter().filter(|m| m["type"] == 32 && m["player"] == 0).count();
+    assert_eq!(shuffles, 1, "the Deck's shuffle: {}", s.context());
     s.run(&[EndTurn]).unwrap();
     assert_eq!(hand(&s, SPIRIT_REAPER), reapers + 1, "a Destiny card drawn: {}", s.context());
     for _ in 0..3 {

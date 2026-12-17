@@ -59,6 +59,8 @@ function YO3Skill.DestinyDraw(p,codes,tagged)
 			local tc=g:GetFirst()
 			for _=2,n do tc=g:GetNext() end
 			used=true
+			-- The Deck was looked through: shuffled (the client plays it), then the card goes on top.
+			Duel.ShuffleDeck(p)
 			Duel.MoveToDeckTop(tc)
 			return
 		end
@@ -71,6 +73,7 @@ function YO3Skill.DestinyDraw(p,codes,tagged)
 		local tc=names:Select(p,1,1,nil):GetFirst()
 		if tc then
 			used=true
+			Duel.ShuffleDeck(p)
 			Duel.MoveToDeckTop(tc)
 		end
 	end)
