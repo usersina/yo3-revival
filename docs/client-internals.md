@@ -1509,6 +1509,7 @@ has loaded. Printed mode does not offer it. The same mask is used by the bot's r
   Edit Deck's marks (`kinsi`, `0x446990` → `0x41A510`) read a table `0x419F30` builds from the four lists, keeping a
   card only when its picture `data/card/%4d_1.png` exists (the resource manager's `+0x98`, called at `0x41A058`): the DLL
   answers that check for the added cards' pictures too (`card_exists_hook`), or an added card would never be marked.
+- **Card ids: what holds them, and the ids below 3900** (investigated 2026-12-18, [below](#card-ids-the-14-bit-field-and-the-lookups-range)).
 - **`DLG_Text_<lang>`**: 597 duel-engine prompt strings, indexed by `DLG_Indx_<lang>`.
 - **`data/text/txttbl_<lang>.bin`**: the UI text table (the `$NNNNN` ids and every `name_id`/`discription_id`):
   `u32 count`, then `count` pairs `{u32 id, u32 byte offset}`, then 4 bytes, then UTF-16LE NUL-terminated strings
@@ -1517,6 +1518,59 @@ has loaded. Printed mode does not offer it. The same mask is used by the bot's r
 - **`data/extra/yo3pbininfo.bin`**: 4,096 eight-byte entries (item catalogue, text ids 26000+).
 - **`data/bin#/s_cardnum.inc`**: a header left over from Konami's duel-engine source.
 - The card pool ends around Storm of Ragnarok (early 2011): no Xyz.
+
+### Card ids: the 14-bit field and the lookup's range
+
+Investigated 2026-12-18 for the anime-only cards of ZEXAL, ARC-V and VRAINS (about 808), when 206 stand-in ids were
+left in 3900–16383. A card's id is a plain 32-bit number everywhere the client passes it (function arguments, the
+duel commands' Konami ids, Flash, the id → row lookup). Only two things narrow it:
+
+1. **The row's own id field, 14 bits.** `CARD_Prop` word a keeps the id in bits 0–13 (ATK 14–22, DEF 23–31: no free
+   bit). A disassembly sweep of `yo3.exe` for the immediate `0x3FFF` finds 39 reads of it in card code, none hidden by
+   the decompiler:
+   - *Row → id getter* `0x5371E0` (`0x537207`, `0x537223`), with about 75 callers.
+   - *Inline reads that use the id*: the picture names `"%04d_%d"` (`0x41F99F`, `0x420035` in `0x41F020`; `0x47FB87`,
+     `0x48167B`, `0x484248`/`0x48496C` in `0x4837B0`; `0x4260D6`), Edit Deck's list and filters (`0x416D22`, `0x41729E`
+     an id comparison, `0x4175E8` a sort key `n × 10000 + id`, `0x417AD5`, `0x417C48`, `0x418048`, `0x4181A8`,
+     `0x418306`, `0x418498`, `0x453162` in the category filter `0x4529F0`), `0x4218B8`/`0x421A08` and
+     `0x485158`/`0x4852A8` (a switch on `0x4147A0` after them), `0x45DA3C`, `0x487126`/`0x487228`/`0x487324` (each the
+     argument of `0x487010`), `0x51A525`/`0x51A6E1`/`0x51A85D` (`0x51A4B0`).
+   - *"Is there a card" tests* (`test r, 0x3FFF`; any non-zero id passes): `0x412609`, `0x412AA3` (`0x412420`),
+     `0x416686`, `0x418A6F`/`0x418C7F` (`0x418930`), `0x441295`, `0x470D2F`, `0x497825`.
+   - *The lookup's bounds*: `0x537142` in the loader `0x536FF0`.
+   - Not card ids: `0x4C592E` (a duel dialog label's text id, `0x4C5880`), and `0x62949D`, `0x63DA2C`, `0x69CA01`,
+     `0x69E278`, `0x69E77B`, `0x69EE4F`, `0x6E8153` (the renderer and libraries).
+2. **The id → row lookup's range.** `0x536FF0` sets the lookup's base (`+0xD0`) to the lowest id of all rows less the
+   number of empty entries at the front of `CARD_IntID`, and its top (`+0xD4`) to the highest id; `0x537230`,
+   `0x5372A0` and `0x5371A0` answer 0 outside them. The rows are u16, so 65,535 rows at most (4,824 in the game).
+
+Nothing else in the client knows where the ids start: no comparison with 3900 (`0xF3C`) or 4000 in card code (the
+Tokens' 3900–3999 is the server's convention), and no Konami id is below 3901 (the pinned data's lowest). So the
+ids **1–3899 are free**, and need no hook: a row with a lower id moves the lookup's base down by itself, as long as
+`CARD_IntID` gains the entries in front (`yo3-data`'s `extend_files` does). The one difference is the picture's name:
+the faces ask `"%04d_%d"` and Edit Deck's check that a picture exists (`0x41A058`) `"%4d_1"`, so an id under 1000 is
+`0077_1.png` or `  77_1.png`; the DLL's `yo3_added_art_path` reads both as the launcher's `77.png`. Checked live with
+two added cards moved to ids 1234 and 77: [the proof](#the-proof-below-3900).
+
+**Ids above 16383** would need a side table (row → real id) served by the DLL and a detour at every site in list 1
+that uses the id: the getter, about 30 inline reads each with its own registers and stack, and the loader's bounds.
+The ids then pass through as 32-bit numbers, but each site is its own patch and a missed one shows the wrong card (a
+picture, a filter, a sort) silently. With 3,899 ids free below 3900, that cost isn't needed.
+
+#### The proof below 3900
+
+On 2026-12-18 two added cards were given other ids for one run (in a scratch copy of `engine/added-cards.json`, not
+kept): Ra's Disciple 11169 → **1234** and Legion the Fiend Jester 4745 → **77**, on a scratch server and the private
+headless client. The server built the files (`CARD_IntID` grown 3,823 entries in front), `give-cards` found both by the
+new ids, and in the game, with no other change:
+
+- Edit Deck listed and searched both, with thumbnail (`1234_1`, `0077_1`), large picture, name, text, Level, ATK and
+  DEF; the gift letter showed their faces.
+- An NPC duel with both placed in hand (`--duel-field 0:hand:1234,0:hand:77`): both drawn with their faces, Ra's
+  Disciple Normal Summoned on turn 1 and Legion on turn 3, each on the field with its stats and picture, and the duel
+  check found no difference from the rules engine.
+
+Before the DLL's picture fix the id under 1000 would have shown no picture (`0077` is not `77`).
 
 ### 3D models (`.mdl`)
 
