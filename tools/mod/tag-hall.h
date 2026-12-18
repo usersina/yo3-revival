@@ -174,7 +174,9 @@ static void tag_partner_model(unsigned partner) {
     /* Mode 1's wider view, (448, 0)-(1024, 593): mode 2's, the leader's, starts at x 649 and would cut the partner off. */
     ((TagMethod)vt[0x88/4])(cut,1);
     ((TagMethod)vt[0x64/4])(cut,0);
-    ((TagMethod)vt[0x5c/4])(cut,1);
+    /* Not shown here (+0x5C): the update below shows it with the leader's model. The talk's lines come before the
+     * leader's model and the scene's picture, and the partner stood alone on black, then alone on the screen, for the
+     * first seconds after a duel (live, 2026-12-18). */
     tag_partner_talking=1;
     tag_partner_shown=1;
     char line[96]; snprintf(line,sizeof line,"[YO3 MOD] tag hall: the partner's model (ready %d)\r\n",ready);

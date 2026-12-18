@@ -251,7 +251,24 @@ static unsigned tag_hall_partner_id[2];
 /* A replay's partners by side, from its NPC block (npc-duel-log.h, npc_block_load), used once by the next setup. */
 static unsigned tag_replay_partner[2];
 static BYTE *tag_duel_partner[2];
+/* The model whose cut-in started last (the models' +0x58, tag_cutin_note): the one performing. */
+static BYTE *tag_performing;
 static void (__attribute__((thiscall)) *tag_setup_original)(void *);
+/* Where an idle partner waits: out of every cut-in's view. The duel's cut-ins draw every model of DuelManager's scene
+ * whatever its state (tag-hall.h learnt the same of the Kaiba Corporation model), so a partner made in the setup stood
+ * in its first posture behind each leader's cut-in, stiff beside the leader's moving model (live, 2026-12-18: Joey
+ * behind Kaiba's every cut-in); the stock models hide themselves between cut-ins, ours has to be put away. */
+static const float tag_duel_far[3]={100000.0f,0.0f,0.0f}, tag_duel_home[3]={0.0f,0.0f,0.0f};
+static void tag_partner_put(BYTE *model, const float *at) {
+    int *node=model?*(int **)(model+0x90):NULL;
+    if(node) ((void (__attribute__((thiscall)) *)(void *,const float *))(*(DWORD **)node)[0x70/4])(node,at);
+}
+/* A partner model's update (+0xD0, the game's own 0x4E4180 first): while it is not performing it is put away. */
+static int __attribute__((thiscall,force_align_arg_pointer)) tag_duel_partner_update(void *self) {
+    int r=((int (__attribute__((thiscall)) *)(void *))game_address(0x4e4180))(self);
+    if((BYTE *)self!=tag_performing) tag_partner_put(self,tag_duel_far);
+    return r;
+}
 /* A replay: the duel engine (0x82D2C0) +0 is 1 (duel-observer.h). */
 static int tag_replaying(void) {
     BYTE *engine=*(BYTE **)game_address(0x82d2c0);
@@ -265,6 +282,7 @@ static void tag_partner_make(BYTE *manager, int side, unsigned id) {
     BYTE *model=tag_cutin_new_thunk(mem,*(void **)(app+0xc8),(int)(id-120)/3,0);
     ((void (__attribute__((thiscall)) *)(void *,void *,int))(*(DWORD **)manager)[0x38/4])(manager,model,0x5f2+side);
     ((unsigned (__attribute__((thiscall)) *)(void *,int,int,int,int))(*(DWORD **)model)[0x58/4])(model,0x12,0,0,0);
+    *(void **)(model+0xd0)=(void *)tag_duel_partner_update;
     tag_duel_partner[side]=model;
     char line[120];
     snprintf(line,sizeof line,"[YO3 MOD] tag: side %d's partner's cut-in model (npc %u) made\r\n",side,id);
@@ -276,6 +294,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_setup_hook(BYT
     if(state!=0 || *(int *)(manager+0xbc)!=1) return;
     tag_speaker_id[0]=tag_speaker_id[1]=0;
     tag_duel_partner[0]=tag_duel_partner[1]=NULL;
+    tag_performing=NULL;
     /* A replay's partners are its own (its NPC block's), never the Hall's team. */
     int replay=tag_replaying();
     for(int side=0;side<2;++side) tag_partner_make(manager,side,replay?tag_replay_partner[side]:tag_hall_partner_id[side]);
@@ -327,6 +346,9 @@ static void tag_cutin_note(BYTE *model, int motion) {
     char line[200];
     snprintf(line,sizeof line,"[YO3 MOD] tag: cut-in %s model (character %d) motion %d\r\n",whose,npc?*(int *)(model+0xe4):-1,motion);
     tag_log(line);
+    /* Whoever performs is in view, the partners that do not are put away (tag_duel_partner_update keeps them there). */
+    tag_performing=model;
+    for(int side=0;side<2;++side) if(model==tag_duel_partner[side]) tag_partner_put(model,tag_duel_home);
 }
 static unsigned __attribute__((thiscall)) tag_start_avatar_hook(void *self,int a,int b,int c,int d) {
     tag_cutin_note(self,a);

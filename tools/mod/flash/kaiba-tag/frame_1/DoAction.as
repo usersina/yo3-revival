@@ -25,6 +25,9 @@ kc.yo3TagSkipHost = function () {
     kc.waitNotify();
 };
 kc.yo3TagPick = function (leader, series, partner) {
+    // The character list is not for the player to see: it is picked from here. Hidden as the game opens it, or it shows
+    // for a moment before the leader's lines begin (a flash of the room's list, live 2026-12-18).
+    kc.selectMonitor._visible = false;
     var rm = kc.selectMonitor.rightMonitor;
     var slot = Math.floor((leader - 120) / 3);
     var level = (leader - 120) % 3;
