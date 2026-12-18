@@ -721,11 +721,17 @@ pub fn extend_files_with(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &
         out.push((path("CARD_Genre"), genre));
     }
 
-    // CARD_IntID[i] is the row of Konami id `base + i`, `base` the table's lowest id (0x536FF0 computes it the same way).
-    let base = row_words.iter().map(|(a, _)| (a & 0x3FFF) as u16).filter(|&c| c != 0).min().ok_or("CARD_Prop has no card")?;
+    // CARD_IntID[i] is the row of Konami id `base + i`: 0x536FF0 takes `base` as the rows' lowest id less the table's
+    // leading empty entries. A card below the game's lowest id (3900) moves it down: the table gains entries in front,
+    // the lowest card's first, and the same computation in the game finds the new base.
+    let lowest = row_words.iter().map(|(a, _)| (a & 0x3FFF) as u16).filter(|&c| c != 0).min().ok_or("CARD_Prop has no card")?;
     let mut intid = u16s(&need("CARD_IntID")?);
+    let lead = intid.iter().take_while(|&&r| r == 0).count() as u16;
+    let game_base = lowest.checked_sub(lead).ok_or("CARD_IntID has more empty entries in front than its lowest id")?;
+    let base = added.cards.iter().map(|c| c.cid).fold(game_base, u16::min);
+    intid.splice(0..0, std::iter::repeat_n(0, usize::from(game_base - base)));
     for card in &added.cards {
-        let at = usize::from(card.cid.checked_sub(base).ok_or_else(|| format!("{}'s Konami id is below the table's lowest", card.name))?);
+        let at = usize::from(card.cid - base);
         if intid.len() <= at {
             intid.resize(at + 1, 0);
         }
@@ -1678,6 +1684,21 @@ mod tests {
             assert_eq!(texts.get(&BANLIST_NAME_TEXT).map(String::as_str), Some("Goat"), "{lang}");
         }
         assert_eq!(Added::parse(&added.render()).unwrap(), added, "served and read back");
+    }
+
+    #[test]
+    fn an_id_below_the_games_lowest_grows_the_lookup_downward() {
+        // 0x536FF0 takes the lookup's base from the rows' lowest id (less CARD_IntID's leading empty entries), so a card
+        // under the game's lowest id (3900 in the game, 10 here) moves the base down: the table gains entries in front.
+        let files = game();
+        let low = AddedCard { cid: 7, a: 7 | 400 << 14, ..quasar(3) };
+        let added = Added { first_row: 3, cards: vec![low], ..Default::default() };
+        let out: HashMap<String, Vec<u8>> = extend_files(|n| files.get(n).cloned(), &added).unwrap().into_iter().collect();
+        let intid = u16s(&out["data/bin#/CARD_IntID.bin"]);
+        assert_eq!(intid, [3, 0, 0, 1, 0, 2], "id 7 first, then the game's ids 10-12 three entries on");
+        let prop = &out["data/bin#/CARD_Prop.bin"];
+        let parsed = CardDb::parse(prop, &out["data/bin#/CARD_Indx_E.bin"], &out["data/bin#/CARD_Name_E.bin"], &out["data/bin#/CARD_Desc_E.bin"]);
+        assert_eq!(parsed.by_cid(7).map(|c| c.row), Some(3));
     }
 
     #[test]
