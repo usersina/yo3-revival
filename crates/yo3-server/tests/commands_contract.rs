@@ -723,3 +723,21 @@ fn debug_commands_are_for_admins_and_the_owners_key_accounts_not_for_anyone_on_t
     let d = directory();
     assert_ne!(ask(&mut signed_in(&s, &d), "dev help"), refused, "the owner's key account on Desktop's own server");
 }
+
+/// `hints on|off` (2026-12-18): the duel chat's click hints are the player's choice, off by default; kept for the account
+/// (so a second sign-in of it still has it) and listed by `help`.
+#[test]
+fn hints_are_off_until_the_player_turns_them_on_and_the_account_keeps_it() {
+    let s = Server::with_world(world());
+    let d = directory();
+    let mut a = s.join_from(&d, addr(1));
+    assert!(ask(&mut a, "help").contains("hints [on|off]"));
+    assert!(ask(&mut a, "hints").starts_with("Duel hints are off"));
+    assert!(ask(&mut a, "hints maybe").starts_with("Type hints on"));
+    assert!(ask(&mut a, "hints on").starts_with("Duel hints are on"));
+    assert!(ask(&mut a, "hints").starts_with("Duel hints are on"));
+    let user = d.lock().unwrap().accounts().map(|(id, _)| id).next().expect("an account");
+    assert!(d.lock().unwrap().account_of(user).is_some_and(|a| a.hints), "kept in the directory");
+    assert!(ask(&mut a, "hints off").starts_with("Duel hints are off"));
+    assert!(!d.lock().unwrap().account_of(user).is_some_and(|a| a.hints));
+}

@@ -244,7 +244,7 @@ impl Translator {
         self.add_pile_views(&mut map);
         map.retain(|(place, _)| place >> 8 & 0xFF != zone::EXTRA);
         self.asking = Asking::Looking;
-        self.note(look_words(self.lang));
+        self.click_hint(look_words(self.lang));
         vec![command_data(&map, &[(flag::RIGHT_CLICK, 1)]), command(cmd::INPUT, [mode::MAIN, CLIENT, 0, 0])]
     }
 

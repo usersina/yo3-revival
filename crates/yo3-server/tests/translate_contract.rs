@@ -2028,6 +2028,7 @@ fn an_effects_one_target_is_picked_on_the_field() {
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
     let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
+    t.set_hints(true);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 0, 10) })]);
     t.events(&[json!({ "type": 50, "cid": 4201, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 3, 10) })]);
@@ -2065,6 +2066,7 @@ fn the_right_click_finishes_or_cancels_a_pick_on_the_field_and_opens_no_list() {
     let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
     let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
     let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
+    t.set_hints(true);
     t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }, { "cid": 4202 }] })]);
     for (cid, seq) in [(4200, 0), (4201, 3), (4202, 4)] {
         t.events(&[json!({ "type": 50, "cid": cid, "from": loc(1, 2, 0, 10), "to": loc(1, 8, seq, 10) })]);
@@ -4393,6 +4395,7 @@ fn a_ritual_summons_tributes_are_clicked_in_the_hand_and_on_the_field_under_its_
     // field pick showed 6 stars, 2 lit for a count of 4, and the click still went through. Here at least 8 (select_max
     // 1) under the Tribute hint, from two Level 4s in the hand and a Level 8 on the field.
     let (mut t, _) = translator();
+    t.set_hints(true);
     t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4102, "from": loc(0, 2, 2, 10), "to": loc(0, 4, 2, 1) })]);
     let card = |location: u32, seq: u32, cid: u32, level: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": location, "sequence": seq, "position": 1, "amount": level });
@@ -4451,6 +4454,7 @@ fn an_exact_ritual_says_so_and_takes_no_levels_past_its_total() {
     // select_max 1, the test above), Dragon Eyes Max Dragon's must make the Level exactly (select_max 0). The game's
     // 207 said the same for both; the banner and the chat line now say which. Here exactly 6 from Levels 4, 4 and 2.
     let (mut t, _) = translator();
+    t.set_hints(true);
     t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }] })]);
     let card = |seq: u32, cid: u32, level: u32| json!({ "code": cid, "cid": cid, "controller": 0, "location": 2, "sequence": seq, "position": 1, "amount": level });
     let sum = json!({ "type": 23, "player": 0, "amount": 6, "select_max": 0, "min": 0, "max": 0, "selects_must": [],
@@ -4685,6 +4689,7 @@ fn a_lone_graveyard_candidate_shows_on_its_pile_and_flashes_when_picked() {
     // gets GraveTop (0x18 {player, 0xE, uid}: its face-up object on the pile) as the pick starts; picked, its lock-on
     // flashes there (0x19 {player, 0xE | index << 8}) and the chat line names it.
     let (mut t, _) = translator();
+    t.set_hints(true);
     t.events(&[json!({ "type": 90, "player": 0, "drawn": [{ "cid": 4100 }, { "cid": 4101 }, { "cid": 4102 }] })]);
     t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 4, 1, 1) })]);
     t.events(&[json!({ "type": 50, "cid": 4101, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
@@ -4805,4 +4810,22 @@ fn a_card_back_in_its_pile_with_the_same_count_pops_up_nothing() {
     assert_eq!(popped(&t.events(&[field(counted)])), 0, "back with the 2 it had");
     let three = json!([{ "controller": 0, "location": 16, "sequence": 0, "count": 3 }]);
     assert_eq!(popped(&t.events(&[field(three)])), 1, "a new count still pops up");
+}
+
+/// 2026-12-18 (the player's call): the chat was spammed with "click it on the field" lines. A click hint reaches the
+/// chat only when the player turned `/hints` on; the option lists' texts and a shown Deck are information and stay.
+#[test]
+fn click_hints_stay_out_of_the_chat_unless_the_player_turned_them_on() {
+    let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
+    let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
+    let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4200, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 0, 10) })]);
+    t.events(&[json!({ "type": 50, "cid": 4201, "from": loc(1, 2, 0, 10), "to": loc(1, 8, 3, 10) })]);
+    t.events(&[json!({ "type": 2, "hint_type": 3, "player": 0, "hint": 502 })]);
+    let target = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 1,
+        "selects": [card_at(1, 8, 0, 4200), card_at(1, 8, 3, 4201)] });
+    let Prompt::Client(_) = t.prompt(&target) else { panic!("the field") };
+    assert!(t.take_notes().is_empty(), "no hint by default");
 }

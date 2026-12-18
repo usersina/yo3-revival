@@ -632,6 +632,8 @@ pub struct Translator {
     taken_back: bool,
     /// Lines for the player's chat window, for what a duel window can't say (`take_notes`).
     notes: Vec<String>,
+    /// The player's `/hints` setting: whether the click hints (`click_hint`) reach their chat window. Off by default.
+    hints: bool,
     /// The next slot of the server's own dialog texts (`text`).
     next_text: u32,
     /// Both Decks turned over (Convulsion of Nature): each pile shows its top card's face.
@@ -891,6 +893,7 @@ impl Translator {
             asking: Asking::Prompt,
             taken_back: false,
             notes: vec![],
+            hints: false,
             decks_reversed: false,
             positions: HashMap::new(),
             token_rows: HashMap::new(),
@@ -962,6 +965,19 @@ impl Translator {
     /// A line for the player's chat window with the next choice (`take_notes`).
     pub fn note(&mut self, text: impl Into<String>) {
         self.notes.push(text.into());
+    }
+
+    /// A click hint (what to click, how to take a pick back) for the chat window: sent only when the player turned
+    /// `/hints` on. The option lists' texts and a shown Deck are information and go through `note`.
+    pub fn click_hint(&mut self, text: impl Into<String>) {
+        if self.hints {
+            self.notes.push(text.into());
+        }
+    }
+
+    /// The player's `/hints` setting for this duel.
+    pub fn set_hints(&mut self, on: bool) {
+        self.hints = on;
     }
 
     pub fn take_notes(&mut self) -> Vec<String> {

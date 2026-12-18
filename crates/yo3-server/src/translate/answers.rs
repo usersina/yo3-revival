@@ -231,7 +231,7 @@ impl Translator {
         self.picks.clear();
         let words = hint_words(hint, self.lang).map(|w| w.replace("@0", "").replace("@2", "").replace("@3", ""));
         let right = if choice.can_cancel { " (right-click to cancel)" } else { "" };
-        self.note(match words {
+        self.click_hint(match words {
             Some(words) => format!("{words} Click it on the field{right}."),
             None => format!("Click the card on the field{right}."),
         });

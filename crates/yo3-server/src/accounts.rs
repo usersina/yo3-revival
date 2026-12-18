@@ -477,6 +477,7 @@ impl Directory {
             account.dpoint = a["dpoint"].as_u64().map_or(START_BP, |n| n as u32);
             account.country = a["country"].as_str().unwrap_or_default().to_string();
             account.banlist = a["banlist"].as_u64().map(|n| n as u32);
+            account.hints = a["hints"].as_bool().unwrap_or(false);
             for p in &mut account.players {
                 p.country.clone_from(&account.country);
             }
@@ -497,7 +498,7 @@ impl Directory {
     }
 
     fn account(user_id: u32, players: Vec<Player>) -> Account {
-        Account { user_id, name: format!("user{user_id}"), dpoint: START_BP, players, country: String::new(), banlist: None }
+        Account { user_id, name: format!("user{user_id}"), dpoint: START_BP, players, country: String::new(), banlist: None, hints: false }
     }
 
     /// Tests only: the fixture account named by a made-up address (through a key made from it, so it survives a
@@ -729,6 +730,14 @@ impl Directory {
     pub fn set_banlist_of(&mut self, user_id: u32, banlist: Option<u32>) -> Result<(), String> {
         self.atomic(|d| {
             d.account_mut_where(|a| a.user_id == user_id).ok_or("No such account.")?.banlist = banlist;
+            Ok(())
+        })
+    }
+
+    /// Turns the duel's click hints on or off for account `user_id` (`/hints`).
+    pub fn set_hints_of(&mut self, user_id: u32, on: bool) -> Result<(), String> {
+        self.atomic(|d| {
+            d.account_mut_where(|a| a.user_id == user_id).ok_or("No such account.")?.hints = on;
             Ok(())
         })
     }
@@ -1109,6 +1118,7 @@ impl Directory {
         if let Some(login) = &e.login { account["login"] = serde_json::to_value(login).unwrap_or_default(); }
         if !a.country.is_empty() { account["country"] = json!(a.country); }
         if let Some(banlist) = a.banlist { account["banlist"] = json!(banlist); }
+        if a.hints { account["hints"] = json!(true); }
         account
     }
 

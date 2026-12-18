@@ -152,9 +152,6 @@ pub fn problem(dir: Option<&Path>, program: &Path) -> Option<String> {
     }
 }
 
-/// What a duel tells its players when it plays the anime card versions: the card panel shows the game's text.
-pub const ANIME_NOTE: &str = "Anime card versions are on: cards with one play by their anime effects, whatever their card text says.";
-
 /// What a duel tells a player when Destiny Draw is on (#71) and their Deck holds Destiny cards (the Destiny tag).
 pub const DESTINY_NOTE: &str = "Destiny Draw is on: once this duel, when you are in danger at your Draw Phase, you may draw one of your Destiny cards.";
 /// The same without any: it can't come this duel.

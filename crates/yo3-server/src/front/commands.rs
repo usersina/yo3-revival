@@ -16,7 +16,7 @@ use crate::lock::Locked;
 pub const SERVER: &str = "Server";
 
 /// The commands, by the word that starts them.
-const COMMANDS: [&str; 18] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags"];
+const COMMANDS: [&str; 19] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags", "hints"];
 
 /// The longest reason a command's help line and answers may run: the game's chat window wraps longer lines.
 const LINE: usize = 110;
@@ -110,6 +110,7 @@ impl FrontSession {
             "tag" => self.tag_command(&rest, true),
             "untag" => self.tag_command(&rest, false),
             "tags" => self.tags_command(),
+            "hints" => self.hints_command(&rest),
             _ => help(),
         })
     }
@@ -150,6 +151,24 @@ impl FrontSession {
         };
         let _ = directory;
         self.set_personal_regulation(chosen).unwrap_or_else(|e| vec![e])
+    }
+
+    /// `hints on|off` chooses whether a duel's chat window says what to click (`Translator::click_hint`); off by default.
+    /// Kept for the account; it applies from the player's next duel (the deck pick hands it to the duel).
+    fn hints_command(&mut self, arg: &str) -> Vec<String> {
+        let Some(directory) = self.directory.clone() else { return vec!["Your hints setting can't be saved on this server.".into()] };
+        let now = self.hints_on();
+        let on = match arg.trim().to_ascii_lowercase().as_str() {
+            "" => return vec![format!("Duel hints are {} for you. Type hints on or hints off; it applies from your next duel.", if now { "on" } else { "off" })],
+            "on" => true,
+            "off" => false,
+            _ => return vec!["Type hints on or hints off.".into()],
+        };
+        if directory.locked().set_hints_of(self.account.user_id, on).is_err() {
+            return vec!["Your hints setting could not be saved: try again.".into()];
+        }
+        self.account.hints = on;
+        vec![if on { "Duel hints are on: the chat says what to click. They apply from your next duel." } else { "Duel hints are off. They apply from your next duel." }.into()]
     }
 
     /// `flag CODE` chooses the country flag others see (#81): the game has no place to choose it (its Detailed Search only
@@ -542,6 +561,7 @@ impl FrontSession {
 fn help() -> Vec<String> {
     vec![
         "Server commands (whisper them to Server: /p Server banlist; or start a chat line with !):".into(),
+        "hints [on|off]: the duel chat says what to click (off by default; from your next duel)".into(),
         "banlist [NAME|default]: the banlist your Auto Duel and NPC duels use".into(),
         "draw [N] [DECK]: draw N (5) random cards from your newest deck, or draw5".into(),
         "where CARD: where a card comes from (packs, decks, Trade Card, rental)".into(),

@@ -473,7 +473,7 @@ until when and why. **Status: confirmed**, `moderation_contract.rs`, live ("[Mod
 refused locally ("That command is not available.", text 14951): no packet leaves (live, scratch server's packet log).
 `/p NAME MESSAGE` goes out as a whisper (`0x2134` item tag 10 `{chat_str: MESSAGE, chat_type: 0, to_name: NAME}`), and
 the game keeps `/p NAME ` in its text box. So the server answers as a player named `Server`: a whisper to `Server`, or a
-chat line starting with `!` and a command's word (`help`/`h`, `banlist`, `draw`, `draw5`, `where`, `pack`, `recipes`, `flag`/`country`, `tag`, `untag`, `tags`, `report`, `bug`; `front/commands.rs` `COMMANDS`), is a command:
+chat line starting with `!` and a command's word (`help`/`h`, `banlist`, `draw`, `draw5`, `where`, `pack`, `recipes`, `flag`/`country`, `tag`, `untag`, `tags`, `hints`, `report`, `bug`; `front/commands.rs` `COMMANDS`), is a command:
 **not delivered to anyone**, answered with `0x2456` then one `0x2455` push per line from `pname` "Server" (`chat_type` 0, as the server's other notes), to the sender only and even when muted. An unknown word whispered to `Server` gets the help.
 Any other `!` line is ordinary chat. The client masks some words with `*` before sending (a chat filter: "black", "drag", "flood" arrive starred), so `where` reads `*` as a wildcard. The text box refuses to send a line over its own length. `banlist` keeps the choice per account (`server.db`, the account's `banlist`): the login replies
 `0x219A`/`0x2201` come before Select Player, so the player isn't known yet. The client's deck check and Auto Duel then
@@ -1205,9 +1205,14 @@ deemed a non-Result.") and, at OK, leaves for the map; the match ends, won by th
 duel-connection command 2 {1, 14} is ignored before the janken; a janken command first doesn't make it work either.)
 Live with the asymmetric check (only Yugi's deck refused): Kaiba, at the pre-janken screen, got that dialog and went
 back to the map. Card Swaps (`update_type` 2) that fail the deck check are ignored, with `0x22CA`.
-An accepted duel deck gets a chat note from "Server" with the duel's banlist ("This duel's banlist: Unlimited (any card,
-three copies each)."): a room on Unlimited let an opponent bring three Morphing Jar and Heavy Storm, reported as
+An accepted duel deck gets one chat note from "Server" with the duel's banlist and, when the server's anime cards are on,
+that ("Banlist: Unlimited (any card, three copies each) · anime versions on."; each part only when it applies; the
+anime part was its own note until 2026-12-18): a room on Unlimited let an opponent bring three Morphing Jar and Heavy Storm, reported as
 cheating (Discord, 2026-11-27); an editor save gets none (`regulation_contract.rs`).
+The duel's chat also carried click hints (the translator's `click_hint` notes: "Click it on the field", "Click the lit
+cards…", "Picked X from Y…", the pile look's line). Since 2026-12-18 they are sent only to a player who turned
+`/hints on` (account setting, off by default, applied from the duel after the command: `DuelEntry.hints`). An option
+list's texts ("1: …") and a shown Deck are information and always go.
 Since the game says nothing about why, the server does, in the chat (`0x2455` notes from "Server",
 `deckcheck::explain`: every reason, card by card, at most six lines): before `0x22CB` ("Your deck "X" can't be used
 for this duel:" then the reasons), after an Edit Deck save the login banlist or the collection would refuse ("\"X\" is

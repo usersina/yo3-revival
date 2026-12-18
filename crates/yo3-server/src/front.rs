@@ -279,11 +279,13 @@ pub struct Account {
     /// The banlist the account chose for its next logins (`/banlist`, #63): a regulation id. None: the server's
     /// `login-regulation`. Per account, not per player, because the game asks for it at login, before a player is chosen.
     pub banlist: Option<u32>,
+    /// The account's `/hints` setting: the duel's click hints in the chat window. Off by default.
+    pub hints: bool,
 }
 
 impl Account {
     pub fn test() -> Account {
-        Account { user_id: 1001, name: "test".into(), dpoint: 0, players: vec![Player::new(1001, "test")], country: String::new(), banlist: None }
+        Account { user_id: 1001, name: "test".into(), dpoint: 0, players: vec![Player::new(1001, "test")], country: String::new(), banlist: None, hints: false }
     }
 }
 
@@ -422,6 +424,8 @@ pub struct DuelEntry {
     /// The deck's card protector (sleeve), as Select Deck's upload names it (`card_protector`, the client's own choice;
     /// 0 the default): the opponent's game draws this player's card backs with it (#100).
     pub protector: u32,
+    /// The player's `/hints` setting when they picked the deck: the duel's click hints reach their chat window.
+    pub hints: bool,
 }
 
 /// The rule's match_type (DuelMenu's table 0x790C50 by Rule Format button): Single Mode, Match Mode (best of three),
@@ -3421,6 +3425,11 @@ impl FrontSession {
         self.world.settings.now().login_regulation
     }
 
+    /// Whether this account turned the duel's click hints on (`/hints`), as the directory keeps it now.
+    pub(crate) fn hints_on(&self) -> bool {
+        self.directory.as_ref().and_then(|d| d.locked().account_of(self.account.user_id)).map_or(self.account.hints, |a| a.hints)
+    }
+
     /// The banlist this account chose for its NPC duels (`/banlist`, Edit Deck's Change Regulations through the DLL),
     /// while the server still has it; None: the server's.
     pub(crate) fn personal_regulation(&self) -> Option<u32> {
@@ -3538,13 +3547,18 @@ impl FrontSession {
         (regulation, owned)
     }
 
-    /// "This duel's banlist: NAME." for the duel `duel_id` (its rule's, else the player's login one), when the server
-    /// knows the game's banlists.
-    fn banlist_line(&self, duel_id: Option<u32>) -> Option<String> {
+    /// The one line said when a duel's deck is picked: "Banlist: NAME · anime versions on." for the duel `duel_id` (its
+    /// rule's banlist, else the player's login one, when the server knows the game's banlists; the anime part when the
+    /// server's anime cards are on). None when neither applies.
+    fn start_line(&self, duel_id: Option<u32>) -> Option<String> {
         let (regulation, _) = self.deck_terms(duel_id);
-        let name = self.world.banlist_names().iter().find(|(id, _)| *id == regulation).map(|(_, name)| name.clone())?;
-        let unlimited = if regulation == UNLIMITED_REGULATION { " (any card, three copies each)" } else { "" };
-        Some(format!("This duel's banlist: {name}{unlimited}."))
+        let banlist = self.world.banlist_names().iter().find(|(id, _)| *id == regulation).map(|(_, name)| {
+            let unlimited = if regulation == UNLIMITED_REGULATION { " (any card, three copies each)" } else { "" };
+            format!("Banlist: {name}{unlimited}")
+        });
+        let anime = self.world.settings.now().anime_cards.then(|| "anime versions on".to_string());
+        let parts: Vec<String> = banlist.into_iter().chain(anime).collect();
+        (!parts.is_empty()).then(|| format!("{}.", parts.join(" · ")))
     }
 
     /// The decks the selected player's clients uploaded, as the accounts keep them now.
@@ -4212,7 +4226,7 @@ impl FrontSession {
                     // The duel's banlist, said before it starts: a room on "Unlimited" let an opponent bring three Morphing
                     // Jar and Heavy Storm, which read as cheating (a Discord report, 2026-11-27).
                     // After the reply, so nothing comes between Select Deck and its answer.
-                    said = duel_id.and_then(|_| self.banlist_line(duel_id));
+                    said = duel_id.and_then(|_| self.start_line(duel_id));
                 }
                 if let (Some(id), Some(item)) = (duel_id, msg.items.first()) {
                     let deck = self.world.place_deck(&Deck::from_record(item));
@@ -4220,11 +4234,11 @@ impl FrontSession {
                     let mut hub = self.hub();
                     if let Some(rule) = self.duels.get(&id) {
                         let npc_id = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).filter(|&id| id > 0);
-                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, identity: self.identity, peer: self.peer, protector, hints: self.hints_on(), ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id) && m.cpu) {
                         // An Ultimate Match against the computer (#18): the duel connection plays the NPC.
                         let npc_id = Some(m.players[1]);
-                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, protector, hints: self.hints_on(), ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id)) {
                         let opponent = m.players.into_iter().find(|&p| p != player_id);
                         let rule = |k: &str| m.rule.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.as_u32());
@@ -4232,7 +4246,7 @@ impl FrontSession {
                         let best_of = if rule("match_type") == Some(MATCH_MODE) { 3 } else { 1 };
                         let times = m.times;
                         let no_surrender = rule("surrender") == Some(0);
-                        hub.enter_duel(player_id, DuelEntry { deck, duel_id: Some(id), opponent, lp, best_of, times, no_surrender, identity: self.identity, peer: self.peer, protector, ..DuelEntry::default() });
+                        hub.enter_duel(player_id, DuelEntry { deck, duel_id: Some(id), opponent, lp, best_of, times, no_surrender, identity: self.identity, peer: self.peer, protector, hints: self.hints_on(), ..DuelEntry::default() });
                     }
                 }
                 if let Some(line) = said {

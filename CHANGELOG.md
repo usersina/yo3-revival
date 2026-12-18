@@ -15,6 +15,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **A quieter duel chat**: the lines that say what to click ("Click the lit cards one at a time…", "Picked X from the
+  Graveyard…") no longer fill the chat. Type `hints on` (to Server, or `!hints on`) to have them back; `hints off`
+  turns them off again, and it applies from your next duel. The start-of-duel notes are one line now ("Banlist: Revival
+  Season · anime versions on."). Lists of options and a shown Deck still appear.
 - **Huge numbers read right**: an ATK, DEF, LP or damage above 99,999 that isn't infinite shows in thousands ("100k",
   "250k") on the field, in the card panel, in the LP disc and in the damage pop-up, instead of ∞ or 99999. ∞ is kept
   for true infinity. A pop-up between two such LPs no longer vanishes at once.

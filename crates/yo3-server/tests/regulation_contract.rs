@@ -523,7 +523,7 @@ fn a_duels_banlist_is_said_when_its_deck_is_picked() {
     let replies = c.send(Packet::Message(m.item(deck)));
     assert_eq!(replies[0].request(), Some(0x22CA));
     let said: Vec<_> = replies[1..].iter().flat_map(|m| &m.items).filter_map(|i| i.get("chat_str").and_then(Value::as_str)).collect();
-    assert_eq!(said, ["This duel's banlist: Unlimited (any card, three copies each)."], "right after the answer");
+    assert_eq!(said, ["Banlist: Unlimited (any card, three copies each)."], "right after the answer");
     let Packet::Message(save) = req_with(0x1F4F, &[("event_id", Value::U32(0)), ("update_type", Value::U32(1))]) else { unreachable!() };
     let deck = Message::deck().with("deck_name", Value::text("Mine")).with("main", Value::u16_be_array(&starter()))
         .with("extra", Value::u16_be_array(&[])).with("side", Value::u16_be_array(&[]));

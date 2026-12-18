@@ -54,7 +54,7 @@ impl Translator {
         self.asking = Asking::FieldPicks { hint, banner, picked: vec![], listing: None };
         self.pending = Some(m.clone());
         self.picks.clear();
-        self.note(match ask {
+        self.click_hint(match ask {
             Ask::Sum(s) if banner => format!(
                 "Click the monsters to {} in your hand{} until their Levels make {} (click one again to take it back).",
                 // Chaos Form banishes its Graveyard monsters rather than Tributing them.
@@ -220,7 +220,7 @@ impl Translator {
             {
                 let pile = if place.zone == zone::GRAVE { "the Graveyard" } else { "the banished cards" };
                 let name = self.card_name(card);
-                self.note(format!("Picked {name} from {pile} (click the pile again to take it back)."));
+                self.click_hint(format!("Picked {name} from {pile} (click the pile again to take it back)."));
             }
             if banner {
                 out.push(command(cmd::COUNTS, [stars_needed(ask, &picked), 0, 0, 0]));
@@ -231,7 +231,7 @@ impl Translator {
         // (a choice the checks can't read), nothing more lights up and the chat says why.
         let open = open_picks(m, ask, &picked);
         if !picked.is_empty() && (0..cards.len()).all(|i| picked.contains(&i) || !open[i]) {
-            self.note("No other card fits with those: click one again to take it back.".to_string());
+            self.click_hint("No other card fits with those: click one again to take it back.".to_string());
         }
         out.extend(self.pick_map(cards, &open, right_click_works(ask)));
         self.asking = Asking::FieldPicks { hint, banner, picked, listing: None };
