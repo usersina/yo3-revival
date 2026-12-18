@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **A stronger Slifer deck** (Official tab, anime cards on): Ultimate Divine-Beast brings Slifer back from the Graveyard
+  when you are attacked, and Divine Evolution makes his effects impossible to negate. It won 57% of its duels against
+  the official decks, up from 49%.
+
 ## v0.1.66 (2026-12-18)
 
 - **A quieter duel chat**: the lines that say what to click ("Click the lit cards one at a time…", "Picked X from the
