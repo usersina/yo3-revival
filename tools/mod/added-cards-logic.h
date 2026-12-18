@@ -187,9 +187,14 @@ static int yo3_added_art_path(const char *folder, const char *path, char *out, s
                      : !strncmp(path, "data/field/", 11) ? "field" : NULL;
     if (!kind) return 0;
     size_t k = strlen(kind);
-    const char *id = path + 6 + k, *p = id;
-    while (*p >= '0' && *p <= '9') ++p;
+    /* The id as the game prints it: "%04d" for a face (0x41F99F: "0077_1"), "%4d" for Edit Deck's check that a picture
+     * exists (0x41A058: "  77_1"); an id under 1000 (a stand-in below the game's lowest id, 3900) is the file 77.png. */
+    const char *id = path + 6 + k, *p;
+    while (*id == ' ') ++id;
+    for (p = id; *p >= '0' && *p <= '9'; ++p) {}
     if (p == id || p - id > 5 || *p != '_') return 0;
+    while (*id == '0') ++id;
+    if (id == p) return 0;
     const char *art = ++p;
     while (*p >= '0' && *p <= '9') ++p;
     if (p == art || strcmp(p, ".png")) return 0;

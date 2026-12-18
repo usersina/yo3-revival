@@ -34,6 +34,13 @@ int main(void) {
     assert(yo3_added_art_path("C:/x", "data/field/10327_1.png", out, sizeof out) && !strcmp(out, "C:/x/field/10327.png"));
     assert(!yo3_added_art_path("C:/x", "data/field/duel_field_right.png", out, sizeof out)); /* the board itself */
     assert(!yo3_added_art_path("C:/x", "data/fieldx/10327_1.png", out, sizeof out));
+    /* An id under 1000: zero-padded for a face, space-padded for Edit Deck's check; the launcher's file is 77.png. */
+    assert(yo3_added_art_path("C:/x", "data/card/0077_1.png", out, sizeof out) && !strcmp(out, "C:/x/card/77.png"));
+    assert(yo3_added_art_path("C:/x", "data/card/  77_1.png", out, sizeof out) && !strcmp(out, "C:/x/card/77.png"));
+    assert(yo3_added_art_path("C:/x", "data/mini/0077_1.png", out, sizeof out) && !strcmp(out, "C:/x/mini/77.png"));
+    assert(yo3_added_art_path("C:/x", "data/card/1234_1.png", out, sizeof out) && !strcmp(out, "C:/x/card/1234.png"));
+    assert(!yo3_added_art_path("C:/x", "data/card/0000_1.png", out, sizeof out));    /* no card has id 0 */
+    assert(!yo3_added_art_path("C:/x", "data/card/  _1.png", out, sizeof out));
     assert(!yo3_added_art_path("C:/x", "data/card/9709.png", out, sizeof out));       /* not the game's name of a face */
     assert(!yo3_added_art_path("C:/x", "data/card/9709_1.jpg", out, sizeof out));
     assert(!yo3_added_art_path("C:/x", "data/card/../9709_1.png", out, sizeof out));

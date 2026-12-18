@@ -38,8 +38,8 @@ fn the_added_cards_extend_the_games_files_and_leave_its_cards_alone() {
     let quasar = extended.by_cid(9709).expect("Shooting Quasar Dragon by its Konami id");
     assert_eq!((quasar.row, quasar.name.as_str(), quasar.atk, quasar.def, quasar.level, quasar.kind), (4834, "Shooting Quasar Dragon", 4000, 4000, 12, 18));
     assert!(quasar.extra_deck() && quasar.desc.starts_with("1 Tuner Synchro Monster + 2+ non-Tuner Synchro Monsters\r"));
-    // The id lookup: base + i -> row, as 0x536FF0 builds it.
-    let base = original.iter().map(|c| c.cid).min().unwrap();
+    // The id lookup: base + i -> row, as 0x536FF0 builds it (the lowest id of all rows: a stand-in may be below 3900).
+    let base = extended.iter().map(|c| c.cid).filter(|&c| c != 0).min().unwrap();
     assert_eq!(u16s(&file("CARD_IntID"))[usize::from(9709 - base)], 4834);
     // Every language's index, names and texts; the readings' index and names.
     for lang in ["E", "F", "G", "I", "J", "K", "S", "R"] {
