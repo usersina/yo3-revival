@@ -6,10 +6,16 @@
  *    and `def`, which the game sets through FxDelegate's `call` ("setProp", prop, value), from 0x50C190: prop 6 the ATK,
  *    7 the DEF, 4 and 5 the original ATK and DEF. An ATK of 9,999,999 (the engine's infinity) showed as its last five
  *    digits, 99999.
- *  - So such an ATK or DEF, or any above the five digits the field shows, goes to the movie as the string "∞". Its colour compares it with the original (white when
- *    equal, blue above, red below): the original values always go as their decimal string, so that ActionScript 2
- *    (SWF 8) compares "∞" with them as strings, where "∞" (U+221E) is above every digit, and a number with them as
- *    numbers, as before. The movie does nothing else with them. */
+ *  - So an ATK or DEF above the five digits goes to the movie as text: "∞" from 9,999,999 (the engine's infinity, guards.lua),
+ *    and a finite one short, as it fits the five digits' width: "100k" (thousands, rounded down), "1.5M" (millions,
+ *    tenths rounded down). The field's font ($DefaultFont, gfxfontlib.swf's Arial) has every one of those characters.
+ *  - Its colour is the movie's: `atk == orgAtk` white, `atk > orgAtk` blue, else red (FieldCardInfo's frame script,
+ *    run again at each setProp). The originals are never shown, only compared, so they always go as text: a decimal
+ *    string while the ATK is a number (ActionScript 2 compares a number with a string as numbers), and while the ATK is
+ *    text a string chosen so that the movie's comparison of the two strings gives the colour of the numbers: the same
+ *    text (white), "!" below every digit (blue), the same text with "~" after it (red). The DLL keeps each field's last
+ *    original and ATK (Yo3NumbersState) and sends the original again when the ATK changes between number and text.
+ *    Before 2026-12-18 any value above 99,999 showed "∞", and an ∞ over an ∞ original was blue. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +25,7 @@
 typedef struct { void *iface; uint32_t type; union { double number; const char *text; const char **ref; void *data; } v; } Yo3Gfx;
 
 #define YO3_INFINITE_ATK 9999999.0
-/* Beyond what the fields show (five digits): "∞" too. The game counts an ATK up to infinity through such values. */
+/* The most the fields show as digits (five); above, text. */
 #define YO3_SHOWN_MAX 99999.0
 static const char yo3_infinity[] = "\xe2\x88\x9e"; /* ∞ in UTF-8, as GFx 3 reads a char * */
 
@@ -29,10 +35,59 @@ static const char *yo3_gfx_string(const Yo3Gfx *v) {
     return NULL;
 }
 
-/* Rewrites an invoke's arguments into `out` (which has room for `cap` values; `texts` holds `cap` strings of 16 bytes for
- * the decimal originals) when it is the field info's setProp of an ATK, a DEF or an original: 1 if `out` is to be used,
- * 0 to pass the call on untouched. */
-static int yo3_numbers_rewrite(const char *name, const Yo3Gfx *args, unsigned count, Yo3Gfx *out, char (*texts)[16], unsigned cap) {
+/* An ATK or DEF above the five digits as the field shows it, into `out` (16 bytes): "∞", "1.5M", "100k". */
+static void yo3_numbers_short(double value, char *out) {
+    if (value >= YO3_INFINITE_ATK) { snprintf(out, 16, "%s", yo3_infinity); return; }
+    if (value >= 1000000) {
+        long tenths = (long)(value / 100000);
+        if (tenths % 10) snprintf(out, 16, "%ld.%ldM", tenths / 10, tenths % 10);
+        else snprintf(out, 16, "%ldM", tenths / 10);
+        return;
+    }
+    snprintf(out, 16, "%ldk", (long)(value / 1000));
+}
+
+/* -1, 0 or 1 as the movie should colour an ATK of `value` over an original of `original`: every ∞ is one value. */
+static int yo3_numbers_order(double value, double original) {
+    if (value >= YO3_INFINITE_ATK && original >= YO3_INFINITE_ATK) return 0;
+    return value > original ? 1 : value < original ? -1 : 0;
+}
+
+/* The original as text, into `out` (16 bytes): decimal while the ATK is a number, else the string that compares with the
+ * ATK's text (`shown`, its value `value`) as the numbers do. */
+static void yo3_numbers_original(double original, int text, double value, const char *shown, char *out) {
+    if (!text) { snprintf(out, 16, "%.0f", original); return; }
+    int order = yo3_numbers_order(value, original);
+    if (order > 0) snprintf(out, 16, "!");
+    else if (order < 0) snprintf(out, 16, "%s~", shown);
+    else snprintf(out, 16, "%s", shown);
+}
+
+/* A card info's last original (props 4, 5) and ATK and DEF (6, 7), and whether the ATK or DEF shows as text. The movie
+ * has one card info per zone, `setCurrent(player, zone)` picking the one the next setProps set (live 2026-12-18: the
+ * summon's count up, setProp 6 9990..10000, each after its setCurrent), so the DLL keeps one state each. */
+typedef struct { double org[2], cur[2]; int text[2]; } Yo3NumbersState;
+#define YO3_NUMBERS_ZONES 32
+/* 1 for a setCurrent(player, zone) call, with the state it picks out of `states` (2 x YO3_NUMBERS_ZONES) in `pick`. */
+static int yo3_numbers_current(const char *name, const Yo3Gfx *args, unsigned count, Yo3NumbersState (*states)[YO3_NUMBERS_ZONES],
+                               Yo3NumbersState **pick) {
+    if (!name || strcmp(name, "call") || count < 3) return 0;
+    const char *method = yo3_gfx_string(&args[0]);
+    if (!method || strcmp(method, "setCurrent") || (args[1].type & 0x8f) != 3 || (args[2].type & 0x8f) != 3) return 0;
+    double player = args[1].v.number, zone = args[2].v.number;
+    if ((player != 0 && player != 1) || zone < 0 || zone >= YO3_NUMBERS_ZONES) return 0;
+    *pick = &states[(int)player][(int)zone];
+    return 1;
+}
+
+/* Rewrites an invoke's arguments into `out` (room for `cap` values; `texts` holds `cap` strings of 16 bytes) when it is
+ * the field info's setProp of an ATK, a DEF or an original, and puts in `before` (3 values, its text in `before_text`) a
+ * setProp of the original to send first when the colour needs it. Returns 1 if `out` is to be used, 2 if `before` is to
+ * be sent first, 3 both; 0 to pass the call on untouched. */
+#define YO3_NUMBERS_OUT 1
+#define YO3_NUMBERS_BEFORE 2
+static int yo3_numbers_rewrite(Yo3NumbersState *state, const char *name, const Yo3Gfx *args, unsigned count, Yo3Gfx *out,
+                               char (*texts)[16], unsigned cap, Yo3Gfx *before, char *before_text) {
     if (!name || strcmp(name, "call") || count < 3 || count > cap) return 0;
     const char *method = yo3_gfx_string(&args[0]);
     if (!method || strcmp(method, "setProp")) return 0;
@@ -40,20 +95,42 @@ static int yo3_numbers_rewrite(const char *name, const Yo3Gfx *args, unsigned co
     double prop = args[1].v.number, value = args[2].v.number;
     int original = prop == 4 || prop == 5, current = prop == 6 || prop == 7;
     if (!original && !current) return 0;
-    if (current && value <= YO3_SHOWN_MAX) return 0;
-    memcpy(out, args, count * sizeof *out);
-    out[2].iface = NULL; out[2].type = 4;
-    if (value > YO3_SHOWN_MAX) out[2].v.text = yo3_infinity;
-    else { snprintf(texts[2], 16, "%.0f", value); out[2].v.text = texts[2]; }
-    return 1;
+    int i = original ? (int)prop - 4 : (int)prop - 6;
+    char shown[16];
+    if (original) {
+        state->org[i] = value;
+        yo3_numbers_short(state->cur[i], shown);
+        memcpy(out, args, count * sizeof *out);
+        out[2].iface = NULL; out[2].type = 4;
+        yo3_numbers_original(value, state->text[i], state->cur[i], shown, texts[2]);
+        out[2].v.text = texts[2];
+        return YO3_NUMBERS_OUT;
+    }
+    state->cur[i] = value;
+    int text = value > YO3_SHOWN_MAX, result = 0;
+    if (text) {
+        yo3_numbers_short(value, texts[2]);
+        memcpy(out, args, count * sizeof *out);
+        out[2].iface = NULL; out[2].type = 4; out[2].v.text = texts[2];
+        result |= YO3_NUMBERS_OUT;
+    }
+    if (text || state->text[i]) {
+        yo3_numbers_original(state->org[i], text, value, texts[2], before_text);
+        before[0] = args[0];
+        before[1] = args[1]; before[1].v.number = 4 + i;
+        before[2].iface = NULL; before[2].type = 4; before[2].v.text = before_text;
+        result |= YO3_NUMBERS_BEFORE;
+    }
+    state->text[i] = text;
+    return result;
 }
 
 /* The infinite ATK's "∞" is drawn larger than the digits: its text field is scaled by this much (percent) while it shows
  * it, and back to 100 for a number. */
 #define YO3_INFINITY_SCALE 180.0
 
-/* The field a setProp call sets (the ATK's for prop 6, the DEF's for 7) and whether it now shows "∞": 1, or 0 for any
- * other call. */
+/* The field a setProp call sets (the ATK's for prop 6, the DEF's for 7) and whether it now shows "∞" (scaled up; "100k"
+ * is not): 1, or 0 for any other call. */
 static int yo3_numbers_field(const char *name, const Yo3Gfx *args, unsigned count, const char **path, int *infinite) {
     if (!name || strcmp(name, "call") || count < 3) return 0;
     const char *method = yo3_gfx_string(&args[0]);
@@ -61,7 +138,7 @@ static int yo3_numbers_field(const char *name, const Yo3Gfx *args, unsigned coun
     if (args[1].v.number == 6) *path = "_root.current.txAtk";
     else if (args[1].v.number == 7) *path = "_root.current.txDef";
     else return 0;
-    *infinite = args[2].v.number > YO3_SHOWN_MAX;
+    *infinite = args[2].v.number >= YO3_INFINITE_ATK;
     return 1;
 }
 
@@ -130,7 +207,9 @@ static int yo3_damage_infinity(int now, int kind, double change) {
 }
 /* The card panel (data/gfx/infowin.swf): the game invokes `setDuelCardText(text, name, ..., atkdef, def text)` itself,
  * the tenth argument the line it builds as "ATK 19999998/DEF 0" (HTML), which the panel shows as it is. Any number of
- * 9,999,999 or more in it is the engine's one ∞ (guards.lua) and becomes "∞"; the rest of the text is left alone. Copies
+ * 9,999,999 or more in it is the engine's one ∞ (guards.lua) and becomes "∞", and an ATK or DEF above 99,999 its short
+ * form, as on the field ("ATK 100000/DEF 100000" was clipped to "DEF 10000", live 2026-12-18): only a number right after
+ * "ATK " or "DEF ", not a colour's digits; the rest of the text is left alone. Copies
  * `in` into `out` (`cap` characters with its end) rewritten: 1 when something changed. Narrow (UTF-8) and wide (UTF-16)
  * texts alike. */
 #define YO3_PANEL_ATKDEF 9
@@ -151,9 +230,16 @@ static __attribute__((unused)) int name(const type *in, type *out, size_t cap) {
         if (in[i] >= '0' && in[i] <= '9') { \
             size_t j = i; double v = 0; \
             while (in[j] >= '0' && in[j] <= '9') v = v * 10 + (in[j++] - '0'); \
+            int stat = i >= 4 && in[i - 1] == ' ' && ((in[i - 4] == 'A' && in[i - 3] == 'T' && in[i - 2] == 'K') \
+                                                   || (in[i - 4] == 'D' && in[i - 3] == 'E' && in[i - 2] == 'F')); \
             if (v >= YO3_INFINITE_ATK) { \
                 if (o + n_units >= cap) return 0; \
                 for (size_t k = 0; k < n_units; ++k) out[o++] = sign[k]; \
+                changed = 1; \
+            } else if (stat && v > YO3_SHOWN_MAX) { \
+                char shown[16]; yo3_numbers_short(v, shown); \
+                if (o + strlen(shown) >= cap) return 0; \
+                for (size_t k = 0; shown[k]; ++k) out[o++] = (type)shown[k]; \
                 changed = 1; \
             } else { \
                 if (o + (j - i) >= cap) return 0; \

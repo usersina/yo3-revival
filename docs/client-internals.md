@@ -1344,8 +1344,17 @@ DEF show "∞" since 2026-11-24, and LP above 99999 since 2026-11-25 (`tools/mod
   against `orgAtk`. Its font is `$DefaultFontBold`, which `0x4068D0` maps (`0x5C7850`) to a system font by language;
   `$DefaultFont` comes from `data/gfx/gfxfontlib.swf`, an embedded Arial of 7,648 glyphs, "∞" among them.
 
+- **One card info per zone** (checked live 2026-12-18): `setCurrent(player, zone)` picks the card info the next
+  setProps set, and a summon counts its ATK up through one setProp 6 a step (9990, 9991 ... 10000), each after its own
+  `setCurrent`. The colour is the card info's frame script, run again at each setProp: `atk == orgAtk` white,
+  `atk > orgAtk` blue, else red; the originals are only compared, never shown.
+
 So a text field can show "∞" given a string instead of a number (the invoke takes `char *` and `wchar_t *` values, as
-the connection DLL's Rental Card List Return button already passes), while the LP counter and the damage numbers would
+the connection DLL's Rental Card List Return button already passes). Since 2026-12-18 a finite ATK or DEF above 99,999
+shows short ("100k", "1.5M"; Don Thousand's Numerronia has 100,000) and only the engine's infinity "∞"; while the ATK is
+text, the DLL sends that card info's original again as a string that makes the movie's comparison give the numbers'
+colour (`duel-numbers-logic.h`). The card panel's "ATK 100000/DEF 100000" was clipped to "DEF 10000": its ATK and DEF
+above 99,999 go short there too, while the LP counter and the damage numbers would
 need a picture the game doesn't have (the LP's and the pop-up's are the DLL's own, below).
 
 The connection DLL does it (`tools/mod/duel-numbers.h`, logic and test in `duel-numbers-logic.h`/`duel-numbers-test.c`):

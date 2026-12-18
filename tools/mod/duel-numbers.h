@@ -1,7 +1,7 @@
 #ifndef YO3_DUEL_NUMBERS_H
 #define YO3_DUEL_NUMBERS_H
 /* The infinite ATK, LP and damage display: an ATK or DEF of 9,999,999 or more (the engine's infinity) under a field card shows as "∞"
- * instead of its last five digits, 99999. The game's code talks to its Flash movies through one invoke, 0x5CB1B0
+ * instead of its last five digits, 99999, and a finite one above 99,999 as "100k" or "1.5M" (duel-numbers-logic.h). The game's code talks to its Flash movies through one invoke, 0x5CB1B0
  * (thiscall movie, name, args, count); this detours it and hands the field info's setProp the rewritten arguments
  * (duel-numbers-logic.h). Every other call goes through untouched. The detour also reports each call, as the movie gets
  * it, to an observer: the UI probe's Flash log (ui-probe.h) watches through it. The Types the game never had draw
@@ -200,7 +200,13 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
         if(method && !strcmp(method,"setDeckCount")) tag_fieldinfo_movie=movie;
     }
     int damage=yo3_damage_call(name,(const Yo3Gfx *)args,count,&popup,&change);
-    if(yo3_numbers_rewrite(name,(const Yo3Gfx *)args,count,out,texts,12)) args=out;
+    /* The field's numbers: each zone's card info its own state, picked by setCurrent (`_root.current`). */
+    static Yo3NumbersState numbers_states[2][YO3_NUMBERS_ZONES], *numbers_state=&numbers_states[0][0];
+    static char before_text[16]; Yo3Gfx before[3];
+    yo3_numbers_current(name,(const Yo3Gfx *)args,count,numbers_states,&numbers_state);
+    int numbers=yo3_numbers_rewrite(numbers_state,name,(const Yo3Gfx *)args,count,out,texts,12,before,before_text);
+    if(numbers&YO3_NUMBERS_BEFORE) numbers_invoke(movie,"call",before,3); /* the original first, for the colour */
+    if(numbers&YO3_NUMBERS_OUT) args=out;
     else if(lp_call && lp>YO3_SHOWN_MAX && count<=12) {
         memcpy(out,args,count*sizeof *out); out[2].v.number=YO3_SHOWN_MAX; args=out;
     }

@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Huge ATK reads right**: an ATK or DEF above 99,999 that isn't infinite shows as "100k" or "1.5M" on the field and in
+  the card panel instead of ∞, so Don Thousand's Numerronia reads 100k. ∞ is kept for true infinity.
+
 ## v0.1.65 (2026-12-18)
 
 - **The official God decks have anime lists.** With anime cards on, Obelisk, Slifer and The Winged Dragon of Ra on Load Deck's

@@ -306,7 +306,7 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
   Skull's Level 6 DARK Fiend), the tool and the rules engine read it, and their Tokens are Normal Tokens. On the field
   the script takes them away again (the boss rule); the server then keeps showing the record's. An ATK or DEF above the
   row's 5110 (Don Thousand's Numerronius, 10,000; Numerronia, 100,000) is "?" in a list and the engine's number on the
-  field, where a five-digit label shows "∞" beyond 99,999. Their picture is the card they stand for
+  field, where the five-digit label and the card panel show it short ("100k"). Their picture is the card they stand for
   (`tools/engine/anime-pictures.py`), EDOPro's own being a stand-in drawing. The Boss Duel rule card
   (95000000) is a duel mode, not a card (it takes the Decks over at the start), and the Command Duel cards (95200000 on)
   are not boss cards: both stay out.

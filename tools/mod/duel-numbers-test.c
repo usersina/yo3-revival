@@ -7,47 +7,87 @@ static Yo3Gfx text(const char *s) { Yo3Gfx v = {0}; v.type = 4; v.v.text = s; re
 static Yo3Gfx num(double n) { Yo3Gfx v = {0}; v.type = 3; v.v.number = n; return v; }
 
 int main(void) {
-    Yo3Gfx out[8]; char texts[8][16];
+    Yo3Gfx out[8]; char texts[8][16]; Yo3Gfx before[3]; char before_text[16];
+    Yo3NumbersState st = {0};
+#define REWRITE(args, n) yo3_numbers_rewrite(&st, "call", args, n, out, texts, 8, before, before_text)
     /* An infinite ATK (prop 6) and DEF (7) become "∞". */
     Yo3Gfx atk[] = {text("setProp"), num(6), num(9999999), num(0), num(0), num(0)};
-    assert(yo3_numbers_rewrite("call", atk, 6, out, texts, 8));
+    assert(REWRITE(atk, 6) == (YO3_NUMBERS_OUT | YO3_NUMBERS_BEFORE));
     assert(out[2].type == 4 && !strcmp(out[2].v.text, "\xe2\x88\x9e"));
     assert(out[1].type == 3 && out[1].v.number == 6 && out[3].type == 3);
+    /* ... after its original, sent first: over an original of 0, "!" (below every text: blue). */
+    assert(before[1].v.number == 4 && before[2].type == 4 && !strcmp(before[2].v.text, "!") && !strcmp(yo3_gfx_string(&before[0]), "setProp"));
     Yo3Gfx def[] = {text("setProp"), num(7), num(10000000)};
-    assert(yo3_numbers_rewrite("call", def, 3, out, texts, 8) && !strcmp(out[2].v.text, yo3_infinity));
-    /* Above the five digits shown (the game counts an ATK up to infinity through these): "∞" too; 99,999 itself not. */
-    Yo3Gfx counting[] = {text("setProp"), num(6), num(9999988)};
-    assert(yo3_numbers_rewrite("call", counting, 3, out, texts, 8) && !strcmp(out[2].v.text, yo3_infinity));
+    assert(REWRITE(def, 3) && !strcmp(out[2].v.text, yo3_infinity) && before[1].v.number == 5);
+    /* A finite ATK above the five digits: short, rounded down. 99,999 itself is a number. */
+    char s[16];
+    yo3_numbers_short(100000, s); assert(!strcmp(s, "100k"));
+    yo3_numbers_short(123999, s); assert(!strcmp(s, "123k"));
+    yo3_numbers_short(999999, s); assert(!strcmp(s, "999k"));
+    yo3_numbers_short(1000000, s); assert(!strcmp(s, "1M"));
+    yo3_numbers_short(1599999, s); assert(!strcmp(s, "1.5M"));
+    yo3_numbers_short(9999998, s); assert(!strcmp(s, "9.9M"));
+    yo3_numbers_short(19999998, s); assert(!strcmp(s, yo3_infinity));
+    Yo3NumbersState fresh = {0}; st = fresh;
     Yo3Gfx edge[] = {text("setProp"), num(6), num(99999)};
-    assert(!yo3_numbers_rewrite("call", edge, 3, out, texts, 8));
-    /* An ordinary ATK goes as it came. */
-    Yo3Gfx plain[] = {text("setProp"), num(6), num(4000)};
-    assert(!yo3_numbers_rewrite("call", plain, 3, out, texts, 8));
-    /* The originals (4, 5) always go as text: decimal, or "∞". */
+    assert(!REWRITE(edge, 3));
+    /* An ordinary ATK goes as it came, its original as decimal text (compared as numbers). */
     Yo3Gfx org[] = {text("setProp"), num(4), num(4000)};
-    assert(yo3_numbers_rewrite("call", org, 3, out, texts, 8) && out[2].type == 4 && !strcmp(out[2].v.text, "4000"));
+    assert(REWRITE(org, 3) == YO3_NUMBERS_OUT && out[2].type == 4 && !strcmp(out[2].v.text, "4000"));
+    Yo3Gfx plain[] = {text("setProp"), num(6), num(4000)};
+    assert(!REWRITE(plain, 3));
     Yo3Gfx negative[] = {text("setProp"), num(5), num(-2)};
-    assert(yo3_numbers_rewrite("call", negative, 3, out, texts, 8) && !strcmp(out[2].v.text, "-2"));
-    Yo3Gfx org_inf[] = {text("setProp"), num(4), num(9999999)};
-    assert(yo3_numbers_rewrite("call", org_inf, 3, out, texts, 8) && !strcmp(out[2].v.text, yo3_infinity));
+    assert(REWRITE(negative, 3) && !strcmp(out[2].v.text, "-2"));
+    /* Numerronia: 100,000 over 100,000 is white (the same text both), halved to 50,000 a number again, and its original
+     * decimal again before it; over 4000, blue; under an original of 200,000, red (the text with "~" after it). */
+    Yo3Gfx org_big[] = {text("setProp"), num(4), num(100000)};
+    assert(!strcmp((REWRITE(org_big, 3), out[2].v.text), "100000"));
+    Yo3Gfx big[] = {text("setProp"), num(6), num(100000)};
+    assert(REWRITE(big, 3) == (YO3_NUMBERS_OUT | YO3_NUMBERS_BEFORE) && !strcmp(out[2].v.text, "100k") && !strcmp(before[2].v.text, "100k"));
+    Yo3Gfx half[] = {text("setProp"), num(6), num(50000)};
+    assert(REWRITE(half, 3) == YO3_NUMBERS_BEFORE && !strcmp(before[2].v.text, "100000"));
+    assert(!REWRITE(half, 3)); /* still a number: nothing to send again */
+    assert(REWRITE(org, 3) && !strcmp(out[2].v.text, "4000"));
+    assert(REWRITE(big, 3) && !strcmp(before[2].v.text, "!"));
+    Yo3Gfx org_bigger[] = {text("setProp"), num(4), num(200000)};
+    assert(REWRITE(org_bigger, 3) && !strcmp(out[2].v.text, "100k~")); /* an original while the ATK is text: compared */
+    /* ∞ over an ∞ original: white (every ∞ is one value). */
+    Yo3Gfx org_inf[] = {text("setProp"), num(4), num(19999998)};
+    assert(REWRITE(org_inf, 3) && !strcmp(out[2].v.text, "100k~")); /* 100k under it: red */
+    assert(REWRITE(atk, 6) && !strcmp(before[2].v.text, yo3_infinity));
+    /* The movie's string comparison gives the numbers' order for each choice. */
+    assert(strcmp("!", "100k") < 0 && strcmp("!", yo3_infinity) < 0 && strcmp("100k~", "100k") > 0);
     /* Other props, other methods, other invokes, a method by reference (0x44), short or too long calls. */
     Yo3Gfx position[] = {text("setProp"), num(0), num(9999999), num(5)};
-    assert(!yo3_numbers_rewrite("call", position, 4, out, texts, 8));
+    assert(!REWRITE(position, 4));
     Yo3Gfx other[] = {text("setLp"), num(6), num(9999999)};
-    assert(!yo3_numbers_rewrite("call", other, 3, out, texts, 8));
-    assert(!yo3_numbers_rewrite("respond", atk, 6, out, texts, 8));
+    assert(!REWRITE(other, 3));
+    assert(!yo3_numbers_rewrite(&st, "respond", atk, 6, out, texts, 8, before, before_text));
     const char *name = "setProp"; Yo3Gfx ref = {0}; ref.type = 0x44; ref.v.ref = &name;
     Yo3Gfx by_ref[] = {ref, num(6), num(9999999)};
-    assert(yo3_numbers_rewrite("call", by_ref, 3, out, texts, 8) && !strcmp(out[2].v.text, yo3_infinity));
-    assert(!yo3_numbers_rewrite("call", atk, 2, out, texts, 8));
-    assert(!yo3_numbers_rewrite("call", atk, 6, out, texts, 4));
+    assert(REWRITE(by_ref, 3) && !strcmp(out[2].v.text, yo3_infinity));
+    assert(!REWRITE(atk, 2));
+    assert(!yo3_numbers_rewrite(&st, "call", atk, 6, out, texts, 4, before, before_text));
     Yo3Gfx textual[] = {text("setProp"), num(6), text("12")};
-    assert(!yo3_numbers_rewrite("call", textual, 3, out, texts, 8));
+    assert(!REWRITE(textual, 3));
+    Yo3Gfx counting[] = {text("setProp"), num(6), num(9999988)};
+    /* Each zone's card info keeps its own: Numerronia's DEF as text in zone 0 leaves zone 1's original DEF decimal. */
+    Yo3NumbersState states[2][YO3_NUMBERS_ZONES] = {0}; Yo3NumbersState *pick = NULL;
+    Yo3Gfx zone0[] = {text("setCurrent"), num(0), num(0)}, zone1[] = {text("setCurrent"), num(1), num(0)};
+    assert(yo3_numbers_current("call", zone0, 3, states, &pick) && pick == &states[0][0]);
+    Yo3Gfx big_def[] = {text("setProp"), num(7), num(100000)};
+    assert(yo3_numbers_rewrite(pick, "call", big_def, 3, out, texts, 8, before, before_text));
+    assert(yo3_numbers_current("call", zone1, 3, states, &pick) && pick == &states[1][0]);
+    Yo3Gfx org_def[] = {text("setProp"), num(5), num(100)};
+    assert(yo3_numbers_rewrite(pick, "call", org_def, 3, out, texts, 8, before, before_text) && !strcmp(out[2].v.text, "100"));
+    Yo3Gfx far[] = {text("setCurrent"), num(2), num(0)}, wide[] = {text("setCurrent"), num(0), num(YO3_NUMBERS_ZONES)};
+    assert(!yo3_numbers_current("call", far, 3, states, &pick) && !yo3_numbers_current("call", wide, 3, states, &pick));
     /* The field each setProp sets, and whether it shows "∞". */
     const char *path = NULL; int infinite = -1;
     assert(yo3_numbers_field("call", atk, 6, &path, &infinite) && !strcmp(path, "_root.current.txAtk") && infinite == 1);
     assert(yo3_numbers_field("call", plain, 3, &path, &infinite) && !strcmp(path, "_root.current.txAtk") && infinite == 0);
     assert(yo3_numbers_field("call", def, 3, &path, &infinite) && !strcmp(path, "_root.current.txDef") && infinite == 1);
+    assert(yo3_numbers_field("call", counting, 3, &path, &infinite) && infinite == 0); /* "9.9M" at the digits' size */
     assert(!yo3_numbers_field("call", org, 3, &path, &infinite) && !yo3_numbers_field("call", position, 4, &path, &infinite));
     assert(!yo3_numbers_field("call", other, 3, &path, &infinite) && !yo3_numbers_field("respond", atk, 6, &path, &infinite));
     /* Scaled up from 100 and back: the middle stays where it was. */
@@ -103,15 +143,21 @@ int main(void) {
     assert(yo3_panel_infinity("<font color=\"#20c820\">ATK 9999999</font>/DEF 19999998", panel, sizeof panel)
         && !strcmp(panel, "<font color=\"#20c820\">ATK \xe2\x88\x9e</font>/DEF \xe2\x88\x9e"));
     assert(!yo3_panel_infinity("ATK 2000/DEF 100", panel, sizeof panel) && !strcmp(panel, "ATK 2000/DEF 100"));
-    assert(!yo3_panel_infinity("ATK 9999998/DEF ?", panel, sizeof panel) && !strcmp(panel, "ATK 9999998/DEF ?"));
+    assert(yo3_panel_infinity("ATK 9999998/DEF ?", panel, sizeof panel) && !strcmp(panel, "ATK 9.9M/DEF ?"));
+    /* Numerronia: both short; a colour's six digits stay as they are. */
+    assert(yo3_panel_infinity("ATK 100000/DEF 100000", panel, sizeof panel) && !strcmp(panel, "ATK 100k/DEF 100k"));
+    assert(yo3_panel_infinity("<font color=\"#200000\">ATK 150000</font>/DEF 99999", panel, sizeof panel)
+           && !strcmp(panel, "<font color=\"#200000\">ATK 150k</font>/DEF 99999"));
+    assert(!yo3_panel_infinity("<font color=\"#200000\">ATK 2000</font>", panel, sizeof panel));
     assert(!yo3_panel_infinity("ATK 19999998/DEF 0", panel, 6));
     Yo3Gfx panel_call[11] = {text("setDuelCardText")}, panel_direct[10] = {text("text")};
     assert(yo3_panel_call("call", panel_call, 11) == 10 && yo3_panel_call("setDuelCardText", panel_direct, 10) == 9);
     assert(yo3_panel_call("call", set_lp, 4) == -1 && yo3_panel_call("call", panel_call, 10) == -1 && yo3_panel_call(NULL, panel_call, 11) == -1);
     wchar_t wpanel[32];
     assert(yo3_panel_infinity_w(L"ATK 19999998/DEF 0", wpanel, 32) && !wcscmp(wpanel, L"ATK \x221e/DEF 0"));
+    assert(yo3_panel_infinity_w(L"ATK 100000/DEF 10000", wpanel, 32) && !wcscmp(wpanel, L"ATK 100k/DEF 10000"));
     /* 16 bytes each, as the game's values. */
     assert(sizeof(Yo3Gfx) == 16);
-    puts("PASS: an infinite field ATK or DEF reaches the movie as \xe2\x88\x9e, its originals as text; setLp, the damage pop-up and the card panel are recognised");
+    puts("PASS: a field ATK or DEF beyond five digits reaches the movie as \xe2\x88\x9e or 100k, its originals as text giving its colour; setLp, the damage pop-up and the card panel are recognised");
     return 0;
 }
