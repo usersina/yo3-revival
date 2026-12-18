@@ -156,7 +156,10 @@ card rows; the launcher writes each one's recipe, catalogue row and texts, and e
 
 A deck may have an anime list: a file of its own with `anime_of`, the slot of the deck it replaces. Players see it in that
 deck's place while the server plays anime cards (from their next sign-in), so it may use anime-only cards. Obelisk, Slifer and Ra have one
-(16-18), built on plays their printed cards don't have (`tests/god_plays.rs`).
+(16-18), built on plays their printed cards don't have (`tests/god_plays.rs`). On 2026-12-18 Slifer's took Ultimate
+Divine-Beast and Divine Evolution (0.57 against the official decks at 10 duels each, up from 0.49), and Obelisk's and
+Ra's were rebuilt around Reactor Slime, whose two tokens and itself are a God's three Tributes (Ra's with Ancient Chant's
+second Tribute Summon); those two were only checked to play cleanly (2 duels against each), not measured.
 
 Measured as the Boss plan's table (2 duels against each of the four presets and the Boss decks of Seto Kaiba, Yusei Fudo,
 Jaden Yuki and Crow Hogan, `YO3_BENCH_OFFICIAL=1`, 2026-12-13): the weakest were Ra 0.25, Crystal Beast 0.34 and

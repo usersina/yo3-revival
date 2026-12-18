@@ -18,6 +18,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **A stronger Slifer deck** (Official tab, anime cards on): Ultimate Divine-Beast brings Slifer back from the Graveyard
   when you are attacked, and Divine Evolution makes his effects impossible to negate. It won 57% of its duels against
   the official decks, up from 49%.
+- **New Obelisk and Ra decks** (Official tab, anime cards on): both now use Reactor Slime, whose two tokens and itself
+  are the three Tributes a God needs. Obelisk keeps Kuriboh's tokens for his effect and Soul Energy MAX!!!; Ra gets
+  Ancient Chant's extra Tribute Summon, and Immortal Phoenix to bring him back.
 
 ## v0.1.66 (2026-12-18)
 
