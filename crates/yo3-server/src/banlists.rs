@@ -210,13 +210,14 @@ mod tests {
     }
 
     #[test]
-    fn the_built_in_list_forbids_three_cards_and_holds_the_gods_once() {
+    fn the_built_in_list_forbids_three_cards_and_the_boss_duel_cards_and_holds_the_gods_once() {
         let list = &parse(BUILT_IN)[0];
         assert_eq!((list.name.as_str(), list.whitelist), (BUILT_IN_NAME, false));
-        // Forbidden: Butterfly Dagger - Elma, Magical Scientist and Victory Dragon alone; everything else Limited or
-        // Semi-Limited.
-        let forbidden: Vec<u32> = list.cards.iter().filter(|c| c.1 == 0).map(|c| c.0).collect();
+        // Forbidden: Butterfly Dagger - Elma, Magical Scientist and Victory Dragon, and EDOPro's Boss Duel cards (anime-only,
+        // 95000001-95000042); everything else Limited or Semi-Limited.
+        let forbidden: Vec<u32> = list.cards.iter().filter(|c| c.1 == 0).map(|c| c.0).filter(|c| !(95000001..=95000042).contains(c)).collect();
         assert_eq!(forbidden, [69243953, 34206604, 44910027]);
+        assert_eq!(list.cards.iter().filter(|c| c.1 == 0 && (95000001..=95000042).contains(&c.0)).count(), 32, "every Boss Duel card a deck holds");
         assert!(list.cards.iter().all(|&(_, n)| n <= 2));
         for god in [10000000, 10000020, 10000010] {
             assert!(list.cards.contains(&(god, 1)), "{god}: one copy");

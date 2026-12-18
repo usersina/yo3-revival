@@ -1254,7 +1254,7 @@ cid	name	edopro_id	anime_id	status	note
 5169	Invincible Demise Lord	71108540	810000001	Anime	added card (#75)
 5170	Ground Collapse	90502999			
 5171	Doll Hammer	44088353	511001470	Anime	added card (#75)
-5172	Quick Summon	10086952			added card (#75)
+5172	Quick Summon	10086952	100000078	Anime	added card (#75); its anime card's row carries a stray type bit (0x4000): engine/anime/records.json corrects it
 5173	D - Burst	47471667	511000311	Anime	added card (#75)
 5180	Ecole de Zone	60514625	513000084	Anime	added card (#75)
 5181	Gadget Box	8025950	511001301	Anime	added card (#75)

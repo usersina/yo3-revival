@@ -39,7 +39,7 @@ class AnimeMap(unittest.TestCase):
         self.assertEqual(len(TABLE), len(CARDS), 'a Konami id twice')
         counts = {s: sum(1 for c in CARDS.values() if c['status'] == s) for s in ('mapped', 'default', 'held')}
         self.assertEqual(counts, MAP['counts'])
-        self.assertEqual(sum(counts.values()), 877, '415 candidates, the 3 cards that needed custom work, the added cards with anime versions (#75: Shooting Quasar Dragon, Divine Serpent Geh, Underworld Circle), the three Wicked Gods (their manga versions), 242 of the printed cards added from the anime (#75, 2026-11-25 and 26), Spirit Illusion and 14 of The Dark Side of Dimensions\' cards (2026-11-28), 114 of the DM/GX/5D\'s archetypes\' newer cards and 9 of the cards naming the game\'s (2026-12-07), The Melody of Awakening Dragon (batch 49), 14 of the archetype supporters (batch 50, 2026-12-08) and 37 of the era\'s cards in no archetype (batch 51, 2026-12-09), and nine GX Yokai-family manga versions, less printed Amazoness Call and Elemental HERO Clay Guardian, whose anime versions are anime-only added cards (2026-12-13), Clear Wing Synchro Dragon and Burning Soul, and 12 of the cards with more plays for older decks (2026-12-17)')
+        self.assertEqual(sum(counts.values()), 878, '415 candidates, the 3 cards that needed custom work, the added cards with anime versions (#75: Shooting Quasar Dragon, Divine Serpent Geh, Underworld Circle), the three Wicked Gods (their manga versions), 242 of the printed cards added from the anime (#75, 2026-11-25 and 26), Spirit Illusion and 14 of The Dark Side of Dimensions\' cards (2026-11-28), 114 of the DM/GX/5D\'s archetypes\' newer cards and 9 of the cards naming the game\'s (2026-12-07), The Melody of Awakening Dragon (batch 49), 14 of the archetype supporters (batch 50, 2026-12-08) and 37 of the era\'s cards in no archetype (batch 51, 2026-12-09), and nine GX Yokai-family manga versions, less printed Amazoness Call and Elemental HERO Clay Guardian, whose anime versions are anime-only added cards (2026-12-13), Clear Wing Synchro Dragon and Burning Soul, and 12 of the cards with more plays for older decks (2026-12-17), and Quick Summon\'s anime version (2026-12-18)')
         for c in CARDS.values():
             self.assertEqual(bool(c.get('holds')), c['status'] == 'held', c['name'])
 
@@ -77,9 +77,13 @@ class AnimeMap(unittest.TestCase):
     def test_placeholder_cards_have_our_own_record_and_script_and_the_research_card_is_held(self):
         # Dark Strike Fighter and Fortune Lady Fire: ProjectIgnis has only a placeholder, so the anime data record
         # (engine/anime/records.json) and the script (engine/overrides/) are ours; the game's cid and the official card stay.
-        recs = {r['cid']: r for r in MAP['records']}
+        recs = {r['cid']: r for r in MAP['records'] if not r.get('boss_duel')}
         # Clear Vice Dragon, Blackwing - Aurora and anime Divine Serpent Geh (an added card, #75) keep the game's "?" ATK.
-        self.assertEqual(sorted(recs), [8035, 8302, 8538, 9093, 10326, 11152, 11885, 11892, 12671, 13803, 13804, 13805, 13807])
+        self.assertEqual(sorted(recs), [5172, 8035, 8302, 8538, 9093, 10326, 11152, 11885, 11892, 12671, 13803, 13804, 13805, 13807])
+        # Quick Summon (an added card): its anime row's type carries a stray TYPE_TOKEN; the record is a Quick-Play Spell.
+        c, r = CARDS[5172], recs.pop(5172)
+        self.assertEqual((c['status'], c['script'], c.get('upstream_record')), ('mapped', 'unofficial/c100000078.lua', True))
+        self.assertEqual((r['type'], r['alias']), (0x10002, r['official']))
         # Pumpkin Carriage, Iron Hans, Iron Knight and Hexe Trude (added cards, #75): the pinned database marks their anime
         # rows Tokens (0x4021), so a copy sent to the hand would vanish; the record is the row as an Effect Monster.
         tokens = {13803: 511000432, 13804: 511001416, 13805: 511001415, 13807: 511000434}

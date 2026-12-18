@@ -780,7 +780,7 @@ def doc(data):
             " the deck placement) is as for any other mapped card; the official (standard) card, its record and its script do not change.", "",
             "| Card | Anime card | Text the game shows | Basis |", "| --- | --- | --- | --- |"]
     for r in data["records"]:
-        if not r.get("upstream_script"):
+        if not r.get("upstream_script") and not r.get("boss_duel"):
             out.append("| %s | %d | %s | %s |" % (r["name"].replace(" (Anime)", ""), r["code"], r["text"].replace("|", "/").replace("\n", "<br>"), r["basis"].replace("|", "/")))
     out += ["", RECONSTRUCTION_DETAILS, "",
             "### Upstream scripts with the game's \"?\"", "",
@@ -791,8 +791,9 @@ def doc(data):
             " an ATK of its own: Clear Vice Dragon doubles its target's ATK in the Damage Step, Aurora copies the Synchro Monster it banishes (base ATK included).", "",
             "| Card | Anime card | Corrected row |", "| --- | --- | --- |"]
     for r in data["records"]:
-        if r.get("upstream_script"):
-            out.append("| %s | %d | ATK ? (-2), DEF %d, Level %d |" % (r["name"].replace(" (Anime)", ""), r["code"], r["def"], r["level"]))
+        if r.get("upstream_script") and not r.get("boss_duel"):
+            fix = "ATK ? (-2), DEF %d, Level %d" % (r["def"], r["level"]) if r["atk"] == -2 else "type %#x (%s)" % (r["type"], r["basis"].split(": ", 1)[-1])
+            out.append("| %s | %d | %s |" % (r["name"].replace(" (Anime)", ""), r["code"], fix))
     out += ["",
             "Temple of the Kings (5231) keeps the game's version: its anime rules would need a reconstruction of Duel Monsters episodes 87 and 89"
             " (which cards the sealed-card effect may seal, the set restrictions, how far the protection reaches, the release costs and when the card"

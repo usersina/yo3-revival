@@ -24,12 +24,24 @@ class AnimePictures(unittest.TestCase):
         rows = {int(r.split('\t')[0]): r.split('\t') for r in pictures.build(MAP, ADDED).splitlines()[1:]}
         mapped = {c['cid'] for c in MAP['cards']}
         for card in ADDED:
+            if card['passcode'] in pictures.BOSS_DUEL:  # the card it stands for (below)
+                continue
             if card['cid'] in mapped:  # it has an anime version: that picture first, its official one standing in
                 self.assertEqual(rows[card['cid']][2], str(card['passcode']))
             elif card.get('anime_only'):  # an anime-only card has its anime picture alone
                 self.assertEqual(rows[card['cid']][1:], [str(card['passcode'])] * 2)
             else:
                 self.assertEqual(rows[card['cid']][1:], ['0', str(card['passcode'])])
+
+    def test_a_boss_duel_card_shows_the_card_it_stands_for(self):
+        # EDOPro's own pictures of the Boss Duel cards are a stand-in drawing: each is fetched as the card its text names
+        # ("-I activate "Toon World"!-"): an anime card by its anime passcode, a printed one by its official one.
+        rows = {int(r.split('\t')[0]): r.split('\t')[1:] for r in pictures.build(MAP, ADDED).splitlines()[1:]}
+        by_name = {c['name']: c for c in ADDED}
+        self.assertEqual(rows[by_name['Pegasus/Spell A']['cid']], ['0', '15259703'], 'Toon World, printed')
+        self.assertEqual(rows[by_name['Darkness/Spell A']['cid']], ['511310100', '511310100'], 'Darkness, an added anime-only card')
+        self.assertEqual(rows[by_name['Z-ONE/Monster E']['cid']], ['513000052', '8967776'], 'Sephylon, with its anime version')
+        self.assertEqual(rows[by_name['Number 1 Token']['cid']], ['95000018', '95000018'], 'a Token names no card: its own')
 
     def test_every_card_of_the_map_has_one_row_with_a_passcode_to_fetch(self):
         rows = [line.split('\t') for line in pictures.build(MAP).splitlines()[1:]]
@@ -46,8 +58,8 @@ class AnimePictures(unittest.TestCase):
 
     def test_the_committed_field_list_is_every_added_field_spell(self):
         # The duel field pictures: the game has one for each of its own Field Spells and none for an added one.
-        self.assertEqual((ROOT / 'engine/anime/fields.tsv').read_text(encoding='utf-8'), pictures.build_fields(ADDED))
-        rows = {int(r.split('\t')[0]): int(r.split('\t')[1]) for r in pictures.build_fields(ADDED).splitlines()[1:]}
+        self.assertEqual((ROOT / 'engine/anime/fields.tsv').read_text(encoding='utf-8'), pictures.build_fields(ADDED, MAP))
+        rows = {int(r.split('\t')[0]): int(r.split('\t')[1]) for r in pictures.build_fields(ADDED, MAP).splitlines()[1:]}
         by_name = {c['name']: c for c in ADDED}
         # The Seal of Orichalcos by its Konami id, the anime-only Deuteros by its stand-in id and anime passcode.
         self.assertEqual(rows[by_name['The Seal of Orichalcos']['cid']], 48179391)

@@ -180,6 +180,7 @@ TYPE_ARMOR = 0x80000000  # the anime's Armor monsters (ProjectIgnis' constant.lu
 NEW_RACES = {0x2000000: 25, 0x400000: 26, 0x800000: 27, 1 << 62: 28}
 CLIENT_HIDDEN_TYPES = TYPE_ARMOR | 0x20000000 | 0x40000000  # and TYPE_PLUS, TYPE_MINUS (the Magnet Warriors' poles)
 TYPE_FUSION, TYPE_TUNER, TYPE_TOON = 0x40, 0x1000, 0x400000
+TYPE_TRAP, TYPE_CONTINUOUS, TYPE_EQUIP = 0x4, 0x20000, 0x40000
 # A Fusion Spell (the anime's Hermos Fusions: Big Bang Dragon Blow, "always treated as an Equip Spell") is shown as the game
 # shows the printed Hermos Fusions (Time Magic Hammer...), a Fusion Effect Monster in the Extra Deck; the engine plays the
 # Spell. It has no stats of its own: LIGHT Warrior (Legendary Knight Hermos' own, as all the printed Hermos Fusions are
@@ -200,7 +201,9 @@ def shown_type(t):
 
 def hidden_kinds(t):
     """The kinds `shown_type` hides from the client's header ("[Winged Beast/Token]"), as the lines its text starts with so a
-    player still reads them: "[Tuner]" for a Tuner Token, "[Toon]" for a Toon Fusion."""
+    player still reads them: "[Tuner]" for a Tuner Token, "[Toon]" for a Toon Fusion, "[Equip Trap]" for an Equip Trap."""
+    if t & TYPE_TRAP and t & TYPE_EQUIP:
+        return ['[Equip Trap]']
     if not t & 1:
         return []
     return [f'[{word}]' for bit, word in ((TYPE_TUNER, 'Tuner'), (TYPE_TOON, 'Toon')) if t & bit and shown_type(t) & bit == 0]
@@ -409,6 +412,10 @@ def encode(d, cid, learned):
         why.append(f'id {cid} does not fit the client\'s 14 bits')
     if not d['type'] & 1 and d['type'] & TYPE_FUSION:
         d = dict(d, **FUSION_SPELL_SHOWN)
+    if d['type'] & ~TYPE_EQUIP == TYPE_TRAP and d['type'] & TYPE_EQUIP:
+        # An Equip Trap (the manga's Fit of Rage) stays on the field equipped to its target: the client, which has no such kind,
+        # shows a Continuous Trap with the "[Equip Trap]" line, and the engine plays the real one.
+        d = dict(d, type=TYPE_TRAP | TYPE_CONTINUOUS)
     if not d['type'] & 1:
         st = learned['spell_trap'].get(d['type'])
         if st is None:
@@ -438,6 +445,11 @@ def encode(d, cid, learned):
             stats.append(0x1FF)
         elif 0 <= v <= STAT_MAX and v % 10 == 0:
             stats.append(v // 10)
+        elif v > STAT_MAX and d.get('boss_duel'):
+            # A Boss Duel monster's 10,000 or 100,000 (Don Thousand's Numerronius) needs more than the row's nine bits: the
+            # row says "?" in a list, a deck and a hand (its text gives the number), and on the field the label and the
+            # info panel read the engine's exact number (the record `0x3E9`-`0x3EB`, 32-bit, as a Token's below).
+            stats.append(0x1FF)
         elif 0 <= v <= STAT_MAX and d['type'] & TYPE_TOKEN:
             # A Token's row is never shown in a list, a deck or a hand: only on the field, where the label and the info
             # panel read the engine's exact numbers (the record `0x3E9`-`0x3EB`, 32-bit, `0x4FBAA0`). So its row keeps the
@@ -478,12 +490,24 @@ def load():
     in_game = {a & 0x3FFF for a, _ in rows} - {0}
     unofficial = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards-unofficial.cdb'))
     anime = {r[0]: {'type': r[1], 'atk': r[2], 'def': r[3], 'level': r[4] & 0xFF, 'race': r[5], 'attribute': r[6], 'name': r[7], 'desc': r[8],
-                    'category': r[9], 'alias': r[10], 'video_game': not r[11] & 4}
+                    'category': r[9], 'alias': r[10], 'video_game': not r[11] & 4, 'boss': r[0] in BOSS_DUEL}
              # The anime's cards: those marked Anime, and those marked Video Game (0x10) whose texts ProjectIgnis took from the
              # Tag Force games (Absurd Stealer, Acceleration Zone: shown in the anime too). A Video Game one is found by its
-             # passcode alone (`anime:CODE`, as the batches name them), never by name.
+             # passcode alone (`anime:CODE`, as the batches name them), never by name. So are EDOPro's Boss Duel cards
+             # (BOSS_DUEL), each standing for an anime card of its boss: added as anime-only cards, Forbidden in Revival Season.
              for r in unofficial.execute('select d.id, d.type, d.atk, d.def, d.level, d.race, d.attribute, t.name, t.desc, d.category, d.alias, d.ot '
-                                         'from datas d join texts t on t.id = d.id where d.ot & 0x14')}
+                                         'from datas d join texts t on t.id = d.id where d.ot & 0x14 or d.id between ? and ?',
+                                         (min(BOSS_DUEL), max(BOSS_DUEL)))}
+    # A Boss Duel card's corrected record (engine/anime/records.json, `boss_duel`): the Level, Attribute and Type its pinned row
+    # lacks, which the rules engine reads from the same record.
+    with open(os.path.join(ENGINE, 'anime', 'records.json'), encoding='utf-8') as f:
+        boss_records = [r for r in json.load(f)['records'] if r.get('boss_duel')]
+    def corrected(cards):
+        for r in boss_records:
+            if r['code'] in cards:
+                cards[r['code']].update({'type': r['type'], 'level': r['level'] & 0xFF, 'race': r['race'], 'attribute': r['attribute'],
+                                         'atk': r['atk'], 'def': r['def'], 'boss_duel': True})
+    corrected(anime)
     # Tokens (TYPE_TOKEN): the official database's and the unofficial one's, by passcode. They have no Konami id.
     tokens, official_tokens = {}, set()
     for source in (db, unofficial):
@@ -493,6 +517,7 @@ def load():
                                      'name': r[7], 'desc': r[8], 'category': r[9]})
             if source is db:
                 official_tokens.add(r[0])
+    corrected(tokens)
     with open(os.path.join(ENGINE, 'anime', 'client-tokens.tsv'), encoding='utf-8') as f:
         game_tokens = {line.split('\t', 1)[1].strip().casefold() for line in f if '\t' in line}
     # The printed cards whose anime version is kept out (status Kept): they play their printed effect with anime cards on too.
@@ -507,6 +532,10 @@ def load():
 
 
 ANIME_TAG = '[Anime]'  # crates/yo3-server/src/profile.rs ANIME_TAG: an anime card's text starts with it
+BOSS_TAG = '[Boss Duel]'  # an EDOPro Boss Duel card's text starts with it instead
+# EDOPro's Boss Duel cards (ProjectIgnis' unofficial database, `ot` 8): Darkness's, Pegasus's, Don Thousand's and Z-ONE's
+# boss versions of their anime cards ("-I activate "Toon World"!-"), the Boss Duel rule card and their Tokens.
+BOSS_DUEL = range(95000000, 95000043)
 
 
 def anime_only_alias(d, ctx):
@@ -635,7 +664,7 @@ def build():
             continue
         desc = '\r'.join(hidden_kinds(d['type']) + [card_text(d['desc'])])
         if anime_code is not None:
-            desc = f'{ANIME_TAG}\r{desc}'
+            desc = f'{BOSS_TAG if anime_code in BOSS_DUEL else ANIME_TAG}\r{desc}'
         genre = 0 if token is not None else genre_of(features(d, code, anime_code is None), ctx['anime_genre' if anime_code is not None else 'genre'])
         card = {'row': row, 'cid': client, 'passcode': code, 'name': d['name'], 'desc': desc,
                 'a': a, 'b': b | RARITY.get(rarity, 0) << 24, 'genre': genre, 'note': line['note']}
@@ -645,6 +674,8 @@ def build():
                 card['anime_only'] = True  # only the anime database has it: the engine loads it with anime cards on
         elif anime_code is not None:
             card['anime_only'] = True
+            if anime_code in BOSS_DUEL:
+                card['boss'] = True  # kept out of the Anime Collection pack (crates/yo3-data added.rs anime_pack_tiers)
         elif sid is not None:
             card['konami_id'] = cid
         out.append(card)

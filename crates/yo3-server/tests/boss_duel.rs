@@ -1,0 +1,85 @@
+//! EDOPro's Boss Duel cards and the cards added with them (rows 8213-8257 of engine/added/cards.tsv, 2026-12-18): Monster
+//! Replace, Silent Swordsman LV0, Fit of Rage (an Equip Trap the client shows as a Continuous Trap), Quick Summon's anime
+//! version, and the boss monsters whose ATK is beyond the client's rows (Don Thousand's, "?" in a list, the engine's number
+//! on the field). Each goes through the real core with both seats' client models checked after every step.
+use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
+use yo3_server::engine::{Spawn, SpawnPlace::*};
+
+const FILLER: u16 = 4012; // Feral Imp: both Decks' filler, a vanilla Level 4 Fiend (1300/1400)
+const WARWOLF: u16 = 6960; // Gene-Warped Warwolf: a Level 4 Beast-Warrior, 2000/100, no effect
+const MUMMY: u16 = 5420; // Giant Axe Mummy: Level 5, 1700/2000
+
+fn clean(s: &Scenario) {
+    assert!(s.problems.is_empty(), "the client's view left the engine's: {:#?}", s.problems);
+}
+
+fn hand(team: u32, cid: u16) -> Spawn { Spawn { team, place: Hand, cid } }
+fn mon(team: u32, cid: u16) -> Spawn { Spawn { team, place: Monster, cid } }
+fn set(team: u32, cid: u16) -> Spawn { Spawn { team, place: SpellSet, cid } }
+
+fn field(anime: bool, spawns: &[Spawn]) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    let decks = [(&[FILLER; 40][..], &[][..]), (&[FILLER; 40][..], &[][..])];
+    let start = if anime { Scenario::start_anime_field } else { Scenario::start_field };
+    let mut s = start(&dir, 7, 8000, decks, spawns).unwrap();
+    s.prefer(&[(0, FILLER), (1, FILLER)]);
+    Some(s)
+}
+
+/// Fit of Rage (the manga's Equip Trap): "During your opponent's Battle Phase, if you took battle damage from a direct
+/// attack: target 1 face-up monster; equip it with this card, it gains ATK equal to that damage". The client holds it as a
+/// Continuous Trap, the engine as an Equip Card: the duel check follows it onto the monster.
+#[test]
+fn fit_of_rage_equips_the_damage_taken_as_atk() {
+    let rage = card("Fit of Rage");
+    let Some(mut s) = field(true, &[set(0, rage), mon(1, WARWOLF)]) else { return };
+    s.run_both([&[EndTurn, Chain(rage)], &[Attack(WARWOLF)]]).unwrap();
+    clean(&s);
+    assert_eq!((s.lp(0), s.attack_of(1, WARWOLF), s.count(0, "szone", rage)), (6000, Some(4000), 1), "{}", s.context());
+}
+
+/// Monster Replace (anime): "return [a monster you control] to the hand, then Special Summon 1 other monster in your hand
+/// with the highest ATK in the same position".
+#[test]
+fn monster_replace_swaps_a_monster_for_the_strongest_in_the_hand() {
+    let replace = card("Monster Replace");
+    let Some(mut s) = field(true, &[hand(0, replace), mon(0, WARWOLF), hand(0, MUMMY)]) else { return };
+    s.run(&[Activate(replace)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "hand", WARWOLF), s.count(0, "mzone", MUMMY)), (1, 1), "{}", s.context());
+}
+
+/// Silent Swordsman LV0 (anime): "during your Standby Phase, if this card is in Attack Position: ... ATK by 500". The field
+/// is placed before the first turn's Standby Phase, so turns 1 and 3 each give it 500.
+#[test]
+fn silent_swordsman_lv0_grows_in_each_standby_phase() {
+    let swordsman = card("Silent Swordsman LV0");
+    let Some(mut s) = field(true, &[mon(0, swordsman)]) else { return };
+    s.run_both([&[EndTurn], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert_eq!(s.attack_of(0, swordsman), Some(1000 + 2 * 500), "{}", s.context());
+}
+
+/// Quick Summon: a Normal Summon at once, printed and (with anime cards on) anime.
+#[test]
+fn quick_summon_gives_another_normal_summon() {
+    let quick = card("Quick Summon");
+    for anime in [false, true] {
+        let Some(mut s) = field(anime, &[hand(0, quick), hand(0, WARWOLF)]) else { return };
+        s.prefer(&[(0, WARWOLF), (0, FILLER), (1, FILLER)]);
+        s.run(&[Summon(FILLER), Activate(quick)]).unwrap();
+        clean(&s);
+        assert_eq!(s.count(0, "mzone", WARWOLF), 1, "anime {anime}: {}", s.context());
+    }
+}
+
+/// Don Thousand's Numerronius (10,000) and Numerronia (100,000): the client's row has "?" (nine bits of tens hold 5110),
+/// the field the engine's numbers, which both seats' views follow.
+#[test]
+fn the_boss_monsters_beyond_the_rows_keep_their_atk_on_the_field() {
+    let (b, c) = (card("Don Thousand/Monster B"), card("Don Thousand/Monster C"));
+    let Some(mut s) = field(true, &[mon(0, b), mon(0, c), mon(1, WARWOLF)]) else { return };
+    s.run(&[EndTurn]).unwrap();
+    clean(&s);
+    assert_eq!((s.attack_of(0, b), s.attack_of(0, c)), (Some(10000), Some(100000)), "{}", s.context());
+}

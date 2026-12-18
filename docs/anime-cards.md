@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 874 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 875 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -344,14 +344,15 @@ Clear Vice Dragon and Blackwing - Aurora the Northern Lights play by ProjectIgni
 | Clear Vice Dragon | 513000096 | ATK ? (-2), DEF 0, Level 8 |
 | Blackwing - Aurora the Northern Lights | 511002602 | ATK ? (-2), DEF 0, Level 10 |
 | Divine Serpent Geh | 170000170 | ATK ? (-2), DEF 0, Level 10 |
-| Pumpkin Carriage | 511000432 | ATK ? (-2), DEF 800, Level 3 |
-| Iron Hans | 511001416 | ATK ? (-2), DEF 800, Level 4 |
-| Iron Knight | 511001415 | ATK ? (-2), DEF 700, Level 4 |
-| Hexe Trude | 511000434 | ATK ? (-2), DEF 2100, Level 8 |
-| The Eye of Timaeus | 170000152 | ATK ? (-2), DEF 0, Level 0 |
-| The Fang of Critias | 170000151 | ATK ? (-2), DEF 0, Level 0 |
-| The Claw of Hermos | 170000153 | ATK ? (-2), DEF 0, Level 0 |
-| Legend of Heart | 170000201 | ATK ? (-2), DEF 0, Level 0 |
+| Pumpkin Carriage | 511000432 | type 0x21 (the pinned database marks this monster a Token (0x4021), so a copy sent to the hand or the Deck would vanish as a Token does. Its type is the official card's, an Effect Monster (0x21).) |
+| Iron Hans | 511001416 | type 0x21 (the pinned database marks this monster a Token (0x4021), so a copy sent to the hand or the Deck would vanish as a Token does. Its type is the official card's, an Effect Monster (0x21).) |
+| Iron Knight | 511001415 | type 0x21 (the pinned database marks this monster a Token (0x4021), so a copy sent to the hand or the Deck would vanish as a Token does. Its type is the official card's, an Effect Monster (0x21).) |
+| Hexe Trude | 511000434 | type 0x21 (the pinned database marks this monster a Token (0x4021), so a copy sent to the hand or the Deck would vanish as a Token does. Its type is the official card's, an Effect Monster (0x21).) |
+| The Eye of Timaeus | 170000152 | type 0x2 (the pinned database's row has no type (0) and no archetype, so the card would be neither a Spell nor a Monster. Its type and archetype are the official card's (a Normal Spell, a "Legendary Dragon").) |
+| The Fang of Critias | 170000151 | type 0x2 (the pinned database's row has no type (0) and no archetype, so the card would be neither a Spell nor a Monster. Its type and archetype are the official card's (a Normal Spell, a "Legendary Dragon").) |
+| The Claw of Hermos | 170000153 | type 0x2 (the pinned database's row has no type (0) and no archetype, so the card would be neither a Spell nor a Monster. Its type and archetype are the official card's (a Normal Spell, a "Legendary Dragon").) |
+| Legend of Heart | 170000201 | type 0x2 (the pinned database's row has no type (0) and no archetype, so the card would be neither a Spell nor a Monster. Its type and archetype are the official card's (a Normal Spell).) |
+| Quick Summon | 100000078 | type 0x10002 (the pinned row's 0x14002 carries TYPE_TOKEN (0x4000) on a Quick-Play Spell, which no card has. It is 0x10002, as the printed Quick Summon.) |
 
 Temple of the Kings (5231) keeps the game's version: its anime rules would need a reconstruction of Duel Monsters episodes 87 and 89 (which cards the sealed-card effect may seal, the set restrictions, how far the protection reaches, the release costs and when the card is lost). The upstream script mixes the original, later and printed rules, so it is never enabled; nothing is implemented.
 
@@ -986,6 +987,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Puppet Master | 511002194 |  |
 | Pyramid of Light | 511001887 |  |
 | Queen Butterfly Danaus | 511000519 |  |
+| Quick Summon | 100000078 |  |
 | Quickdraw Synchron | 511002860 |  |
 | Rain Storm | 511600439 |  |
 | Rainbow Bridge Bifrost | 100000539 |  |
@@ -1287,7 +1289,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,969 of 6,874 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -2449,7 +2451,6 @@ Every other card of the game (5,969 of 6,874 in `engine/anime/cards.tsv`) has no
 | Puppet Queen | added card (#75) |
 | Puppet Rook | added card (#75) |
 | Qebehsenuef, Protection of Horus | added card (#75) |
-| Quick Summon | added card (#75) |
 | R-Genex Turing | added card (#75) |
 | R-Genex Undine | added card (#75) |
 | Ra's Disciple | added card (#75) |

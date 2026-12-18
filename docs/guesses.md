@@ -129,6 +129,7 @@ choice and why it is uncertain. When a reply shape is a guess (AGENTS.md, rule 2
 | The new Types' attack effects (`0x4F8A60`) | Illusion plays Spellcaster's, Creator God Divine-Beast's, Wyrm Dragon's, and Yokai Fiend's | The game has no effect of their own; chosen as the nearest Type, not seen in the original |
 | The new Types' pictures (`tools/mod/art/type-*.svg`, `field-*.svg`) | Original icons on transparency: amethyst eye, gold sun crest, jade spirit dragon and red oni mask | The DLL draws the icons over the game's Flash UI without redistributing the original movies |
 | Big Bang Dragon Blow's row (an anime Fusion Spell, `FUSION_SPELL_SHOWN` in `tools/engine/added-cards.py`) | A Fusion Effect Monster, LIGHT Warrior, Level 1, ATK and DEF `?`, as the printed Hermos Fusions show | The card has no stats; LIGHT and Warrior are Legendary Knight Hermos' own, the Level the lowest the client shows |
+| The Boss Duel cards' rows (`engine/anime/records.json`, `boss_duel`) | Each monster the Level, Attribute and Type of the card its text names; Numerronia's Rank 13 as Level 12; the Number Tokens LIGHT Machine Level 1, the Timelord Tokens LIGHT Fairy Level 1, all Normal Tokens | The pinned rows have none (the boss rule). The Rank-to-Level and the Tokens' kinds are ours: the Numeron Gates' for the Number Tokens, their Timelords' Fairy for theirs |
 
 ### Settled by the client's own code (no longer guesses)
 

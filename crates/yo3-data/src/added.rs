@@ -49,6 +49,10 @@ pub struct AddedCard {
     /// client can show it on the field, and never a card a player holds.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub token: bool,
+    /// One of EDOPro's Boss Duel cards (anime-only, Forbidden in Revival Season): kept out of the Anime Collection pack,
+    /// where it would be a pull no deck can use; the host gives it (`give-cards`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub boss: bool,
 }
 
 impl AddedCard {
@@ -951,7 +955,7 @@ fn tier_of(card: &AddedCard) -> usize {
 /// The anime-only cards (no Tokens) by rarity tier, Common first, each tier in row order; empty tiers left out.
 pub fn anime_pack_tiers(added: &Added) -> Vec<Vec<u16>> {
     let mut tiers = vec![vec![]; 4];
-    for card in added.cards.iter().filter(|c| c.anime_only && !c.token) {
+    for card in added.cards.iter().filter(|c| c.anime_only && !c.token && !c.boss) {
         tiers[tier_of(card)].push(card.row);
     }
     tiers.into_iter().filter(|t: &Vec<u16>| !t.is_empty()).collect()
@@ -1624,7 +1628,7 @@ mod tests {
 
     fn quasar(row: u16) -> AddedCard {
         AddedCard { row, cid: 30, passcode: 35952884, name: "Bravo".into(), desc: "Text\rmore".into(),
-            a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false }
+            a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false, boss: false }
     }
 
     /// A game of three rows (0 empty, "Alpha" id 10, "Charlie" id 12) in English and the readings.

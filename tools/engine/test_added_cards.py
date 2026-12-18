@@ -267,6 +267,34 @@ class AddedCards(unittest.TestCase):
         self.assertTrue(cards['Phantom Glimmer Token'].startswith('[Tuner]\r'))
         self.assertTrue(cards['Blue-Eyes Toon Ultimate Dragon'].startswith('[Toon]\r'))
 
+    def test_an_equip_trap_is_a_continuous_trap_to_the_client(self):
+        # Fit of Rage (the manga's Equip Trap, 0x40004): the client has no such kind, so its row is a Continuous Trap's and
+        # its text starts with "[Equip Trap]"; the engine plays the Equip from the database.
+        ctx = added.load()
+        rage = ctx['anime'][511002767]
+        shown = added.encode(dict(rage, type=added.TYPE_TRAP | added.TYPE_CONTINUOUS), 13928, ctx['learned'])
+        self.assertEqual(added.encode(rage, 13928, ctx['learned']), shown)
+        self.assertEqual(shown[2], [])
+        self.assertEqual(added.hidden_kinds(rage['type']), ['[Equip Trap]'])
+        cards = {c['name']: c['desc'] for c in json.load(open(os.path.join(added.ENGINE, 'added-cards.json')))['cards']}
+        self.assertTrue(cards['Fit of Rage'].startswith('[Anime]\r[Equip Trap]\r'), 'after the anime tag')
+
+    def test_a_boss_duel_card_takes_its_corrected_record(self):
+        # EDOPro's Boss Duel monsters have no Level, Attribute or Type in the pinned row: engine/anime/records.json gives each
+        # the card it stands for (Toon Summoned Skull: Level 6 DARK Fiend), and its text says "[Boss Duel]".
+        ctx = added.load()
+        skull = ctx['anime'][95000011]
+        self.assertEqual((skull['level'], skull['attribute'], skull['race']), (6, 0x20, 0x8))
+        self.assertEqual(added.encode(skull, 13760, ctx['learned'])[2], [])
+        token = ctx['tokens'][95000018]  # Number 1 Token: shown and played as a Normal Token
+        self.assertEqual((token['type'], token['level']), (0x4011, 1))
+        cards = {c['name']: c['desc'] for c in json.load(open(os.path.join(added.ENGINE, 'added-cards.json')))['cards']}
+        self.assertTrue(cards['Pegasus/Monster C'].startswith(added.BOSS_TAG + '\r'))
+        self.assertNotIn('Boss Duel', cards, 'the rule card is a duel mode, not a card')
+        # Numerronius' 10,000 ATK is beyond the row's nine bits of tens: "?" (0x1FF) in the row, the engine's on the field.
+        a, _, why = added.encode(ctx['anime'][95000025], 13860, ctx['learned'])
+        self.assertEqual((why, a >> 14 & 0x1FF), ([], 0x1FF))
+
     def test_a_token_named_by_a_constant_is_found(self):
         # Volcanic Mine makes its Bomb Token by ProjectIgnis' TOKEN_BOMB (card_counter_constants.lua), not by a number.
         self.assertIn(22411610, added.made_tokens(511004114, added.load()))

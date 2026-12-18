@@ -11,6 +11,38 @@ Only the three cards that break the duel or the match itself: an endless loop, a
 | Butterfly Dagger - Elma | An infinite loop with the cards that equip and return it (Gearfried the Iron Knight): the duel never ends. |
 | Magical Scientist | A two-card OTK with Catapult Turtle, from cards every deck can play: 1000 LP per Fusion Monster, thrown for half its ATK, over and over. |
 | Victory Dragon | Its direct attack wins the whole Match, skipping the duels left: a win no other card can answer in a best of three. |
+| Darkness/Monster A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Monster B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Spell A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Trap B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Trap A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Trap C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Trap D | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Darkness/Trap E | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Monster A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Monster B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Monster C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Spell A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Spell C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Monster D | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Spell B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Pegasus/Trap A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Spell B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Monster A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Spell A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Spell C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Trap A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Trap B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Trap A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Monster A | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Monster B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Monster D | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Trap B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Monster C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Trap C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Z-ONE/Monster E | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Monster B | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
+| Don Thousand/Monster C | EDOPro's Boss Duel card, made for one boss against several players: far stronger than any card of a two-player duel. Kept for free duels only. |
 
 ## Exactly one: the anime's one-of-a-kind cards
 

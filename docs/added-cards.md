@@ -41,7 +41,8 @@ So a card can be added when:
   Monster, as the game shows the printed Hermos Fusions (the anime's Big Bang Dragon Blow, LIGHT Warrior Level 1 with
   `?` ATK and DEF), and, as before, an Armor monster or a Magnet Warrior as an Effect Monster. A kind the panel's header
   can't say starts the card's text instead, as "[Anime]" does an anime card's (`hidden_kinds`): "[Tuner]" on the
-  Token, "[Toon]" on the Toon Fusion.
+  Token, "[Toon]" on the Toon Fusion, "[Equip Trap]" on an Equip Trap (the manga's Fit of Rage), shown as a Continuous
+  Trap while the engine equips it.
 - **The game doesn't have it already** (a card the game has keeps its row and is only changed through the
   [anime versions](anime-cards.md)).
 - **Its script works under the rules the duels use.** Duels run EDOPro's core in Master Rule 2 mode (no Extra Monster
@@ -296,6 +297,19 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
   Blow, The Claw of Hermos's) is shown as a Fusion Effect Monster (`FUSION_SPELL_SHOWN`, above). The line has an
   empty Konami id, a stand-in id and the passcode in the `anime` column. The Magnet Warriors' poles (Σ+, Ω−) are
   hidden the same way: the client shows an Effect Monster, the engine keeps the pole.
+- **EDOPro's Boss Duel cards** (passcodes 95000000–95000042, `BOSS_DUEL` in the tool: Darkness's, Pegasus's, Don
+  Thousand's and Z-ONE's boss versions of their anime cards and their Tokens; `ot` 8, found by
+  `anime:PASSCODE` like an anime card) are added as themselves, anime-only, their text starting "[Boss Duel]" instead
+  of "[Anime]", and every one a deck can hold is **Forbidden** in Revival Season (made for one boss against several
+  players). Their monsters have no Level, Attribute or Type in the pinned row, which the client can't show: a corrected
+  record (`engine/anime/records.json`, `boss_duel`, `upstream_script`) gives each the card it stands for (Toon Summoned
+  Skull's Level 6 DARK Fiend), the tool and the rules engine read it, and their Tokens are Normal Tokens. On the field
+  the script takes them away again (the boss rule); the server then keeps showing the record's. An ATK or DEF above the
+  row's 5110 (Don Thousand's Numerronius, 10,000; Numerronia, 100,000) is "?" in a list and the engine's number on the
+  field, where a five-digit label shows "∞" beyond 99,999. Their picture is the card they stand for
+  (`tools/engine/anime-pictures.py`), EDOPro's own being a stand-in drawing. The Boss Duel rule card
+  (95000000) is a duel mode, not a card (it takes the Decks over at the start), and the Command Duel cards (95200000 on)
+  are not boss cards: both stay out.
 - **The cards still to add**, with why and what each takes (most planned for v0.2.0): [Anime cards still to add](anime-left-out.md).
 - **Its text** starts with the `[Anime]` line, like every anime card. Its genre bits come from its script's effects and
   its type (the unofficial database numbers its categories its own way).

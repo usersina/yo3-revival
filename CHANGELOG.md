@@ -26,6 +26,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Fiend's Sanctuary is limited to 1** in Revival Season: with anime cards on, its Token can win the duel by itself. A deck
   with more copies needs a change before its next duel.
 
+- **EDOPro's Boss Duel cards are in**, with anime cards on: Darkness's, Pegasus's, Don Thousand's and Z-ONE's boss versions,
+  shown with the pictures of the cards they stand for. They are Forbidden in Revival Season, for free duels and your own
+  banlists.
+- **Fit of Rage, Monster Replace and Silent Swordsman LV0** are new anime cards (Fit of Rage, an Equip Trap, shows as a
+  Continuous Trap), and **Quick Summon** plays its anime version with anime cards on.
+
 ## v0.1.64 (2026-12-17)
 
 - **Chain on the field.** When you can respond, the cards you can activate light up where they are: click one to activate

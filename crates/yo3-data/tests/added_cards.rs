@@ -109,9 +109,10 @@ fn the_anime_collection_pack_holds_the_anime_only_cards_and_names_itself_in_ever
     let Some(ypk) = game() else { return };
     let mut added = yo3_data::added::Added { first_row: 5, ..Default::default() };
     let card = |row: u16, rarity: u32, anime_only: bool, token: bool| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1, name: format!("C{row}"),
-        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token };
-    added.cards = vec![card(5, 0, true, false), card(6, 4, true, false), card(7, 0, true, false), card(8, 0, false, false), card(9, 0, true, true)];
-    assert_eq!(yo3_data::added::anime_pack_tiers(&added), vec![vec![5, 7], vec![6]], "Commons, then Rares; the printed card and the Token left out");
+        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false };
+    let boss = yo3_data::added::AddedCard { boss: true, ..card(10, 0, true, false) };
+    added.cards = vec![card(5, 0, true, false), card(6, 4, true, false), card(7, 0, true, false), card(8, 0, false, false), card(9, 0, true, true), boss];
+    assert_eq!(yo3_data::added::anime_pack_tiers(&added), vec![vec![5, 7], vec![6]], "Commons, then Rares; the printed card, the Token and the Boss Duel card left out");
     let read = |n: &str| ypk.read(n).ok().flatten();
     let mut files = yo3_data::added::anime_pack_files(&read, &added).unwrap();
     files.extend(yo3_data::added::text_files(&read, &added).unwrap());
