@@ -83,7 +83,7 @@ Each character's level 3, every one in its NPC file. The score is its share of p
 | 0 | Yami Yugi | Dark Magician | Dark Magician Girl, Magician's Rod, Dark Magical Circle, Eternal Soul, Dark Magician the Dragon Knight, Illusion Magic | 1.00 / 0.94 |
 | 1 | Seto Kaiba | Blue-Eyes Chaos MAX | Sage with Eyes of Blue, Chaos Form, Advanced Ritual Art, Trade-In, Twin Burst, Spirit Dragon | 0.93 / 0.93 |
 | 2 | Joey Wheeler | Red-Eyes | Red-Eyes Fusion, Red-Eyes Insight, Black Metal Dragon, Red-Eyes Darkness Metal Dragon, Red-Eyes Slash Dragon | 0.69 / 0.69 |
-| 3 | Mai Valentine | Harpie | Harpie Channeler, Harpie's Feather Duster, Harpies' Hunting Ground, Elegant Egotist, Hysteric Sign, Cyber Slash Harpie Lady | 0.56 / 0.56 |
+| 3 | Mai Valentine | Harpie | Harpie Channeler, Harpie Perfumer, Harpies' Hunting Ground, Elegant Egotist, Hysteric Sign, Harpie's Pet Dragon - Fearsome Fire Blast | 0.56 / 0.56 |
 | 4 | Bandit Keith | Machina | Machina Fortress, Machina Gearframe, Machina Megaform, Barrel Dragon, Limiter Removal | 0.75 / 0.75 |
 | 5 | Maximillion Pegasus | Toon | Toon World, Toon Kingdom, Toon Table of Contents, Toon Page-Flip, Blue-Eyes Toon Dragon, Toon Dark Magician | 0.81 / 0.88 |
 | 6 | Yami Bakura | Archfiends and Dark Necrofear | Highness Archfiend, Royal Archfiend, Archfiend Strategy, Dark Necrofear (Destiny Board stays in level 1) | 0.62 / 0.81 |
@@ -101,7 +101,7 @@ Each character's level 3, every one in its NPC file. The score is its share of p
 | 18 | Jack Atlas | Resonator and Red Dragon Archfiend | Red Dragon Archfiend, Scarlight Red Dragon Archfiend, the Resonators, Burning Rebirth | 0.56 / 0.81 |
 | 19 | Akiza Izinski | Rose Dragon plants | Black Rose Dragon, Blue/White/Red Rose Dragon, Black Garden | 0.62 / 0.56 |
 | 20 | Leo | Morphtronic and Power Tool | Power Tool Dragon, Life Stream Dragon, Morphtronic Gearframe, Double Tool C&D | 0.62 / 0.50 |
-| 21 | Luna | Ancient Fairy Dragon fairies | Ancient Fairy Dragon, Ancient Forest, Regulus, the field-spell fairies | 0.34 / 0.47 |
+| 21 | Luna | Fairies into Ancient Fairy Dragon | Regulus, Herald of Perfection, Sunlight Unicorn, Lightwave Tuning, Ancient Forest, Ancient Fairy Dragon | 0.34 / 0.47 |
 | 22 | Crow Hogan | Blackwing | Kalut, Shura, Gale, Black Whirlwind, Black-Winged Dragon, Blackwing Full Armor Master | 0.71 / 0.64 |
 | 23 | Carly Carmine | Fortune Lady | Fortune Lady Light/Every, Fortune's Future, the time spells | 0.56 / 0.69 |
 | 24 | Kalin Kessler | Infernity | Infernity Archfiend, Infernity Necromancer, Infernity Launcher, Dark Armed Dragon, Hundred Eyes Dragon | 0.56 / 0.38 |
@@ -116,23 +116,23 @@ Each character's level 3, every one in its NPC file. The score is its share of p
 | 33 | Zigfried von Schroeder | Valkyries with the Agent fairies | Valkyrie Brunhilde, Ride of the Valkyries, The Agent of Mystery - Earth, Master Hyperion | 0.38 / 0.50 |
 | 34 | Odion | Trap monsters | Mystical Beast of Serket, Embodiment of Apophis, Temple of the Kings | 0.59 / 0.69 |
 | 35 | Mako Tsunami | Umi and sea serpents | Levia-Dragon - Daedalus, Neo-Daedalus, Kairyu-Shin, Umi | 0.56 / 0.38 |
-| 36 | Yubel | Yubel | Yubel's three forms, Eternal Reverse | 0.38 / 0.41 |
+| 36 | Yubel | Yubel and Dark World | Yubel's three forms, Grapha, Dragon Lord of Dark World, Dark World Dealings, Eternal Reverse (anime) | 0.38 / 0.41 |
 | 37 | Sartorius | Arcana Force | Arcana Force EX - The Light Ruler, Arcana Call, Light Barrier | 0.75 / 0.62 |
-| 38 | Bastion Misawa | Bonding | Water Dragon, Bonding - H2O | 0.66 / 0.62 |
-| 39 | Nightshroud | Red-Eyes Darkness | Red-Eyes Darkness Dragon, Darkness | 1.00 / 0.81 |
-| 40 | Tyranno Hassleberry | Dinosaurs | Ultimate Tyranno, Jurassic Impact | 0.56 / 0.38 |
+| 38 | Bastion Misawa | Magna Warriors and Bonding | Alpha/Beta/Gamma, Magnet Bonding, Valkyrion the Magna Warrior, Water Dragon, Bonding - H2O | 0.66 / 0.62 |
+| 39 | Nightshroud | Red-Eyes Darkness | Red-Eyes Fusion, Red-Eyes Insight, Red-Eyes Darkness Metal Dragon, Red-Eyes Darkness Dragon, Darkness (anime) | 1.00 / 0.81 |
+| 40 | Tyranno Hassleberry | Dinosaurs | Ultimate Tyranno, Souleating Oviraptor, Giant Rex, Jurassic World, Jurassic Impact | 0.56 / 0.38 |
 | 41 | Axel Brodie | Volcanic | Volcanic Doomfire, Tri-Blaze Accelerator, Blaze Accelerator | 0.81 / 0.78 |
-| 42 | Camula | Vampires | Vampire Genesis, Zombie World | 0.56 / 0.41 |
+| 42 | Camula | Vampires | Vampire Lord, Vampire Sorcerer, Vampire Kingdom, Vampire Genesis, Zombie World | 0.56 / 0.41 |
 | 43 | Lyman Banner | Alchemy and banishing | Demiurge Ema, Chaos Distill, Macro Cosmos, Helios, Dimensional Alchemist | 0.44 / 0.38 |
 | 44 | Jim Crocodile Cook | Fossil | Fossil Dragon Skullgios, Fossil Fusion | 0.75 / 0.66 |
 | 45 | Blair Flannigan | Maiden in Love | Maiden in Love, Cupid's Kiss | 0.50 / 0.59 |
 | 46 | Z-one | Timelord | Sephylon, the Ultimate Timelord, Time Travel | 0.88 / 0.69 |
 | 47 | Rex Goodwin | Earthbound Immortals (anime: with Gravekeepers) | Earthbound Immortal Uru, Call of the Earthbound, Necrovalley and Stone Sweeper in the anime deck | 0.62 / 0.47 |
 | 48 | Aporia | Meklord | Meklord Astro Mekanikle, Meklord Fortress | 0.44 / 0.62 |
-| 49 | Primo | Meklord Emperor | Meklord Emperor Wisel, Infinity Guard Formation | 0.47 / 0.38 |
+| 49 | Primo | Meklord Army and Emperors | Meklord Army Deployer Obbligato, Meklord Assembly, Meklord Fortress, the ∞ Emperors, Infinity Guard Formation (anime) | 0.47 / 0.38 |
 | 50 | Antinomy | T.G. | T.G. Halberd Cannon, T.G. Hyper Librarian, Sonic Stun | 0.62 / 0.56 |
 | 51 | Misty Tredwell | Reptilianne | Reptilianne Vaskii, Sad Story - Atrocious Day | 0.62 / 0.53 |
-| 52 | Roman Goodwin | Spiders and Earthbound | Underground Arachnid, Spider Web, Earthbound Immortal Uru | 0.44 / 0.44 |
+| 52 | Roman Goodwin | Spiders and Dark Tuners | Spyder Spider, Mother Spider, Doom Dozer, Dark Tuner Nightmare Hand, Spider Web | 0.44 / 0.44 |
 | 53 | Sherry LeBlanc | Fleur warriors | Sorciere de Fleur, Fleur de Vertiges, Black Garden, Twilight Rose Knight | 0.47 / 0.56 |
 | 54 | Greiger | Earthbound Immortals (anime: with Gravekeepers) | Earthbound Immortal Chacu Challhua, Ultimate Flare, Necrovalley and Stone Sweeper in the anime deck | 0.62 / 0.42 |
 | 55 | Tetsu Trudge | Machina with Gate Guardian | Machina Fortress, Machina Gearframe, Gate Guardian, Scarlet Security | 0.69 / 0.69 |
