@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.66 (2026-12-18)
 
 - **A quieter duel chat**: the lines that say what to click ("Click the lit cards one at a time…", "Picked X from the
   Graveyard…") no longer fill the chat. Type `hints on` (to Server, or `!hints on`) to have them back; `hints off`
