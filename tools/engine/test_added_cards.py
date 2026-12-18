@@ -130,7 +130,7 @@ class AddedCards(unittest.TestCase):
         _, cid, sid, _, _, _, _, _ = line.split('\t')
         sid = int(sid)
         self.assertEqual(cid, '17457')
-        self.assertTrue(ctx['base'] <= sid <= 0x3FFF and sid not in ctx['in_game'] and sid not in ctx['konami'])
+        self.assertTrue(1 <= sid <= 0x3FFF and sid not in ctx['in_game'] and sid not in ctx['konami'])
         self.assertEqual(added.find(['cid:17457'], ctx)[0][0], name, 'by Konami id too')
         self.assertEqual(added.find(['Spright Starter', 'Steel-Stringed Sacrifice'], ctx)[1][1].split('\t')[2],
                          str(added.next_stand_in(ctx, {sid} | {int(l['stand_in']) for l in added.table() if l['stand_in']})), 'each card of a batch its own stand-in')
@@ -406,8 +406,21 @@ class AddedCards(unittest.TestCase):
         self.assertEqual((gadget.get('token'), gadget.get('anime_only')), (True, True), 'only the anime database has it')
         self.assertNotIn('konami_id', steam)
 
+    def test_stand_ins_go_below_the_games_lowest_id_before_the_unshown_ids(self):
+        # From 3900 up first; then below 3900, highest first (the client's lookup grows down to the lowest added id,
+        # docs/client-internals.md); the Konami ids of the Xyz, Link and Pendulum Monsters only last.
+        ctx = added.load()
+        free = added.free_stand_ins(ctx, set())
+        below = [i for i in free if i < ctx['base']]
+        self.assertEqual(below, list(range(ctx['base'] - 1, 0, -1)), 'no card has an id below 3900: all are free, highest first')
+        at = free.index(below[0])
+        self.assertTrue(all(i >= ctx['base'] and i not in ctx['unshown'] for i in free[:at]), 'the free ids from 3900 come first')
+        self.assertTrue(all(i in ctx['unshown'] for i in free[at + len(below):]), 'the unshown Konami ids come last')
+        self.assertIsNone(added.stand_in_problem(1, ctx, set()))
+        self.assertIn('outside', added.stand_in_problem(0, ctx, set()))
+
     def test_stand_ins_stop_at_the_reserve_and_the_count_is_reported(self):
-        # The client holds ids 3900-16383; --find gives a stand-in only while more than STAND_IN_RESERVE are free, and its
+        # The client holds ids 1-16383; --find gives a stand-in only while more than STAND_IN_RESERVE are free, and its
         # report says how many are left.
         ctx = added.load()
         taken = {int(l['stand_in']) for l in added.table() if (l.get('stand_in') or '').strip()}

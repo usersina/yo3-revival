@@ -70,7 +70,10 @@ So a card can be added when:
 **A newer card's id.** The client keeps a card's Konami id in 14 bits (16383 at most) and finds a card through a table
 that starts at its lowest id (3900). Cards printed from about 2017 on have Konami ids beyond that, so such a card gets a
 **stand-in id**: the lowest id from 3900 that no card has (not the game's, no Konami card's in the pinned data, no other
-added card's). `--find` picks it and writes it in the line's `stand_in` column; the client, the server and the rules
+added card's). When those run out, it is the highest free id below 3900: no card has one, and the client's table then
+starts at the lowest added id instead ([client internals](client-internals.md#card-ids-the-14-bit-field-and-the-lookups-range)). A launcher older than the release that
+brought those ids can't prepare a list with one, and its game starts with no added card at all: before the first such
+card reaches a server, raise its `min-launcher` setting to that release. `--find` picks it and writes it in the line's `stand_in` column; the client, the server and the rules
 engine (`engine/added-cards.json`'s `cid`) all know the card by it, and `konami_id` keeps the real one. Everything that
 takes a card's id (a scenario test, `--duel-field`, `tools/engine/cardtext.py`, the picture's file name) takes the
 stand-in. The ids are few: on 2026-11-26 1,002 were free, and the anime-only batches still to add need about 860 of
@@ -586,7 +589,7 @@ comes with the next Desktop release; until then it shows the stand-in.
 | The card is missing from one of Edit Deck's Search Key filters | Its genre bits are learned from the EDOPro categories (below, [what a card needs](#what-a-card-needs)): about half of the game's marks have such a rule, the others (Recover cards from Graveyard, Hand destruction...) are never set for an added card |
 | `read first: Pendulum: ... lines N` (or Xyz, Link, the Extra Monster Zone) | Its script uses a mechanic the game never had: read the lines; drop the card, or add it with `--checked` when they are harmless |
 | `nothing added: ...` | `task cards:add` writes all the cards or none: drop the ones that can't go in, or read their notes and add `--checked` |
-| `no stand-in id is left` | Every id from 3900 to 16383 is taken: no newer card can be added |
+| `no stand-in id is left` | Every id from 1 to 16383 is taken: no newer card can be added |
 | `row N, the next is M` | Rows must follow the game's last row without a gap: use the row `--find` prints |
 | `ATK … is beyond what the client can show` | Above 5100 or not in tens: the raw row cannot encode it, and the add tool does not emit an exact-stat profile override for added rows |
 | The card is missing from Edit Deck | The launcher that started the game predates the server's list, or the game was opened without the launcher before its first PLAY: close it and PLAY from the launcher |

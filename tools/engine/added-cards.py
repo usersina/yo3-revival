@@ -34,10 +34,11 @@ the pinned unofficial database (marked Anime there, `ot` 4), it always has a sta
 `anime_only`: the server refuses every duel with it while the `anime-cards` setting is off, whatever the banlist, and the
 engine plays it only with the setting on.
 
-The client keeps a card's Konami id in 14 bits (16383 at most) and looks cards up from its lowest id (3900). A newer card
-whose Konami id is beyond that gets a permanent stand-in: the lowest id from 3900 that no card has (not the game's, no
-Konami card's in the pinned ids, no other added card's); when those run out, the Konami id of a printed Xyz, Link or
-Pendulum Monster, a card the client can never show (EDOPro decks and banlists then leave that card out). The client, the
+The client keeps a card's Konami id in 14 bits (16383 at most) and looks cards up from its lowest id (3900 in the game; an
+added card below it moves the lookup's start down, docs/client-internals.md). A newer card whose Konami id is beyond that
+gets a permanent stand-in: the lowest id from 3900 that no card has (not the game's, no Konami card's in the pinned ids, no
+other added card's); when those run out, the highest free id below 3900 (down to 1); and only then the Konami id of a
+printed Xyz, Link or Pendulum Monster, a card the client can never show (EDOPro decks and banlists then leave that card out). The client, the
 server and the rules engine know the card by
 that id (the JSON's `cid`; `konami_id` keeps the real one); --find picks it. Like a row, it is never changed. They are few:
 --find gives none of the last STAND_IN_RESERVE free ones, and reports how many are left.
@@ -565,8 +566,8 @@ def anime_problem(code, d):
 
 def stand_in_problem(sid, ctx, taken):
     """Why `sid` can't be a stand-in id, or None."""
-    if not ctx['base'] <= sid <= 0x3FFF:
-        return f'stand-in {sid} is outside {ctx["base"]}..16383 (the client\'s lookup starts at its lowest id)'
+    if not 1 <= sid <= 0x3FFF:
+        return f'stand-in {sid} is outside 1..16383 (the client keeps a card\'s id in 14 bits, and no card has id 0)'
     if sid in ctx['in_game']:
         return f'stand-in {sid} is a card of the game'
     if sid in ctx['konami'] or sid in taken:
@@ -574,20 +575,22 @@ def stand_in_problem(sid, ctx, taken):
     return None
 
 
-# Stand-in ids kept back: --find hands none of the last ones out. The client holds 12,484 ids (3900-16383); the game's
+# Stand-in ids kept back: --find hands none of the last ones out. The client holds 16,383 ids (1-16383); the game's
 # cards, every Konami id in the pinned ids (kept for the printed cards they are) and the added cards' stand-ins take most.
 # On 2026-11-26 1,002 were free, and the anime-only batches still to add needed about 860 (837 cards and their Tokens);
 # on 2026-11-27 the video game's versions of anime cards came in too, and the 1,044 Konami ids of the Xyz, Link and
-# Pendulum Monsters under 16384 became stand-ins as well. The reserve keeps room for fixes and for the printed cards whose
-# Konami ids are past 16383.
+# Pendulum Monsters under 16384 became stand-ins as well. On 2026-12-18 the ids below 3900 (3,899 of them, no card has
+# one) became stand-ins too. The reserve keeps room for fixes and for the printed cards whose Konami ids are past 16383.
 STAND_IN_RESERVE = 100
 
 
 def free_stand_ins(ctx, taken):
-    """The ids a stand-in could still take (`taken` the stand-ins given already), reserve included: the ids no card has, then
-    the Konami ids of the Xyz, Link and Pendulum Monsters the client can never show."""
+    """The ids a stand-in could still take (`taken` the stand-ins given already), reserve included: the ids from 3900 no card
+    has; then those below 3900, highest first (the lookup grows down a step at a time, and ids from 1000 are printed in a
+    picture's name as the game's are); then the Konami ids of the Xyz, Link and Pendulum Monsters the client can never show."""
     free = [i for i in range(ctx['base'], 0x4000) if stand_in_problem(i, ctx, taken) is None]
-    return [i for i in free if i not in ctx['unshown']] + [i for i in free if i in ctx['unshown']]
+    below = [i for i in range(ctx['base'] - 1, 0, -1) if stand_in_problem(i, ctx, taken) is None]
+    return [i for i in free if i not in ctx['unshown']] + below + [i for i in free if i in ctx['unshown']]
 
 
 def next_stand_in(ctx, taken):
@@ -596,7 +599,7 @@ def next_stand_in(ctx, taken):
     return free[0] if len(free) > STAND_IN_RESERVE else None
 
 
-NO_STAND_IN = (f'no stand-in id is left outside the reserve: the client holds ids 3900 to 16383, and the last {STAND_IN_RESERVE} '
+NO_STAND_IN = (f'no stand-in id is left outside the reserve: the client holds ids 1 to 16383, and the last {STAND_IN_RESERVE} '
                'free ones are kept back (STAND_IN_RESERVE in tools/engine/added-cards.py)')
 
 
