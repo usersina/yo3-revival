@@ -7,8 +7,8 @@
  *    7 the DEF, 4 and 5 the original ATK and DEF. An ATK of 9,999,999 (the engine's infinity) showed as its last five
  *    digits, 99999.
  *  - So an ATK or DEF above the five digits goes to the movie as text: "∞" from 9,999,999 (the engine's infinity, guards.lua),
- *    and a finite one short, as it fits the five digits' width: "100k" (thousands, rounded down), "1.5M" (millions,
- *    tenths rounded down). The field's font ($DefaultFont, gfxfontlib.swf's Arial) has every one of those characters.
+ *    and a finite one short, as it fits the five digits' width: "100k" up to "9999k" (thousands, rounded down; one
+ *    form, as the LP counter and the damage pop-up show them). The field's font ($DefaultFont, gfxfontlib.swf's Arial) has every one of those characters.
  *  - Its colour is the movie's: `atk == orgAtk` white, `atk > orgAtk` blue, else red (FieldCardInfo's frame script,
  *    run again at each setProp). The originals are never shown, only compared, so they always go as text: a decimal
  *    string while the ATK is a number (ActionScript 2 compares a number with a string as numbers), and while the ATK is
@@ -35,15 +35,9 @@ static const char *yo3_gfx_string(const Yo3Gfx *v) {
     return NULL;
 }
 
-/* An ATK or DEF above the five digits as the field shows it, into `out` (16 bytes): "∞", "1.5M", "100k". */
+/* An ATK or DEF above the five digits as the field shows it, into `out` (16 bytes): "∞", "100k", "1500k". */
 static void yo3_numbers_short(double value, char *out) {
     if (value >= YO3_INFINITE_ATK) { snprintf(out, 16, "%s", yo3_infinity); return; }
-    if (value >= 1000000) {
-        long tenths = (long)(value / 100000);
-        if (tenths % 10) snprintf(out, 16, "%ld.%ldM", tenths / 10, tenths % 10);
-        else snprintf(out, 16, "%ldM", tenths / 10);
-        return;
-    }
     snprintf(out, 16, "%ldk", (long)(value / 1000));
 }
 
@@ -258,4 +252,48 @@ static __attribute__((unused)) int name(const type *in, type *out, size_t cap) {
 #define YO3_UTF16_INFINITY { (wchar_t)0x221e }
 YO3_PANEL_INFINITY(char, yo3_panel_infinity, YO3_UTF8_INFINITY, 3)
 YO3_PANEL_INFINITY(wchar_t, yo3_panel_infinity_w, YO3_UTF16_INFINITY, 1)
+/* Finite numbers beyond five digits in the LP counter and the damage pop-up, which draw digits only (NumberSprite,
+ * NumberAnimation: frames num0..num9 and minus). The server's big number marker 0x5F7 {side, kind, amount}
+ * (crates/yo3-server/src/translate/mod.rs BIG_NUMBER) says what they stand for: kind 0 the side's LP (0: within five
+ * digits again, or ∞), sent after the commands that set it, while the counter itself stops at 99,999 (the change LP
+ * clamp); kind 1 the size of the next pop-up's change, which shows ±99,999. The counter or pop-up then shows the
+ * thousands in its own digits ("150", "-100") and the DLL puts a "k" picture after them: "150k", "-100k". */
+#define YO3_BIG_COMMAND 0x5f7u
+typedef struct { double lp[2], change[2], shown[2]; } Yo3Big;
+static void yo3_big_marker(Yo3Big *b, const uint32_t *params) {
+    unsigned side = params[0] & 1;
+    if (params[1] == 0) b->lp[side] = params[2] > YO3_SHOWN_MAX ? params[2] : 0;
+    else if (params[1] == 1) b->change[side] = params[2] > YO3_SHOWN_MAX ? params[2] : 0;
+}
+/* What the LP counter shows for setLp(player, lp): the thousands of the side's big LP when the counter is at its
+ * 99,999 and the marker said more (`*k` 1: the "k" after them), else `lp` as it is. */
+static double yo3_big_lp(const Yo3Big *b, unsigned player, double lp, int *k) {
+    *k = lp == YO3_SHOWN_MAX && b->lp[player & 1] > YO3_SHOWN_MAX;
+    return *k ? (double)(long)(b->lp[player & 1] / 1000) : lp;
+}
+/* What the pop-up shows after a damage call of `kind` (yo3_damage_call: 1 show, 2 set, 3 hide) with `change`: a
+ * showDamage of ±99,999 after a change marker shows its thousands with the "k" (`*k` -1 a loss, 1 a gain, 0 none),
+ * and a setDamage keeps them while the counter moves, as the ∞ pop-up does; the marker is used once. */
+static double yo3_big_damage(Yo3Big *b, unsigned player, int kind, double change, int *k) {
+    player &= 1;
+    if (kind == 1) {
+        double size = b->change[player];
+        b->change[player] = 0;
+        b->shown[player] = (change == YO3_SHOWN_MAX || change == -YO3_SHOWN_MAX) && size > 0
+            ? (change < 0 ? -1 : 1) * (double)(long)(size / 1000) : 0;
+    } else if (kind == 3) b->shown[player] = 0;
+    *k = b->shown[player] < 0 ? -1 : b->shown[player] > 0 ? 1 : 0;
+    return *k && kind != 3 ? b->shown[player] : change;
+}
+/* Where the "k" goes in a NumberSprite's own coordinates: after its digit 0 (the last), whose right edge is the
+ * sprite's 0 ("right" anchor), half its `figures` digits `font_w` apart ("center"), or all of them ("left")
+ * (NumberSprite.onFigureChanged), from the digits' `top`, as high as a digit (`digit_h`): the picture `pic_h` high. */
+static Yo3PicPlace yo3_k_place(const char *anchor, double figures, double font_w, double top, double digit_h, double pic_h) {
+    double wide = font_w * figures, right = 0;
+    if (anchor && !strcmp(anchor, "center")) right = (double)(long)(wide / 2);
+    else if (anchor && !strcmp(anchor, "left")) right = wide;
+    double scale = pic_h > 0 ? digit_h / pic_h : 0;
+    Yo3PicPlace p = { right, top, scale * 100 };
+    return p;
+}
 #endif

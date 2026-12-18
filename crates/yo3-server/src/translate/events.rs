@@ -253,6 +253,9 @@ impl Translator {
                     // An ∞ amount's change shows as ±LP_BEYOND, more than any finite one: the connection DLL shows its
                     // own "-∞" or "∞" in the pop-up for it (tools/mod/duel-numbers.h).
                     let shown = if change as i64 >= INFINITY_FROM { LP_BEYOND as i32 } else if -(change as i64) >= INFINITY_FROM { -LP_BEYOND as i32 } else { clamped };
+                    if super::big(change as i64) {
+                        out.push(command(super::BIG_NUMBER, [p, super::BIG_CHANGE, (change as i64).unsigned_abs() as u32, 0]));
+                    }
                     out.push(command(cmd::CHANGE_LP, [p, shown as u32, damage << 8 | 1, 0]));
                     out.push(command(cmd::SPEAK_DAMAGE, [p, shown as u32, damage, 0]));
                     // ∞ LP is kept as LP_BEYOND, which the connection DLL shows as "∞" (and lets the change keep: it
@@ -278,14 +281,17 @@ impl Translator {
                         let moved = (shown_lp(after) - shown_lp(before)).clamp(-99_999, 99_999);
                         out.push(command(cmd::CHANGE_LP, [p, moved as i32 as u32, damage << 8, 0]));
                     }
+                    out.extend(Translator::big_lp(p, before, after));
                 }
                 Event::AddCounter(c) => out.extend(self.counter(&c, true)),
                 Event::RemoveCounter(c) => out.extend(self.counter(&c, false)),
                 // The client shows and keeps LP up to 99,999 (its LP changes are clamped there, DuelCockpit 0x502EB0);
                 // ∞ is sent as LP_BEYOND, a finite LP above 99,999 as 99,999.
                 Event::LpUpdate(u) => {
+                    let before = self.lp[(u.player & 1) as usize];
                     self.set_lp((u.player & 1) as usize, u.lp as i64);
                     out.push(command(cmd::SET_LP, [self.side(u.player), shown_lp(u.lp as i64) as u32, 0, 0]));
+                    out.extend(Translator::big_lp(self.side(u.player), before, u.lp as i64));
                 }
                 Event::Equip(l) => self.link(&l, msg::EQUIP),
                 Event::CardTarget(l) => self.link(&l, msg::CARD_TARGET),

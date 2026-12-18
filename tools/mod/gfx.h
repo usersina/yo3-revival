@@ -35,6 +35,12 @@ static int gfx_number(void *movie,const char *path,double *out) {
     gfx_release(&value);
     return ok;
 }
+/* A boolean property (`_visible`): 0 when it is false or can't be read. */
+static int gfx_visible(void *movie,const char *path) {
+    GfxValue value; int on=gfx_get(movie,path,&value) && (value.type & 0x8f)==2 && value.v.flag;
+    gfx_release(&value);
+    return on;
+}
 static GfxValue gfx_text(const char *text) { GfxValue v={0}; v.type=4; v.v.text=text; return v; }
 static GfxValue gfx_num(double number) { GfxValue v={0}; v.type=3; v.v.number=number; return v; }
 static GfxValue gfx_bool(int flag) { GfxValue v={0}; v.type=2; v.v.flag=flag!=0; return v; }

@@ -1351,11 +1351,22 @@ DEF show "∞" since 2026-11-24, and LP above 99999 since 2026-11-25 (`tools/mod
 
 So a text field can show "∞" given a string instead of a number (the invoke takes `char *` and `wchar_t *` values, as
 the connection DLL's Rental Card List Return button already passes). Since 2026-12-18 a finite ATK or DEF above 99,999
-shows short ("100k", "1.5M"; Don Thousand's Numerronia has 100,000) and only the engine's infinity "∞"; while the ATK is
-text, the DLL sends that card info's original again as a string that makes the movie's comparison give the numbers'
-colour (`duel-numbers-logic.h`). The card panel's "ATK 100000/DEF 100000" was clipped to "DEF 10000": its ATK and DEF
-above 99,999 go short there too, while the LP counter and the damage numbers would
-need a picture the game doesn't have (the LP's and the pop-up's are the DLL's own, below).
+shows short in thousands ("100k" to "9999k"; Don Thousand's Numerronia has 100,000) and only the engine's infinity "∞";
+while the ATK is text, the DLL sends that card info's original again as a string that makes the movie's comparison give
+the numbers' colour (`duel-numbers-logic.h`). The card panel's "ATK 100000/DEF 100000" was clipped to "DEF 10000": its
+ATK and DEF above 99,999 go short there too.
+
+The LP counter and the damage pop-up draw digits only, and the client keeps LP within 99,999, so the server tells the DLL
+what a finite number beyond five digits stands for: the big number marker 0x5F7 {side, kind, amount}
+(`translate::BIG_NUMBER`, docs/protocol.md): kind 0 the side's LP after the commands that set it (0 once it is back
+within five digits, or ∞), kind 1 the size of the next pop-up's change, which shows ±99,999. The counter or pop-up then
+gets the thousands as its number ("150", "-100") and the DLL puts its own "k" picture after the digit 0
+(`tools/mod/art/k-*.png`, placed from the sprite's `fontWidth`, `_figure` and `anchor` as `NumberSprite.onFigureChanged`
+lays the digits; the LP counter moves left half a digit meanwhile, so "150k" stays centred). The pop-up reveals its
+digits one by one, and the "k" follows its digit 0's `_visible` each frame. A pop-up between two LPs beyond five digits
+(150k to 250k) has nothing to count, and the game hid it at once: the DLL holds a "k" pop-up's `hideDamage` until it has
+shown 1.5 s. Live 2026-12-18: both LP discs "150k" from the start, Mystik Wok on Numerronia "100k" in the gain's cyan
+digits over the card and the LP "250k".
 
 The connection DLL does it (`tools/mod/duel-numbers.h`, logic and test in `duel-numbers-logic.h`/`duel-numbers-test.c`):
 it detours the invoke `0x5CB1B0` and, in `call("setProp", prop, value)`, sends an ATK or DEF (prop 6, 7) above the

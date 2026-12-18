@@ -15,8 +15,11 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
-- **Huge ATK reads right**: an ATK or DEF above 99,999 that isn't infinite shows as "100k" or "1.5M" on the field and in
-  the card panel instead of ∞, so Don Thousand's Numerronia reads 100k. ∞ is kept for true infinity.
+- **Huge numbers read right**: an ATK, DEF, LP or damage above 99,999 that isn't infinite shows in thousands ("100k",
+  "250k") on the field, in the card panel, in the LP disc and in the damage pop-up, instead of ∞ or 99999. ∞ is kept
+  for true infinity. A pop-up between two such LPs no longer vanishes at once.
+- **Boss Duel monsters play as they look**: their Level, Type and Attribute stay on the field (a "Level 4 or lower" or
+  "Fiend" effect sees them), and Edit Deck lists Don Thousand's Numerronius by its 10,000 ATK.
 
 ## v0.1.65 (2026-12-18)
 

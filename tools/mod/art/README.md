@@ -12,6 +12,8 @@ transparent background (PNG RGBA).
 | `lp-infinity.png` | the duel's LP disc, in place of the five LP digits, while a player's LP is ∞ | 160 × 64 | a bold white sign: 12 px strokes along a 108 × 32 centre line, a 4 px near-black outline, a sharp 75% black shadow 4 px right and down, as heavy as the "LP" label above it |
 | `damage-infinity-loss.png` | the damage pop-up of an ∞ loss ("-∞") | 354 × 136 | the pop-up's loss digits (duel_font_e_anim_01): red #FD134F, 28 px strokes with an 8 px black outline, a minus as the game's |
 | `damage-infinity-gain.png` | the damage pop-up of an ∞ gain ("∞", no plus: the game's gains have none) | 244 × 136 | the pop-up's gain digits (duel_font_e_anim_00): cyan #01E9FE, as the loss one |
+| `k-lp.png` | after the LP counter's digits for a finite LP above 99,999 ("150k"), scaled to a digit's height | 64 × 80 | as `lp-infinity.png`: white 12 px strokes, a 4 px near-black outline, the shadow |
+| `k-damage-loss.png`, `k-damage-gain.png` | after the pop-up's digits for a finite change above 99,999 ("-100k", "100k") | 112 × 136 | as the ∞ pop-ups: red or cyan 28 px strokes with an 8 px black outline |
 
 Checked in the game under Wine (2026-11-25). The LP sign: centred in both LP discs at 200,000 LP; a first version with
 8 px strokes and no outline looked thin there. The pop-ups: "-∞" beside the monster an ∞ ATK destroyed while the
@@ -24,10 +26,13 @@ To render them again (librsvg's `rsvg-convert`; CairoSVG or Inkscape give the sa
 rsvg-convert -w 160 -h 64 tools/mod/art/lp-infinity.svg -o tools/mod/art/lp-infinity.png
 rsvg-convert tools/mod/art/damage-infinity-loss.svg -o tools/mod/art/damage-infinity-loss.png
 rsvg-convert tools/mod/art/damage-infinity-gain.svg -o tools/mod/art/damage-infinity-gain.png
+rsvg-convert -w 64 -h 80 tools/mod/art/k-lp.svg -o tools/mod/art/k-lp.png
+rsvg-convert tools/mod/art/k-damage-loss.svg -o tools/mod/art/k-damage-loss.png
+rsvg-convert tools/mod/art/k-damage-gain.svg -o tools/mod/art/k-damage-gain.png
 python3 tools/mod/make-infinity-pictures.py
 ```
 
-`make-infinity-pictures.py` writes `tools/mod/infinity-pictures.h` from the three PNGs (`--check` tells when they
+`make-infinity-pictures.py` writes `tools/mod/infinity-pictures.h` from those six PNGs (`--check` tells when they
 differ; `tools/mod/test_infinity_pictures.py` checks it, and that each picture is RGBA at 4× with its SVG, in `task
 check`). Then `task build:mod` and a live look: a scratch server with `--duel-lp 200000` shows ∞ in both LP discs from
 the duel's start, and `--duel-field 0:mzone:12671,0:hand:5978` with `anime-cards` on (the anime Geh and Mystik Wok)

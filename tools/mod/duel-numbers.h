@@ -1,7 +1,7 @@
 #ifndef YO3_DUEL_NUMBERS_H
 #define YO3_DUEL_NUMBERS_H
 /* The infinite ATK, LP and damage display: an ATK or DEF of 9,999,999 or more (the engine's infinity) under a field card shows as "∞"
- * instead of its last five digits, 99999, and a finite one above 99,999 as "100k" or "1.5M" (duel-numbers-logic.h). The game's code talks to its Flash movies through one invoke, 0x5CB1B0
+ * instead of its last five digits, 99999, and a finite one above 99,999 as "100k" (up to "9999k") (duel-numbers-logic.h). The game's code talks to its Flash movies through one invoke, 0x5CB1B0
  * (thiscall movie, name, args, count); this detours it and hands the field info's setProp the rewritten arguments
  * (duel-numbers-logic.h). Every other call goes through untouched. The detour also reports each call, as the movie gets
  * it, to an observer: the UI probe's Flash log (ui-probe.h) watches through it. The Types the game never had draw
@@ -42,8 +42,11 @@ static Yo3Picture yo3_pictures[] = {
     { "lp-infinity", yo3_lp_infinity_png, sizeof yo3_lp_infinity_png, YO3_LP_INFINITY_W, YO3_LP_INFINITY_H, "", 0 },
     { "damage-infinity-loss", yo3_damage_loss_png, sizeof yo3_damage_loss_png, YO3_DAMAGE_LOSS_W, YO3_DAMAGE_LOSS_H, "", 0 },
     { "damage-infinity-gain", yo3_damage_gain_png, sizeof yo3_damage_gain_png, YO3_DAMAGE_GAIN_W, YO3_DAMAGE_GAIN_H, "", 0 },
+    { "k-lp", yo3_k_lp_png, sizeof yo3_k_lp_png, YO3_K_LP_W, YO3_K_LP_H, "", 0 },
+    { "k-damage-loss", yo3_k_loss_png, sizeof yo3_k_loss_png, YO3_K_LOSS_W, YO3_K_LOSS_H, "", 0 },
+    { "k-damage-gain", yo3_k_gain_png, sizeof yo3_k_gain_png, YO3_K_GAIN_W, YO3_K_GAIN_H, "", 0 },
 };
-enum { YO3_PIC_LP, YO3_PIC_LOSS, YO3_PIC_GAIN };
+enum { YO3_PIC_LP, YO3_PIC_LOSS, YO3_PIC_GAIN, YO3_PIC_K_LP, YO3_PIC_K_LOSS, YO3_PIC_K_GAIN };
 static const char *picture_path(Yo3Picture *p) {
     if (p->tried) return p->path[0] ? p->path : NULL;
     p->tried = 1;
@@ -180,9 +183,116 @@ static void damage_show(void *movie, unsigned player, int sign) {
 #undef DMG_PATH
 }
 
-#include "new-types.h"
-/* The duel cockpit's movie, the one its LP are set through (tag-duel.h shows a partner's name in its name bar). */
+/* The "k" after the digits of a finite number beyond five (duel-numbers-logic.h, Yo3Big): a clip `yo3K` inside the
+ * NumberSprite `sprite` (the LP counter, or the pop-up itself), holding picture `pic` (loaded again when it changes),
+ * placed after the digit 0 at the digits' height (yo3_k_place, read from the sprite each time: its figures change).
+ * `on` 0 hides it. 1 when shown. */
+static int k_show(void *movie, const char *sprite, int on, Yo3Picture *pic, Yo3Picture **loaded) {
+    char clip[96], path[160], anchor[16], line[320]; double v, figures = 1, width = 16, top = 0, digit_h = 14;
+    snprintf(clip, sizeof clip, "%s.yo3K", sprite);
+#define K_PATH(base, prop) (snprintf(path, sizeof path, "%s." prop, base), path)
+    if (!on) {
+        if (gfx_number(movie, K_PATH(clip, "_x"), &v)) gfx_set(movie, K_PATH(clip, "_visible"), gfx_bool(0));
+        return 0;
+    }
+    const char *file = picture_path(pic);
+    int made;
+    if (!file || !picture_clip(movie, sprite, "yo3K", 16200, &made)) return 0;
+    if (made || *loaded != pic) {
+        GfxValue load[1] = { gfx_text(file) };
+        snprintf(path, sizeof path, "%s.pic.loadMovie", clip);
+        gfx_invoke(movie, path, load, 1);
+        *loaded = pic;
+    }
+    gfx_number(movie, K_PATH(sprite, "fontWidth"), &width);
+    gfx_number(movie, K_PATH(sprite, "_figure"), &figures);
+    gfx_number(movie, K_PATH(sprite, "num0._y"), &top);
+    gfx_number(movie, K_PATH(sprite, "num0._height"), &digit_h);
+    numbers_anchor(movie, sprite, anchor, sizeof anchor);
+    Yo3PicPlace place = yo3_k_place(anchor, figures, width, top, digit_h, pic->h);
+    gfx_set(movie, K_PATH(clip, "_x"), gfx_num(place.x));
+    gfx_set(movie, K_PATH(clip, "_y"), gfx_num(place.y));
+    gfx_set(movie, K_PATH(clip, "_xscale"), gfx_num(place.scale));
+    gfx_set(movie, K_PATH(clip, "_yscale"), gfx_num(place.scale));
+    gfx_set(movie, K_PATH(clip, "_visible"), gfx_bool(1));
+    if (made) {
+        snprintf(line, sizeof line, "[YO3 MOD] big number: %s in %s (%d digits %.1f wide %.1f high from %.1f, anchor %s): %.1f,%.1f %.1f%%\r\n",
+                 pic->name, sprite, (int)figures, width, digit_h, top, anchor, place.x, place.y, place.scale);
+        starter_log(line);
+    }
+#undef K_PATH
+    return 1;
+}
+
+/* The big numbers the server's marker told (Yo3Big), the LP each counter was last given, and the counters moved left by
+ * half a digit while their "k" shows (their own place kept), so "150k" stays centred in the LP disc. */
+static Yo3Big numbers_big;
+static double lp_last[2], lp_base_x[2];
+static int lp_k_on[2], damage_k_on[2];
+/* A "k" pop-up stays at least this long: the game hides a pop-up when the counter has moved, and between two LPs beyond
+ * five digits it has nothing to move (150k to 250k), so it went at once; its hideDamage waits for the rest. */
+#define YO3_K_HOLD_MS 1500u
+static DWORD damage_k_since[2], damage_k_hide_due[2];
+static Yo3Picture *lp_k_loaded[2], *damage_k_loaded[2];
+static void lp_k_show(void *movie, unsigned player, int on) {
+    char counter[64], path[128]; double width = 16, scale = 100, x;
+    snprintf(counter, sizeof counter, "_root.cockpit%u.lpCounter", player);
+    snprintf(path, sizeof path, "%s._x", counter);
+    if (on && !lp_k_on[player] && gfx_number(movie, path, &x)) lp_base_x[player] = x;
+    if (!on && lp_k_on[player]) gfx_set(movie, path, gfx_num(lp_base_x[player]));
+    lp_k_on[player] = k_show(movie, counter, on, &yo3_pictures[YO3_PIC_K_LP], &lp_k_loaded[player]);
+    if (lp_k_on[player]) {
+        snprintf(path, sizeof path, "%s.fontWidth", counter); gfx_number(movie, path, &width);
+        snprintf(path, sizeof path, "%s._xscale", counter); gfx_number(movie, path, &scale);
+        snprintf(path, sizeof path, "%s._x", counter);
+        gfx_set(movie, path, gfx_num(lp_base_x[player] - width * scale / 100 / 2));
+    }
+}
+static void damage_k_show(void *movie, unsigned player, int sign) {
+    char popup[32]; snprintf(popup, sizeof popup, "_root.damage%u", player);
+    damage_k_on[player] = k_show(movie, popup, sign != 0, &yo3_pictures[sign < 0 ? YO3_PIC_K_LOSS : YO3_PIC_K_GAIN], &damage_k_loaded[player]);
+}
+
+/* The server's own commands for the numbers (duel-observer.h hands every one over first): the big number marker, used
+ * here, and the duel's start, which forgets the last duel's. 1 when the game must not see it. */
 static void *tag_cockpit_movie;
+static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook(void *movie,const char *name,const void *args,unsigned count);
+int duel_numbers_command(unsigned id, const uint32_t *params) {
+    if (id == 1) { memset(&numbers_big, 0, sizeof numbers_big); return 0; }
+    if (id != YO3_BIG_COMMAND) return 0;
+    yo3_big_marker(&numbers_big, params);
+    unsigned side = params[0] & 1;
+    /* An LP marker after the counter came to its 99,999: show it now ("150k", or back to the digits). */
+    if (params[1] == 0 && tag_cockpit_movie && lp_last[side] == YO3_SHOWN_MAX) {
+        Yo3Gfx call[3]; memset(call, 0, sizeof call);
+        call[0].type = 4; call[0].v.text = "setLp";
+        call[1].type = 3; call[1].v.number = side;
+        call[2].type = 3; call[2].v.number = YO3_SHOWN_MAX;
+        numbers_invoke_hook(tag_cockpit_movie, "call", call, 3);
+    }
+    return 1;
+}
+/* Every frame: a pop-up's "k" shows with its last digit, which the pop-up reveals one by one (NumberAnimation). */
+void duel_numbers_frame(void) {
+    char path[64];
+    for (unsigned p = 0; p < 2; ++p) {
+        if (damage_k_hide_due[p] && tag_cockpit_movie && (int)(GetTickCount() - damage_k_hide_due[p]) >= 0) {
+            damage_k_hide_due[p] = 0;
+            Yo3Gfx hide[2]; memset(hide, 0, sizeof hide);
+            hide[0].type = 4; hide[0].v.text = "hideDamage";
+            hide[1].type = 3; hide[1].v.number = p;
+            numbers_invoke_hook(tag_cockpit_movie, "call", hide, 2);
+        }
+        if (!damage_k_on[p] || !tag_cockpit_movie) continue;
+        snprintf(path, sizeof path, "_root.damage%u.num0._visible", p);
+        int shown = gfx_visible(tag_cockpit_movie, path);
+        snprintf(path, sizeof path, "_root.damage%u.yo3K._visible", p);
+        gfx_set(tag_cockpit_movie, path, gfx_bool(shown));
+    }
+}
+
+#include "new-types.h"
+/* The duel cockpit's movie, the one its LP are set through (tag-duel.h shows a partner's name in its name bar): above. */
 /* The field's movie (duel_fieldinfo.swf), the one its piles' counts are set through (FxDelegate `call` of
  * `setDeckCount`, 0x50BED0 through 0x539760): tag-slide.h fades
  * the sliding side's counts. */
@@ -200,6 +310,15 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
         if(method && !strcmp(method,"setDeckCount")) tag_fieldinfo_movie=movie;
     }
     int damage=yo3_damage_call(name,(const Yo3Gfx *)args,count,&popup,&change);
+    if(damage==3 && damage_k_on[popup&1] && GetTickCount()-damage_k_since[popup&1]<YO3_K_HOLD_MS) {
+        damage_k_hide_due[popup&1]=damage_k_since[popup&1]+YO3_K_HOLD_MS; /* hidden by duel_numbers_frame then */
+        return 1;
+    }
+    if(damage && damage!=3) damage_k_hide_due[popup&1]=0; /* a new pop-up, or the count going on: its own hide comes */
+    /* A finite number beyond five digits: its thousands in the digits, a "k" after them (Yo3Big). */
+    int lp_k=0, damage_k=0;
+    double lp_thousands=lp_call?yo3_big_lp(&numbers_big,player,lp,&lp_k):0;
+    double damage_thousands=damage?yo3_big_damage(&numbers_big,popup,damage,change,&damage_k):0;
     /* The field's numbers: each zone's card info its own state, picked by setCurrent (`_root.current`). */
     static Yo3NumbersState numbers_states[2][YO3_NUMBERS_ZONES], *numbers_state=&numbers_states[0][0];
     static char before_text[16]; Yo3Gfx before[3];
@@ -213,6 +332,8 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
     else if(damage && change*change>=YO3_DAMAGE_INFINITE*YO3_DAMAGE_INFINITE && count<=12) {
         memcpy(out,args,count*sizeof *out); out[2].v.number=change<0?-YO3_SHOWN_MAX:YO3_SHOWN_MAX; args=out;
     }
+    else if(lp_k && count<=12) { memcpy(out,args,count*sizeof *out); out[2].v.number=lp_thousands; args=out; }
+    else if(damage_k && damage<3 && count<=12) { memcpy(out,args,count*sizeof *out); out[2].v.number=damage_thousands; args=out; }
     else if(yo3_panel_call(name,(const Yo3Gfx *)args,count)>=0 && count<=12) {
         /* The card panel's "ATK 19999998/DEF 0" (duel-numbers-logic.h, yo3_panel_infinity): narrow or wide text. */
         static char panel[512]; static wchar_t wpanel[256];
@@ -238,8 +359,17 @@ static int __attribute__((thiscall,force_align_arg_pointer)) numbers_invoke_hook
     if(yo3_invoke_observer) yo3_invoke_observer(name,args,count);
     int result=numbers_invoke(movie,name,args,count);
     if(scale) numbers_scale(movie,field,infinite);
-    if(lp_call) lp_show(movie,player,lp>YO3_SHOWN_MAX);
-    if(damage) damage_show(movie,popup,damage_infinity[popup]);
+    if(lp_call) {
+        lp_last[player&1]=lp;
+        lp_k_show(movie,player&1,lp_k); /* first: the ∞ picture is placed from the counter's own place */
+        lp_show(movie,player,lp>YO3_SHOWN_MAX);
+    }
+    if(damage) {
+        damage_show(movie,popup,damage_infinity[popup]);
+        int was=damage_k_on[popup&1];
+        damage_k_show(movie,popup&1,damage<3?damage_k:0);
+        if(damage==1 || (damage_k_on[popup&1] && !was)) damage_k_since[popup&1]=GetTickCount();
+    }
     new_types_after(movie);
     if(yo3_invoke_after) yo3_invoke_after(movie,name,args,count);
     return result;

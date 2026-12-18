@@ -662,9 +662,42 @@ fn an_lp_change_beyond_99999_reaches_the_client_as_99999() {
             (0x4D, [0, 100_000, 4, 0]),
             (0x10, [0, 7500, 4 << 8, 0]),
             (0xF, [0, 100_000, 0, 0]),
+            // A finite change beyond five digits: the big number marker's real size first, for the DLL's "-800k".
+            (0x5F7, [1, 1, 800_000, 0]),
             (0x10, [1, (-99_999i32) as u32, 1, 0]),
             (0x4D, [1, (-99_999i32) as u32, 0, 0]),
             (0x10, [1, (-8000i32) as u32, 0, 0]),
+        ]
+    );
+}
+
+#[test]
+fn a_finite_lp_beyond_five_digits_is_told_to_the_dll_by_the_big_number_marker() {
+    // The LP counter's five digits stop at 99,999 (DuelCockpit 0x502EB0): a finite LP above it is shown by the connection
+    // DLL as "150k" (tools/mod/duel-numbers.h) from the big number marker 0x5F7 {side, 0, LP} sent after the commands that
+    // set it, 0 once it is back within five digits; a change beyond them is told before its pop-up {side, 1, size}.
+    let (mut t, _) = translator();
+    let opening: Vec<_> = t.opening(150_000).iter().map(cmd).collect();
+    assert_eq!(opening, [(1, [0; 4]), (0xF, [0, 99_999, 0, 0]), (0xF, [1, 99_999, 0, 0]), (0x5F7, [0, 0, 150_000, 0]), (0x5F7, [1, 0, 150_000, 0])]);
+    let out: Vec<_> = t.events(&[
+        json!({ "type": 91, "player": 0, "amount": 100_000 }),
+        json!({ "type": 91, "player": 1, "amount": 1000 }),
+        json!({ "type": 94, "player": 1, "lp": 8000 }),
+    ]).iter().map(cmd).collect();
+    assert_eq!(
+        out,
+        [
+            (0x5F7, [0, 1, 100_000, 0]),
+            (0x10, [0, (-99_999i32) as u32, 1, 0]),
+            (0x4D, [0, (-99_999i32) as u32, 0, 0]),
+            (0x10, [0, (-49_999i32) as u32, 0, 0]),
+            (0x5F7, [0, 0, 0, 0]),
+            (0x10, [1, (-1000i32) as u32, 1, 0]),
+            (0x4D, [1, (-1000i32) as u32, 0, 0]),
+            (0x10, [1, 0, 0, 0]),
+            (0x5F7, [1, 0, 149_000, 0]),
+            (0xF, [1, 8000, 0, 0]),
+            (0x5F7, [1, 0, 0, 0]),
         ]
     );
 }
@@ -722,12 +755,16 @@ fn lp_beyond_99999_stays_infinite_until_it_falls_below() {
             (0x10, [0, 7500, 4 << 8, 0]),
             (0xF, [0, 100_000, 0, 0]),
             (0xF, [0, 99_999, 0, 0]),
+            // The finite LP above 99,999 told to the DLL ("100k"), and again at each change, 0 once within five digits.
+            (0x5F7, [0, 0, 100_500, 0]),
             (0x10, [0, (-300i32) as u32, 1, 0]),
             (0x4D, [0, (-300i32) as u32, 0, 0]),
             (0x10, [0, 0, 0, 0]),
+            (0x5F7, [0, 0, 100_200, 0]),
             (0x10, [0, (-5000i32) as u32, 1, 0]),
             (0x4D, [0, (-5000i32) as u32, 0, 0]),
             (0x10, [0, (-4799i32) as u32, 0, 0]),
+            (0x5F7, [0, 0, 0, 0]),
             (0x10, [0, (-1000i32) as u32, 1, 0]),
             (0x4D, [0, (-1000i32) as u32, 0, 0]),
             (0x10, [0, (-1000i32) as u32, 0, 0]),

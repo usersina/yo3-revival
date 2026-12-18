@@ -36,6 +36,10 @@ void npc_chat_frame(void *scene); /* npc-chat.h: an NPC duel's Opponent tab */
 void hand_roulette_command(const uint32_t *params, void *scene);
 int hand_roulette_frame(void *scene);
 void usable_lights_frame(void *scene); /* usable-lights.h: the lights of the player's own phases */
+/* duel-numbers.h: the big number marker 0x5F7 (a finite LP or change beyond five digits shown "150k") and the duel's
+ * start; and the pop-up's "k" following its digits each frame. */
+int duel_numbers_command(unsigned id, const uint32_t *params);
+void duel_numbers_frame(void);
 static int hand_roulette_holding;
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
     (void)ctx; SIZE_T got=0;
@@ -130,6 +134,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
     if(id==YO3_TAG_SLIDE_COMMAND) { tag_slide_command(params,scene); tag_slide_holding=1; return; }
     if(id==YO3_THINKING_COMMAND) { duel_thinking_command(params); return; }
     if(id==YO3_ROULETTE_MARKER) { hand_roulette_command(params,scene); hand_roulette_holding=1; return; }
+    if(duel_numbers_command(id,params)) return;
     if(id==YO3_PAUSE) {
         if(duel_pause.active) duel_request_send(YO3_CAUGHT_UP,"seq",duel_pause.seq);
         duel_pause.seq=params[0];duel_pause.scene=(uint32_t)(uintptr_t)scene;duel_pause.started=GetTickCount();duel_pause.active=1;
@@ -153,6 +158,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_upda
     duel_pause_poll(scene);
     chain_stop_poll();
     duel_thinking_tick();
+    duel_numbers_frame();
     npc_chat_frame(scene);
 }
 static int duel_observer_install(void) {

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="80" viewBox="0 0 64 80">
+  <title>LP thousands</title>
+  <desc>Original geometric "k" (thousands) made for YO3 Revival, beside the LP counter's digits for a finite LP above 99,999 ("150k"). Use, modification and distribution in the project are permitted under the repository's MIT license. Drawn as the LP infinity sign: 12 pixel white strokes, a 4 pixel near-black outline, a sharp 75% black shadow offset 4 by 4 pixels.</desc>
+  <defs>
+    <path id="k" d="M 16,10 V 66 M 46,30 L 18,50 L 48,66"/>
+  </defs>
+  <g fill="none" stroke-linejoin="bevel">
+    <use href="#k" xlink:href="#k" transform="translate(4 4)" stroke="#000000" stroke-opacity="0.75" stroke-width="20"/>
+    <use href="#k" xlink:href="#k" stroke="#181818" stroke-width="20"/>
+    <use href="#k" xlink:href="#k" stroke="#FFFFFF" stroke-width="12"/>
+  </g>
+</svg>

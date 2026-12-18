@@ -24,9 +24,9 @@ int main(void) {
     yo3_numbers_short(100000, s); assert(!strcmp(s, "100k"));
     yo3_numbers_short(123999, s); assert(!strcmp(s, "123k"));
     yo3_numbers_short(999999, s); assert(!strcmp(s, "999k"));
-    yo3_numbers_short(1000000, s); assert(!strcmp(s, "1M"));
-    yo3_numbers_short(1599999, s); assert(!strcmp(s, "1.5M"));
-    yo3_numbers_short(9999998, s); assert(!strcmp(s, "9.9M"));
+    yo3_numbers_short(1000000, s); assert(!strcmp(s, "1000k"));
+    yo3_numbers_short(1599999, s); assert(!strcmp(s, "1599k"));
+    yo3_numbers_short(9999998, s); assert(!strcmp(s, "9999k"));
     yo3_numbers_short(19999998, s); assert(!strcmp(s, yo3_infinity));
     Yo3NumbersState fresh = {0}; st = fresh;
     Yo3Gfx edge[] = {text("setProp"), num(6), num(99999)};
@@ -87,7 +87,7 @@ int main(void) {
     assert(yo3_numbers_field("call", atk, 6, &path, &infinite) && !strcmp(path, "_root.current.txAtk") && infinite == 1);
     assert(yo3_numbers_field("call", plain, 3, &path, &infinite) && !strcmp(path, "_root.current.txAtk") && infinite == 0);
     assert(yo3_numbers_field("call", def, 3, &path, &infinite) && !strcmp(path, "_root.current.txDef") && infinite == 1);
-    assert(yo3_numbers_field("call", counting, 3, &path, &infinite) && infinite == 0); /* "9.9M" at the digits' size */
+    assert(yo3_numbers_field("call", counting, 3, &path, &infinite) && infinite == 0); /* "9999k" at the digits' size */
     assert(!yo3_numbers_field("call", org, 3, &path, &infinite) && !yo3_numbers_field("call", position, 4, &path, &infinite));
     assert(!yo3_numbers_field("call", other, 3, &path, &infinite) && !yo3_numbers_field("respond", atk, 6, &path, &infinite));
     /* Scaled up from 100 and back: the middle stays where it was. */
@@ -143,7 +143,7 @@ int main(void) {
     assert(yo3_panel_infinity("<font color=\"#20c820\">ATK 9999999</font>/DEF 19999998", panel, sizeof panel)
         && !strcmp(panel, "<font color=\"#20c820\">ATK \xe2\x88\x9e</font>/DEF \xe2\x88\x9e"));
     assert(!yo3_panel_infinity("ATK 2000/DEF 100", panel, sizeof panel) && !strcmp(panel, "ATK 2000/DEF 100"));
-    assert(yo3_panel_infinity("ATK 9999998/DEF ?", panel, sizeof panel) && !strcmp(panel, "ATK 9.9M/DEF ?"));
+    assert(yo3_panel_infinity("ATK 9999998/DEF ?", panel, sizeof panel) && !strcmp(panel, "ATK 9999k/DEF ?"));
     /* Numerronia: both short; a colour's six digits stay as they are. */
     assert(yo3_panel_infinity("ATK 100000/DEF 100000", panel, sizeof panel) && !strcmp(panel, "ATK 100k/DEF 100k"));
     assert(yo3_panel_infinity("<font color=\"#200000\">ATK 150000</font>/DEF 99999", panel, sizeof panel)
@@ -158,6 +158,40 @@ int main(void) {
     assert(yo3_panel_infinity_w(L"ATK 100000/DEF 10000", wpanel, 32) && !wcscmp(wpanel, L"ATK 100k/DEF 10000"));
     /* 16 bytes each, as the game's values. */
     assert(sizeof(Yo3Gfx) == 16);
-    puts("PASS: a field ATK or DEF beyond five digits reaches the movie as \xe2\x88\x9e or 100k, its originals as text giving its colour; setLp, the damage pop-up and the card panel are recognised");
+    /* The big number marker 0x5F7: a finite LP beyond five digits shows its thousands and a "k" while the counter is
+     * at its 99,999; a pop-up of ±99,999 after a change marker its thousands with a "k", kept while it counts, once. */
+    {
+        Yo3Big big; memset(&big, 0, sizeof big); int k;
+        uint32_t lp150[4] = { 1, 0, 150000, 0 }, lp_back[4] = { 1, 0, 0, 0 }, hit[4] = { 0, 1, 100000, 0 }, odd[4] = { 0, 7, 5, 0 };
+        assert(yo3_big_lp(&big, 1, 99999, &k) == 99999 && !k);
+        yo3_big_marker(&big, lp150);
+        assert(yo3_big_lp(&big, 1, 99999, &k) == 150 && k);
+        assert(yo3_big_lp(&big, 1, 52000, &k) == 52000 && !k);   /* counting below: the digits */
+        assert(yo3_big_lp(&big, 0, 99999, &k) == 99999 && !k);   /* the other side's own */
+        yo3_big_marker(&big, lp_back);
+        assert(yo3_big_lp(&big, 1, 99999, &k) == 99999 && !k);
+        yo3_big_marker(&big, odd);                                /* an unknown kind changes nothing */
+        assert(big.lp[0] == 0 && big.change[0] == 0);
+        yo3_big_marker(&big, hit);
+        assert(yo3_big_damage(&big, 0, 1, -99999, &k) == -100 && k == -1);
+        assert(yo3_big_damage(&big, 0, 2, -52000, &k) == -100 && k == -1); /* setDamage keeps it */
+        assert(yo3_big_damage(&big, 0, 3, 0, &k) == 0 && k == 0);
+        assert(yo3_big_damage(&big, 0, 1, -99999, &k) == -99999 && k == 0); /* used once: a real 99,999 is digits */
+        yo3_big_marker(&big, hit);
+        assert(yo3_big_damage(&big, 0, 1, 99999, &k) == 100 && k == 1);    /* a gain */
+        assert(yo3_big_damage(&big, 0, 1, -1000, &k) == -1000 && k == 0);  /* the next pop-up is its own */
+        yo3_big_marker(&big, hit);
+        assert(yo3_big_damage(&big, 0, 1, 100000, &k) == 100000 && k == 0); /* an ∞ one is the ∞ picture's */
+        /* Its place: after digit 0, by the anchor (NumberSprite.onFigureChanged), as high as a digit. */
+        Yo3PicPlace p = yo3_k_place("center", 3, 16, 2, 20, 80);
+        assert(p.x == 24 && p.y == 2 && p.scale == 25);
+        p = yo3_k_place("right", 4, 30, 0, 34, 136);
+        assert(p.x == 0 && p.scale == 25);
+        p = yo3_k_place("left", 4, 30, 0, 34, 136);
+        assert(p.x == 120);
+        p = yo3_k_place("center", 3, 15, 0, 34, 136);
+        assert(p.x == 22); /* int() of 22.5, as the movie's own */
+    }
+    puts("PASS: a field ATK or DEF beyond five digits reaches the movie as \xe2\x88\x9e or 100k, its originals as text giving its colour; setLp, the damage pop-up and the card panel are recognised; a big LP or change shows its thousands and a k");
     return 0;
 }

@@ -325,6 +325,18 @@ pub const THINKING: u32 = 0x5F5;
 /// (`tools/mod/hand-roulette.h`) runs the hand's hover frame along that player's hand `rounds` times, a card every
 /// 70 ms, and stops it on the card at `index`, holding the duel's commands meanwhile; the card's lock-on follows.
 pub const ROULETTE: u32 = 0x5F6;
+/// The big number marker {side, kind, amount, 0}, an engine command no stock dispatcher handles: what the LP counter or
+/// the damage pop-up stands for when it is a finite number beyond their five digits, which the connection DLL
+/// (`tools/mod/duel-numbers.h`) shows short ("100k"), as the field shows such an ATK. [`BIG_LP`]: the side's LP is
+/// `amount` (0: back within 99,999, or ∞), sent after the commands that set it (the counter itself stops at 99,999).
+/// [`BIG_CHANGE`]: the next pop-up's change is `amount` in size (its sign the pop-up's: it shows ±99,999), sent before it.
+pub const BIG_NUMBER: u32 = 0x5F7;
+pub const BIG_LP: u32 = 0;
+pub const BIG_CHANGE: u32 = 1;
+/// Whether an LP or a change is beyond the client's five digits but finite: what [`BIG_NUMBER`] tells the DLL.
+pub fn big(value: i64) -> bool {
+    value.abs() > LP_SHOWN_MAX && value.abs() < INFINITY_FROM
+}
 
 /// What to do with an engine prompt.
 #[derive(Debug, PartialEq)]
@@ -722,11 +734,21 @@ impl Translator {
     }
 
     /// The duel's start with both players at `lp`: start, then set LP for each side (the client's player first).
-    pub fn opening(&mut self, lp: u32) -> [Message; 3] {
+    pub fn opening(&mut self, lp: u32) -> Vec<Message> {
         self.lp = [lp as i64; 2];
         self.start_lp = lp as i64;
-        let lp = shown_lp(lp as i64) as u32;
-        [command(cmd::DUEL_START, [0; 4]), command(cmd::SET_LP, [CLIENT, lp, 0, 0]), command(cmd::SET_LP, [CPU, lp, 0, 0])]
+        let shown = shown_lp(lp as i64) as u32;
+        let mut out = vec![command(cmd::DUEL_START, [0; 4]), command(cmd::SET_LP, [CLIENT, shown, 0, 0]), command(cmd::SET_LP, [CPU, shown, 0, 0])];
+        if big(lp as i64) {
+            out.extend([CLIENT, CPU].map(|side| command(BIG_NUMBER, [side, BIG_LP, lp, 0])));
+        }
+        out
+    }
+
+    /// The [`BIG_NUMBER`] marker after a side's LP moved from `before` to `after`, when either is a finite number beyond
+    /// the counter's five digits.
+    fn big_lp(side: u32, before: i64, after: i64) -> Option<Message> {
+        (big(before) || big(after)).then(|| command(BIG_NUMBER, [side, BIG_LP, if big(after) { after as u32 } else { 0 }, 0]))
     }
 
     /// Adds each side's extra deck (CARD_Prop rows) to the card table at the extra deck zone, after the main decks:

@@ -2255,6 +2255,17 @@ program adds the core's LP as an LPUPDATE after a step's last change whenever a 
 (`session.rs` `add_lp_beyond_the_client`; `tests/manga_gods.rs` `mystik_wok_on_geh`). Without the DLL (an older one) the
 counter clamps 100000 to 99999, as before. **Confirmed** live under Wine (2026-11-25).
 
+A finite LP or change beyond five digits is told to the DLL by our big number marker **0x5F7** {side, kind, amount}
+(`translate::BIG_NUMBER`, an engine command no stock dispatcher handles, since 2026-12-18): kind 0 (`BIG_LP`) the side's
+LP, after the commands that set it (at the duel's start, each change and each LPUPDATE where the LP was or is a finite
+number above 99999; 0 once it is within five digits again, or ∞); kind 1 (`BIG_CHANGE`) the size of the next pop-up's
+change, before its CHANGE_LP, when it is finite and above 99999. The DLL shows "150k" in the counter and "-100k" in the
+pop-up ([client internals](client-internals.md#numbers-in-the-duel-lp-and-atk-investigated-2026-11-24)); an older DLL
+passes it to the game, which ignores it. Contract tests: `translate_contract.rs`
+`a_finite_lp_beyond_five_digits_is_told_to_the_dll_by_the_big_number_marker`, and the marker in
+`lp_beyond_99999_stays_infinite_until_it_falls_below` and `an_lp_change_beyond_99999_reaches_the_client_as_99999`.
+**Confirmed** live under Wine (2026-12-18: "150k" LP, Mystik Wok's "100k" gain, "250k").
+
 A change itself is sent as at most ±99999 (`translate_contract.rs` `an_lp_change_beyond_99999_reaches_the_client_as_99999`):
 a larger one froze the duel (live, 2026-11-24: Mystik Wok's +9,999,999 froze an NPC duel for over three minutes). The
 LP counter runs at most 240 frames, so it was not the count but the shown change's damage display (`showDamage`) that

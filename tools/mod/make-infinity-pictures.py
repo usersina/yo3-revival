@@ -5,6 +5,7 @@ infinity-pictures.h, and shows them where the game's own digits have no ∞:
   lp-infinity.png            the LP disc, for ∞ LP (in place of the LP counter's five digits)
   damage-infinity-loss.png   the damage pop-up of an ∞ loss ("-∞", red as the game's loss digits)
   damage-infinity-gain.png   the damage pop-up of an ∞ gain ("∞", cyan as the game's gain digits)
+  k-lp.png, k-damage-loss.png, k-damage-gain.png   the "k" after those digits for a finite number above 99,999 ("150k")
 
 and, into type-pictures.h, the Types the game never had (tools/mod/new-types.h):
 
@@ -34,6 +35,9 @@ PICTURES = [
     ("lp-infinity.png", "yo3_lp_infinity_png", "YO3_LP_INFINITY_W", "YO3_LP_INFINITY_H"),
     ("damage-infinity-loss.png", "yo3_damage_loss_png", "YO3_DAMAGE_LOSS_W", "YO3_DAMAGE_LOSS_H"),
     ("damage-infinity-gain.png", "yo3_damage_gain_png", "YO3_DAMAGE_GAIN_W", "YO3_DAMAGE_GAIN_H"),
+    ("k-lp.png", "yo3_k_lp_png", "YO3_K_LP_W", "YO3_K_LP_H"),
+    ("k-damage-loss.png", "yo3_k_loss_png", "YO3_K_LOSS_W", "YO3_K_LOSS_H"),
+    ("k-damage-gain.png", "yo3_k_gain_png", "YO3_K_GAIN_W", "YO3_K_GAIN_H"),
 ]
 TYPE_PICTURES = [
     ("type-illusion.png", "yo3_type_illusion_png", "YO3_TYPE_ILLUSION_W", "YO3_TYPE_ILLUSION_H"),
