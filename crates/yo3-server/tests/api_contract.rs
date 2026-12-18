@@ -183,6 +183,54 @@ fn card_tags_lists_a_players_tagged_cards_they_still_own() {
 }
 
 #[test]
+fn tag_card_tags_a_players_owned_card_as_the_chat_does_and_ace_moves() {
+    // The host's `tag-card` (api/tags.rs), on the data folder: every owned artwork, Ace on a monster only and one card,
+    // `off` takes a tag off, the retry of a request ID answers from its receipt.
+    use yo3_server::gifts::{Card, Gifts};
+    let dir = std::env::temp_dir().join(format!("yo3-tag-card-op-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    yo3_server::store::initialize(&dir).unwrap();
+    let mut d = yo3_server::accounts::Directory::open(vec![], &dir.join("accounts.json")).unwrap();
+    d.add_account(&["Yugi".into()]).unwrap();
+    let id = d.player_id_named("Yugi").unwrap();
+    let accounts = std::sync::Arc::new(std::sync::Mutex::new(d));
+    let settings = std::sync::Arc::new(yo3_server::settings::Live::open(None, vec![]).unwrap());
+    let card = |row, cid, art, name: &str| Card { row, cid, art, name: name.into(), description: String::new() };
+    let mut world = yo3_server::front::World::new(vec![]);
+    world.card_kinds.extend([(4007, 0), (4041, 0), (4844, 13)]);
+    let mut a = api::Api::new(accounts.clone(), settings, Some(dir.clone()), std::path::PathBuf::new(), "server").with_gifts(Gifts { cards: vec![
+        card(816, 4007, 1, "Blue-Eyes White Dragon"), card(817, 4007, 2, "Blue-Eyes White Dragon"),
+        card(900, 4041, 1, "Dark Magician"), card(950, 4844, 1, "Pot of Greed"), card(960, 5017, 1, "Command Knight"),
+    ], recipes: vec![] });
+    a.world = Some(std::sync::Arc::new(world));
+    for (cid, art) in [("4007", 1), ("4007", 2), ("4041", 1), ("4844", 1)] {
+        a.apply(&Op::GiveCards { player: "Yugi".into(), card: cid.into(), art: Some(art), count: Some(1) }, "host").unwrap();
+    }
+    let tag = |card: &str, tag: &str, off: bool| Op::TagCard { player: Some("Yugi".into()), card: card.into(), tag: tag.into(), off };
+    let v = a.apply(&tag("blue-eyes white dragon", "ace", false), "host").unwrap();
+    assert_eq!(v["message"], "Blue-Eyes White Dragon now has Ace.", "{v}");
+    let kept = yo3_server::card_tags::CardTags::at(&dir).of(id).unwrap();
+    assert_eq!((kept.get(&816), kept.get(&817)), (Some(&32), Some(&32)), "every artwork the player owns");
+    let v = a.apply(&tag("Dark Magician", "ace", false), "host").unwrap();
+    assert_eq!(v["message"], "Dark Magician now has Ace. Ace moved from Blue-Eyes White Dragon: a player has one.", "{v}");
+    a.apply(&tag("dark magician", "destiny", false), "host").unwrap();
+    a.apply(&tag("4844", "trump", false), "host").unwrap();
+    let e = a.apply(&tag("Pot of Greed", "ace", false), "host").unwrap_err();
+    assert!(e.contains("Ace is a monster, and Pot of Greed isn't one"), "{e}");
+    let e = a.apply(&tag("Command Knight", "destiny", false), "host").unwrap_err();
+    assert!(e.contains("Yugi doesn't own Command Knight"), "{e}");
+    let e = a.apply(&tag("Pot", "joker", false), "host").unwrap_err();
+    assert!(e.contains("isn't a tag"), "{e}");
+    let v = a.apply(&tag("dark magician", "ace", true), "host").unwrap();
+    assert_eq!(v["message"], "Dark Magician now has Destiny.", "{v}");
+    let listed = a.apply(&Op::CardTags { player: Some("Yugi".into()) }, "host").unwrap();
+    assert_eq!(listed["message"], "Dark Magician: Destiny\nPot of Greed: Trump", "{listed}");
+    assert!(tag("x", "a", false).changes());
+    yo3_server::store::close(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn an_admin_gives_cards_artworks_and_recipes_and_a_moderator_cannot() {
     use yo3_server::gifts::{Card, Gifts, Recipe};
     let settings = std::sync::Arc::new(yo3_server::settings::Live::open(None, vec![]).unwrap());

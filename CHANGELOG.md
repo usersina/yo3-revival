@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Hosts can tag a player's cards**: `yo3-server tag-card CARD TAG --player NAME` puts Destiny, Ace, Trump or Tag A–D
+  on one of their cards as the chat's `tag` does, even with the server stopped (`--off` takes it off).
+
 ## v0.1.67 (2026-12-18)
 
 - **A stronger Slifer deck** (Official tab, anime cards on): Ultimate Divine-Beast brings Slifer back from the Graveyard

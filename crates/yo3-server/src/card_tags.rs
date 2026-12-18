@@ -209,8 +209,9 @@ impl CardTags {
     pub fn write(&mut self, player: u32, changed: &BTreeMap<u16, u8>) -> io::Result<()> {
         match &self.dir {
             Some(dir) => {
+                // A savepoint, so a write inside `store::together` (the admin's `tag-card`) joins its transaction.
                 let mut conn = crate::store::hold(dir)?;
-                let tx = conn.transaction().map_err(crate::store::sql)?;
+                let tx = conn.savepoint().map_err(crate::store::sql)?;
                 for (&row, &mask) in changed {
                     if mask & BITS == 0 {
                         tx.execute("DELETE FROM card_tags WHERE player_id=?1 AND row=?2", rusqlite::params![player, row]).map_err(crate::store::sql)?;

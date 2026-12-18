@@ -193,6 +193,16 @@ pub enum Admin {
     CardTags {
         player: Option<String>,
     },
+    /// Tag one of PLAYER's cards (the first player when none) as the chat's `tag CARD TAG` does: CARD a name or Konami
+    /// id, TAG destiny, ace, trump or a-d (every artwork the player owns; Ace is one monster and Trump one card, so
+    /// tagging another moves them). `--off` takes the tag off. Works with the server stopped too.
+    TagCard {
+        card: String,
+        tag: String,
+        #[arg(long)] player: Option<String>,
+        #[arg(long)] off: bool,
+        #[arg(long)] request_id: Option<String>,
+    },
     /// List a player's decks (the first player when none): name and main, Extra and side deck sizes.
     Decks {
         player: Option<String>,

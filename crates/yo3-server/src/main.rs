@@ -84,6 +84,7 @@ fn operation(command: &Admin) -> anyhow::Result<Option<Op>> {
         Admin::GiveRecipe { player, deck, cards, .. } => Op::GiveRecipe { player: player.clone(), deck: deck.clone(), cards: *cards },
         Admin::Recipes => Op::Recipes,
         Admin::CardTags { player } => Op::CardTags { player: player.clone() },
+        Admin::TagCard { card, tag, player, off, .. } => Op::TagCard { player: player.clone(), card: card.clone(), tag: tag.clone(), off: *off },
         Admin::Decks { player } => Op::Decks { player: player.clone() },
         Admin::PlayerBanlists { player } => Op::PlayerBanlist { player: player.clone(), request: serde_json::json!({ "op": "banlists" }) },
         Admin::ImportBanlist { file, player, name } => {
@@ -239,7 +240,7 @@ fn admin(a: &Args, command: Admin, game_dir: PathBuf) -> anyhow::Result<()> {
         | Admin::DeleteAccount { request_id, .. } | Admin::Kick { request_id, .. } | Admin::Ban { request_id, .. } | Admin::Restrict { request_id, .. } | Admin::Lift { request_id, .. }
         | Admin::Mute { request_id, .. } | Admin::Unmute { request_id, .. } | Admin::SignOut { request_id, .. }
         | Admin::Set { request_id, .. } | Admin::Reset { request_id, .. } | Admin::Maintenance { request_id, .. }
-        | Admin::GiveCards { request_id, .. } | Admin::UnlockCards { request_id, .. } | Admin::ImportDeck { request_id, .. } | Admin::RenameDeck { request_id, .. } | Admin::DeleteDeck { request_id, .. } | Admin::GiveRecipe { request_id, .. } | Admin::GrantTitle { request_id, .. }
+        | Admin::GiveCards { request_id, .. } | Admin::UnlockCards { request_id, .. } | Admin::ImportDeck { request_id, .. } | Admin::RenameDeck { request_id, .. } | Admin::DeleteDeck { request_id, .. } | Admin::TagCard { request_id, .. } | Admin::GiveRecipe { request_id, .. } | Admin::GrantTitle { request_id, .. }
         | Admin::AddAccount { request_id, .. } | Admin::Key { request_id, .. } | Admin::Profile { request_id, .. }
         | Admin::AddPlayer { request_id, .. } | Admin::Rename { request_id, .. } | Admin::SetCountry { request_id, .. } | Admin::SetRole { request_id, .. }
         | Admin::SetProvider { request_id, .. } | Admin::ClearProvider { request_id } | Admin::SaveProvider { request_id, .. } | Admin::UseProvider { request_id, .. }
