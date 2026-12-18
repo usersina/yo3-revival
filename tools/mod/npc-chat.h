@@ -1,5 +1,6 @@
 #ifndef YO3_NPC_CHAT_H
 #define YO3_NPC_CHAT_H
+#include "npc-chat-logic.h"
 /* An NPC duel's chat gets the Opponent tab, as a duel between players has. The duel scene's first step (0x50FC00)
  * opens it, ChatWindow's tab switch (vtable +0x50, 0x439BF0, thiscall (window, tab, on): tab 2 is the partner slot's
  * Opponent, beside the room's tab and its TRADE), only when MainGamen +0x808 is 0 and the duel's kind (+0x94) is 2: never
@@ -43,10 +44,10 @@ static void *npc_chat_scene;    /* the duel scene it was opened for */
 __asm__(".text\n\t.globl _npc_chat_colour\n_npc_chat_colour:\n\t"
         "popl %eax\n\t"
         "testl %ebx,%ebx\n\tjnz 1f\n\t"
-        "cmpl $120,0x3c(%esp)\n\tjb 1f\n\t"
-        "cmpl $1000,0x3c(%esp)\n\tja 1f\n\t"
         "cmpl $4,0x48(%esp)\n\tje 2f\n\t"
-        "cmpl $5,0x48(%esp)\n\tjne 1f\n"
+        "cmpl $5,0x48(%esp)\n\tjne 1f\n\t"
+        "cmpl $120,0x3c(%esp)\n\tjb 1f\n\t"
+        "cmpl $1000,0x3c(%esp)\n\tja 1f\n"
         "2:\n\tmovl $11,%ebx\n"
         "1:\n\tsubl $0x1c,%esp\n\tmovl %esp,%ecx\n\tjmp *%eax");
 void npc_chat_colour(void);
@@ -102,17 +103,24 @@ void npc_chat_partner_tab(void *scene) {
 
 /* Each duel scene update (duel-observer.h). */
 void npc_chat_frame(void *scene) {
+    static unsigned frames;
     if(npc_chat_partners && npc_chat_window) npc_chat_name_partners();
-    if(scene==npc_chat_scene) return;
+    int fresh=scene!=npc_chat_scene;
     npc_chat_scene=scene;
+    if(!yo3_npc_chat_check_due(fresh,&frames)) return;
     BYTE *main=*(BYTE **)game_address(0x82d2bc);
-    if(!main || !*(DWORD *)(main+0x808) || tag_replaying()) return;
+    if(!main) return;
+    DWORD npc=*(DWORD *)(main+0x808);
+    if(!yo3_npc_chat_wanted(npc,*(DWORD *)(main+0x94),tag_replaying())) return;
     void *window=npc_chat_find();
     if(!window) return;
+    /* Not just on a new scene: two duels in a row can reuse the scene's address, and the game closes the tab with its
+     * own resets. The slot is looked at again every few updates, and a tab someone else holds is left alone. */
+    if(!yo3_npc_chat_slot_free(*((BYTE *)window+0xec))) return;
     npc_chat_tab(window,YO3_CHAT_TAB_OPPONENT,1);
-    if(*(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)<0) *(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)=0;
+    if(npc && *(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)<0) *(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)=0;
     npc_chat_window=window;
-    char line[80]; snprintf(line,sizeof line,"[YO3 MOD] npc chat: the Opponent tab (NPC %lu)\r\n",(unsigned long)*(DWORD *)(main+0x808));
+    char line[96]; snprintf(line,sizeof line,"[YO3 MOD] chat: the Opponent tab (%s %lu)\r\n",npc?"NPC":"players",(unsigned long)npc);
     starter_log(line);
 }
 

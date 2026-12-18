@@ -15,6 +15,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **The Opponent chat tab stays**: in a duel against an NPC or another player, the Opponent tab is checked while you
+  duel and put back if it went missing (it could be absent in the second of two duels in a row). The opponent's name
+  in a duel between players is red, as an NPC's already was.
 - **Huge numbers read right**: an ATK, DEF, LP or damage above 99,999 that isn't infinite shows in thousands ("100k",
   "250k") on the field, in the card panel, in the LP disc and in the damage pop-up, instead of ∞ or 99999. ∞ is kept
   for true infinity. A pop-up between two such LPs no longer vanishes at once.
