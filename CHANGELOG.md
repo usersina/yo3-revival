@@ -25,6 +25,13 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **NPCs that talk back see the duel**: when a language-model NPC answers what you type, it now knows the table (life
   points, fields, hands, what just happened) and may choose not to answer at all, or just "...", as a real opponent would.
   Your face-down cards and hand stay hidden from it.
+- **Tag duels: the partner no longer stands stiffly behind**: your opponents' partner (and yours) no longer stands
+  frozen behind the leader in every turn cut-in, and a partner's own cut-in no longer shows a second copy of them behind
+  them. After a duel the partner now appears together with their leader on Kaiba Corporation's screen, not alone on a
+  black screen first, and Kaiba's character list no longer flashes when a Hall duel starts.
+- **Tag duels: the partners have their say when it ends**: when a tag duel is won or lost, both opponents (the leader
+  and their partner, in the Opponent tab) and your own partner (in the Partner tab) say their line, not only whoever
+  happened to be playing.
 - **Huge numbers read right**: an ATK, DEF, LP or damage above 99,999 that isn't infinite shows in thousands ("100k",
   "250k") on the field, in the card panel, in the LP disc and in the damage pop-up, instead of ∞ or 99999. ∞ is kept
   for true infinity. A pop-up between two such LPs no longer vanishes at once.

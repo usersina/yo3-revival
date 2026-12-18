@@ -1079,6 +1079,15 @@ the player's side that is also what keeps it safe: other code reads the player b
 `0x4F818D`) and the opponent's lines name it ("@@s"), and none of that sees the partner. The player's partner gets
 the NPC cut-in background (`cutin_bg_npc%02d`) and the frequency option stays `my_effect`. Any NPC id works, custom
 ones too. Checked live (2026-12-01): Joey's turns play his model, motions and lines, Mai's on the player's side hers.
+**An idle partner is put away.** The duel's cut-ins draw every model of DuelManager's scene whatever its state (the stock
+models hide themselves between cut-ins), so a partner made in the setup stood in its first posture (`+0x58(0x12)`) in
+every cut-in, stiff beside the performing model: Joey behind each of Kaiba's cut-ins and, in his own, a second Joey
+behind the one performing (live, 2026-12-18, `tag-duel.h`). The partner's update (`+0xD0`, the game's `0x4E4180` first)
+now puts its scene node (`+0x90`, node vtable `+0x70` setPosition) far away (100000, 0, 0) unless it is the model whose
+cut-in started last (the models' `+0x58`, which the DLL already hooks: `tag_performing`), and brings it back to the
+origin when its own cut-in starts. After the duel the partner's Kaiba Corporation model is shown only with the leader's
+(its update, `tag-hall.h`): it was shown at the leader's first line, before the leader's model and the scene's picture
+came up, and stood alone on black for about two seconds, then alone on the screen.
 The game's own 2D figure mode (`showCharacter`, `npcFigure`) is code without a clip: the movie no longer has it.
 
 **Your decks.** The game keeps the player's decks in FileManager (`*0x82D2C8`): a `std::map<std::string, YO3Deck *>`
