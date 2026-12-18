@@ -260,6 +260,7 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Return of the Dragon Lords | A second Monster Reborn for the big Dragons, which already have the most support. |
 | Dragon Shrine | Searches that every deck of their kind runs. |
 | Fiend's Sanctuary | Its anime version's Token has the opponent's LP as ATK and may attack at once: alone, it wins on an empty field. |
+| Frightfur Tiger | Destroys a card for each Fusion Material when Fusion Summoned: one Polymerization can clear a field. |
 
 ## Semi-Limited (2)
 
@@ -321,6 +322,7 @@ Strong but fair cards that would warp duels at three.
 | Magician's Library | Anime-only: any Spell from the Deck, so a second copy of every Limited one. |
 | Spell Books from the Pot | Anime-only: three cards for both players. |
 | Card of Compensation | Anime-only: two cards for one discarded. |
+| Frightfur Patchwork | An Edge Imp and Polymerization from the Deck for one card: the plus-one every Frightfur deck opens with. |
 
 ## Free, though other lists restrict them
 

@@ -15,6 +15,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Sora's Frightfurs**: 44 cards from the ARC-V anime's Fusion deck, every Fluffal, Edge Imp and Frightfur that plays
+  without Pendulum, with Toy Vendor and Suture Rebirth. Revival Season allows two Frightfur Patchwork and one Frightfur
+  Tiger. No pack holds them yet: a host can give them.
 - **Hosts can tag a player's cards**: `yo3-server tag-card CARD TAG --player NAME` puts Destiny, Ace, Trump or Tag A–D
   on one of their cards as the chat's `tag` does, even with the server stopped (`--off` takes it off).
 

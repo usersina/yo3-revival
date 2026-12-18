@@ -442,6 +442,15 @@ What each rule brought, and what it left out:
   Paranoia, Ahrima and Dark Eye Nightmare, tested in `tests/waking_dragons.rs` (32 scenarios). Two of the deck's
   passcodes (26511269, 63250533) are newer than the pinned data. A deck the owner imports is the way to find such cards:
   `--find-file` on its passcodes lists what is missing.
+- **After 5D's, batch 1 (2026-12-18):** the owner widened the scope to the later anime's printed decks that play
+  without Xyz, Pendulum or Link, one deck per batch. A survey of every later EDOPro set code (the cards the client can
+  show, and how many of their scripts use those mechanics) put the Fusion, Synchro and Ritual decks of the ARC-V anime
+  first. Batch 1 is Sora's: every Fluffal, Edge Imp and Frightfur card and their supporters (Toy Vendor, Suture Rebirth,
+  Fusion Fright Waltz), 44 cards as rows 8258-8301 ("Post-5D's batch 1: Frightfur (Sora, ARC-V)"). Left out: Edge Imp
+  Cotton Eater, Fluffal Angel and Frightfur Meister (Pendulum Monsters). Five scripts `--find` noted read their own
+  chosen target, which always exists (`--checked`). Tested in `tests/frightfur.rs` (23 scenarios: the searches, each way
+  the deck Fusion Summons, its revives and the Fusion Monsters' effects); Revival Season limits Frightfur Patchwork to
+  two and Frightfur Tiger to one. No pack holds them yet.
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

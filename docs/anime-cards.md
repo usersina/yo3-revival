@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 875 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 898 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -580,6 +580,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Deep-Eyes White Dragon | 511247010 |  |
 | Demiurge Ema | 511000609 | names other anime cards |
 | Des Feral Imp | 511002513 |  |
+| Designer Frightfur | 511050010 |  |
 | Destiny End Dragoon | 511002195 |  |
 | Destiny Hero - Blade Master | 511027000 |  |
 | Destiny Hero - Captain Tenacious | 511018024 |  |
@@ -652,6 +653,9 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Earthbound Wave | 511013025 |  |
 | Ecole de Zone | 513000084 | makes Mask Token; names other anime cards |
 | Ectoplasmer | 511003218 |  |
+| Edge Imp Frightfuloid | 511027455 |  |
+| Edge Imp Sabres | 810000111 |  |
+| Edge Imp Saw | 810000105 |  |
 | Egyptian God Slime | 511000285 |  |
 | Einroid | 511002242 | names other anime cards |
 | Electromagnetic Turtle | 511002957 |  |
@@ -700,6 +704,11 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Flame Swordsman | 511001128 |  |
 | Flash Fusion | 100000471 |  |
 | Flint Cragger | 511000527 |  |
+| Fluffal Bear | 511050001 |  |
+| Fluffal Leo | 511050002 |  |
+| Fluffal Octopus | 511050003 |  |
+| Fluffal Sheep | 810000097 |  |
+| Fluffal Wings | 511001279 |  |
 | Fog King | 511001783 | names other anime cards |
 | Foolish Burial | 511001056 |  |
 | Formula Synchron | 511001963 |  |
@@ -710,7 +719,18 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Fortune Lady Light | 511021000 |  |
 | Fortune Lady Water | 511247003 |  |
 | Fossil Dyna Pachycephalo | 511024011 |  |
+| Frightfur Bear | 511002018 |  |
+| Frightfur Chimera | 810000109 |  |
+| Frightfur Factory | 810000098 |  |
+| Frightfur Fusion | 810000106 |  |
+| Frightfur Kraken | 511009165 |  |
+| Frightfur Leo | 810000110 |  |
+| Frightfur March | 511003004 | names other anime cards |
+| Frightfur Sabre-Tooth | 511002228 |  |
+| Frightfur Sanctuary | 511002652 |  |
+| Frightfur Sheep | 511050004 |  |
 | Full Moon Mirror | 511000919 | names other anime cards |
+| Fusion Fright Waltz | 511002221 |  |
 | Future Fusion | 513000094 |  |
 | Gabrion, the Timelord | 513000043 | names other anime cards |
 | Gadget Box | 511001301 |  |
@@ -1116,6 +1136,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Superheavy Samurai Ninja Sarutobi | 511009065 |  |
 | Supersonic Skull Flame | 511001202 |  |
 | Survival Instinct | 511600441 |  |
+| Suture Rebirth | 810000103 |  |
 | Swords of Burning Light | 511002751 |  |
 | Swordstalker | 810000114 |  |
 | Synchro Material | 511002750 |  |
@@ -1165,6 +1186,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Torrential Tribute | 511310007 |  |
 | Totem Pole | 511000202 |  |
 | Tour of Doom | 511011004 |  |
+| Toy Parade | 511003210 |  |
+| Toy Vendor | 511600381 |  |
 | Tragedy | 511008009 |  |
 | Trap Eater | 511013002 |  |
 | Trap Hole of Spikes | 511001121 |  |
@@ -1289,7 +1312,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (5,989 of 6,918 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1659,6 +1682,7 @@ Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no
 | D.D. Destroyer | added card (#75) |
 | Daigusto Falcos | added card (#75) |
 | Daigusto Laplampilica | added card (#75) |
+| Dangerous Frightfur Nightmary | added card (#75) |
 | Dangers of the Divine | added card (#75) |
 | Dark Armed Dragon Punisher | added card (#75) |
 | Dark Beckoning Beast | added card (#75) |
@@ -1791,6 +1815,9 @@ Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no
 | Earthbound Immortal Red Nova | added card (#75) |
 | Eclipse Wyvern | added card (#75) |
 | Edea the Heavenly Squire | added card (#75) |
+| Edge Imp Chain | added card (#75) |
+| Edge Imp Scythe | added card (#75) |
+| Edge Imp Tomahawk | added card (#75) |
 | Ehther the Heavenly Monarch | added card (#75) |
 | Eidos the Underworld Monarch | added card (#75) |
 | Eidos the Underworld Squire | added card (#75) |
@@ -1900,6 +1927,14 @@ Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no
 | Flame Swordsdance | added card (#75) |
 | Flame Swordsrealm | added card (#75) |
 | Flavian - Colosseum of the Gladiator Beasts | added card (#75) |
+| Fluffal Cat | added card (#75) |
+| Fluffal Crane | added card (#75) |
+| Fluffal Dog | added card (#75) |
+| Fluffal Dolphin | added card (#75) |
+| Fluffal Mouse | added card (#75) |
+| Fluffal Owl | added card (#75) |
+| Fluffal Penguin | added card (#75) |
+| Fluffal Rabbit | added card (#75) |
 | Focused Aquamirror | added card (#75) |
 | Forbidden Droplet | added card (#75) |
 | Force Resonator | added card (#75) |
@@ -1926,6 +1961,14 @@ Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no
 | Fossil Warrior Skull Knight | added card (#75) |
 | Fragment Fusion | added card (#75) |
 | Freezing Chains of the Ice Barrier | added card (#75) |
+| Frightfur Cruel Whale | added card (#75) |
+| Frightfur Daredevil | added card (#75) |
+| Frightfur Jar | added card (#75) |
+| Frightfur Patchwork | added card (#75) |
+| Frightfur Reborn | added card (#75) |
+| Frightfur Repair | added card (#75) |
+| Frightfur Tiger | added card (#75) |
+| Frightfur Wolf | added card (#75) |
 | Frost Blast of the Monarchs | added card (#75) |
 | Frost Tiger | added card (#75) |
 | Frozen Domain of the Ice Barrier | added card (#75) |
@@ -2409,6 +2452,7 @@ Every other card of the game (5,968 of 6,874 in `engine/anime/cards.tsv`) has no
 | Parasite Paranoid | added card (#75) |
 | Parl, Hermit of Dark World | added card (#75) |
 | Particle Fusion | added card (#75) |
+| Patchwork Fluffal | added card (#75) |
 | Penguin Ninja | added card (#75) |
 | Pennant of Revolution | added card (#75) |
 | Peropero Cerperus | added card (#75) |
