@@ -312,7 +312,7 @@ Deck card.
   keep their printed effects. The Yokai filter is still available in Edit Deck, but Type declaration in a duel only offers
   Yokai when **Anime cards** is on.
 - **The Egyptian Gods and Skill Drain.** Skill Drain negates the Gods that are already on the field until the end of that turn
-  (Ra's ATK is 0 for the rest of it), then they come back although Skill Drain stays face up. A God summoned while Skill Drain is
+  (Slifer's and Ra's ATK is the God itself, as a printed one: Skill Drain does not take it, and the field shows it white), then they come back although Skill Drain stays face up. A God summoned while Skill Drain is
   face up is not affected, until the next Skill Drain is activated: each activation negates the Gods on the field for
   that turn. Every other monster stays negated.
 - **Cards without an anime version**, the ones kept on purpose (Temple of the Kings, Time Wizard and Thousand Dragon: their anime

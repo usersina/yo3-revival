@@ -449,9 +449,9 @@ fn skill_drain_negates_the_gods_on_the_field_until_the_turn_ends() {
         assert!(normal > 0 && s.attack_of(0, god) == Some(normal), "{god} has its ATK, {normal}: {}", s.context());
         activate(&mut s, SKILL_DRAIN);
         assert_eq!(s.count(0, "szone", SKILL_DRAIN), 1, "Skill Drain is face-up: {}", s.context());
-        let negated = s.attack_of(0, god).expect("the God is on the field");
-        assert!(negated <= 0, "{god}: its effects are negated at once, so the ATK that its effects give is gone: {negated} ({})", s.context());
-        // The next own turn: Skill Drain is still face-up and the God has its effects back.
+        // The God's ATK is the God itself, like a printed one: Skill Drain does not take it.
+        assert_eq!(s.attack_of(0, god), Some(normal), "{god}: its ATK stays under Skill Drain: {}", s.context());
+        // The next own turn: Skill Drain is still face-up and the God's ATK is what it was.
         next_own_turn(&mut s);
         assert_eq!(s.count(0, "szone", SKILL_DRAIN), 1);
         assert_eq!(s.attack_of(0, god), Some(god_atk(&s, god)), "{god}: back from the next turn: {}", s.context());
@@ -461,13 +461,13 @@ fn skill_drain_negates_the_gods_on_the_field_until_the_turn_ends() {
 }
 
 #[test]
-fn ras_atk_is_zero_for_the_rest_of_the_turn_under_skill_drain_and_the_total_again_after() {
+fn ras_atk_stays_the_total_under_skill_drain_before_and_after() {
     let Some(mut s) = gods_duel(true, RA) else { return };
     s.run(&[SetSpell(SKILL_DRAIN), Summon(WARWOLF), Summon(WARWOLF), Summon(WARWOLF), Summon(RA)]).unwrap();
     assert_eq!(s.attack_of(0, RA), Some(6000), "the three Tributes' ATK: {}", s.context());
     activate(&mut s, SKILL_DRAIN);
-    assert_eq!(s.attack_of(0, RA), Some(0), "0 for the rest of the turn: {}", s.context());
-    // Still 0 in the Battle Phase of that turn, then the total back at the start of the next own turn.
+    assert_eq!(s.attack_of(0, RA), Some(6000), "the total, Skill Drain does not take it: {}", s.context());
+    // Still the total in the Battle Phase of that turn, and at the start of the next own turn.
     next_own_turn(&mut s);
     assert_eq!(s.attack_of(0, RA), Some(6000), "{}", s.context());
     clean(&s);
@@ -574,7 +574,7 @@ fn ras_exact_total_comes_back_after_skill_drain() {
     s.run(&[SetSpell(SKILL_DRAIN), Summon(WARWOLF), Summon(HEDGEHOG), Summon(WARWOLF), Summon(RA)]).unwrap();
     assert_eq!(s.attack_of(0, RA), Some(4800), "{}", s.context());
     activate(&mut s, SKILL_DRAIN);
-    assert_eq!(s.attack_of(0, RA), Some(0), "{}", s.context());
+    assert_eq!(s.attack_of(0, RA), Some(4800), "{}", s.context());
     next_own_turn(&mut s);
     assert_eq!(s.attack_of(0, RA), Some(4800), "the exact total: {}", s.context());
     next_own_turn(&mut s);
@@ -607,12 +607,12 @@ fn a_second_skill_drain_negates_a_god_again_for_its_turn() {
         let Some(mut s) = start(true, [(&deck(&hand, &[god]), &[]), (&passive(), &[])]) else { return };
         s.run(&[SetSpell(SKILL_DRAIN), SetSpell(SKILL_DRAIN), Summon(WARWOLF), Summon(WARWOLF), Summon(WARWOLF), Summon(god)]).unwrap();
         activate(&mut s, SKILL_DRAIN);
-        assert!(s.attack_of(0, god).is_some_and(|a| a <= 0), "{god}: the first copy negates it: {}", s.context());
+        assert_eq!(s.attack_of(0, god), Some(god_atk(&s, god)), "{god}: the first copy leaves its ATK: {}", s.context());
         next_own_turn(&mut s);
         assert_eq!(s.attack_of(0, god), Some(god_atk(&s, god)), "{god}: back: {}", s.context());
         activate(&mut s, SKILL_DRAIN);
         assert_eq!(s.count(0, "szone", SKILL_DRAIN), 2, "both are face-up: {}", s.context());
-        assert!(s.attack_of(0, god).is_some_and(|a| a <= 0), "{god}: the second activation negates it again for its turn: {}", s.context());
+        assert_eq!(s.attack_of(0, god), Some(god_atk(&s, god)), "{god}: the second activation leaves its ATK too: {}", s.context());
         next_own_turn(&mut s);
         assert_eq!(s.attack_of(0, god), Some(god_atk(&s, god)), "{god}: {}", s.context());
         clean(&s);
@@ -625,7 +625,7 @@ fn a_second_skill_drain_negates_a_god_again_for_its_turn() {
     s.run(&[Summon(RA)]).unwrap();
     assert_eq!(s.attack_of(0, RA), Some(6000), "Ra arrives under the first copy, unaffected: {}", s.context());
     activate(&mut s, SKILL_DRAIN);
-    assert_eq!(s.attack_of(0, RA), Some(0), "the second activation negates it: {}", s.context());
+    assert_eq!(s.attack_of(0, RA), Some(6000), "the second activation leaves its ATK: {}", s.context());
     next_own_turn(&mut s);
     assert_eq!(s.attack_of(0, RA), Some(6000), "{}", s.context());
     clean(&s);
@@ -650,7 +650,7 @@ fn a_god_that_comes_back_is_a_new_card() {
     assert_eq!(s.attack_of(0, SLIFER), Some(god_atk(&s, SLIFER)), "a new card, Skill Drain face-up does not affect it: {}", s.context());
     assert!(s.attack_of(0, SLIFER).is_some_and(|a| a > 0), "{}", s.context());
     activate(&mut s, SKILL_DRAIN);
-    assert!(s.attack_of(0, SLIFER).is_some_and(|a| a <= 0), "the next Skill Drain activation negates the new card: {}", s.context());
+    assert_eq!(s.attack_of(0, SLIFER), Some(god_atk(&s, SLIFER)), "the next Skill Drain leaves its ATK: {}", s.context());
     next_own_turn(&mut s);
     assert_eq!(s.count(0, "grave", SLIFER), 1, "Special Summoned, it went back to the Graveyard at the End Phase: {}", s.context());
     clean(&s);
