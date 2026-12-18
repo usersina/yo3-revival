@@ -15,6 +15,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Slifer's and Ra's ATK survives Skill Drain**: Ra's ATK (the Tributes' total, or all LP but 1 when Special Summoned) and Slifer's
+  (1000 per card in your hand) are the God itself, like a printed ∞: no negation takes them. Their other effects are still
+  negated for the turn. On the field the ATK shows white, as the card's own.
 - **Huge numbers read right**: an ATK, DEF, LP or damage above 99,999 that isn't infinite shows in thousands ("100k",
   "250k") on the field, in the card panel, in the LP disc and in the damage pop-up, instead of ∞ or 99999. ∞ is kept
   for true infinity. A pop-up between two such LPs no longer vanishes at once.

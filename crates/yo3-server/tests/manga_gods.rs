@@ -56,11 +56,12 @@ fn each_god_has_its_manga_effect() {
     }
 }
 
-/// Skill Drain negates each God's own effect for the turn it resolves, and the God has it back on the next own turn.
+/// Skill Drain negates each God's other effects for the turn it resolves, and the God has them back on the next own turn. Slifer's
+/// and Ra's ATK is the God itself (the owner's rule), as a printed one: Skill Drain does not touch it, before or after.
 #[test]
 fn skill_drain_negates_each_god_for_one_turn() {
     // (God, its ATK and Blue-Eyes' while negated, and back on the next own turn)
-    let cases = [(OBELISK, (4000, 3000), (4000, 3000)), (SLIFER, (0, 3000), (7000, 3000)), (RA, (0, 3000), (6000, 3000)),
+    let cases = [(OBELISK, (4000, 3000), (4000, 3000)), (SLIFER, (6000, 3000), (7000, 3000)), (RA, (6000, 3000), (6000, 3000)),
         (DREADROOT, (4000, 3000), (4000, 1500)), (AVATAR, (0, 3000), (3001, 3000)), (ERASER, (0, 3000), (2000, 3000))];
     for (god, negated, back) in cases {
         let Some(mut s) = duel(god, &[BLUE_EYES, WARWOLF], &[Spawn { team: 0, place: SpellSet, cid: SKILL_DRAIN }]) else { return };
@@ -68,6 +69,22 @@ fn skill_drain_negates_each_god_for_one_turn() {
         assert_eq!((s.attack_of(0, god), s.attack_of(1, BLUE_EYES)), (Some(negated.0), Some(negated.1)), "{god} negated: {}", s.context());
         s.run_both([&[EndTurn], &[EndTurn]]).unwrap_or_else(|e| panic!("{god}: {e}"));
         assert_eq!((s.attack_of(0, god), s.attack_of(1, BLUE_EYES)), (Some(back.0), Some(back.1)), "{god} the next turn: {}", s.context());
+        clean(&s);
+    }
+}
+
+/// Slifer's and Ra's ATK is their original ATK too (the printed "?" is 0): the field shows it white, with Skill Drain face-up
+/// as without it. `base_attack` is the client's original ATK.
+#[test]
+fn slifer_and_ras_atk_is_their_original_atk_under_skill_drain() {
+    for god in [SLIFER, RA] {
+        let Some(mut s) = duel(god, &[BLUE_EYES], &[Spawn { team: 0, place: SpellSet, cid: SKILL_DRAIN }]) else { return };
+        s.run(&[Summon(god)]).unwrap();
+        let orig = |s: &Scenario| s.monster(0, god).and_then(|c| c["base_attack"].as_i64());
+        assert_eq!(orig(&s), s.attack_of(0, god), "{god}: white before: {}", s.context());
+        s.run(&[Activate(SKILL_DRAIN)]).unwrap();
+        assert_eq!(orig(&s), s.attack_of(0, god), "{god}: white under Skill Drain: {}", s.context());
+        assert!(s.attack_of(0, god).is_some_and(|a| a > 0), "{}", s.context());
         clean(&s);
     }
 }
