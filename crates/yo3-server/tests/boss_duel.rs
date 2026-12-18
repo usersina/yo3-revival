@@ -83,3 +83,20 @@ fn the_boss_monsters_beyond_the_rows_keep_their_atk_on_the_field() {
     clean(&s);
     assert_eq!((s.attack_of(0, b), s.attack_of(0, c)), (Some(10000), Some(100000)), "{}", s.context());
 }
+
+/// The boss scripts take away their monsters' Level, Type and Attribute (the Boss Duel's rule: STATUS_NO_LEVEL and a
+/// change to none); the client shows them as their records have them (Numerronius a Level 12 LIGHT Fiend), so the guards
+/// (crates/yo3-engine/src/guards.lua) keep those: a "Level 4 or lower" or "Fiend" effect meets what the card panel says.
+#[test]
+fn the_boss_monsters_keep_the_level_type_and_attribute_they_show() {
+    let (b, c) = (card("Don Thousand/Monster B"), card("Don Thousand/Monster C"));
+    let Some(mut s) = field(true, &[mon(0, b), mon(0, c)]) else { return };
+    s.run(&[EndTurn]).unwrap();
+    clean(&s);
+    for cid in [b, c] {
+        let monster = s.monster(0, cid).unwrap_or_else(|| panic!("{cid} on the field: {}", s.context())).clone();
+        assert_eq!(s.level_of(0, cid), Some(12), "{monster}");
+        assert_ne!(monster["race"].as_u64().unwrap_or(0), 0, "a Type: {monster}");
+        assert_ne!(monster["attribute"].as_u64().unwrap_or(0), 0, "an Attribute: {monster}");
+    }
+}

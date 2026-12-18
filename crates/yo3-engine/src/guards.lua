@@ -181,3 +181,20 @@ printed:SetOperation(function()
 	end
 end)
 Duel.RegisterEffect(printed, 0)
+
+-- EDOPro's Boss Duel cards (95000001-95000042, docs/added-cards.md) take away their own Type and Attribute (a change to 0)
+-- and Level (STATUS_NO_LEVEL), and their Tokens', the boss rule. The client shows them as the cards they stand for
+-- (engine/anime/records.json: Numerronia a Level 12 LIGHT Fiend), so they play as that: "a Level 4 or lower monster" or
+-- "a Fiend" meets what the card panel says.
+local BOSS_FIRST, BOSS_LAST = 95000001, 95000042
+local function boss(c) local code = c:GetOriginalCode() return code >= BOSS_FIRST and code <= BOSS_LAST end
+local register_effect, set_status = Card.RegisterEffect, Card.SetStatus
+Card.RegisterEffect = function(c, e, ...)
+	local code = e:GetCode()
+	if (code == EFFECT_CHANGE_RACE or code == EFFECT_CHANGE_ATTRIBUTE) and boss(c) and (e:GetValue() or 0) == 0 then return 0 end
+	return register_effect(c, e, ...)
+end
+Card.SetStatus = function(c, status, on, ...)
+	if status == STATUS_NO_LEVEL and on and boss(c) then return end
+	return set_status(c, status, on, ...)
+end

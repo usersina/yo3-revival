@@ -303,10 +303,14 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
   of "[Anime]", and every one a deck can hold is **Forbidden** in Revival Season (made for one boss against several
   players). Their monsters have no Level, Attribute or Type in the pinned row, which the client can't show: a corrected
   record (`engine/anime/records.json`, `boss_duel`, `upstream_script`) gives each the card it stands for (Toon Summoned
-  Skull's Level 6 DARK Fiend), the tool and the rules engine read it, and their Tokens are Normal Tokens. On the field
-  the script takes them away again (the boss rule); the server then keeps showing the record's. An ATK or DEF above the
-  row's 5110 (Don Thousand's Numerronius, 10,000; Numerronia, 100,000) is "?" in a list and the engine's number on the
-  field, where the five-digit label and the card panel show it short ("100k"). Their picture is the card they stand for
+  Skull's Level 6 DARK Fiend), the tool and the rules engine read it, and their Tokens are Normal Tokens. Their scripts
+  take Level, Attribute and Type away again on the field (the boss rule); the rules engine's guards keep them
+  (`crates/yo3-engine/src/guards.lua`), so an effect for "a Level 4 or lower" or "a Fiend" meets what the card panel
+  says. An ATK or DEF above the row's 5110 is the engine's number on the field, where the five-digit label and the card
+  panel show it short ("100k"); in Edit Deck the anime profile lists Numerronius by its 10,000/1,000, while Numerronia's
+  100,000 is more than the client's lists hold (a signed 16-bit word) and stays "?". Their own rules hold:
+  Numerronia "cannot attack", and its controller's opponent loses at their End Phase if they declared no attack that
+  turn (a test duel with it on the field ends at the first player's End Phase). Their picture is the card they stand for
   (`tools/engine/anime-pictures.py`), EDOPro's own being a stand-in drawing. The Boss Duel rule card
   (95000000) is a duel mode, not a card (it takes the Decks over at the start), and the Command Duel cards (95200000 on)
   are not boss cards: both stay out.

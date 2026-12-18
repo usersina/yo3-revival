@@ -85,7 +85,10 @@ fn a_card_the_anime_version_does_not_change_keeps_its_words() {
     data.cards.add(&yo3_data::added::Added::load(&dir).unwrap()).unwrap();
     let profile = anime_profile(&data, &dir);
     assert!(profile.targets.len() > 300, "{} rows", profile.targets.len());
-    let changed: std::collections::BTreeSet<u16> = profile.targets.values().filter(|t| t.words != t.original).map(|t| t.cid).collect();
+    // The Boss Duel cards beyond a row's 5110 are no anime versions: their exact numbers, by their own records.
+    let boss: std::collections::BTreeSet<u16> = yo3_server::profile::boss_stats(&dir).unwrap().into_keys().collect();
+    let changed: std::collections::BTreeSet<u16> =
+        profile.targets.values().filter(|t| t.words != t.original && !boss.contains(&t.cid)).map(|t| t.cid).collect();
     let shown: std::collections::BTreeSet<u16> = map(&dir).iter().filter(|c| c["status"] == "mapped" && c.get("profile").is_some()).map(|c| c["cid"].as_u64().unwrap() as u16).collect();
     for cid in &changed {
         assert!(shown.contains(cid), "Konami id {cid} would show other data than the client's own while the map has not released that difference");
@@ -348,4 +351,24 @@ fn a_question_mark_card_keeps_the_games_question_mark() {
             assert_eq!(t.words, data.cards.by_row(t.row).unwrap().words, "the row is the client's own: nothing changed");
         }
     }
+}
+
+/// The Boss Duel cards beyond a row's 5110 (EDOPro's Boss Duel, rows 8213-8257): Edit Deck lists Numerronius by its
+/// 10,000/1,000 through the profile; Numerronia's 100,000 is more than the client's lists hold (a signed 16-bit word,
+/// `card-profile-logic.h` YO3_STAT_MAX_SHOWN), so it has no line and keeps the row's "?" (a line beyond 99,999 would be
+/// refused by the DLL). The duel's field and panel show it as "100k".
+#[test]
+fn the_boss_cards_beyond_a_row_are_listed_by_their_numbers_where_the_client_can() {
+    let (Some(mut data), Some(dir)) = (game(), engine_dir()) else { return };
+    data.cards.add(&yo3_data::added::Added::load(&dir).unwrap()).unwrap();
+    let profile = anime_profile(&data, &dir);
+    let card = yo3_server::duelcheck::scenario::card;
+    let (b, c) = (card("Don Thousand/Monster B"), card("Don Thousand/Monster C"));
+    let line = |cid: u16| profile.targets.values().find(|t| t.cid == cid).map(|t| (t.atk, t.def, t.words[0] >> 14 & 0x1FF));
+    // The numbers for the lists, and the row's "?" ATK as 5100 (510 tens): a "?" row shows "?" before the DLL's hook.
+    assert_eq!(line(b), Some((Stat::Value(10000), Stat::Value(1000), 510)));
+    assert_eq!(line(c), None);
+    assert!(profile.render().lines().filter(|l| l.starts_with("card ")).all(|l| {
+        l.split(' ').skip(6).all(|s| s == "?" || s == "-" || s.parse::<i64>().is_ok_and(|v| v.abs() <= 32767))
+    }), "every listed number fits the client's lists");
 }

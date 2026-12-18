@@ -78,6 +78,8 @@ const ATTRIBUTES: [u32; 7] = [0x10, 0x20, 0x2, 0x4, 0x1, 0x8, 0x40];
 
 /// `a`'s ATK and DEF fields: 9 bits each, in tens; all ones is "?".
 const STAT_UNKNOWN: u32 = 0x1FF;
+/// The most a row's nine bits of tens hold (510 tens): above, a row says "?" (`tools/engine/added-cards.py` STAT_MAX).
+const STAT_MAX: u32 = (STAT_UNKNOWN - 1) * 10;
 const MASK_STAT: u32 = 0x1FF << 14 | 0x1FF << 23;
 /// `b`'s kind (bits 3-7), Spell/Trap kind (16-18), attribute (8-11), level (12-15) and race (19-23).
 const MASK_KIND: u32 = 0x1F << 3;
@@ -461,7 +463,10 @@ impl Profile {
     /// name, is the game's own cards.
     pub fn load<'a>(name: &str, cards: impl IntoIterator<Item = &'a Card>, engine_dir: &Path) -> Result<Profile, String> {
         if name != ANIME { return Ok(Profile::official()) }
-        let anime = read_anime(engine_dir)?;
+        let mut anime = read_anime(engine_dir)?;
+        // A Boss card's row loses its "?" for 5100 (the nine bits' most): the panels test "?" before the DLL's hook
+        // answers the exact number (live 2026-12-18: Numerronius' reveal said "ATK ?" with the row's "?" kept).
+        anime.extend(boss_stats(engine_dir)?);
         let (profile, skipped) = Profile::build(ANIME, cards, &anime);
         if !skipped.is_empty() {
             tracing::warn!("anime profile: no client kind for Konami ids {skipped:?}; they keep the game's data");
@@ -615,6 +620,40 @@ pub fn read_anime(engine_dir: &Path) -> Result<HashMap<u16, AnimeData>, String> 
             Ok(data) => { out.insert(cid as u16, data); }
             Err(e) => return Err(format!("anime card {code} ({}): {e}", card["name"].as_str().unwrap_or("?"))),
         }
+    }
+    Ok(out)
+}
+
+/// The most a card list of the client shows as a number: its getters answer a signed 16-bit word.
+const LIST_MAX: i64 = 32767;
+
+/// The Boss Duel cards (anime-only added cards, `boss` in `added-cards.json`) whose ATK or DEF is beyond what a row holds
+/// (5110) but within what the client's lists show ([`LIST_MAX`]: Numerronius' 10,000), by stand-in id: their corrected
+/// record's exact numbers, so Edit Deck lists, sorts and filters them by those (the row alone says "?"). Beyond it
+/// (Numerronia's 100,000) the lists keep "?"; the duel's field and panel show "100k". No text: the card keeps its own.
+pub fn boss_stats(engine_dir: &Path) -> Result<HashMap<u16, AnimeData>, String> {
+    let file = engine_dir.join("anime-cards.json");
+    let map: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).map_err(|e| format!("open '{}': {e}", file.display()))?)
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let file = engine_dir.join("added-cards.json");
+    let Ok(text) = std::fs::read(&file) else { return Ok(HashMap::new()) };
+    let added: serde_json::Value = serde_json::from_slice(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut out = HashMap::new();
+    for card in added["cards"].as_array().into_iter().flatten().filter(|c| c["boss"] == true) {
+        let (Some(cid), Some(code)) = (card["cid"].as_u64(), card["passcode"].as_u64()) else { continue };
+        let Some(r) = map["records"].as_array().into_iter().flatten().find(|r| r["code"].as_u64() == Some(code)) else { continue };
+        let num = |key: &str| r[key].as_i64().ok_or_else(|| format!("record {code} lacks \"{key}\""));
+        // The client's lists hold at most 32,767 (a signed 16-bit word, `tools/mod/card-profile-logic.h`
+        // YO3_STAT_MAX_SHOWN): more stays "?" there (Numerronia's 100,000), as the row says.
+        let listed = |v: i64| if v > LIST_MAX { -1 } else { v };
+        let (atk, def) = (listed(num("atk")?), listed(num("def")?));
+        if atk <= i64::from(STAT_MAX) && def <= i64::from(STAT_MAX) {
+            continue;
+        }
+        out.insert(cid as u16, AnimeData {
+            code: code as u32, ty: num("type")? as u32, atk, def, level: (num("level")? & 255) as u32, race: num("race")? as u64,
+            attribute: num("attribute")? as u32, text: String::new(), tag: ANIME_TAG, differs: vec![],
+        });
     }
     Ok(out)
 }
