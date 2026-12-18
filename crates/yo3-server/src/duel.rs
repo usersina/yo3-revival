@@ -1081,10 +1081,10 @@ impl DuelSession {
                 self.mind.tag_banter = Some((banter, theirs, name));
             }
             // The player's own partner says how it ends, in the partners' tab, whether or not the model speaks for it.
-            if let Some(name) = self.world.npc_names.get(&mine).cloned() {
-                if let Some(banter) = Banter::of(&name, 1 - npc_team as u64, &you, seed.rotate_left(41)) {
-                    self.mind.mine_banter = Some((banter, mine, name));
-                }
+            if let Some(name) = self.world.npc_names.get(&mine).cloned()
+                && let Some(banter) = Banter::of(&name, 1 - npc_team as u64, &you, seed.rotate_left(41))
+            {
+                self.mind.mine_banter = Some((banter, mine, name));
             }
             let mine_speaks = self.world.npc_names.get(&mine).and_then(|name| speaking(name));
             if let (Some(llm), Some(id), Some((_, outbox))) = (mine_speaks, self.player_id, &player) {

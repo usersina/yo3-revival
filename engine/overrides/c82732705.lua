@@ -21,17 +21,8 @@
 local s,id=GetID()
 s.gods={511600398,511600399,511600400,513000134,513000135,513000136,513000137,513000138,513000139}
 s.negated=id+(1<<27)
---Slifer and Ra: the owner's rule is that their ATK/DEF (Ra's the Tributes' total and its Special Summon gain, Slifer's 1000 per
---card in hand) is the God itself, like a printed one: no negation takes it, before or after. Their other effects stay negated.
-s.atkgods={511600399,511600400,513000134,513000136}
+--Slifer's and Ra's own ATK/DEF is the God itself and no negation takes it: the rules engine's guards (guards.lua).
 function s.initial_effect(c)
-	aux.GlobalCheck(s,function()
-		local ge=Effect.CreateEffect(c)
-		ge:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
-		ge:SetCode(EVENT_ADJUST)
-		ge:SetOperation(s.keepatk)
-		Duel.RegisterEffect(ge,0)
-	end)
 	--Activate
 	local e1=Effect.CreateEffect(c)
 	e1:SetType(EFFECT_TYPE_ACTIVATE)
@@ -62,17 +53,4 @@ end
 function s.disable(e,c)
 	if s.isgod(c) then return c:GetFlagEffect(s.negated)>0 end
 	return c:IsType(TYPE_EFFECT) or (c:GetOriginalType()&TYPE_EFFECT)==TYPE_EFFECT
-end
---The God's own ATK/DEF effects are made undisableable (the flag the engine's check reads) as the God and its effects appear.
-function s.keepatk(e,tp,eg,ep,ev,re,r,rp)
-	local g=Duel.GetMatchingGroup(function(c) return c:IsOriginalCode(table.unpack(s.atkgods)) end,0,LOCATION_MZONE,LOCATION_MZONE,nil)
-	for tc in g:Iter() do
-		for _,code in ipairs({EFFECT_SET_BASE_ATTACK,EFFECT_SET_BASE_DEFENSE}) do
-			for _,eff in ipairs({tc:GetCardEffect(code)}) do
-				if eff:GetOwner()==tc and not eff:IsHasProperty(EFFECT_FLAG_CANNOT_DISABLE) then
-					eff:SetProperty(eff:GetProperty()|EFFECT_FLAG_CANNOT_DISABLE)
-				end
-			end
-		end
-	end
 end

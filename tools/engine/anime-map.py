@@ -606,7 +606,7 @@ as it was before it was destroyed.
 
 ### Skill Drain and the Gods
 
-See above: not a reconstruction but a fix (`engine/overrides/c82732705.lua`); it applies to the six manga Gods.
+See above: not a reconstruction but a fix (`engine/overrides/c82732705.lua`); it applies to the six manga Gods. Slifer's and Ra's ATK and DEF (Ra's total of the Tributes and its Special Summon gain, Slifer's 1000 per card in the hand) are the God itself, like a printed ∞: Skill Drain, or any negation, never takes them (`crates/yo3-engine/src/guards.lua`); the God's other effects stay negated. Their original ATK is that same value, so the field shows it white.
 
 ### The Gods' manga versions
 

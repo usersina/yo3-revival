@@ -189,9 +189,18 @@ Duel.RegisterEffect(printed, 0)
 local BOSS_FIRST, BOSS_LAST = 95000001, 95000042
 local function boss(c) local code = c:GetOriginalCode() return code >= BOSS_FIRST and code <= BOSS_LAST end
 local register_effect, set_status = Card.RegisterEffect, Card.SetStatus
+-- Slifer's and Ra's ATK and DEF (Ra's the Tributes' total and its Special Summon gain, Slifer's 1000 per card in the
+-- hand) are the God itself, like a printed one (the owner's rule, 2026-12-18): their own effects setting them can't be
+-- negated, by Skill Drain or anything else; the God's other effects can. The flag is set here rather than in Skill
+-- Drain's script, which would teach added-cards.py's genre learner that Skill Drain changes ATK.
+local ATK_GODS = { [511600399] = true, [511600400] = true, [513000134] = true, [513000136] = true }
 Card.RegisterEffect = function(c, e, ...)
 	local code = e:GetCode()
 	if (code == EFFECT_CHANGE_RACE or code == EFFECT_CHANGE_ATTRIBUTE) and boss(c) and (e:GetValue() or 0) == 0 then return 0 end
+	if (code == EFFECT_SET_BASE_ATTACK or code == EFFECT_SET_BASE_DEFENSE) and ATK_GODS[c:GetOriginalCode()]
+		and e:GetOwner() == c and not e:IsHasProperty(EFFECT_FLAG_CANNOT_DISABLE) then
+		e:SetProperty(e:GetProperty() | EFFECT_FLAG_CANNOT_DISABLE)
+	end
 	return register_effect(c, e, ...)
 end
 Card.SetStatus = function(c, status, on, ...)
