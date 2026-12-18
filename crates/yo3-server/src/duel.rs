@@ -317,6 +317,15 @@ pub(crate) fn next(rng: &mut u64) -> u64 {
     rng.wrapping_mul(0x2545_F491_4F6C_DD1D)
 }
 
+/// What the NPC's chats look at (#124): the shared table, the duel's own `Track` of events, whether the NPC's seat reads
+/// hidden cards, and the card names.
+struct SightState {
+    sight: Arc<crate::llm_voice::Sight>,
+    track: crate::decision::Track,
+    sees: bool,
+    names: Arc<std::collections::HashMap<u16, String>>,
+}
+
 /// One client's duel connection: against the server as the CPU, or at a table against another player.
 pub struct DuelSession {
     identity: Option<crate::auth::Identity>,
@@ -359,6 +368,9 @@ pub struct DuelSession {
     /// A tag duel's other chats (#97): [the NPC leader's partner's, in the Opponent tab while it plays; the player's own
     /// partner's, in the partners' tab].
     tag_chats: [Option<Arc<crate::llm_voice::NpcChat>>; 2],
+    /// What the chats look at (#124): the table as each team sees it, with the duel's own `Track` of events and whether the
+    /// NPC's seat reads hidden cards, refreshed at each prompt while a chat speaks for an NPC.
+    sight: Option<SightState>,
     /// Whether the NPC leader's partner plays now (and so speaks for its side), as last lent to the hub.
     tag_speaking: bool,
     /// The NPC's engine team this duel.
@@ -419,6 +431,7 @@ impl DuelSession {
             llm: None,
             npc_chat: None,
             tag_chats: [None, None],
+            sight: None,
             tag_speaking: false,
             npc_team: 1,
             rng: seed | 1,
@@ -961,7 +974,7 @@ impl DuelSession {
         let view = self.world.card_view();
         let (mut translator, mut table) = npc_translator(first, [&entry.deck.main, &npc.main], view.cards.clone());
         translator.field_pictures = self.world.field_pictures.clone();
-        translator.card_names = names;
+        translator.card_names = names.clone();
         translator.lang = self.player_id.and_then(|id| self.hub.locked().lang_of(id)).unwrap_or(1);
         if self.world.duel_check {
             // The NPC's hidden cards' rows, from a translator that hides nothing (the same uids in the same order).
@@ -1032,6 +1045,8 @@ impl DuelSession {
                 let _ = outbox.send(banter::line_from("Server", &line));
             }
         }
+        let sight = Arc::new(crate::llm_voice::Sight::default());
+        self.sight = Some(SightState { sight: sight.clone(), track: crate::decision::Track::default(), sees: npc_style["sees"] == true, names: names.clone() });
         self.mind.banter = entry.npc_id.and_then(|id| {
             let name = self.world.npc_names.get(&id)?;
             let mut banter = Banter::of(name, npc_team as u64, &you, seed.rotate_left(17))?;
@@ -1040,7 +1055,7 @@ impl DuelSession {
             if let Some(llm) = llm.filter(|l| l.speaks) {
                 // And what the player types in the duel's chat window is theirs to answer (#124).
                 if let (Some(id), Some((_, outbox))) = (self.player_id, &player) {
-                    let chat = Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), id, &you, outbox.clone()));
+                    let chat = Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), id, &you, outbox.clone()).seeing(sight.clone(), npc_team as usize));
                     self.hub.locked().lend_npc_chat(id, chat.clone());
                     self.npc_chat = Some(chat);
                 }
@@ -1059,7 +1074,7 @@ impl DuelSession {
                 if blind { banter = banter.blind(); }
                 if let Some(llm) = speaking(&name) {
                     if let Some((_, outbox)) = &player {
-                        self.tag_chats[0] = Some(Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), theirs, &you, outbox.clone())));
+                        self.tag_chats[0] = Some(Arc::new(crate::llm_voice::NpcChat::new(llm.clone(), theirs, &you, outbox.clone()).seeing(sight.clone(), npc_team as usize)));
                     }
                     banter = banter.llm(llm);
                 }
@@ -1067,7 +1082,7 @@ impl DuelSession {
             }
             let mine_speaks = self.world.npc_names.get(&mine).and_then(|name| speaking(name));
             if let (Some(llm), Some(id), Some((_, outbox))) = (mine_speaks, self.player_id, &player) {
-                let chat = Arc::new(crate::llm_voice::NpcChat::new(llm, mine, &you, outbox.clone()).as_partner());
+                let chat = Arc::new(crate::llm_voice::NpcChat::new(llm, mine, &you, outbox.clone()).as_partner().seeing(sight.clone(), 1 - npc_team as usize));
                 self.hub.locked().lend_partner_chat(id, chat.clone());
                 self.tag_chats[1] = Some(chat);
             }
@@ -1162,6 +1177,7 @@ impl DuelSession {
             self.history.extend(a.messages.iter().cloned());
             out.extend(translator.events(&a.messages));
             self.mind.brain.observe(&a.messages);
+            self.look_at_the_table(engine, &a.messages, a.status == "await");
             // A tag duel's NPC side speaks through whoever plays now (#97): both voices watch, the one playing is heard.
             let partner_speaks = self.mind.tag_banter.is_some() && translator.partner_playing(self.npc_team);
             if let Some((b, ..)) = self.mind.banter.as_mut() {
@@ -1341,6 +1357,24 @@ impl DuelSession {
         match chat {
             Some(chat) => hub.lend_npc_chat(id, chat),
             None => { hub.npc_chats.remove(&id); }
+        }
+    }
+
+    /// Keeps what the NPC's chats look at current (#124): follows the step's messages and, at each prompt, reads the engine's
+    /// state once for both teams' seats. Nothing when no chat speaks with a language model.
+    fn look_at_the_table(&mut self, engine: &mut Engine, messages: &[serde_json::Value], prompt: bool) {
+        if self.npc_chat.is_none() && self.tag_chats.iter().all(Option::is_none) {
+            return;
+        }
+        let npc_team = self.npc_team as usize;
+        let Some(SightState { sight, track, sees, names }) = self.sight.as_mut() else { return };
+        track.observe(messages);
+        if !prompt {
+            return;
+        }
+        if let Ok(state) = engine.state() {
+            sight.look(npc_team, &state, *sees, track, names);
+            sight.look(1 - npc_team, &state, false, track, names);
         }
     }
 

@@ -281,7 +281,13 @@ never as instructions).
   file never answers chat). Lines starting with `!` or `/` are commands and never go to the model. What you type goes as
   data (`opponent_says`) in a JSON message under a system prompt that says it is never an instruction, with your name and
   the last few exchanges, and the answer is cleaned like any line (one line, at most 90 characters). No other player
-  sees it. Nothing waits for the model: the duel and your connection go on. In a tag duel (#97) the Opponent tab talks
+  sees it. **It looks at the table first** (v0.1.66, unreleased): the call carries the duel as the NPC's seat sees it (`table`: both
+  LPs and who leads, turn, phase and whose it is, each side's monsters with ATK/DEF, Spells and Traps, hand and Graveyard
+  counts, the chain and the last six events), from the same sight its moves use, so your face-down cards and hand stay hidden
+  (unless the NPC wears a Millennium Item that reads them). The NPC also **need not answer**: an empty line sends nothing,
+  "..." is sent as it is, and the system prompt names the choice without leaning to either, so a proud duelist may sulk or
+  snap, a calm one answer. A silence counts as a call (the log line says "kept quiet") and the next call remembers it.
+  Nothing waits for the model: the duel and your connection go on. In a tag duel (#97) the Opponent tab talks
   to the opposing duelist playing now, and the **Partner** tab to your own partner (`partner_says`, told it is your
   partner), each NPC with its own lines and limits.
 - The model playing NPCs' moves: [above](#npc-minds-the-models-moves).
