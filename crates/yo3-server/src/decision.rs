@@ -444,6 +444,56 @@ impl View {
         format!("{whose} {what}")
     }
 
+    /// The table at a glance, for a chat line rather than a move (#124): both LPs and who leads, the turn, whose it is and
+    /// the phase, each side's monsters (face up: name, ATK, DEF, position; face-down ones counted), Spells and Traps,
+    /// hand and Graveyard sizes, and the chain. It shows what the viewer's seat may see and no more: the other side's hand
+    /// is a count (its cards by name only when the seat `sees`), its face-down cards are "face-down".
+    pub fn glance(&self) -> Json {
+        let (me, them) = (&self.sides[self.me], &self.sides[1 - self.me]);
+        let monster = |c: &CardView| match &c.name {
+            Some(name) => {
+                let mut v = json!({ "card": name, "position": position_name(c.position) });
+                if let Some(a) = c.atk { v["atk"] = json!(a); }
+                if let Some(d) = c.def { v["def"] = json!(d); }
+                if c.face_down() { v["face_down"] = json!(true); }
+                v
+            }
+            None => json!("a face-down monster"),
+        };
+        let spell = |c: &CardView| match &c.name {
+            Some(name) if c.face_down() => json!(format!("{name} (face-down)")),
+            Some(name) => json!(name),
+            None => json!("a face-down card"),
+        };
+        let side = |s: &Side, own: bool| {
+            let mut v = json!({
+                "lp": s.lp,
+                "monsters": s.monsters.iter().map(monster).collect::<Vec<_>>(),
+                "spells_traps": s.spells.iter().map(spell).collect::<Vec<_>>(),
+                "cards_in_hand": s.hand.len(),
+                "graveyard": s.grave.len(),
+                "banished": s.banished.len(),
+                "deck": s.deck,
+            });
+            if own || self.sees {
+                v["hand"] = json!(s.hand.iter().filter_map(|c| c.name.clone()).collect::<Vec<_>>());
+            }
+            v
+        };
+        let who = |p: usize| if p == self.me { "you" } else { "opponent" };
+        let gap = me.lp - them.lp;
+        json!({
+            "turn": self.turn,
+            "turn_player": self.turn_player.map(who),
+            "phase": self.phase.map(phase_name),
+            "lp_standing": match gap { 0 => "even".to_string(), g if g > 0 => format!("you lead by {g}"), g => format!("you trail by {}", -g) },
+            "you": side(me, true),
+            "opponent": side(them, false),
+            "chain": self.chain.iter().map(|l| json!({ "by": who(l.controller as usize & 1),
+                "card": self.names.get(&l.cid).cloned().unwrap_or_else(|| "a card".into()) })).collect::<Vec<_>>(),
+        })
+    }
+
     /// The position as compact JSON for a prompt: the viewer's own side in full, the other side as far as it is seen.
     pub fn json(&self) -> Json {
         let (me, them) = (&self.sides[self.me], &self.sides[1 - self.me]);
