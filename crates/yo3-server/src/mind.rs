@@ -150,12 +150,15 @@ pub struct Mind {
     /// A tag duel's NPC leader's partner's voice (#97): it watches the duel as the leader's does, and its lines are the
     /// ones said while it plays.
     pub tag_banter: Option<(crate::banter::Banter, u32, String)>,
+    /// A tag duel's player's own partner's voice (#97): it watches the duel for its end only, and says its `win` or
+    /// `lose` line in the partners' tab (its other words are the language model's, `Duel::tag_chats`).
+    pub mine_banter: Option<(crate::banter::Banter, u32, String)>,
 }
 
 impl Default for Mind {
     /// The duel bot with no style and no voice: before a duel starts, and an NPC the client names but we don't know.
     fn default() -> Mind {
-        Mind { brain: brain(&Json::Null), banter: None, tag_banter: None }
+        Mind { brain: brain(&Json::Null), banter: None, tag_banter: None, mine_banter: None }
     }
 }
 

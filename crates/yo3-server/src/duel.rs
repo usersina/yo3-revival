@@ -930,7 +930,7 @@ impl DuelSession {
         if let Some(delay) = self.slow_decisions {
             brain = Box::new(mind::SlowBrain { inner: brain, delay });
         }
-        self.mind = Mind { brain, banter: None, tag_banter: None };
+        self.mind = Mind { brain, banter: None, tag_banter: None, mine_banter: None };
         self.npc_team = npc_team as u64;
         let style = Some(&npc_style);
         let mut skills: Vec<(u32, String)> = style.and_then(|s| s["skills"].as_array()).into_iter().flatten()
@@ -1065,6 +1065,12 @@ impl DuelSession {
                 }
                 self.mind.tag_banter = Some((banter, theirs, name));
             }
+            // The player's own partner says how it ends, in the partners' tab, whether or not the model speaks for it.
+            if let Some(name) = self.world.npc_names.get(&mine).cloned() {
+                if let Some(banter) = Banter::of(&name, 1 - npc_team as u64, &you, seed.rotate_left(41)) {
+                    self.mind.mine_banter = Some((banter, mine, name));
+                }
+            }
             let mine_speaks = self.world.npc_names.get(&mine).and_then(|name| speaking(name));
             if let (Some(llm), Some(id), Some((_, outbox))) = (mine_speaks, self.player_id, &player) {
                 let chat = Arc::new(crate::llm_voice::NpcChat::new(llm, mine, &you, outbox.clone()).as_partner());
@@ -1137,6 +1143,7 @@ impl DuelSession {
         let mut lead = Some(lead);
         if let Some((b, ..)) = self.mind.banter.as_mut() { b.begin(); }
         if let Some((b, ..)) = self.mind.tag_banter.as_mut() { b.begin(); }
+        if let Some((b, ..)) = self.mind.mine_banter.as_mut() { b.begin(); }
         let mut failed = false;
         let mut repeats = Repeats::default();
         // Each round answers one prompt; a duel needs far fewer between two of the client's choices.
@@ -1166,11 +1173,16 @@ impl DuelSession {
             let partner_speaks = self.mind.tag_banter.is_some() && translator.partner_playing(self.npc_team);
             if let Some((b, ..)) = self.mind.banter.as_mut() {
                 let lines = b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world });
-                if !partner_speaks { said.extend(lines); }
+                // The end is every voice's: whoever plays, the leader and its partner both say theirs (#97).
+                said.extend(banter::heard(lines, !partner_speaks, 0));
             }
             if let Some((b, ..)) = self.mind.tag_banter.as_mut() {
                 let lines = b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world });
-                if partner_speaks { said.extend(lines.into_iter().map(|s| Said { who: 1, ..s })); }
+                said.extend(banter::heard(lines, partner_speaks, 1));
+            }
+            if let Some((b, ..)) = self.mind.mine_banter.as_mut() {
+                let lines = b.observe(&a.messages, &mut banter::Live { engine: &mut *engine, world: &self.world });
+                said.extend(banter::heard(lines, false, 2));
             }
             self.tag_chat_turn(partner_speaks);
             let last = a.messages.last();
@@ -1281,6 +1293,9 @@ impl DuelSession {
         if let Some((b, ..)) = self.mind.tag_banter.as_mut() {
             b.restart();
         }
+        if let Some((b, ..)) = self.mind.mine_banter.as_mut() {
+            b.restart();
+        }
         self.speak_from(std::mem::take(said), base);
         *client_free = base + Duration::from_secs_f64(played * banter::PACE);
         for m in piece {
@@ -1300,21 +1315,24 @@ impl DuelSession {
         let Some((_, outbox)) = self.hub.locked().front_of(player_id) else { return };
         // A tag duel's line is its speaker's (#97): the leader's, or its partner's.
         let partner = self.mind.tag_banter.as_ref().map(|(_, id, name)| (*id, name.clone()));
+        // The player's own partner speaks in the partners' tab (#97).
+        let mine = self.mind.mine_banter.as_ref().map(|(_, id, name)| (*id, name.clone()));
         let mut lines = vec![];
         for s in said {
             let at = (now + Duration::from_secs_f64(s.after * banter::PACE)).max(self.chat_free);
             self.chat_free = at + banter::GAP;
-            let (id, who) = match (&partner, s.who) {
-                (Some((id, name)), 1) => (*id, name.clone()),
-                _ => (*npc_id, name.clone()),
+            let (id, who, kind) = match (&partner, &mine, s.who) {
+                (Some((id, name)), _, 1) => (*id, name.clone(), banter::NPC_CHAT),
+                (_, Some((id, name)), 2) => (*id, name.clone(), banter::PARTNER_CHAT),
+                _ => (*npc_id, name.clone(), banter::NPC_CHAT),
             };
-            lines.push((at, s, id, who));
+            lines.push((at, s, id, who, kind));
         }
         std::thread::spawn(move || {
-            for (at, said, npc_id, name) in lines {
+            for (at, said, npc_id, name, kind) in lines {
                 std::thread::sleep(at.saturating_duration_since(Instant::now()));
                 // The language model's line if it is in, else the file's (`banter::deliver`).
-                if outbox.send(banter::chat_line(npc_id, &name, &banter::deliver(&said, at))).is_err() {
+                if outbox.send(banter::chat_line_as(npc_id, &name, &banter::deliver(&said, at), kind)).is_err() {
                     break;
                 }
             }

@@ -88,8 +88,18 @@ pub struct Said {
     /// The language model's line for this moment, still being written (crate::llm_voice): sent instead of `text` when it is in
     /// by the time the client shows the moment (`deliver`).
     pub pending: Option<crate::llm_voice::Pending>,
-    /// Who says it in a tag duel (#97): 0 the NPC leader, 1 its partner (the one playing when the moment came).
+    /// Who says it in a tag duel (#97): 0 the NPC leader, 1 its partner (the one playing when the moment came), 2 the
+    /// player's own partner (in the partners' tab, [`PARTNER_CHAT`]).
     pub who: u8,
+    /// The duel's end line (the winner's or loser's `win`/`lose`): in a tag duel every partner says theirs, not only
+    /// the one playing when it ended.
+    pub ending: bool,
+}
+
+/// What a tag duel's voice is heard saying (#97): everything while `speaking` (it is the one playing), otherwise only the
+/// duel's end, which every voice has a line for; the lines are `who`'s.
+pub fn heard(lines: Vec<Said>, speaking: bool, who: u8) -> Vec<Said> {
+    lines.into_iter().filter(|s| speaking || s.ending).map(|s| Said { who, ..s }).collect()
 }
 
 /// What goes to the chat window for `said` at `at`: the model's line if it is in by `at` (or `LATE` after), else `text`.
@@ -224,7 +234,7 @@ impl Banter {
             return None;
         }
         self.said_this_turn += 1;
-        Some(Said { after: self.clock, text, pending: None, who: 0 })
+        Some(Said { after: self.clock, text, pending: None, who: 0, ending: false })
     }
 
     /// This NPC can't read the player (they wear the Millennium Eye): its `blind_greet`, `blind` and `blind_lose`
@@ -237,7 +247,7 @@ impl Banter {
     /// The opening line.
     pub fn greet(&mut self) -> Vec<Said> {
         let kind = if self.blind { "blind_greet" } else { "greet" };
-        self.line(kind, None).map(|text| vec![Said { after: 1.0, text, pending: self.pending.take(), who: 0 }]).unwrap_or_default()
+        self.line(kind, None).map(|text| vec![Said { after: 1.0, text, pending: self.pending.take(), who: 0, ending: false }]).unwrap_or_default()
     }
 
     /// The client is about to play a new batch of events: the times start again (after the opening's setup, the
@@ -268,6 +278,7 @@ impl Banter {
             if self.over {
                 continue;
             }
+            let ending = matches!(event, Some(Event::Win(_)));
             let said = match &event {
                 Some(Event::NewTurn(t)) => {
                     self.turns += 1;
@@ -327,7 +338,7 @@ impl Banter {
                 _ => None,
             };
             if let Some(text) = said {
-                out.push(Said { after: self.clock, text, pending: self.pending.take(), who: 0 });
+                out.push(Said { after: self.clock, text, pending: self.pending.take(), who: 0, ending });
             }
         }
         out
@@ -607,6 +618,28 @@ mod tests {
         let mut lost = Banter::of("Seto Kaiba", 0, "Tester", 3).unwrap();
         let said = lost.observe(&[json!({ "type": msg::WIN, "player": 1, "reason": 1 })], &mut d);
         assert!(table()["Seto Kaiba"]["lose"].contains(&said[0].text.replace("Tester", "{you}").as_str()), "{said:?}");
+    }
+
+    #[test]
+    fn every_voice_of_a_tag_duel_says_the_end_but_only_the_one_playing_the_rest_issue_97() {
+        let mut d = duel();
+        let end = [json!({ "type": msg::NEW_TURN, "player": 0 }), json!({ "type": msg::WIN, "player": 0, "reason": 1 })];
+        // The NPC team's partner (team 0 here) and the player's own partner (team 1): neither plays when it ends.
+        let mut theirs = Banter::of("Joey Wheeler", 0, "Tester", 5).unwrap();
+        let mut mine = Banter::of("Mai Valentine", 1, "Tester", 6).unwrap();
+        let (a, b) = (theirs.observe(&end, &mut d), mine.observe(&end, &mut d));
+        let (a, b) = (heard(a, false, 1), heard(b, false, 2));
+        assert_eq!(a.len(), 1, "{a:?}");
+        assert!(a[0].ending && a[0].who == 1 && table()["Joey Wheeler"]["win"].contains(&a[0].text.as_str()), "{a:?}");
+        assert_eq!(b.len(), 1, "{b:?}");
+        assert!(b[0].who == 2 && table()["Mai Valentine"]["lose"].contains(&b[0].text.as_str()), "the losing team's partner: {b:?}");
+        // Mid-duel a voice that isn't playing stays silent; the one playing is heard.
+        let mut quiet = Banter::of("Joey Wheeler", 0, "Tester", 5).unwrap();
+        let summon = json!({ "type": msg::SPSUMMONING, "cid": 3, "controller": 0, "location": 4, "sequence": 2, "position": 1 });
+        let lines = quiet.observe(&[json!({ "type": msg::NEW_TURN, "player": 0 }), summon], &mut d);
+        assert!(!lines.is_empty() && lines.iter().all(|s| !s.ending));
+        assert!(heard(lines.clone(), false, 1).is_empty());
+        assert_eq!(heard(lines.clone(), true, 1).len(), lines.len());
     }
 
     #[test]
