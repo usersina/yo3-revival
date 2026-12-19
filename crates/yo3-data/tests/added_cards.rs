@@ -109,12 +109,12 @@ fn the_anime_collection_pack_holds_the_anime_only_cards_and_names_itself_in_ever
     let Some(ypk) = game() else { return };
     let mut added = yo3_data::added::Added { first_row: 5, ..Default::default() };
     let card = |row: u16, rarity: u32, anime_only: bool, token: bool| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1, name: format!("C{row}"),
-        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false };
+        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false, note: String::new() };
     let boss = yo3_data::added::AddedCard { boss: true, ..card(10, 0, true, false) };
     added.cards = vec![card(5, 0, true, false), card(6, 4, true, false), card(7, 0, true, false), card(8, 0, false, false), card(9, 0, true, true), boss];
     assert_eq!(yo3_data::added::anime_pack_tiers(&added), vec![vec![5, 7], vec![6]], "Commons, then Rares; the printed card, the Token and the Boss Duel card left out");
     let read = |n: &str| ypk.read(n).ok().flatten();
-    let mut files = yo3_data::added::anime_pack_files(&read, &added).unwrap();
+    let mut files = yo3_data::added::pack_files(&read, &added).unwrap();
     files.extend(yo3_data::added::text_files(&read, &added).unwrap());
     let pack = files.iter().find(|(n, _)| n == "data/pack/300.y3a").expect("the pack file");
     let record = yo3_proto::decode_file(&pack.1).unwrap();
@@ -129,6 +129,49 @@ fn the_anime_collection_pack_holds_the_anime_only_cards_and_names_itself_in_ever
         let before = yo3_data::parse_texts(&ypk.read(name).unwrap().unwrap());
         assert_eq!(texts.len(), before.len() + 2, "{name}: the game's texts all kept");
         assert_eq!(texts.get(&23000), before.get(&23000), "{name}: pack 1's name unchanged");
+    }
+}
+
+#[test]
+fn a_printed_pack_holds_its_batches_cards_and_names_itself_in_every_language() {
+    // Pack 301 (Fusion Dimension): the printed cards whose note starts with one of its batches, by rarity, nothing
+    // anime-only, no Token; its file beside the Anime Collection's and its texts 23122-23123 in every table.
+    let Some(ypk) = game() else { return };
+    let card = |row: u16, rarity: u32, anime_only: bool, note: &str| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1,
+        name: format!("C{row}"), desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token: false, boss: false, note: note.into() };
+    let added = yo3_data::added::Added { first_row: 5, cards: vec![card(5, 0, false, "Post-5D's batch 1: Frightfur (Sora, ARC-V)"),
+        card(6, 2, false, "Post-5D's batch 2: Predaplant (Yuri, ARC-V)"), card(7, 0, false, "first added card"),
+        card(8, 0, true, "Post-5D's batch 1: an anime card"), card(9, 4, false, "Post-5D's batch 1: Frightfur")], ..Default::default() };
+    let pack = &yo3_data::added::PRINTED_PACKS[0];
+    assert_eq!(yo3_data::added::printed_pack_tiers(&added, pack), vec![vec![5], vec![9], vec![6]], "Common, Rare, Ultra; other batches and anime-only cards left out");
+    let read = |n: &str| ypk.read(n).ok().flatten();
+    let mut files = yo3_data::added::pack_files(&read, &added).unwrap();
+    let anime = files.iter().find(|(n, _)| n == "data/pack/300.y3a").expect("the Anime Collection, with the anime-only card");
+    assert_eq!(yo3_proto::decode_file(&anime.1).unwrap().get("pack").and_then(yo3_proto::Value::as_bytes), Some(&[0, 8][..]));
+    files.extend(yo3_data::added::text_files(&read, &added).unwrap());
+    let file = files.iter().find(|(n, _)| n == "data/pack/301.y3a").expect("the pack file");
+    let record = yo3_proto::decode_file(&file.1).unwrap();
+    assert_eq!(record.get("pack_image").and_then(yo3_proto::Value::as_str).as_deref(), Some("YO3_FUSION_1.png"));
+    assert_eq!(record.get("name_id").and_then(yo3_proto::Value::as_str).as_deref(), Some("23122"));
+    assert_eq!(record.get("pack").and_then(yo3_proto::Value::as_bytes), Some(&[0, 5, 0, 9, 0, 6][..]));
+    for (name, table) in files.iter().filter(|(n, _)| n.starts_with("data/text/txttbl_")) {
+        let texts = yo3_data::parse_texts(table);
+        assert_eq!(texts.get(&23122).map(String::as_str), Some("Fusion Dimension"), "{name}");
+        assert!(texts.get(&23123).is_some_and(|d| d.contains("Frightfurs")), "{name}");
+    }
+}
+
+#[test]
+fn every_card_of_the_post_5ds_batches_is_in_a_pack() {
+    // The committed list: each printed card of a batch a printed pack names is in that pack, and the pack has every tier.
+    let added = added();
+    for pack in &yo3_data::added::PRINTED_PACKS {
+        let tiers = yo3_data::added::printed_pack_tiers(&added, pack);
+        let rows: std::collections::HashSet<u16> = tiers.iter().flatten().copied().collect();
+        let batch: Vec<_> = added.cards.iter().filter(|c| !c.anime_only && pack.notes.iter().any(|n| c.note.starts_with(n))).collect();
+        assert!(!batch.is_empty(), "{}: no cards", pack.name);
+        assert!(batch.iter().all(|c| rows.contains(&c.row)), "{}: a batch card outside the pack", pack.name);
+        assert_eq!(tiers.len(), 4, "{}: Common, Rare, Super and Ultra all present", pack.name);
     }
 }
 

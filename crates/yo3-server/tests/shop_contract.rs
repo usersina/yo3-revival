@@ -734,3 +734,29 @@ fn the_anime_collection_is_on_sale_only_while_the_server_plays_anime_cards() {
     assert_eq!(p.get("pack_id").and_then(Value::as_u32), Some(300));
     assert!(rows(&p).iter().all(|r| (45..=49).contains(r)), "{:?}", rows(&p));
 }
+
+#[test]
+fn a_printed_pack_is_sold_whatever_the_anime_setting_after_the_anime_collection() {
+    // Pack 301 (Fusion Dimension, `yo3_data::added::PRINTED_PACKS`): printed cards, so on the shelf and sold with anime
+    // cards off too, at a booster pack's `pack-cost`; listed after the Anime Collection and before the game's packs.
+    let pack = |id, tiers: Vec<Vec<u16>>| ShopPack { id, released: String::new(), modified: String::new(), tiers };
+    let world = World { packs: vec![pack(1, vec![vec![10, 11]]), pack(shop::ANIME_PACK, vec![vec![45, 46]]), pack(301, vec![vec![47, 48], vec![49]])],
+        card_rows: 50, ..World::new((1..=20).collect()) };
+    let settings = world.settings.clone();
+    let server = Server::with_world(world);
+    let mut c = server.join_with_bp(1001, "Yugi", 1000);
+    let shelf = |c: &mut common::Client| one(c.send(req(0x1B67)));
+    let listed = |m: &Message| m.items.iter().filter_map(|i| i.get("item_id").and_then(Value::as_u32)).collect::<Vec<_>>();
+    settings.set("anime-cards", "on").unwrap();
+    assert_eq!(listed(&shelf(&mut c)), [300, 301, 1]);
+    settings.set("anime-cards", "off").unwrap();
+    let off = shelf(&mut c);
+    assert_eq!(listed(&off), [301, 1], "off: still on the shelf, first");
+    let cost = off.items.iter().find(|i| i.get("item_id").and_then(Value::as_u32) == Some(301)).and_then(|i| i.get("item_cost").and_then(Value::as_u32));
+    assert_eq!(cost, Some(100), "a booster pack's price");
+    let buy = req_with(0x1B68, &[("sale_id", Value::U32(301)), ("item_num", Value::U32(1))]);
+    assert_eq!(one(c.send(buy)).get("dpoint"), Some(&Value::U32(900)));
+    let p = one(c.send(req(0x2775)));
+    assert_eq!(p.get("pack_id").and_then(Value::as_u32), Some(301));
+    assert!(rows(&p).iter().all(|r| (47..=49).contains(r)), "{:?}", rows(&p));
+}

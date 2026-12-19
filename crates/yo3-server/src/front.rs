@@ -4010,9 +4010,10 @@ impl FrontSession {
             0x1B67 => {
                 let settings = self.world.settings.now();
                 let shop = settings.shop;
-                // The Anime Collection first: the shelf pages by ten, and the game's 75 packs would bury it on the last page.
+                // The packs of added cards first (the Anime Collection, then the printed ones): the shelf pages by ten,
+                // and the game's 75 packs would bury them on the last page.
                 let mut shelf: Vec<&crate::shop::ShopPack> = self.world.packs.iter().filter(|p| crate::shop::on_sale(p, settings.anime_cards)).collect();
-                shelf.sort_by_key(|p| p.id != crate::shop::ANIME_PACK);
+                shelf.sort_by_key(|p| match p.id { crate::shop::ANIME_PACK => 0, id if crate::shop::added_pack(id) => 1, _ => 2 });
                 let packs = shelf.into_iter().map(|p| crate::shop::shelf_item(p, crate::shop::pack_price(p, &shop)));
                 let decks = self.world.structure_decks.iter().map(|d| crate::shop::shelf_deck(d, shop.deck_cost));
                 packs.chain(decks).fold(Message::reply(0x1C22), Message::item)

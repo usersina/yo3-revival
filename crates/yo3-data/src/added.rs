@@ -53,6 +53,10 @@ pub struct AddedCard {
     /// where it would be a pull no deck can use; the host gives it (`give-cards`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub boss: bool,
+    /// Its line's note in engine/added/cards.tsv: the batch it came in, which puts a printed card in its pack
+    /// ([`PRINTED_PACKS`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 impl AddedCard {
@@ -789,7 +793,7 @@ pub fn extend_files_with(read: impl Fn(&str) -> Option<Vec<u8>> + Sync, added: &
     }
     out.extend(banlists(&read, added)?);
     out.extend(custom_banlists(&read, added)?);
-    out.extend(anime_pack_files(&read, added)?);
+    out.extend(pack_files(&read, added)?);
     out.extend(text_files(&read, added)?);
     out.extend(npc_files_with(&read, added, build)?);
     out.extend(avatar_files(&read, added)?);
@@ -940,8 +944,9 @@ pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
 /// avatar items and an avatar figure's rendered portrait and faces, 4 the items' models naming their new texture, 5 the
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
-/// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts.
-const FILES_FORMAT: &str = "files 11 ";
+/// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts, 12 the packs of
+/// printed cards ([`PRINTED_PACKS`]) with their texts.
+const FILES_FORMAT: &str = "files 12 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -967,25 +972,72 @@ pub fn anime_pack_tiers(added: &Added) -> Vec<Vec<u16>> {
     tiers.into_iter().filter(|t: &Vec<u16>| !t.is_empty()).collect()
 }
 
-/// The pack's file (`data/pack/300.y3a`, pack 1's record with its own id, texts, picture and cards) and the UI text
-/// tables with its name and description, when the server has anime-only cards. The picture is the launcher's.
-pub fn anime_pack_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let tiers = anime_pack_tiers(added);
-    if tiers.is_empty() {
-        return Ok(vec![]);
+/// A pack of printed cards the game never had: the batches named by `notes` (the start of their lines' note in
+/// engine/added/cards.tsv), sold in Blister's shop like the game's booster packs, at their price, whatever the anime
+/// setting. Texts in 23122-23129 (free in every language, between the Anime Collection's and the banlists' names).
+pub struct PrintedPack {
+    pub id: u32,
+    pub name_text: u32,
+    pub desc_text: u32,
+    pub name: &'static str,
+    pub description: &'static str,
+    /// Its picture (`data/img/pack/`, 145x290): the launcher's; the Anime Collection's art stands in until the owner's.
+    pub image: &'static str,
+    pub released: &'static str,
+    pub notes: &'static [&'static str],
+}
+
+/// The packs of printed cards, one per anime era.
+pub const PRINTED_PACKS: [PrintedPack; 1] = [PrintedPack { id: 301, name_text: 23122, desc_text: 23123, name: "Fusion Dimension",
+    description: "Cards printed after 5D's: Sora's Frightfurs and Yuri's Predaplants, the Fusion decks of the ARC-V anime's Academia.",
+    image: "YO3_FUSION_1.png", released: "2026-12-19 00:00:00", notes: &["Post-5D's batch 1:", "Post-5D's batch 2:"] }];
+
+/// A printed pack's cards (no Tokens, nothing anime-only) by rarity tier, Common first, each tier in row order; empty
+/// tiers left out.
+pub fn printed_pack_tiers(added: &Added, pack: &PrintedPack) -> Vec<Vec<u16>> {
+    let mut tiers = vec![vec![]; 4];
+    let ours = |c: &AddedCard| !c.anime_only && !c.token && !c.boss && pack.notes.iter().any(|n| c.note.starts_with(n));
+    for card in added.cards.iter().filter(|c| ours(c)) {
+        tiers[tier_of(card)].push(card.row);
     }
-    let template = read("data/pack/1.y3a").ok_or("the game has no data/pack/1.y3a")?;
-    let mut pack = yo3_proto::decode_file(&template).map_err(|e| format!("data/pack/1.y3a: {e}"))?;
+    tiers.into_iter().filter(|t: &Vec<u16>| !t.is_empty()).collect()
+}
+
+/// Every pack of added cards the server sells, with its cards: (id, picture, released, tiers). The Anime Collection
+/// first, then [`PRINTED_PACKS`]; a pack with no cards is left out.
+pub fn added_packs(added: &Added) -> Vec<(u32, &'static str, &'static str, Vec<Vec<u16>>)> {
+    let anime = (ANIME_PACK, ANIME_PACK_IMAGE, "2026-11-26 00:00:00", anime_pack_tiers(added));
+    std::iter::once(anime).chain(PRINTED_PACKS.iter().map(|p| (p.id, p.image, p.released, printed_pack_tiers(added, p))))
+        .filter(|(.., tiers)| !tiers.is_empty()).collect()
+}
+
+/// A pack's file (`data/pack/<id>.y3a`): pack 1's record with its own id, texts, picture and cards.
+fn pack_file(template: &[u8], id: u32, texts: (u32, u32), image: &str, tiers: &[Vec<u16>]) -> Result<(String, Vec<u8>), String> {
+    let mut pack = yo3_proto::decode_file(template).map_err(|e| format!("data/pack/1.y3a: {e}"))?;
     let rows: Vec<u8> = tiers.iter().flatten().flat_map(|r| r.to_be_bytes()).collect();
-    for (key, value) in [("pack_id", yo3_proto::Value::U32Alt(ANIME_PACK)), ("name_id", yo3_proto::Value::text(&ANIME_PACK_NAME.to_string())),
-        ("discription_id", yo3_proto::Value::text(&ANIME_PACK_DESC.to_string())), ("pack_image", yo3_proto::Value::text(ANIME_PACK_IMAGE)),
+    for (key, value) in [("pack_id", yo3_proto::Value::U32Alt(id)), ("name_id", yo3_proto::Value::text(&texts.0.to_string())),
+        ("discription_id", yo3_proto::Value::text(&texts.1.to_string())), ("pack_image", yo3_proto::Value::text(image)),
         ("pack", yo3_proto::Value::Bin(rows)), ("pbin_no", yo3_proto::Value::U32Alt(0))] {
         match pack.fields.iter_mut().find(|(k, _)| k == key) {
             Some((_, v)) => *v = value,
             None => pack.fields.push((key.into(), value)),
         }
     }
-    Ok(vec![(format!("data/pack/{ANIME_PACK}.y3a"), yo3_proto::frame(&pack.encode()))])
+    Ok((format!("data/pack/{id}.y3a"), yo3_proto::frame(&pack.encode())))
+}
+
+/// The packs' files (`data/pack/300.y3a` the Anime Collection when the server has anime-only cards, then each printed pack
+/// with cards). Their names and descriptions are in [`text_files`]; the pictures are the launcher's.
+pub fn pack_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let packs = added_packs(added);
+    if packs.is_empty() {
+        return Ok(vec![]);
+    }
+    let template = read("data/pack/1.y3a").ok_or("the game has no data/pack/1.y3a")?;
+    packs.iter().map(|(id, image, _, tiers)| {
+        let texts = PRINTED_PACKS.iter().find(|p| p.id == *id).map_or((ANIME_PACK_NAME, ANIME_PACK_DESC), |p| (p.name_text, p.desc_text));
+        pack_file(&template, *id, texts, image, tiers)
+    }).collect()
 }
 
 /// DUEL OPTIONS' Activation Message descriptions (UI texts: Auto Cancel, Semi Auto Cancel, Manual), which gain a
@@ -1030,6 +1082,9 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
     let mut texts: Vec<(u32, String)> = vec![];
     if !anime_pack_tiers(added).is_empty() {
         texts.extend(ANIME_PACK_TEXTS.iter().map(|(id, t)| (*id, t.to_string())));
+    }
+    for pack in PRINTED_PACKS.iter().filter(|p| !printed_pack_tiers(added, p).is_empty()) {
+        texts.extend([(pack.name_text, pack.name.to_string()), (pack.desc_text, pack.description.to_string())]);
     }
     for npc in &added.npcs {
         texts.extend(npc.texts());
@@ -1634,7 +1689,8 @@ mod tests {
 
     fn quasar(row: u16) -> AddedCard {
         AddedCard { row, cid: 30, passcode: 35952884, name: "Bravo".into(), desc: "Text\rmore".into(),
-            a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false, boss: false }
+            a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false, boss: false,
+            note: String::new() }
     }
 
     /// A game of three rows (0 empty, "Alpha" id 10, "Charlie" id 12) in English and the readings.

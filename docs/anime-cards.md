@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 898 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 907 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -765,6 +765,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Granadora | 511002127 |  |
 | Graveyard of Wandering Souls | 511002267 | makes Fireball Token |
 | Great Moth | 511002501 |  |
+| Greedy Venom Fusion Dragon | 511009381 |  |
 | Grief Tablet | 511000414 |  |
 | Grinder Golem | 511002836 | makes Grinder Token |
 | Guarded Treasure | 500000051 |  |
@@ -998,6 +999,12 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Power Tool Mecha Dragon | 511002203 |  |
 | Power Wall | 513000104 |  |
 | Powerful Rebirth | 511010702 |  |
+| Predaplant Chimerafflesia | 511009350 |  |
+| Predaplant Cordyceps | 511009406 |  |
+| Predaplant Darlingtonia Cobra | 511009425 |  |
+| Predaplant Drosophyllum Hydra | 511018007 |  |
+| Predaplant Ophrys Scorpio | 511009424 |  |
+| Predaplant Squid Drosera | 511010503 |  |
 | Prima Light | 511000132 |  |
 | Prinzessin | 511000431 |  |
 | Protection of the Elements | 511000500 |  |
@@ -1121,6 +1128,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Stardust Spark Dragon | 511001957 |  |
 | Stardust Xiaolong | 511002807 |  |
 | Starlight Road | 511002520 |  |
+| Starving Venom Fusion Dragon | 511009025 |  |
 | Stealthroid | 511002894 |  |
 | Steam Synchron | 511002136 |  |
 | Stonehenge | 511001803 |  |
@@ -1172,6 +1180,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | The Winged Dragon of Ra | 513000134 | names other anime cards |
 | Theinen the Great Sphinx | 513000030 |  |
 | Thor, Lord of the Aesir | 511000247 |  |
+| Thorns of Violet Poison | 511009546 |  |
 | Thunder Short | 511021004 |  |
 | Thunder Unicorn | 511002706 |  |
 | Ties of the Brethren | 100000478 |  |
@@ -1312,7 +1321,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (5,989 of 6,918 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,015 of 6,953 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -2477,6 +2486,30 @@ Every other card of the game (5,989 of 6,918 in `engine/anime/cards.tsv`) has no
 | Prayers of the Voiceless Voice | added card (#75) |
 | Praying Mantis | added card (#75) |
 | Pre-Preparation of Rites | added card (#75) |
+| Predaplanet | added card (#75) |
+| Predaplanning | added card (#75) |
+| Predaplant Ambulomelides | added card (#75) |
+| Predaplant Bal Teah | added card (#75) |
+| Predaplant Banksiogre | added card (#75) |
+| Predaplant Byblisp | added card (#75) |
+| Predaplant Chlamydosundew | added card (#75) |
+| Predaplant Daredevil | added card (#75) |
+| Predaplant Dragostapelia | added card (#75) |
+| Predaplant Flytrap | added card (#75) |
+| Predaplant Heliamphorhynchus | added card (#75) |
+| Predaplant Lilizard | added card (#75) |
+| Predaplant Longinephila | added card (#75) |
+| Predaplant Moray Nepenthes | added card (#75) |
+| Predaplant Pterapenthes | added card (#75) |
+| Predaplant Sarraceniant | added card (#75) |
+| Predaplant Spinodionaea | added card (#75) |
+| Predaplant Triphyoverutum | added card (#75) |
+| Predaplast | added card (#75) |
+| Predaponics | added card (#75) |
+| Predapractice | added card (#75) |
+| Predaprime Fusion | added card (#75) |
+| Predaprimitive | added card (#75) |
+| Predapruning | added card (#75) |
 | Prey of the Jirai Gumo | added card (#75) |
 | Priestess with Eyes of Blue | added card (#75) |
 | Prior of the Ice Barrier | added card (#75) |
@@ -2712,6 +2745,8 @@ Every other card of the game (5,989 of 6,918 in `engine/anime/cards.tsv`) has no
 | Starduston | added card (#75) |
 | Starjunk Synchron | added card (#75) |
 | Starlight Junktion | added card (#75) |
+| Starving Venom Fusion Dragon of the Four Heavenly Dragons | added card (#75) |
+| Starving Venom Predapower Fusion Dragon | added card (#75) |
 | Stegocyber | added card (#75) |
 | Strength in Unity | added card (#75) |
 | Strike of the Monarchs | added card (#75) |

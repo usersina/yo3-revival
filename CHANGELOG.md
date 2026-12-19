@@ -17,7 +17,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Sora's Frightfurs**: 44 cards from the ARC-V anime's Fusion deck, every Fluffal, Edge Imp and Frightfur that plays
   without Pendulum, with Toy Vendor and Suture Rebirth. Revival Season allows two Frightfur Patchwork and one Frightfur
-  Tiger. No pack holds them yet: a host can give them.
+  Tiger.
+- **Yuri's Predaplants**: 35 cards from the ARC-V anime's other Fusion deck, every Predaplant and Predap card that
+  plays without Pendulum or Link, with the Starving Venom Fusion Dragons and Thorns of Violet Poison. Revival Season
+  allows one Predaprime Fusion.
+- **The Fusion Dimension pack**: Blister's sells the Frightfurs and Predaplants in a pack of their own, at a booster
+  pack's price, whatever the anime setting. Its picture is the Anime Collection's for now.
 - **Put cards in order by dragging them**: when a card asks you to order cards (cards going back on the Deck, chain
   links), drag them into place and press Confirm, instead of clicking them one by one in order.
 - **The anime Enemy Controller on a pad**: its commands are pressed on a D-pad with A, B and C (or the arrow keys and

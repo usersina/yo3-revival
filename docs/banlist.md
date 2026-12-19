@@ -261,6 +261,7 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Dragon Shrine | Searches that every deck of their kind runs. |
 | Fiend's Sanctuary | Its anime version's Token has the opponent's LP as ATK and may attack at once: alone, it wins on an empty field. |
 | Frightfur Tiger | Destroys a card for each Fusion Material when Fusion Summoned: one Polymerization can clear a field. |
+| Predaprime Fusion | Fusion Summons with the opponent's monsters as material, none needing a Predator Counter: removal and a 2800 ATK Dragon from one card. |
 
 ## Semi-Limited (2)
 

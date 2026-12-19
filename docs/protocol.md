@@ -849,6 +849,11 @@ picture, the big one on selection, "Anime Collection", its description and 300 B
 (present `pack_id` 300) and the collection rate read 4.4%; with `anime-cards` off it left the shelf at the next shop
 visit (the game asks for the list on entering the shop). Status: confirmed.
 
+**Packs of printed cards (ours).** The same for pack 301 (Fusion Dimension, `yo3_data::added::PRINTED_PACKS`): `pack/301.y3a`
+with `name_id` 23122, `discription_id` 23123, `pack_image` `YO3_FUSION_1.png` (the launcher writes the Anime Collection's
+art under that name until the owner's), listed in `0x1C22` and sold whatever `anime-cards` says, at `pack-cost`. The
+DLL's redirect takes any pack id. Status: shape (the same records as pack 300's).
+
 **Special Packs.** The client's texts make them event prizes: a present ("Right to purchase Special Pack", 15125) that
 unlocks a pack at Blister's for BP until a date, earned by event wins, streaks and stars. The client has art for about
 100 of them (`data/img/pack/EV_*`, `EX_*`, `PST-*`, `PTM-*`, `PBS-*`, `sppack_num_g*`) but no pack file with their

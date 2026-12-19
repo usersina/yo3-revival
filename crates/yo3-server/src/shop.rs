@@ -148,6 +148,11 @@ pub struct ExchangePool {
 /// The Anime Collection: the anime-only cards, on the shelf only while the server has anime cards on.
 pub const ANIME_PACK: u32 = yo3_data::added::ANIME_PACK;
 
+/// A pack of printed cards the game never had (`yo3_data::added::PRINTED_PACKS`): sold like a booster pack.
+pub fn added_pack(id: u32) -> bool {
+    yo3_data::added::PRINTED_PACKS.iter().any(|p| p.id == id)
+}
+
 /// The Anime Collection's price by default (`anime-pack-cost`): three booster packs', as it is the only way to the
 /// anime-only cards (no shop rental, no Trade Card).
 pub const ANIME_PACK_COST: u32 = 300;

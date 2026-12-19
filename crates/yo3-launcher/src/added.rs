@@ -137,10 +137,10 @@ pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added
         }
         if let Some(p) = &progress { p.files.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
     }
-    // The pack's picture (data/img/pack/, 145x290), with its file.
-    if files.iter().any(|(name, _)| name.starts_with("data/pack/")) {
+    // Each pack's picture (data/img/pack/, 145x290), with its file.
+    for (_, image, _, _) in yo3_data::added::added_packs(added) {
         std::fs::create_dir_all(staging.join("img/pack"))?;
-        std::fs::write(staging.join("img/pack").join(yo3_data::added::ANIME_PACK_IMAGE), ANIME_PACK_PICTURE)?;
+        std::fs::write(staging.join("img/pack").join(image), pack_picture(image))?;
     }
     std::fs::write(staging.join("complete"), format!("{} file(s)\n", files.len()))?;
     let _ = std::fs::remove_dir_all(&folder);
@@ -152,6 +152,12 @@ pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added
 
 /// The Anime Collection pack's picture (the owner's art, 145x290).
 pub const ANIME_PACK_PICTURE: &[u8] = include_bytes!("../assets/packs/YO3_ANIME_1.png");
+
+/// A pack's picture by its name (`yo3_data::added::added_packs`): the owner's art. A pack of printed cards shows the
+/// Anime Collection's until the owner draws its own.
+pub fn pack_picture(_image: &str) -> &'static [u8] {
+    ANIME_PACK_PICTURE
+}
 
 /// The face an added card shows while it has no picture of its own (`tools/engine/no-picture.py` makes it, 200x290).
 pub const NO_PICTURE: &[u8] = include_bytes!("../assets/no-picture.png");

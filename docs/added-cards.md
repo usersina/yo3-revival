@@ -371,8 +371,20 @@ out from LP, or makes an ∞ of its own (9,999,999), and a card whose ATK is "?"
 
 ## Give it to players
 
-No pack holds an added card yet. A host gives it: `yo3-server give-cards PLAYER "Card Name" [--count N]` (or the admin
+The printed cards of the later batches are sold in their era's pack ([below](#packs-of-printed-cards)); the others are
+in none yet. A host gives any of them: `yo3-server give-cards PLAYER "Card Name" [--count N]` (or the admin
 panel's Accounts page); the player sees it at their next map visit.
+
+### Packs of printed cards
+
+A pack of printed cards gathers whole batches (`yo3_data::added::PRINTED_PACKS`: each pack names the start of its
+batches' notes in `engine/added/cards.tsv`), and the cards' `rarity` column puts them in its tiers (four Commons and one
+rarer card a pack, as the game's booster packs). It is sold like a booster pack (`pack-cost`), with anime cards on or
+off, listed after the Anime Collection and before the game's packs. Its texts are 23122-23129 (two each). **Fusion
+Dimension** (pack 301, 2026-12-19) holds batches 1 and 2, Sora's and Yuri's: 79 cards, 11 Ultra, 22 Super, 23 Rare and
+23 Common. It shows the Anime Collection's picture until the owner draws its own (`pack_picture` in the launcher's
+`added.rs` names it, `YO3_FUSION_1.png`). A new batch for an era goes in that era's pack by its note; a new era's pack
+is a new entry with its next text pair, and its rarities.
 
 ## Which cards to add
 
@@ -450,7 +462,15 @@ What each rule brought, and what it left out:
   Cotton Eater, Fluffal Angel and Frightfur Meister (Pendulum Monsters). Five scripts `--find` noted read their own
   chosen target, which always exists (`--checked`). Tested in `tests/frightfur.rs` (23 scenarios: the searches, each way
   the deck Fusion Summons, its revives and the Fusion Monsters' effects); Revival Season limits Frightfur Patchwork to
-  two and Frightfur Tiger to one. No pack holds them yet.
+  two and Frightfur Tiger to one. They are in the Fusion Dimension pack (pack 301).
+- **After 5D's, batch 2 (2026-12-19):** Yuri's: every Predaplant and Predap card the client can show, with the Starving
+  Venom Fusion Dragons (Starving Venom, Greedy Venom, of the Four Heavenly Dragons, Predapower) and Thorns of Violet
+  Poison, 35 cards as rows 8302-8336 ("Post-5D's batch 2: Predaplant (Yuri, ARC-V)"). Left out: Predaplant Verte
+  Anaconda (a Link Monster), Predaplant Spider Orchid and Bufolicula, Starving Venemy Dragon, Starving Venemy Lethal Dose
+  Dragon, Starving Venom Wing Dragon and Odd-Eyes Venom Dragon (Pendulum Monsters). Tested in `tests/predaplant.rs` (22 scenarios: the searches, the Predator Counters and what they
+  open, each way the deck Fusion Summons, its revives and the Fusion Monsters' effects); Revival Season limits
+  Predaprime Fusion to one. They are in the Fusion Dimension pack with Sora's (rarities: the aces Ultra, the engine
+  Super).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

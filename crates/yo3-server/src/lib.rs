@@ -530,12 +530,17 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
     }
 }
 
-/// The Anime Collection (`shop::ANIME_PACK`) for `/where`: the anime-only cards, sold while anime cards are on.
-fn anime_pack_source(data: &yo3_data::GameData, added: &yo3_data::added::Added) -> Option<sources::CardSource> {
-    let cards: std::collections::HashSet<u16> = yo3_data::added::anime_pack_tiers(added).iter().flatten()
-        .filter_map(|row| data.cards.by_row(*row).map(|c| c.cid)).collect();
-    (!cards.is_empty()).then(|| sources::CardSource { kind: sources::Kind::Pack,
-        name: "the Anime Collection pack (Blister's, while the server plays the anime cards)".into(), cards })
+/// The packs of added cards for `/where`: the Anime Collection (`shop::ANIME_PACK`, the anime-only cards, sold while
+/// anime cards are on) and each pack of printed cards (`yo3_data::added::PRINTED_PACKS`).
+fn added_pack_sources(data: &yo3_data::GameData, added: &yo3_data::added::Added) -> Vec<sources::CardSource> {
+    yo3_data::added::added_packs(added).into_iter().filter_map(|(id, _, _, tiers)| {
+        let cards: std::collections::HashSet<u16> = tiers.iter().flatten().filter_map(|row| data.cards.by_row(*row).map(|c| c.cid)).collect();
+        let name = match yo3_data::added::PRINTED_PACKS.iter().find(|p| p.id == id) {
+            Some(p) => format!("the {} pack (Blister's)", p.name),
+            None => "the Anime Collection pack (Blister's, while the server plays the anime cards)".into(),
+        };
+        (!cards.is_empty()).then_some(sources::CardSource { kind: sources::Kind::Pack, name, cards })
+    }).collect()
 }
 
 /// The names of the cards a player can keep through this server's routes besides the Special Pack (the booster packs,
@@ -740,10 +745,10 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                     let date = |k: &str| p.record.get(k).and_then(Value::as_str).unwrap_or_default();
                     shop::ShopPack { id: p.id, released: date("created"), modified: date("modified"), tiers: shop::tiers(&p.cards) }
                 })
-                // The Anime Collection (pack 300, `yo3_data::added::anime_pack_files`): the anime-only cards by rarity,
-                // sold while the server has anime cards on.
-                .chain((!yo3_data::added::anime_pack_tiers(&added).is_empty()).then(|| shop::ShopPack { id: shop::ANIME_PACK,
-                    released: "2026-11-26 00:00:00".into(), modified: "2026-11-26 00:00:00".into(), tiers: yo3_data::added::anime_pack_tiers(&added) }))
+                // The packs of added cards (`yo3_data::added::pack_files`): the Anime Collection (300, the anime-only cards,
+                // sold while the server has anime cards on) and the packs of printed cards (`PRINTED_PACKS`), by rarity.
+                .chain(yo3_data::added::added_packs(&added).into_iter().map(|(id, _, released, tiers)| shop::ShopPack { id,
+                    released: released.into(), modified: released.into(), tiers }))
                 .collect(),
             pack_lists: pack_lists(&data),
             // Structure decks: the deck_type 1 presets with their own art (SD001-SD005; the others are starters).
@@ -765,7 +770,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
             banlists: data.regulations.iter().map(|r| (r.id, data.text(r.name_id).unwrap_or_default().to_string())).collect(),
             countries: yo3_data::countries(&cfg.game_dir).unwrap_or_default(),
             regulations: data.regulations.iter().map(|r| (r.id, r.clone())).collect(),
-            card_sources: player_card_sources(&data, &prizes(&data, &official_items)).into_iter().chain(anime_pack_source(&data, &added)).collect(),
+            card_sources: player_card_sources(&data, &prizes(&data, &official_items)).into_iter().chain(added_pack_sources(&data, &added)).collect(),
             prizes: Arc::new(prizes(&data, &official_items)),
             added: Arc::new(added),
             ..World::new(data.regulations.iter().map(|r| r.id as u16).collect())
