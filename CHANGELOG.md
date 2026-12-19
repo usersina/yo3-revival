@@ -18,6 +18,11 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Sora's Frightfurs**: 44 cards from the ARC-V anime's Fusion deck, every Fluffal, Edge Imp and Frightfur that plays
   without Pendulum, with Toy Vendor and Suture Rebirth. Revival Season allows two Frightfur Patchwork and one Frightfur
   Tiger. No pack holds them yet: a host can give them.
+- **Put cards in order by dragging them**: when a card asks you to order cards (cards going back on the Deck, chain
+  links), drag them into place and press Confirm, instead of clicking them one by one in order.
+- **The anime Enemy Controller on a pad**: its commands are pressed on a D-pad with A, B and C (or the arrow keys and
+  Z X C), and each combo lights up as you match it.
+- Card Advance with one card declared now shows you that card.
 - A duel no longer freezes when a Trap Monster (The First Monarch, Embodiment of Apophis) has to go back to a player
   whose Spell & Trap Zones are all full: it is destroyed instead, as a monster with no free Monster Zone is.
 - **Hosts can tag a player's cards**: `yo3-server tag-card CARD TAG --player NAME` puts Destiny, Ace, Trump or Tag A–D
