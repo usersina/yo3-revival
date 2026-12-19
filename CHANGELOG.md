@@ -32,6 +32,11 @@ Older entries describe their release at the time. For current setup, use the [RE
   whose Spell & Trap Zones are all full: it is destroyed instead, as a monster with no free Monster Zone is.
 - Two duels that stopped with an engine error now go on: the anime Copycat with a Cubic Mandala in the opponent's
   Graveyard, and Pegasus's Spell B with monsters beside the Spells in the Graveyard.
+- **The True Name's echo**: with Destiny Draw on, The True Name tells you the top card of your Deck as a riddle in the
+  duel's chat before you name a card ("My deck is echoing Oxxxxxx txx Txxxxxxxx"). The computer always names its own
+  right.
+- The card name search now says which card asks you to name a card ("The True Name": declare 1 card name.), for every
+  card that has you name one.
 - **Hosts can tag a player's cards**: `yo3-server tag-card CARD TAG --player NAME` puts Destiny, Ace, Trump or Tag A–D
   on one of their cards as the chat's `tag` does, even with the server stopped (`--off` takes it off).
 

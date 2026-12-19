@@ -955,6 +955,11 @@ impl DuelSession {
         if let Some(skill) = destiny_skill(&destiny_cards) {
             skills.push((1 - npc_team, skill));
         }
+        // The True Name's echo comes with Destiny Draw: the player's chat names their top card in a riddle, and the NPC,
+        // which hears its Deck plainly, names its own right.
+        if destiny {
+            skills.extend([(1 - npc_team, TRUE_NAME_ECHO.to_string()), (npc_team, TRUE_NAME_ECHO.to_string())]);
+        }
         // Debug duels (#104): the player's hidden power for `!dev` commands, and the hub's way to this session.
         self.dev = None;
         if self.world.settings.now().debug_duels {
@@ -1539,6 +1544,11 @@ pub fn destiny_skill(destiny: &[u16]) -> Option<String> {
     let cids = destiny.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
     (!destiny.is_empty()).then(|| format!("destiny_draw:{cids}"))
 }
+
+/// The engine's skill for The True Name's echo (Destiny Draw's): the player's card name declaration for The True Name
+/// carries the Konami id of the top card of their Deck (`echo`), which the chat gives as a riddle
+/// (`translate::echo_line`) and the bot names.
+pub const TRUE_NAME_ECHO: &str = "true_name_echo";
 
 /// What the duel's chat window tells that player at the start.
 pub fn destiny_note(destiny: &[u16]) -> &'static str {

@@ -193,6 +193,27 @@ impl Translator {
             }
             Ask::Race(_) | Ask::Attrib(_) | Ask::Number(_) | Ask::CardName(_) => {
                 let hint = std::mem::take(&mut self.hint);
+                // The True Name's echo (Destiny Draw): the top card of the Deck, as a riddle in the chat window.
+                if let Some(cid) = m["echo"].as_u64() {
+                    let name = self.card_names.get(&(cid as u16)).cloned().unwrap_or_default();
+                    if !name.is_empty() {
+                        self.note(echo_line(&name));
+                    }
+                }
+                // The card name search, its message line naming the card that asks (the window's own line, empty
+                // before: the effect's text was all a player had).
+                if matches!(ask, Ask::CardName(_)) {
+                    let by = m["by"].as_u64().filter(|&c| c != 0);
+                    let mut out = vec![];
+                    let words = self.text(&mut out, texts::declare_name_words(self.lang, by.is_some()));
+                    let mut entries = vec![entry::TEXT | words];
+                    entries.extend(by.map(|cid| entry::CARD_NAME | cid as u32));
+                    out.extend(message(&entries));
+                    out.push(command(cmd::LIST_BEGIN, [0, 1, 0, 0]));
+                    out.push(command(cmd::CARD_LIST, [CLIENT, list::SEARCH, 1, 0]));
+                    self.pending = Some(m.clone());
+                    return Prompt::Client(out);
+                }
                 match declaration(&ask, hint == hintmsg::LVRANK) {
                     Some(out) => {
                         self.pending = Some(m.clone());
@@ -366,6 +387,10 @@ impl Translator {
 
     /// The CPU's card name declaration: the cards in the duel by turns, a new one each time it is asked.
     pub(super) fn cpu_card_name(&mut self, m: &Json) -> Json {
+        // The True Name's echo (Destiny Draw): the computer hears its Deck plainly and names the top card.
+        if let Some(cid) = m["echo"].as_u64() {
+            return Response::CardName(cid).json();
+        }
         // A card the effect's filter allows (the sidecar's `fits`, the duel's own cards first).
         if let Some(&cid) = typed::<AnnounceCard>(m).fits.first() {
             return Response::CardName(cid).json();
@@ -1227,5 +1252,24 @@ fn select_dialog(labels: &[u32], title: u32) -> Vec<Message> {
     out.extend(fours(cmd::LIST_VALUES, labels));
     out.extend(message(&[entry::TEXT | title]));
     out.push(Cmd::Dialog { kind: dialog::SELECT, message: dialog::FROM_ENTRIES, param: 0 }.message());
+    out
+}
+
+/// The True Name's echo for the chat window: "My deck is echoing " and the card's name with each word's first letter
+/// kept and its other letters as x (X for a capital), digits and punctuation as they are: "Obelisk the Tormentor" is
+/// "Oxxxxxx txx Txxxxxxxx", "Soul Energy MAX!!!" "Sxxx Exxxxx MXX!!!". A word starts at a letter after anything but a
+/// letter or an apostrophe ("Ra's" is "Rx'x", "Cyber-Stein" "Cxxxx-Sxxxx").
+pub fn echo_line(name: &str) -> String {
+    let mut out = String::from("My deck is echoing ");
+    let mut previous: Option<char> = None;
+    for c in name.chars() {
+        let starts = !previous.is_some_and(|p| p.is_alphabetic() || p == '\'' || p == '\u{2019}');
+        out.push(match c {
+            c if !c.is_alphabetic() || starts => c,
+            c if c.is_uppercase() => 'X',
+            _ => 'x',
+        });
+        previous = Some(c);
+    }
     out
 }

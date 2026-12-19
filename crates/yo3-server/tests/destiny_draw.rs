@@ -144,3 +144,73 @@ fn it_comes_when_the_opponent_has_the_upper_hand() {
     assert_eq!(asked(&s), 1, "only the first question was answered so far");
     clean(&s);
 }
+
+// The True Name's echo comes with Destiny Draw (the engine's `true_name_echo` skill): when The True Name asks its player
+// to declare a card name, the declaration carries the top card of their Deck. The player's chat window gives it as a
+// riddle, each word's first letter and x for the rest; the computer names it outright.
+
+/// A duel where team 0 has The True Name in hand and Obelisk the Tormentor on top of its Deck, with `skills`, run to the
+/// card name declaration.
+fn true_name(skills: &[(u32, String)]) -> Option<Scenario> {
+    let dir = engine_dir()?;
+    let (name, obelisk) = (card("The True Name"), card("Obelisk the Tormentor"));
+    // The opening hand and the first draw take the Deck's six top cards: six plain monsters above Obelisk.
+    let drawn: Vec<String> = ["Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone", "Summoned Skull", "Battle Ox", "Gaia The Fierce Knight"]
+        .iter().map(|n| format!("0:deck:{}", card(n))).collect();
+    let field = Spawn::parse_list(&format!("0:hand:{name},{},0:deck:{obelisk}", drawn.join(","))).expect("the field");
+    let mut s = Scenario::start_skills_field(&dir, 7, 8000, [(&[WARWOLF; 40], &[]), (&[WARWOLF; 40], &[])], skills, &field)
+        .expect("the duel starts");
+    s.name_cards();
+    s.run_to(&[Activate(name)], |p| p["type"] == msg::ANNOUNCE_CARD).expect("The True Name resolves");
+    assert_eq!(s.prompt()["type"], msg::ANNOUNCE_CARD, "{}", s.context());
+    Some(s)
+}
+
+#[test]
+fn the_true_name_echoes_the_top_card_as_a_riddle_in_the_chat() {
+    let Some(mut s) = true_name(&[(0, "true_name_echo".into())]) else { return };
+    let obelisk = card("Obelisk the Tormentor");
+    assert_eq!(s.prompt()["echo"], obelisk, "the declaration carries the top card: {}", s.prompt());
+    s.notes(0);
+    let search = s.windows(0).expect("the card name search");
+    assert_eq!(s.notes(0), ["My deck is echoing Oxxxxxx txx Txxxxxxxx"]);
+    // The search window's message line names the card asking (its name is the client's, for `%s`).
+    assert!(texts(&search).iter().any(|t| t == "\"%s\": declare 1 card name."), "the window's line: {search:?}");
+    clean(&s);
+}
+
+#[test]
+fn without_the_echo_the_true_name_asks_blind() {
+    let Some(mut s) = true_name(&[]) else { return };
+    assert!(s.prompt().get("echo").is_none(), "no echo without Destiny Draw: {}", s.prompt());
+    s.notes(0);
+    s.windows(0).expect("the card name search");
+    assert!(s.notes(0).iter().all(|n| !n.contains("echoing")), "no riddle");
+}
+
+#[test]
+fn the_bot_names_the_card_its_deck_echoes() {
+    let Some(mut s) = true_name(&[(0, "true_name_echo".into())]) else { return };
+    let obelisk = card("Obelisk the Tormentor");
+    assert_eq!(s.count(0, "hand", obelisk), 0, "Obelisk waits on top of the Deck: {}", s.context());
+    let answer = s.think(serde_json::json!({})).expect("the bot thinks");
+    assert_eq!(answer["card"], 10000000, "the bot names Obelisk (its passcode): {answer}");
+    s.respond(answer).expect("the bot's name is taken");
+    for _ in 0..8 {
+        if s.count(0, "hand", obelisk) > 0 { break }
+        // The True Name's second part (a DIVINE monster from the Deck) may ask; any answer will do.
+        s.pass().expect("the duel goes on");
+    }
+    assert_eq!(s.count(0, "hand", obelisk), 1, "the right name adds the top card: {}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn the_echo_riddle_keeps_first_letters_digits_and_punctuation() {
+    use yo3_server::translate::echo_line;
+    assert_eq!(echo_line("My Card Name"), "My deck is echoing Mx Cxxx Nxxx");
+    assert_eq!(echo_line("Soul Energy MAX!!!"), "My deck is echoing Sxxx Exxxxx MXX!!!");
+    assert_eq!(echo_line("The Winged Dragon of Ra's"), "My deck is echoing Txx Wxxxxx Dxxxxx ox Rx'x");
+    assert_eq!(echo_line("Cyber-Stein"), "My deck is echoing Cxxxx-Sxxxx");
+    assert_eq!(echo_line("Elemental HERO Neos 2"), "My deck is echoing Exxxxxxxx HXXX Nxxx 2");
+}

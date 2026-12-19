@@ -575,6 +575,26 @@ pub(super) fn chain_to_words(lang: u32) -> &'static str {
     }
 }
 
+/// The card name declaration's message: the asking card's name for `%s` (`entry::CARD_NAME`), or without one.
+pub(super) fn declare_name_words(lang: u32, by: bool) -> &'static str {
+    match (lang, by) {
+        (0, true) => "「%s」：カード名を1つ宣言してください。",
+        (0, false) => "カード名を1つ宣言してください。",
+        (2, true) => "\"%s\": Nenne 1 Kartennamen.",
+        (2, false) => "Nenne 1 Kartennamen.",
+        (3, true) => "\"%s\" : déclarez 1 nom de carte.",
+        (3, false) => "Déclarez 1 nom de carte.",
+        (4, true) => "\"%s\": dichiara 1 nome di carta.",
+        (4, false) => "Dichiara 1 nome di carta.",
+        (5, true) => "\"%s\": declara 1 nombre de carta.",
+        (5, false) => "Declara 1 nombre de carta.",
+        (6, true) => "\"%s\": 카드명을 1개 선언하세요.",
+        (6, false) => "카드명을 1개 선언하세요.",
+        (_, true) => "\"%s\": declare 1 card name.",
+        (_, false) => "Declare 1 card name.",
+    }
+}
+
 /// How many characters fit on one of the Select dialog's labels (one line; live, 57 of Pyramid Energy's 61 showed).
 pub(super) const LABEL_CHARS: usize = 56;
 

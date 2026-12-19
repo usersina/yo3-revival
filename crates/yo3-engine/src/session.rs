@@ -78,7 +78,17 @@ pub struct Session {
     thought: Option<(Json, Json)>,
     /// What each player's bot knows of its deck, for the plan its style named (bot::knowledge), made once a duel.
     knowledge: [Option<(Json, Arc<Knowledge>)>; 2],
+    /// The chain's cards by link (MSG_CHAINING), and the one resolving now (MSG_CHAIN_SOLVING): which effect asks, the
+    /// one resolving or else the last one activated.
+    chain: Vec<u32>,
+    solving: Option<u32>,
+    /// The players whose Deck echoes its top card to The True Name (the `true_name_echo` skill): its card name
+    /// declaration carries `echo`, that card's Konami id, and the bot names it.
+    echo: [bool; 2],
 }
+
+/// The True Name: declares a card name, then excavates the top card of the Deck.
+const THE_TRUE_NAME: u32 = 39913299;
 
 type Answer = Result<Json, String>;
 
@@ -98,6 +108,9 @@ impl Session {
             attacker: None,
             thought: None,
             knowledge: [None, None],
+            chain: vec![],
+            solving: None,
+            echo: [false; 2],
         }
     }
 
@@ -184,6 +197,9 @@ impl Session {
         self.history.clear();
         self.pool.reset();
         self.knowledge = [None, None];
+        self.chain.clear();
+        self.solving = None;
+        self.echo = [false; 2];
         self.hints = [None; 2];
         self.attacker = None;
         let names = &req["names"];
@@ -239,6 +255,10 @@ impl Session {
         for s in req["skills"].as_array().into_iter().flatten() {
             let team = s["player"].as_u64().unwrap_or(0) as u8 & 1;
             let skill = s["skill"].as_str().unwrap_or_default();
+            if skill == "true_name_echo" {
+                self.echo[team as usize] = true;
+                continue;
+            }
             if let Some(cids) = skill.strip_prefix("destiny_draw:") {
                 let codes: Vec<String> = cids.split(',').filter_map(|c| c.trim().parse::<u32>().ok())
                     .filter_map(|cid| self.prints.resolve(&self.cards.borrow(), cid, names[cid.to_string()].as_str()))
@@ -312,6 +332,7 @@ impl Session {
             self.fix_grave_swaps(&mut batch)?;
             self.add_tribute_positions(&mut batch)?;
             self.add_fits(&mut batch);
+            self.add_echo(&mut batch)?;
             self.add_lp_beyond_the_client(&mut batch)?;
             let waiting = status == Status::Awaiting;
             // Before the prompt, which stays last.
@@ -440,6 +461,48 @@ impl Session {
         Ok(())
     }
 
+    /// Every card name declaration gets `by`, the Konami id of the card asking. The True Name's echo
+    /// (`true_name_echo`): its card name declaration gets `echo`, the Konami id of the top card of
+    /// the declaring player's Deck, the card it will excavate. Follows the chain to know which effect asks: The True Name
+    /// declares in its activation, so the last link activated when none is resolving.
+    fn add_echo(&mut self, batch: &mut [Json]) -> Result<(), String> {
+        for m in batch.iter_mut() {
+            let kind = m["type"].as_u64().unwrap_or(0);
+            if kind == msg::CHAINING {
+                let size = m["chain_size"].as_u64().unwrap_or(1).max(1) as usize;
+                self.chain.truncate(size - 1);
+                self.chain.push(m["code"].as_u64().unwrap_or(0) as u32);
+            } else if kind == msg::CHAIN_SOLVING {
+                let size = m["chain_size"].as_u64().unwrap_or(0) as usize;
+                self.solving = size.checked_sub(1).and_then(|n| self.chain.get(n)).copied();
+            } else if kind == msg::CHAIN_END {
+                self.chain.clear();
+                self.solving = None;
+            } else if kind == msg::ANNOUNCE_CARD {
+                let player = m["player"].as_u64().unwrap_or(0) as u8 & 1;
+                // The card resolving, else the one being activated (The True Name declares as it is activated): `by`,
+                // its Konami id, names it in the declaration's window.
+                let by = self.solving.or(self.chain.last().copied());
+                if let Some(cid) = by.and_then(|code| self.prints.cid(&self.cards.borrow(), code)).filter(|c| *c != 0) {
+                    m["by"] = json!(cid);
+                }
+                let asks = by.map(|code| self.cards.borrow().alias(code).filter(|a| *a != 0).unwrap_or(code));
+                if !self.echo[player as usize] || asks != Some(THE_TRUE_NAME) {
+                    continue;
+                }
+                // The top of the Deck is its last card.
+                let deck = self.query_location(decode::QUERY_CODE, player, LOCATION_DECK)?;
+                let Some(code) = deck.into_iter().flatten().last().and_then(|q| q.get(decode::QUERY_CODE)) else { continue };
+                let cards = self.cards.borrow();
+                if let Some(cid) = self.prints.cid(&cards, code).filter(|c| *c != 0) {
+                    m["echo"] = json!(cid);
+                    m["echo_code"] = json!(cards.alias(code).filter(|a| *a != 0).unwrap_or(code));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn add_fits(&mut self, batch: &mut [Json]) {
         for m in batch.iter_mut().filter(|m| m["type"] == msg::ANNOUNCE_CARD) {
             let Some(opcodes) = m["opcodes"].as_array() else { continue };
@@ -502,6 +565,11 @@ impl Session {
             style.brain = crate::bot::brain::Placeholder.name();
         }
         let mut explained = None;
+        // The True Name's echo: the bot names the card its Deck echoes, the one on top.
+        if prompt["type"] == msg::ANNOUNCE_CARD && let Some(code) = prompt["echo_code"].as_u64() {
+            let response = json!({ "type": yo3_ocg::resp::CARD_NAME, "card": code });
+            return Ok(json!({ "status": "thought", "response": response, "ms": started.elapsed().as_millis() as u64 }));
+        }
         let response = if style.brain == crate::bot::brain::Placeholder.name() {
             crate::bot::policy::simple(&prompt)
         } else {

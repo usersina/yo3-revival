@@ -2626,7 +2626,9 @@ list's max, and its OK button never showed. Live (Windows VM): right-click withd
 then attack again. Kinds `0x4C`–`0x4F` open DuelCardListDialogEx (`dlg_cardlistex.swf`, `0x514290` case `0x37`), a
 list with Search and Revert. Live: Giant Orc's attack opened the list with "Select an attack target monster." and
 the CPU's monster marked as the opponent's; picking it sent `6`, `7 {index 0, data 1}`, `4 {DLGResult 1}` and the
-attack dealt 1200.
+attack dealt 1200. The card name search (kind `0x4C`, `0x3EF {0, 1, _}` with no rows) shows the message line too when
+`message` is 1: live (2026-12-19, headless client), The True Name's search showed "\"The True Name\": declare 1 card
+name." from a server text with `%s` and the card's name entry. **Status: confirmed live.** Without it the line is empty.
 
 **Attack targets: the field for the client's own attacks, else the card list.** We once read the client as having no way to pick a target on the field (`0xB` below shows it has): DuelBattle
 (`0x4F8A90`) handles command 4 only in battle mode 3, to highlight the client's own attackers (bit 0), and `0xA`–`0xE`

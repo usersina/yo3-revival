@@ -275,6 +275,8 @@ impl Table {
                 let cards = crate::card_tags::destiny_cids(&tags, &self.seats[seat].entry.deck.main, |row| self.world.cards.get(&row).map(|c| c.cid));
                 destiny[seat] = Some(crate::duel::destiny_note(&cards));
                 if let Some(skill) = crate::duel::destiny_skill(&cards) { skills.push((team as u32, skill)); }
+                // The True Name's echo comes with Destiny Draw: the chat names the top card in a riddle.
+                skills.push((team as u32, crate::duel::TRUE_NAME_ECHO.into()));
             }
         }
         let answer = engine.new_duel_with(crate::duel::next(&mut self.rng), lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);

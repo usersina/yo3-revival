@@ -474,6 +474,19 @@ impl Scenario {
 
     /// The pending prompt through the translator's windows for `seat`, as the client gets them: the messages (the client's
     /// model fed them and checked), or None when the translator answers by itself.
+    /// The lines the translator left for `seat`'s chat window since the last call (`Translator::take_notes`).
+    pub fn notes(&mut self, seat: usize) -> Vec<String> {
+        self.views[seat].0.take_notes()
+    }
+
+    /// Gives both seats' translators the cards' English names, for the chat lines that name a card.
+    pub fn name_cards(&mut self) {
+        let names = std::sync::Arc::new(card_names());
+        for (translator, _) in &mut self.views {
+            translator.card_names = names.clone();
+        }
+    }
+
     pub fn windows(&mut self, seat: usize) -> Option<Vec<yo3_proto::Message>> {
         let p = self.prompt().clone();
         let (translator, model) = &mut self.views[seat];

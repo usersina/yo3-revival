@@ -344,6 +344,11 @@ Only face-up monsters count for the last two, so the offer never gives away what
 monster still to be summoned can beat you without a warning. Answer No and you are asked again at a later draw, until you use
 it. It isn't offered when all your Destiny cards have left your Deck.
 
+**The True Name's echo.** With Destiny Draw on, The True Name gives you a clue before you name a card: the duel's chat
+window says which card is on top of your Deck as a riddle, each word's first letter and x for the rest, as in "My deck is
+echoing Oxxxxxx txx Txxxxxxxx". Only you see it, so knowing your Deck pays. The computer hears its own Deck plainly: an
+NPC that plays The True Name always names its top card.
+
 ## Tag Duels
 
 Team up with a computer partner against two computer opponents. On the map, click **Tag Duel**, the hexagon at the top

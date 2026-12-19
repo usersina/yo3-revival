@@ -35,6 +35,7 @@ use texts::*;
 pub use answers::surrender_commands;
 pub use cpu::{Repeats, bot_answer, bot_response};
 pub use moves::settle_positions;
+pub use prompts::echo_line;
 
 /// An engine message as the struct the server reads it as (`yo3_ocg::message`). The duel check fails a duel whose
 /// messages don't fit; here one that doesn't is warned about and read as empty.
