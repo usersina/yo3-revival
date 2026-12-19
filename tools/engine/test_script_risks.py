@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/engine/script-risks.py's line scan on the two scripts that broke duels (2026-11-25) and their fixed overrides,
+"""tools/engine/script-risks.py's line scan on the scripts that broke duels and their fixed overrides,
 written out here so the test needs no pinned data. Standard library only."""
 import importlib.util
 from pathlib import Path
@@ -50,6 +50,26 @@ class ScriptRisks(unittest.TestCase):
         # Attack Cannon and Dizzy Tiger waited for EVENT_BATTLE_END: deprecated, so their effects never happened.
         self.assertEqual(risks.risks("\te1:SetCode(EVENT_BATTLE_END)\n"), [("never raised", [1])])
         self.assertEqual(risks.risks("\te1:SetCode(EVENT_DAMAGE_STEP_END)\n"), [])
+
+    def test_an_activation_target_reading_its_label(self):
+        # The anime Cubic Mandala: Copycat runs this target with its own effect, which has no label (2026-12-19).
+        mandala = """	local e1=Effect.CreateEffect(c)
+	e1:SetType(EFFECT_TYPE_ACTIVATE)
+	e1:SetTarget(s.target)
+function s.target(e,tp,eg,ev,ep,re,r,rp,chk)
+	local g=e:GetLabelObject()
+	if chk==0 then return #g>0 end
+end
+function s.operation(e,tp,eg,ev,ep,re,r,rp)
+	local e1=Effect.CreateEffect(c)
+	e1:SetType(EFFECT_TYPE_SINGLE)
+end
+"""
+        self.assertEqual(risks.risks(mandala), [("label read by a copy", [5])])
+        self.assertEqual(risks.risks(mandala.replace("e:GetLabelObject()", "e:GetLabelObject() or s.g")), [])
+        self.assertEqual(risks.risks(mandala.replace("return #g>0", "return g and #g>0")), [])
+        # Not an activation (a trigger's target): no copy asks it
+        self.assertEqual(risks.risks(mandala.replace("EFFECT_TYPE_ACTIVATE", "EFFECT_TYPE_TRIGGER_O")), [])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
---yo3-revival override: ProjectIgnis' script, whose target read the size of a group its effect may not have (asked from the
---Graveyard by Copycat): the duel stopped. With no group it can't be activated.
+--yo3-revival override: ProjectIgnis' script, whose target read its group from the effect running it: a copy (Copycat's,
+--asking from the Graveyard) has none and the engine stopped the duel. The group is the script's own (s.g), so read it there.
 --方界曼荼羅 (Anime)
 --Cubic Mandala (Anime)
 local s,id=GetID()
@@ -47,14 +47,10 @@ function s.sfilter(c,e,tp,g)
 	return c:IsMonster() and c:IsCanBeSpecialSummoned(e,SUMMON_TYPE_SPECIAL,tp,true,false) and (not g or g:IsContains(c))
 end
 function s.target(e,tp,eg,ev,ep,re,r,rp,chk)
-	local g=e:GetLabelObject()
-	-- YO3 Revival: no group (its effect asked from the Graveyard by Copycat after it was Set by an effect and destroyed),
-	-- no monster destroyed with a counter to bring back: it can't be activated (upstream read its size and stopped the
-	-- duel, tests/boss_duel.rs). s.sfilter already allows a missing group.
-	if not g then
-		if chk==0 then return false end
-		return
-	end
+	-- YO3 Revival: a card copying this one (Copycat) runs this target with its own effect, which has no label: the
+	-- group is the script's own, shared by every copy (s.g), so read it there (upstream read the size of nil and the
+	-- engine stopped the duel, tests/boss_duel.rs).
+	local g=e:GetLabelObject() or s.g
 	local sg=Duel.GetMatchingGroup(s.sfilter,tp,0x30,0x30,nil,e,tp,g)
 	if chk==0 then return Duel.GetLocationCount(1-tp,LOCATION_MZONE)>=#g and #sg>0
 		and #g==#sg and not (Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) and #sg>1) end

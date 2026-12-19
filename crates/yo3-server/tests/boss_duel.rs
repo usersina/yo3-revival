@@ -119,9 +119,10 @@ fn pegasus_spell_b_passes_over_the_monsters_in_the_graveyard_beside_white_night_
 }
 
 /// Copycat (anime): "Target 1 Spell or Trap in your opponent's Graveyard; this card's effect becomes that card's". Its
-/// target asks each one whether it could be activated: Cubic Mandala (anime), Set and destroyed, read the size of a group
-/// its effect no longer had and the engine stopped the duel (the anime self-play's seed 785). engine/overrides/
-/// c511004440.lua: no group, no activation; Copycat takes the Pot of Greed beside it.
+/// target asks each one whether it could be activated, and the core runs that card's own check with Copycat's effect, as
+/// copies do. Cubic Mandala (anime) read its group from that effect, which has none: the engine stopped the duel (the
+/// anime self-play's seed 785). engine/overrides/c511004440.lua reads the script's own group; with no monster destroyed
+/// under a counter there is nothing to bring back, so Copycat takes the Pot of Greed beside it.
 #[test]
 fn copycat_asks_about_a_destroyed_cubic_mandala() {
     let [copycat, mandala, typhoon, pot] = ["Copycat", "Cubic Mandala", "Mystical Space Typhoon", "Pot of Greed"].map(card);
@@ -136,4 +137,30 @@ fn copycat_asks_about_a_destroyed_cubic_mandala() {
     s.run(&[Activate(copycat)]).unwrap();
     clean(&s);
     assert_eq!(s.count(0, "hand", FILLER), before + 2, "Copycat played Pot of Greed: {}", s.context());
+}
+
+/// Copycat (anime) asks every Spell and Trap in the opponent's Graveyard whether it could be activated, running each one's
+/// check with its own effect. The cards whose activation reads its effect's label (`tools/engine/script-risks.py`, "label
+/// read by a copy") are each put beside a Pot of Greed: Copycat must still take the Pot without the engine stopping.
+#[test]
+fn copycat_asks_about_every_card_whose_activation_reads_its_label() {
+    let [copycat, pot] = ["Copycat", "Pot of Greed"].map(card);
+    let grave = |team, cid| Spawn { team, place: Grave, cid };
+    let names = ["Cubic Mandala", "Cubic Wave", "Mirror Tablet", "Data Brain", "Space Jump", "Contact", "Fake Feather",
+                 "Trap of Darkness", "Bark of Dark Ruler", "Joker's Wild", "Wave Rebound", "Assault Armor"];
+    let mut broken = Vec::new();
+    for name in names {
+        let asked = card(name);
+        let Some(mut s) = field(true, &[set(0, copycat), grave(1, asked), grave(1, pot)]) else { return };
+        s.run(&[EndTurn]).unwrap();
+        s.run_both([&[], &[EndTurn]]).unwrap();
+        let before = s.count(0, "hand", FILLER);
+        s.prefer(&[(1, pot)]);
+        match s.run(&[Activate(copycat)]) {
+            Err(e) => broken.push(format!("{name}: {e}")),
+            Ok(_) if s.count(0, "hand", FILLER) != before + 2 => broken.push(format!("{name}: no Pot of Greed: {}", s.context())),
+            Ok(_) => {}
+        }
+    }
+    assert!(broken.is_empty(), "{}", broken.join("\n\n"));
 }
