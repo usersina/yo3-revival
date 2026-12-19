@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.68 (2026-12-19)
 
 - **Sora's Frightfurs**: 44 cards from the ARC-V anime's Fusion deck, every Fluffal, Edge Imp and Frightfur that plays
   without Pendulum, with Toy Vendor and Suture Rebirth. Revival Season allows two Frightfur Patchwork and one Frightfur
