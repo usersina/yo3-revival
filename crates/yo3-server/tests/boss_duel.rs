@@ -100,3 +100,20 @@ fn the_boss_monsters_keep_the_level_type_and_attribute_they_show() {
         assert_ne!(monster["attribute"].as_u64().unwrap_or(0), 0, "an Attribute: {monster}");
     }
 }
+
+/// Pegasus/Spell B (Doppleganger): "activate 1 Spell in your opponent's Graveyard as your own". Its script asked each
+/// player's "cannot activate" effects about every card in that Graveyard, a monster too, whose activation is none:
+/// White Night Fort's ("Trap Cards cannot be activated during the opponent of their controller's turn") then indexed
+/// nothing and the engine stopped the duel (card_fuzz, Climax Hour's seed 61721). engine/overrides/c95000015.lua looks at
+/// Spells only, as its text says. Pot of Greed is played from beside a monster, and draws for Spell B's player.
+#[test]
+fn pegasus_spell_b_passes_over_the_monsters_in_the_graveyard_beside_white_night_fort() {
+    let [spell_b, fort, pot] = ["Pegasus/Spell B", "White Night Fort", "Pot of Greed"].map(card);
+    let grave = |team, cid| Spawn { team, place: Grave, cid };
+    let spell = |team, cid| Spawn { team, place: Spell, cid };
+    let Some(mut s) = field(true, &[hand(0, spell_b), spell(0, fort), grave(1, WARWOLF), grave(1, pot)]) else { return };
+    let before = s.count(0, "hand", FILLER);
+    s.run(&[Activate(spell_b)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "hand", FILLER), before + 2, "Pot of Greed drew for Spell B's player: {}", s.context());
+}
