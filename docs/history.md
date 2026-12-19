@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-19 — The Fusion Dimension batches: the calls made](#2026-12-19--the-fusion-dimension-batches-the-calls-made)
 - [2026-12-10 — A game opened directly gets the added cards (#133)](#2026-12-10--a-game-opened-directly-gets-the-added-cards-133)
 - [2026-12-10 — Manga cards, Yokai and new Type icons](#2026-12-10--manga-cards-yokai-and-new-type-icons)
 - [2026-12-06 — NPC minds with a real model: qwen3:4b on a CPU](#2026-12-06--npc-minds-with-a-real-model-qwen34b-on-a-cpu)
@@ -73,6 +74,24 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-19 — The Fusion Dimension batches: the calls made
+
+The owner left these to us when Sora's Frightfurs and Yuri's Predaplants shipped with the first pack of printed cards:
+
+- **The pack is called Fusion Dimension** (301): both decks are the ARC-V anime's Fusion Dimension's, and later batches
+  of that era can join it.
+- **Rarities** (79 cards): Ultra for the aces and boss Fusions (the Frightfur and Starving Venom bosses, Dragostapelia,
+  Triphyoverutum, Nightmary), Super for the engine's key pieces and main Fusions (Fluffal Dog and Owl, Edge Imp Sabres,
+  Toy Vendor, Frightfur Patchwork, Predaprime Fusion), Rare for searchers and support, Common for the rest: 11, 22, 23
+  and 23.
+- **Revival Season limits** (`engine/added/banlist.tsv`, each with its reason): two Frightfur Patchwork (the deck's
+  plus-one opener), one Frightfur Tiger and one Predaprime Fusion (removal from one card). Nothing else in the two
+  decks breaks the 2010-2012 pace.
+- **A Trap Monster with no Spell & Trap Zone to go back to is destroyed** (`guards.lua`), as a monster with no free
+  Monster Zone is: the core's own answer, keeping it where it was, looped forever.
+- **Cubic Mandala's group comes from its script** when a copy asks (Copycat, Fake Feather, Trap of Darkness): a copy
+  can take it, as its text allows, rather than being refused.
 
 ## 2026-12-10 — A game opened directly gets the added cards (#133)
 
