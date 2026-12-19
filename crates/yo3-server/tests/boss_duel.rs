@@ -117,3 +117,23 @@ fn pegasus_spell_b_passes_over_the_monsters_in_the_graveyard_beside_white_night_
     clean(&s);
     assert_eq!(s.count(0, "hand", FILLER), before + 2, "Pot of Greed drew for Spell B's player: {}", s.context());
 }
+
+/// Copycat (anime): "Target 1 Spell or Trap in your opponent's Graveyard; this card's effect becomes that card's". Its
+/// target asks each one whether it could be activated: Cubic Mandala (anime), Set and destroyed, read the size of a group
+/// its effect no longer had and the engine stopped the duel (the anime self-play's seed 785). engine/overrides/
+/// c511004440.lua: no group, no activation; Copycat takes the Pot of Greed beside it.
+#[test]
+fn copycat_asks_about_a_destroyed_cubic_mandala() {
+    let [copycat, mandala, typhoon, pot] = ["Copycat", "Cubic Mandala", "Mystical Space Typhoon", "Pot of Greed"].map(card);
+    let grave = |team, cid| Spawn { team, place: Grave, cid };
+    let Some(mut s) = field(true, &[set(0, copycat), hand(0, typhoon), set(1, mandala), grave(1, pot)]) else { return };
+    s.prefer(&[(1, mandala), (0, FILLER), (1, FILLER)]);
+    s.run(&[Activate(typhoon), EndTurn]).unwrap();
+    assert_eq!(s.count(1, "grave", mandala), 1, "{}", s.context());
+    s.run_both([&[], &[EndTurn]]).unwrap();
+    let before = s.count(0, "hand", FILLER);
+    s.prefer(&[(1, pot)]);
+    s.run(&[Activate(copycat)]).unwrap();
+    clean(&s);
+    assert_eq!(s.count(0, "hand", FILLER), before + 2, "Copycat played Pot of Greed: {}", s.context());
+}
