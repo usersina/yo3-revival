@@ -852,7 +852,8 @@ visit (the game asks for the list on entering the shop). Status: confirmed.
 **Packs of printed cards (ours).** The same for pack 301 (Fusion Dimension, `yo3_data::added::PRINTED_PACKS`): `pack/301.y3a`
 with `name_id` 23122, `discription_id` 23123, `pack_image` `YO3_FUSION_1.png` (the launcher writes the Anime Collection's
 art under that name until the owner's), listed in `0x1C22` and sold whatever `anime-cards` says, at `pack-cost`. The
-DLL's redirect takes any pack id. Status: shape (the same records as pack 300's).
+DLL's redirect takes any pack id. **Status: confirmed live** (2026-12-19, headless client: first on the shelf with its
+description and the stand-in picture, bought for 100 BP with `sale_id` 301, opened a Predaplant shown with the pack's name).
 
 **Special Packs.** The client's texts make them event prizes: a present ("Right to purchase Special Pack", 15125) that
 unlocks a pack at Blister's for BP until a date, earned by event wins, streaks and stars. The client has art for about

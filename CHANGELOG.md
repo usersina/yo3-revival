@@ -30,6 +30,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - Card Advance with one card declared now shows you that card.
 - A duel no longer freezes when a Trap Monster (The First Monarch, Embodiment of Apophis) has to go back to a player
   whose Spell & Trap Zones are all full: it is destroyed instead, as a monster with no free Monster Zone is.
+- Two duels that stopped with an engine error now go on: the anime Copycat with a Cubic Mandala in the opponent's
+  Graveyard, and Pegasus's Spell B with monsters beside the Spells in the Graveyard.
 - **Hosts can tag a player's cards**: `yo3-server tag-card CARD TAG --player NAME` puts Destiny, Ace, Trump or Tag A–D
   on one of their cards as the chat's `tag` does, even with the server stopped (`--off` takes it off).
 
