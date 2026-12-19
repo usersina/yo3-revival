@@ -445,7 +445,7 @@ impl Translator {
                 }
             }
             // An order: the cards clicked last to first.
-            Ask::SortChain(sort) | Ask::SortCard(sort) if sort.cards.len() >= 2 => {
+            Ask::SortChain(sort) | Ask::SortCard(sort) if sort.cards.len() >= 2 || matches!(ask, Ask::SortCard(_)) && !sort.cards.is_empty() => {
                 let n = sort.cards.len() as u32;
                 let picks: Vec<u32> = (0..n).rev().collect();
                 let order: Vec<u32> = (0..n).rev().collect();

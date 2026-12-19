@@ -174,7 +174,8 @@ impl Translator {
             // An order: chain links triggered together (21; the first pick becomes chain link 1) or cards put back on
             // the Deck (25, Big Eye). The card list orders the picks itself (dlg_cardlist.swf: a badge per click, a
             // second click takes it back; kind 6 needs all of them), and each card's rank answers the engine.
-            Ask::SortChain(sort) | Ask::SortCard(sort) if sort.cards.len() >= 2 => {
+            // One card on the Deck is shown too (Card Advance with 1 declared): the player chose to look at it.
+            Ask::SortChain(sort) | Ask::SortCard(sort) if sort.cards.len() >= 2 || matches!(ask, Ask::SortCard(_)) && !sort.cards.is_empty() => {
                 let n = sort.cards.len() as u64;
                 let text = if matches!(ask, Ask::SortCard(_)) { text::SORT } else { text::SELECT_EFFECT };
                 let out = self.card_list(&CardList { selects: sort.cards.clone(), min: n, max: n, cancelable: false }, Some(text));

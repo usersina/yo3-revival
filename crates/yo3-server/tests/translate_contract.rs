@@ -3579,6 +3579,19 @@ fn cards_put_back_in_an_order_are_ordered_in_the_card_list() {
 }
 
 #[test]
+fn one_card_looked_at_on_the_deck_is_still_shown() {
+    // Card Advance with 1 declared: Duel.SortDecktop(tp,tp,1) sends MSG_SORT_CARD with one card. Answering it for the
+    // player hid the card they had chosen to look at; the card list shows it, one pick (its only place) answers.
+    let mut t = with_cards();
+    let one = json!({ "type": 25, "player": 0, "cards": [card_at(0, 1, 9, 4105)] });
+    let out = client_commands(t.prompt(&one));
+    assert_eq!(out.first(), Some(&(0x3EF, [1, 1, 0, 0])), "{out:?}");
+    assert_eq!(out.last(), Some(&(0x37, [0, 39, 1, 0])), "the one-pick card list");
+    t.pick(0);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 15, "order": [0] }))));
+}
+
+#[test]
 fn chain_links_triggered_together_are_ordered_by_the_player() {
     // MSG_SORT_CHAIN (21): the same ordered list, the first pick becoming chain link 1 (the core sorts the chain by the
     // ranks, processor.cpp). An incomplete or repeated order keeps the engine's own.
