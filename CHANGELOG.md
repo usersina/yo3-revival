@@ -18,6 +18,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Sora's Frightfurs**: 44 cards from the ARC-V anime's Fusion deck, every Fluffal, Edge Imp and Frightfur that plays
   without Pendulum, with Toy Vendor and Suture Rebirth. Revival Season allows two Frightfur Patchwork and one Frightfur
   Tiger. No pack holds them yet: a host can give them.
+- A duel no longer freezes when a Trap Monster (The First Monarch, Embodiment of Apophis) has to go back to a player
+  whose Spell & Trap Zones are all full: it is destroyed instead, as a monster with no free Monster Zone is.
 - **Hosts can tag a player's cards**: `yo3-server tag-card CARD TAG --player NAME` puts Destiny, Ace, Trump or Tag A–D
   on one of their cards as the chat's `tag` does, even with the server stopped (`--off` takes it off).
 

@@ -207,3 +207,38 @@ Card.SetStatus = function(c, status, on, ...)
 	if status == STATUS_NO_LEVEL and on and boss(c) then return end
 	return set_status(c, status, on, ...)
 end
+
+-- A Trap Monster whose control goes back to a player with no free Spell & Trap Zone (it takes one there too). The core's
+-- GetControl leaves it where it is, and its adjust step asks for the move again and again: the engine hung (The First
+-- Monarch, EARTH by its own effect, taken by Aussa the Earth Charmer, whose owner then left the field). It is destroyed
+-- by the rule instead, as the core does a monster with no free Monster Zone to go back to (and sent to the Graveyard if
+-- it can't be destroyed). The wanted controller is the core's own (card::refresh_control_status): the newest control
+-- effect's player, else the owner.
+local stranded = Effect.GlobalEffect()
+stranded:SetType(EFFECT_TYPE_FIELD + EFFECT_TYPE_CONTINUOUS)
+stranded:SetCode(EVENT_ADJUST)
+stranded:SetProperty(EFFECT_FLAG_CANNOT_DISABLE + EFFECT_FLAG_IGNORE_IMMUNE)
+stranded:SetOperation(function()
+	if Duel.IsDuelType(DUEL_TRAP_MONSTERS_NOT_USE_ZONE) then return end
+	local g = Group.CreateGroup()
+	for c in Duel.GetFieldGroup(0, LOCATION_MZONE, LOCATION_MZONE):Iter() do
+		if c:IsType(TYPE_TRAPMONSTER) and c:IsAbleToChangeControler() then
+			local want = c:GetOwner()
+			local controls = { c:IsHasEffect(EFFECT_SET_CONTROL) }
+			local last = controls[#controls]
+			if last then
+				local v = last:GetValue()
+				if type(v) == "function" then v = v(last, c) end
+				if type(v) == "number" then want = v end
+			end
+			if want ~= c:GetControler() and Duel.GetLocationCount(want, LOCATION_SZONE, want, LOCATION_REASON_CONTROL) <= 0 then
+				g:AddCard(c)
+			end
+		end
+	end
+	if #g == 0 then return end
+	Duel.Destroy(g, REASON_RULE)
+	local left = g:Filter(Card.IsLocation, nil, LOCATION_MZONE)
+	if #left > 0 then Duel.SendtoGrave(left, REASON_RULE) end
+end)
+Duel.RegisterEffect(stranded, 0)

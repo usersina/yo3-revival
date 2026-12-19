@@ -1007,3 +1007,29 @@ fn until_counted(s: &mut Scenario, n: usize) -> Vec<u32> {
     }
     s.turn_counts(0).iter().map(|&(_, n)| n).collect()
 }
+
+/// A Trap Monster whose control goes back to a player with no free Spell & Trap Zone. The core moves it only into a
+/// free one (`GetControl`), while its adjust step asks for the move again and again: the engine hung (card_fuzz, The
+/// First Monarch taken by Aussa the Earth Charmer, 2026-12-19). guards.lua sends it to the Graveyard by the rule, as the
+/// core does a monster with no free Monster Zone to go back to. Here Embodiment of Apophis (a Trap Monster) is taken by
+/// the opponent's Enemy Controller until the End Phase; its owner then Sets Spells in every zone, and at the End Phase
+/// it can't come back.
+#[test]
+fn a_trap_monster_with_no_zone_to_go_back_to_goes_to_the_graveyard() {
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let [apophis, controller, keto] = ["Embodiment of Apophis", "Enemy Controller", "Dian Keto the Cure Master"].map(card);
+    let Some(dir) = engine_dir() else { return };
+    let spawn = |team, place, cid| Spawn { team, place, cid };
+    let mut field = vec![spawn(0, SpawnPlace::SpellSet, apophis), spawn(1, SpawnPlace::SpellSet, controller),
+        spawn(1, SpawnPlace::Monster, WARWOLF)];
+    field.extend((0..3).map(|_| spawn(0, SpawnPlace::SpellSet, MIRROR_FORCE)));
+    field.extend((0..2).map(|_| spawn(0, SpawnPlace::Hand, keto)));
+    let decks = [(&[WARWOLF; 40][..], &[][..]); 2];
+    let mut s = Scenario::start_field(&dir, 7, 8000, decks, &field).expect("the duel starts");
+    s.choose_options(&[1]);
+    s.run_both([&[Activate(apophis)], &[Chain(controller)]]).unwrap();
+    assert!(s.monster(1, apophis).is_some(), "Enemy Controller didn't take Apophis: {}", s.context());
+    s.run(&[SetSpell(keto), SetSpell(keto), EndTurn]).unwrap();
+    assert_eq!(s.count(0, "grave", apophis), 1, "Apophis isn't in its owner's Graveyard: {}", s.context());
+    clean(&s);
+}
