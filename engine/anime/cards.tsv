@@ -4,7 +4,7 @@ cid	name	edopro_id	anime_id	status	note
 3891	Starving Venom Fusion Dragon of the Four Heavenly Dragons	27118421			added card (#75)
 3892	Predaprimitive	89176044			added card (#75)
 3893	Predaplant Longinephila	44994712			added card (#75)
-3894	Predaplant Lilizard	18595008			added card (#75)
+3894	Predaplant Lilizard	18595008		Kept	added card (#75); upstream 511009407: the anime version is only the printed card's draw
 3895	Predaplant Daredevil	82370493			added card (#75)
 3896	Predaplant Byblisp	44932065			added card (#75)
 3897	Predaplant Bal Teah	66787942			added card (#75)
@@ -6271,7 +6271,7 @@ cid	name	edopro_id	anime_id	status	note
 12882	Crimson Call	99398682			added card (#75)
 12883	King's Resonance	17269895			added card (#75)
 12885	Frightfur Daredevil	91034681			added card (#75)
-12886	Frightfur Reborn	28039390			added card (#75)
+12886	Frightfur Reborn	28039390		Kept	added card (#75); upstream 511009041: a placeholder ("Replaced by OCG") with no script
 12890	Red Nova Dragon - Burning Soul	65541655			added card (#75)
 12891	Mad Mauler	18760514			added card (#75)
 12892	Necroid Synchro	26194151	511001821	Anime	added card (#75)

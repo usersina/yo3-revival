@@ -1300,6 +1300,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | D - Force | added card (#75); upstream 100000270: its anime script has an effect used from the Deck (EFFECT_CANNOT_DRAW, EFFECT_DRAW_COUNT), which the client's menus have not been shown to offer: it plays as printed |
 | Fiend's Mirror | upstream 511002611 is a different card or a prize card |
 | Flying Elephant | added card (#75); upstream 511002505 has no script: it plays as printed |
+| Frightfur Reborn | added card (#75); upstream 511009041: a placeholder ("Replaced by OCG") with no script |
 | Gathering Light | added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show |
 | Glass Slippers | added card (#75); upstream 511000433: its move to the opponent's monster after Prinzessin's battle damage never happens in the engine (scenario 2026-11-25): it plays as printed |
 | Guardian Dreadscythe | added card (#75); upstream 511002452: its anime script has an effect used from the Deck (EVENT_TO_GRAVE), which the client's menus have not been shown to offer: it plays as printed |
@@ -1310,6 +1311,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Meotoko | upstream 511003063: the anime Normal Monster is equivalent |
 | Orgoth the Relentless | added card (#75); upstream 140000074 has no script: it plays as printed |
 | Poisonous Viper | added card (#75); upstream's anime version (511002284) is typed as a Token, so it can't stay in a Deck (batch 51's smoke) |
+| Predaplant Lilizard | added card (#75); upstream 511009407: the anime version is only the printed card's draw |
 | Promotion | added card (#75); upstream's anime version (511009143) Tributes Puppet Pawn and summons Puppet Rook, Queen, Bishop or Knight, none a card of the client (batch 51's fuzz) |
 | Ray of Hope | upstream 511000901 is a different card or a prize card |
 | Reptia Egg | added card (#75); upstream's anime version (511002402) summons Reptiles of an archetype (0x508) the client has no card of (batch 51's fuzz) |
@@ -1321,7 +1323,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,015 of 6,953 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,013 of 6,953 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1974,7 +1976,6 @@ Every other card of the game (6,015 of 6,953 in `engine/anime/cards.tsv`) has no
 | Frightfur Daredevil | added card (#75) |
 | Frightfur Jar | added card (#75) |
 | Frightfur Patchwork | added card (#75) |
-| Frightfur Reborn | added card (#75) |
 | Frightfur Repair | added card (#75) |
 | Frightfur Tiger | added card (#75) |
 | Frightfur Wolf | added card (#75) |
@@ -2497,7 +2498,6 @@ Every other card of the game (6,015 of 6,953 in `engine/anime/cards.tsv`) has no
 | Predaplant Dragostapelia | added card (#75) |
 | Predaplant Flytrap | added card (#75) |
 | Predaplant Heliamphorhynchus | added card (#75) |
-| Predaplant Lilizard | added card (#75) |
 | Predaplant Longinephila | added card (#75) |
 | Predaplant Moray Nepenthes | added card (#75) |
 | Predaplant Pterapenthes | added card (#75) |
