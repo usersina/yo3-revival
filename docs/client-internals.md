@@ -1514,10 +1514,32 @@ has loaded. Printed mode does not offer it. The same mask is used by the bot's r
 - **`data/text/txttbl_<lang>.bin`**: the UI text table (the `$NNNNN` ids and every `name_id`/`discription_id`):
   `u32 count`, then `count` pairs `{u32 id, u32 byte offset}`, then 4 bytes, then UTF-16LE NUL-terminated strings
   from byte `8 + 8 × count`. English has 15,863 entries; pack names are 23000+, preset deck names 24000+ (the
-  description at `name_id + 1`).
+  description at `name_id + 1`). Which ids are ours: [below](#our-ui-text-ids).
 - **`data/extra/yo3pbininfo.bin`**: 4,096 eight-byte entries (item catalogue, text ids 26000+).
 - **`data/bin#/s_cardnum.inc`**: a header left over from Konami's duel-engine source.
 - The card pool ends around Storm of Ragnarok (early 2011): no Xyz.
+
+### Our UI text ids
+
+Investigated 2026-12-19. The client finds a text through a map: `FUN_0051E6C0(table, id)` is a `std::map` find
+(`FUN_00525c20`), returning an empty string for an id it lacks, and the Japanese table isn't even in id order. So any
+32-bit id works, and the only rule for ours is not to land on one of the game's: a text we write on an id the game uses
+replaces the game's in that language (`with_texts`). All seven tables use the same 15,863 ids, 0 to 69,486; the large
+gaps every language leaves include 16194-19999, 28210-30999, 31040-32999, 34017-39999 and 40763-50099.
+
+| Ids | What | Where |
+| --- | --- | --- |
+| 23120-23121 | The Anime Collection's name and description | `ANIME_PACK_NAME` |
+| 23122-23129, 23208-23299 | Printed packs' names and descriptions: four, then 46 more | `PRINTED_PACK_TEXTS` |
+| 23130-23199 | Custom banlists' names, one each, at most 70 served | `BANLIST_NAME_TEXT`, `MAX_BANLISTS` |
+| 24202-24399 | Official decks' names and descriptions (`24200 + 2 × slot`, slots 1-99) | `OFFICIAL_DECK_TEXTS` |
+| 26700-26999 | New avatar items' names | `AVATAR_TEXTS` |
+| `0x5208 + 2k`, `0x5FB4 + 2i` (high ids from 250: the DLL's) | NPC names and help, NPC deck titles | `NPC_NAME_TEXT`, `NPC_DECK_TITLE_TEXT`, [custom NPCs](custom-npcs.md) |
+| `62000 + 300k` on, `50000 + 100·id` | NPC lines | `NPC_LINES_TEXT`, [custom NPCs](custom-npcs.md) |
+
+`yo3-data`'s `the_text_ids_we_reserve_are_free_in_every_language` reads the game's seven tables and fails if any of the
+fixed ranges holds a game text; `printed_packs_take_their_own_text_ids` keeps each printed pack inside its ranges. A new
+kind of text takes a new block from the gaps above and joins both.
 
 ### Card ids: the 14-bit field and the lookup's range
 

@@ -974,7 +974,7 @@ pub fn anime_pack_tiers(added: &Added) -> Vec<Vec<u16>> {
 
 /// A pack of printed cards the game never had: the batches named by `notes` (the start of their lines' note in
 /// engine/added/cards.tsv), sold in Blister's shop like the game's booster packs, at their price, whatever the anime
-/// setting. Texts in 23122-23129 (free in every language, between the Anime Collection's and the banlists' names).
+/// setting. Its two texts in [`PRINTED_PACK_TEXTS`].
 pub struct PrintedPack {
     pub id: u32,
     pub name_text: u32,
@@ -986,6 +986,11 @@ pub struct PrintedPack {
     pub released: &'static str,
     pub notes: &'static [&'static str],
 }
+
+/// The UI text ids printed packs' names and descriptions may take, all free in every language's table (the client finds
+/// a text through a map, so any id works: docs/client-internals.md, "Our UI text ids"). 23122-23129 holds the first four
+/// packs, between the Anime Collection's (23120-23121) and the banlists' names (23130-23199); 23208-23299 the next 46.
+pub const PRINTED_PACK_TEXTS: [std::ops::Range<u32>; 2] = [23122..23130, 23208..23300];
 
 /// The packs of printed cards, one per anime era.
 pub const PRINTED_PACKS: [PrintedPack; 1] = [PrintedPack { id: 301, name_text: 23122, desc_text: 23123, name: "Fusion Dimension",
@@ -1652,6 +1657,18 @@ fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn printed_packs_take_their_own_text_ids() {
+        // Two texts each, inside the reserved ranges, never shared, never the banlists' or the Anime Collection's.
+        let ids: Vec<u32> = PRINTED_PACKS.iter().flat_map(|p| [p.name_text, p.desc_text]).collect();
+        let reserved = |id: &u32| PRINTED_PACK_TEXTS.iter().any(|r| r.contains(id));
+        assert!(ids.iter().all(reserved), "{ids:?}");
+        assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), ids.len(), "{ids:?}");
+        let others = [ANIME_PACK_NAME, ANIME_PACK_DESC].into_iter().chain(BANLIST_NAME_TEXT..BANLIST_NAME_TEXT + MAX_BANLISTS as u32);
+        assert!(others.into_iter().all(|id| !reserved(&id)));
+        assert_eq!(PRINTED_PACK_TEXTS.iter().map(|r| r.len() / 2).sum::<usize>(), 50, "room for fifty packs");
+    }
+
     /// #97: a face mirrored, left to right.
     #[test]
     fn a_face_is_mirrored_for_the_partner_on_your_side() {

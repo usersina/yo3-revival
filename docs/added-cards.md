@@ -380,7 +380,7 @@ panel's Accounts page); the player sees it at their next map visit.
 A pack of printed cards gathers whole batches (`yo3_data::added::PRINTED_PACKS`: each pack names the start of its
 batches' notes in `engine/added/cards.tsv`), and the cards' `rarity` column puts them in its tiers (four Commons and one
 rarer card a pack, as the game's booster packs). It is sold like a booster pack (`pack-cost`), with anime cards on or
-off, listed after the Anime Collection and before the game's packs. Its texts are 23122-23129 (two each). **Fusion
+off, listed after the Anime Collection and before the game's packs. Printed packs' texts are 23122-23129 for the first four, then 23208-23299 ([our text ids](client-internals.md#our-ui-text-ids)). **Fusion
 Dimension** (pack 301, 2026-12-19) holds batches 1 and 2, Sora's and Yuri's: 79 cards, 11 Ultra, 22 Super, 23 Rare and
 23 Common. It shows the Anime Collection's picture until the owner draws its own (`pack_picture` in the launcher's
 `added.rs` names it, `YO3_FUSION_1.png`). A new batch for an era goes in that era's pack by its note; a new era's pack

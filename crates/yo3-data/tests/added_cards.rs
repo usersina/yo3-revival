@@ -239,3 +239,23 @@ fn a_custom_npcs_drawing_is_kept_until_it_changes() {
     assert!(after.len() == 1 && after != first, "the changed NPC's new drawing replaced the old: {after:?}");
     let _ = std::fs::remove_dir_all(&cache);
 }
+
+#[test]
+fn the_text_ids_we_reserve_are_free_in_every_language() {
+    // Our own texts must not replace the game's: every id range we write into the UI text tables is empty in all seven.
+    let Some(ypk) = game() else { return };
+    use yo3_data::added::*;
+    let mut ranges: Vec<(&str, std::ops::Range<u32>)> = vec![("the Anime Collection", ANIME_PACK_NAME..ANIME_PACK_DESC + 1),
+        ("the banlists' names", BANLIST_NAME_TEXT..BANLIST_NAME_TEXT + MAX_BANLISTS as u32),
+        ("official decks", OFFICIAL_DECK_TEXTS + 2..OFFICIAL_DECK_TEXTS + 2 * u32::from(OFFICIAL_DECK_SLOTS)),
+        ("avatar items", AVATAR_TEXTS)];
+    ranges.extend(PRINTED_PACK_TEXTS.iter().map(|r| ("printed packs", r.clone())));
+    for lang in LANGUAGES {
+        let table = ypk.read(&format!("data/text/txttbl_{lang}.bin")).ok().flatten().expect("the table");
+        let texts = yo3_data::parse_texts(&table);
+        for (what, range) in &ranges {
+            let taken: Vec<u32> = range.clone().filter(|id| texts.contains_key(id)).collect();
+            assert!(taken.is_empty(), "{what}: {lang} already has {taken:?}");
+        }
+    }
+}
