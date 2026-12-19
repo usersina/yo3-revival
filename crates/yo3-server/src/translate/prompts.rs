@@ -37,6 +37,9 @@ impl Translator {
             Ok(Some(ask)) => ask,
             _ => return Prompt::Answer(cpu_answer(m)),
         };
+        if !matches!(&ask, Ask::Option(o) if is_pad(o)) {
+            self.pad = None;
+        }
         if self.side(ask.player()) == CPU {
             if let Ask::CardName(_) = ask {
                 return Prompt::Answer(self.cpu_card_name(m));
@@ -144,6 +147,11 @@ impl Translator {
                 }
                 None => Prompt::Answer(cpu_answer(m)),
             },
+            Ask::Option(o) if is_pad(o) => {
+                let out = self.pad();
+                self.pending = Some(m.clone());
+                Prompt::Client(out)
+            }
             Ask::Option(o) => match option_list(o).or_else(|| self.worded_options(o)) {
                 Some(out) => {
                     self.pending = Some(m.clone());
@@ -294,6 +302,23 @@ impl Translator {
         let labels: Vec<u32> = (0..o.options.len()).map(|i| self.option_label(&mut out, o, i)).collect();
         out.extend(select_dialog(&labels, title));
         Some(out)
+    }
+
+    /// The anime Enemy Controller's commands (↑ ← ↓ → A B C Start, asked until a combo is entered): the number dialog
+    /// from 0 to 7, titled "[pad]" and the presses so far, which the connection DLL's pad (flash/controller-pad) covers
+    /// with its buttons; a press decides the dialog with its option's index. Without the DLL the plain number dialog
+    /// asks the same, 0 for ↑ to 7 for Start. The presses shown start over after `PAD_IDLE` without one.
+    fn pad(&mut self) -> Vec<Message> {
+        let pad = self.pad.get_or_insert_with(Pad::default);
+        pad.asked = Some(std::time::Instant::now());
+        let presses = pad.presses.clone();
+        let mut out = vec![];
+        let title = self.text(&mut out, &format!("[pad]{presses}"));
+        out.extend(message(&[entry::TEXT | title]));
+        let param = 7 << 24 | 1 << 20 | NUMBER_FORMATS[2].1;
+        out.push(Cmd::Dialog { kind: dialog::NUMBER, message: dialog::FROM_ENTRIES, param }.message());
+        self.asking = Asking::Steps(Steps::Pad);
+        out
     }
 
     /// The Select dialog for one card's several effects (#98), each labelled by its text through the DLL, under "Select
@@ -565,6 +590,19 @@ impl Translator {
                     Some(Prompt::Answer(Response::command(kind, action, Some(i)).json()))
                 }
                 None => again(self),
+            },
+            (Steps::Pad, Ask::Option(o)) => match count as usize {
+                index if index < o.options.len() => {
+                    self.pending = None;
+                    if let Some(pad) = &mut self.pad {
+                        if pad.asked.is_some_and(|t| t.elapsed() >= PAD_IDLE) {
+                            pad.presses.clear();
+                        }
+                        pad.presses.push_str(&index.to_string());
+                    }
+                    Some(Prompt::Answer(self.chosen_option(o, index)))
+                }
+                _ => Some(Prompt::Client(self.pad())),
             },
             (Steps::Options { start, title }, Ask::Option(o)) => {
                 let shown = OPTION_PAGE.min(o.options.len().saturating_sub(start));
@@ -1161,6 +1199,13 @@ impl Translator {
         self.asking = Asking::Zones(picks);
         Prompt::Client(self.zone_map(m))
     }
+}
+
+/// The anime Enemy Controller (5505 played by c511000604, the anime card being on): its eight commands asked each
+/// press. The official card has two options.
+fn is_pad(o: &SelectOption) -> bool {
+    const ENEMY_CONTROLLER: u64 = 5505;
+    o.options.len() == 8 && o.option_cids.len() == 8 && o.option_cids.iter().all(|&c| c == ENEMY_CONTROLLER)
 }
 
 /// What an option of a SelectOption is called: the client's own label, or the engine's text for it.

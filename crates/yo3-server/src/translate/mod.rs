@@ -524,10 +524,22 @@ enum Steps {
     Number { groups: Vec<Vec<usize>>, title: u32 },
     /// An option prompt of more than four options, a page at a time: the first option shown and the dialog's title.
     Options { start: usize, title: u32 },
+    /// The anime Enemy Controller's commands on the connection DLL's pad: the number dialog, a press its option's index.
+    Pad,
     /// Which of a card's effects a command activates (#98: Gateway of the Six's, each labelled by its text in the Select
     /// dialog): the response's type and action, and each label's index in the prompt's list.
     Effects { kind: u64, action: u64, candidates: Vec<usize> },
 }
+
+/// The anime Enemy Controller's pad (`prompts::pad`): the presses it shows (option indices as digits) and when the
+/// last press was asked. A press after `PAD_IDLE` without one starts the shown presses over: the pad's display clears
+/// itself then (flash/controller-pad), so a wrong press is forgotten. The card itself keeps every press.
+#[derive(Clone, Default)]
+struct Pad {
+    presses: String,
+    asked: Option<std::time::Instant>,
+}
+const PAD_IDLE: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[derive(Clone)]
 pub struct Translator {
@@ -677,6 +689,9 @@ pub struct Translator {
     /// How many card names the CPU has declared: each try names the next card of the duel's (the core asks again
     /// when a name doesn't fit).
     declared: usize,
+    /// The anime Enemy Controller's pad: the presses it shows and when it last asked; None when the last prompt was
+    /// not its, so a new activation starts a new combo.
+    pad: Option<Pad>,
     /// Xyz materials: cards that left the field to sit under an Xyz Monster, which the client has no place for, with the
     /// field place each left (whose slot still holds its hidden object until another card lands there).
     materials: Vec<(Card, Place)>,
@@ -914,6 +929,7 @@ impl Translator {
             start_lp: 0,
             counters: HashMap::new(),
             declared: 0,
+            pad: None,
             revealing: vec![],
             limbo: vec![],
             creating: false,

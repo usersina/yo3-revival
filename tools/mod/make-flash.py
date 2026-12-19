@@ -14,6 +14,8 @@ flash-movies.h:
   type-filter  Edit Deck's Filter by Type with those Types' buttons (tools/mod/new-types.h), carried by the DLL
   card-order   a card list that is an order (cards put back on the Deck, chain links): its cards dragged into
                their order and a Confirm (tools/mod/card-places.h), carried by the DLL
+  controller-pad  the anime Enemy Controller's commands pressed on a pad over the number dialog
+               (tools/mod/card-places.h), carried by the DLL
   card-tags    Edit Deck's card tags: each trunk row's pills (copies of the game's own) and its right-click to the game's
                Tag dialog (tools/mod/card-tags.h), carried by the DLL
   tag-filter   Edit Deck's Filter by Tag with the server's Destiny, Ace and Trump (tools/mod/card-tags.h), carried by
@@ -55,7 +57,8 @@ MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", No
           ("type-filter", "yo3_type_filter_swf"), ("card-tags", "yo3_card_tags_swf"), ("tag-filter", "yo3_tag_filter_swf"),
           ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf"),
           ("card-places", "yo3_card_places_swf"), ("chain-banner", "yo3_chain_banner_swf"),
-          ("card-order", "yo3_card_order_swf")]
+          ("card-order", "yo3_card_order_swf"),
+          ("controller-pad", "yo3_controller_pad_swf")]
 
 
 def tag(code, body):

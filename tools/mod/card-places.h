@@ -51,6 +51,26 @@ static void card_order(void *movie) {
     gfx_invoke(movie, "_root.dialog.yo3Order.loadMovie", load, 1);
 }
 
+static const char *controller_pad_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("controller-pad", yo3_controller_pad_swf, sizeof yo3_controller_pad_swf, path, sizeof path, &tried);
+}
+/* The anime Enemy Controller's pad: the server asks its commands as the number dialog (dlg_selnum.swf, its `numMax`)
+ * titled "[pad]"; our movie (flash/controller-pad) goes into every number dialog as it opens and shows itself only
+ * under that title, its buttons deciding the dialog. */
+static void controller_pad(void *movie, const char *name, const void *args, unsigned count) {
+    double v;
+    if (!name || strcmp(name, "call") || count < 1) return;
+    const char *method = yo3_gfx_string((const Yo3Gfx *)args);
+    if (!method || strcmp(method, "showDialog") || !gfx_number(movie, "_root.dialog.numMax", &v)
+        || gfx_number(movie, "_root.dialog.yo3Pad._x", &v)) return;
+    const char *file = controller_pad_file();
+    if (!file) return;
+    GfxValue make[2] = { gfx_text("yo3Pad"), gfx_num(16300) }, load[1] = { gfx_text(file) };
+    gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
+    gfx_invoke(movie, "_root.dialog.yo3Pad.loadMovie", load, 1);
+}
+
 static void (*card_places_next)(void *, const char *, const void *, unsigned);
 static void card_places_after_invoke(void *movie, const char *name, const void *args, unsigned count) {
     double v;
@@ -74,6 +94,7 @@ static void card_places_after_invoke(void *movie, const char *name, const void *
     }
     if (name && !strcmp(name, "respond") && gfx_number(movie, "_root.dialog.mcCardListGuide._x", &v)) card_order(movie);
     chain_banner(movie, name, args, count);
+    controller_pad(movie, name, args, count);
     if (card_places_next) card_places_next(movie, name, args, count);
 }
 

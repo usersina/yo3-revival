@@ -4842,3 +4842,31 @@ fn click_hints_stay_out_of_the_chat_unless_the_player_turned_them_on() {
     let Prompt::Client(_) = t.prompt(&target) else { panic!("the field") };
     assert!(t.take_notes().is_empty(), "no hint by default");
 }
+
+#[test]
+fn the_anime_enemy_controllers_commands_are_pressed_on_a_pad() {
+    // The anime Enemy Controller (c511000604) asks ↑ ← ↓ → A B C Start again and again until a combo is entered:
+    // eight options a press, pages of three and "More choices" before. Now the number dialog from 0 to 7 (one press
+    // each, the option's index), titled "[pad]" and the presses so far, which the connection DLL's pad
+    // (flash/controller-pad) lays its buttons over; the number dialog answers with the number (0x4C6A50's result).
+    let mut t = with_cards();
+    let ask = |n: u32| json!({ "type": 14, "player": 0, "options": (0..8u64).map(|i| 5505u64 << 20 | i).collect::<Vec<_>>(),
+        "option_cids": vec![5505; 8], "option_texts": vec![format!("{n}"); 8] });
+    let first = t.prompt(&ask(0));
+    assert_eq!(server_texts(&first), [(0x3F00, "[pad]".into())], "no presses yet");
+    let dialog: Vec<_> = client_commands(first).into_iter().filter(|(id, _)| *id == 0x36).collect();
+    assert_eq!(dialog, [(0x36, [11, 1, 7 << 24 | 1 << 20 | 283, 0])], "the number dialog, 0 to 7 by one");
+    assert_eq!(t.dialog_result(0), Some(Prompt::Answer(json!({ "type": 4, "index": 0 }))), "↑");
+    // The presses so far, for the pad's display.
+    let second = t.prompt(&ask(1));
+    assert_eq!(server_texts(&second).last().map(|(_, s)| s.clone()), Some("[pad]0".into()));
+    assert_eq!(t.dialog_result(7), Some(Prompt::Answer(json!({ "type": 4, "index": 7 }))), "Start");
+    let third = t.prompt(&ask(2));
+    assert_eq!(server_texts(&third).last().map(|(_, s)| s.clone()), Some("[pad]07".into()));
+    // A number off the pad asks again.
+    assert!(matches!(t.dialog_result(9), Some(Prompt::Client(_))));
+    // Another prompt between them starts a new combo.
+    t.prompt(&json!({ "type": 14, "player": 0, "options": [4100u64 << 20, 61], "option_texts": ["A", "B"] }));
+    t.dialog_result(0);
+    assert_eq!(server_texts(&t.prompt(&ask(3))).last().map(|(_, s)| s.clone()), Some("[pad]".into()));
+}
