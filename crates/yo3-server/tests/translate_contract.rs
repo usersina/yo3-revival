@@ -3099,7 +3099,8 @@ fn a_card_name_declaration_searches_the_clients_own_card_database() {
     // a passcode); the core asks again if the card doesn't fit.
     let mut t = with_cards();
     let declare = json!({ "type": 142, "player": 0, "opcodes": [0x40000001_u64] });
-    assert_eq!(client_commands(t.prompt(&declare)).last(), Some(&(0x37, [0, 0x4C, 0, 0])));
+    // Its message line (`message` 1, from the entries before it) says what to do; with the asking card (`by`), names it.
+    assert_eq!(client_commands(t.prompt(&declare)).last(), Some(&(0x37, [0, 0x4C, 1, 0])));
     assert_eq!(t.dialog_result(4007), Some(Prompt::Answer(json!({ "type": 18, "cid": 4007 }))));
 }
 
