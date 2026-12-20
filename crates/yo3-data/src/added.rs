@@ -53,6 +53,10 @@ pub struct AddedCard {
     /// where it would be a pull no deck can use; the host gives it (`give-cards`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub boss: bool,
+    /// An anime-only card built on More cards (#146: its script names one, or its archetype has only More cards): it
+    /// plays only with `more-cards` on as well as `anime-cards`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_more: bool,
     /// Its line's note in engine/added/cards.tsv: the batch it came in, which puts a printed card in its pack
     /// ([`PRINTED_PACKS`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -64,6 +68,12 @@ impl AddedCard {
     /// on. Not an anime-only card (the Anime pool, `anime-cards`), nor a Token (no card a player holds).
     pub fn more(&self) -> bool {
         !self.anime_only && !self.token
+    }
+
+    /// Whether this card is out of play while the server has More Cards off: a More card, or an anime-only card built on
+    /// them ([`needs_more`](Self::needs_more)).
+    pub fn out_without_more(&self) -> bool {
+        self.more() || (self.needs_more && !self.token)
     }
 
     /// A Field Spell (kind 13 Spell, subtype 2 Field in `b` bits 16-18, as the game's own Field Spells have it): the game
@@ -301,6 +311,10 @@ pub struct AddedBanlist {
     pub name_id: u32,
     pub lists: [Vec<u16>; 4],
     pub default_limit: u32,
+    /// Its lists while the server has More Cards off (#146), when they differ: Revival Season's rows that exist only
+    /// because of the More cards go back to their copies without them. The server serves these in place of `lists` then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub without_more: Option<[Vec<u16>; 4]>,
 }
 
 /// The UI text ids of the custom banlists' names (`AddedBanlist::name_id`): after the Anime Collection's (23120-23121),
@@ -612,17 +626,25 @@ impl Added {
     /// that pool's cards are banned.
     pub fn render_for(&self, anime: bool, more: bool) -> String {
         let anime_banned = !anime && self.cards.iter().any(|c| c.anime_only && !c.token);
-        let more_banned = !more && self.cards.iter().any(AddedCard::more);
-        if (anime_banned, more_banned) == (self.anime_only_banned, self.more_banned) {
+        let more_banned = !more && self.cards.iter().any(AddedCard::out_without_more);
+        let swap = !more && self.banlists.iter().any(|b| b.without_more.is_some());
+        if (anime_banned, more_banned) == (self.anime_only_banned, self.more_banned) && !swap {
             return self.render();
         }
-        Added { anime_only_banned: anime_banned, more_banned, ..self.clone() }.render()
+        let mut served = Added { anime_only_banned: anime_banned, more_banned, ..self.clone() };
+        for b in served.banlists.iter_mut() {
+            match b.without_more.take() {
+                Some(lists) if !more => b.lists = lists,
+                _ => {}
+            }
+        }
+        served.render()
     }
 
     /// The Konami ids of the cards the server bans now: the anime-only ones while anime cards are off, the More ones while
     /// More Cards are off.
     fn banned_cids(&self) -> Vec<u16> {
-        let banned = |c: &&AddedCard| !c.token && ((self.anime_only_banned && c.anime_only) || (self.more_banned && c.more()));
+        let banned = |c: &&AddedCard| !c.token && ((self.anime_only_banned && c.anime_only) || (self.more_banned && c.out_without_more()));
         self.cards.iter().filter(banned).map(|c| c.cid).collect()
     }
 
@@ -1739,7 +1761,7 @@ mod tests {
 
     fn quasar(row: u16) -> AddedCard {
         AddedCard { row, cid: 30, passcode: 35952884, name: "Bravo".into(), desc: "Text\rmore".into(),
-            a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false, boss: false,
+            a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false, boss: false, needs_more: false,
             note: String::new() }
     }
 
@@ -1776,7 +1798,7 @@ mod tests {
         let table = |texts: &[(u32, &str)]| with_texts(&{
             let mut t = 0u32.to_le_bytes().to_vec(); t.extend(0u32.to_le_bytes()); t }, texts).unwrap();
         for lang in LANGUAGES { files.insert(format!("data/text/txttbl_{lang}.bin"), table(&[(1, "One")])); }
-        let goat = AddedBanlist { id: 21, name: "Goat".into(), name_id: BANLIST_NAME_TEXT, lists: [vec![12], vec![10], vec![], vec![]], default_limit: 3 };
+        let goat = AddedBanlist { id: 21, name: "Goat".into(), name_id: BANLIST_NAME_TEXT, lists: [vec![12], vec![10], vec![], vec![]], default_limit: 3, without_more: None };
         let added = Added { first_row: 3, cards: vec![AddedCard { anime_only: true, ..quasar(3) }], anime_only_banned: true, banlists: vec![goat], ..Default::default() };
         let out: HashMap<String, Vec<u8>> = extend_files(|n| files.get(n).cloned(), &added).unwrap().into_iter().collect();
         let rule = yo3_proto::decode_file(&out["data/regulation/21.y3r"]).unwrap();
@@ -1798,6 +1820,13 @@ mod tests {
         let list = |k: &str| rule.get(k).and_then(yo3_proto::Value::as_bytes).unwrap().as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect::<Vec<_>>();
         assert_eq!(list("card0"), [12, 30], "the More card, not the Token");
         assert_eq!(Added::parse(&more.render()).unwrap(), more, "served and read back");
+        // A banlist with other lists while More Cards are off: served in its place then.
+        let mut season = added.banlists[0].clone();
+        season.without_more = Some([vec![12], vec![], vec![10], vec![]]);
+        let with = Added { banlists: vec![season], ..Default::default() };
+        let off = Added::parse(&with.render_for(true, false)).unwrap();
+        assert_eq!((off.banlists[0].lists.clone(), off.banlists[0].without_more.clone()), ([vec![12], vec![], vec![10], vec![]], None));
+        assert_eq!(Added::parse(&with.render_for(true, true)).unwrap().banlists[0].lists, [vec![12], vec![10], vec![], vec![]]);
     }
 
     #[test]

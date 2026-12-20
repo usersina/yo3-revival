@@ -395,3 +395,32 @@ Their restriction elsewhere is for Xyz, Link or later decks, or they are good wi
 | Blaze Fenix, the Burning Bombardment Bird | The OCG restricts them for modern loops; with Magical Scientist forbidden their loops are gone. |
 | Herald of Orange Light | The OCG restricts them for modern loops; with Magical Scientist forbidden their loops are gone. |
 | Primal Seed | The OCG restricts them for modern loops; with Magical Scientist forbidden their loops are gone. |
+
+## With More Cards off
+
+A host can keep the cards the game never had out of play (`more-cards` off, [added cards](added-cards.md#more-cards-the-setting)). These rows exist only because of those cards, so they go back to their copies without them.
+
+| Card | Copies | Without More Cards |
+| --- | --- | --- |
+| Level Eater | 1 | 3 |
+| Fishborg Blaster | 1 | 3 |
+| Gateway of the Six | 1 | 3 |
+| Toon Table of Contents | 1 | 3 |
+| Instant Fusion | 1 | 3 |
+| Destiny Draw | 2 | 1 |
+| Magician of Faith | 2 | 1 |
+| Swap Frog | 2 | 1 |
+| Reinforcement of the Army | 2 | 1 |
+| Card Trooper | 2 | 1 |
+| Elemental HERO Stratos | 2 | 1 |
+| Gorz the Emissary of Darkness | 2 | 1 |
+| Call of the Haunted | 3 | 2 |
+| Treeborn Frog | 3 | 2 |
+| Debris Dragon | 3 | 2 |
+| Neo-Spacian Grand Mole | 3 | 2 |
+| Tragoedia | 3 | 2 |
+| Spirit Reaper | 3 | 2 |
+| Summoner Monk | 3 | 2 |
+| Chaos Sorcerer | 3 | 2 |
+| Swords of Revealing Light | 3 | 2 |
+| Scapegoat | 3 | 2 |

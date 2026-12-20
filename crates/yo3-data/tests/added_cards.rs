@@ -110,9 +110,12 @@ fn with_more_cards_off_every_banlist_forbids_the_more_cards() {
     let Some(ypk) = game() else { return };
     let added = added();
     let read = |n: &str| ypk.read(n).unwrap();
-    let more: Vec<u16> = added.cards.iter().filter(|c| c.more()).map(|c| c.cid).collect();
-    let anime_only: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token).map(|c| c.cid).collect();
+    // The anime-only cards built on More cards go with them (`needs_more`: D - Boost names D - Force).
+    let more: Vec<u16> = added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.cid).collect();
+    let anime_only: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token && !c.needs_more).map(|c| c.cid).collect();
     assert!(more.len() > 2000, "{}", more.len());
+    let boost = added.cards.iter().find(|c| c.name == "D - Boost").expect("D - Boost");
+    assert!(boost.anime_only && boost.needs_more && more.contains(&boost.cid));
     let on = Added::parse(&added.render_for(true, true)).unwrap();
     let off = Added::parse(&added.render_for(true, false)).unwrap();
     assert!(off.more_banned && !off.anime_only_banned && off.hash() != on.hash(), "another folder of files for the launcher");
@@ -142,7 +145,7 @@ fn the_anime_collection_pack_holds_the_anime_only_cards_and_names_itself_in_ever
     let Some(ypk) = game() else { return };
     let mut added = yo3_data::added::Added { first_row: 5, ..Default::default() };
     let card = |row: u16, rarity: u32, anime_only: bool, token: bool| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1, name: format!("C{row}"),
-        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false, note: String::new() };
+        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false, needs_more: false, note: String::new() };
     let boss = yo3_data::added::AddedCard { boss: true, ..card(10, 0, true, false) };
     added.cards = vec![card(5, 0, true, false), card(6, 4, true, false), card(7, 0, true, false), card(8, 0, false, false), card(9, 0, true, true), boss];
     assert_eq!(yo3_data::added::anime_pack_tiers(&added), vec![vec![5, 7], vec![6]], "Commons, then Rares; the printed card, the Token and the Boss Duel card left out");
@@ -171,7 +174,7 @@ fn a_printed_pack_holds_its_batches_cards_and_names_itself_in_every_language() {
     // anime-only, no Token; its file beside the Anime Collection's and its texts 23122-23123 in every table.
     let Some(ypk) = game() else { return };
     let card = |row: u16, rarity: u32, anime_only: bool, note: &str| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1,
-        name: format!("C{row}"), desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token: false, boss: false, note: note.into() };
+        name: format!("C{row}"), desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token: false, boss: false, needs_more: false, note: note.into() };
     let added = yo3_data::added::Added { first_row: 5, cards: vec![card(5, 0, false, "Post-5D's batch 1: Frightfur (Sora, ARC-V)"),
         card(6, 2, false, "Post-5D's batch 2: Predaplant (Yuri, ARC-V)"), card(7, 0, false, "first added card"),
         card(8, 0, true, "Post-5D's batch 1: an anime card"), card(9, 4, false, "Post-5D's batch 1: Frightfur")], ..Default::default() };

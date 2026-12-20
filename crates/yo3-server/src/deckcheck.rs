@@ -14,7 +14,8 @@ pub enum Refusal {
     Regulation,
     /// An anime-only added card (its CARD_Prop row) while the `anime-cards` setting is off: refused whatever the banlist.
     AnimeOnly(u16),
-    /// A More card (#146, its CARD_Prop row) while the `more-cards` setting is off: refused whatever the banlist.
+    /// A More card (#146, its CARD_Prop row), or an anime-only card built on them, while the `more-cards` setting is off:
+    /// refused whatever the banlist.
     More(u16),
 }
 
@@ -38,7 +39,7 @@ pub fn more_card(world: &World, deck: &Deck) -> Option<u16> {
 }
 
 fn is_more(world: &World, row: u16) -> bool {
-    world.added.cards.iter().any(|c| c.row == row && c.more())
+    world.added.cards.iter().any(|c| c.row == row && c.out_without_more())
 }
 
 /// The main deck holds 40 to 60 cards, the extra and side decks under 16 (`0x51AC50`).
@@ -128,7 +129,9 @@ pub fn explain(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck:
     if !world.settings.now().more_cards {
         let mut seen = vec![];
         for row in deck.cards().filter(|row| is_more(world, *row)) {
-            if !seen.contains(&row) { seen.push(row); out.push(format!("{} {}", name(&row), crate::front::MORE_OFF)) }
+            let built_on = world.added.cards.iter().any(|c| c.row == row && c.needs_more);
+            let why = if built_on { crate::front::MORE_NEEDED } else { crate::front::MORE_OFF };
+            if !seen.contains(&row) { seen.push(row); out.push(format!("{} {why}", name(&row))) }
         }
     }
     let Some(rules) = pick(world, regulation) else { return cut(out) };

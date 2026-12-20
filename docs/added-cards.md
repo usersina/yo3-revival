@@ -347,8 +347,16 @@ game never had. The host's `more-cards` setting, **on** by default, decides whet
   NPC duels, hosted duels, events) whatever the banlist, with a chat line: "Card Advance is a More card: this server
   has More Cards off, so a deck with it can't duel." `give-cards` gives one and says so. Turning the setting on again
   restores everything.
-- **Not yet** (the rest of #146): NPC and official decks still play their More cards with the setting off, the era
-  packs stay on sale, and Revival Season keeps its rows for them. Leave the setting on until those land.
+- **Anime cards built on More cards** go with them (`needs_more` in `added-cards.json`): an anime-only card whose script
+  names a More card by passcode (D - Boost names D - Force, the alchemy cards name Chaos Distill), or whose archetype
+  only More cards have. `tools/engine/added-cards.py` marks them (35 today); they play only with both `anime-cards` and
+  `more-cards` on, and Select Deck says "D - Boost is an anime card built on More cards".
+- **Revival Season** has rows that exist only because of the More cards. `engine/added/banlist.tsv`'s `without_more`
+  column gives their copies without them (the cards eased or freed for the older decks on 2026-12-17 go back, the ones
+  limited for their loops with new support go free), written into the list as `#more-off` lines that EDOPro skips. With
+  the setting off the server checks decks and serves the launcher that version ([the banlist](banlist.md#with-more-cards-off)).
+- **Not yet** (the rest of #146): NPC and official decks still play their More cards with the setting off, and the
+  packs holding More cards stay on sale (they are to show sold out). Leave the setting on until those land.
 
 ## Infinite ATK and LP
 

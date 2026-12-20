@@ -32,7 +32,8 @@ An **anime-only** card (one never printed: Orichalcos Gigas) has no Konami id: i
 the pinned unofficial database (marked Anime there, `ot` 4), it always has a stand-in, and it needs a working script in
 `unofficial/` (one that registers effects, not a placeholder). Its text starts with the `[Anime]` line. The list marks it
 `anime_only`: the server refuses every duel with it while the `anime-cards` setting is off, whatever the banlist, and the
-engine plays it only with the setting on.
+engine plays it only with the setting on. An anime-only card built on the printed cards the game never had (the More
+pool, #146) is also marked `needs_more`: it plays only with `more-cards` on too.
 
 The client keeps a card's Konami id in 14 bits (16383 at most) and looks cards up from its lowest id (3900 in the game; an
 added card below it moves the lookup's start down, docs/client-internals.md). A newer card whose Konami id is beyond that
@@ -603,6 +604,31 @@ NO_STAND_IN = (f'no stand-in id is left outside the reserve: the client holds id
                'free ones are kept back (STAND_IN_RESERVE in tools/engine/added-cards.py)')
 
 
+def needs_more(cards, rows, ctx):
+    """The anime-only cards (Tokens aside) built on More cards (#146: the printed added ones), which play only with the
+    `more-cards` setting on as well: a card whose script names a More card by passcode (D - Boost names D - Force), or
+    one of an archetype only More cards have (no game card's setcode has its family)."""
+    more = {c['passcode'] for c in cards if not c.get('anime_only') and not c.get('token')}
+    setcode = {}
+    for name in ('cards.cdb', 'cards-unofficial.cdb'):
+        setcode.update(sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', name)).execute('select id, setcode from datas').fetchall())
+    families = lambda code: {(setcode.get(code, 0) >> (16 * i)) & 0xFFF for i in range(4)} - {0}
+    native = set().union(*(families(ctx['passcode'].get(a & 0x3FFF)) for a, _ in rows if ctx['passcode'].get(a & 0x3FFF)))
+    more_only = set().union(*(families(code) for code in more)) - native
+    out = []
+    for c in cards:
+        if not c.get('anime_only') or c.get('token'):
+            continue
+        path = script_path(c['passcode'])
+        named = set()
+        if path:
+            with open(path, encoding='utf-8', errors='replace') as f:
+                named = {int(n) for n in re.findall(r'\b(\d{5,9})\b', f.read())} & more
+        if named or families(c['passcode']) & more_only:
+            out.append(c)
+    return out
+
+
 def build():
     ctx = load()
     data, passcode, rows, learned, in_game = ctx['data'], ctx['passcode'], ctx['rows'], ctx['learned'], ctx['in_game']
@@ -684,6 +710,8 @@ def build():
         out.append(card)
     if problems:
         raise SystemExit('engine/added/cards.tsv:\n  ' + '\n  '.join(problems))
+    for card in needs_more(out, rows, ctx):
+        card['needs_more'] = True
     doc = {'format': FORMAT, 'version': 1, 'first_row': len(rows), 'cards': out}
     # The NPC files (engine/added/npcs/, one per NPC, tools/engine/npcs.py), checked against their schemas and carried as
     # they are: the characters the game never had, and what we add to the game's own (aces, anime decks).

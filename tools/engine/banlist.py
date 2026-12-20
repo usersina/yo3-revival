@@ -10,6 +10,10 @@ Each card is named as the pinned card data names it: a printed card by its Engli
 artwork), an added card by its row's name. Copies are 0 (Forbidden: only Butterfly Dagger - Elma, Magical Scientist and
 Victory Dragon, the owner's choice, 2026-12-13), 1 (Limited, and the anime's one-of-a-kind cards at exactly one), 2 (Semi-Limited) or 3
 (free: the row only says why another list's restriction doesn't apply here, and the file leaves it out).
+
+A row's `without_more` (blank: the same) is its copies while the server has More Cards off (#146): a row that exists only
+because of the printed cards the game never had goes back to what it was without them. The list carries these as
+`#more-off passcode copies --name` lines, comments to EDOPro, which the server reads (banlists.rs).
 """
 import argparse
 import csv
@@ -39,7 +43,8 @@ COPIES = {'forbidden': 0, 'one-of-a-kind': 1, 'limited': 1, 'semi': 2, 'free': 3
 
 
 def read_table(path=TABLE):
-    """[(name, copies, group, reason)] from the table, checked: a known group, its copies, each card once."""
+    """[(name, copies, group, reason, without_more)] from the table, checked: a known group, its copies, each card once,
+    copies without More 0 to 3 and different from the row's (None: the same)."""
     rows, seen, bad = [], set(), []
     with open(path, newline='', encoding='utf-8') as f:
         for n, r in enumerate(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE), 2):
@@ -49,7 +54,10 @@ def read_table(path=TABLE):
             if r['name'] in seen:
                 bad.append('line %d: %s twice' % (n, r['name']))
             seen.add(r['name'])
-            rows.append((r['name'], int(copies) if copies.isdigit() else 3, group, r['reason']))
+            off = (r.get('without_more') or '').strip()
+            if off and (not off.isdigit() or int(off) > 3 or off == copies):
+                bad.append('line %d (%s): without_more %r (0 to 3, not its copies)' % (n, r['name'], off))
+            rows.append((r['name'], int(copies) if copies.isdigit() else 3, group, r['reason'], int(off) if off.isdigit() else None))
     if bad:
         sys.exit('%s:\n  %s' % (os.path.relpath(path, ROOT), '\n  '.join(bad)))
     return rows
@@ -74,10 +82,14 @@ def conf(rows, codes):
         sys.exit('cards the data has no passcode for: ' + ', '.join(missing))
     lines = ['#[%s]' % NAME, '!%s' % NAME, '# Written by tools/engine/banlist.py from engine/added/banlist.tsv: edit the table.']
     for group, title, _ in GROUPS:
-        listed = [(name, copies) for name, copies, g, _ in rows if g == group and copies < 3]
+        listed = [(name, copies) for name, copies, g, _, _ in rows if g == group and copies < 3]
         if listed:
             lines.append('#%s' % title)
             lines += ['%d %d --%s' % (codes[name], copies, name) for name, copies in listed]
+    off = [(name, n) for name, _, _, _, n in rows if n is not None]
+    if off:
+        lines.append('#With More Cards off (#146): the server reads these, EDOPro skips them')
+        lines += ['#more-off %d %d --%s' % (codes[name], n, name) for name, n in off]
     return '\n'.join(lines) + '\n'
 
 
@@ -92,9 +104,17 @@ def page(rows):
            '`tools/engine/banlist-review.py` shortlists the anime cards worth a look. A host can still pick another (`login-regulation`, [guide](guide.md#live-settings)) and a player '
            'their own (Edit Deck → Change Regulations). Its table is `engine/added/banlist.tsv`.', '']
     for group, title, intro in GROUPS:
-        listed = [(name, reason) for name, _, g, reason in rows if g == group]
+        listed = [(name, reason) for name, _, g, reason, _ in rows if g == group]
         out += ['## %s' % title, '', intro, '', '| Card | Why |', '| --- | --- |']
         out += ['| %s | %s |' % (name.replace('|', '\\|'), reason.replace('|', '\\|')) for name, reason in listed]
+        out.append('')
+    off = [(name, copies, n) for name, copies, _, _, n in rows if n is not None]
+    if off:
+        out += ['## With More Cards off', '',
+                'A host can keep the cards the game never had out of play (`more-cards` off, [added cards](added-cards.md#more-cards-the-setting)). '
+                'These rows exist only because of those cards, so they go back to their copies without them.', '',
+                '| Card | Copies | Without More Cards |', '| --- | --- | --- |']
+        out += ['| %s | %d | %d |' % (name.replace('|', '\\|'), copies, n) for name, copies, n in off]
         out.append('')
     return '\n'.join(out)
 

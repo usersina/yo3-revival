@@ -84,7 +84,7 @@ impl Api {
                 let anime_off = self.world.as_ref().is_some_and(|w| !w.settings.now().anime_cards
                     && w.added.cards.iter().any(|c| c.row == *row && c.anime_only));
                 let more_off = self.world.as_ref().is_some_and(|w| !w.settings.now().more_cards
-                    && w.added.cards.iter().any(|c| c.row == *row && c.more()));
+                    && w.added.cards.iter().any(|c| c.row == *row && c.out_without_more()));
                 let warning = if anime_off { ". It is an anime card: anime cards are off, so no duel takes a deck with it until a host turns them on" }
                     else if more_off { ". It is a More card: More Cards are off, so no duel takes a deck with it until a host turns them on" } else { "" };
                 self.gifts().ok().and_then(|g| g.cards.iter().find(|c| c.row == *row).map(|c|

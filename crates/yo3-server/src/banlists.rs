@@ -18,6 +18,9 @@ pub const BUILT_IN: &str = include_str!("revival-season.conf");
 /// Its name, as `BUILT_IN` names it.
 pub const BUILT_IN_NAME: &str = "Revival Season";
 
+/// The comment line that gives a card's copies while More Cards are off (`#more-off passcode count --Name`).
+pub const MORE_OFF: &str = "#more-off ";
+
 /// One list of an `lflist.conf`: its name, whether unlisted cards are allowed none (`$whitelist`), and its cards by
 /// passcode with their copies (0 to 3).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +28,9 @@ pub struct Lflist {
     pub name: String,
     pub whitelist: bool,
     pub cards: Vec<(u32, u32)>,
+    /// Copies that change while the server has More Cards off (#146): `#more-off passcode count` lines, comments to
+    /// EDOPro. Revival Season's rows that exist only because of the More cards.
+    pub more_off: Vec<(u32, u32)>,
 }
 
 /// The lists of an EDOPro `lflist.conf` text: `#` comments, `!Name` starts a list, `$whitelist` marks it, and each
@@ -34,11 +40,20 @@ pub fn parse(text: &str) -> Vec<Lflist> {
     let mut lists: Vec<Lflist> = vec![];
     for line in text.lines() {
         let line = line.trim();
+        if let Some(rest) = line.strip_prefix(MORE_OFF)
+            && let Some(list) = lists.last_mut()
+        {
+            let mut words = rest.split_whitespace();
+            if let (Some(Ok(code)), Some(Ok(count))) = (words.next().map(str::parse::<u32>), words.next().map(str::parse::<i64>)) {
+                list.more_off.push((code, count.clamp(0, 3) as u32));
+            }
+            continue;
+        }
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         if let Some(name) = line.strip_prefix('!') {
-            lists.push(Lflist { name: name.trim().to_string(), whitelist: false, cards: vec![] });
+            lists.push(Lflist { name: name.trim().to_string(), whitelist: false, cards: vec![], more_off: vec![] });
             continue;
         }
         let Some(list) = lists.last_mut() else { continue };
@@ -52,6 +67,15 @@ pub fn parse(text: &str) -> Vec<Lflist> {
     }
     lists.retain(|l| !l.name.is_empty());
     lists
+}
+
+impl Lflist {
+    /// The list as it stands while More Cards are off: each `#more-off` card at its copies there.
+    pub fn without_more(&self) -> Lflist {
+        let mut cards: Vec<(u32, u32)> = self.cards.iter().copied().filter(|(code, _)| !self.more_off.iter().any(|(c, _)| c == code)).collect();
+        cards.extend(&self.more_off);
+        Lflist { cards, more_off: vec![], ..self.clone() }
+    }
 }
 
 /// A list as the game's banlists hold cards: Forbidden, Limited, Semi-Limited and three copies by Konami id, and the
@@ -116,7 +140,8 @@ pub fn load(dir: &Path, built_in: &str, taken: &[String], floor: u32, cid: impl 
                 tracing::info!("banlist {name:?}: {unknown} card(s) the game doesn't have left out");
             }
             let name_id = BANLIST_NAME_TEXT + out.len() as u32;
-            out.push(AddedBanlist { id, name, name_id, lists, default_limit });
+            let without_more = (!list.more_off.is_empty()).then(|| to_lists(&list.without_more(), &cid).0);
+            out.push(AddedBanlist { id, name, name_id, lists, default_limit, without_more });
         }
     }
     if ids != before && let Err(e) = std::fs::create_dir_all(&folder).and_then(|_| std::fs::write(&ids_path, serde_json::to_vec_pretty(&ids).unwrap_or_default())) {
@@ -137,6 +162,12 @@ pub fn numbers_taken(dir: &Path) -> u32 {
 /// A host's banlist as the server checks decks against it, with the game's record shape (`template`: one of the game's).
 pub fn regulation(b: &AddedBanlist, template: &yo3_proto::Message) -> yo3_data::Regulation {
     yo3_data::Regulation { id: b.id, kind: 0, status: 0, name_id: b.name_id, lists: b.lists.clone(), default_limit: b.default_limit, record: b.record(template) }
+}
+
+/// The same while More Cards are off (#146), when its lists differ then ([`AddedBanlist::without_more`]).
+pub fn regulation_without_more(b: &AddedBanlist, template: &yo3_proto::Message) -> Option<yo3_data::Regulation> {
+    let lists = b.without_more.clone()?;
+    regulation(&AddedBanlist { lists, without_more: None, ..b.clone() }, template).into()
 }
 
 #[cfg(test)]
@@ -168,6 +199,32 @@ mod tests {
         // A blocklist: once each.
         let (edison, default, _) = to_lists(&lists[1], ids);
         assert_eq!((edison, default), ([vec![4844], vec![4343], vec![4887], vec![]], 3));
+    }
+
+    #[test]
+    fn a_list_has_other_copies_while_more_cards_are_off() {
+        // #146: `#more-off` lines (comments to EDOPro) give a card's copies with More Cards off: an eased card back to
+        // its old limit, a card freed in the list (not listed at 3) restricted, a limited one freed.
+        let conf = "!Season\n55144522 2 --Destiny Draw\n57421866 1 --Level Eater\n#more-off 55144522 1 --Destiny Draw\n\
+            #more-off 83764718 2 --Scapegoat\n#more-off 57421866 3 --Level Eater\n";
+        let list = &parse(conf)[0];
+        assert_eq!(list.cards, [(55144522, 2), (57421866, 1)], "EDOPro's reading: the comments aren't cards");
+        assert_eq!(list.more_off, [(55144522, 1), (83764718, 2), (57421866, 3)]);
+        let ids = |code: u32| match code { 55144522 => Some(10u16), 57421866 => Some(11), 83764718 => Some(12), _ => None };
+        assert_eq!(to_lists(&list.without_more(), ids).0, [vec![], vec![10], vec![12], vec![]]);
+        let dir = std::env::temp_dir().join(format!("yo3-banlists-more-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let loaded = load(&dir, conf, &[], 0, ids);
+        assert_eq!(loaded[0].lists, [vec![], vec![11], vec![10], vec![]]);
+        assert_eq!(loaded[0].without_more, Some([vec![], vec![10], vec![12], vec![]]));
+        assert!(load(&dir, GOAT, &[], 0, ids).iter().all(|b| b.without_more.is_none()), "no such lines: none");
+        // Revival Season has them: Scapegoat 3 with More cards, 2 without; Level Eater 1, then free.
+        let season = &parse(BUILT_IN)[0];
+        let copies = |l: &Lflist, code: u32| l.cards.iter().find(|(c, _)| *c == code).map_or(3, |(_, n)| *n);
+        assert_eq!((copies(season, 73915051), copies(&season.without_more(), 73915051)), (3, 2), "Scapegoat");
+        assert_eq!((copies(season, 57421866), copies(&season.without_more(), 57421866)), (1, 3), "Level Eater");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

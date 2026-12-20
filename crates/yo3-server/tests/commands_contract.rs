@@ -676,7 +676,7 @@ fn an_older_database_gets_the_recording_column() {
 fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
     use yo3_data::added::{Added, AddedCard};
     let gigas = AddedCard { row: 21, cid: 1021, passcode: 170000171, name: "Orichalcos Gigas".into(), desc: "[Anime]\rtext".into(),
-        a: 1021, b: 1 << 3, genre: 0, anime_only: true, token: false, boss: false, note: String::new() };
+        a: 1021, b: 1 << 3, genre: 0, anime_only: true, token: false, boss: false, needs_more: false, note: String::new() };
     let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![gigas], ..Default::default() }), ..world() });
     s.world.settings.set("login-regulation", "Unlimited").unwrap();
     let deck: Vec<u16> = (1..=20).chain(1..=19).chain([21]).collect();
@@ -704,7 +704,7 @@ fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
 fn a_deck_with_a_more_card_is_refused_while_more_cards_are_off() {
     use yo3_data::added::{Added, AddedCard};
     let advance = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: "text".into(),
-        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, note: String::new() };
+        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new() };
     let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![advance], ..Default::default() }), ..world() });
     s.world.settings.set("login-regulation", "Unlimited").unwrap();
     let deck: Vec<u16> = (1..=20).chain(1..=19).chain([21]).collect();
@@ -724,6 +724,46 @@ fn a_deck_with_a_more_card_is_refused_while_more_cards_are_off() {
     assert!(line.contains("Card Advance is a More card: this server has More Cards off, so a deck with it can't duel."), "{line}");
     let starter: Vec<u16> = (1..=20).chain(1..=20).collect();
     assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CA, "a deck without it is fine");
+}
+
+/// An anime-only card built on More cards (#146, `needs_more`: D - Boost names D - Force) plays only with both settings
+/// on: with anime cards on and More Cards off, Select Deck refuses it and says what it is built on.
+#[test]
+fn an_anime_card_built_on_more_cards_needs_more_cards_on_too() {
+    use yo3_data::added::{Added, AddedCard};
+    let boost = AddedCard { row: 21, cid: 1021, passcode: 511000999, name: "D - Boost".into(), desc: "[Anime]\rtext".into(),
+        a: 1021, b: 13 << 3, genre: 0, anime_only: true, token: false, boss: false, needs_more: true, note: String::new() };
+    let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![boost], ..Default::default() }), ..world() });
+    s.world.settings.set("login-regulation", "Unlimited").unwrap();
+    s.world.settings.set("anime-cards", "on").unwrap();
+    s.world.settings.set("more-cards", "off").unwrap();
+    let deck: Vec<u16> = (1..=20).chain(1..=19).chain([21]).collect();
+    let said = |c: &mut Client| c.pushed().iter().flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(|v| v.as_str())).collect::<Vec<_>>().join("\n");
+    let d = directory();
+    let mut c = s.join_from(&d, addr(1));
+    let id = npc_duel(&mut c);
+    c.pushed();
+    assert_eq!(pick(&mut c, id, "Boost", &deck), 0x22CB, "refused");
+    let line = said(&mut c);
+    assert!(line.contains("D - Boost is an anime card built on More cards: this server has More Cards off"), "{line}");
+    s.world.settings.set("more-cards", "on").unwrap();
+    let mut c = s.join_from(&d, addr(1));
+    let id = npc_duel(&mut c);
+    c.pushed();
+    pick(&mut c, id, "Boost", &deck);
+    assert!(!said(&mut c).contains("More card"), "both on: it plays");
+}
+
+/// Revival Season's rows for the More cards (#146): while More Cards are off the server checks decks against the list
+/// without them (`regulations_without_more`), and against the usual one when on.
+#[test]
+fn with_more_cards_off_a_banlist_checks_its_without_more_copies() {
+    let rule = |lists: [Vec<u16>; 4]| yo3_data::Regulation { id: 21, kind: 0, status: 0, name_id: 0, lists, default_limit: 3, record: Default::default() };
+    let w = World { regulations: [(21, rule([vec![], vec![], vec![], vec![]]))].into(),
+        regulations_without_more: [(21, rule([vec![], vec![], vec![7], vec![]]))].into(), ..world() };
+    assert_eq!(w.regulation(21).unwrap().limit(7), 3, "More Cards on");
+    w.settings.set("more-cards", "off").unwrap();
+    assert_eq!(w.regulation(21).unwrap().limit(7), 2, "off: the list without them");
 }
 
 #[test]

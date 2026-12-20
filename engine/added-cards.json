@@ -105,7 +105,8 @@
    "b": 196741224,
    "genre": 1,
    "note": "anime-only: the Seal's second level",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 4843,
@@ -4727,7 +4728,8 @@
    "b": 197134704,
    "genre": 128,
    "note": "anime-only batch 1: Yami Yugi, Yami Bakura, Rafael",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5250,
@@ -4811,7 +4813,8 @@
    "b": 213911920,
    "genre": 8,
    "note": "anime-only batch 1: Yami Yugi, Yami Bakura, Rafael",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5257,
@@ -8222,7 +8225,8 @@
    "b": 196610152,
    "genre": 512,
    "note": "anime-only batch 9: Chazz Princeton",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5540,
@@ -8306,7 +8310,8 @@
    "b": 146278504,
    "genre": 4,
    "note": "anime-only batch 9: Chazz Princeton",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5547,
@@ -8318,7 +8323,8 @@
    "b": 146803056,
    "genre": 8,
    "note": "anime-only batch 9: Chazz Princeton",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5548,
@@ -8450,7 +8456,8 @@
    "b": 213387368,
    "genre": 4,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5559,
@@ -8462,7 +8469,8 @@
    "b": 146278504,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5560,
@@ -8474,7 +8482,8 @@
    "b": 146278504,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5561,
@@ -8486,7 +8495,8 @@
    "b": 146278504,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5562,
@@ -8522,7 +8532,8 @@
    "b": 146278504,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5565,
@@ -8534,7 +8545,8 @@
    "b": 146278504,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5566,
@@ -8546,7 +8558,8 @@
    "b": 146278504,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5567,
@@ -8558,7 +8571,8 @@
    "b": 213387368,
    "genre": 8,
    "note": "anime-only batch 10: Lyman Banner, Sartorius",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5568,
@@ -10445,7 +10459,8 @@
    "b": 213911920,
    "genre": 128,
    "note": "anime-only batch 15: Howard X Miller, Sartyr, Trapper, Tyranno Hassleberry, Aster Phoenix",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5725,
@@ -11059,7 +11074,8 @@
    "b": 179832936,
    "genre": 8,
    "note": "anime-only batch 17: Mr. Stein, T-Bone, Zure, Knight of Dark World (character), Jesse Anderson, Blair Flannigan, Damon",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5776,
@@ -11361,7 +11377,8 @@
    "b": 213911920,
    "genre": 4,
    "note": "anime-only batch 18: The D, Trueman, Zane Truesdale, Emotionless Mask, Laughter Mask, Lucien Grimley",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5801,
@@ -11541,7 +11558,8 @@
    "b": 136320008,
    "genre": 2,
    "note": "anime-only batch 18: The D, Trueman, Zane Truesdale, Emotionless Mask, Laughter Mask, Lucien Grimley",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5816,
@@ -11553,7 +11571,8 @@
    "b": 146278504,
    "genre": 2,
    "note": "anime-only batch 18: The D, Trueman, Zane Truesdale, Emotionless Mask, Laughter Mask, Lucien Grimley",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5817,
@@ -12261,7 +12280,8 @@
    "b": 169362696,
    "genre": 264,
    "note": "anime-only batch 20: Skull Knight (character), Titan, Yusuke Fujiwara, Axel Brodie, Frost, Nightshroud",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5876,
@@ -12849,7 +12869,8 @@
    "b": 143664392,
    "genre": 24,
    "note": "anime-only batch 21: Yusei Fudo",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5925,
@@ -13703,7 +13724,8 @@
    "b": 169374728,
    "genre": 2097160,
    "note": "anime-only batch 24: Lawton, Crow Hogan, Bolton, Jakob",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 5996,
@@ -13763,7 +13785,8 @@
    "b": 202920968,
    "genre": 10,
    "note": "anime-only batch 24: Lawton, Crow Hogan, Bolton, Jakob",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6001,
@@ -13955,7 +13978,8 @@
    "b": 143134984,
    "genre": 2,
    "note": "anime-only batch 24: Lawton, Crow Hogan, Bolton, Jakob",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6017,
@@ -14615,7 +14639,8 @@
    "b": 169349640,
    "genre": 10,
    "note": "anime-only batch 26: Primo, Professor Frank, Aporia, Familiar of Red Nova, Kalin Kessler, Luna",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6072,
@@ -15853,7 +15878,8 @@
    "b": 137389320,
    "genre": 0,
    "note": "anime-only batch 29: Z-one, Atticus Rhodes, Crow Hogan, Ghost, Jack Atlas, Marco",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6175,
@@ -16358,7 +16384,8 @@
    "b": 213977456,
    "genre": 0,
    "note": "anime-only batch 11: Nightshroud, Axel Brodie, Jesse Anderson",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6217,
@@ -16863,7 +16890,8 @@
    "b": 146671720,
    "genre": 0,
    "note": "anime-only batch 31: the video game's versions of anime cards (ProjectIgnis' Video Game scope): Mr. Stein, Prince Ojin, Princess Rose, Sarina, Sartorius, Syrus Truesdale, Tania, Titan, Trueman, Yubel (character), Yusuke Fujiwara, Zure, Knight of Dark World (character)",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6259,
@@ -17116,7 +17144,8 @@
    "b": 180357488,
    "genre": 524296,
    "note": "anime-only batch 32: the video game's versions of anime cards (ProjectIgnis' Video Game scope): Akiza Izinski, Andre, Aporia, Bolt Tanner, Breo, Devack, Don Piero, Ghost, Gill Randsborg, Grady",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 6280,
@@ -34353,7 +34382,8 @@
    "b": 142086424,
    "genre": 538968064,
    "note": "DM/GX/5D's kinds the client lacks (batch 48): a Toon Fusion shown as a Fusion, a Tuner Token as a Token, a Fusion Spell as a Fusion Monster (added-cards.py's shown_type)",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 7791,
@@ -37398,7 +37428,8 @@
    "b": 146803056,
    "genre": 512,
    "note": "Yu-Gi-Oh! R manga batch (#75), available with anime cards on",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 8061,
@@ -37530,7 +37561,8 @@
    "b": 135807496,
    "genre": 4294967296,
    "note": "Yu-Gi-Oh! R manga batch (#75), available with anime cards on",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 8072,
@@ -37758,7 +37790,8 @@
    "b": 146803056,
    "genre": 0,
    "note": "Yu-Gi-Oh! R manga batch (#75), available with anime cards on",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 8091,
@@ -37950,7 +37983,8 @@
    "b": 146475112,
    "genre": 4294967296,
    "note": "Yu-Gi-Oh! R manga batch (#75), available with anime cards on",
-   "anime_only": true
+   "anime_only": true,
+   "needs_more": true
   },
   {
    "row": 8107,
@@ -39535,7 +39569,8 @@
    "genre": 2,
    "note": "EDOPro Boss Duel cards: Forbidden",
    "anime_only": true,
-   "boss": true
+   "boss": true,
+   "needs_more": true
   },
   {
    "row": 8244,

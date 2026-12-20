@@ -17,7 +17,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **More Cards setting (for hosts)**: `set more-cards off` keeps the cards the game never had out of duels. They stay
   in trunks and decks, show as Forbidden in Edit Deck, and a deck with one is refused with a line naming the card. On
-  by default, so nothing changes until a host turns it off. NPC decks and the shop follow it in a later release.
+  by default, so nothing changes until a host turns it off. Anime cards built on those cards (D - Boost, the alchemy
+  cards) go with them, and Revival Season puts back its limits from before the added support. NPC decks and the shop
+  follow it in a later release.
 
 - **More time for chains**: in duels between players, ending your turn with less than half of your turn clock left now
   tops it up to half for your opponent's turn, so a long turn no longer loses the duel on the first chain question

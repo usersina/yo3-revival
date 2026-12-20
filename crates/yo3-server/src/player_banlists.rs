@@ -156,7 +156,7 @@ impl Store {
 impl PlayerList {
     /// As the launcher writes it, with its name's text id.
     pub fn added(&self, name_id: u32) -> AddedBanlist {
-        AddedBanlist { id: self.id, name: self.name.clone(), name_id, lists: self.lists.clone(), default_limit: self.default_limit }
+        AddedBanlist { id: self.id, name: self.name.clone(), name_id, lists: self.lists.clone(), default_limit: self.default_limit, without_more: None }
     }
 }
 

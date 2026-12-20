@@ -613,6 +613,8 @@ pub struct World {
     /// The client's banlists by id (`regulation_ids` with their cards), which a duel's deck is checked against. Empty
     /// without the game's data: then no deck is checked.
     pub regulations: HashMap<u32, yo3_data::Regulation>,
+    /// The host's banlists that differ while More Cards are off (#146: Revival Season's rows for the More cards).
+    pub regulations_without_more: HashMap<u32, yo3_data::Regulation>,
     /// The live settings (#24): the login banlist, a duel's LP and clocks, the news, the account rules.
     pub settings: Arc<crate::settings::Live>,
     /// Desktop's own server (`--owned`): its key accounts are the owner's (Play as…; friends join with password
@@ -779,6 +781,9 @@ pub const ANIME_ONLY_OFF: &str = "is an anime card: this server has anime cards 
 /// name).
 pub const MORE_OFF: &str = "is a More card: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
 
+/// The same for an anime-only card built on More cards (#146: its script names one, or its archetype has only More cards).
+pub const MORE_NEEDED: &str = "is an anime card built on More cards: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
+
 pub fn chat_note(from: &str, text: &str) -> Message {
     let line = Message::record().with("from_id", Value::U32(0)).with("pname", Value::text(from))
         .with("chat_type", Value::U32(crate::banter::NOTE_CHAT)).with("chat_str", Value::text(text));
@@ -795,7 +800,8 @@ pub const DUELS_UNAVAILABLE: (&str, &str) = (
 impl World {
     /// A banlist by id: the game's, the host's or a player's (#77).
     pub fn regulation(&self, id: u32) -> Option<yo3_data::Regulation> {
-        self.regulations.get(&id).cloned().or_else(|| crate::player_banlists::locked(&self.player_banlists).regulation(id))
+        let more_off = (!self.settings.now().more_cards).then(|| self.regulations_without_more.get(&id)).flatten();
+        more_off.or_else(|| self.regulations.get(&id)).cloned().or_else(|| crate::player_banlists::locked(&self.player_banlists).regulation(id))
     }
 
     /// Every banlist's id and name: the game's, the host's, then the players'.
@@ -879,6 +885,7 @@ impl World {
             regulation_ids,
             player_banlists: Default::default(),
             regulations: HashMap::new(),
+            regulations_without_more: HashMap::new(),
             settings: Arc::new(crate::settings::Live::open(None, vec![]).expect("the default settings are valid")),
             owned: false,
             banlists: vec![],

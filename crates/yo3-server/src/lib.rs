@@ -631,6 +631,9 @@ fn add_host_banlists(world: &mut World, data: &yo3_data::GameData, dir: &std::pa
     };
     for b in &custom {
         world.regulations.insert(b.id, banlists::regulation(b, &template));
+        if let Some(r) = banlists::regulation_without_more(b, &template) {
+            world.regulations_without_more.insert(b.id, r);
+        }
         world.banlists.push((b.id, b.name.clone()));
         world.regulation_ids.push(b.id as u16);
     }
