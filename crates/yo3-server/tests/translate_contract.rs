@@ -3554,20 +3554,24 @@ fn a_sum_nothing_can_make_gets_no_window() {
 fn cards_put_back_in_an_order_are_ordered_in_the_card_list() {
     // MSG_SORT_CARD (25) {player, cards}: the player orders cards (Big Eye: the Deck's top five). The card list orders
     // picks itself: dlg_cardlist.swf's onCardClick pushes each clicked card's position (a badge 1..N, a second click
-    // takes it back) and decides at selMax picks; kind 6 needs all of max (0x4C72D0). The prompt is duel prompt text
-    // 245 "Select the cards you wish to return to the Deck in order of your choice." with "Select %d card(s).".
+    // takes it back) and decides at selMax picks; kind 6 needs all of max (0x4C72D0). Since v0.1.69 the prompt is one
+    // server line saying the cards are dragged into order and which goes on top (the game's text 245 with
+    // "Select %d card(s)." overflowed the window's one-line box): `texts::sort_words`.
     let mut t = with_cards();
     let sort = json!({ "type": 25, "player": 0,
         "cards": [card_at(0, 1, 9, 4105), card_at(0, 1, 8, 4106), card_at(0, 1, 7, 4107)] });
+    let prompt = t.prompt(&sort);
+    assert_eq!(server_texts(&prompt).into_iter().map(|(_, s)| s).collect::<Vec<_>>(),
+        ["Drag the cards into order: card 1 goes on top of the Deck."]);
     assert_eq!(
-        client_commands(t.prompt(&sort)),
+        commands_any_text(prompt),
         [
             (0x3EF, [3, 3, 0, 0]),
             (0x3F1, [0x4D, 0x4D, 0x4D, 0]),
             (0x3F2, [105, 106, 107, 0]),
             (0x3F3, [0, 0, 0, 0]),
-            (0x3EC, [4, 0, 0, 0]),
-            (0x3ED, [1 << 28 | 245, 2 << 28, 1 << 28 | 592, 8 << 28 | 3]),
+            (0x3EC, [1, 0, 0, 0]),
+            (0x3ED, [1 << 28 | SERVER_TEXT, 0, 0, 0]),
             (0x37, [0, 6, 1, 0]),
         ]
     );
