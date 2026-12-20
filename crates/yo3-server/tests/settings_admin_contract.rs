@@ -121,3 +121,27 @@ fn failed_changes_push_nothing_and_retries_never_repeat_countdowns_or_cancellati
     let pushed=client.pushed(); assert_eq!(pushed.len(),2); assert!(pushed.iter().any(|m|m.request()==Some(0x21FC)));
     f.api.change_settings(&SettingsRequest::CancelMaintenance,"cancel-with-chat-0001",Actor::Host { by:"host" },"server").unwrap(); assert!(client.pushed().is_empty());
 }
+
+/// #146: turning More Cards off tells the host how many players hold a saved deck with a More card.
+#[test]
+fn turning_more_cards_off_says_how_many_players_decks_hold_more_cards() {
+    use yo3_data::added::{Added, AddedCard};
+    let mut f = Fixture::new("more-decks");
+    let card = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: String::new(), a: 1021, b: 13 << 3,
+        genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new() };
+    let api = &mut f.api;
+    api.world = Some(Arc::new(yo3_server::front::World { added: Arc::new(Added { first_row: 21, cards: vec![card], ..Default::default() }),
+        ..yo3_server::front::World::new(vec![]) }));
+    {
+        let mut accounts = api.accounts.lock().unwrap();
+        accounts.add_account(&["Yugi".into(), "Joey".into()]).unwrap();
+        let ids: Vec<u32> = accounts.entries().flat_map(|(_, _, a)| a.players.iter().map(|p| p.player_id).collect::<Vec<_>>()).collect();
+        let deck = |main: Vec<u16>| yo3_server::front::Deck { id: 1, name: "D".into(), main, extra: vec![], side: vec![], protector: 0 };
+        accounts.update_player(ids[0], |p| p.uploaded = vec![deck(vec![1; 40]), deck(vec![21; 3])]).unwrap();
+        accounts.update_player(ids[1], |p| p.uploaded = vec![deck(vec![1; 40])]).unwrap();
+    }
+    let said = api.apply(&Op::Set { name: "more-cards".into(), value: "off".into() }, "host").unwrap().to_string();
+    assert!(said.contains("1 player has 1 saved deck with More cards: Select Deck refuses it"), "{said}");
+    let again = api.apply(&Op::Set { name: "more-cards".into(), value: "on".into() }, "host").unwrap().to_string();
+    assert!(!again.contains("saved deck"), "only when turned off: {again}");
+}

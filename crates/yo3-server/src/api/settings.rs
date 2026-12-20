@@ -104,6 +104,11 @@ impl Api {
                 format!("maintenance starts at {when}: the game counts down until then; then only admins and moderators stay")
             }
         };
+        // #146: turning More Cards off says how many players hold a deck it stops (their cards stay; Select Deck refuses it).
+        let message = match (&self.world, next.before.more_cards && !next.settings.more_cards) {
+            (Some(world), true) => format!("{message}. {}", more_decks_line(world, &accounts)),
+            _ => message,
+        };
         let result = SettingsResult { request_id:id.into(),message,maintenance_at:next.settings.maintenance_at.map(time) };
         let values = |s: &settings::Settings| -> Value { edits.iter().map(|(name,_)| {
             let name = settings::find(name).expect("validated").name; (name.to_string(),s.value(name).clone())
@@ -125,5 +130,23 @@ impl Api {
         if edits.iter().any(|(n,_)| n.trim().eq_ignore_ascii_case("audit-keep-days")) && let Some(dir) = &self.data_dir
             && let Err(e) = store::prune_audit(dir,snapshot.audit_keep_days) { tracing::error!("audit log not pruned: {e}"); }
         Ok(result)
+    }
+}
+
+/// How many players hold a saved deck (`uploaded`: what they used at Select Deck or saved in Edit Deck) with a card that
+/// leaves with More Cards off (#146), as the line the host reads after turning them off.
+pub fn more_decks_line(world: &crate::front::World, accounts: &crate::accounts::Directory) -> String {
+    let out: std::collections::HashSet<u16> = world.added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.row).collect();
+    let (mut players, mut decks) = (0, 0);
+    for (_, _, account) in accounts.entries() {
+        for player in &account.players {
+            let held = player.uploaded.iter().filter(|d| d.cards().any(|r| out.contains(&r))).count();
+            if held > 0 { players += 1; decks += held; }
+        }
+    }
+    match players {
+        0 => "No player's saved deck holds a More card".into(),
+        _ => format!("{players} player{} {} {decks} saved deck{} with More cards: Select Deck refuses {} until the cards are taken out or More Cards are on again",
+            if players == 1 { "" } else { "s" }, if players == 1 { "has" } else { "have" }, if decks == 1 { "" } else { "s" }, if decks == 1 { "it" } else { "them" }),
     }
 }

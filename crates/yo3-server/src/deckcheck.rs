@@ -38,6 +38,17 @@ pub fn more_card(world: &World, deck: &Deck) -> Option<u16> {
     deck.cards().find(|row| is_more(world, *row))
 }
 
+/// What an imported deck's answer adds while the server has More Cards off and the deck holds cards that leave then
+/// (#146): they come (they stay in decks), but Select Deck refuses the deck until they are out.
+pub fn more_import_note(world: &World, deck: &Deck) -> Option<String> {
+    if world.settings.now().more_cards {
+        return None;
+    }
+    let n = deck.cards().filter(|row| is_more(world, *row)).count();
+    (n > 0).then(|| format!("{n} of its cards {} More cards, which this server has off: it can't duel until they are taken out or the host turns More Cards on.",
+        if n == 1 { "is one of the" } else { "are" }))
+}
+
 fn is_more(world: &World, row: u16) -> bool {
     world.added.cards.iter().any(|c| c.row == row && c.out_without_more())
 }

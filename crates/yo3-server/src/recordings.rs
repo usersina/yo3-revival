@@ -2,7 +2,8 @@
 //! replayed exactly (`tools/monkey/duel-replay.py --recording FILE`).
 //!
 //! Each duel writes one gzipped JSON-lines file, `recordings/<YYYY-MM-DD>/<id>.jsonl.gz` in the data folder: a header
-//! (`format`, the duel's id, kind, start, players, the anime setting and the engine's dependency identity), then one line
+//! (`format`, the duel's id, kind, start, players, the card pools it was played with (`anime`, `more`: the `anime-cards`
+//! and `more-cards` settings, #146) and the engine's dependency identity), then one line
 //! per engine call, `{"call": n, "request": …, "answer": …}`, flushed as it goes so a duel still running or a server that
 //! stopped leaves a readable file. The duel bot's `think` calls are left out: the `respond` after each carries the bot's
 //! answer, and a replay never repeats them. The `recording-days` setting keeps them that many days (0: none are made).
@@ -28,6 +29,19 @@ use serde_json::{Value as Json, json};
 pub const FORMAT: &str = "yo3-duel-recording";
 /// How long after a duel `bug` still finds it.
 pub const BUG_WINDOW: Duration = Duration::from_secs(2 * 3600);
+
+/// The card pools a duel was played with (#146): the `anime-cards` and `more-cards` settings at its start. The recorded
+/// decks and answers replay whatever the settings are later (the engine reads only `anime`); `more` says what was
+/// allowed then.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pools {
+    pub anime: bool,
+    pub more: bool,
+}
+
+impl Pools {
+    pub fn new(anime: bool, more: bool) -> Pools { Pools { anime, more } }
+}
 
 /// One side of a recorded duel: a player (their id) or the computer (no id).
 #[derive(Clone, Debug, PartialEq)]
@@ -70,13 +84,13 @@ impl Recordings {
 
     /// A new recording of a duel between `seats` (`kind`: "npc" or "pvp"), whose engine reports `identity`. Each seat's
     /// player has it as their latest duel. Its header is written at once.
-    pub fn start(&self, kind: &str, seats: &[Seat], anime: bool, identity: Option<Json>) -> io::Result<Recorder> {
-        self.start_with(kind, seats, None, anime, identity)
+    pub fn start(&self, kind: &str, seats: &[Seat], pools: Pools, identity: Option<Json>) -> io::Result<Recorder> {
+        self.start_with(kind, seats, None, pools, identity)
     }
 
     /// [`start`](Self::start), with each seat's engine team (`teams`, in the header): which side a replay
     /// (`--duel-replay`, [`Recorded`]) gives the player.
-    pub fn start_with(&self, kind: &str, seats: &[Seat], teams: Option<[u32; 2]>, anime: bool, identity: Option<Json>) -> io::Result<Recorder> {
+    pub fn start_with(&self, kind: &str, seats: &[Seat], teams: Option<[u32; 2]>, pools: Pools, identity: Option<Json>) -> io::Result<Recorder> {
         let id = self.next_id();
         let day = self.dir.join(format!("{}-{}-{}", &id[0..4], &id[4..6], &id[6..8]));
         std::fs::create_dir_all(&day)?;
@@ -85,7 +99,8 @@ impl Recordings {
         let mut recorder = Recorder { id: id.clone(), out: Some(GzEncoder::new(BufWriter::new(file), Compression::default())), calls: 0 };
         let players: Vec<Json> = seats.iter().map(|s| json!({ "player_id": s.player_id, "name": s.name })).collect();
         let header = json!({ "format": FORMAT, "version": 1, "id": id, "kind": kind, "started": chrono::Utc::now().to_rfc3339(),
-            "server": env!("CARGO_PKG_VERSION"), "players": players, "teams": teams, "anime": anime, "identity": identity });
+            "server": env!("CARGO_PKG_VERSION"), "players": players, "teams": teams, "anime": pools.anime,
+            "more": pools.more, "identity": identity });
         recorder.line(&header.to_string());
         let mut latest = self.latest.lock().unwrap_or_else(|e| e.into_inner());
         for (i, seat) in seats.iter().enumerate() {
@@ -274,7 +289,7 @@ mod tests {
         let dir = scratch("replay");
         let recordings = Recordings::at(&dir);
         let seats = [Seat { player_id: Some(1001), name: "Yugi".into() }, Seat { player_id: None, name: "Kaiba".into() }];
-        let mut r = recordings.start_with("npc", &seats, Some([1, 0]), false, None).unwrap();
+        let mut r = recordings.start_with("npc", &seats, Some([1, 0]), Pools::new(false, true), None).unwrap();
         let field = json!([{ "player": 1, "location": 4, "position": 1, "cid": 4054 }]);
         r.call(&json!({ "op": "new", "seed": 99, "lp": 4000, "decks": [{ "main": [1, 2], "extra": [3] }, { "main": [4], "extra": [] }],
             "names": {}, "skills": [{ "player": 0, "skill": "x" }], "field": field }), r#"{"status":"await","messages":[]}"#);
@@ -289,7 +304,7 @@ mod tests {
         assert_eq!((replay.field.clone(), replay.skills[0]["skill"].clone()), (field, json!("x")));
         assert_eq!(replay.answers, vec![json!({ "type": 8, "index": null }), json!({ "type": 1, "index": 2 })]);
 
-        let pvp = recordings.start("pvp", &[seats[0].clone(), Seat { player_id: Some(2), name: "B".into() }], false, None).unwrap();
+        let pvp = recordings.start("pvp", &[seats[0].clone(), Seat { player_id: Some(2), name: "B".into() }], Pools::new(false, true), None).unwrap();
         let pvp_path = recordings.find(pvp.id()).unwrap();
         drop(pvp);
         assert!(Recorded::load(&pvp_path).unwrap_err().contains("only duels against the computer"));
@@ -313,7 +328,7 @@ mod tests {
         let dir = scratch("calls");
         let recordings = Recordings::at(&dir);
         let seats = [Seat { player_id: Some(1001), name: "Yugi".into() }, Seat { player_id: None, name: "Pegasus".into() }];
-        let mut r = recordings.start("npc", &seats, true, Some(json!({ "core": "abc" }))).unwrap();
+        let mut r = recordings.start("npc", &seats, Pools::new(true, false), Some(json!({ "core": "abc" }))).unwrap();
         r.call(&json!({ "op": "new", "seed": 7 }), r#"{"status":"await","messages":[]}"#);
         r.call(&json!({ "op": "think" }), r#"{"status":"thought","response":{}}"#);
         r.call(&json!({ "op": "respond", "response": { "type": 1 } }), r#"{"status":"await","messages":[{"type":40}]}"#);
@@ -321,6 +336,7 @@ mod tests {
         let read = lines(&path);
         assert_eq!(read[0]["format"], FORMAT);
         assert_eq!((read[0]["kind"].as_str(), read[0]["anime"].as_bool(), read[0]["identity"]["core"].as_str()), (Some("npc"), Some(true), Some("abc")));
+        assert_eq!(read[0]["more"].as_bool(), Some(false), "the pools it was played with (#146)");
         assert_eq!(read.len(), 3, "the header and two calls, the bot's thinking left out: {read:?}");
         assert_eq!((read[1]["call"].as_u64(), read[1]["request"]["seed"].as_u64()), (Some(1), Some(7)));
         assert_eq!((read[2]["call"].as_u64(), read[2]["answer"]["messages"][0]["type"].as_u64()), (Some(2), Some(40)));
@@ -336,8 +352,8 @@ mod tests {
         let dir = scratch("pvp");
         let recordings = Recordings::at(&dir);
         let seats = [Seat { player_id: Some(1), name: "A".into() }, Seat { player_id: Some(2), name: "B".into() }];
-        let first = recordings.start("pvp", &seats, false, None).unwrap();
-        let second = recordings.start("pvp", &seats, false, None).unwrap();
+        let first = recordings.start("pvp", &seats, Pools::new(false, true), None).unwrap();
+        let second = recordings.start("pvp", &seats, Pools::new(false, true), None).unwrap();
         assert_ne!(first.id(), second.id(), "two duels in one second get their own ids");
         assert_eq!(recordings.latest(1).unwrap().opponent, seats[1]);
         assert_eq!(recordings.latest(2).unwrap().opponent, seats[0]);
@@ -349,8 +365,8 @@ mod tests {
         let dir = scratch("prune");
         let recordings = Recordings::at(&dir);
         let seat = [Seat { player_id: Some(1), name: "A".into() }];
-        let kept = recordings.start("npc", &seat, false, None).unwrap().id().to_string();
-        let gone = recordings.start("npc", &seat, false, None).unwrap().id().to_string();
+        let kept = recordings.start("npc", &seat, Pools::new(false, true), None).unwrap().id().to_string();
+        let gone = recordings.start("npc", &seat, Pools::new(false, true), None).unwrap().id().to_string();
         let old = dir.join("recordings/2020-01-01");
         std::fs::create_dir_all(&old).unwrap();
         std::fs::write(old.join("20200101-000000-001.jsonl.gz"), b"x").unwrap();

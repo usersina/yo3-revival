@@ -609,7 +609,7 @@ fn bug_sends_the_players_last_duel_pinned_with_the_note() {
     assert!(alone.contains("(#1)") && alone.contains("No recent duel"), "{alone}");
     let me = Reports::at(&dir).list(None, 10).unwrap()[0].reporter_id;
 
-    let duel = recordings.start("npc", &[Seat { player_id: Some(me), name: "Yugi".into() }, Seat { player_id: None, name: "Pegasus".into() }], false, None).unwrap();
+    let duel = recordings.start("npc", &[Seat { player_id: Some(me), name: "Yugi".into() }, Seat { player_id: None, name: "Pegasus".into() }], yo3_server::recordings::Pools::new(false, true), None).unwrap();
     let id = duel.id().to_string();
     // During the duel (the recording still open) as after it.
     let sent = ask(&mut a, "!bug Mirror Force destroyed nothing");
@@ -647,7 +647,7 @@ fn bug_tells_a_player_on_this_pc_where_the_recording_is_and_others_that_the_host
     let mut there = s.join_at(&d, addr(2));
     let ids: Vec<u32> = d.lock().unwrap().accounts().flat_map(|(_, a)| a.players.iter().map(|p| p.player_id)).collect();
     for me in ids {
-        drop(recordings.start("npc", &[Seat { player_id: Some(me), name: "Yugi".into() }, Seat { player_id: None, name: "Pegasus".into() }], false, None).unwrap());
+        drop(recordings.start("npc", &[Seat { player_id: Some(me), name: "Yugi".into() }, Seat { player_id: None, name: "Pegasus".into() }], yo3_server::recordings::Pools::new(false, true), None).unwrap());
     }
     let local = ask(&mut here, "bug the card did nothing");
     let pinned = dir.join("recordings/pinned");
@@ -839,4 +839,19 @@ fn hints_are_off_until_the_player_turns_them_on_and_the_account_keeps_it() {
     assert!(d.lock().unwrap().account_of(user).is_some_and(|a| a.hints), "kept in the directory");
     assert!(ask(&mut a, "hints off").starts_with("Duel hints are off"));
     assert!(!d.lock().unwrap().account_of(user).is_some_and(|a| a.hints));
+}
+
+/// #146: an imported deck with More cards comes whole while More Cards are off, and its answer says it can't duel.
+#[test]
+fn an_import_with_more_cards_says_it_cant_duel_while_more_cards_are_off() {
+    use yo3_data::added::{Added, AddedCard};
+    let advance = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: "text".into(),
+        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new() };
+    let w = World { added: Arc::new(Added { first_row: 21, cards: vec![advance], ..Default::default() }), ..world() };
+    let deck = |main: Vec<u16>| Deck { id: 1, name: "D".into(), main, extra: vec![], side: vec![], protector: 0 };
+    assert_eq!(yo3_server::deckcheck::more_import_note(&w, &deck(vec![21, 21, 1])), None, "on by default");
+    w.settings.set("more-cards", "off").unwrap();
+    let note = yo3_server::deckcheck::more_import_note(&w, &deck(vec![21, 21, 1])).unwrap();
+    assert!(note.starts_with("2 of its cards are More cards, which this server has off"), "{note}");
+    assert_eq!(yo3_server::deckcheck::more_import_note(&w, &deck(vec![1; 40])), None);
 }

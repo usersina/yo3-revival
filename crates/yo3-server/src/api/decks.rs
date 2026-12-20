@@ -68,7 +68,12 @@ impl Api {
         let cards = ydk::Cards { cards: &gifts.cards, starting: &starting, passcodes: &passcodes };
         let kept = ydk::import_for(p, &ydk::decks_of(p, self.starter().as_ref()), name, text, &cards).map_err(invalid)?;
         let mut next = d.prepare_player(player_id, |p| { p.uploaded.push(kept.deck.clone()); crate::front::keep_newest(&mut p.uploaded); Ok(()) }).map_err(invalid)?;
-        let result = kept.json(&player_name);
+        let mut result = kept.json(&player_name);
+        if let Some(note) = self.world.as_deref().and_then(|w| crate::deckcheck::more_import_note(w, &kept.deck)) {
+            for key in ["summary", "message"] {
+                if let Some(text) = result[key].as_str() { result[key] = format!("{text} {note}").into() }
+            }
+        }
         let row = AuditRow { at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true), actor: identity.by, origin: origin.into(), op: operation.clone(),
             target: op.target(), before: None, after: Some(json!({ "deck": kept.deck.name, "cards": kept.deck.cards().count() })), detail: Some(json!({ "request_id": id })) };
         let receipt = Receipt { operation, input: hash, result: result.clone() };

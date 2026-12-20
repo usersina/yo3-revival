@@ -873,7 +873,7 @@ impl World {
         let Some(recordings) = &self.recordings else { return };
         if self.settings.now().recording_days == 0 { return }
         let identity = engine.cached_identity();
-        match recordings.start_with(kind, seats, Some(teams), engine.plays_anime(), identity) {
+        match recordings.start_with(kind, seats, Some(teams), crate::recordings::Pools::new(engine.plays_anime(), self.settings.now().more_cards), identity) {
             Ok(recorder) => engine.record_to(recorder),
             Err(e) => tracing::warn!("duel not recorded: {e}"),
         }

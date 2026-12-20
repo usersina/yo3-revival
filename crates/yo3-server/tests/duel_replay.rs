@@ -12,7 +12,7 @@ fn recorded_duel(dir: &std::path::Path, data: &std::path::Path) -> (Vec<Json>, s
     let recordings = Recordings::at(data);
     let seats = [Seat { player_id: Some(1001), name: "Yugi".into() }, Seat { player_id: None, name: "Kaiba".into() }];
     let mut engine = Engine::start(dir).expect("the engine program runs");
-    let recorder = recordings.start_with("npc", &seats, Some([1, 0]), false, None).unwrap();
+    let recorder = recordings.start_with("npc", &seats, Some([1, 0]), yo3_server::recordings::Pools::new(false, true), None).unwrap();
     let path = recordings.find(recorder.id()).unwrap();
     engine.record_to(recorder);
     engine.spawn_at_start(Spawn::parse_list(&format!("1:grave:{},0:hand:{}", card("Kuriboh"), card("Dark Hole"))).unwrap());

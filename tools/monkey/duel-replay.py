@@ -142,7 +142,8 @@ def main():
         header, calls = read_recording(args.recording)
         players = ' vs '.join(p.get('name') or '?' for p in header.get('players', []))
         print(f'Duel {header.get("id")} ({header.get("kind")}, {players}, started {header.get("started")}, server {header.get("server")}'
-              + (', anime cards' if header.get('anime') else '') + f'): {len(calls)-1} engine calls')
+              + (', anime cards' if header.get('anime') else '') + (', More Cards off' if header.get('more') is False else '')
+              + f'): {len(calls)-1} engine calls')
         env = replay_env(header, os.environ)
         problems = run(calls, [engine_program(args.engine), str(args.engine.resolve())], env)
         for problem in problems: print('FAIL:', problem)
