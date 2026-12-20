@@ -21,7 +21,7 @@ Older entries describe their release at the time. For current setup, use the [RE
   cards) go with them, and Revival Season puts back its limits from before the added support. NPCs and official decks
   play versions with the game's own cards in their place; the few built mostly on them sit out until it's back on.
   Blister's packs of those cards leave the shop meanwhile, and the Anime Collection stops dealing the anime cards built
-  on them.
+  on them. In Desktop it is Settings → Singleplayer → More Cards, under Anime cards.
 - **More in Edit Deck**: cards the game never had now say so with a More pill beside their tags, in the card panel and
   on the deck's cards, and Filter by Tag has a More button to list just them.
 

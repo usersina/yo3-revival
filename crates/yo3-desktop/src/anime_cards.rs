@@ -1,4 +1,4 @@
-//! The Anime cards (#60) and Destiny Draw (#71) switches of Settings → Singleplayer: your own server's live `anime-cards` setting. The value is always
+//! The Anime cards (#60), More Cards (#146) and Destiny Draw (#71) switches of Settings → Singleplayer: your own server's live `anime-cards` setting. The value is always
 //! the server's: read from the running server (its admin API), else from the saved settings in its data folder, and written
 //! the same two ways, so there is no copy in the launcher that could drift. A running server applies it at the next duel and
 //! its card profile then differs from the one an open game loaded, which is what makes Desktop offer RESTART THE GAME; a
@@ -9,6 +9,9 @@ use crate::{Backend, Settings};
 
 /// The setting's name in the server's registry.
 pub const NAME: &str = "anime-cards";
+
+/// The More Cards switch's setting (#146): the printed cards the game never had, on by default; kept the same way.
+pub const MORE_CARDS: &str = "more-cards";
 
 /// The Destiny Draw switch's setting (#71), kept the same way.
 pub const DESTINY_DRAW: &str = "destiny-draw";
@@ -28,6 +31,12 @@ impl Backend {
 
     /// Turns the anime card versions on or off (off is the default) on your own server, and returns the value the server now has.
     pub fn set_anime_cards(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, NAME, on) }
+
+    /// Whether your own server plays the printed cards the game never had (#146, on by default): read the same two ways.
+    pub fn more_cards(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, MORE_CARDS) }
+
+    /// Turns More Cards on or off on your own server; the game sees it from the next PLAY, as anime cards.
+    pub fn set_more_cards(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, MORE_CARDS, on) }
 
     /// Whether your own server offers Destiny Draw (#71): read the same two ways.
     pub fn destiny_draw(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, DESTINY_DRAW) }

@@ -372,6 +372,9 @@ game never had. The host's `more-cards` setting, **on** by default, decides whet
   client has no sold-out or greyed state for a pack, [protocol](protocol.md)); the Anime Collection stays with anime
   cards on but deals none of the cards built on More cards. `where` names the condition. The game's own packs, Trade
   Card pools and the shop's rentals hold none.
+- **Destiny cards and titles** need nothing of their own: Destiny Draw draws from the duel's deck, which Select Deck
+  already refused, and a collection title counts the cards a player holds, which the setting doesn't take away.
+- **Desktop** shows the setting as Settings → Singleplayer → **More Cards**, under Anime cards ([launcher](launcher.md#more-cards)).
 - **Telling people.** Turning the setting off answers the host with how many players hold a saved deck with More cards
   ("2 players have 3 saved decks with More cards: Select Deck refuses them…"). An EDOPro import with More cards brings
   them in and says the deck can't duel while the setting is off.

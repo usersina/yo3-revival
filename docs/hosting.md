@@ -303,6 +303,14 @@ time to be running at the start (a Championship the server missed by more than a
   file for a check). Artwork is not shipped or hosted: each player gets the pictures through Desktop (Settings → Game → Card pictures:
   downloaded from ProjectIgnis automatically or on their click, or from a zip; [how](anime-cards.md#artwork)). What changes for players: [playing](playing.md#anime-card-versions); the list of cards:
   [anime cards](anime-cards.md).
+- **More Cards.** `yo3 set more-cards off` (a [live setting](guide.md#live-settings), on by default) keeps the server to
+  the game's own cards: the printed cards the game never had ([the list](added-cards.md)) are Forbidden in every banlist
+  and refused at Select Deck with a chat line naming the card, and so are the anime cards built on them. Nothing is
+  deleted: players keep them in their trunks and decks, and turning it back on restores everything. NPC and official
+  decks play the game's own cards in their place (a few built mostly on them sit out), the packs of printed cards leave
+  the shop, and Revival Season goes back to its limits from before them. As with anime cards, players see the Forbidden
+  marks after restarting their games (Desktop offers RESTART THE GAME). Turning it off tells you how many players' saved
+  decks hold More cards ([how it works](added-cards.md#more-cards-the-setting)).
 - **Destiny Draw.** `yo3 set destiny-draw on` (a [live setting](guide.md#live-settings), off by default, at the next
   duel) lets each player draw one of their cards tagged Destiny, at random, once per duel when they are in danger at their
   Draw Phase: against the computer and between players, not in events or the Ultimate Match. One setting since the release
