@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.69 (2026-12-20)
 
 - **More Cards setting (for hosts)**: `set more-cards off` keeps the cards the game never had out of duels. They stay
   in trunks and decks, show as Forbidden in Edit Deck, and a deck with one is refused with a line naming the card. On
