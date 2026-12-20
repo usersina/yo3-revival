@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Kaiba Corporation's list of characters**: scrolling it fast with the mouse wheel no longer makes every name
+  disappear (#147).
+
 ## v0.1.69 (2026-12-20)
 
 - **More Cards setting (for hosts)**: `set more-cards off` keeps the cards the game never had out of duels. They stay

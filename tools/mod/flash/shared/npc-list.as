@@ -6,7 +6,11 @@
 // The scrollbar: the movie places one beside the list but hides it and never gives it to the list. It is wired, and
 // shown while the list has more rows than it shows; the keyboard stays off, as the game has it. ScrollBar declares
 // pageScrollSize with no value and clears it while it builds itself, and the list's wheel moves by
-// delta * pageScrollSize: undefined made the scroll position NaN and emptied the list, so it is 1 whenever it is missing.
+// delta * pageScrollSize: undefined made the scroll position NaN and emptied the list. Setting it to 1 once a frame
+// was not enough (#147): it is cleared again as the list scrolls, and a fast wheel sends several notches within one
+// frame, the next of which read it undefined (logged live, 2026-12-20: "pageScrollSize undefined" mid-burst, then NaN).
+// So the bar's pageScrollSize is a property that reads 1 whenever it would be missing, and a scroll position that is
+// not a number anyway is put back at the top.
 //
 // The rows' names (#135): each row state's frames (up, over, down, selected_*, disabled) place a new text field whose
 // authored text is "Npc Name", and the row writes the character's name into it after each state change. Players saw
@@ -21,8 +25,21 @@ function yo3KeepNpcList(list, bar) {
     if (list.scrollBar == undefined) {
         list.scrollBar = bar;
     }
-    if (bar.pageScrollSize == undefined) {
-        bar.pageScrollSize = 1;
+    if (bar.yo3Steps != true || bar.pageScrollSize == undefined) {
+        var steps = bar.pageScrollSize;
+        delete bar.pageScrollSize;
+        bar.yo3StepSize = steps;
+        bar.addProperty("pageScrollSize", function () {
+            return this.yo3StepSize == undefined || isNaN(this.yo3StepSize) ? 1 : this.yo3StepSize;
+        }, function (value) {
+            this.yo3StepSize = value;
+        });
+        bar.yo3Steps = true;
+    }
+    if (isNaN(list._scrollPosition) || isNaN(bar.position)) {
+        list._scrollPosition = 0;
+        bar.position = 0;
+        list.invalidateData();
     }
     var rows = list.dataProvider.length;
     bar._visible = rows != undefined && rows > list.totalRenderers;
