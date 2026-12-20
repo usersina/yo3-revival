@@ -1,15 +1,18 @@
 // The card info panel's tags (tools/mod/card-tags.h, crates/yo3-server/src/card_tags.rs). The DLL loads this movie into
 // the panel's movie (infowin.swf) as _root.yo3InfoTags and sets _root.yo3InfoTagsMask at every setCardText: the shown
-// card's tags (Tag A-D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64), 0 for none or outside Edit Deck and the shop.
+// card's tags (Tag A-D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64, and 128 for a More card, #146: the printed cards the
+// game never had, a white pill with the "MORE!" mark's navy edge), 0 for none or outside Edit Deck and the shop.
 // Each tag is a pill in the game's colours with its name in the ATK/DEF line's own text format, in a row ending at that
 // line's right edge, just above it (the space under the card's name). Too wide for that row, only the pills.
-var BITS = [16, 32, 64, 1, 2, 4, 8];
+var BITS = [16, 32, 64, 1, 2, 4, 8, 128];
 // Names in the game's language: the DLL's _root.yo3TagWords (Destiny|Ace|Trump|Tag A|...|Tag D: the game's own Tag A-D
 // texts, or their ids $14141 to $14144, which the game's translator puts in place in its own font), English without it.
 var NAMES = ["Destiny", "Ace", "Trump", "$14141", "$14142", "$14143", "$14144"];
 if (_root.yo3TagWords != undefined && _root.yo3TagWords.split("|").length == 7) NAMES = _root.yo3TagWords.split("|");
-var COLOURS = [0x8C2AC8, 0x2BE8CE, 0xBE1A84, 0xC81E1E, 0x1E3CC8, 0x6EA92F, 0xF5A409];
-var EDGES = [0x5A1088, 0x00A8B4, 0x7A0A54, 0x7A0A0A, 0x0A1A7A, 0x3A6A10, 0xA06000];
+// More is the pool's name, the same in every language (as the server's More Cards setting).
+NAMES.push("More");
+var COLOURS = [0x8C2AC8, 0x2BE8CE, 0xBE1A84, 0xC81E1E, 0x1E3CC8, 0x6EA92F, 0xF5A409, 0xE8EEF7];
+var EDGES = [0x5A1088, 0x00A8B4, 0x7A0A54, 0x7A0A0A, 0x0A1A7A, 0x3A6A10, 0xA06000, 0x0F2D68];
 var W = 13;
 var H = 7;
 var GAP = 3;
@@ -54,6 +57,8 @@ function show(mask) {
         return;
     }
     row = win.createEmptyMovieClip("yo3Tags", 16140);
+    // The page it was drawn on (the card's).
+    win.yo3Frame = win._currentframe;
     var format = line.getTextFormat();
     if (format.size != undefined) {
         format.size = Math.round(format.size * 0.8);
@@ -65,7 +70,7 @@ function show(mask) {
     var total = 0;
     var tall = 0;
     var k;
-    for (k = 0; k < 7; k++) {
+    for (k = 0; k < BITS.length; k++) {
         if (!(mask & BITS[k])) {
             continue;
         }
@@ -118,5 +123,11 @@ this.onEnterFrame = function () {
     if (mask != seen) {
         seen = mask;
         show(mask);
+    }
+    // Only with the card's own page: the panel's other tabs (news, the player's) have no ATK/DEF line, and the row stays
+    // after Edit Deck closes until the next card.
+    var win = _root.infwin;
+    if (win.yo3Tags != undefined) {
+        win.yo3Tags._visible = win.atkdef != undefined && win.atkdef._visible && win._currentframe == win.yo3Frame;
     }
 };

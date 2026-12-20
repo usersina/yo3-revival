@@ -348,7 +348,8 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                         }
                         // Card tags in Edit Deck (card_tags.rs): the connection DLL reads the player's tags when the trunk opens
                         // (`row|byte` lines) and sets a card's tags from the game's Tag dialog (`/set?row=R&mask=M`: the rows that
-                        // changed, or `!why`). The player is the account's one in the game.
+                        // changed, or `!why`) and which rows are More cards (`/more`: `first-last` lines). The player is the account's
+                        // one in the game.
                         if let Some(route) = path.split('?').next().and_then(|p| p.strip_prefix(CARD_TAGS_PATH)) {
                             let query = path.split_once('?').map_or("", |(_, q)| q);
                             let (status, body) = card_tags_route(&world, &hub, &accounts, identity.user_id, route, query);
@@ -536,9 +537,14 @@ pub const TAG_PATH: &str = "/web/tag/";
 /// Card tags for Edit Deck (`card_tags.rs`).
 pub const CARD_TAGS_PATH: &str = "/web/card-tags";
 
-/// `/web/card-tags` (the player's tags) and `/web/card-tags/set?row=R&mask=M`: an HTTP status and the body.
+/// `/web/card-tags` (the player's tags), `/web/card-tags/set?row=R&mask=M` and `/web/card-tags/more` (the More cards'
+/// rows): an HTTP status and the body.
 fn card_tags_route(world: &World, hub: &std::sync::Mutex<crate::front::Hub>, accounts: &std::sync::Mutex<crate::accounts::Directory>,
                    user: u32, route: &str, query: &str) -> (&'static str, String) {
+    // Which rows are More cards (#146): the same for every player, marked whatever the server's more-cards setting.
+    if route == "/more" {
+        return ("200 OK", crate::card_tags::more_listing(world.added.cards.iter().filter(|c| c.more()).map(|c| c.row)));
+    }
     let players: Vec<u32> = accounts.locked().account_of(user).map(|a| a.players.iter().map(|p| p.player_id).collect()).unwrap_or_default();
     let Some(id) = hub.locked().online_player(&players) else { return ("409 Conflict", String::new()) };
     let Some(player) = accounts.locked().player(id).cloned() else { return ("409 Conflict", String::new()) };

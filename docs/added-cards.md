@@ -378,6 +378,21 @@ game never had. The host's `more-cards` setting, **on** by default, decides whet
 - **Recordings** note the pools a duel was played with (`"anime"` and `"more"` in the header); the recorded decks and
   answers replay whatever the setting is later, and `tools/monkey/duel-replay.py` says "More Cards off" for such a duel.
 
+### The "More" mark in Edit Deck
+
+Players see which cards are More cards, whatever the setting: the connection DLL reads their rows from the server
+(`/web/card-tags/more`, `first-last` lines, `card_tags::more_listing`) as Edit Deck's trunk opens.
+
+- A More card's trunk row shows **MORE!** where the game shows its own NEW! (`tools/mod/art/more-mark.svg`, 64×32 at its
+  own size; a card that is new too shows both, side by side).
+- The card panel shows a **More** pill beside the card's tags, and the deck's cards a More tab (bit 128 of the masks the
+  movies read, which no tag uses).
+- Filter by Tag has a **More** button (its tenth character): it keeps the More cards, with any other tags chosen. It is
+  not a tag a player sets, so the Tag dialog hides it while tagging a card.
+
+Checked under Wine (2026-12-20): the mark on the rows, the More filter and the panel's pill. The deck's tab was not
+seen live (the test deck was full).
+
 ## Infinite ATK and LP
 
 ProjectIgnis' scripts give an infinite ATK as 9,999,999. The engine makes ∞ one value (`crates/yo3-engine/src/guards.lua`):

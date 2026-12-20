@@ -27,17 +27,26 @@
  *    slot 0) ends the trunk's movies' use.
  *  - The info panel (infowin.swf) shows a card's tags as pills with their names above its ATK/DEF line while a trunk is
  *    open (flash/info-tags); the card is the one whose text card-profile.h's wrap of 0x537510 last saw.
+ *  - More cards (#146, the printed cards the game never had; the server's `/web/card-tags/more`, `first-last` row lines):
+ *    a trunk row of one shows "MORE!" (tools/mod/art/more-mark.svg) where the game shows its "NEW!", the info panel and
+ *    the deck's cards a "More" pill (bit 128, which no tag uses), and Filter by Tag a More button (its tenth character).
  * Without the server's route (an older server) nothing changes: the game's own Tag A-D, kept on the PC. */
 #include "detour.h"
 #include "gfx.h"
 #include "flash-movies.h"
 #include "card-tag-words.h"
+#include "tag-pictures.h"
 
 #define CARD_TAGS_ROWS 0x2000
 #define CARD_TAGS_OURS 0x80
 static int card_tags_ready;                  /* the server's tags are in the byte array */
 static int card_tags_disabled;               /* Filter by Tag couldn't be patched: the game's own tags only */
 static BYTE *card_tags_object;               /* the KabanSelect whose bytes they are */
+#define CARD_TAGS_MORE 0x80                  /* a More card, in the panel's and the deck's masks (#146) */
+static BYTE card_tags_more[CARD_TAGS_ROWS];  /* 1 for a More card's row */
+static int card_tags_more_count;             /* the server's More rows (0: no mark, no button) */
+static Yo3Picture card_tags_more_mark = { "more-mark", yo3_more_mark_png, sizeof yo3_more_mark_png, YO3_MORE_MARK_W, YO3_MORE_MARK_H, "", 0 };
+static Yo3Picture *card_tags_more_shown[16]; /* each trunk row's mark */
 static int card_tags_language = 1;          /* the game's language (language.h sets it), English until then */
 static void card_tags_set_language(int language) { card_tags_language = language; }
 /* The card table the game's getters take in ESI, kept by card-profile.h's text wrapper as the game reads a text. */
@@ -145,10 +154,13 @@ static void __attribute__((stdcall, force_align_arg_pointer)) card_tags_load(voi
     for (unsigned row = 0; row < CARD_TAGS_ROWS; ++row)
         if (marks[row] & CARD_TAGS_OURS || (marks[row] >= 1 && marks[row] <= 4)) marks[row] = 0;
     int rows = card_tags_apply(marks, body);
+    card_tags_more_count = card_tags_get("/more", body, sizeof body) < 0 ? 0 : yo3_more_rows(body, card_tags_more, CARD_TAGS_ROWS);
+    if (!card_tags_more_count) memset(card_tags_more, 0, sizeof card_tags_more);
     card_tags_ready = 1;
     card_tags_changed();
     char line[128];
-    snprintf(line, sizeof line, "[YO3 MOD] card tags: %d tagged cards from the server (%d of the game's own sent)\r\n", rows, imported);
+    snprintf(line, sizeof line, "[YO3 MOD] card tags: %d tagged cards from the server (%d of the game's own sent), %d More cards' rows\r\n",
+             rows, imported, card_tags_more_count);
     starter_log(line);
 }
 
@@ -268,10 +280,11 @@ static void card_tags_changed(void) {
     static char listing[CARD_TAGS_ROWS * 10];
     size_t at = 0;
     for (unsigned row = 0; row < CARD_TAGS_ROWS; ++row) {
-        if (!(marks[row] & CARD_TAGS_OURS) || !(marks[row] & 0x7f)) continue;
+        unsigned mask = (marks[row] & CARD_TAGS_OURS ? marks[row] & 0x7f : 0) | (card_tags_more[row] ? CARD_TAGS_MORE : 0);
+        if (!mask) continue;
         int cid = card_tags_cid(row);
-        if (cid >= 0) card_tags_by_cid[cid] |= marks[row] & 0x7f;
-        if (at + 16 < sizeof listing) at += (size_t)snprintf(listing + at, sizeof listing - at, "%u|%u\n", row, marks[row] & 0x7f);
+        if (cid >= 0) card_tags_by_cid[cid] |= (BYTE)mask;
+        if (at + 16 < sizeof listing) at += (size_t)snprintf(listing + at, sizeof listing - at, "%u|%u\n", row, mask);
     }
     listing[at] = 0;
     if (card_tags_alive && card_tags_deck_movie) gfx_set(card_tags_deck_movie, "_root.yo3DeckTags", gfx_text(listing));
@@ -369,9 +382,11 @@ static const char *card_tags_filter_file(void) {
  * flags[0] No Tag, 1 to 4 Tag A-D, 5 New (TagSearchExecute 0x467900 reads its string's characters 0 to 3 as Tag A-D,
  * 4 New, 5 No Tag). A byte of ours would index past the six; this test keeps a card of ours when any of its tags is
  * chosen, Destiny, Ace and Trump from the string's characters 6 to 8 (our movie's three buttons). */
-int card_tags_filter_extra[3];
+int card_tags_filter_extra[3], card_tags_filter_more;
 void *card_tags_back[2];                     /* 0x417F03 (kept), 0x417EE0 (not: the New test) */
-__attribute__((used, force_align_arg_pointer)) int card_tags_keeps(unsigned mark, const int *flags) {
+__attribute__((used, force_align_arg_pointer)) int card_tags_keeps(unsigned mark, const int *flags, const BYTE *entry) {
+    /* More (#146): not a tag of the byte but of the card's row, the list entry's first word (ESI at the test). */
+    if (card_tags_filter_more && entry && *(const WORD *)entry < CARD_TAGS_ROWS && card_tags_more[*(const WORD *)entry]) return 1;
     if (!(mark & CARD_TAGS_OURS)) return mark <= 4 ? flags[mark] == 1 : flags[0] == 1;
     unsigned mask = mark & 0x7f;
     for (int k = 0; k < 4; ++k) if (mask & (1u << k) && flags[1 + k] == 1) return 1;
@@ -379,7 +394,7 @@ __attribute__((used, force_align_arg_pointer)) int card_tags_keeps(unsigned mark
     return !(mask & 0x0f) && flags[0] == 1; /* only Destiny, Ace or Trump: none of the game's tags */
 }
 __attribute__((naked)) static void card_tags_filter_test(void) {
-    __asm__("pushl %ecx\n\tpushl %edx\n\tpushl %edi\n\tpushl %eax\n\tcall _card_tags_keeps\n\taddl $8,%esp\n\t"
+    __asm__("pushl %ecx\n\tpushl %edx\n\tpushl %esi\n\tpushl %edi\n\tpushl %eax\n\tcall _card_tags_keeps\n\taddl $12,%esp\n\t"
             "popl %edx\n\tpopl %ecx\n\ttestl %eax,%eax\n\tjz 1f\n\tjmp *_card_tags_back\n1:\tjmp *_card_tags_back+4");
 }
 typedef int (__cdecl *CardTagsCallback)(void *);
@@ -392,8 +407,10 @@ static int __cdecl __attribute__((force_align_arg_pointer)) card_tags_search(BYT
         flags = (args[0].type & 0x40) ? (args[0].v.data ? *(const char **)args[0].v.data : NULL) : args[0].v.text;
     if (card_tags_pick >= 0) { card_tags_set_picked(flags); return 0; } /* tagging a card: no filter */
     for (int k = 0; k < 3; ++k) card_tags_filter_extra[k] = flags && strlen(flags) > (size_t)(6 + k) && flags[6 + k] == '1';
+    card_tags_filter_more = flags && strlen(flags) > 9 && flags[9] == '1';
     int result = card_tags_search_original(params);
     memset(card_tags_filter_extra, 0, sizeof card_tags_filter_extra);
+    card_tags_filter_more = 0;
     return result;
 }
 /* RReadCansel (0x4687D0, every filter dialog's Cancel, and OK's close when tagging): the picked card is forgotten. */
@@ -435,6 +452,7 @@ static void card_tags_help_text(void *movie) {
         gfx_set(movie, "_root.yo3TagCard", gfx_num(card_tags_pick_spell ? 2 : 1));
     }
     card_tags_words_to(movie);
+    gfx_set(movie, "_root.yo3More", gfx_num(card_tags_more_count > 0));
     GfxValue make[2] = { gfx_text("yo3TagFilter"), gfx_num(16100) }, load[1] = { gfx_text(file) };
     gfx_invoke(movie, "_root.createEmptyMovieClip", make, 2);
     gfx_invoke(movie, "_root.yo3TagFilter.loadMovie", load, 1);
@@ -444,6 +462,30 @@ static void card_tags_help_text(void *movie) {
  * the Edit Deck movie, once, when the server's tags are in. */
 static void card_tags_after_invoke(void *movie, const char *name, const void *args, unsigned count) {
     int pos, type; double v;
+    /* A trunk row's "MORE!" (#146), where the row shows its "NEW!" (`mc_new`), in Edit Deck's trunk: KabanGet's answer
+     * names the card by its place in the trunk's list (argument 2), an empty row by no file name (argument 4). */
+    if (card_tags_more_count && card_tags_alive && yo3_type_trunk(name, (const Yo3Gfx *)args, count, &pos, &type)) {
+        const Yo3Gfx *a = (const Yo3Gfx *)args;
+        char parent[48], path[96]; double x = 0, y = 0;
+        int row = yo3_gfx_string(&a[4]) && (a[2].type & 0x8f) == 3 && a[2].v.number >= 0
+                  ? card_tags_row(card_tags_object, (unsigned)a[2].v.number) : -1;
+        snprintf(parent, sizeof parent, "_root.kaban.kbpnl.l0%d", pos);
+        snprintf(path, sizeof path, "%s.mc_new._x", parent);
+        if (gfx_number(movie, path, &x)) {
+            snprintf(path, sizeof path, "%s.mc_new._y", parent);
+            gfx_number(movie, path, &y);
+            /* A card that is new too keeps the game's "NEW!" there, and "MORE!" goes just left of it. */
+            const GfxValue *newc = (const GfxValue *)args + 17;
+            int fresh = (newc->type & 0x8f) == 2 ? newc->v.flag != 0 : (newc->type & 0x8f) == 3 && newc->v.number != 0;
+            new_types_show(movie, parent, "yo3More", 16290, row >= 0 && card_tags_more[row] ? &card_tags_more_mark : NULL,
+                           fresh ? x - YO3_MORE_MARK_W : x, y, &card_tags_more_shown[pos]);
+            /* Drawn at the screen's size, as the game's own "NEW!" (scaled pictures lose their thin outline). */
+            if (card_tags_more_shown[pos]) {
+                snprintf(path, sizeof path, "%s.yo3More._xscale", parent); gfx_set(movie, path, gfx_num(100));
+                snprintf(path, sizeof path, "%s.yo3More._yscale", parent); gfx_set(movie, path, gfx_num(100));
+            }
+        }
+    }
     if (card_tags_ready && yo3_type_trunk(name, (const Yo3Gfx *)args, count, &pos, &type)
         && gfx_number(movie, "_root.kaban._x", &v) && !gfx_number(movie, "_root.yo3CardTags._x", &v)) {
         const char *file = card_tags_movie_file();

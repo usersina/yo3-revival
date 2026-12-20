@@ -12,6 +12,10 @@ and, into type-pictures.h, the Types the game never had (tools/mod/new-types.h):
   type-{illusion,creator-god,wyrm,yokai}.png    the card panel's Type picture (16x16 on screen)
   field-{illusion,creator-god,wyrm,yokai}.png   the duel field's Type label under a monster
 
+and, into tag-pictures.h, Edit Deck's mark on the printed cards the game never had (tools/mod/card-tags.h, #146):
+
+  more-mark.png   "MORE!" on a More card's trunk row, as the game's own "NEW!" (64x32, shown at its own size)
+
 Usage:
   make-infinity-pictures.py           the headers from the PNGs in tools/mod/art/ (after changing one)
   make-infinity-pictures.py --check   exit 1 when a header is not made from them
@@ -49,8 +53,13 @@ TYPE_PICTURES = [
     ("field-wyrm.png", "yo3_field_wyrm_png", "YO3_FIELD_WYRM_W", "YO3_FIELD_WYRM_H"),
     ("field-yokai.png", "yo3_field_yokai_png", "YO3_FIELD_YOKAI_W", "YO3_FIELD_YOKAI_H"),
 ]
+TAG_HEADER = os.path.join(HERE, "tag-pictures.h")
+TAG_PICTURES = [
+    ("more-mark.png", "yo3_more_mark_png", "YO3_MORE_MARK_W", "YO3_MORE_MARK_H"),
+]
 # (header, its pictures, its include guard)
-HEADERS = [(HEADER, PICTURES, "YO3_INFINITY_PICTURES_H"), (TYPE_HEADER, TYPE_PICTURES, "YO3_TYPE_PICTURES_H")]
+HEADERS = [(HEADER, PICTURES, "YO3_INFINITY_PICTURES_H"), (TYPE_HEADER, TYPE_PICTURES, "YO3_TYPE_PICTURES_H"),
+           (TAG_HEADER, TAG_PICTURES, "YO3_TAG_PICTURES_H")]
 
 
 def size(data):

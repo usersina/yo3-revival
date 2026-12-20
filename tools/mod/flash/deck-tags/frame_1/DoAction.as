@@ -4,15 +4,16 @@
 // with a darker edge and a turned-down corner, one per tag, stacked up the card's left edge (the part the next card
 // leaves showing).
 //  - The tags: CardSelect(0, 516) asks the DLL, which sets _root.yo3DeckTags to "row|byte" lines (Tag A-D 1, 2, 4, 8,
-//    Destiny 16, Ace 32, Trump 64) now and after every change. A deck card's `card_num` is its row.
+//    Destiny 16, Ace 32, Trump 64, and 128 for a More card, #146: a navy tab) now and after every change. A deck card's
+//    `card_num` is its row.
 //  - A right-click on a deck card: CardSelect(row, 514), and the DLL opens the game's own Tag dialog for it (the trunk's
 //    KabanSort 6). CardSelect's own calls are [card, 0 or 1]; 512 and above are ours.
 //  - Over a deck card the help line says the game's own "Right-click to insert a Tag." ($14147), as over the trunk.
 var GD = gfx.io.GameDelegate;
 // Each tag's bit and colour (the game's pills and dialog tiles: red, blue, green, yellow, then Destiny, Ace and Trump's).
-var BITS = [16, 32, 64, 1, 2, 4, 8];
-var COLOURS = [0x8C2AC8, 0x2BE8CE, 0xBE1A84, 0xC81E1E, 0x1E3CC8, 0x6EA92F, 0xF5A409];
-var EDGES = [0x5A1088, 0x00A8B4, 0x7A0A54, 0x7A0A0A, 0x0A1A7A, 0x3A6A10, 0xA06000];
+var BITS = [16, 32, 64, 1, 2, 4, 8, 128];
+var COLOURS = [0x8C2AC8, 0x2BE8CE, 0xBE1A84, 0xC81E1E, 0x1E3CC8, 0x6EA92F, 0xF5A409, 0xE8EEF7];
+var EDGES = [0x5A1088, 0x00A8B4, 0x7A0A54, 0x7A0A0A, 0x0A1A7A, 0x3A6A10, 0xA06000, 0x0F2D68];
 var W = 13;
 var H = 6;
 var tags = {};
@@ -72,7 +73,7 @@ function draw(card) {
     c.clear();
     var shown = 0;
     var k;
-    for (k = 0; k < 7; k++) {
+    for (k = 0; k < BITS.length; k++) {
         if (mask & BITS[k]) {
             tab(c, 2, 56 - shown * (H + 1), COLOURS[k], EDGES[k]);
             shown++;

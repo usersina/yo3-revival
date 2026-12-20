@@ -125,6 +125,25 @@ pub fn listing(tags: &BTreeMap<u16, u8>) -> String {
     tags.iter().map(|(row, mask)| format!("{row}|{}\n", mask & BITS)).collect()
 }
 
+/// The rows of the printed cards the game never had (More cards, #146) as the connection DLL reads them
+/// (`/web/card-tags/more`): a `first-last` line per run of rows, so Edit Deck marks them "MORE!".
+pub fn more_listing(rows: impl IntoIterator<Item = u16>) -> String {
+    let rows: std::collections::BTreeSet<u16> = rows.into_iter().collect();
+    let mut out = String::new();
+    let mut run: Option<(u16, u16)> = None;
+    for row in rows {
+        match run {
+            Some((first, last)) if last.checked_add(1) == Some(row) => run = Some((first, row)),
+            _ => {
+                if let Some((first, last)) = run { out += &format!("{first}-{last}\n") }
+                run = Some((row, row));
+            }
+        }
+    }
+    if let Some((first, last)) = run { out += &format!("{first}-{last}\n") }
+    out
+}
+
 /// Tagging (`on`) or untagging one card from Edit Deck by one of its rows (`/web/card-tags/set`): every owned artwork
 /// of the card changes (`card_of` a row's Konami id, `is_monster` for Ace); the rows that change, or why not.
 pub fn set_row(owned: &BTreeMap<u16, u32>, current: &BTreeMap<u16, u8>, row: u16, tag: Tag, on: bool, card_of: impl Fn(u16) -> u16,
@@ -249,6 +268,13 @@ mod tests {
 
     /// Rows 10 and 11 are two artworks of card 100; row 20 is card 200, row 30 card 300.
     fn card_of(row: u16) -> u16 { match row { 10 | 11 => 100, r => r * 10 } }
+
+    #[test]
+    fn the_more_rows_go_to_the_dll_as_ranges_issue_146() {
+        assert_eq!(more_listing([12000, 12001, 12002, 12005, 12007, 12008]), "12000-12002\n12005-12005\n12007-12008\n");
+        assert_eq!(more_listing([9, 3, 4]), "3-4\n9-9\n", "in order, whatever order they come in");
+        assert_eq!(more_listing([]), "", "none: no line");
+    }
 
     #[test]
     fn tags_parse_by_name_and_letter_and_keep_their_bits() {

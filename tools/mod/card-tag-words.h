@@ -48,4 +48,18 @@ static void yo3_tag_moved_note(char *out, size_t cap, int language, int tag, con
     };
     snprintf(out, cap, notes[yo3_tag_language(language)], yo3_tag_word(tag, language), card ? card : "");
 }
+/* The printed cards the game never had (More cards, #146): the server's `/web/card-tags/more` answer, a `first-last`
+ * line per run of CARD_Prop rows, into `rows` (`n` of them: 1 for a More card's row, else 0). The rows marked. */
+static int yo3_more_rows(const char *text, unsigned char *rows, unsigned n) {
+    int marked = 0;
+    memset(rows, 0, n);
+    for (const char *line = text; line && *line; ) {
+        unsigned first, last;
+        if (sscanf(line, "%u-%u", &first, &last) == 2 && first <= last)
+            for (unsigned row = first; row <= last && row < n; ++row) if (!rows[row]) { rows[row] = 1; ++marked; }
+        line = strchr(line, '\n');
+        if (line) ++line;
+    }
+    return marked;
+}
 #endif
