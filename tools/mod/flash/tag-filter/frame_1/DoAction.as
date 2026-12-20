@@ -24,7 +24,7 @@ var j;
 var n;
 var b;
 // Each new tag's pill: one of the game's tiles (0 Tag A red, 1 Tag B blue) with colour added (purple, cyan, pink; More's
-// the "MORE!" mark's navy).
+// navy).
 var TILES = [1, 1, 0, 1];
 var TINTS = [{ra: 100, ga: 100, ba: 100, aa: 100, rb: 130, gb: 0, bb: 0, ab: 0},
              {ra: 100, ga: 100, ba: 100, aa: 100, rb: 0, gb: 150, bb: 0, ab: 0},

@@ -38,13 +38,6 @@ class InfinityPictures(unittest.TestCase):
             self.assertEqual(pictures.size(data), (64, 64, 6), name)
             self.assertTrue((HERE / "art" / name.replace(".png", ".svg")).is_file(), f"{name} has its SVG source")
 
-    def test_the_more_mark_is_the_size_of_the_games_new_mark(self):
-        # The game's "NEW!" (kaban.swf sprite 225) is a 64x32 picture shown as it is; so is ours (at 25% from four times
-        # the size, Flash lost its outline).
-        for name, data in pictures.read(pictures.TAG_PICTURES):
-            self.assertEqual(pictures.size(data), (64, 32, 6), name)
-            self.assertTrue((HERE / "art" / name.replace(".png", ".svg")).is_file(), f"{name} has its SVG source")
-
     def test_a_picture_without_alpha_is_refused(self):
         def chunk(kind, body):
             return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)

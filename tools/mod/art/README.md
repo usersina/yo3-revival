@@ -38,18 +38,6 @@ check`). Then `task build:mod` and a live look: a scratch server with `--duel-lp
 the duel's start, and `--duel-field 0:mzone:12671,0:hand:5978` with `anime-cards` on (the anime Geh and Mystik Wok)
 shows the gain pop-up, Geh's attack the loss one (docs/client-internals.md, "Numbers in the duel: LP and ATK").
 
-## Edit Deck's "MORE!" mark
-
-`more-mark.png` (64 × 32, RGBA, from `more-mark.svg`) marks a More card's trunk row (#146, `tools/mod/card-tags.h`), in
-the style of the game's own "NEW!" (kaban.swf sprite 225): white to silver block letters drawn as strokes, a navy
-outline, a dark halo. Unlike the pictures above it is drawn at the size it shows: at 25% from four times the size,
-Flash lost its thin outline. Render it, then the header (`tag-pictures.h`):
-
-```sh
-rsvg-convert tools/mod/art/more-mark.svg -o tools/mod/art/more-mark.png
-python3 tools/mod/make-infinity-pictures.py
-```
-
 ## The new Types' pictures
 
 The four Types the game never had (Illusion, Creator God, Wyrm, Yokai: [client internals](../../../docs/client-internals.md#types-the-game-never-had))

@@ -22,8 +22,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   play versions with the game's own cards in their place; the few built mostly on them sit out until it's back on.
   Blister's packs of those cards leave the shop meanwhile, and the Anime Collection stops dealing the anime cards built
   on them.
-- **MORE! in Edit Deck**: cards the game never had now say so. Their rows in the trunk show MORE!, the card panel a
-  More pill, and Filter by Tag has a More button to list just them.
+- **More in Edit Deck**: cards the game never had now say so with a More pill beside their tags, in the card panel and
+  on the deck's cards, and Filter by Tag has a More button to list just them.
 
 - **More time for chains**: in duels between players, ending your turn with less than half of your turn clock left now
   tops it up to half for your opponent's turn, so a long turn no longer loses the duel on the first chain question

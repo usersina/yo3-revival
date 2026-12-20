@@ -1,7 +1,7 @@
 // The card info panel's tags (tools/mod/card-tags.h, crates/yo3-server/src/card_tags.rs). The DLL loads this movie into
 // the panel's movie (infowin.swf) as _root.yo3InfoTags and sets _root.yo3InfoTagsMask at every setCardText: the shown
 // card's tags (Tag A-D 1, 2, 4, 8, Destiny 16, Ace 32, Trump 64, and 128 for a More card, #146: the printed cards the
-// game never had, a white pill with the "MORE!" mark's navy edge), 0 for none or outside Edit Deck and the shop.
+// game never had, a white pill with a navy edge), 0 for none or outside Edit Deck and the shop.
 // Each tag is a pill in the game's colours with its name in the ATK/DEF line's own text format, in a row ending at that
 // line's right edge, just above it (the space under the card's name). Too wide for that row, only the pills.
 var BITS = [16, 32, 64, 1, 2, 4, 8, 128];

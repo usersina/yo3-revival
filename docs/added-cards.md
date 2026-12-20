@@ -383,14 +383,14 @@ game never had. The host's `more-cards` setting, **on** by default, decides whet
 Players see which cards are More cards, whatever the setting: the connection DLL reads their rows from the server
 (`/web/card-tags/more`, `first-last` lines, `card_tags::more_listing`) as Edit Deck's trunk opens.
 
-- A More card's trunk row shows **MORE!** where the game shows its own NEW! (`tools/mod/art/more-mark.svg`, 64×32 at its
-  own size; a card that is new too shows both, side by side).
+- More is one of the card's pills, not a mark of its own: the trunk's rows keep only the game's NEW! (a MORE! picture
+  there was tried and dropped, 2026-12-20).
 - The card panel shows a **More** pill beside the card's tags, and the deck's cards a More tab (bit 128 of the masks the
   movies read, which no tag uses).
 - Filter by Tag has a **More** button (its tenth character): it keeps the More cards, with any other tags chosen. It is
   not a tag a player sets, so the Tag dialog hides it while tagging a card.
 
-Checked under Wine (2026-12-20): the mark on the rows, the More filter and the panel's pill. The deck's tab was not
+Checked under Wine (2026-12-20): the More filter and the panel's pill. The deck's tab was not
 seen live (the test deck was full).
 
 ## Infinite ATK and LP

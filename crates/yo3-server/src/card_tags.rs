@@ -126,7 +126,7 @@ pub fn listing(tags: &BTreeMap<u16, u8>) -> String {
 }
 
 /// The rows of the printed cards the game never had (More cards, #146) as the connection DLL reads them
-/// (`/web/card-tags/more`): a `first-last` line per run of rows, so Edit Deck marks them "MORE!".
+/// (`/web/card-tags/more`): a `first-last` line per run of rows, so Edit Deck shows their More pill.
 pub fn more_listing(rows: impl IntoIterator<Item = u16>) -> String {
     let rows: std::collections::BTreeSet<u16> = rows.into_iter().collect();
     let mut out = String::new();
