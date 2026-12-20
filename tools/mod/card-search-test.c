@@ -87,6 +87,10 @@ int main(void) {
     assert(!yo3_name_search(L"Mystical Elf",NULL,L"\x01" L"elf dragon"));
     assert(!yo3_name_search(L"Dark Hole",NULL,L"\x01" L"dark hold x"));
     assert(!yo3_name_search(L"Ojama Red",NULL,L"\x01" L"obelisk"));
+    /* The placeholder: one per mode, English for a language the game doesn't number. */
+    assert(!strcmp(yo3_name_search_hint(1,1),"Name or effect, any order"));
+    assert(!strcmp(yo3_name_search_hint(1,0),"Exact card name"));
+    assert(!strcmp(yo3_name_search_hint(7,0),"Exact card name") && strcmp(yo3_name_search_hint(2,1),yo3_name_search_hint(1,1)));
     /* Short words take no typo: "hole" isn't "hold", "elf" isn't "elk". */
     assert(!yo3_name_search(L"Mystical Elf",NULL,L"\x01" L"elk"));
     assert(yo3_name_search(L"Dark Hole",NULL,L"\x01" L"hold"));

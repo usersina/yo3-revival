@@ -385,7 +385,9 @@ nothing left to do, is hidden and the text box widened to the switch), starting 
 switch is on: every word in any order, in the name or the text, or in the name with a typo (from 4 letters one edit,
 from 8 two, a word's start enough). Off, the name contains the text as typed, case aside. The cards' ATK/DEF line
 (`txAtk`, `txDef`, `txSlash`) uses font 34, which the movie neither defines nor imports, so it drew boxes: the movie
-gives those fields the message line's font. Live (2026-12-20, headless client): "obleisk" found Obelisk the Tormentor
+gives those fields the message line's font. The text box (\`TextInputEx\`, no \`setSize\`) is scaled to the room Filter left, so the movie scales its
+two text fields back (the placeholder, \`guideTextField\`, left-aligned); the placeholder is the DLL's words for the mode
+(\`yo3_name_search_hint\`, set as \`yo3HintFuzzy\`/\`yo3HintExact\`), and the switch reads "Aa". Live (2026-12-20, headless client): "obleisk" found Obelisk the Tormentor
 while typed, nothing with Fuzzy off; "paladin ritual" found Paladin of White Dragon by its name and text; the ATK/DEF
 showed as "500 / 2000".
 

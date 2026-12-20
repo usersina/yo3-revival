@@ -44,6 +44,66 @@ dialog.onRevertClick = function()
    gfx.io.GameDelegate.call("playSE", ["SE_CURSOR"]);
 };
 
+// The placeholder says what the search looks for in each mode (the DLL's words, in the game's language).
+function hint()
+{
+   var input = dialog.mcSearchText;
+   var words = _global.yo3NameFuzzy ? dialog.yo3HintFuzzy : dialog.yo3HintExact;
+   if(words == undefined)
+   {
+      return undefined;
+   }
+   input._guideText = words;
+   if(input.textField.text.length == 0)
+   {
+      input.guideTextField.text = words;
+   }
+}
+
+// The box is scaled to its new width (TextInputEx has no setSize; with one, the placeholder takes the text field's
+// frame): both text fields are scaled back so the letters keep their shape, and the placeholder starts at the left as
+// typed text does (TextInput keeps its text field the box's width; the placeholder field keeps its own).
+function guide()
+{
+   var input = dialog.mcSearchText;
+   var t = input.textField;
+   var g = input.guideTextField;
+   if(t == undefined || g == undefined)
+   {
+      return undefined;
+   }
+   if(Math.abs(input._xscale - 100) < 0.5)
+   {
+      if(g._width != t._width || g._x != t._x)
+      {
+         g._width = t._width;
+         g._x = t._x;
+      }
+      return undefined;
+   }
+   var back = 10000 / input._xscale;
+   if(g.yo3Left != true)
+   {
+      // The placeholder starts where typed text does (it was centred in a field narrower than the box).
+      var format = g.getTextFormat();
+      format.align = "left";
+      g.setNewTextFormat(format);
+      g.setTextFormat(format);
+      g._x = t._x;
+      g.yo3Left = true;
+   }
+   var fields = [t, g];
+   var k = 0;
+   while(k < fields.length)
+   {
+      if(Math.abs(fields[k]._xscale - back) > 0.5)
+      {
+         fields[k]._xscale = back;
+      }
+      k++;
+   }
+}
+
 function captions()
 {
    var format = dialog.message.getTextFormat();
@@ -70,7 +130,7 @@ function captions()
    }
 }
 
-// The switch: the reset button's size, just left of it. Filter has nothing left to do (the list follows the text, Enter
+// The switch ("Aa", lit while Fuzzy is on): the reset button's size, just left of it. Filter has nothing left to do (the list follows the text, Enter
 // searches at once): it goes, and the text box takes its room up to the switch.
 function toggle()
 {
@@ -79,6 +139,7 @@ function toggle()
    var h = Math.round(r._height);
    var gap = 4;
    dialog.btnSearch._visible = false;
+   // The box takes the room; guide() keeps its text unstretched.
    var input = dialog.mcSearchText;
    var wide = r._x - w - 2 * gap - input._x;
    if(input.setSize != undefined)
@@ -89,6 +150,7 @@ function toggle()
    {
       input._width = wide;
    }
+   hint();
    var b = dialog.createEmptyMovieClip("yo3Fuzzy", dialog.getNextHighestDepth());
    b._x = r._x - w - gap;
    b._y = r._y;
@@ -109,21 +171,20 @@ function toggle()
       this.lineTo(0, c);
       this.curveTo(0, 0, c, 0);
       this.endFill();
-      // Two waves: "≈", roughly.
-      this.lineStyle(3, on ? 0xFFFFFF : 0x8A8A8A, 100);
-      var x0 = w * 0.24;
-      var x1 = w * 0.76;
-      var q = (x1 - x0) / 4;
-      var k = 0;
-      while(k < 2)
-      {
-         var y = h * (0.4 + 0.22 * k);
-         this.moveTo(x0, y);
-         this.curveTo(x0 + q, y - h * 0.12, x0 + 2 * q, y);
-         this.curveTo(x0 + 3 * q, y + h * 0.12, x1, y);
-         k++;
-      }
+      this.label.textColor = on ? 0xFFFFFF : 0x8A8A8A;
    };
+   // "Aa", as editors mark their case switch, in the message line's font.
+   b.createTextField("label", 2, 0, 0, w, h);
+   var t = b.label;
+   t.selectable = false;
+   t.embedFonts = dialog.message.embedFonts;
+   var format = dialog.message.getTextFormat();
+   format.size = Math.round(h * 0.5);
+   format.align = "center";
+   format.bold = true;
+   t.setNewTextFormat(format);
+   t.text = "Aa";
+   t._y = (h - t.textHeight) / 2 - 2;
    b.paint(false);
    b.onRollOver = function()
    {
@@ -137,6 +198,7 @@ function toggle()
    {
       _global.yo3NameFuzzy = !_global.yo3NameFuzzy;
       this.paint(true);
+      hint();
       gfx.io.GameDelegate.call("playSE", ["SE_CURSOR"]);
       if(dialog.mcSearchText.text.length > 0)
       {
@@ -149,6 +211,7 @@ toggle();
 this.onEnterFrame = function()
 {
    captions();
+   guide();
    var text = dialog.mcSearchText.text;
    if(text != typed)
    {

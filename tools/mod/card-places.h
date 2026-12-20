@@ -7,6 +7,7 @@
  * answer comes as `respond`), our movie (flash/card-places) goes into its dialog with the names to draw. The places are
  * cleared once read, so a list without any shows none. Never a reason to refuse the game. */
 #include "card-places-logic.h"
+#include "card-search-logic.h" /* the name search's placeholder words */
 
 static const char *card_places_file(void) {
     static char path[MAX_PATH * 2 + 64]; static int tried;
@@ -85,6 +86,8 @@ static void name_search(void *movie, const char *name) {
     const char *file = name_search_file();
     if (!file) return;
     GfxValue make[2] = { gfx_text("yo3Name"), gfx_num(16400) }, load[1] = { gfx_text(file) };
+    gfx_set(movie, "_root.dialog.yo3HintFuzzy", gfx_text(yo3_name_search_hint(card_tags_language, 1)));
+    gfx_set(movie, "_root.dialog.yo3HintExact", gfx_text(yo3_name_search_hint(card_tags_language, 0)));
     gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
     gfx_invoke(movie, "_root.dialog.yo3Name.loadMovie", load, 1);
 }

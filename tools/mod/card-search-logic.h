@@ -164,6 +164,21 @@ static int yo3_name_search(const wchar_t *name, const wchar_t *text, const wchar
     return 1;
 }
 
+/* The name search's placeholder, UTF-8, for each mode (Fuzzy on, off), in the game's language (J E G F I S K, as
+ * language.h numbers them; any other shows English). */
+static const char *yo3_name_search_hint(int language, int fuzzy) {
+    static const char *const hints[7][2] = {
+        { "カード名（完全一致）", "カード名・効果（順不同）" },
+        { "Exact card name", "Name or effect, any order" },
+        { "Genauer Kartenname", "Name oder Effekt, beliebig" },
+        { "Nom exact de la carte", "Nom ou effet, tout ordre" },
+        { "Nome esatto della carta", "Nome o effetto, ogni ordine" },
+        { "Nombre exacto de la carta", "Nombre o efecto, cualquier orden" },
+        { "정확한 카드 이름", "이름이나 효과 (순서 무관)" },
+    };
+    return hints[language >= 0 && language < 7 ? language : 1][fuzzy ? 1 : 0];
+}
+
 /* The six bytes of `mov edi, dword ptr [wcsstr's import]` with that import slot at `iat`, the instruction the matcher
  * loads wcsstr with; and the replacement, `mov edi, imm32` (the case-blind matcher) and a nop. */
 static int yo3_card_search_load_ok(const unsigned char *bytes, unsigned long iat) {

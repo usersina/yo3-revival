@@ -28,7 +28,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Card Advance**: no more empty number window first. It looks at the most cards it can (5) and goes straight to
   ordering them, and the ordering window now says in one line that you drag the cards and which one ends up on top
   (or, for cards going to the bottom of the Deck, which ends up lowest). Its Confirm is the game's own button.
-- **Naming a card (The True Name)**: the card list now narrows as you type, so the Filter button is gone (Enter still works). A new ≈ button left
+- **Naming a card (The True Name)**: the card list now narrows as you type, so the Filter button is gone (Enter still works). A new Aa button left
   of reset turns Fuzzy on or off: on (the default), your words count in any order, in the name or the effect text, and a
   typo in a name is forgiven; off, the name must contain what you typed. The cards' ATK/DEF, shown as boxes before, are
   readable.
