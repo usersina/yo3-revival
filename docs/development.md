@@ -30,7 +30,9 @@ Rust/OpenAPI/Orval generation and contract checks.
 ## Build from source
 
 On Linux, install Rust/Cargo **1.98.1 or newer**, a C++17 compiler (`g++`; the rules engine builds EDOPro's core), Git,
-curl, and 32-bit MinGW GCC/binutils (`i686-w64-mingw32-gcc`, `i686-w64-mingw32-dlltool`). Linux game testing needs Wine.
+curl, and 32-bit MinGW GCC/binutils (`i686-w64-mingw32-gcc`, `i686-w64-mingw32-dlltool`). Windows release builds also
+need 64-bit MinGW GCC and G++ (`x86_64-w64-mingw32-gcc`, `x86_64-w64-mingw32-g++`; on Debian/Ubuntu
+`gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64`): the rules engine's C++ core is compiled for Windows. Linux game testing needs Wine.
 The GUI also needs pkg-config and X11/Wayland/xkbcommon development libraries; on Debian/Ubuntu these are
 `pkg-config libx11-dev libwayland-dev libxkbcommon-dev`.
 X11 startup also needs `libxcursor1 libx11-xcb1 libxi6 libxkbcommon-x11-0` at runtime.
