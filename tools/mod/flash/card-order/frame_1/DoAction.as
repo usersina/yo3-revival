@@ -69,6 +69,17 @@ function button()
    dialog.scrollbar._visible = false;
    dialog.btnLeft._visible = false;
    dialog.btnRight._visible = false;
+   // The game's own button (dlg_cardlist.swf exports SubmitButton, a CLIK Button, though the list never places one).
+   var ok = dialog.attachMovie("SubmitButton", "yo3Ok", dialog.getNextHighestDepth());
+   if(ok != undefined)
+   {
+      ok.label = dialog.yo3ConfirmWord != undefined ? dialog.yo3ConfirmWord : "Confirm";
+      ok._x = dialog.mcCardListGuide._x - ok._width / 2;
+      ok._y = dialog.scrollbar._y + (dialog.scrollbar._height - ok._height) / 2;
+      ok.addEventListener("click", this, "decide");
+      return undefined;
+   }
+   // Without it, a pill of our own.
    var b = this.createEmptyMovieClip("confirm", 50);
    var w = 150;
    var h = 26;
@@ -110,15 +121,21 @@ function button()
    };
    b.onRelease = function()
    {
-      if(held < 0)
-      {
-         gfx.io.GameDelegate.call("playSE", ["SE_SELECT"]);
-         gfx.io.GameDelegate.call("decide", row.slice());
-         dialog.hideDialog();
-      }
+      decide();
    };
    b._x = dialog.mcCardListGuide._x - w / 2;
    b._y = dialog.scrollbar._y + (dialog.scrollbar._height - h) / 2;
+}
+
+// Confirm: the row, as the dialog's own OK would send it.
+function decide()
+{
+   if(held < 0)
+   {
+      gfx.io.GameDelegate.call("playSE", ["SE_SELECT"]);
+      gfx.io.GameDelegate.call("decide", row.slice());
+      dialog.hideDialog();
+   }
 }
 
 function take(card)

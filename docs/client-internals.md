@@ -373,6 +373,22 @@ Live (2026-12-14, `:79`, Trade Card): "dragon" then "clown" listed the ten clown
 (`55 8B EC 83 E4 F8 6A FF` at the trunk's three, the same at `0x494190`) the DLL logs it and that search narrows as
 before.
 
+**The duel's card name search** (The True Name: DuelCardListDialogEx, `dlg_cardlistex.swf`) filters only when Filter or
+Enter is pressed (`onSearchClick` → `search`, `0x4C8B90`), with a CardTextFilter (vtable `0x7A9E64`, made only at
+`0x4C8220`) whose slot 1 (`0x497760`, thiscall(index), the query at `+8`, the card data at `+4`) takes the card's id
+(`0x5371E0`: ecx the data, eax the list index), its name (`0x5374B0`: esi the data, eax the id) and msvcrt's `wcsstr`:
+the name alone, case and all. `revert` (`0x4C8C40` → `0x4C8030`) rebuilds the whole list for the dialog's kind. The
+DLL puts its own test in slot 1 (`card-search.h`): name and effect text (`0x537510`, as the name) to
+`yo3_name_search`, and our movie (`flash/name-search`, loaded as `_root.dialog.yo3Name` when the dialog gets its list)
+runs `revert` then `search` five frames (about 0.17 s) after the last keystroke or at once on Enter (Filter, with
+nothing left to do, is hidden and the text box widened to the switch), starting the query with character 1 while its Fuzzy
+switch is on: every word in any order, in the name or the text, or in the name with a typo (from 4 letters one edit,
+from 8 two, a word's start enough). Off, the name contains the text as typed, case aside. The cards' ATK/DEF line
+(`txAtk`, `txDef`, `txSlash`) uses font 34, which the movie neither defines nor imports, so it drew boxes: the movie
+gives those fields the message line's font. Live (2026-12-20, headless client): "obleisk" found Obelisk the Tormentor
+while typed, nothing with Fuzzy off; "paladin ritual" found Paladin of White Dragon by its name and text; the ATK/DEF
+showed as "500 / 2000".
+
 ### Edit Deck's Tags (card tags research, 2026-12-14)
 
 The game has its own per-card **Tag** in Edit Deck's trunk (UI texts 14140–14149: "Tag", "Tag A"–"Tag D", "No Tag",

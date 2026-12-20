@@ -65,6 +65,31 @@ int main(void) {
     const unsigned char swapped[6]={0xbf,0x78,0x56,0x34,0x12,0x90};
     assert(!memcmp(code,swapped,6));
     assert(!yo3_card_search_load_ok(code,0x758580));
+    /* The duel's name search (The True Name): off, the name contains the text as typed, ignoring case. */
+    const wchar_t *obelisk=L"Obelisk the Tormentor", *effect=L"Cannot be targeted by card effects. Tribute 2 monsters: destroy all monsters your opponent controls.";
+    assert(yo3_name_search(obelisk,effect,L"tormentor"));
+    assert(yo3_name_search(obelisk,effect,L"Obelisk the"));
+    assert(yo3_name_search(obelisk,effect,L""));
+    assert(!yo3_name_search(obelisk,effect,L"tormentor obelisk"));
+    assert(!yo3_name_search(obelisk,effect,L"tribute"));
+    /* Fuzzy: words in any order, in the name or the text; a typo in a name word, or its start while typing. */
+    assert(yo3_name_search(obelisk,effect,L"\x01" L"tormentor obelisk"));
+    assert(yo3_name_search(obelisk,effect,L"\x01" L"obelisk tribute"));
+    assert(yo3_name_search(obelisk,effect,L"\x01" L"obleisk"));
+    assert(yo3_name_search(obelisk,effect,L"\x01" L"obelsk"));
+    assert(yo3_name_search(obelisk,effect,L"\x01" L"tormnetor"));
+    assert(yo3_name_search(obelisk,effect,L"\x01" L"torm"));
+    assert(yo3_name_search(obelisk,effect,L"\x01"));
+    assert(yo3_name_search(L"Blue-Eyes White Dragon",NULL,L"\x01" L"blue eyse drgon"));
+    assert(yo3_name_search(L"Blue-Eyes White Dragon",NULL,L"\x01" L"blue-eyes"));
+    assert(!yo3_name_search(obelisk,effect,L"\x01" L"slifer"));
+    assert(!yo3_name_search(obelisk,effect,L"\x01" L"obelisk slifer"));
+    assert(!yo3_name_search(L"Mystical Elf",NULL,L"\x01" L"elf dragon"));
+    assert(!yo3_name_search(L"Dark Hole",NULL,L"\x01" L"dark hold x"));
+    assert(!yo3_name_search(L"Ojama Red",NULL,L"\x01" L"obelisk"));
+    /* Short words take no typo: "hole" isn't "hold", "elf" isn't "elk". */
+    assert(!yo3_name_search(L"Mystical Elf",NULL,L"\x01" L"elk"));
+    assert(yo3_name_search(L"Dark Hole",NULL,L"\x01" L"hold"));
     puts("PASS: the card search matches every word ignoring case and punctuation, across name and text, and only the expected loads are swapped");
     return 0;
 }

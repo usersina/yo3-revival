@@ -71,6 +71,24 @@ static void controller_pad(void *movie, const char *name, const void *args, unsi
     gfx_invoke(movie, "_root.dialog.yo3Pad.loadMovie", load, 1);
 }
 
+static const char *name_search_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("name-search", yo3_name_search_swf, sizeof yo3_name_search_swf, path, sizeof path, &tried);
+}
+/* The duel's card name search (DuelCardListDialogEx, dlg_cardlistex.swf: The True Name): our movie (flash/name-search)
+ * goes into it as it gets its list, so the list follows the text as it is typed, with a Fuzzy switch (card-search.h's
+ * matcher), and the cards' ATK/DEF show in a font the window has (its own, an import it lacks, drew boxes). */
+static void name_search(void *movie, const char *name) {
+    double v;
+    if (!name || strcmp(name, "respond") || !gfx_number(movie, "_root.dialog.mcSearchText._x", &v)
+        || !gfx_number(movie, "_root.dialog.btnRevert._x", &v) || gfx_number(movie, "_root.dialog.yo3Name._x", &v)) return;
+    const char *file = name_search_file();
+    if (!file) return;
+    GfxValue make[2] = { gfx_text("yo3Name"), gfx_num(16400) }, load[1] = { gfx_text(file) };
+    gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
+    gfx_invoke(movie, "_root.dialog.yo3Name.loadMovie", load, 1);
+}
+
 static void (*card_places_next)(void *, const char *, const void *, unsigned);
 static void card_places_after_invoke(void *movie, const char *name, const void *args, unsigned count) {
     double v;
@@ -95,6 +113,7 @@ static void card_places_after_invoke(void *movie, const char *name, const void *
     if (name && !strcmp(name, "respond") && gfx_number(movie, "_root.dialog.mcCardListGuide._x", &v)) card_order(movie);
     chain_banner(movie, name, args, count);
     controller_pad(movie, name, args, count);
+    name_search(movie, name);
     if (card_places_next) card_places_next(movie, name, args, count);
 }
 

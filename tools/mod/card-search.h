@@ -108,6 +108,36 @@ static int __cdecl __attribute__((force_align_arg_pointer)) card_search_blister(
     return card_search_blister_original(params);
 }
 
+/* The duel's card name search (The True Name, DuelCardListDialogEx's "search"): a CardTextFilter (made at 0x4C8220, the
+ * only one) tests each card with its vtable's slot 1 (0x497760, thiscall(index), the query at +8, the card data at +4):
+ * the card's id from the list index (0x5371E0: ecx the data, eax the index), its name (0x5374B0: esi the data, eax the
+ * id), wcsstr. Our test, in that slot, also reads the effect text (0x537510, as the name) and asks yo3_name_search,
+ * whose query our movie (flash/name-search) starts with YO3_NAME_FUZZY while Fuzzy is on. */
+void *card_search_row, *card_search_name, *card_search_text_of;
+static int __cdecl __attribute__((force_align_arg_pointer, used)) card_search_name_test(const wchar_t *name, const wchar_t *text, const wchar_t *query) {
+    return yo3_name_search(name, text, query);
+}
+__attribute__((naked)) static void card_search_filter_test(void) {
+    __asm__("pushl %esi\n\tpushl %edi\n\tpushl %ebx\n\tmovl %ecx,%edi\n\tmovl 16(%esp),%eax\n\tmovl 4(%edi),%ecx\n\t"
+            "call *_card_search_row\n\tmovl %eax,%ebx\n\tmovl 4(%edi),%esi\n\tcall *_card_search_name\n\tpushl %eax\n\t"
+            "movl %ebx,%eax\n\tcall *_card_search_text_of\n\tpopl %ecx\n\tpushl 8(%edi)\n\tpushl %eax\n\tpushl %ecx\n\t"
+            "call _card_search_name_test\n\taddl $12,%esp\n\tpopl %ebx\n\tpopl %edi\n\tpopl %esi\n\tret $4");
+}
+/* Never a reason to refuse the game: without it the name search is the game's own (the name as typed). */
+static void card_search_name_install(void) {
+    void **slot = (void **)game_address(0x7a9e68);
+    DWORD previous, ignored;
+    if (*slot != game_address(0x497760) || !VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &previous)) {
+        starter_log("[YO3 MOD] card search: the duel's name search is not the expected code; it keeps the game's own\r\n");
+        return;
+    }
+    card_search_row = game_address(0x5371e0);
+    card_search_name = game_address(0x5374b0);
+    card_search_text_of = game_address(0x537510);
+    *slot = (void *)card_search_filter_test;
+    VirtualProtect(slot, sizeof *slot, previous, &ignored);
+}
+
 static int card_search_install(void) {
     BYTE *base=(BYTE *)GetModuleHandleA(NULL);
     IMAGE_NT_HEADERS32 *nt=(IMAGE_NT_HEADERS32 *)(base+((IMAGE_DOS_HEADER *)base)->e_lfanew);
@@ -136,6 +166,7 @@ static int card_search_install(void) {
     if (memcmp(game_address(0x494190), frame, 6)
         || !yo3_detour(0x4955c0, blister, sizeof blister, (void *)card_search_blister, (void **)&card_search_blister_original))
         starter_log("[YO3 MOD] card search: Blister's search or Reset is not the expected code; a search there narrows the last one\r\n");
+    card_search_name_install();
     return 1;
 }
 #endif
