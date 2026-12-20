@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **More time for chains**: in duels between players, ending your turn with less than half of your turn clock left now
+  tops it up to half for your opponent's turn, so a long turn no longer loses the duel on the first chain question
+  after it. The duel's total clock is unchanged.
+
 ## v0.1.68 (2026-12-19)
 
 - **Sora's Frightfurs**: 44 cards from the ARC-V anime's Fusion deck, every Fluffal, Edge Imp and Frightfur that plays

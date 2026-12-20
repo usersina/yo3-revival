@@ -62,6 +62,37 @@ fn whoever_runs_out_of_turn_or_total_time_is_out() {
 }
 
 #[test]
+fn a_player_who_ends_a_turn_with_under_half_a_turn_left_gets_half_for_the_opponents_turn() {
+    // The turn clock fills only at its owner's turns: what is left at the end of a turn is all the chains on the
+    // opponent's turn get. Below half, the opponent's turn's start tops it up to half (Revival: a player who used most
+    // of a turn lost on the first chain question of the next).
+    let t0 = Instant::now();
+    let s = Duration::from_secs;
+    let mut c = Clocks::new(180, 600).unwrap();
+    c.new_turn(0, t0);
+    c.wait_on(Some(0), t0);
+    c.wait_on(None, t0 + s(170));
+    c.new_turn(1, t0 + s(170));
+    assert_eq!(fields(&c.message(0, t0 + s(170)))[..6], [0, 0, 90, 430, 180, 600], "10 s left: half");
+    // A chain question on seat 1's turn: seat 0's 90 s run, its total as before.
+    c.wait_on(Some(0), t0 + s(171));
+    assert_eq!(c.expired(t0 + s(171 + 94)), None);
+    assert_eq!(c.expired(t0 + s(171 + 95)), Some(0));
+    // Half or more is kept as it is; an odd limit rounds down.
+    let mut c = Clocks::new(181, 600).unwrap();
+    c.wait_on(Some(0), t0);
+    c.wait_on(None, t0 + s(50));
+    c.new_turn(1, t0 + s(50));
+    assert_eq!(fields(&c.message(0, t0 + s(50)))[2], 131);
+    // A total clock alone (turn clock off) is not topped up.
+    let mut c = Clocks::new(0, 600).unwrap();
+    c.wait_on(Some(0), t0);
+    c.wait_on(None, t0 + s(500));
+    c.new_turn(1, t0 + s(500));
+    assert_eq!(fields(&c.message(0, t0 + s(500)))[2..4], [0, 100]);
+}
+
+#[test]
 fn a_limit_of_0_turns_that_clock_off() {
     // Create Duel's time_turn and time_total (0: off); with both off there are no clocks.
     assert!(Clocks::new(0, 0).is_none());

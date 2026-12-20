@@ -429,7 +429,9 @@ A bigger window: the game can be drawn larger and sharp, in its own 4:3 shape (D
 Scripts: [`--resolution`](guide.md#higher-resolution)).
 
 Duels between players have clocks: 3 minutes a turn and 10 minutes a duel (or the host's choice in Create Duel), and
-running out loses the duel.
+running out loses the duel. Your turn clock fills again at the start of each of your turns, and what is left of it is
+your time for chains on your opponent's turn: end a turn with less than half of it left and it is topped up to half
+(90 seconds of 3 minutes) for your opponent's turn. The duel's total clock is not.
 
 Control changes preserve a monster's counters and current stats. For example, Breaker keeps its Spell Counter
 and boosted ATK when Snatch Steal changes its controller.

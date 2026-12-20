@@ -166,15 +166,17 @@ impl Clocks {
         true
     }
 
-    /// The start of one of `seat`'s turns: its turn clock is full again.
+    /// The start of one of `seat`'s turns: its turn clock is full again, and the other seat's, which just ended its
+    /// turn, holds at least half a turn (Revival: the turn clock fills only at its owner's turns, so a player who used
+    /// most of a turn had seconds left for the chains of the opponent's turn and lost on the first).
     pub fn new_turn(&mut self, seat: usize, now: Instant) {
-        if let Some((s, _)) = self.running
-            && s == seat
-        {
+        if let Some((s, _)) = self.running {
+            (self.turn[s], self.total[s]) = self.left(s, now);
             self.running = Some((s, now));
-            self.total[s] = self.left(s, now).1;
         }
         self.turn[seat] = Duration::from_secs(self.turn_limit as u64);
+        let other = 1 - seat;
+        self.turn[other] = self.turn[other].max(Duration::from_secs(self.turn_limit as u64 / 2));
     }
 
     /// The seat waited on, once one of its clocks that is on has run out (and the grace after it).
