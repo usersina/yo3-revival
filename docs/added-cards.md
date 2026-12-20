@@ -355,8 +355,21 @@ game never had. The host's `more-cards` setting, **on** by default, decides whet
   column gives their copies without them (the cards eased or freed for the older decks on 2026-12-17 go back, the ones
   limited for their loops with new support go free), written into the list as `#more-off` lines that EDOPro skips. With
   the setting off the server checks decks and serves the launcher that version ([the banlist](banlist.md#with-more-cards-off)).
-- **Not yet** (the rest of #146): NPC and official decks still play their More cards with the setting off, and the
-  packs holding More cards stay on sale (they are to show sold out). Leave the setting on until those land.
+- **NPC and official decks** play a version without them. `engine/added/native.tsv` gives every card that leaves its
+  stand-ins, the game's own cards of the same frame (a Tuner for a Tuner, a Quick-Play Spell for a Quick-Play Spell),
+  best first: the same archetype, the same effect categories (destroy, draw, search, Special Summon…), Level, Attribute
+  and Type, the closest ATK, then the cards our decks play most. `tools/engine/native-standins.py` writes it; a row you
+  correct by hand and mark `checked` stays as it is when it runs again (`--check`: every card has a row, every
+  stand-in is a game card). `tools/engine/added-cards.py` then gives each deck its version (`native_deck`,
+  `native_anime_deck`, an official deck's `native_main`): each card that leaves takes its first stand-in that fits
+  Revival Season's limit without More cards, one already in the deck first.
+- **A deck at least half More cards retires** instead (`retired`; also one whose stand-ins run out): stand-ins would
+  make it another deck. A custom NPC's level isn't offered then, and picking it says so in the chat ("Zigfried plays a
+  deck built on More cards at this level…"); a game NPC's level plays the client's own preset deck; an official deck
+  leaves the Official tab. Today 10 custom levels, 8 game NPC levels and 11 of the 34 official decks retire; 98 levels
+  and 21 official decks play stand-ins. Adding cards (`task cards:add`) writes the new cards' rows and decks too.
+- **Not yet** (the rest of #146): the packs holding More cards stay on sale (they are to show sold out). Leave the
+  setting on until that lands.
 
 ## Infinite ATK and LP
 

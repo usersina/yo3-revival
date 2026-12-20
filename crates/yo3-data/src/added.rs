@@ -148,7 +148,7 @@ pub struct Added {
 /// One official deck of ours: a recipe on Load Deck's Official tab (`0x43D8D0` lists the catalogue's kind-5 rows the
 /// player holds and loads each one's `data/recipe/<id>.y3d`, its name from the recipe's `name_id` text). Its `slot` is
 /// permanent (the file's number) and gives its recipe id, catalogue row and texts.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfficialDeck {
     pub slot: u16,
     pub name: String,
@@ -161,15 +161,44 @@ pub struct OfficialDeck {
     /// shown only then ([`official_decks_for`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anime_of: Option<u16>,
+    /// Its lists while the server has More Cards off (#146, tools/engine/added-cards.py): the More cards replaced by
+    /// game cards (engine/added/native.tsv). Empty: no card of it leaves.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_main: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_extra: Vec<u16>,
+    /// At least half More cards: it leaves the Official tab while More Cards are off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retired: bool,
 }
 
-/// The official decks a player sees with anime cards on or off: an anime list in place of its deck, or the deck alone.
-pub fn official_decks_for(decks: &[OfficialDeck], anime: bool) -> impl Iterator<Item = &OfficialDeck> {
-    decks.iter().filter(move |d| match d.anime_of {
+/// The official decks a player sees with anime cards and More Cards on or off: an anime list in place of its deck, or
+/// the deck alone; with More Cards off, not the retired ones.
+pub fn official_decks_for(decks: &[OfficialDeck], anime: bool, more: bool) -> impl Iterator<Item = &OfficialDeck> {
+    decks.iter().filter(move |d| more || !d.retired).filter(move |d| match d.anime_of {
         Some(_) => anime,
         None => !(anime && decks.iter().any(|other| other.anime_of == Some(d.slot))),
     })
 }
+
+/// An NPC level's decks while the server has More Cards off (#146), as tools/engine/added-cards.py writes them: its
+/// printed and anime decks with the More cards replaced by game cards (empty: no card of that deck leaves), or `retired`
+/// when a deck is at least half More cards (a custom NPC's level isn't offered then, a game NPC's plays the client's preset).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WithoutMore {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_deck: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_extra: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_anime_deck: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_anime_extra: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retired: bool,
+}
+
+
 
 /// The official decks' recipe ids (`data/recipe/<id>.y3d`): past the game's (1-219).
 pub const OFFICIAL_DECK_IDS: u32 = 900;
@@ -400,6 +429,9 @@ pub struct AddedNpcLevel {
     /// in place of one copy of `instead` (in `anime_deck` or `anime_extra`) until the server knows the card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_waiting: Vec<AnimeWaiting>,
+    /// Its decks while More Cards are off (#146).
+    #[serde(flatten, default)]
+    pub without_more: WithoutMore,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -459,6 +491,9 @@ pub struct GameNpcLevel {
     pub anime_extra: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_waiting: Vec<AnimeWaiting>,
+    /// Its decks while More Cards are off (#146); `retired` plays the client's preset.
+    #[serde(flatten, default)]
+    pub without_more: WithoutMore,
 }
 
 impl GameNpcLevel {
@@ -627,7 +662,7 @@ impl Added {
     pub fn render_for(&self, anime: bool, more: bool) -> String {
         let anime_banned = !anime && self.cards.iter().any(|c| c.anime_only && !c.token);
         let more_banned = !more && self.cards.iter().any(AddedCard::out_without_more);
-        let swap = !more && self.banlists.iter().any(|b| b.without_more.is_some());
+        let swap = !more && (self.banlists.iter().any(|b| b.without_more.is_some()) || self.official_decks.iter().any(|d| !d.native_main.is_empty() || !d.native_extra.is_empty()));
         if (anime_banned, more_banned) == (self.anime_only_banned, self.more_banned) && !swap {
             return self.render();
         }
@@ -636,6 +671,13 @@ impl Added {
             match b.without_more.take() {
                 Some(lists) if !more => b.lists = lists,
                 _ => {}
+            }
+        }
+        // An official deck's recipe as the launcher writes it: its More-off lists then (a retired one stays, unheld).
+        for d in served.official_decks.iter_mut().filter(|_| !more) {
+            if !d.native_main.is_empty() || !d.native_extra.is_empty() {
+                d.main = std::mem::take(&mut d.native_main);
+                d.extra = std::mem::take(&mut d.native_extra);
             }
         }
         served.render()
@@ -1712,6 +1754,19 @@ fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
 
 #[cfg(test)]
 mod tests {
+    /// #146: with More Cards off the served file's official decks hold their stand-in lists, so the recipes the launcher
+    /// writes are the decks the player can use then; with them on, the decks as written.
+    #[test]
+    fn with_more_cards_off_an_official_deck_is_served_with_its_stand_ins() {
+        let deck = super::OfficialDeck { slot: 4, name: "Ra".into(), main: vec![21; 40], native_main: vec![1; 40], native_extra: vec![2], ..Default::default() };
+        let added = super::Added { first_row: 21, official_decks: vec![deck], ..Default::default() };
+        let on = super::Added::parse(&added.render_for(false, true)).unwrap();
+        assert_eq!((on.official_decks[0].main[0], on.official_decks[0].extra.len()), (21, 0));
+        let off = super::Added::parse(&added.render_for(false, false)).unwrap();
+        assert_eq!((off.official_decks[0].main[0], &off.official_decks[0].extra), (1, &vec![2]));
+        assert!(off.official_decks[0].native_main.is_empty(), "served once");
+    }
+
     #[test]
     fn printed_packs_take_their_own_text_ids() {
         // Two texts each, inside the reserved ranges, never shared, never the banlists' or the Anime Collection's.
@@ -1913,13 +1968,13 @@ mod tests {
 
     fn npc(slot: u32) -> AddedNpc {
         AddedNpc { slot, name: format!("N{slot}"), help: "H".into(), series: 0, body: 3, figure: None, cutin_bg: None, ace: None, trump: None,
-            levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![] }).collect(),
+            levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() }).collect(),
             lines: Default::default() }
     }
 
     #[test]
     fn game_npcs_anime_decks_take_the_games_slots_once_with_three_levels() {
-        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![] };
+        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() };
         let npc = |slot| GameNpc { slot, name: "N".into(), ace: None, trump: None, levels: vec![level.clone(); 3] };
         assert!(check_game_npcs(&[npc(0), npc(24)]).is_ok());
         assert!(check_game_npcs(&[npc(25)]).unwrap_err().contains("(0-24)"));
@@ -1928,7 +1983,7 @@ mod tests {
         let extra_only = GameNpcLevel { extra: vec!["E".into()], ..level.clone() };
         assert!(check_game_npcs(&[GameNpc { levels: vec![level.clone(), level.clone(), extra_only], ..npc(3) }]).unwrap_err().contains("no printed deck"));
         let waiting = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["Old".into(), "Old".into()], anime_extra: vec![],
-            anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }] };
+            anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }], without_more: Default::default() };
         assert_eq!(waiting.anime_cards(|n| n == "New").0, vec!["New".to_string(), "Old".into()]);
         assert_eq!(waiting.anime_cards(|_| false).0, vec!["Old".to_string(), "Old".into()]);
     }
@@ -1987,7 +2042,7 @@ mod tests {
             anime_deck: vec!["A".into(), "Stand-in".into(), "Stand-in".into()], anime_extra: vec!["Fusion".into()],
             anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Stand-in".into() },
                 AnimeWaiting { card: "New Fusion".into(), instead: "Fusion".into() },
-                AnimeWaiting { card: "Later".into(), instead: "A".into() }] };
+                AnimeWaiting { card: "Later".into(), instead: "A".into() }], without_more: Default::default() };
         let (main, extra) = level.anime_cards(|n| n != "Later");
         assert_eq!(main, ["A", "New", "Stand-in"], "one copy replaced, the card not yet known waits");
         assert_eq!(extra, ["New Fusion"]);
@@ -2130,7 +2185,7 @@ mod tests {
         files.insert("data/recipe/15.y3d".into(), yo3_proto::frame(&recipe.encode()));
         let empty = with_texts(&[0u8; 8], &[]).unwrap();
         for lang in LANGUAGES { files.insert(format!("data/text/txttbl_{lang}.bin"), empty.clone()); }
-        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9], anime_of: None };
+        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9], anime_of: None, ..Default::default() };
         let added = Added { official_decks: vec![deck.clone()], ..Default::default() };
         let read = |name: &str| files.get(name).cloned();
         let out: HashMap<String, Vec<u8>> = catalogue_file(&read, &added).unwrap().into_iter()

@@ -168,7 +168,7 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     let mut added = yo3_data::added::Added::load(&engine).unwrap();
     let mut data = yo3_data::GameData::load(&game).unwrap();
     data.cards.add(&added).unwrap();
-    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![] };
+    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() };
     added.game_npcs = vec![yo3_data::added::GameNpc { slot: 0, name: "Yami Yugi".into(), ace: None, trump: None,
         levels: vec![level(vec!["Orichalcos Gigas"; 40]), level(vec![]), yo3_data::added::GameNpcLevel {
             deck: vec!["Blue-Eyes White Dragon".into(); 40], extra: vec!["Blue-Eyes Ultimate Dragon".into()], ..level(vec!["Dark Magician"; 40]) }] }];
@@ -276,4 +276,57 @@ fn every_npc_deck_respects_the_banlist_in_both_modes() {
     }
     let _ = std::fs::remove_dir_all(root);
     assert!(problems.is_empty(), "{} decks break the banlist:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// #146: with More Cards off, every NPC level still offered and every official deck still held plays no card that
+/// leaves then (a More card, or an anime card built on them), keeps its deck's size, and passes the deck check; the
+/// levels at least half More cards are retired (a custom NPC's refused, a game NPC's playing the client's preset).
+#[test]
+fn with_more_cards_off_every_deck_still_offered_is_without_them() {
+    let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
+    let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    if !game.join("package/data002.ypk").is_file() || !engine.join("vendor/cardinfo.json").is_file() { return }
+    unsafe { std::env::set_var("YO3_ENGINE_DIR", &engine) };
+    let root = std::env::temp_dir().join(format!("yo3-native-decks-{}", std::process::id()));
+    let mut cfg = yo3_server::Config::ephemeral(root.clone());
+    cfg.game_dir = game;
+    let world = yo3_server::game_world(&cfg).unwrap();
+    let leaving: std::collections::HashSet<u16> = world.added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.row).collect();
+    assert!(!leaving.is_empty());
+    world.settings.set("more-cards", "off").unwrap();
+    let mut problems = vec![];
+    let mut retired = 0;
+    for anime in ["off", "on"] {
+        world.settings.set("anime-cards", anime).unwrap();
+        for &id in &world.npcs {
+            let Some(deck) = world.npc_deck(id) else {
+                assert!(world.npc_retired.contains(&id), "level {id}: no deck but not retired");
+                retired += 1;
+                continue;
+            };
+            let deck = world.place_deck(deck);
+            if let Some(row) = deck.cards().find(|r| leaving.contains(r)) {
+                problems.push(format!("NPC level {id}, anime cards {anime}: plays row {row}, which leaves with More Cards off"));
+            }
+            if !(40..=60).contains(&deck.main.len()) {
+                problems.push(format!("NPC level {id}, anime cards {anime}: {} main deck cards", deck.main.len()));
+            }
+            let mut owned = std::collections::BTreeMap::new();
+            for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
+            if let Err(refused) = yo3_server::deckcheck::check(&world, yo3_server::front::UNLIMITED_REGULATION, &owned, &deck) {
+                problems.push(format!("NPC level {id}, anime cards {anime}: {refused:?}"));
+            }
+        }
+    }
+    assert!(retired > 0, "the custom levels built on More cards retire");
+    let served = yo3_data::added::Added::parse(&world.added.render_for(false, false)).unwrap();
+    for d in yo3_data::added::official_decks_for(&served.official_decks, false, false) {
+        if let Some(row) = d.main.iter().chain(&d.extra).find(|r| leaving.contains(r)) {
+            problems.push(format!("official deck {}: row {row} leaves with More Cards off", d.name));
+        }
+        if d.main.len() != 40 { problems.push(format!("official deck {}: {} cards", d.name, d.main.len())) }
+    }
+    assert!(served.official_decks.iter().any(|d| d.retired), "the decks built on More cards retire");
+    let _ = std::fs::remove_dir_all(root);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

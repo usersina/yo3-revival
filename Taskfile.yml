@@ -90,6 +90,7 @@ tasks:
     desc: "After adding cards: the generated card files, then every added card's tests (smoke, scenarios, self-played duels)"
     cmds:
       - python3 tools/engine/added-cards.py --check
+      - python3 tools/engine/native-standins.py --check
       - python3 tools/engine/anime-map.py --check
       - python3 tools/engine/anime-pictures.py --check
       - python3 tools/engine/banlist.py --check
@@ -137,6 +138,9 @@ tasks:
     desc: "Add cards to both tables and rebuild (-- \"Card Name\" ... --note \"who asked, #issue\" [--checked])"
     cmds:
       - python3 tools/engine/added-cards.py --add {{.CLI_ARGS}}
+      # The new cards' stand-ins with More Cards off (#146), then the decks without them again
+      - python3 tools/engine/native-standins.py
+      - python3 tools/engine/added-cards.py
 
   # Builds
   build:dev:

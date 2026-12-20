@@ -90,6 +90,9 @@ NPCS = os.path.join(ENGINE, 'added', 'npcs')     # one file per NPC: tools/engin
 AVATAR_ITEMS = os.path.join(ENGINE, 'added', 'avatar-items.json')
 DECKS = os.path.join(ENGINE, 'added', 'decks')     # one file per official deck: NN-name.json (docs/npc-decks.md)
 DECK_FIELDS = {'$schema', 'name', 'description', 'deck', 'extra', 'anime_of'}
+NATIVE = os.path.join(ENGINE, 'added', 'native.tsv')  # the More cards' stand-ins: tools/engine/native-standins.py (#146)
+BANLIST = os.path.join(ENGINE, 'added', 'banlist.tsv')
+RETIRE_SHARE = 0.5  # a deck at least this much More cards retires while More Cards are off, rather than play stand-ins
 FORMAT = 'yo3-added-cards'
 STAT_MAX = 0x1FE * 10  # nine bits of tens; 0x1FF is the client's "?"
 FIRST_ROW = 4834
@@ -731,6 +734,7 @@ def build():
         decks = official_decks(rows, out)
         if decks:
             doc['official_decks'] = decks
+    native_versions(doc, out, rows)
     # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md): the file's own items and the
     # items of its character sets, which are also carried as sets (an NPC's figure `avatar:set=NAME` wears them).
     if os.path.isfile(AVATAR_ITEMS):
@@ -741,6 +745,82 @@ def build():
         if sets:
             doc['character_sets'] = sets
     return doc
+
+
+class More:
+    """Each deck's version while the server has More Cards off (#146): the cards that leave then (the More cards and the
+    anime-only cards built on them) replaced by their stand-ins (engine/added/native.tsv, best first, one already in the
+    deck preferred), every copy within Revival Season's limit without them. A deck at least RETIRE_SHARE More cards, or
+    one a stand-in can't fill, retires instead: its NPC level isn't offered (a game NPC's plays the client's preset), an
+    official deck leaves the Official tab."""
+
+    def __init__(self, cards):
+        self.leaving = {c['name'] for c in cards if not c.get('token') and (not c.get('anime_only') or c.get('needs_more'))}
+        self.stand_ins = {}
+        if os.path.isfile(NATIVE):
+            with open(NATIVE, encoding='utf-8', newline='') as f:
+                self.stand_ins = {r['card']: [s for s in r['stand_ins'].split('; ') if s] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
+        self.limit = {}
+        with open(BANLIST, encoding='utf-8', newline='') as f:
+            for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
+                self.limit[r['name']] = int((r.get('without_more') or '').strip() or r['copies'])
+
+    def resolve(self, main, extra):
+        """None (no card leaves), 'retired', or the (main, extra) to play."""
+        names = list(main) + list(extra)
+        leave = sum(n in self.leaving for n in names)
+        if not leave:
+            return None
+        if leave >= RETIRE_SHARE * len(names):
+            return 'retired'
+        count = collections.Counter(n for n in names if n not in self.leaving)
+        lists = []
+        for part in (main, extra):
+            kept = []
+            for n in part:
+                if n not in self.leaving:
+                    kept.append(n)
+                    continue
+                fits = [s for s in self.stand_ins.get(n, []) if count[s] < self.limit.get(s, 3)]
+                if not fits:
+                    return 'retired'
+                pick = next((s for s in fits if count[s]), fits[0])
+                count[pick] += 1
+                kept.append(pick)
+            lists.append(kept)
+        return tuple(lists)
+
+
+def native_versions(doc, cards, rows):
+    """Writes each NPC level's More-off decks (`native_deck`/`native_extra`, `native_anime_deck`/`native_anime_extra`) or
+    `retired`, and each official deck's (`native_main`/`native_extra` as rows, or `retired`): see More."""
+    more = More(cards)
+    for npc in doc.get('npcs', []) + doc.get('game_npcs', []):
+        for level in npc['levels']:
+            for key, main, extra in (('native', 'deck', 'extra'), ('native_anime', 'anime_deck', 'anime_extra')):
+                got = more.resolve(level.get(main, []), level.get(extra, []))
+                if got == 'retired':
+                    level['retired'] = True
+                elif got:
+                    level[key + '_deck'] = got[0]
+                    if got[1]:
+                        level[key + '_extra'] = got[1]
+            if level.get('retired'):
+                for key in ('native_deck', 'native_extra', 'native_anime_deck', 'native_anime_extra'):
+                    level.pop(key, None)
+    if not doc.get('official_decks'):
+        return
+    by_name = client_card_names(rows)
+    by_name.update({c['name']: c['row'] for c in cards})
+    name_of = {row: name for name, row in by_name.items()}
+    for deck in doc['official_decks']:
+        got = more.resolve([name_of[r] for r in deck['main']], [name_of[r] for r in deck.get('extra', [])])
+        if got == 'retired':
+            deck['retired'] = True
+        elif got:
+            deck['native_main'] = [by_name[n] for n in got[0]]
+            if got[1]:
+                deck['native_extra'] = [by_name[n] for n in got[1]]
 
 
 def client_card_names(rows):

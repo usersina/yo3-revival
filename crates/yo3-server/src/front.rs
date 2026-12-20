@@ -643,6 +643,12 @@ pub struct World {
     pub npc_decks: HashMap<u32, Deck>,
     /// A custom NPC's anime deck (`engine/added/npcs/`), played instead while the server has anime cards on.
     pub npc_anime_decks: HashMap<u32, Deck>,
+    /// The decks NPC levels play while More Cards are off (#146), where they differ: printed and anime, with the More
+    /// cards replaced by game cards (a game NPC's retired level: its preset for both).
+    pub npc_native_decks: HashMap<u32, Deck>,
+    pub npc_native_anime_decks: HashMap<u32, Deck>,
+    /// The custom NPCs' levels that retire while More Cards are off (#146): not offered then.
+    pub npc_retired: std::collections::HashSet<u32>,
     /// The Kaiba Corporation tab of a custom NPC (0 Yu-Gi-Oh!, 1 GX, 2 5D's); the game's own follow their slot.
     pub npc_series: HashMap<u32, u32>,
     /// The Field Spells the client has a field picture for (`GameData::field_pictures` and the added Field Spells').
@@ -781,6 +787,10 @@ pub const ANIME_ONLY_OFF: &str = "is an anime card: this server has anime cards 
 /// name).
 pub const MORE_OFF: &str = "is a More card: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
 
+/// What a player is told when they pick an NPC level whose deck is built on More cards while the server has More Cards
+/// off (#146: the level retires then), after the NPC's name.
+pub const NPC_RETIRED: &str = "plays a deck built on More cards at this level: this server has More Cards off, so pick another level or NPC, or ask the host to turn More Cards on.";
+
 /// The same for an anime-only card built on More cards (#146: its script names one, or its archetype has only More cards).
 pub const MORE_NEEDED: &str = "is an anime card built on More cards: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
 
@@ -832,9 +842,23 @@ impl World {
         added.render_for(anime, more)
     }
 
-    /// The deck NPC level `id` plays now: a custom NPC's anime deck while the server has anime cards on, else its deck.
+    /// The deck NPC level `id` plays now: its anime deck while the server has anime cards on, else its deck; while More
+    /// Cards are off (#146) their versions without them where they differ, and none for a retired level (not offered then).
     pub fn npc_deck(&self, id: u32) -> Option<&Deck> {
-        self.settings.now().anime_cards.then(|| self.npc_anime_decks.get(&id)).flatten().or_else(|| self.npc_decks.get(&id))
+        let now = self.settings.now();
+        let off = !now.more_cards;
+        if off && self.npc_retired.contains(&id) {
+            return None;
+        }
+        let native_anime = off.then(|| self.npc_native_anime_decks.get(&id)).flatten();
+        let anime = now.anime_cards.then(|| native_anime.or_else(|| self.npc_anime_decks.get(&id))).flatten();
+        anime.or_else(|| off.then(|| self.npc_native_decks.get(&id)).flatten()).or_else(|| self.npc_decks.get(&id))
+    }
+
+    /// Whether NPC level `id` can be dueled now: it has a deck (a server without the client's NPC data knows none, and
+    /// offers every NPC it knows).
+    pub fn npc_offered(&self, id: u32) -> bool {
+        self.npc_decks.is_empty() || self.npc_deck(id).is_some()
     }
 
     /// A Konami id's first CARD_Prop row (its lowest artwork's), for a testing aid that names cards by id.
@@ -898,6 +922,9 @@ impl World {
             npcs: vec![],
             npc_decks: HashMap::new(),
             npc_anime_decks: HashMap::new(),
+            npc_native_decks: HashMap::new(),
+            npc_native_anime_decks: HashMap::new(),
+            npc_retired: Default::default(),
             npc_series: HashMap::new(),
             field_pictures: Default::default(),
             npc_styles: HashMap::new(),
@@ -958,7 +985,7 @@ impl World {
         // Our official decks (`engine/added/decks/`): every player holds them, on the Official tab of a launcher that wrote
         // their recipes (an older launcher's catalogue has no row there, which the tab skips).
         // With anime cards on, a deck with an anime list shows that list instead (the choice is made at sign-in).
-        let ours = yo3_data::added::official_decks_for(&self.added.official_decks, self.settings.now().anime_cards).map(yo3_data::added::OfficialDeck::item);
+        let ours = yo3_data::added::official_decks_for(&self.added.official_decks, self.settings.now().anime_cards, self.settings.now().more_cards).map(yo3_data::added::OfficialDeck::item);
         self.free_items.iter().chain(&self.official_items).copied().chain(bought).chain(ours).collect()
     }
 }
@@ -1202,7 +1229,7 @@ impl Hub {
     /// match (`0x1978`, the NPC as `vsPlayerData`) of one duel.
     pub fn match_computers(&mut self, world: &World) {
         let wait = self.settings.as_ref().map_or(Self::CPU_WAIT as u32, |s| s.now().ultimate_cpu_wait);
-        let npcs: Vec<u32> = world.npcs.iter().copied().filter(|id| world.npc_decks.is_empty() || world.npc_decks.contains_key(id)).collect();
+        let npcs: Vec<u32> = world.npcs.iter().copied().filter(|id| world.npc_offered(*id)).collect();
         if wait == 0 || npcs.is_empty() {
             return;
         }
@@ -4193,7 +4220,13 @@ impl FrontSession {
                     && let Some(rule) = duel_id.and_then(|id| self.duels.get(&id))
                 {
                     let npc_id = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).unwrap_or(0);
-                    let has_deck = self.world.npc_decks.is_empty() || self.world.npc_decks.contains_key(&npc_id);
+                    let has_deck = self.world.npc_offered(npc_id);
+                    if self.world.npcs.contains(&npc_id) && !has_deck && self.world.npc_retired.contains(&npc_id) {
+                        tracing::info!("player {player_id}: NPC {npc_id}'s level retires with More Cards off; refused");
+                        let name = self.world.npc_names.get(&npc_id).map_or("This NPC", String::as_str);
+                        let _ = self.outbox.send(chat_note("Server", &format!("{name} {}", NPC_RETIRED)));
+                        return vec![Message::reply(0x22CB)];
+                    }
                     if !self.world.npcs.contains(&npc_id) || !has_deck {
                         tracing::info!("player {player_id}: an NPC duel against unknown NPC {npc_id}; refused");
                         return vec![Message::reply(0x22CB)];

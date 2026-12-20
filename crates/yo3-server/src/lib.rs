@@ -492,12 +492,27 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
         for (id, level) in npc.ids().into_iter().zip(&npc.levels) {
             if !world.npcs.contains(&id) { continue }
             let printed = world.npc_decks.get(&id).map_or(id * 100, |d| d.id);
+            let deck = |main: &[String], extra: &[String]| Deck { id: printed, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
+            // With More Cards off (#146): a retired level plays the client's preset, printed and anime alike.
+            let off = &level.without_more;
+            let preset = world.npc_decks.get(&id).cloned();
             if !level.deck.is_empty() {
-                world.npc_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&level.deck), extra: rows(&level.extra), side: vec![], protector: 0 });
+                world.npc_decks.insert(id, deck(&level.deck, &level.extra));
+            }
+            if off.retired {
+                if let Some(preset) = preset {
+                    world.npc_native_decks.insert(id, preset.clone());
+                    world.npc_native_anime_decks.insert(id, preset);
+                }
+            } else if !off.native_deck.is_empty() {
+                world.npc_native_decks.insert(id, deck(&off.native_deck, &off.native_extra));
             }
             if level.anime_deck.is_empty() { continue }
             let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
-            world.npc_anime_decks.insert(id, Deck { id: printed, name: String::new(), main: rows(&main), extra: rows(&extra), side: vec![], protector: 0 });
+            world.npc_anime_decks.insert(id, deck(&main, &extra));
+            if !off.retired && !off.native_anime_deck.is_empty() {
+                world.npc_native_anime_decks.insert(id, deck(&off.native_anime_deck, &off.native_anime_extra));
+            }
         }
     }
     // Their names for titles (a custom NPC that is one of the client's characters earns its titles: `titles::CUSTOM_NPCS`).
@@ -521,6 +536,17 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             world.npc_series.insert(id, npc.series);
             let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
             world.npc_decks.insert(id, deck(&level.deck, &level.extra));
+            // With More Cards off (#146): the decks without them where they differ; a retired level isn't offered.
+            let off = &level.without_more;
+            if off.retired {
+                world.npc_retired.insert(id);
+            }
+            if !off.native_deck.is_empty() {
+                world.npc_native_decks.insert(id, deck(&off.native_deck, &off.native_extra));
+            }
+            if !off.native_anime_deck.is_empty() {
+                world.npc_native_anime_decks.insert(id, deck(&off.native_anime_deck, &off.native_anime_extra));
+            }
             if !level.anime_deck.is_empty() {
                 // A later batch's card plays once the server has it (`anime_waiting`), its stand-in until then.
                 let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));

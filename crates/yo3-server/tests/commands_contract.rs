@@ -726,6 +726,37 @@ fn a_deck_with_a_more_card_is_refused_while_more_cards_are_off() {
     assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CA, "a deck without it is fine");
 }
 
+/// An NPC level's deck while More Cards are off (#146): its version with stand-ins where it has one, the usual deck
+/// otherwise; a retired level (a deck at least half More cards) isn't offered, and picking it says why in the chat.
+#[test]
+fn with_more_cards_off_an_npc_plays_its_native_deck_and_a_retired_level_is_refused() {
+    let deck = |card: u16| Deck { id: 12400, name: String::new(), main: vec![card; 40], extra: vec![], side: vec![], protector: 0 };
+    let mut w = World { npcs: vec![124, 125, 126], ..world() };
+    for id in [124, 125, 126] { w.npc_decks.insert(id, deck(9)); }
+    w.npc_native_decks.insert(124, deck(8));
+    w.npc_retired.insert(125);
+    w.npc_names.insert(125, "Zigfried".into());
+    assert_eq!(w.npc_deck(124).unwrap().main[0], 9, "More Cards on: the usual deck");
+    assert!(w.npc_offered(125));
+    w.settings.set("more-cards", "off").unwrap();
+    assert_eq!(w.npc_deck(124).unwrap().main[0], 8, "its native deck");
+    assert_eq!(w.npc_deck(126).unwrap().main[0], 9, "no card of it leaves");
+    assert!(w.npc_deck(125).is_none() && !w.npc_offered(125), "retired");
+    let s = Server::with_world(w);
+    s.world.settings.set("login-regulation", "Unlimited").unwrap();
+    let said = |c: &mut Client| c.pushed().iter().flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(|v| v.as_str())).collect::<Vec<_>>().join("\n");
+    let d = directory();
+    let mut c = s.join_from(&d, addr(1));
+    let rule = Message::record().with("cpu_id", Value::U32(125)).with("match_type", Value::U32(4));
+    let duel = Message::reply(0x17AC).with("event_id", Value::U32(1)).with("join_id", Value::U32(1)).item(rule);
+    let id = one(c.send(Packet::Message(duel))).get("duel_id").and_then(Value::as_u32).unwrap();
+    c.pushed();
+    let starter: Vec<u16> = (1..=20).chain(1..=20).collect();
+    assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CB, "refused");
+    let line = said(&mut c);
+    assert!(line.contains("Zigfried plays a deck built on More cards at this level"), "{line}");
+}
+
 /// An anime-only card built on More cards (#146, `needs_more`: D - Boost names D - Force) plays only with both settings
 /// on: with anime cards on and More Cards off, Select Deck refuses it and says what it is built on.
 #[test]
