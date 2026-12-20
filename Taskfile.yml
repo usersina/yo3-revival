@@ -63,7 +63,7 @@ tasks:
       YO3_CHECK_DUELS: "300"
 
   check:npcs:
-    desc: "The custom NPCs in self-played duels: every level, anime cards off and on, the bot on both sides, under the duel check (YO3_NPC_ONLY=Name to pick)"
+    desc: "The custom NPCs in self-played duels: every level, anime cards and More Cards off and on, the bot on both sides, under the duel check (YO3_NPC_ONLY=Name to pick)"
     cmds:
       - cargo nextest run --release -p yo3-server --test custom_npc_selfplay --no-capture
     env:

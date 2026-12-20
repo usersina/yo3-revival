@@ -2,7 +2,9 @@
 //! the duel bot with the character's style (`npc.rs`) against a hero of its series (Seto Kaiba, Jaden Yuki or Yusei Fudo,
 //! their middle level, the default style), both decks placed as the NPC duel places them (`World::place_deck`: a card the
 //! anime profile makes a Main Deck card leaves the Extra Deck), with anime cards off and on, under the duel check (the client's view compared
-//! with the engine after every step, through the translator, as live). A duel fails on a duel check problem, an engine
+//! with the engine after every step, through the translator, as live), and with More Cards off too (#146: the decks
+//! with the game's own cards standing in for the printed cards the game never had, `World::npc_deck`; a retired level
+//! is offered no deck and skipped). A duel fails on a duel check problem, an engine
 //! (Lua) error or the bot finding no answer; one that reaches the duel check's turn limit is reported as a stall.
 //!
 //! The game's own NPCs' anime decks (`game_npcs`) play too, anime cards on only, in the full run or when named.
@@ -25,6 +27,7 @@ struct Duel {
     slot: u32,
     level: usize,
     anime: bool,
+    more: bool,
     seed: u64,
     npc: [Vec<u16>; 2],
     rival: [Vec<u16>; 2],
@@ -70,13 +73,14 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
             if full.is_none() && only.is_empty() && level != 2 {
                 continue;
             }
-            for anime in [false, true] {
+            for (anime, more) in [(false, true), (true, true), (false, false), (true, false)] {
                 if full.is_none() && !anime {
                     continue;
                 }
                 world.settings.set("anime-cards", if anime { "on" } else { "off" }).unwrap();
-                // As the NPC duel's opening (duel.rs) places them.
-                let deck = world.place_deck(world.npc_deck(id).unwrap());
+                world.settings.set("more-cards", if more { "on" } else { "off" }).unwrap();
+                // As the NPC duel's opening (duel.rs) places them; a level retired while More Cards are off has none.
+                let Some(deck) = world.npc_deck(id).map(|d| world.place_deck(d)) else { continue };
                 let rival_deck = world.place_deck(world.npc_deck(rival).unwrap());
                 // The deck's bosses: Level 7 or more, or an Extra Deck monster.
                 let mut bosses: Vec<u16> = deck.main.iter().filter(|r| world.cards.get(r).is_some_and(|c| c.level >= 7))
@@ -85,8 +89,8 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
                 bosses.dedup();
                 for n in 0..full.unwrap_or(1) {
                     duels.push(Duel {
-                        name: npc.name.clone(), slot: npc.slot, level: level + 1, anime,
-                        seed: 7000 + 97 * u64::from(npc.slot) + 13 * level as u64 + 3 * n + u64::from(anime),
+                        name: npc.name.clone(), slot: npc.slot, level: level + 1, anime, more,
+                        seed: 7000 + 97 * u64::from(npc.slot) + 13 * level as u64 + 3 * n + u64::from(anime) + 5 * u64::from(!more),
                         npc: [ids(&deck.main), ids(&deck.extra)], rival: [ids(&rival_deck.main), ids(&rival_deck.extra)],
                         style: world.npc_styles.get(&id).cloned().unwrap_or(Json::Null), bosses: bosses.clone(),
                     });
@@ -98,6 +102,7 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
     // Their series by slot as the roster's tabs (0-8 Yu-Gi-Oh!, 9-16 GX, 17-24 5D's, docs/protocol.md).
     if full.is_some() || !only.is_empty() {
         world.settings.set("anime-cards", "on").unwrap();
+        world.settings.set("more-cards", "on").unwrap();
         for npc in world.added.game_npcs.iter() {
             if !only.is_empty() && !only.contains(&npc.name) {
                 continue;
@@ -115,7 +120,7 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
                 bosses.dedup();
                 for n in 0..full.unwrap_or(1) {
                     duels.push(Duel {
-                        name: npc.name.clone(), slot: npc.slot, level: level + 1, anime: true,
+                        name: npc.name.clone(), slot: npc.slot, level: level + 1, anime: true, more: true,
                         seed: 5000 + 97 * u64::from(npc.slot) + 13 * level as u64 + 3 * n,
                         npc: [ids(&deck.main), ids(&deck.extra)], rival: [ids(&rival_deck.main), ids(&rival_deck.extra)],
                         style: world.npc_styles.get(&id).cloned().unwrap_or(Json::Null), bosses: bosses.clone(),
@@ -148,7 +153,7 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
                     }
                 }
                 styles[npc_team] = style;
-                let head = format!("{}\t{}\t{}\t{}\t{}", d.name, d.slot, d.level, if d.anime { "anime" } else { "printed" }, d.seed);
+                let head = format!("{}\t{}\t{}\t{}\t{}", d.name, d.slot, d.level, match (d.anime, d.more) { (true, true) => "anime", (false, true) => "printed", (true, false) => "anime, no More", (false, false) => "native" }, d.seed);
                 let (line, failed) = match selfplay::play_bots(&engine, d.seed, decks, d.anime, styles, 1 - npc_team) {
                     Ok(p) => {
                         let result = match p.winner {

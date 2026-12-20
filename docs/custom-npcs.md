@@ -834,7 +834,8 @@ tools/client/vclient.sh start && tools/client/vclient.sh login 0
 
 - `cargo nextest run -p yo3-server --test custom_npc` (roster, tab, every character's decks known and legal in both
   modes, a bot style each), `task check:npcs` (`tests/custom_npc_selfplay.rs`: each level's deck in duels the bot plays
-  on both sides against a hero of its series, anime cards off and on, under the duel check; a report of results, stalls
+  on both sides against a hero of its series, anime cards off and on, and with More Cards off too (the decks with the
+  game's own cards standing in, #146; a retired level is skipped), under the duel check; a report of results, stalls
   and the bosses summoned), `-p yo3-data --test models`
   (every game model round-trips; the mannequin builds and keeps its 53 animations).
 - Live, with a scratch server (`task dev:server`, `scratch-server.py admin set anime-cards on|off`) and the headless
