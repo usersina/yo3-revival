@@ -68,7 +68,8 @@ jobs:
           persist-credentials: false
       - name: Rust (with the Windows target) and mingw-w64, which links it
         run: |
-          source "$HOME/.cargo/env"
+          # rustup from rustup.rs writes ~/.cargo/env; the distribution's rustup package (the runner since 2026-12-20) puts it on PATH
+          if [ -f "$HOME/.cargo/env" ]; then source "$HOME/.cargo/env"; fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           rustup update stable --no-self-update
           rustup default stable
