@@ -162,14 +162,21 @@ pub fn pack_price(pack: &ShopPack, shop: &crate::settings::Shop) -> u32 {
     if pack.id == ANIME_PACK { shop.anime_pack_cost } else { shop.pack_cost }
 }
 
-/// Whether `pack` is on sale now: every booster pack, the Anime Collection only with anime cards on.
-pub fn on_sale(pack: &ShopPack, anime_cards: bool) -> bool {
-    pack.id != ANIME_PACK || anime_cards
+/// Whether `pack` is on sale now: every booster pack of the game's, the Anime Collection only with anime cards on, a
+/// pack of printed cards the game never had only with More Cards on (#146: it is all More cards; the client has no
+/// sold-out state, so it leaves the shelf).
+pub fn on_sale(pack: &ShopPack, anime_cards: bool, more_cards: bool) -> bool {
+    match pack.id {
+        ANIME_PACK => anime_cards,
+        id if added_pack(id) => more_cards,
+        _ => true,
+    }
 }
 
 /// What a sale id sells.
 pub enum Goods<'a> {
-    Pack(&'a ShopPack),
+    /// A pack, with the rows it no longer deals now (the anime cards built on More cards while More Cards are off).
+    Pack(&'a ShopPack, Vec<u16>),
     Deck(&'a ShopDeck),
     /// A protector or an avatar item (with its name text), by pbin id.
     Protector(u16),
@@ -179,7 +186,9 @@ pub enum Goods<'a> {
 impl<'a> Goods<'a> {
     pub fn find(world: &'a crate::front::World, sale_id: u32) -> Option<Goods<'a>> {
         if let Some(pack) = world.packs.iter().find(|p| p.id == sale_id) {
-            return on_sale(pack, world.settings.now().anime_cards).then_some(Goods::Pack(pack));
+            let now = world.settings.now();
+            let out = if now.more_cards { vec![] } else { world.added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.row).collect() };
+            return on_sale(pack, now.anime_cards, now.more_cards).then_some(Goods::Pack(pack, out));
         }
         let item = sale_id.checked_sub(ITEM_SALE).and_then(|id| u16::try_from(id).ok());
         if let Some(id) = item {
@@ -194,7 +203,7 @@ impl<'a> Goods<'a> {
     /// Its price in BP (a pack's and a deck's are the host's settings) and the most one purchase may take.
     pub fn price(&self, shop: &crate::settings::Shop) -> (u32, u32) {
         match self {
-            Goods::Pack(pack) => (pack_price(pack, shop), PACK_MAX),
+            Goods::Pack(pack, _) => (pack_price(pack, shop), PACK_MAX),
             Goods::Deck(_) => (shop.deck_cost, DECK_MAX),
             Goods::Protector(_) => (PROTECTOR_COST, 1),
             Goods::AvatarItem(..) => (AVATAR_ITEM_COST, 1),
@@ -212,7 +221,13 @@ impl<'a> Goods<'a> {
     /// One of it, as the present it arrives as: a pack opened now, the deck, or the item.
     pub fn take(&self, rng: &mut u64, arts: &Arts) -> Present {
         match self {
-            Goods::Pack(pack) => Present::Pack { id: pack.id, cards: open(&pack.tiers, arts, rng) },
+            Goods::Pack(pack, out) if out.is_empty() => Present::Pack { id: pack.id, cards: open(&pack.tiers, arts, rng) },
+            Goods::Pack(pack, out) => {
+                // A tier left empty is dropped (`open` deals its commons from the first).
+                let tiers: Vec<Vec<u16>> = pack.tiers.iter().map(|t| t.iter().copied().filter(|r| !out.contains(r)).collect::<Vec<_>>())
+                    .filter(|t| !t.is_empty()).collect();
+                Present::Pack { id: pack.id, cards: open(&tiers, arts, rng) }
+            }
             Goods::Deck(deck) => Present::Deck { id: deck.deck.id, cards: deck.deck.cards().collect() },
             Goods::Protector(id) => Present::Protector(*id),
             Goods::AvatarItem(id, name) => Present::AvatarItem(*id, *name),

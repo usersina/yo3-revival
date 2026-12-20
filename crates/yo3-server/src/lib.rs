@@ -562,7 +562,7 @@ fn added_pack_sources(data: &yo3_data::GameData, added: &yo3_data::added::Added)
     yo3_data::added::added_packs(added).into_iter().filter_map(|(id, _, _, tiers)| {
         let cards: std::collections::HashSet<u16> = tiers.iter().flatten().filter_map(|row| data.cards.by_row(*row).map(|c| c.cid)).collect();
         let name = match yo3_data::added::PRINTED_PACKS.iter().find(|p| p.id == id) {
-            Some(p) => format!("the {} pack (Blister's)", p.name),
+            Some(p) => format!("the {} pack (Blister's, while the server has More Cards on)", p.name),
             None => "the Anime Collection pack (Blister's, while the server plays the anime cards)".into(),
         };
         (!cards.is_empty()).then_some(sources::CardSource { kind: sources::Kind::Pack, name, cards })

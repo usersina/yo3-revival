@@ -20,7 +20,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   by default, so nothing changes until a host turns it off. Anime cards built on those cards (D - Boost, the alchemy
   cards) go with them, and Revival Season puts back its limits from before the added support. NPCs and official decks
   play versions with the game's own cards in their place; the few built mostly on them sit out until it's back on.
-  The shop follows it in a later release.
+  Blister's packs of those cards leave the shop meanwhile, and the Anime Collection stops dealing the anime cards built
+  on them.
 
 - **More time for chains**: in duels between players, ending your turn with less than half of your turn clock left now
   tops it up to half for your opponent's turn, so a long turn no longer loses the duel on the first chain question

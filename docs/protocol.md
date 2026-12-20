@@ -851,7 +851,11 @@ visit (the game asks for the list on entering the shop). Status: confirmed.
 
 **Packs of printed cards (ours).** The same for pack 301 (Fusion Dimension, `yo3_data::added::PRINTED_PACKS`): `pack/301.y3a`
 with `name_id` 23122, `discription_id` 23123, `pack_image` `YO3_FUSION_1.png` (the launcher writes the Anime Collection's
-art under that name until the owner's), listed in `0x1C22` and sold whatever `anime-cards` says, at `pack-cost`. The
+art under that name until the owner's), listed in `0x1C22` and sold whatever `anime-cards` says, at `pack-cost`, while `more-cards` is on (#146: with it off a
+printed pack is all More cards, so it is neither listed nor sold, as the Anime Collection with anime cards off; the
+client has no sold-out or greyed state for a pack: `AddPack` (`0x48C790`) passes id, texts, picture, date, cost, `max`
+and `trade` only, and `shop.swf`'s labels have none. The Anime Collection then deals none of the anime cards built on More
+cards, `needs_more`). The
 DLL's redirect takes any pack id. **Status: confirmed live** (2026-12-19, headless client: first on the shelf with its
 description and the stand-in picture, bought for 100 BP with `sale_id` 301, opened a Predaplant shown with the pack's name).
 

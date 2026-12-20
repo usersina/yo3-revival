@@ -368,8 +368,10 @@ game never had. The host's `more-cards` setting, **on** by default, decides whet
   deck built on More cards at this level…"); a game NPC's level plays the client's own preset deck; an official deck
   leaves the Official tab. Today 10 custom levels, 8 game NPC levels and 11 of the 34 official decks retire; 98 levels
   and 21 official decks play stand-ins. Adding cards (`task cards:add`) writes the new cards' rows and decks too.
-- **Not yet** (the rest of #146): the packs holding More cards stay on sale (they are to show sold out). Leave the
-  setting on until that lands.
+- **The shop**: Blister's packs of printed cards are all More cards, so they leave the shelf and aren't sold (the
+  client has no sold-out or greyed state for a pack, [protocol](protocol.md)); the Anime Collection stays with anime
+  cards on but deals none of the cards built on More cards. `where` names the condition. The game's own packs, Trade
+  Card pools and the shop's rentals hold none.
 
 ## Infinite ATK and LP
 
