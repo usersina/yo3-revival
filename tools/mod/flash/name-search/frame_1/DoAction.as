@@ -124,6 +124,11 @@ function captions()
             t.setTextFormat(f);
             t.yo3Font = true;
          }
+         // Japanese and Korean faces are taller than the movie's own: a field left at its height cut the numbers' feet off.
+         if(t != undefined && t.textHeight + 4 > t._height)
+         {
+            t._height = t.textHeight + 4;
+         }
          k++;
       }
       i++;

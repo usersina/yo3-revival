@@ -17,6 +17,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **Kaiba Corporation's list of characters**: scrolling it fast with the mouse wheel no longer makes every name
   disappear (#147).
+- **The True Name**: in Japanese and Korean, the card list's ATK and DEF are no longer cut off at the bottom.
 
 ## v0.1.69 (2026-12-20)
 
