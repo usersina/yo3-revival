@@ -14,6 +14,8 @@ pub enum Refusal {
     Regulation,
     /// An anime-only added card (its CARD_Prop row) while the `anime-cards` setting is off: refused whatever the banlist.
     AnimeOnly(u16),
+    /// A More card (#146, its CARD_Prop row) while the `more-cards` setting is off: refused whatever the banlist.
+    More(u16),
 }
 
 /// The first anime-only added card (#75) in `deck`, when the anime card versions are off: such a card has no version
@@ -24,6 +26,19 @@ pub fn anime_only_card(world: &World, deck: &Deck) -> Option<u16> {
     }
     let anime_only = |row: &u16| world.added.cards.iter().any(|c| c.anime_only && c.row == *row);
     deck.cards().find(|row| anime_only(row))
+}
+
+/// The first More card (#146) in `deck`, when the server has More Cards off: refused whatever the banlist. The card
+/// stays the player's; turning the setting on again lets the deck duel.
+pub fn more_card(world: &World, deck: &Deck) -> Option<u16> {
+    if world.settings.now().more_cards {
+        return None;
+    }
+    deck.cards().find(|row| is_more(world, *row))
+}
+
+fn is_more(world: &World, row: u16) -> bool {
+    world.added.cards.iter().any(|c| c.row == row && c.more())
 }
 
 /// The main deck holds 40 to 60 cards, the extra and side decks under 16 (`0x51AC50`).
@@ -62,6 +77,9 @@ fn owns(world: &World, owned: &BTreeMap<u16, u32>, deck: &Deck) -> bool {
 pub fn check(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck: &Deck) -> Result<(), Refusal> {
     if let Some(row) = anime_only_card(world, deck) {
         return Err(Refusal::AnimeOnly(row));
+    }
+    if let Some(row) = more_card(world, deck) {
+        return Err(Refusal::More(row));
     }
     let Some(rules) = pick(world, regulation) else { return Ok(()) };
     if !sizes_fit(deck) || !in_their_decks(world, deck) {
@@ -105,6 +123,12 @@ pub fn explain(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck:
         let mut seen = vec![];
         for row in deck.cards().filter(|row| world.added.cards.iter().any(|c| c.anime_only && c.row == *row)) {
             if !seen.contains(&row) { seen.push(row); out.push(format!("{} {}", name(&row), crate::front::ANIME_ONLY_OFF)) }
+        }
+    }
+    if !world.settings.now().more_cards {
+        let mut seen = vec![];
+        for row in deck.cards().filter(|row| is_more(world, *row)) {
+            if !seen.contains(&row) { seen.push(row); out.push(format!("{} {}", name(&row), crate::front::MORE_OFF)) }
         }
     }
     let Some(rules) = pick(world, regulation) else { return cut(out) };

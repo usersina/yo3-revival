@@ -83,9 +83,9 @@ fn with_anime_cards_off_every_banlist_forbids_the_anime_only_cards() {
     let anime_only: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token).map(|c| c.cid).collect();
     let printed: Vec<u16> = added.cards.iter().filter(|c| !c.anime_only && !c.token).map(|c| c.cid).collect();
     assert!(!anime_only.is_empty() && !printed.is_empty());
-    let on = Added::parse(&added.render_for(true)).unwrap();
+    let on = Added::parse(&added.render_for(true, true)).unwrap();
     assert!(!on.anime_only_banned && extend_files(read, &on).unwrap().iter().all(|(n, _)| !n.starts_with("data/regulation/")));
-    let off = Added::parse(&added.render_for(false)).unwrap();
+    let off = Added::parse(&added.render_for(false, true)).unwrap();
     assert!(off.anime_only_banned && off.hash() != on.hash(), "another folder of files for the launcher");
     let out: HashMap<String, Vec<u8>> = extend_files(read, &off).unwrap().into_iter().collect();
     for id in 1..=20 {
@@ -100,6 +100,39 @@ fn with_anime_cards_off_every_banlist_forbids_the_anime_only_cards() {
         }
     }
     assert!(out.contains_key("data/regulation/3.y3r"), "Unlimited, which forbids nothing of its own, is written too");
+}
+
+#[test]
+fn with_more_cards_off_every_banlist_forbids_the_more_cards() {
+    // #146: the printed cards the game never had (the More pool) are Forbidden in every banlist while `more-cards` is
+    // off, as the anime-only cards are while anime cards are off; the anime-only cards and the game's own keep their
+    // limits. They stay in trunks and decks: nothing else changes.
+    let Some(ypk) = game() else { return };
+    let added = added();
+    let read = |n: &str| ypk.read(n).unwrap();
+    let more: Vec<u16> = added.cards.iter().filter(|c| c.more()).map(|c| c.cid).collect();
+    let anime_only: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token).map(|c| c.cid).collect();
+    assert!(more.len() > 2000, "{}", more.len());
+    let on = Added::parse(&added.render_for(true, true)).unwrap();
+    let off = Added::parse(&added.render_for(true, false)).unwrap();
+    assert!(off.more_banned && !off.anime_only_banned && off.hash() != on.hash(), "another folder of files for the launcher");
+    let out: HashMap<String, Vec<u8>> = extend_files(read, &off).unwrap().into_iter().collect();
+    for id in 1..=20 {
+        let name = format!("data/regulation/{id}.y3r");
+        let game = banlist(&ypk.read(&name).unwrap().expect("the game's banlist"));
+        let ours = out.get(&name).map_or_else(|| game.clone(), |b| banlist(b));
+        for &cid in &more {
+            assert_eq!(ours.limit(cid), 0, "banlist {id}: More card {cid}");
+        }
+        for &cid in anime_only.iter().chain(&[4007, 4342, 4966]) {
+            assert_eq!(ours.limit(cid), game.limit(cid), "banlist {id}: card {cid} keeps its limit");
+        }
+    }
+    // Both off: both pools Forbidden.
+    let both = Added::parse(&added.render_for(false, false)).unwrap();
+    let out: HashMap<String, Vec<u8>> = extend_files(read, &both).unwrap().into_iter().collect();
+    let unlimited = banlist(&out["data/regulation/3.y3r"]);
+    assert!(more.iter().chain(&anime_only).all(|&c| unlimited.limit(c) == 0));
 }
 
 #[test]

@@ -83,7 +83,10 @@ impl Api {
                 // An anime-only card (#75) while anime cards are off: given, but no duel takes a deck with it until they're on.
                 let anime_off = self.world.as_ref().is_some_and(|w| !w.settings.now().anime_cards
                     && w.added.cards.iter().any(|c| c.row == *row && c.anime_only));
-                let warning = if anime_off { ". It is an anime card: anime cards are off, so no duel takes a deck with it until a host turns them on" } else { "" };
+                let more_off = self.world.as_ref().is_some_and(|w| !w.settings.now().more_cards
+                    && w.added.cards.iter().any(|c| c.row == *row && c.more()));
+                let warning = if anime_off { ". It is an anime card: anime cards are off, so no duel takes a deck with it until a host turns them on" }
+                    else if more_off { ". It is a More card: More Cards are off, so no duel takes a deck with it until a host turns them on" } else { "" };
                 self.gifts().ok().and_then(|g| g.cards.iter().find(|c| c.row == *row).map(|c|
                     format!("gave {added} × {} (artwork {}, Konami id {}) to {player}: {total} beyond their starting cards now (shown at the next map visit){warning}", c.name, c.art, c.cid)))
             }

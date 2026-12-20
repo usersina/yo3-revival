@@ -775,6 +775,10 @@ pub const LINKED_TRADE: &str = "You can't trade or rent with an account that pla
 /// the card's name).
 pub const ANIME_ONLY_OFF: &str = "is an anime card: this server has anime cards off, so a deck with it can't duel. Take it out, or ask the host to turn anime cards on.";
 
+/// What a player is told when their deck holds a More card (#146) while the server has More Cards off (after the card's
+/// name).
+pub const MORE_OFF: &str = "is a More card: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
+
 pub fn chat_note(from: &str, text: &str) -> Message {
     let line = Message::record().with("from_id", Value::U32(0)).with("pname", Value::text(from))
         .with("chat_type", Value::U32(crate::banter::NOTE_CHAT)).with("chat_str", Value::text(text));
@@ -808,18 +812,18 @@ impl World {
         ids
     }
 
-    /// The added-cards file the launcher reads (anime cards on or off), with the players' banlists after the host's,
-    /// each with its name's text id.
-    pub fn added_render(&self, anime: bool) -> String {
+    /// The added-cards file the launcher reads (anime cards and More Cards on or off), with the players' banlists after
+    /// the host's, each with its name's text id.
+    pub fn added_render(&self, anime: bool, more: bool) -> String {
         let store = crate::player_banlists::locked(&self.player_banlists);
         if store.all().is_empty() {
-            return self.added.render_for(anime);
+            return self.added.render_for(anime, more);
         }
         let mut added = (*self.added).clone();
         let first = yo3_data::added::BANLIST_NAME_TEXT + added.banlists.len() as u32;
         let room = yo3_data::added::MAX_BANLISTS.saturating_sub(added.banlists.len());
         added.banlists.extend(store.all().iter().take(room).enumerate().map(|(i, l)| l.added(first + i as u32)));
-        added.render_for(anime)
+        added.render_for(anime, more)
     }
 
     /// The deck NPC level `id` plays now: a custom NPC's anime deck while the server has anime cards on, else its deck.

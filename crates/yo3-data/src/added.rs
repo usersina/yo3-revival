@@ -60,6 +60,12 @@ pub struct AddedCard {
 }
 
 impl AddedCard {
+    /// A More card (#146): a printed card the game never had, in play only while the server's `more-cards` setting is
+    /// on. Not an anime-only card (the Anime pool, `anime-cards`), nor a Token (no card a player holds).
+    pub fn more(&self) -> bool {
+        !self.anime_only && !self.token
+    }
+
     /// A Field Spell (kind 13 Spell, subtype 2 Field in `b` bits 16-18, as the game's own Field Spells have it): the game
     /// has no duel field picture (`data/field/<id>_1.png`) for it, so the launcher puts one in its folder.
     pub fn field_spell(&self) -> bool {
@@ -97,6 +103,11 @@ pub struct Added {
     /// engine's file; the server sets it in what it serves ([`Added::render_for`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anime_only_banned: bool,
+    /// The server has More Cards off (#146): its More cards ([`AddedCard::more`]) are Forbidden in every banlist the
+    /// launcher writes, as the anime-only cards are with [`anime_only_banned`](Self::anime_only_banned). Not in the
+    /// engine's file; the server sets it in what it serves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub more_banned: bool,
     /// Characters the game never had as NPCs (`engine/added/npcs/`), in the Kaiba Corporation slots past its 25.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub npcs: Vec<AddedNpc>,
@@ -597,13 +608,22 @@ fn hash_of(json: &str, own_parts: Option<u64>) -> String {
 }
 
 impl Added {
-    /// The file the server serves the launcher with anime cards on or off (`anime`): off, its anime-only cards are banned.
-    pub fn render_for(&self, anime: bool) -> String {
-        let banned = !anime && self.cards.iter().any(|c| c.anime_only && !c.token);
-        if banned == self.anime_only_banned {
+    /// The file the server serves the launcher with anime cards (`anime`) and More Cards (`more`, #146) on or off: off,
+    /// that pool's cards are banned.
+    pub fn render_for(&self, anime: bool, more: bool) -> String {
+        let anime_banned = !anime && self.cards.iter().any(|c| c.anime_only && !c.token);
+        let more_banned = !more && self.cards.iter().any(AddedCard::more);
+        if (anime_banned, more_banned) == (self.anime_only_banned, self.more_banned) {
             return self.render();
         }
-        Added { anime_only_banned: banned, ..self.clone() }.render()
+        Added { anime_only_banned: anime_banned, more_banned, ..self.clone() }.render()
+    }
+
+    /// The Konami ids of the cards the server bans now: the anime-only ones while anime cards are off, the More ones while
+    /// More Cards are off.
+    fn banned_cids(&self) -> Vec<u16> {
+        let banned = |c: &&AddedCard| !c.token && ((self.anime_only_banned && c.anime_only) || (self.more_banned && c.more()));
+        self.cards.iter().filter(banned).map(|c| c.cid).collect()
     }
 
     /// The file the server serves the launcher (and the launcher reads back).
@@ -1605,12 +1625,13 @@ pub fn with_texts(table: &[u8], texts: &[(u32, &str)]) -> Result<Vec<u8>, String
 }
 
 /// The game's banlists (`data/regulation/<id>.y3r`, 1 to 20) with the anime-only cards Forbidden, when the server has
-/// anime cards off ([`Added::anime_only_banned`]): each card's Konami id joins `card0`, the Forbidden list, which Edit Deck
+/// anime cards off ([`Added::anime_only_banned`]), and the More cards when it has More Cards off ([`Added::more_banned`]):
+/// each card's Konami id joins `card0`, the Forbidden list, which Edit Deck
 /// marks and the game's deck check (0x51A9A0) refuses. A banlist whose unlisted cards are allowed none
 /// (`addition_card` 0, the formats) already refuses them and is left alone.
 fn banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let banned: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token).map(|c| c.cid).collect();
-    if !added.anime_only_banned || banned.is_empty() {
+    let banned = added.banned_cids();
+    if banned.is_empty() {
         return Ok(vec![]);
     }
     let mut out = vec![];
@@ -1618,7 +1639,19 @@ fn banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Ve
         let name = format!("data/regulation/{id}.y3r");
         let Some(blob) = read(&name) else { continue };
         let mut rule = yo3_proto::decode_file(&blob).map_err(|e| format!("{name}: {e}"))?;
+        // A format (unlisted cards allowed none) may still list a banned card by name: it leaves the lists, and the
+        // format is written only then.
+        let mut struck = false;
+        for (_, v) in rule.fields.iter_mut().filter(|(k, _)| ["card1", "card2", "card3"].contains(&k.as_str())) {
+            let Some(bytes) = v.as_bytes() else { continue };
+            let kept: Vec<u8> = bytes.as_chunks::<2>().0.iter().filter(|c| !banned.contains(&u16::from_be_bytes(**c))).flatten().copied().collect();
+            if kept.len() != bytes.len() {
+                struck = true;
+                *v = yo3_proto::Value::Bin(kept);
+            }
+        }
         if rule.get("addition_card").and_then(yo3_proto::Value::as_u32).unwrap_or(3) == 0 {
+            if struck { out.push((name, yo3_proto::frame(&rule.encode()))) }
             continue;
         }
         let mut forbidden: Vec<u8> = rule.get("card0").and_then(yo3_proto::Value::as_bytes).map(<[u8]>::to_vec).unwrap_or_default();
@@ -1636,7 +1669,7 @@ fn banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Ve
 }
 
 /// The host's banlists ([`Added::banlists`]) as `data/regulation/<id>.y3r`, from the game's banlist 20's record; with
-/// the anime-only cards Forbidden too while the server bans them, as the game's own banlists ([`banlists`]).
+/// the anime-only and More cards Forbidden too while the server bans them, as the game's own banlists ([`banlists`]).
 fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
     if added.banlists.is_empty() {
         return Ok(vec![]);
@@ -1644,7 +1677,7 @@ fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
     let name = "data/regulation/20.y3r";
     let template = read(name).ok_or_else(|| format!("the game has no {name}"))?;
     let template = yo3_proto::decode_file(&template).map_err(|e| format!("{name}: {e}"))?;
-    let banned: Vec<u16> = if added.anime_only_banned { added.cards.iter().filter(|c| c.anime_only && !c.token).map(|c| c.cid).collect() } else { vec![] };
+    let banned = added.banned_cids();
     Ok(added.banlists.iter().map(|b| {
         let mut b = b.clone();
         if b.default_limit != 0 {
@@ -1757,6 +1790,14 @@ mod tests {
             assert_eq!(texts.get(&BANLIST_NAME_TEXT).map(String::as_str), Some("Goat"), "{lang}");
         }
         assert_eq!(Added::parse(&added.render()).unwrap(), added, "served and read back");
+        // #146: with More Cards off, a printed added card joins Forbidden instead; a Token never.
+        let cards = vec![quasar(3), AddedCard { cid: 31, a: 31 | 400 << 14 | 400 << 23, token: true, ..quasar(4) }];
+        let more = Added { first_row: 3, cards, more_banned: true, banlists: added.banlists.clone(), ..Default::default() };
+        let out: HashMap<String, Vec<u8>> = extend_files(|n| files.get(n).cloned(), &more).unwrap().into_iter().collect();
+        let rule = yo3_proto::decode_file(&out["data/regulation/21.y3r"]).unwrap();
+        let list = |k: &str| rule.get(k).and_then(yo3_proto::Value::as_bytes).unwrap().as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect::<Vec<_>>();
+        assert_eq!(list("card0"), [12, 30], "the More card, not the Token");
+        assert_eq!(Added::parse(&more.render()).unwrap(), more, "served and read back");
     }
 
     #[test]

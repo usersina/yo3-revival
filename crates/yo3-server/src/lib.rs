@@ -817,7 +817,8 @@ pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::pa
     };
     let world = world(&cfg, 0, 0)?;
     let settings = settings::Live::open(data_dir.map(|d| d.join("settings.json")).as_deref(), world.banlists.clone())?;
-    Ok(world.added_render(settings.now().anime_cards))
+    let now = settings.now();
+    Ok(world.added_render(now.anime_cards, now.more_cards))
 }
 
 /// How long a user event waits between two of its rounds: the winners get through the result screens to the lobby.

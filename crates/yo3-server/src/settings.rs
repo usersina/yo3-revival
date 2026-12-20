@@ -92,6 +92,9 @@ pub const REGISTRY: &[Setting] = &[
         the client could not show right keep theirs: docs/playing.md). A game that started before a change cannot duel \
         until it is restarted (Play again)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel,
         default: || json!("off") },
+    Setting { name: "more-cards", help: "The printed cards the game never had are in play (#146; off: they stay in trunks and decks but are \
+        Forbidden in every banlist, and Select Deck refuses a deck with one). Edit Deck shows the change after Play again", kind: Kind::Choice(&["off", "on"]),
+        applies: Applies::NextDuel, default: || json!("on") },
     Setting { name: "revival-rule", help: "How far revival reaches past \"must first be properly Summoned\" (Fusion, Synchro, Ritual \
         monsters...): official (the official ruling); ignoring-means-all (a card that Special Summons \"ignoring its Summoning \
         conditions\", such as Illusion Gate, ignores that too); graveyard-is-graveyard (any revival from the Graveyard or \
@@ -272,6 +275,8 @@ pub struct Settings {
     pub start_lp: u32,
     /// Duels play the reviewed anime card versions (issue #60).
     pub anime_cards: bool,
+    /// The printed cards the game never had are in play (#146: the More pool).
+    pub more_cards: bool,
     /// Destiny Draw, in NPC duels and between players (issue #71).
     pub destiny_draw: bool,
     /// Debug duels' `!dev` commands for admins (issue #104).
@@ -345,6 +350,7 @@ impl Settings {
             login_regulation: regulation(&text("login-regulation"), banlists)?,
             start_lp: number("start-lp"),
             anime_cards: text("anime-cards") == "on",
+            more_cards: text("more-cards") == "on",
             destiny_draw: text("destiny-draw") == "on",
             debug_duels: text("debug-duels") == "on",
             debug_duels_count: text("debug-duels-count") == "on",
@@ -601,6 +607,7 @@ mod tests {
         assert_eq!((now.turn_seconds, now.total_seconds), (crate::clock::DEFAULT_TURN, crate::clock::DEFAULT_TOTAL));
         assert_eq!(now.limits, Limits::default());
         assert!(!now.anime_cards, "the anime card versions are off until a host turns them on");
+        assert!(now.more_cards, "the cards the game never had are in play until a host turns them off (#146)");
         assert_eq!(now.revival_rule, crate::engine::Revival::GraveyardIsGraveyard, "any revival from the Graveyard until a host changes it");
         assert!(!now.defense_summons, "Normal Summons are in Attack Position until a host turns the anime's rule on");
         for s in REGISTRY {

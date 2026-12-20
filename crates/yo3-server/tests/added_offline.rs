@@ -14,7 +14,7 @@ fn the_added_cards_built_offline_follow_the_servers_data_folder() {
     if !game.join("yo3.exe").is_file() || !engine.join("added-cards.json").is_file() { eprintln!("no game or added cards; skipping"); return }
     let added = yo3_data::added::Added::load(&engine).unwrap();
     let fresh = yo3_server::added_cards_offline(&game, None).unwrap();
-    assert_eq!(fresh, added.render_for(false), "a server not made yet: anime cards off, no players' banlists");
+    assert_eq!(fresh, added.render_for(false, true), "a server not made yet: anime cards off, no players' banlists");
     assert_eq!(serde_json::from_str::<Value>(&fresh).unwrap()["anime_only_banned"], true);
 
     let dir = std::env::temp_dir().join(format!("yo3-added-offline-{}", std::process::id()));

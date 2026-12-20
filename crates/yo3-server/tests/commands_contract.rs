@@ -698,6 +698,34 @@ fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
     assert!(!said(&mut c).contains("anime card"), "with anime cards on, the anime check passes");
 }
 
+/// A More card (#146: a printed card the game never had, here Card Advance) while the server has More Cards off: Select
+/// Deck refuses the deck whatever the banlist, and the chat names the card and why. On, the default, the check passes.
+#[test]
+fn a_deck_with_a_more_card_is_refused_while_more_cards_are_off() {
+    use yo3_data::added::{Added, AddedCard};
+    let advance = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: "text".into(),
+        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, note: String::new() };
+    let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![advance], ..Default::default() }), ..world() });
+    s.world.settings.set("login-regulation", "Unlimited").unwrap();
+    let deck: Vec<u16> = (1..=20).chain(1..=19).chain([21]).collect();
+    let said = |c: &mut Client| c.pushed().iter().flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(|v| v.as_str())).collect::<Vec<_>>().join("\n");
+    let d = directory();
+    let mut c = s.join_from(&d, addr(1));
+    let id = npc_duel(&mut c);
+    c.pushed();
+    pick(&mut c, id, "Advance", &deck);
+    assert!(!said(&mut c).contains("More card"), "More Cards are on by default");
+    s.world.settings.set("more-cards", "off").unwrap();
+    let mut c = s.join_from(&d, addr(1));
+    let id = npc_duel(&mut c);
+    c.pushed();
+    assert_eq!(pick(&mut c, id, "Advance", &deck), 0x22CB, "refused");
+    let line = said(&mut c);
+    assert!(line.contains("Card Advance is a More card: this server has More Cards off, so a deck with it can't duel."), "{line}");
+    let starter: Vec<u16> = (1..=20).chain(1..=20).collect();
+    assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CA, "a deck without it is fine");
+}
+
 #[test]
 fn debug_commands_are_for_admins_and_the_owners_key_accounts_not_for_anyone_on_this_pc() {
     // "Loopback is not admin" (#111): another local user, or a reverse proxy, also connects from 127.0.0.1. `!dev` is

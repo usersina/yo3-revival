@@ -12,6 +12,7 @@ The first is **Shooting Quasar Dragon** (#75). This guide is for whoever adds th
 - [Its picture](#its-picture)
 - [Its anime version](#its-anime-version)
 - [Anime-only cards](#anime-only-cards)
+- [More cards: the setting](#more-cards-the-setting)
 - [Infinite ATK and LP](#infinite-atk-and-lp)
 - [Give it to players](#give-it-to-players)
 - [Which cards to add](#which-cards-to-add)
@@ -331,6 +332,23 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
   engine loads it only with the setting on.
 - **Review it like an anime version**: its script is the community's reconstruction of what the anime showed; a card
   whose anime text is unknown waits. Test it with `Scenario::start_anime` or `start_anime_field`.
+
+## More cards: the setting
+
+Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the
+game never had. The host's `more-cards` setting, **on** by default, decides whether they are in play, the way
+`anime-cards` decides it for the anime-only ones.
+
+- **With it off** the server tells the launcher (`more_banned` in `/web/added-cards`), and the launcher writes them into
+  the Forbidden list of every banlist the game has, Unlimited too. A format banlist (unlisted cards allowed none) that
+  still names one by id, as banlist 4 names Masked Beast Des Gardius, has it struck from its lists. Edit Deck shows
+  them Forbidden after the next PLAY.
+- **Nothing is deleted.** They stay in trunks and decks, and a deck holding one is refused at Select Deck (Auto Duel,
+  NPC duels, hosted duels, events) whatever the banlist, with a chat line: "Card Advance is a More card: this server
+  has More Cards off, so a deck with it can't duel." `give-cards` gives one and says so. Turning the setting on again
+  restores everything.
+- **Not yet** (the rest of #146): NPC and official decks still play their More cards with the setting off, the era
+  packs stay on sale, and Revival Season keeps its rows for them. Leave the setting on until those land.
 
 ## Infinite ATK and LP
 
