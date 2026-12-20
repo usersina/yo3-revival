@@ -125,6 +125,14 @@ fn slant(r: Rectangle, lean: f32) -> Path {
 /// fixed width.
 pub fn text_width(content: &str, size: f32, font: Font) -> f32 {
     use iced::advanced::text::Paragraph as _;
+    // The skin's own fonts, as the window loads them at start: measured before (a test, the first frame) Barlow was
+    // missing and the machine's fonts stood in, so a "★" came out as a wide emoji on a PC with few fonts. Loading the
+    // same bytes again is skipped.
+    static LOADED: std::sync::Once = std::sync::Once::new();
+    LOADED.call_once(|| {
+        let mut fonts = iced::advanced::graphics::text::font_system().write().expect("the font system");
+        for font in FONTS { fonts.load_font(std::borrow::Cow::Borrowed(font)); }
+    });
     let paragraph = <<Renderer as iced::advanced::text::Renderer>::Paragraph>::with_text(iced::advanced::text::Text {
         content, bounds: iced::Size::INFINITE, size: Pixels(size), line_height: text::LineHeight::default(), font,
         align_x: text::Alignment::Left, align_y: iced::alignment::Vertical::Top, shaping: canvas::Text::default().shaping, wrapping: text::Wrapping::None,
