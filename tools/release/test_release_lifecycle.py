@@ -258,11 +258,12 @@ class ReleaseLifecycle(unittest.TestCase):
 
     def test_gh_transport_reads_every_page_and_downloads_asset_contents(self):
         api = lifecycle.GitHub(REPO)
-        with patch.object(subprocess, "check_output", return_value='[[{"id":1}],[{"id":2}]]') as run:
-            self.assertEqual(api.list(f"/repos/{REPO}/releases"), [{"id": 1}, {"id": 2}])
-            args = run.call_args.args[0]
-            self.assertIn("--paginate", args)
-            self.assertIn("--slurp", args)
+        full = json.dumps([{"id": i} for i in range(100)])
+        with patch.object(subprocess, "check_output", side_effect=[full, '[{"id":100}]']) as run:
+            self.assertEqual(api.list(f"/repos/{REPO}/releases"), [{"id": i} for i in range(101)])
+            pages = [call.args[0][2] for call in run.call_args_list]
+            self.assertEqual(pages, [f"/repos/{REPO}/releases?per_page=100&page=1", f"/repos/{REPO}/releases?per_page=100&page=2"])
+            self.assertFalse(any("--slurp" in call.args[0] for call in run.call_args_list), "gh 2.46 has no --slurp")
         with patch.object(subprocess, "check_output", return_value=json.dumps({"version": "v0.1.10"})) as run:
             self.assertEqual(api.asset(110), {"version": "v0.1.10"})
             self.assertIn("Accept: application/octet-stream", run.call_args.args[0])
@@ -292,7 +293,7 @@ elif "application/octet-stream" in " ".join(args):
     print(json.dumps(state["blobs"][args[1].rsplit("/", 1)[1]]))
 else:
     value = state["data"][args[1].split("?")[0]]
-    print(json.dumps([value] if "--slurp" in args else value))
+    print(json.dumps(value))
 ''')
                 executable.chmod(0o700)
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], GITHUB_REPOSITORY=REPO,

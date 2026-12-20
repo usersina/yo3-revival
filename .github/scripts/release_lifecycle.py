@@ -33,10 +33,16 @@ class GitHub:
         return json.loads(self.request(path))
 
     def list(self, path):
-        pages = json.loads(self.request(path + "?per_page=100", "--paginate", "--slurp"))
-        if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
-            raise ValueError(f"Expected paginated lists: {path}")
-        return [item for page in pages for item in page]
+        # Page by page rather than `--paginate --slurp`: --slurp needs gh 2.48, and the runner's Ubuntu gh is 2.46.
+        items, page = [], 1
+        while True:
+            batch = json.loads(self.request(f"{path}?per_page=100&page={page}"))
+            if not isinstance(batch, list):
+                raise ValueError(f"Expected a list: {path}")
+            items += batch
+            if len(batch) < 100:
+                return items
+            page += 1
 
     def asset(self, asset_id):
         return json.loads(self.request(f"/repos/{self.repo}/releases/assets/{int(asset_id)}",
