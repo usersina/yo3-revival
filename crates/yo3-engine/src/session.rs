@@ -478,6 +478,17 @@ impl Session {
             } else if kind == msg::CHAIN_END {
                 self.chain.clear();
                 self.solving = None;
+            } else if kind == msg::ANNOUNCE_NUMBER {
+                // The card asking, as a card name declaration says it: `by` its Konami id, `by_code` the passcode it
+                // plays as (Card Advance's question is answered for the player, the server's translator).
+                let by = self.solving.or(self.chain.last().copied());
+                let cards = self.cards.borrow();
+                if let Some(code) = by {
+                    if let Some(cid) = self.prints.cid(&cards, code).filter(|c| *c != 0) {
+                        m["by"] = json!(cid);
+                    }
+                    m["by_code"] = json!(cards.alias(code).filter(|a| *a != 0).unwrap_or(code));
+                }
             } else if kind == msg::ANNOUNCE_CARD {
                 let player = m["player"].as_u64().unwrap_or(0) as u8 & 1;
                 // The card resolving, else the one being activated (The True Name declares as it is activated): `by`,

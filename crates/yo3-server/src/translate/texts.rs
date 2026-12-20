@@ -595,6 +595,27 @@ pub(super) fn declare_name_words(lang: u32, by: bool) -> &'static str {
     }
 }
 
+/// The ordering window's one line (cards on the Deck, dragged into order; the first rank goes on top, or, for the
+/// bottom of the Deck, the last slot goes lowest).
+pub(super) fn sort_words(lang: u32, bottom: bool) -> &'static str {
+    match (lang, bottom) {
+        (0, false) => "カードをドラッグして並べ替え：1番がデッキの一番上になります。",
+        (0, true) => "カードをドラッグして並べ替え：最後のカードがデッキの一番下になります。",
+        (2, false) => "Ziehe die Karten in ihre Reihenfolge: Karte 1 kommt oben aufs Deck.",
+        (2, true) => "Ziehe die Karten in ihre Reihenfolge: die letzte kommt ganz unter das Deck.",
+        (3, false) => "Faites glisser les cartes dans l'ordre : la carte 1 va sur le dessus du Deck.",
+        (3, true) => "Faites glisser les cartes dans l'ordre : la dernière va tout en bas du Deck.",
+        (4, false) => "Trascina le carte nell'ordine: la carta 1 va in cima al Deck.",
+        (4, true) => "Trascina le carte nell'ordine: l'ultima va in fondo al Deck.",
+        (5, false) => "Arrastra las cartas en orden: la carta 1 va encima del Deck.",
+        (5, true) => "Arrastra las cartas en orden: la última va al fondo del Deck.",
+        (6, false) => "카드를 드래그해서 순서를 정하세요: 1번 카드가 덱 맨 위로 갑니다.",
+        (6, true) => "카드를 드래그해서 순서를 정하세요: 마지막 카드가 덱 맨 아래로 갑니다.",
+        (_, false) => "Drag the cards into order: card 1 goes on top of the Deck.",
+        (_, true) => "Drag the cards into order: the last one goes to the very bottom of the Deck.",
+    }
+}
+
 /// How many characters fit on one of the Select dialog's labels (one line; live, 57 of Pyramid Energy's 61 showed).
 pub(super) const LABEL_CHARS: usize = 56;
 

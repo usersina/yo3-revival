@@ -183,13 +183,29 @@ impl Translator {
             // the Deck (25, Big Eye). The card list orders the picks itself (dlg_cardlist.swf: a badge per click, a
             // second click takes it back; kind 6 needs all of them), and each card's rank answers the engine.
             // One card on the Deck is shown too (Card Advance with 1 declared): the player chose to look at it.
+            // Cards on the Deck are dragged into order in the list (each slot's badge is its rank): one line saying so,
+            // which slot goes where (the game's two lines, its text and the count, overflowed the window's one-line box).
             Ask::SortChain(sort) | Ask::SortCard(sort) if sort.cards.len() >= 2 || matches!(ask, Ask::SortCard(_)) && !sort.cards.is_empty() => {
                 let n = sort.cards.len() as u64;
-                let text = if matches!(ask, Ask::SortCard(_)) { text::SORT } else { text::SELECT_EFFECT };
-                let out = self.card_list(&CardList { selects: sort.cards.clone(), min: n, max: n, cancelable: false }, Some(text));
+                let list = CardList { selects: sort.cards.clone(), min: n, max: n, cancelable: false };
+                let out = if matches!(ask, Ask::SortCard(_)) {
+                    let mut out = vec![];
+                    let words = self.text(&mut out, texts::sort_words(self.lang, deck_bottom(&sort.cards)));
+                    out.extend(self.card_list_lines(&list, None, Some(vec![entry::TEXT | words])));
+                    out
+                } else {
+                    self.card_list(&list, Some(text::SELECT_EFFECT))
+                };
                 self.pending = Some(m.clone());
                 self.picks.clear();
                 Prompt::Client(out)
+            }
+            // Card Advance's "look at up to 5": the most for the player, straight to ordering them (the number window
+            // had no words, and fewer never helps).
+            Ask::Number(n) if m["by_code"].as_u64() == Some(CARD_ADVANCE) && !n.options.is_empty() => {
+                self.hint = 0;
+                let most = n.options.iter().enumerate().max_by_key(|(_, o)| **o).map_or(0, |(i, _)| i);
+                Prompt::Answer(Response::Number(most as u64).json())
             }
             Ask::Race(_) | Ask::Attrib(_) | Ask::Number(_) | Ask::CardName(_) => {
                 let hint = std::mem::take(&mut self.hint);
@@ -730,6 +746,12 @@ impl Translator {
     /// needed (Brionac's several, #90: the other kinds drew a Set card blank and unclickable); no pick is needed to
     /// close it, so a forced choice closed with fewer than its picks asks again.
     pub(super) fn card_list(&mut self, list: &CardList, text: Option<u32>) -> Vec<Message> {
+        self.card_list_lines(list, text, None)
+    }
+
+    /// [`card_list`](Self::card_list) with the window's line given as its entries (`lines`), in place of the text and
+    /// the count the list would say.
+    pub(super) fn card_list_lines(&mut self, list: &CardList, text: Option<u32>, lines: Option<Vec<u32>>) -> Vec<Message> {
         let engine_order = &list.selects;
         let mut order: Vec<usize> = (0..engine_order.len()).collect();
         order.sort_by_key(|&i| self.field_order(&engine_order[i], i));
@@ -767,12 +789,12 @@ impl Translator {
         // A list that needs several picks says how many (min == max here): the hint alone left a player of Magical Hats
         // with one card marked and no hint that a second one decides.
         let several = list.min >= 2 && max >= 2;
-        let entries: Vec<u32> = match (text, several) {
+        let entries: Vec<u32> = if let Some(lines) = lines { lines } else { match (text, several) {
             (Some(text), true) => vec![entry::TEXT | text, entry::LINE_BREAK, entry::TEXT | text::SELECT_COUNT, entry::NUMBER | max],
             (None, true) => vec![entry::TEXT | text::SELECT_COUNT, entry::NUMBER | max],
             (Some(text), false) => vec![entry::TEXT | text],
             (None, false) => vec![],
-        };
+        } };
         if !entries.is_empty() {
             out.extend(message(&entries));
         }
@@ -1272,4 +1294,10 @@ pub fn echo_line(name: &str) -> String {
         previous = Some(c);
     }
     out
+}
+
+/// Whether cards to order are the bottom of a Deck (Duel.SortDeckbottom: the engine lists them from the bottom up, the
+/// first at sequence 0), not its top (listed from the top down). There the last slot goes lowest.
+pub(super) fn deck_bottom(cards: &[Loc]) -> bool {
+    cards.len() >= 2 && cards[0].sequence == 0 && cards.windows(2).all(|w| w[0].sequence < w[1].sequence)
 }

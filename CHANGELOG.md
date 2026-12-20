@@ -25,6 +25,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **More in Edit Deck**: cards the game never had now say so with a More pill beside their tags, in the card panel and
   on the deck's cards, and Filter by Tag has a More button to list just them.
 
+- **Card Advance**: no more empty number window first. It looks at the most cards it can (5) and goes straight to
+  ordering them, and the ordering window now says in one line that you drag the cards and which one ends up on top
+  (or, for cards going to the bottom of the Deck, which ends up lowest).
 - **More time for chains**: in duels between players, ending your turn with less than half of your turn clock left now
   tops it up to half for your opponent's turn, so a long turn no longer loses the duel on the first chain question
   after it. The duel's total clock is unchanged.

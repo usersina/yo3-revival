@@ -2400,7 +2400,10 @@ Eye, Gishki Chain, Fruits of Kozaky's Studies) are the player's. The card list o
 (`dlg_cardlist.swf`: `onCardClick` pushes the clicked position and draws a badge 1..N, a second click takes it back,
 and it decides at `selMax` picks), so the server opens it as kind 6 (all of max) with every card and "Select the cards
 you wish to return to the Deck in order of your choice." (245) or, for chain links, "Select effect to activate." (276),
-plus "Select %d card(s).". The picks arrive in click order (`7 {index}` each, `0x4C74F0`); card `picks[k]` gets rank
+plus "Select %d card(s)." Since 2026-12-20 cards on the Deck say one line of our own instead (two overflowed the
+window's one-line box): "Drag the cards into order: card 1 goes on top of the Deck.", or for its bottom
+(Duel.SortDeckbottom, which lists them from sequence 0 up) "the last one goes to the very bottom of the Deck."; live, the
+window shows the badges 1..N from the start and a card dragged onto another slot takes it, the others shifting. The picks arrive in click order (`7 {index}` each, `0x4C74F0`); card `picks[k]` gets rank
 k, the core's answer being one byte per card, its rank, with no count before them (playerop.cpp SortCard,
 processor.cpp: rank 0 the Deck's top or chain link 1). Anything but each card once keeps the engine's order. Live: Big
 Eye's five cards, the first click came up as the next draw.
@@ -2489,7 +2492,10 @@ it over). Status: confirmed by `destiny_draw.rs` and `pvp_contract.rs`; live in 
 **Numbers.** The number dialog (`0x4C6430`: max `param3 >> 24`, step and min 4 bits each, format 302 thousands / 303
 hundreds / else ones; `NumberSprite` to five figures) says "Declare monster level." (280) only after the Level hint
 (HINTMSG_LVRANK 567, Reasoning): EDOPro's Duel.AnnounceLevel is an alias of AnnounceNumberRange, and the client's
-other cards declare counts and die rolls with it (Big Eye, Ancient Telescope, Card Trooper, Sixth Sense).
+other cards declare counts and die rolls with it (Big Eye, Ancient Telescope, Card Trooper, Sixth Sense). The engine
+program adds `by` (the Konami id) and `by_code` (the passcode it plays as) of the card asking, as for a card name; Card
+Advance's "look at up to 5" (`by_code` 52112003) is answered by the server with the most, so the player goes straight to
+ordering (status: confirmed live 2026-12-20, the number window no longer shows).
 
 **What the dialogs can't do in one window, and the steps that do it** (`dlg_selstand.swf`, `dlg_seltype.swf`, `0x4C5E50`,
 `0x4C5B50`, `0x4C6430`): the position dialog has two buttons, face-up attack and face-up or face-down defense; the type

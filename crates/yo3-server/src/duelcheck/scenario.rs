@@ -498,6 +498,16 @@ impl Scenario {
         Some(out)
     }
 
+    /// The answer the translator gives `seat`'s pending prompt by itself (no window for the player), or None when it
+    /// asks the player.
+    pub fn own_answer(&mut self, seat: usize) -> Option<Json> {
+        let p = self.prompt().clone();
+        match self.views[seat].0.prompt(&p) {
+            crate::translate::Prompt::Answer(a) => Some(a),
+            _ => None,
+        }
+    }
+
     /// The card list of a choice `windows` opened for `seat` to pick by clicks (`Translator::list_instead`, as shown
     /// where clicks can't pick; the field's right-click opened it before 2026-12-11): its messages (the client's model fed
     /// them and checked), or None.

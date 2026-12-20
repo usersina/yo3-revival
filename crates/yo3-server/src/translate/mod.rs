@@ -142,6 +142,8 @@ const MARK_TARGET: u32 = 8;
 /// attack". A guess, like the others.
 const MARK_LOCKED: u32 = 4;
 const SWORDS_OF_REVEALING_LIGHT: u16 = 4354;
+/// Card Advance's passcode: its "look at up to 5" is answered for the player (`by_code`, the engine's).
+const CARD_ADVANCE: u64 = 52112003;
 /// EDOPro's counter ids (strings.conf, less COUNTER_NEED_ENABLE) by the client's counter kinds of the same name:
 /// Spell, Wedge, Bushido, Psychic, Shine, Crystal, Morph, Venom, Genex, A-, Worm, Black Feather, Hyper-Venom,
 /// Spellstone ("Magical Stone", **guess**), Flower, Fog, Clock, D, Junk, Gate, Plant, Guard, Dragonic, Ocean,
@@ -1063,6 +1065,15 @@ impl Translator {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sort_of_the_decks_bottom_is_told_from_its_top_by_the_order_the_engine_lists_them() {
+        let at = |seqs: &[u64]| seqs.iter().map(|&s| Loc { location: 1, sequence: s, ..Loc::default() }).collect::<Vec<_>>();
+        assert!(prompts::deck_bottom(&at(&[0, 1, 2])), "the bottom, listed from the bottom up");
+        assert!(!prompts::deck_bottom(&at(&[34, 33, 32, 31, 30])), "the top, listed from the top down");
+        assert!(!prompts::deck_bottom(&at(&[2, 1, 0])), "a whole Deck from its top");
+        assert!(!prompts::deck_bottom(&at(&[0])), "one card has no order");
+    }
 
     #[test]
     fn a_field_spell_without_a_field_picture_shows_the_plain_board() {

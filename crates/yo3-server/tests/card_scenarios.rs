@@ -1033,3 +1033,29 @@ fn a_trap_monster_with_no_zone_to_go_back_to_goes_to_the_graveyard() {
     assert_eq!(s.count(0, "grave", apophis), 1, "Apophis isn't in its owner's Graveyard: {}", s.context());
     clean(&s);
 }
+
+/// Card Advance asks how many cards to look at (1 to 5) before ordering them: the translator answers the most for the
+/// player, who goes straight to ordering the top cards (the number window had no words and looking at fewer never helps).
+#[test]
+fn card_advance_looks_at_five_without_asking_how_many() {
+    let Some(dir) = engine_dir() else { return };
+    let advance = card("Card Advance");
+    let field = yo3_server::engine::Spawn::parse_list(&format!("0:hand:{advance}")).expect("the field");
+    let mut s = Scenario::start_field(&dir, 7, 8000, [(&[WARWOLF; 40], &[]), (&[WARWOLF; 40], &[])], &field).expect("the duel starts");
+    s.run_to(&[Activate(advance)], |p| p["type"] == yo3_ocg::msg::ANNOUNCE_NUMBER).expect("Card Advance resolves");
+    assert_eq!(s.prompt()["type"], yo3_ocg::msg::ANNOUNCE_NUMBER, "{}", s.context());
+    assert_eq!(s.prompt()["by"], advance, "the question names the card asking: {}", s.prompt());
+    let answer = s.own_answer(0).expect("answered without a window");
+    let options = s.prompt()["options"].as_array().unwrap().clone();
+    let picked = &options[answer["value"].as_u64().unwrap() as usize];
+    assert_eq!(picked, 5, "the most cards: {answer} of {options:?}");
+    s.respond(answer).unwrap();
+    assert_eq!(s.prompt()["type"], yo3_ocg::msg::SORT_CARD, "{}", s.context());
+    let window = s.windows(0).expect("the ordering window");
+    // One line that fits the window's one-line box (two lines were cut off), saying the cards are dragged and which
+    // slot ends on top: the engine puts the first rank on top.
+    let lines: Vec<String> = window.iter().filter(|m| m.get("duelRequestName") == Some(&yo3_proto::Value::U32(0x7A12)))
+        .filter_map(|m| m.get("text")?.as_str()).collect();
+    assert_eq!(lines, ["Drag the cards into order: card 1 goes on top of the Deck."], "{window:?}");
+    clean(&s);
+}
