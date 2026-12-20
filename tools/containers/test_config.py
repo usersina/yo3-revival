@@ -25,7 +25,8 @@ class DeploymentConfig(unittest.TestCase):
             self.assertIn('no-new-privileges:true',service['security_opt'])
             self.assertEqual(set(service['tmpfs'][0].split(',')[1:]),{'noexec','nosuid','nodev'})
         game=next(v for v in server['volumes'] if v['target']=='/game')
-        self.assertTrue(game['read_only']);self.assertFalse(game['bind']['create_host_path'])
+        # Compose 2.x leaves a false create_host_path out of its JSON: missing is false for a long-syntax bind
+        self.assertTrue(game['read_only']);self.assertFalse(game.get('bind',{}).get('create_host_path',False))
         self.assertFalse(any(v['target'] in ['/var/lib/yo3','/game','/var/run/docker.sock'] for v in dashboard['volumes']))
         socket=next(v for v in dashboard['volumes'] if v['target']=='/run/yo3-dashboard')
         self.assertTrue(socket['read_only'])
