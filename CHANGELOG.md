@@ -42,6 +42,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The Flower Cardians**: 23 cards, the hanafuda monsters that draw, show and summon each other, up to Flower Cardian
   Lightflare, with Super Koi Koi, Flower Gathering, Flower Stacking, Recardination, Super All In! and Fraud Freeze. They
   are in the Synchro Dimension pack.
+- **Celina's Lunalights**: 22 cards, the Beast-Warriors that search, revive and fuse each other, from Gold Leo and
+  Silver Hound to Lunalight Leo Dancer and Liger Dancer, with Lunalight Fusion and their Spells and Traps. They are in
+  the Fusion Dimension pack. Lunalight Wolf and Tiger are left out: the game can't show Pendulum Monsters.
 - **Transaction Rollback's anime version** no longer stops the duel when another Transaction Rollback is in the
   Graveyard it looks at.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could

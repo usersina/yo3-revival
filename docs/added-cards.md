@@ -624,6 +624,13 @@ What each rule brought, and what it left out:
   3000; anime: 3000 damage) and Super All In! (halves the LP) keep ∞ (`tests/infinite_lp.rs`). Tested in
   `tests/flower_cardian.rs` (6 scenarios). No Revival Season limits. They join the Synchro Dimension pack (302;
   Lightflare Ultra).
+- **After 5D's, batch 12 (2026-12-21):** Celina's Lunalights (ARC-V): every card named "Lunalight" or naming them, 23 as
+  rows 8807-8829 ("Post-5D's batch 12: Celina's Lunalight (ARC-V)"), the Lunalight Token among them; the game already
+  knew 18 of them by their Konami ids. Lunalight Wolf and Lunalight Tiger are Pendulum Monsters: left out. Black Sheep's
+  Fusion Material search also takes a Lunalight Pendulum from the Extra Deck, which never has one here; its Graveyard
+  half works. The five scripts the card tool flags for a first card unchecked read their own targets: no override.
+  Lunalight Masquerade widens Fusion Materials (`tests/material_search.rs`). Tested in `tests/lunalight.rs` (5
+  scenarios). No ∞ cases and no Revival Season limits. They join the Fusion Dimension pack (301; Leo Dancer Ultra).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

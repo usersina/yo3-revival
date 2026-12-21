@@ -1078,8 +1078,8 @@ pub const PRINTED_PACK_TEXTS: [std::ops::Range<u32>; 2] = [23122..23130, 23208..
 
 /// The packs of printed cards, one per anime era.
 pub const PRINTED_PACKS: [PrintedPack; 6] = [PrintedPack { id: 301, name_text: 23122, desc_text: 23123, name: "Fusion Dimension",
-    description: "Cards printed after 5D's: Sora's Frightfurs, Yuri's Predaplants and Zuzu's Melodious, the Fusion decks of the ARC-V anime.",
-    image: "YO3_FUSION_1.png", released: "2026-12-19 00:00:00", notes: &["Post-5D's batch 1:", "Post-5D's batch 2:", "Post-5D's batch 3:"] },
+    description: "Cards printed after 5D's: Sora's Frightfurs, Yuri's Predaplants, Zuzu's Melodious and Celina's Lunalights, the Fusion decks of the ARC-V anime.",
+    image: "YO3_FUSION_1.png", released: "2026-12-19 00:00:00", notes: &["Post-5D's batch 1:", "Post-5D's batch 2:", "Post-5D's batch 3:", "Post-5D's batch 12:"] },
     PrintedPack { id: 302, name_text: 23124, desc_text: 23125, name: "Synchro Dimension",
     description: "Cards printed after 5D's: Yugo's Speedroids, Rin's Windwitches, Gong's Superheavy Samurai, Shinji's Battlewasps and the Flower Cardians, the Synchro decks of the ARC-V anime.",
     image: "YO3_SYNCHRO_1.png", released: "2026-12-21 00:00:00", notes: &["Post-5D's batch 4:", "Post-5D's batch 5:", "Post-5D's batch 6:", "Post-5D's batch 11:"] },

@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1074 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1081 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -978,6 +978,13 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Lost Wind | 511247005 |  |
 | Lullaby of Obedience | 511000168 |  |
 | Lumenize | 511027294 |  |
+| Lunalight Black Sheep | 511002220 |  |
+| Lunalight Blue Cat | 511001286 |  |
+| Lunalight Cat Dancer | 511001289 |  |
+| Lunalight Leo Dancer | 511002373 |  |
+| Lunalight Panther Dancer | 511002009 |  |
+| Lunalight Purple Butterfly | 511001290 |  |
+| Lunalight White Rabbit | 511001291 |  |
 | Machine Angel Absolute Ritual | 511600133 |  |
 | Machine Conversion Factory | 511002415 |  |
 | Mad Archfiend | 511013001 |  |
@@ -1512,7 +1519,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,305 of 7,422 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,320 of 7,444 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -2575,6 +2582,21 @@ Every other card of the game (6,305 of 7,422 in `engine/anime/cards.tsv`) has no
 | Lucent, Netherlord of Dark World | added card (#75) |
 | Lucky Loan | added card (#75) |
 | Lumina, Twilightsworn Shaman | added card (#75) |
+| Luna Light Perfume | added card (#75) |
+| Lunalight Crimson Fox | added card (#75) |
+| Lunalight Emerald Bird | added card (#75) |
+| Lunalight Fusion | added card (#75) |
+| Lunalight Gold Leo | added card (#75) |
+| Lunalight Kaleido Chick | added card (#75) |
+| Lunalight Liger Dancer | added card (#75) |
+| Lunalight Masquerade | added card (#75) |
+| Lunalight Perfume Dancer | added card (#75) |
+| Lunalight Reincarnation Dance | added card (#75) |
+| Lunalight Sabre Dancer | added card (#75) |
+| Lunalight Scarlet Tiger | added card (#75) |
+| Lunalight Serenade Dance | added card (#75) |
+| Lunalight Silver Hound | added card (#75) |
+| Lunalight Yellow Marten | added card (#75) |
 | Lyla, Twilightsworn Enchantress | added card (#75) |
 | Machina Air Raider | added card (#75) |
 | Machina Citadel | added card (#75) |
