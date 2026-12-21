@@ -12,7 +12,7 @@
 //! `YO3_NPC_SELFPLAY=n`: n duels per level and mode for every custom NPC (the full run, `task check:npcs`); unset, one duel
 //! each for the last level of the first custom NPC of each series, anime cards on. `YO3_NPC_ONLY=Name,Name` only those;
 //! `YO3_NPC_JOBS=n` duels at once (4). Each duel's line (name, level, mode, seed, result, turns, the deck's bosses summoned
-//! and which, the bot's longest answer in ms) goes to `custom-npc-selfplay.tsv` in Cargo's test temporary directory. Skipped without the game or the engine.
+//! and which, the bot's longest answer in ms, then the NPC's and the hero's LP and monsters on the field at the end: what a stall ended on) goes to `custom-npc-selfplay.tsv` in Cargo's test temporary directory. Skipped without the game or the engine.
 //! To measure a bot change on one side only: `YO3_NPC_HERO_STYLE='{"knowledge":false}'` is the hero's style, and
 //! `YO3_NPC_STYLE_EXTRA='{"bait":false}'` adds to each NPC's (crates/yo3-engine's bot::Style).
 use std::collections::BTreeMap;
@@ -163,7 +163,9 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
                             None => "stall",
                         };
                         let summoned: Vec<String> = d.bosses.iter().filter(|b| p.summoned.contains_key(b)).map(|b| b.to_string()).collect();
-                        (format!("{head}\t{result}\t{}\t{}/{}\t{}\t{}", p.turns, summoned.len(), d.bosses.len(), summoned.join(","), p.longest_thought_ms), false)
+                        let hero_team = 1 - npc_team;
+                        (format!("{head}\t{result}\t{}\t{}/{}\t{}\t{}\t{}-{}\t{}-{}", p.turns, summoned.len(), d.bosses.len(), summoned.join(","), p.longest_thought_ms,
+                            p.lp[npc_team], p.lp[hero_team], p.monsters[npc_team], p.monsters[hero_team]), false)
                     }
                     Err(e) => (format!("{head}\terror\t\t\t{}", e.replace(['\n', '\t'], " ")), true),
                 };

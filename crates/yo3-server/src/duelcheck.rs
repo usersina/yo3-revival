@@ -957,6 +957,9 @@ pub mod selfplay {
         pub bot_prompts: u32,
         /// What the language model's brain said with its moves ([`play_llm_brains`]).
         pub says: Vec<String>,
+        /// Each engine team's LP and monsters on the field after the last step: what a stall ended on.
+        pub lp: [i64; 2],
+        pub monsters: [usize; 2],
     }
 
     /// Follows the chain to the card whose effect resolves, for the effect coverage. A result is visible when, while a
@@ -1660,6 +1663,10 @@ pub mod selfplay {
             }
             let state = engine.state().map_err(|e| format!("seed {seed}: engine state: {e}"))?;
             effects.field(&state, &mut played);
+            for team in 0..2 {
+                played.lp[team] = state[team]["lp"].as_i64().unwrap_or(0);
+                played.monsters[team] = state[team]["mzone"].as_array().map_or(0, |z| z.iter().filter(|c| !c.is_null()).count());
+            }
             let fail = |problems: Vec<String>| {
                 let recent: Vec<String> = a.messages.iter().map(short).collect();
                 format!(
