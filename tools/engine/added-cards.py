@@ -321,8 +321,12 @@ def risk_hints(line, ctx):
                                       'and write an override with a check (engine/overrides/) when it can happen',
               'widens materials': 'tests/material_search.rs puts it on a crowded board: run it (`task check:added` does)',
               'never raised': 'EVENT_BATTLE_END is a timing the core no longer raises, so this effect never happens: write an '
-                              'override with EVENT_DAMAGE_STEP_END (engine/overrides/c100000444.lua)'}
-    return [f'{what}: {rel} lines {", ".join(map(str, lines))}; {advice[what]}' for what, lines in risky.risks(text)]
+                              'override with EVENT_DAMAGE_STEP_END (engine/overrides/c100000444.lua)',
+              'label read by a copy': 'a card copying this effect (Copycat) runs its target with an effect that has no '
+                                      'label object, and the Lua error stops the duel: write an override that reads the '
+                                      'group another way (engine/overrides/c511004440.lua)'}
+    return [f'{what}: {rel} lines {", ".join(map(str, lines))}; {advice.get(what, "read them (tools/engine/script-risks.py)")}'
+            for what, lines in risky.risks(text)]
 
 
 def notes(line, ctx):
