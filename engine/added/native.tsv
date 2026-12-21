@@ -1056,6 +1056,7 @@ Hot Red Dragon Archfiend	auto	Chaos King Archfiend; Red Dragon Archfiend; Archfi
 Hot Red Dragon Archfiend Abyss	auto	Red Dragon Archfiend; Thought Ruler Archfiend; Chaos King Archfiend; Archfiend Zombie-Skull; Malefic Paradox Dragon; Majestic Red Dragon; Hundred Eyes Dragon; Scrap Twin Dragon
 Hot Red Dragon Archfiend Bane	auto	Red Dragon Archfiend; Thought Ruler Archfiend; Chaos King Archfiend; Malefic Paradox Dragon; Archfiend Zombie-Skull; Majestic Red Dragon; Red Nova Dragon; Atomic Scrap Dragon
 Hot Red Dragon Archfiend King Calamity	auto	Red Dragon Archfiend; Thought Ruler Archfiend; Chaos King Archfiend; Malefic Paradox Dragon; Red Nova Dragon; Archfiend Zombie-Skull; Majestic Red Dragon; Majestic Star Dragon
+Hurricane Nest	auto	Burning Land; The World Tree; Toon World; Blaze Accelerator; Ancient Gear Castle; Black Whirlwind; Future Fusion; Spiders' Lair
 Hushed Psychic Cleric	auto	Spell Striker; Dandylion; Ambulanceroid; Miracle Jurassic Egg; Quillbolt Hedgehog; Gilasaurus; Tricular; Card Blocker
 Hyper Blaze	auto	Call of the Haunted; Embodiment of Apophis; Metal Reflect Slime; Birthright; Begone, Knave!; Cyber Shadow Gardna; Damage = Reptile; Desperate Tag
 Hysteric Sign	auto	Black Whirlwind; Core Transport Unit; Verdant Sanctuary; Archfiend's Oath; D - Formation; Gateway of the Six; Ascending Soul; Toon World
@@ -1954,8 +1955,47 @@ Super Soldier Soul	auto	Doctor Cranium; Dverg of the Nordic Alfar; T.A.D.P.O.L.E
 Super Soldier Synthesis	auto	Advanced Ritual Art; Contract with the Abyss; Earth Chant; Forbidden Arts of the Gishki; Ritual of Destruction; Ritual of Grace; Gishki Ceremonial Mirror; Shinato's Ark
 Super Strident Blaze	auto	Fusion Weapon; Twin Swords of Flashing Light - Tryce; Instant Neo Space; Premature Burial; United We Stand; Re-Fusion; Snatch Steal; Mage Power
 Super Vehicroid - Mobile Base	auto	UFOroid Fighter; Super Vehicroid Jumbo Drill; Super Vehicroid - Stealth Union; Barbaroid, the Ultimate Battle Machine; Steam Gyroid; Ambulance Rescueroid; Elemental Hero Necroid Shaman; Chimeratech Fortress Dragon
+Superheavy Samurai Battleball	auto	Fleur Synchron; Synchro Magnet; Malefic Parallel Gear; R-Genex Overseer; Black Salvo; Torapart; Cherry Inmato; Genex Ally Chemistrer
+Superheavy Samurai Beast Kyubi	auto	Vylon Alpha; Naturia Leodrake; XX-Saber Gottoms; Ally of Justice Light Gazer; Geo Genex; Mist Wurm; Windmill Genex; X-Saber Urbellum
+Superheavy Samurai Big Benkei	auto	Sauropod Brachion; Guardian Sphinx; Karakuri Bushi mdl 6318 "Muzanichiha"; Cloudian - Eye of the Typhoon; Giant Axe Mummy; Machina Cannon; Earthquake Giant; Ancient Gear Golem
+Superheavy Samurai Big Waraji	auto	Commander Covington; Cyber Dragon; Machina Soldier; Pyramid Turtle; Turret Warrior; Genex Searcher; Spyder Spider; Warrior Lady of the Wasteland
+Superheavy Samurai Blowtorch	auto	Morphtronic Celfon; Meklord Emperor Granel ∞; Steel Scorpion; Gadget Driver; Cosmic Compass; Needle Soldier; Swift Scarecrow; Synchro Soldier
+Superheavy Samurai Blue Brawler	auto	Ground Spider; Karakuri Bushi mdl 6318 "Muzanichiha"; Prickle Fairy; Great Spirit; Guardian Statue; Golem Sentry; Kangaroo Champ; Black Stego
+Superheavy Samurai Brave Masurawo	auto	Ally of Justice Field Marshal; Karakuri Steel Shogun mdl 00X "Bureido"; Fabled Valkyrus; Red Nova Dragon; Reptilianne Hydra; Atomic Scrap Dragon; Vylon Alpha; Ally of Justice Decisive Armor
+Superheavy Samurai Drum	auto	Naturia Cherries; X-Saber Palomuro; Fleur Synchron; Jurrac Aeolo; R-Genex Oracle; Gusto Egul; The Fabled Chawa; Fishborg Blaster
+Superheavy Samurai Fist	auto	Synchro Magnet; Fleur Synchron; Quick-Span Knight; Naturia Cosmobeet; Morphtronic Scopen; Nitro Synchron; Drill Synchron; Iron Chain Coil
+Superheavy Samurai Flutist	auto	Ambulanceroid; Armor Breaker; Tricular; Synchron Explorer; Morphtronic Boarden; Card Trooper; Patrol Robo; Quillbolt Hedgehog
+Superheavy Samurai Gigagloves	auto	Machina Defender; R-Genex Crusher; Machina Peacekeeper; Yellow Gadget; Wroughtweiler; Karakuri Merchant mdl 177 "Inashichi"; Green Gadget; Red Gadget
+Superheavy Samurai Helper	auto	Meklord Emperor Granel ∞; Cosmic Compass; Ancient Gear; Bicular; Gradius' Option; Morphtronic Celfon; Scrap Searcher; Cyber Larva
+Superheavy Samurai Kabuto	auto	Karakuri Bushi mdl 6318 "Muzanichiha"; Guardian Statue; Black Stego; Moai Interceptor Cannons; Golem Sentry; Kangaroo Champ; Wandering Mummy; Guardian Sphinx
+Superheavy Samurai Magnet	auto	Karakuri Soldier mdl 236 "Nisamu"; Karakuri Ninja mdl 919 "Kuick"; Commander Covington; Machina Soldier; Pyramid Turtle; Genex Searcher; Karakuri Bushi mdl 6318 "Muzanichiha"; Summoner Monk
+Superheavy Samurai Motorbike	auto	Morphtronic Remoten; Symphonic Warrior Basses; Drill Synchron; Fleur Synchron; Vylon Cube; Morphtronic Scopen; Quick-Span Knight; Synchro Magnet
 Superheavy Samurai Ninja Sarutobi	auto	Thermal Genex; Junk Destroyer; Karakuri Steel Shogun mdl 00X "Bureido"; Power Tool Dragon; Seven Swords Warrior; Dark Strike Fighter; Scrap Dragon; Karakuri Shogun mdl 00 "Burei"
+Superheavy Samurai Ogre Shutendoji	auto	XX-Saber Hyunlei; Geo Genex; Genex Ally Triarm; Naturia Barkion; Power Tool Dragon; Junk Gardna; Underground Arachnid; Naturia Beast
+Superheavy Samurai Prepped Defense	auto	Ambulanceroid; Tricular; Ancient Gear; Bicular; Dandylion; Gilasaurus; Heavy Mech Support Platform; Meklord Emperor Granel ∞
+Superheavy Samurai Scales	auto	Commander Covington; Machina Soldier; Pyramid Turtle; Genex Searcher; Spyder Spider; Warrior Lady of the Wasteland; Ambulanceroid; Tricular
+Superheavy Samurai Security	auto	Machina Gearframe; Machina Defender; Commander Covington; Machina Soldier; Pyramid Turtle; Machina Peacekeeper; Ambulanceroid; Genex Searcher
+Superheavy Samurai Soulbang Cannon	auto	Pursuit Chaser; Patrol Robo; Spell Reactor ・RE; Armor Breaker; Drillroid; Scrap Recycler; Karakuri Ninja mdl 339 "Sazank"; Morphtronic Boarden
+Superheavy Samurai Soulbeads	auto	Meklord Emperor Granel ∞; Cosmic Compass; Ancient Gear; Bicular; Gradius' Option; Morphtronic Celfon; Scrap Searcher; Cyber Larva
+Superheavy Samurai Soulbreaker Armor	auto	Ancient Gear Cannon; Morphtronic Vacuumen; Masked Chopper; Naturia Beans; Synchro Soldier; Atomic Firefly; White Potan; Ameba
+Superheavy Samurai Soulbuster Gauntlet	auto	Cat's Ear Tribe; Morphtronic Celfon; Meklord Emperor Granel ∞; Swift Scarecrow; Synchro Soldier; Turbo Booster; Cosmic Compass; Needle Soldier
+Superheavy Samurai Soulclaw	auto	Ancient Gear; Bicular; Ambulanceroid; Meklord Emperor Granel ∞; Tricular; Babycerasaurus; Cosmic Compass; Larvae Moth
+Superheavy Samurai Soulfire Suit	auto	A-Team: Trap Disposal Unit; Fortune Lady Fire; Quillbolt Hedgehog; Blast Juggler; Noisy Gnat; Second Booster; Morphtronic Cameran; Cyber Phoenix
+Superheavy Samurai Soulgaia Booster	auto	Commander Covington; Ambulanceroid; Machina Soldier; Pyramid Turtle; Tricular; Doitsu; Genex Searcher; Ancient Gear
+Superheavy Samurai Soulhorns	auto	Meklord Emperor Granel ∞; Cosmic Compass; Morphtronic Celfon; Turbo Booster; Ancient Gear; Bicular; Synchron Explorer; Gradius' Option
+Superheavy Samurai Soulpeacemaker	auto	Meklord Emperor Granel ∞; Cosmic Compass; Ancient Gear; Bicular; Gradius' Option; Morphtronic Celfon; Scrap Searcher; Cyber Larva
+Superheavy Samurai Soulpiercer	auto	Machina Defender; Yellow Gadget; Green Gadget; Red Gadget; Machina Gearframe; Destroyersaurus; Gravekeeper's Commandant; Koa'ki Meiru Boulder
+Superheavy Samurai Soulshield Wall	auto	Patrol Robo; Kinetic Soldier; Ancient Gear Soldier; Machine King Prototype; Proto-Cyber Dragon; Patroid; Truckroid; Genex Turbine
 Superheavy Samurai Stealth Ninja	auto	Karakuri Shogun mdl 00 "Burei"; Power Tool Dragon; Geo Genex; Karakuri Steel Shogun mdl 00X "Bureido"; Genex Ally Triforce; Drill Warrior; Ancient Sacred Wyvern; Watthydra
+Superheavy Samurai Stealthy	auto	Quillbolt Hedgehog; Meklord Emperor Granel ∞; Cosmic Compass; Morphtronic Celfon; Totem Dragon; Ancient Gear; Turbo Booster; Battle Fader
+Superheavy Samurai Steam Train King	auto	Thor, Lord of the Aesir; Atomic Scrap Dragon; Ally of Justice Decisive Armor; Red Nova Dragon; Scrap Twin Dragon; Thermal Genex; Junk Destroyer; Vylon Alpha
+Superheavy Samurai Swordmaster Musashi	auto	X-Saber Wayne; Armory Arm; Geo Genex; Dark Flattop; Karakuri Shogun mdl 00 "Burei"; Frozen Fitzgerald; Goyo Guardian; Jurrac Velphito
+Superheavy Samurai Swordsman	auto	Cobraman Sakuzy; Karakuri Bushi mdl 6318 "Muzanichiha"; Gonogo; Ally of Justice Searcher; Card Blocker; Karakuri Ninja mdl 339 "Sazank"; Guardian Statue; Black Stego
+Superheavy Samurai Thief	auto	Uria, Lord of Searing Flames; Orichalcos Shunoros; Machina Cannon; Machina Force; Arcanite Magician/Assault Mode; Malefic Cyber End Dragon; Dark Nephthys; Sacred Phoenix of Nephthys
+Superheavy Samurai Transporter	auto	Ally of Justice Omni-Weapon; Cyber Dragon; Machina Soldier; Pyramid Turtle; Turret Warrior; Commander Covington; Genex Searcher; Oilman
+Superheavy Samurai Trumpeter	auto	Fleur Synchron; Naturia Cosmobeet; Naturia Cherries; X-Saber Palomuro; Deep Sea Diva; Mist Valley Baby Roc; R-Genex Overseer; Dragunity Phalanx
+Superheavy Samurai Wagon	auto	Machina Defender; Yellow Gadget; Green Gadget; Red Gadget; Machina Gearframe; Destroyersaurus; Gravekeeper's Commandant; Koa'ki Meiru Boulder
+Superheavy Samurai Warlord Susanowo	auto	Trishula, Dragon of the Ice barrier; Junk Archer; Thor, Lord of the Aesir; Genex Ally Axel; Ancient Flamvell Deity; Daigusto Eguls; Atomic Scrap Dragon; Ally of Justice Decisive Armor
 Suture Rebirth	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Polymerization; Power Bond; Insect Imitation
 Swords of Burning Light	auto	Toon World; Insect Barrier; The A. Forces; Ground Collapse; Messenger of Peace; Electromagnetic Shield; Burden of the Mighty; Spirit Message "A"
 Synchro Chase	auto	Vylon Element; Call of the Mummy; Machina Armored Unit; Frontline Base; Miracle Fertilizer; Boss Rush; Coat of Justice; Cocoon Rebirth

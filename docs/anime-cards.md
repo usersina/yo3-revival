@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 939 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 945 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -1171,7 +1171,13 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Sunlight Unicorn | 511018014 |  |
 | Super Polymerization | 511003010 |  |
 | Super Vehicroid - Stealth Union | 511002959 |  |
+| Superheavy Samurai Fist | 511247001 |  |
+| Superheavy Samurai Helper | 511015108 |  |
+| Superheavy Samurai Magnet | 700000000 |  |
 | Superheavy Samurai Ninja Sarutobi | 511009065 |  |
+| Superheavy Samurai Steam Train King | 511009553 |  |
+| Superheavy Samurai Trumpeter | 511009064 |  |
+| Superheavy Samurai Warlord Susanowo | 511000770 |  |
 | Supersonic Skull Flame | 511001202 |  |
 | Survival Instinct | 511600441 |  |
 | Suture Rebirth | 810000103 |  |
@@ -1358,7 +1364,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,054 of 7,028 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,087 of 7,067 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -2833,7 +2839,40 @@ Every other card of the game (6,054 of 7,028 in `engine/anime/cards.tsv`) has no
 | Super Soldier Synthesis | added card (#75) |
 | Super Strident Blaze | added card (#75) |
 | Super Vehicroid - Mobile Base | added card (#75) |
+| Superheavy Samurai Battleball | added card (#75) |
+| Superheavy Samurai Beast Kyubi | added card (#75) |
+| Superheavy Samurai Big Benkei | added card (#75) |
+| Superheavy Samurai Big Waraji | added card (#75) |
+| Superheavy Samurai Blowtorch | added card (#75) |
+| Superheavy Samurai Blue Brawler | added card (#75) |
+| Superheavy Samurai Brave Masurawo | added card (#75) |
+| Superheavy Samurai Drum | added card (#75) |
+| Superheavy Samurai Flutist | added card (#75) |
+| Superheavy Samurai Gigagloves | added card (#75) |
+| Superheavy Samurai Kabuto | added card (#75) |
+| Superheavy Samurai Motorbike | added card (#75) |
+| Superheavy Samurai Ogre Shutendoji | added card (#75) |
+| Superheavy Samurai Prepped Defense | added card (#75) |
+| Superheavy Samurai Scales | added card (#75) |
+| Superheavy Samurai Security | added card (#75) |
+| Superheavy Samurai Soulbang Cannon | added card (#75) |
+| Superheavy Samurai Soulbeads | added card (#75) |
+| Superheavy Samurai Soulbreaker Armor | added card (#75) |
+| Superheavy Samurai Soulbuster Gauntlet | added card (#75) |
+| Superheavy Samurai Soulclaw | added card (#75) |
+| Superheavy Samurai Soulfire Suit | added card (#75) |
+| Superheavy Samurai Soulgaia Booster | added card (#75) |
+| Superheavy Samurai Soulhorns | added card (#75) |
+| Superheavy Samurai Soulpeacemaker | added card (#75) |
+| Superheavy Samurai Soulpiercer | added card (#75) |
+| Superheavy Samurai Soulshield Wall | added card (#75) |
 | Superheavy Samurai Stealth Ninja | added card (#75) |
+| Superheavy Samurai Stealthy | added card (#75) |
+| Superheavy Samurai Swordmaster Musashi | added card (#75) |
+| Superheavy Samurai Swordsman | added card (#75) |
+| Superheavy Samurai Thief | added card (#75) |
+| Superheavy Samurai Transporter | added card (#75) |
+| Superheavy Samurai Wagon | added card (#75) |
 | Synchro Chase | added card (#75) |
 | Synchro Dilemma | added card (#75) |
 | Synchro Emergency | added card (#75) |

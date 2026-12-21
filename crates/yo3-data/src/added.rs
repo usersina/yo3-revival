@@ -1081,8 +1081,8 @@ pub const PRINTED_PACKS: [PrintedPack; 2] = [PrintedPack { id: 301, name_text: 2
     description: "Cards printed after 5D's: Sora's Frightfurs, Yuri's Predaplants and Zuzu's Melodious, the Fusion decks of the ARC-V anime.",
     image: "YO3_FUSION_1.png", released: "2026-12-19 00:00:00", notes: &["Post-5D's batch 1:", "Post-5D's batch 2:", "Post-5D's batch 3:"] },
     PrintedPack { id: 302, name_text: 23124, desc_text: 23125, name: "Synchro Dimension",
-    description: "Cards printed after 5D's: Yugo's Speedroids and Rin's Windwitches, the Synchro decks of the ARC-V anime.",
-    image: "YO3_SYNCHRO_1.png", released: "2026-12-21 00:00:00", notes: &["Post-5D's batch 4:"] }];
+    description: "Cards printed after 5D's: Yugo's Speedroids, Rin's Windwitches and Gong's Superheavy Samurai, the Synchro decks of the ARC-V anime.",
+    image: "YO3_SYNCHRO_1.png", released: "2026-12-21 00:00:00", notes: &["Post-5D's batch 4:", "Post-5D's batch 5:"] }];
 
 /// A printed pack's cards (no Tokens, nothing anime-only) by rarity tier, Common first, each tier in row order; empty
 /// tiers left out.

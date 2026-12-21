@@ -554,6 +554,15 @@ What each rule brought, and what it left out:
   effect, the Windwitches' burn and Crystal Bell's Fusion). Hi-Speedroid Chanbara gains its 200 ATK on a direct attack too,
   as ProjectIgnis plays it. Revival Season limits Speedroid Terrortop and Hi-Speedroid Kitedrake to one. They are the first
   cards of the Synchro Dimension pack (pack 302; rarities: the six aces Ultra, the engine Super).
+- **After 5D's, batch 5 (2026-12-21):** Gong's: every Superheavy Samurai the client can show, 39 cards as rows 8413-8451
+  ("Post-5D's batch 5: Superheavy Samurai (Gong, ARC-V)"); the archetype has no Spells or Traps of its own (its cards want
+  none in the Graveyard). Left out: Commander Shanawo, General Coral, General Jade, Monk Big Benkei and Prodigy Wakaushi
+  (Pendulum Monsters) and Scarecrow (a Link Monster); Ninja Sarutobi and Stealth Ninja were added before. Security's search
+  of a Pendulum Monster in the Extra Deck and Thief's Pendulum Zone choice never come up without Pendulums; twelve scripts
+  read their own chosen target (`--checked`). Tested in `tests/superheavy.rs` (19 scenarios: the summons from the hand
+  and the "no Spells or Traps in the Graveyard" condition, the searches and revives, the Soul monsters as equips,
+  attacking in Defense Position, each Synchro Summon with its effect, Thief). No Revival Season limits. They are in the
+  Synchro Dimension pack (rarities: the five aces Ultra, the engine Super).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

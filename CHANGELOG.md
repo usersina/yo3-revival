@@ -23,6 +23,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   Hi-Speedroid and Windwitch that plays without Pendulum or Link, with Clear Wing Synchro Dragon of the Four Heavenly
   Dragons, Crystal Wing Synchro Dragon and their Spells and Traps. They are in a new pack, the **Synchro Dimension**.
   Revival Season allows one Speedroid Terrortop and one Hi-Speedroid Kitedrake.
+- **Gong's Superheavy Samurai**: 39 cards, every Superheavy Samurai that plays without Pendulum or Link, with the Soul
+  monsters that equip themselves and the Synchro Monsters up to Steam Train King. They join the Speedroids and
+  Windwitches in the Synchro Dimension pack.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could
   target (Meteor Wave's Synchro Monster): the copy ends without an effect.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and
