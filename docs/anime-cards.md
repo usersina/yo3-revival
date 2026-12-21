@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 960 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1010 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 6 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -121,9 +121,11 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Extra Veiler | type: +Tuner |
 | Eye of Illusion | subtype: -Quick-Play |
 | Fiend's Sanctuary | subtype: +Quick-Play |
+| Fiery Fervor | subtype: +Continuous |
 | Five-Headed Dragon | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Ritual |
 | Flame Swordsman | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Normal |
 | Future Fusion | subtype: -Continuous, +Equip |
+| Gearspring Spirit | flags: -Special Summon only |
 | Geira Guile the Cubic King | flags: -Special Summon only |
 | Gernia | type: +Normal, -Effect<br>race: 16 -> 8 |
 | Gilti-Gearfried the Magical Steel Knight | type: -Effect<br>level: 8 -> 7 |
@@ -199,6 +201,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Rose Lover | level: 1 -> 4 |
 | Royal Straight | subtype: -Quick-Play |
 | Skull Dice | kind: the game's card is a Trap, the anime one a Spell |
+| Snow Plow Hustle Rustle | flags: +Special Summon only |
 | Soul Taker | subtype: +Quick-Play |
 | Speedroid Den-Den Daiko Duke | atk: 1000 -> 1200<br>def: 1000 -> 600 |
 | Speedroid Terrortop | flags: +Special Summon only |
@@ -237,8 +240,8 @@ A card is released only when the client side of each difference is proven: the c
 
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
-| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 33 | Wall of Ivy: its token comes when it is attacked face-up |
-| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 31 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
+| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 35 | Wall of Ivy: its token comes when it is attacked face-up |
+| subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 32 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
 | type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
 | level | Level | 16 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
@@ -364,6 +367,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Card | Anime card | Notes |
 | --- | --- | --- |
 | 1st Movement Solo | 511002490 |  |
+| Acorno | 511027110 |  |
 | Advanced Crystal Beast Amber Mammoth | 511001135 |  |
 | Advanced Crystal Beast Amethyst Cat | 511001115 |  |
 | Advanced Crystal Beast Cobalt Eagle | 511001111 |  |
@@ -396,6 +400,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Apparition | 100000502 |  |
 | Apple Magician Girl | 511600048 |  |
 | Apple of Enlightenment | 100000545 |  |
+| Aqua Jet | 810000031 |  |
 | Arcana Force 0 - The Fool | 511016002 |  |
 | Arcana Force EX - The Dark Ruler | 511005639 |  |
 | Arcana Force EX - The Light Ruler | 511003201 | names other anime cards |
@@ -412,9 +417,12 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Assault Blackwing - Sohaya the Rain Storm | 511002042 |  |
 | Assault Mode Activate | 511002480 |  |
 | Attack Guidance Armor | 511002051 |  |
+| Aurora Wing | 511002545 |  |
+| Bacon Saver | 511013031 |  |
 | Barox | 511002909 |  |
 | Barrel Dragon | 511000769 |  |
 | Bat, the Forest Ninja | 100000340 |  |
+| Battle Break | 511247008 |  |
 | Battle Fusion | 513000161 |  |
 | Battle of Sleeping Spirits | 511002899 | names other anime cards |
 | Battle Waltz | 511002844 | makes Waltz Token |
@@ -437,6 +445,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Berserker Soul | 511600130 |  |
 | Bickuribox | 511002614 |  |
 | Bicorn Re'em | 511002882 |  |
+| Big Jaws | 511001766 |  |
 | Black Feather Beacon | 810000052 |  |
 | Black Garden | 511014000 | makes Rose Token |
 | Black Illusion | 100000536 |  |
@@ -466,6 +475,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Blast Held by a Tribute | 511005091 |  |
 | Blast Sphere | 511002509 | names other anime cards |
 | Blazing Bombardment Beast | 511002225 |  |
+| Blizzard Falcon | 511002546 |  |
+| Blizzard Thunderbird | 511002544 |  |
 | Blue Flame Swordsman | 511756000 |  |
 | Blue-Eyes Alternative White Dragon | 511013026 |  |
 | Blue-Eyes Chaos MAX Dragon | 511013021 |  |
@@ -477,12 +488,14 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Bowganian | 511005647 |  |
 | Brain Control | 511002549 |  |
 | Bright Star Dragon | 511001435 |  |
+| Bubble Bringer | 511002850 |  |
 | Burgundy the Magic Elf | 511000826 |  |
 | Burial from a Different Dimension | 511002813 |  |
 | Burning Dragon | 511002175 |  |
 | Burning Land | 511002578 |  |
 | Burning Soul | 513000011 |  |
 | Buster Gundil the Cubic Behemoth | 511004439 |  |
+| Bye Bye Damage | 511001567 |  |
 | Byroad Sacrifice | 511756006 |  |
 | Call of the Haunted | 511002048 |  |
 | Candelato, the Beast of Light | 511000647 |  |
@@ -492,6 +505,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Card of Sacrifice | 511002552 |  |
 | Card of Safe Return | 511000258 |  |
 | Card of Sanctity | 511001126 |  |
+| Cardcar D | 511001770 |  |
 | Cards for Black Feathers | 810000056 |  |
 | Cards of Consonance | 511600013 |  |
 | Castle of Dark Illusions | 511002167 |  |
@@ -524,6 +538,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Combat Wheel | 511002690 |  |
 | Conduction Warrior Linear Magnum Plus Minus | 170000116 | names other anime cards |
 | Contact | 511600382 |  |
+| Contract with Don Thousand | 511001186 |  |
 | Contract with Exodia | 511000241 |  |
 | Converging Wishes | 513000056 |  |
 | Convert Contact | 511600348 |  |
@@ -531,6 +546,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Copycat | 511002387 | names other anime cards |
 | Cosmic Compass | 511600432 | makes Compass Token |
 | Cost Down | 511002540 |  |
+| Crane Crane | 511013010 |  |
 | Creation Resonator | 511002603 |  |
 | Crimson Blader | 511001501 |  |
 | Crimson Fire | 511010530 |  |
@@ -628,6 +644,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Doom Virus Dragon | 170000150 |  |
 | Doomcaliber Knight | 511002514 |  |
 | Doppelwarrior | 511600433 | makes Doppel Token |
+| Dotedotengu | 511024000 |  |
 | Double Evolution Pill | 100000318 |  |
 | Double Fusion | 511001334 |  |
 | Double Magical Arm Bind | 511001116 |  |
@@ -640,6 +657,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Dragon Piper | 511756001 |  |
 | Dragonecro Nethersoul Dragon | 511003233 | makes Dark Soul Token |
 | Dragonroid | 511001190 |  |
+| Dream Cicada | 810000083 |  |
 | Dreamsprite | 511600193 |  |
 | Drill Synchron | 511002910 |  |
 | Drill Warrior | 511001982 |  |
@@ -709,13 +727,16 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Extra Veiler | 511013004 |  |
 | Eye of Illusion | 511005001 |  |
 | Fallen Angel in Darkness | 100000264 |  |
+| Falling Current | 511027094 |  |
 | Fiend's Sanctuary | 511001596 | makes Metal Fiend Token |
 | Fiendish Chain | 511600109 |  |
+| Fiery Fervor | 511003087 | names other anime cards |
 | Final Attack Orders | 513000111 |  |
 | Final Cross | 511005021 |  |
 | Final Fusion | 513000179 |  |
 | Fire Ant Ascator | 511009950 |  |
 | Fire Recovery | 170000120 |  |
+| Fish Rain | 511600293 |  |
 | Five Star Twilight | 511000148 |  |
 | Five-Headed Dragon | 511013020 |  |
 | Flame Swordsman | 511001128 |  |
@@ -746,13 +767,18 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Frightfur Sabre-Tooth | 511002228 |  |
 | Frightfur Sanctuary | 511002652 |  |
 | Frightfur Sheep | 511050004 |  |
+| Friller Rabca | 511005709 |  |
 | Full Moon Mirror | 511000919 | names other anime cards |
 | Fusion Fright Waltz | 511002221 |  |
 | Future Fusion | 513000094 |  |
 | Gabrion, the Timelord | 513000043 | names other anime cards |
 | Gadget Box | 511001301 |  |
+| Ganbara Lancer | 511002772 |  |
 | Gandora-X the Dragon of Demolition | 511600050 |  |
+| Garbage Lord | 344000000 |  |
+| Garbage Ogre | 344000001 |  |
 | Gate Blocker | 100100090 | names other anime cards |
+| Gearspring Spirit | 511002906 |  |
 | Geira Guile the Cubic King | 511004441 |  |
 | Gem-Knight Lady Brilliant Diamond | 511003003 | names other anime cards |
 | Gem-Knight Lady Lapis Lazuli | 511106008 |  |
@@ -785,6 +811,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Greedy Venom Fusion Dragon | 511009381 |  |
 | Grief Tablet | 511000414 |  |
 | Grinder Golem | 511002836 | makes Grinder Token |
+| Guard Penguin | 511002547 |  |
 | Guarded Treasure | 500000051 |  |
 | Guardian Eatos | 511001771 |  |
 | Guivre | 511002176 |  |
@@ -795,6 +822,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Harpie Lady Phoenix Formation | 513000107 |  |
 | Harpie's Feather Storm | 100000296 |  |
 | Haunted Shrine | 511002273 |  |
+| Heartfelt Appeal | 511247013 |  |
+| Heliosphere Dragon | 511002741 |  |
 | Hexe Trude | 511000434 |  |
 | Hi-Speed Re-Level | 511310016 |  |
 | Hi-Speedroid Chanbara | 511020002 |  |
@@ -833,10 +862,12 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Invincible Demise Lord | 810000001 |  |
 | Ipiria | 511000639 |  |
 | Iron Cage | 511001419 |  |
+| Iron Draw | 511001245 |  |
 | Iron Hans | 511001416 |  |
 | Iron Knight | 511001415 |  |
 | Ivy Shackles | 511021002 |  |
 | Jam Breeding Machine | 511002461 | makes Slime Token |
+| Jawsman | 511600379 |  |
 | Jigen Bakudan | 511000772 |  |
 | Jinzo | 513000053 |  |
 | Jinzo - Lord | 513000120 |  |
@@ -898,6 +929,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Lord of the Red | 511002050 |  |
 | Lost Wind | 511247005 |  |
 | Lullaby of Obedience | 511000168 |  |
+| Lumenize | 511027294 |  |
 | Machine Angel Absolute Ritual | 511600133 |  |
 | Machine Conversion Factory | 511002415 |  |
 | Mad Archfiend | 511013001 |  |
@@ -911,6 +943,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Magicians Unite | 511600006 |  |
 | Magnet Force | 511000302 |  |
 | Magnet Reverse | 810000102 |  |
+| Magnum Shield | 511013011 |  |
 | Majestic Red Dragon | 513000078 |  |
 | Makiu, the Magical Mist | 511002502 |  |
 | Malefic Blue-Eyes White Dragon | 513000068 |  |
@@ -951,6 +984,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Meteor of Destruction | 511021008 |  |
 | Michion, the Timelord | 513000045 | names other anime cards |
 | Mimicat | 511001136 |  |
+| Mimimic | 511027093 |  |
 | Mind Control | 511000278 |  |
 | Miracle Contact | 511600380 |  |
 | Miracle Locus | 511002911 |  |
@@ -984,8 +1018,10 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Neo-Spacian Aqua Dolphin | 511231002 |  |
 | Neo-Spacian Glow Moss | 511600103 |  |
 | Neos Wiseman | 511000497 |  |
+| Night Express Knight | 511027121 |  |
 | Nine-Tailed Fox | 100001006 |  |
 | Ninjitsu Art of Mosquito Marching | 511002685 |  |
+| Nitwit Outwit | 511777008 |  |
 | No Entry!! | 511600322 |  |
 | Null and Void | 810000055 |  |
 | Nurikabe | 511002264 |  |
@@ -993,6 +1029,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Ocean of Regeneration | 511001324 |  |
 | Odin, Father of the Aesir | 511000264 | names other anime cards |
 | Offering to the Immortals | 511247015 | makes Ceremonial Token |
+| Oily Cicada | 511002163 |  |
 | Onmoraki | 100001003 |  |
 | Opera the Melodious Diva | 511247017 |  |
 | Orichalcos Shunoros | 170000167 | names other anime cards |
@@ -1015,6 +1052,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Phantom Skyblaster | 511002834 | makes Skyblaster Token |
 | Phoenixian Cluster Amaryllis | 511027024 |  |
 | Photon Thrasher | 511002816 |  |
+| Pinpoint Guard | 511024005 |  |
 | Piri Reis Map | 511001757 |  |
 | Poison Chain | 511027135 |  |
 | Power Bond | 511002825 | treated as Polymerization (24094653) |
@@ -1078,6 +1116,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Remote Revenge | 511010535 |  |
 | Return of the Doomed | 511000548 |  |
 | Reversal of Fate | 511016001 |  |
+| Reverse Buster | 511002581 |  |
 | Revival Jam | 513000142 |  |
 | Revival Rose | 511002845 |  |
 | Revival Swarm | 511001989 |  |
@@ -1087,6 +1126,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Riryoku | 511000474 |  |
 | Rise of the Snake Deity | 511002525 |  |
 | Ritual Sanctuary | 511000133 |  |
+| Rocket Arrow Express | 511027120 |  |
 | Rocket Hermos Cannon | 170000197 |  |
 | Rope of Life | 511020009 |  |
 | Rose Bell of Revelation | 100000411 |  |
@@ -1107,6 +1147,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Score the Melodious Diva | 511002526 |  |
 | Scramble Egg | 511000623 |  |
 | Scrap Garage | 511002409 |  |
+| Sea Lord's Amulet | 511003216 |  |
 | Sephylon, the Ultimate Timelord | 513000052 |  |
 | Shadow Toon | 511000549 |  |
 | Shadow's Light | 511000359 |  |
@@ -1117,15 +1158,20 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Shooting Star Dragon | 513000012 |  |
 | Shrine of Mist Valley | 151000043 |  |
 | Shrink | 511002777 |  |
+| Silent Angler | 511002838 |  |
 | Silent Doom | 511020001 |  |
+| Silent Sea Nettle | 511002466 |  |
+| Silent Wobby | 511002771 |  |
 | Silver Wing | 511010532 |  |
 | Singularity Fiend | 511001232 |  |
 | Skull Dice | 511000540 |  |
 | Skull Flame | 511050012 |  |
+| Skull Kraken | 810000029 |  |
 | Skyscraper | 511002379 |  |
 | Skyscraper 2 - Hero City | 511777006 |  |
 | Slash Draw | 511600139 |  |
 | Slifer the Sky Dragon | 513000136 |  |
+| Snow Plow Hustle Rustle | 511777007 |  |
 | Solemn Authority | 511777010 |  |
 | Sonic Stun | 511001025 |  |
 | Soprano the Melodious Songstress | 511002485 |  |
@@ -1195,6 +1241,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Superheavy Samurai Trumpeter | 511009064 |  |
 | Superheavy Samurai Warlord Susanowo | 511000770 |  |
 | Supersonic Skull Flame | 511001202 |  |
+| Surface | 511001425 |  |
 | Survival Instinct | 511600441 |  |
 | Suture Rebirth | 810000103 |  |
 | Swords of Burning Light | 511002751 |  |
@@ -1209,9 +1256,12 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | T.G. Recipro Dragonfly | 511001973 |  |
 | T.G. Rush Rhino | 513000183 |  |
 | T.G. Warwolf | 513000181 |  |
+| Tannhauser Gate | 511310002 |  |
+| Tasuke Knight | 511027091 |  |
 | Tellus the Little Angel | 511001364 | makes Tellus Wing Token |
 | The Blazing Mars | 100000301 |  |
 | The Claw of Hermos | 170000153 |  |
+| The Door of Destiny | 511001433 |  |
 | The Duke of Demise | 511000117 |  |
 | The Eye of Timaeus | 170000152 |  |
 | The Eye of Truth | 511002295 |  |
@@ -1247,14 +1297,17 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Torrential Tribute | 511310007 |  |
 | Totem Pole | 511000202 |  |
 | Tour of Doom | 511011004 |  |
+| Toy Knight | 511310006 |  |
 | Toy Parade | 511003210 |  |
 | Toy Vendor | 511600381 |  |
 | Tragedy | 511008009 |  |
+| Train Connection | 450000001 |  |
 | Trap Eater | 511013002 |  |
 | Trap Hole of Spikes | 511001121 |  |
 | Trap Jammer | 511013024 |  |
 | Treasure Map | 511600359 |  |
 | Tribute Burial | 511000169 |  |
+| Triple Star Trion | 511002945 |  |
 | Trust Guardian | 511310011 |  |
 | Tuning | 511002846 |  |
 | Turbo Cannon | 511002708 |  |
@@ -1344,6 +1397,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | --- | --- |
 | Bloom Diva the Melodious Choir | the script calls Card.IsMelodiousSongtress, which the engine's core does not have |
 | Bloom Prima the Melodious Choir | the script calls Card.IsMelodiousSongtress, which the engine's core does not have |
+| Jumbo Drill | the script calls Card.IsHeavyIndustry, which the engine's core does not have |
 
 ## Kept on purpose
 
@@ -1380,7 +1434,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,225 of 7,271 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1394,9 +1448,12 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Abyss-strom | added card (#75) |
 | Accel Synchro Stardust Dragon | added card (#75) |
 | Accel Synchron | added card (#75) |
+| Achacha Archer | added card (#75) |
+| Achacha Chanbara | added card (#75) |
 | Advanced Dark | added card (#75) |
 | Ahrima, the Wicked Warden | added card (#75) |
 | Air Armor Ninja | added card (#75) |
+| Airorca | added card (#75) |
 | Akz, the Pumer | added card (#75) |
 | ALERT! | added card (#75) |
 | Alexandrite Dragon | added card (#75) |
@@ -1405,6 +1462,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Alluring Mirror Split | added card (#75) |
 | Alpha The Electromagnet Warrior | added card (#75) |
 | Alviss of the Nordic Alfar | added card (#75) |
+| Amarylease | added card (#75) |
 | Amazoness Augusta | added card (#75) |
 | Amazoness Baby Tiger | added card (#75) |
 | Amazoness Call | added card (#75); its anime version is the anime-only Amazoness Call (Anime), which plays it (one passcode, one card) |
@@ -1492,6 +1550,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Armed Dragon Thunderbolt | added card (#75) |
 | Armed Dragon, the Armored Dragon | added card (#75); 511002171 is its manga version, without a script: not mapped |
 | Armed Neos | added card (#75) |
+| Armed Protector Dragon | added card (#75) |
 | Armityle the Chaos Phantasm - Phantom of Fury | added card (#75) |
 | Armor Ninjitsu Art of Alchemy | added card (#75) |
 | Armor Ninjitsu Art of Freezing | added card (#75) |
@@ -1514,6 +1573,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Assault Sonic Warrior | added card (#75) |
 | Assault Synchron | added card (#75) |
 | Attachment Cybern | added card (#75) |
+| Attraffic Control | added card (#75) |
 | Aurora Paragon | added card (#75) |
 | Aussa the Earth Channeler | added card (#75) |
 | Awakening of Nephthys | added card (#75) |
@@ -1524,6 +1584,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Awakening of the Possessed - Nefariouser Archfiend | added card (#75) |
 | Awakening of the Possessed - Rasenryu | added card (#75) |
 | Awakening of the Sacred Beasts | added card (#75) |
+| Aye-Iron | added card (#75) |
 | Ayers Rock Sunrise | added card (#75) |
 | Azure-Eyes Silver Dragon | added card (#75) |
 | B-Buster Drake | added card (#75) |
@@ -1531,6 +1592,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | B.E.S. Big Core MK-3 | added card (#75) |
 | B.E.S. Blaster Cannon Core | added card (#75) |
 | B.E.S. Derringer Core | added card (#75) |
+| Baby Raccoon Ponpoko | added card (#75) |
 | Bacha the Melodious Maestra | added card (#75) |
 | Back to the Front | added card (#75) |
 | Backup Squad | added card (#75) |
@@ -1549,14 +1611,17 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Battlewasp Wind | added card (#75) |
 | Beacon of White | added card (#75) |
 | Beast of Talwar - The Sword Summit | added card (#75) |
+| Beast-Warrior Puma | added card (#75) |
 | Beginning Knight | added card (#75) |
 | Beginning of Heaven and Earth | added card (#75) |
 | Berfomet the Mythical King of Phantom Beasts | added card (#75) |
 | Berry Magician Girl | added card (#75) |
 | Berserk Archfiend | added card (#75) |
+| Berserk Scales | added card (#75) |
 | Berserkion the Electromagna Warrior | added card (#75) |
 | Beta Evolution Pill - Ultranscendance | added card (#75) |
 | Beta The Electromagnet Warrior | added card (#75) |
+| Big Whale | added card (#75) |
 | Bingo Machine, Go!!! | added card (#75) |
 | Black Cat-astrophe | added card (#75) |
 | Black Dragon Collapserpent | added card (#75) |
@@ -1591,10 +1656,12 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Blackwing - Zonda the Dusk | added card (#75) |
 | Blackwing Full Armor Master | added card (#75) |
 | Blackwing Tamer - Obsidian Hawk Joe | added card (#75) |
+| Blade Bounzer | added card (#75) |
 | Blaze Accelerator Reload | added card (#75) |
 | Blaze Cannon | added card (#75) |
 | Blooming of the Darkest Rose | added card (#75) |
 | Blue Dragon Ninja | added card (#75) |
+| Blue Mountain Butterspy | added card (#75) |
 | Blue-Eyes Abyss Dragon | added card (#75) |
 | Blue-Eyes Alternative Ultimate Dragon | added card (#75) |
 | Blue-Eyes Chaos Dragon | added card (#75) |
@@ -1612,6 +1679,8 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Bone Archfiend | added card (#75) |
 | Borreload Savage Dragon | added card (#75) |
 | Boss on Parade | added card (#75) |
+| Bound Wand | added card (#75) |
+| Bounzer Guard | added card (#75) |
 | Brain Hazard | added card (#75) |
 | Bramble Rose Dragon | added card (#75) |
 | Break the Destiny | added card (#75) |
@@ -1621,18 +1690,24 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Brilliant Fusion | added card (#75) |
 | Brilliant Rose | added card (#75) |
 | Brilliant Spark | added card (#75) |
+| Bull Blader | added card (#75) |
 | Burgeoning Whirlflame | added card (#75) |
 | Burning Bamboo Sword | added card (#75) |
+| Burst Rebirth | added card (#75) |
 | Buster Blader, the Destruction Swordmaster | added card (#75) |
 | Buster Blader, the Dragon Destroyer Swordsman | added card (#75) |
 | Buster Blaster | added card (#75) |
 | Buster Dragon | added card (#75) |
 | Buster Whelp of the Destruction Swordsman | added card (#75) |
+| Butterflyoke | added card (#75) |
+| Butterspy Protection | added card (#75) |
 | C-Crush Wyvern | added card (#75) |
 | Cabrera Stone | added card (#75) |
 | Calamity of the Sacred Beasts - Hamon, Lord of Striking Thunder | added card (#75) |
+| Caligo Claw Crow | added card (#75) |
 | Call of the Archfiend | added card (#75) |
 | Called by the Grave | added card (#75) |
+| Cameraclops | added card (#75) |
 | Canopic Protector | added card (#75) |
 | Capricious Darklord | added card (#75) |
 | Carboneddon | added card (#75) |
@@ -1645,6 +1720,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Cerulean Sacred Phoenix of Nephthys | added card (#75) |
 | Cerulean Skyfire | added card (#75) |
 | Ceruli, Guru of Dark World | added card (#75) |
+| Chachaka Archer | added card (#75) |
 | Chain Resonator | added card (#75) |
 | Champion's Pulse | added card (#75); 511002637 is its manga version, whose script calls Card.IsChampion, which the engine's core does not have: not mapped |
 | Chaos Allure Queen | added card (#75) |
@@ -1664,6 +1740,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Chimeratech Megafleet Dragon | added card (#75) |
 | Chimeratech Rampage Dragon | added card (#75) |
 | Chocolate Magician Girl | added card (#75) |
+| Chow Chow Chan | added card (#75) |
 | Chronicle Magician | added card (#75) |
 | Chronicle Sorceress | added card (#75) |
 | Chronicler of Nephthys | added card (#75) |
@@ -1674,15 +1751,19 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Clear Wing Synchro Dragon of the Four Heavenly Dragons | added card (#75) |
 | Clorless, Chaos King of Dark World | added card (#75) |
 | Cloudian Aerosol | added card (#75) |
+| Coach Soldier Wolfbark | added card (#75) |
 | Comic Cat | added card (#75) |
 | Comic Hand | added card (#75) |
+| Commander of Swords | added card (#75) |
 | Commander Souza, Swordmaster | added card (#75) |
 | Conduction Warrior Plasma Magnum | added card (#75) |
 | Conductor of Nephthys | added card (#75) |
+| Construction Train Signal Red | added card (#75) |
 | Contact Gate | added card (#75) |
 | Contact with the Aquamirror | added card (#75) |
 | Contrast HERO Chaos | added card (#75) |
 | Converging Wills Dragon | added card (#75) |
+| Copy Knight | added card (#75) |
 | Coral Dragon | added card (#75) |
 | Core Overclock | added card (#75) |
 | Cornfield Coatl | added card (#75) |
@@ -1691,12 +1772,18 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Cosmos Channelling | added card (#75) |
 | Counterforce | added card (#75) |
 | Court of Cards | added card (#75) |
+| Cracking | added card (#75) |
+| Crashbug Road | added card (#75) |
+| Crashbug X | added card (#75) |
+| Crashbug Y | added card (#75) |
+| Crashbug Z | added card (#75) |
 | Crimson Blader/Assault Mode | added card (#75) |
 | Crimson Call | added card (#75) |
 | Crimson Gaia | added card (#75) |
 | Crimson Nova the Dark Cubic Lord | added card (#75) |
 | Crimson Nova Trinity the Dark Cubic Lord | added card (#75) |
 | Crimson Resonator | added card (#75) |
+| Cross Attack | added card (#75) |
 | Cross Keeper | added card (#75) |
 | Cross-Dimensional Duel | added card (#75) |
 | Crossmind Archfiend | added card (#75) |
@@ -1755,8 +1842,12 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Cycle of the World | added card (#75) |
 | D - Tactics | added card (#75) |
 | D.D. Destroyer | added card (#75) |
+| D.D. Esper Star Sparrow | added card (#75) |
 | Daigusto Falcos | added card (#75) |
 | Daigusto Laplampilica | added card (#75) |
+| Damage Diet | added card (#75) |
+| Damage Mage | added card (#75) |
+| Damage Vaccine Ω MAX | added card (#75) |
 | Dangerous Frightfur Nightmary | added card (#75) |
 | Dangers of the Divine | added card (#75) |
 | Dark Armed Dragon Punisher | added card (#75) |
@@ -1795,6 +1886,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Darkest Diabolos, Lord of the Lair | added card (#75) |
 | Darkflare Dragon | added card (#75) |
 | Darklight | added card (#75) |
+| Darklon | added card (#75) |
 | Darklord Amdusc | added card (#75) |
 | Darklord Contact | added card (#75) |
 | Darklord Dance | added card (#75) |
@@ -1812,10 +1904,13 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Darklord Uprising | added card (#75) |
 | Darkness Resonator | added card (#75) |
 | Darkuriboh | added card (#75) |
+| Daybreaker | added card (#75) |
 | Debunk | added card (#75) |
 | Deck Devastation Virus | Its anime appearance (ZEXAL) has the game's text. ProjectIgnis' Deck Destruction Virus (511001119) is another card, from the Pyramid of Light film. |
 | Deep Sea Repetiteur | added card (#75) |
+| Deep Sweeper | added card (#75) |
 | Deep-Eyes White Dragon, the Blue Abyss | added card (#75) |
+| Deep-Space Cruiser IX | added card (#75) |
 | Defender of Nephthys | added card (#75) |
 | Defense of the Temple | added card (#75) |
 | Delta The Magnet Warrior | added card (#75) |
@@ -1834,10 +1929,13 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Detonating Kuriboh | added card (#75) |
 | Devotee of Nephthys | added card (#75) |
 | Diamond Core of Koa'ki Meiru | added card (#75) |
+| Diamond Dust | added card (#75) |
 | Diana the Light Spirit | added card (#75) |
 | Dice Roll Battle | added card (#75) |
 | Dictator of D. | added card (#75) |
+| Different Dimension Deepsea Trench | added card (#75) |
 | Dimension Conjurer | added card (#75) |
+| Dimension Gate | added card (#75) |
 | Dimensional Barrier | added card (#75) |
 | Disciple of Nephthys | added card (#75) |
 | Distrust Paranoia | added card (#75) |
@@ -1847,14 +1945,19 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Doble Passe | added card (#75) |
 | Dodger Dragon | added card (#75) |
 | Domain of the True Monarchs | added card (#75) |
+| Doom Donuts | added card (#75) |
 | Doom Kraken | added card (#75) |
 | Double Attack! Wind and Thunder!! | added card (#75) |
+| Double Defender | added card (#75) |
 | Double Hero Attack | added card (#75) |
+| Double or Nothing! | added card (#75) |
 | Dragon Buster Destruction Sword | added card (#75) |
 | Dragon Master Magia | added card (#75) |
 | Dragon Revival Rhapsody | added card (#75) |
+| Dragon Shield | added card (#75) |
 | Dragon Shrine | added card (#75) |
 | Dragon Spirit of White | added card (#75) |
+| Dragon's Rebirth | added card (#75) |
 | Dragonic Warrior | added card (#75) |
 | Dragunity Arma Gram | added card (#75) |
 | Dragunity Couse | added card (#75) |
@@ -1876,7 +1979,9 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Dragunity Remus | added card (#75) |
 | Dragunity Senatus | added card (#75) |
 | Dragunity Whirlwind | added card (#75) |
+| Draw of Fate | added card (#75) |
 | Drill Armed Dragon | added card (#75) |
+| Drill Barnacle | added card (#75) |
 | Droll & Lock Bird | added card (#75) |
 | Drowning Mirror Force | added card (#75) |
 | Duamutef, Blessing of Horus | added card (#75) |
@@ -1895,6 +2000,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Edge Imp Chain | added card (#75) |
 | Edge Imp Scythe | added card (#75) |
 | Edge Imp Tomahawk | added card (#75) |
+| Ego Boost | added card (#75) |
 | Ehther the Heavenly Monarch | added card (#75) |
 | Eidos the Underworld Monarch | added card (#75) |
 | Eidos the Underworld Squire | added card (#75) |
@@ -2005,6 +2111,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Flame Swordsdance | added card (#75) |
 | Flame Swordsrealm | added card (#75) |
 | Flavian - Colosseum of the Gladiator Beasts | added card (#75) |
+| Flelf | added card (#75) |
 | Flowering Etoile the Melodious Magnificat | added card (#75) |
 | Fluffal Cat | added card (#75) |
 | Fluffal Crane | added card (#75) |
@@ -2051,6 +2158,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Frost Blast of the Monarchs | added card (#75) |
 | Frost Tiger | added card (#75) |
 | Frozen Domain of the Ice Barrier | added card (#75) |
+| Full-Force Strike | added card (#75) |
 | Full-Speed Warrior | added card (#75) |
 | Funny Dark Rabbit | added card (#75) |
 | Fury of Kairyu-Shin | added card (#75) |
@@ -2063,6 +2171,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Galaxy Cyclone | added card (#75) |
 | Galloping Gaia | added card (#75) |
 | Gamma The Electromagnet Warrior | added card (#75) |
+| Gamushara | added card (#75) |
 | Ganbara Knight | added card (#75) |
 | Gandora-G the Dragon of Destruction | added card (#75) |
 | Garden Rose Maiden | added card (#75) |
@@ -2094,12 +2203,14 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Generation Next | added card (#75) |
 | Genni, the Maid of Endymion | added card (#75) |
 | Genta, Gateman of Dark World | added card (#75) |
+| Gentlemander | added card (#75) |
 | Georgius, Swordman of the Ice Barrier | added card (#75) |
 | Ghost Belle & Haunted Mansion | added card (#75) |
 | Ghost Ogre & Snow Rabbit | added card (#75) |
 | Ghost Sleeper, the Underworld Princess | added card (#75) |
 | Ghost Wyvern, the Underworld Dragon | added card (#75) |
 | Gigarays Gandora the Dragon of Destruction | added card (#75) |
+| Gillagillancer | added card (#75) |
 | Gishki Avance | added card (#75) |
 | Gishki Diviner | added card (#75) |
 | Gishki Emilia | added card (#75) |
@@ -2132,6 +2243,9 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Goblindbergh | added card (#75) |
 | Golden-Eyes Idol | added card (#75) |
 | Golem that Guards the Millennium Treasures | added card (#75) |
+| Gorgonic Cerberus | added card (#75) |
+| Gorgonic Gargoyle | added card (#75) |
+| Gorgonic Ghoul | added card (#75) |
 | Gottoms' Second Call | added card (#75) |
 | Grand Spiritual Art - Ichirin | added card (#75) |
 | Grapha, Dragon Lord of Dark World | added card (#75) |
@@ -2147,6 +2261,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Gravekeeper's Spiritualist | added card (#75) |
 | Gravekeeper's Supernaturalist | added card (#75) |
 | Gravekeeper's Trap | added card (#75) |
+| Gravity Blaster | added card (#75) |
 | Green Ninja | added card (#75) |
 | Gruesome Grave Squirmer | added card (#75) |
 | Guard Mantis | added card (#75) |
@@ -2158,6 +2273,8 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Gusto Vedir | added card (#75) |
 | Guts of Steel | added card (#75) |
 | H.E.R.O. Flash! | added card (#75) |
+| Half Unbreak | added card (#75) |
+| Hammer Bounzer | added card (#75) |
 | Hapi, Guidance of Horus | added card (#75) |
 | Harmonic Waves | added card (#75) |
 | Harpie Channeler | added card (#75) |
@@ -2195,11 +2312,13 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Ice Hand | added card (#75) |
 | Ice Mirror | added card (#75) |
 | Icy Breeze Refrain | added card (#75) |
+| Icy Crevasse | added card (#75) |
 | Illusion Gate | added card (#75, stand-in): upstream has a video game version only |
 | Illusion Magic | added card (#75) |
 | Illusion of Chaos | added card (#75) |
 | Illusionist Faceless Magician | added card (#75) |
 | Illusory Snatcher | added card (#75) |
+| Impenetrable Attack | added card (#75) |
 | Imperial Bower | added card (#75) |
 | Imperial Tombs of Necrovalley | added card (#75) |
 | Imperion Magnum the Superconductive Battlebot | added card (#75) |
@@ -2207,6 +2326,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Incarnated Machine Angel | added card (#75) |
 | Incoming Machine! | added card (#75) |
 | Indulged Darklord | added card (#75) |
+| Infected Mail | added card (#75) |
 | Infernity Archer | added card (#75) |
 | Infernity Barrier | added card (#75) |
 | Infernity Conjurer | added card (#75) |
@@ -2220,6 +2340,10 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Infinite Impermanence | added card (#75) |
 | Infinity of the Sacred Beasts - Raviel, Lord of Phantasms | added card (#75) |
 | Instant Contact | added card (#75) |
+| Interceptomato | added card (#75) |
+| Intrigue Shield | added card (#75) |
+| Iron Call | added card (#75) |
+| Ironhammer the Giant | added card (#75) |
 | Jain, Twilightsworn General | added card (#75) |
 | Jar of Avarice | added card (#75) |
 | Jar Turtle | added card (#75) |
@@ -2304,6 +2428,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Legion the Fiend Jester | added card (#75) |
 | Leo, the Keeper of the Sacred Tree | added card (#75) |
 | Leraje the God of Archery | added card (#75) |
+| Level Lifter | added card (#75) |
 | Level Resist Wall | added card (#75) |
 | Life Extreme | added card (#75) |
 | Light and Darkness Ritual | added card (#75) |
@@ -2311,13 +2436,16 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Light Law Medium | added card (#75) |
 | Lightpulsar Dragon | added card (#75) |
 | Lightray Daedalus | added card (#75) |
+| Lightserpent | added card (#75) |
 | Lightsworn Aegis | added card (#75) |
 | Lightsworn Dragonling | added card (#75) |
 | Lightsworn Judgment | added card (#75) |
 | Lightsworn Sanctuary | added card (#75) |
 | Lilith, Lady of Lament | added card (#75) |
+| Lionhearted Locomotive | added card (#75) |
 | Litmus Doom Ritual | added card (#75) |
 | Litmus Doom Swordsman | added card (#75) |
+| Little Fairy | added card (#75) |
 | Lo, the Prayers of the Voiceless Voice | added card (#75) |
 | Localized Tornado | added card (#75) |
 | Loop of Destruction | added card (#75) |
@@ -2341,7 +2469,9 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Machine Angel Ritual | added card (#75) |
 | Mad Mauler | added card (#75) |
 | Magia Magic - Thunder of Judgment | added card (#75) |
+| Magic Hand | added card (#75) |
 | Magical Cylinders | added card (#75) |
+| Magical Undertaker | added card (#75) |
 | Magician Navigation | added card (#75) |
 | Magician of Chaos | added card (#75) |
 | Magician of Dark Illusion | added card (#75) |
@@ -2375,6 +2505,9 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Malefic Paradox Gear | added card (#75) |
 | Malefic Territory | added card (#75) |
 | Malice, Lady of Lament | added card (#75) |
+| Malicevorous Fork | added card (#75) |
+| Malicevorous Knife | added card (#75) |
+| Malicevorous Spoon | added card (#75) |
 | Mara of the Nordic Alfar | added card (#75) |
 | March of the Dark Brigade | added card (#75) |
 | March of the Monarchs | added card (#75) |
@@ -2392,6 +2525,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Masked HERO Koga | added card (#75) |
 | Masked Ninja Ebisu | added card (#75) |
 | Master of Chaos | added card (#75) |
+| Master of the Flaming Dragonswords | added card (#75) |
 | Master with Eyes of Blue | added card (#75) |
 | Masterflare Hyperion | added card (#75) |
 | Matador Archfiend | added card (#75) |
@@ -2414,6 +2548,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Meklord Nucleus Infinity Core | added card (#75) |
 | Mektimed Blast | added card (#75) |
 | Melodious Concerto | added card (#75) |
+| Memory Loss | added card (#75) |
 | Mental Seeker | added card (#75) |
 | Merciful Machine Angel | added card (#75) |
 | Merciless Scorpion of Serket | added card (#75) |
@@ -2439,12 +2574,14 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Minerva, Lightsworn Maiden | added card (#75) |
 | Minerva, Scholar of the Sky | added card (#75) |
 | Minerva, the Athenian Lightsworn | added card (#75) |
+| Mini-Guts | added card (#75) |
 | Miracle Ejector | added card (#75) |
 | Miracle Stone | added card (#75) |
 | Mirage Mirror Force | added card (#75) |
 | Mirage Swordsman | added card (#75) |
 | Mirror Force Launcher | added card (#75) |
 | Mirror Mage of the Ice Barrier | added card (#75) |
+| Mirror Mail | added card (#75) |
 | Mirror Resonator | added card (#75) |
 | Mirror Swordknight | added card (#75) |
 | Miscellaneousaurus | added card (#75) |
@@ -2452,11 +2589,15 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Mist Bird Clausolas | added card (#75) |
 | Mitsu the Insect Ninja | added card (#75) |
 | Mixeroid | added card (#75) |
+| Mogmole | added card (#75) |
 | Moissa Wight | added card (#75) |
 | Mokey Mokey Adrift | added card (#75) |
 | Molten Conduction Field | added card (#75) |
 | Monarchic Perfection | added card (#75) |
 | Mono Synchron | added card (#75) |
+| Monster Slots | added card (#75) |
+| Moonlit Papillon | added card (#75) |
+| Morpho Butterspy | added card (#75) |
 | Morphtronic Converter | added card (#75) |
 | Morphtronic Earfon | added card (#75) |
 | Morphtronic Scannen | added card (#75) |
@@ -2466,6 +2607,8 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Motor Kaiser | added card (#75) |
 | Multiplying Kuriboh! | added card (#75) |
 | Musto, Oracle of Gusto | added card (#75) |
+| Mythic Tree Dragon | added card (#75) |
+| Mythic Water Dragon | added card (#75) |
 | Naturia Blessing | added card (#75) |
 | Naturia Camellia | added card (#75) |
 | Naturia Gaiastrio | added card (#75) |
@@ -2478,6 +2621,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Necrovalley Temple | added card (#75) |
 | Necrovalley Throne | added card (#75) |
 | Necroworld Banshee | added card (#75) |
+| Needle Sunfish | added card (#75) |
 | Nefarious Archfiend Eater of Nefariousness | added card (#75) |
 | Neo Flamvell Lady | added card (#75) |
 | Neo Kaiser Sea Horse | added card (#75) |
@@ -2485,6 +2629,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Neos Fusion | added card (#75) |
 | Neutron Blast | added card (#75) |
 | NEXT | added card (#75) |
+| Night Beam | added card (#75) |
 | Night's End Administrator | added card (#75) |
 | Nightmare Pain | added card (#75) |
 | Nightmare Throne | added card (#75) |
@@ -2523,6 +2668,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Ojamatch | added card (#75) |
 | On Your Mark, Get Set, DUEL! | added card (#75) |
 | One Day of Peace | added card (#75) |
+| One-Shot Wand | added card (#75) |
 | One-Way Synchro | added card (#75) |
 | Opening of the Spirit Gates | added card (#75) |
 | Original Bamboo Sword | added card (#75) |
@@ -2538,6 +2684,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Pantheism of the Monarchs | added card (#75) |
 | Parasite Paranoid | added card (#75) |
 | Parl, Hermit of Dark World | added card (#75) |
+| Parsec, the Interstellar Dragon | added card (#75) |
 | Particle Fusion | added card (#75) |
 | Patchwork Fluffal | added card (#75) |
 | Penguin Ninja | added card (#75) |
@@ -2547,10 +2694,15 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Phantasm Spiral Battle | added card (#75) |
 | Phantasm Spiral Power | added card (#75) |
 | Phantasmal Summoning Beast | added card (#75) |
+| Phantom Bounzer | added card (#75) |
 | Phantom Gryphon | added card (#75) |
 | Phantom of Yubel | added card (#75) |
+| Phoenix Beast Gairuda | added card (#75) |
 | Pile Armed Dragon | added card (#75) |
 | Pilica, Descendant of Gusto | added card (#75) |
+| Pinecono | added card (#75) |
+| Planet Pathfinder | added card (#75) |
+| Plasma Ball | added card (#75) |
 | Plasma Warrior Eitom | added card (#75) |
 | Possessed Destiny | added card (#75) |
 | Possessed Destiny - Wynn | added card (#75) |
@@ -2597,6 +2749,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Priestess with Eyes of Blue | added card (#75) |
 | Prior of the Ice Barrier | added card (#75) |
 | Prologue of the Destruction Swordsman | added card (#75) |
+| Prominence Hand | added card (#75) |
 | Protector with Eyes of Blue | added card (#75) |
 | Psi-Blocker | added card (#75) |
 | Psi-Reflector | added card (#75) |
@@ -2610,12 +2763,15 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Puppet Pawn | added card (#75) |
 | Puppet Queen | added card (#75) |
 | Puppet Rook | added card (#75) |
+| Puzzle Reborn | added card (#75) |
 | Qebehsenuef, Protection of Horus | added card (#75) |
 | R-Genex Turing | added card (#75) |
 | R-Genex Undine | added card (#75) |
 | Ra's Disciple | added card (#75) |
+| Rabidragon | added card (#75) |
 | Rage of Kairyu-Shin | added card (#75) |
 | Rage with Eyes of Blue | added card (#75) |
+| Rai Rider | added card (#75) |
 | Raiden, Hand of the Lightsworn | added card (#75) |
 | Rain of Frogs | added card (#75) |
 | Rainbow Bridge | added card (#75) |
@@ -2678,6 +2834,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Return of the Monarchs | added card (#75) |
 | Return of the Red-Eyes | added card (#75) |
 | Revealer of the Ice Barrier | added card (#75) |
+| Reverse Glasses | added card (#75) |
 | Revolution Cyber Dragon | added card (#75) |
 | Revolution Synchron | added card (#75) |
 | Riryoku Guardian | added card (#75) |
@@ -2691,6 +2848,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Royal Archfiend | added card (#75) |
 | Ruddy Rose Dragon | added card (#75) |
 | Ruddy Rose Witch | added card (#75) |
+| Ruffian Railcar | added card (#75) |
 | Ruin, Angel of Oblivion | added card (#75) |
 | Ruin, Supreme Queen of Oblivion | added card (#75) |
 | Runaway Karakuri | added card (#75) |
@@ -2698,6 +2856,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Ryko, Twilightsworn Fighter | added card (#75) |
 | Saber Combination | added card (#75) |
 | Saber Reflection | added card (#75) |
+| Saber Shark | added card (#75) |
 | Saber Vault | added card (#75) |
 | Sacred Arch-Airknight Parshath | added card (#75) |
 | Sacred Beasts Combined Assault | added card (#75) |
@@ -2710,12 +2869,14 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Salamandra, the Flying Flame Dragon | added card (#75) |
 | Salvage Warrior | added card (#75) |
 | Samsara D Lotus | added card (#75) |
+| Sargasso Lighthouse | added card (#75) |
 | Satellite Synchron | added card (#75) |
 | Satellite Warrior | added card (#75) |
 | Sauravis, the Ancient and Ascended | added card (#75) |
 | Scarlet Security | added card (#75) |
 | Scarred Dragon Archfiend | added card (#75) |
 | Scatter Fusion | added card (#75) |
+| Schwarzschild Limit Dragon | added card (#75) |
 | Scrap Archfiend | added card (#75) |
 | Scrap Breaker | added card (#75) |
 | Scrap Factory | added card (#75) |
@@ -2730,6 +2891,8 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Sea Stealth Attack | added card (#75) |
 | Sea Stealth II | added card (#75) |
 | Sealing Ceremony of Mokuton | added card (#75) |
+| Secret Sect Druid Dru | added card (#75) |
+| Secret Sect Druid Wid | added card (#75) |
 | Secret Six Samurai - Doji | added card (#75) |
 | Secret Six Samurai - Fuma | added card (#75) |
 | Secret Six Samurai - Genba | added card (#75) |
@@ -2754,6 +2917,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Shine Knight | added card (#75) |
 | Shipping Archfiend | added card (#75) |
 | Shock Surprise | added card (#75) |
+| Shocktopus | added card (#75) |
 | Shooting Majestic Star Dragon | added card (#75) |
 | Shooting Star | added card (#75) |
 | Shooting Star Dragon T.G. EX | added card (#75) |
@@ -2792,6 +2956,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Skydive Scorcher | added card (#75) |
 | Snoww, Unlight of Dark World | added card (#75) |
 | Snyffus | added card (#75) |
+| Solar Wind Jammer | added card (#75) |
 | Soldier Gaia the Fierce Knight | added card (#75) |
 | Solemn Strike | added card (#75) |
 | Solo the Melodious Songstress | added card (#75) |
@@ -2802,10 +2967,13 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Soul Resonator | added card (#75) |
 | Soul Scissors | added card (#75) |
 | Soul Servant | added card (#75) |
+| Soul Strike | added card (#75) |
 | Souleating Oviraptor | added card (#75) |
 | Soulicer Crystal | added card (#75) |
 | Soundproofed | added card (#75) |
 | Speaker for the Ice Barriers | added card (#75) |
+| Spearfish Soldier | added card (#75) |
+| Special Schedule | added card (#75) |
 | Speed Bird | added card (#75) |
 | Speed Recovery | added card (#75) |
 | Speedlift | added card (#75) |
@@ -2821,6 +2989,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Speedroid Ultra Hound | added card (#75) |
 | Speedroid Wheel | added card (#75) |
 | Spell Power Mastery | added card (#75) |
+| Spell Recycler | added card (#75) |
 | Spellstone Sorcerer Karood | added card (#75) |
 | Sphere Kuriboh | added card (#75) |
 | Spiral Discharge | added card (#75) |
@@ -2837,6 +3006,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Stairway to a Fabled Realm | added card (#75) |
 | Stand-Off | added card (#75) |
 | Star Eater | added card (#75) |
+| Star Light, Star Bright | added card (#75) |
 | Stardust Dragon - Victim Sanctuary | added card (#75) |
 | Stardust Illumination | added card (#75) |
 | Stardust Synchron | added card (#75) |
@@ -2845,11 +3015,13 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Stardust Wish | added card (#75) |
 | Stardust Wurm | added card (#75) |
 | Starduston | added card (#75) |
+| Starfish | added card (#75) |
 | Starjunk Synchron | added card (#75) |
 | Starlight Junktion | added card (#75) |
 | Starving Venom Fusion Dragon of the Four Heavenly Dragons | added card (#75) |
 | Starving Venom Predapower Fusion Dragon | added card (#75) |
 | Stegocyber | added card (#75) |
+| Stinging Swordsman | added card (#75) |
 | Strength in Unity | added card (#75) |
 | Strike of the Monarchs | added card (#75) |
 | Summon Storm | added card (#75) |
@@ -2857,6 +3029,9 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Sun God Unification | added card (#75) |
 | Supay, Duskwalker | added card (#75) |
 | Super B.E.S. Metal Slave | added card (#75) |
+| Super Crashbug | added card (#75) |
+| Super Defense Robot Lio | added card (#75) |
+| Super Defense Robot Monki | added card (#75) |
 | Super Rush Recklessly | added card (#75) |
 | Super Soldier Rebirth | added card (#75) |
 | Super Soldier Ritual | added card (#75) |
@@ -2899,6 +3074,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Superheavy Samurai Thief | added card (#75) |
 | Superheavy Samurai Transporter | added card (#75) |
 | Superheavy Samurai Wagon | added card (#75) |
+| Swallowtail Butterspy | added card (#75) |
 | Synchro Chase | added card (#75) |
 | Synchro Dilemma | added card (#75) |
 | Synchro Emergency | added card (#75) |
@@ -2927,6 +3103,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Tailwind of Gusto | added card (#75) |
 | Talons of Shurilane | added card (#75) |
 | Tamtam the Melodious Diva | added card (#75) |
+| Tatakawa Knight | added card (#75) |
 | Tellusion the Magna Warrior | added card (#75) |
 | Tenacity of the Monarchs | added card (#75) |
 | Tenchi Kaimei | added card (#75) |
@@ -3016,6 +3193,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Toon Page-Flip | added card (#75) |
 | Toon Terror | added card (#75) |
 | Toon World the Perfect World | added card (#75) |
+| Torrential Reborn | added card (#75) |
 | Tour Guide From the Underworld | added card (#75) |
 | Toy Box | added card (#75) |
 | Toy Soldier | added card (#75); its anime row 511600241 is not mapped: upstream makes it an alias of another card (511000005) |
@@ -3025,6 +3203,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Trap Trick | added card (#75) |
 | Treasures of the Kings | added card (#75) |
 | Triangle O | added card (#75) |
+| Tripod Fish | added card (#75) |
 | Trishula, Zero Dragon of the Ice Barrier | added card (#75) |
 | True Exodia | added card (#75) |
 | True Light | added card (#75) |
@@ -3130,6 +3309,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Wiretap | added card (#75) |
 | Wishes for Eyes of Blue | added card (#75) |
 | Wizard Buster Destruction Sword | added card (#75) |
+| Wonder Wand | added card (#75) |
 | World of Spirits | added card (#75) |
 | Wynn the Wind Channeler | added card (#75) |
 | X-Saber Bruno | added card (#75) |
@@ -3144,6 +3324,7 @@ Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no
 | Yellow Ninja | added card (#75) |
 | Yorishiro of the Aqua | added card (#75) |
 | Yubel - The Loving Defender Forever | added card (#75) |
+| Zerozerock | added card (#75) |
 | Zoa the Fiendish Beast | added card (#75) |
 | Zoma the Earthbound Spirit | added card (#75) |
 | Zubaba Knight | added card (#75) |

@@ -576,6 +576,20 @@ What each rule brought, and what it left out:
   Tarotrei's Ritual Summon with each Ritual Spell, Bibliomuse Set again when Tributed, Tarotrei turning a monster
   face-down, Prediction Ritual's search, Black Cat-astrophe). No Revival Season limits. They are in a new pack, the
   Ritual Dimension (pack 303, texts 23126-23127; rarities: Tarotrei and Bibliomuse Ultra).
+- **After 5D's, batch 8 (2026-12-21):** the small groups, judged by the owner on the agent's per-card calls (a card
+  stays out when its text needs Xyz, Pendulum or Link), split by the anime each card first appeared in. ZEXAL's: 178
+  cards as rows 8478-8655 ("Post-5D's batch 8: ZEXAL's printed cards in no deck of their own"), small groups
+  (Bounzer, Butterspy, Malicevorous, Super Defense Robot, Crashbug) and cards in no archetype, with D.D. Esper Star
+  Sparrow and Garbage Lord that Beast-Warrior Puma, Ironhammer the Giant and Garbage Ogre name. Left out as dead here:
+  the cards that need an archetype the game doesn't have (Accellight, Reverse Breaker, Release, Reverse, Burst, Guard
+  Go!, Stonehenge Methods, Last Counter, Dimension Wanderer, Luminous Dragon Ritual, Inzektor Dragonfly, Madolche
+  Chateau) and Gorgonic Golem (Gorgonic is an Xyz archetype). Eight scripts read their own chosen target
+  (`--checked`); Contract with Don Thousand (printed and anime), Draw of Fate and Soul Strike have cases at ∞ in
+  `tests/infinite_lp.rs`. The card fuzz stopped the anime Heartfelt Appeal on a Lua error when the opponent had no
+  face-up monster left as it resolved: `engine/overrides/c511247013.lua`. Tested in `tests/small_groups_zexal.rs` (18
+  scenarios). No Revival Season limits. They are in
+  a new pack, ZEXAL Duelists (pack 304, texts 23128-23129; rarities by a rule: Extra Deck and Level 7+ monsters Super,
+  Level 5-6 Rare, Spells and Traps that negate, wipe, search or Special Summon Rare, three aces Ultra).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

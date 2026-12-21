@@ -488,3 +488,51 @@ fn obliterate_blaze_pays_half_of_infinite_lp_and_the_equips_are_finite() {
     assert_eq!(s.attack_of(0, defender), Some(10000), "five equips of 2000: {}", s.context());
     clean(&s);
 }
+
+/// Contract with Don Thousand, with anime cards on its anime version: "Activate this card by paying 2000 of your opponent's
+/// LP; each player draws 1 card": from ∞, the opponent pays 2000 and both draw. The printed one (both players lose 1000)
+/// is below, at ∞ on both sides.
+#[test]
+fn contract_with_don_thousand_at_infinite_lp_leaves_it() {
+    let contract = card("Contract with Don Thousand");
+    let Some(mut s) = infinite(&[hand(0, contract)]) else { return };
+    let hands = (s.count(0, "hand", KURIBOH), s.count(1, "hand", KURIBOH));
+    s.run(&[Activate(contract)]).unwrap();
+    assert_eq!((s.lp(0), s.lp(1)), (INFINITE, 6000), "{}", s.context());
+    assert_eq!((s.count(0, "hand", KURIBOH), s.count(1, "hand", KURIBOH)), (hands.0 + 1, hands.1 + 1), "{}", s.context());
+    clean(&s);
+}
+
+/// The printed Contract with Don Thousand sets each LP to LP - 1000 (Duel.SetLP): at ∞ on both sides, ∞ stays.
+#[test]
+fn printed_contract_with_don_thousand_at_infinite_lp_leaves_it() {
+    let contract = card("Contract with Don Thousand");
+    let Some(mut s) = both_infinite(&[], &[hand(0, contract)]) else { return };
+    s.run(&[Activate(contract)]).unwrap();
+    assert_eq!((s.lp(0), s.lp(1), s.count(0, "grave", contract)), (INFINITE, INFINITE, 0), "{}", s.context()); // a Continuous Spell: it stays
+    clean(&s);
+}
+
+/// Draw of Fate: "If your LP are lower than your opponent's and your opponent controls a monster with the highest ATK":
+/// against ∞ LP and team 0's Warwolf, team 1 can use it (three Deck cards of different names) and ∞ stays.
+#[test]
+fn draw_of_fate_against_infinite_lp_resolves() {
+    let fate = card("Draw of Fate");
+    let deck = |cid| Spawn { team: 1, place: Deck, cid };
+    // under six Kuriboh, so the opening hand and the turn's draw leave them in the Deck
+    let mut field = vec![hand(1, fate), mon(0, WARWOLF)];
+    field.extend([deck(KURIBOH); 6].into_iter().chain([deck(WARWOLF), deck(THUNDER_KID), deck(SHADOW_SPELL)]));
+    let Some(mut s) = infinite(&field) else { return };
+    s.run_both([&[EndTurn], &[Activate(fate)]]).unwrap();
+    assert_eq!((s.lp(0), s.count(1, "grave", fate)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
+/// Soul Strike: "If your LP is 4000 or less": at ∞ it is never offered, so no ATK is worked out from ∞.
+#[test]
+fn soul_strike_is_not_offered_at_infinite_lp() {
+    let strike = card("Soul Strike");
+    let Some(mut s) = infinite(&[set(0, strike), mon(0, WARWOLF), mon(1, WARWOLF)]) else { return };
+    let err = s.run_both([&[EndTurn, ChainOnAttack(strike)], &[Attack(WARWOLF)]]).expect_err("∞ LP is above 4000");
+    assert!(err.contains("never"), "{err}");
+}
