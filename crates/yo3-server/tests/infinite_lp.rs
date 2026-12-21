@@ -586,3 +586,45 @@ fn transaction_rollback_at_infinite_lp_pays_half_and_keeps_infinity() {
     clean(&s);
 }
 
+
+#[test]
+fn super_koi_koi_at_infinite_lp_loses_a_finite_amount_and_keeps_infinity() {
+    // The anime Super Koi Koi (anime cards on): "Draw 3 cards ... Cards other than "Flower Cardian" monsters: Send them to
+    // the Graveyard, and if you do, take 1000 damage for each card." Three Kuribohs: 3000 finite damage leaves ∞.
+    let koi = card("Super Koi Koi");
+    let Some(mut s) = infinite(&[hand(0, koi)]) else { return };
+    let before = s.count(0, "grave", KURIBOH);
+    s.run(&[Activate(koi)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", KURIBOH)), (INFINITE, before + 3), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn printed_super_koi_koi_at_infinite_lp_keeps_infinity() {
+    // The printed Super Koi Koi: "Excavate the top 3 cards of your Deck ... Banish the remaining cards, face-down, and if
+    // you do, lose 1000 LP for each." Its script sets the LP to ∞ - 3000, which is still ∞. It needs a Flower Cardian in
+    // the Deck: Pine under eight Kuribohs (five drawn at the start, three revealed).
+    let [koi, pine] = ["Super Koi Koi", "Flower Cardian Pine"].map(card);
+    let deck = |cid| Spawn { team: 0, place: Deck, cid };
+    let mut field = vec![hand(0, koi)];
+    field.extend([deck(KURIBOH); 8]);
+    field.push(deck(pine));
+    let Some(mut s) = both_infinite(&[], &field) else { return };
+    s.run(&[Activate(koi)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", koi)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn super_all_in_at_infinite_lp_halves_to_infinity() {
+    // Super All In!: Lightshower back to the Extra Deck, four Flower Cardians from the Graveyard, then a draw that is no
+    // Flower Cardian (a Kuriboh): "destroy as many monsters you control as possible, and if you destroyed at least 1,
+    // halve your LP". Half of ∞ is ∞.
+    let [all_in, lightshower, pine, cherry, willow, paulownia] = ["Super All In!", "Flower Cardian Lightshower",
+        "Flower Cardian Pine", "Flower Cardian Cherry Blossom", "Flower Cardian Willow", "Flower Cardian Paulownia"].map(card);
+    let grave = |cid| Spawn { team: 0, place: Grave, cid };
+    let Some(mut s) = infinite(&[hand(0, all_in), mon(0, lightshower), grave(pine), grave(cherry), grave(willow), grave(paulownia)]) else { return };
+    s.run(&[Activate(all_in)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", pine), s.count(0, "grave", paulownia)), (INFINITE, 1, 1), "{}", s.context());
+    clean(&s);
+}

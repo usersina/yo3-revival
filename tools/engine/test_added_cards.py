@@ -19,15 +19,16 @@ HAVE = os.path.exists(os.path.join(added.ENGINE, 'vendor', 'BabelCDB', 'cards.cd
 
 
 @contextlib.contextmanager
-def example_not_added():
-    """The tables without Crystal Wing Synchro Dragon (Konami id 12321), the tests' example of a card that fits: batch 4
-    added it, and a card that stays unadded would be another batch's someday."""
+def example_not_added(*konami_ids):
+    """The tables without the given cards (Crystal Wing Synchro Dragon, Konami id 12321, by default), the tests' examples of
+    cards that fit: batches added them, and a card that stays unadded would be another batch's someday."""
+    drops = konami_ids or ('12321',)
     with tempfile.TemporaryDirectory() as tmp:
         table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
-        for src, dst, drop in ((added.TABLE, table, '\t12321\t'), (added.ANIME_TABLE, anime, '12321\t')):
+        for src, dst, column in ((added.TABLE, table, 1), (added.ANIME_TABLE, anime, 0)):
             with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
                 lines = a.read().split('\n')
-                b.write('\n'.join(l for l in lines if not (l.startswith(drop) if drop[0] != '\t' else drop in l[:12])))
+                b.write('\n'.join(l for l in lines if (l.split('\t') + [''])[column] not in drops))
         with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime):
             yield
 
@@ -392,10 +393,11 @@ class AddedCards(unittest.TestCase):
     def test_find_points_out_what_plays_differently_at_infinity(self):
         # Without holding a card back, --find points out a script that sets LP (Super All In!), works an amount out
         # from LP and sets it (Lucky Punch's half), for a case at ∞; Crossout Designator touches neither and gets
-        # none. The approved line and the blocking notes are unchanged.
-        ctx = added.load()
-        found = {name: (line, added.infinity_hints(line, ctx), added.notes(line, ctx)) for name, line, _ in added.find(
-            ['Super All In!', 'Lucky Punch', 'Crossout Designator'], ctx)}
+        # none. The approved line and the blocking notes are unchanged. Batch 11 added Super All In!: held back here.
+        with example_not_added('15388'):
+            ctx = added.load()
+            found = {name: (line, added.infinity_hints(line, ctx), added.notes(line, ctx)) for name, line, _ in added.find(
+                ['Super All In!', 'Lucky Punch', 'Crossout Designator'], ctx)}
         self.assertTrue(all(line for line, _, _ in found.values()), found)
         self.assertTrue(any(h.startswith('sets LP') for h in found['Super All In!'][1]), found)
         self.assertTrue({'sets LP', 'works an amount out from LP'} <= {h.split(':')[0] for h in found['Lucky Punch'][1]}, found)

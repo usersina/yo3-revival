@@ -616,6 +616,14 @@ What each rule brought, and what it left out:
   Tested in `tests/small_groups_vrains.rs` (10 scenarios). No Revival Season limits. They are in a new pack, VRAINS
   Duelists (pack 306, texts 23210-23211; rarities by batch 8's rule, Cracking Dragon, Arkbrave Dragon and Fairy Tail -
   Snow Ultra).
+- **After 5D's, batch 11 (2026-12-21):** the Flower Cardians (ARC-V), held back from batch 9 for a batch of their own:
+  every card named "Flower Cardian" or naming them, 23 as rows 8784-8806 ("Post-5D's batch 11: Flower Cardian (ARC-V)"):
+  the twelve hanafuda monsters, Boardefly, Moonflowerviewing, Lightshower and Lightflare, and Super Koi Koi, Flower
+  Gathering, Flower Stacking, Recardination, Super All In! and Fraud Freeze. Nothing needed an override; the three that
+  widen Synchro materials are on `tests/material_search.rs`'s crowded board. Both Super Koi Koi (printed: LP set to ∞ -
+  3000; anime: 3000 damage) and Super All In! (halves the LP) keep ∞ (`tests/infinite_lp.rs`). Tested in
+  `tests/flower_cardian.rs` (6 scenarios). No Revival Season limits. They join the Synchro Dimension pack (302;
+  Lightflare Ultra).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

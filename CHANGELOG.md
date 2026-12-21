@@ -35,11 +35,13 @@ Older entries describe their release at the time. For current setup, use the [RE
   pack, **ZEXAL Duelists**. Cards that only work with Photon, Utopia, Chronomaly or Gagaga are left out.
 - **ARC-V's other printed cards**: 86 more, from the Yosenju, the Aquaactresses, the new Goyo and the Star Fusions
   (Idaten, Shura, Raijin) to Quaking, Storming and Blazing Mirror Force, in a new pack, **ARC-V Duelists**. Cards that
-  only work with Performapal, Raidraptor, Dark Contract or Spellbook are left out; the Flower Cardians' cards wait for
-  their own batch.
+  only work with Performapal, Raidraptor, Dark Contract or Spellbook are left out.
 - **VRAINS' other printed cards**: 42 more, from the Fairy Tails, Checksum and Defrag Dragon to Red Reboot, Evenly
   Matched and Heavy Storm Duster, in a new pack, **VRAINS Duelists**. Cards that only work with Rokket, Tindangle,
   Salamangreat or other later decks, or with Cyberse monsters, are left out.
+- **The Flower Cardians**: 23 cards, the hanafuda monsters that draw, show and summon each other, up to Flower Cardian
+  Lightflare, with Super Koi Koi, Flower Gathering, Flower Stacking, Recardination, Super All In! and Fraud Freeze. They
+  are in the Synchro Dimension pack.
 - **Transaction Rollback's anime version** no longer stops the duel when another Transaction Rollback is in the
   Graveyard it looks at.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could

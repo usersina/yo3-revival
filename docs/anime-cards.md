@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1054 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1074 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -126,6 +126,8 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Fiery Fervor | subtype: +Continuous |
 | Five-Headed Dragon | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Ritual |
 | Flame Swordsman | deck: Main/Extra Deck placement differs (Fusion -> Main Deck)<br>type: +Normal |
+| Flower Cardian Clover with Boar | flags: -Special Summon only |
+| Flower Cardian Maple with Deer | flags: -Special Summon only |
 | Future Fusion | subtype: -Continuous, +Equip |
 | Gearspring Spirit | flags: -Special Summon only |
 | Geira Guile the Cubic King | flags: -Special Summon only |
@@ -243,7 +245,7 @@ A card is released only when the client side of each difference is proven: the c
 
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
-| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 35 | Wall of Ivy: its token comes when it is attacked face-up |
+| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 37 | Wall of Ivy: its token comes when it is attacked face-up |
 | subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 33 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
 | type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
@@ -759,6 +761,22 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Flame Swordsman | 511001128 |  |
 | Flash Fusion | 100000471 |  |
 | Flint Cragger | 511000527 |  |
+| Flower Cardian Cherry Blossom with Curtain | 511001697 |  |
+| Flower Cardian Clover with Boar | 511001723 |  |
+| Flower Cardian Lightflare | 511002477 |  |
+| Flower Cardian Lightshower | 511001701 |  |
+| Flower Cardian Maple with Deer | 511001725 |  |
+| Flower Cardian Paulownia | 511001693 |  |
+| Flower Cardian Paulownia with Phoenix | 511001694 |  |
+| Flower Cardian Peony with Butterfly | 511001724 |  |
+| Flower Cardian Pine | 511001695 |  |
+| Flower Cardian Pine with Crane | 511001696 |  |
+| Flower Cardian Willow | 511001692 |  |
+| Flower Cardian Willow with Calligrapher | 511001700 |  |
+| Flower Cardian Zebra Grass | 511001698 |  |
+| Flower Cardian Zebra Grass with Moon | 511001699 |  |
+| Flower Gathering | 511001702 |  |
+| Flower Stacking | 511001703 |  |
 | Fluffal Bear | 511050001 |  |
 | Fluffal Leo | 511050002 |  |
 | Fluffal Octopus | 511050003 |  |
@@ -775,6 +793,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Fortune Lady Light | 511021000 |  |
 | Fortune Lady Water | 511247003 |  |
 | Fossil Dyna Pachycephalo | 511024011 |  |
+| Fraud Freeze | 511001704 |  |
 | Frightfur Bear | 511002018 |  |
 | Frightfur Chimera | 810000109 |  |
 | Frightfur Factory | 810000098 |  |
@@ -1127,6 +1146,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Re-dyce-cle | 511106011 |  |
 | Reaper of the Cards | 511002504 |  |
 | Rebellion | 511001109 |  |
+| Recardination | 511002775 |  |
 | Red Cocoon | 511000902 |  |
 | Red Dragon Archfiend/Assault Mode | 511002518 |  |
 | Red Dragon Vase | 511002483 |  |
@@ -1272,6 +1292,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Summoning Swarm | 511001950 |  |
 | Sun Dragon Inti | 511001981 |  |
 | Sunlight Unicorn | 511018014 |  |
+| Super All In! | 511002476 |  |
+| Super Koi Koi | 511001721 |  |
 | Super Polymerization | 511003010 |  |
 | Super Vehicroid - Stealth Union | 511002959 |  |
 | Superheavy Samurai Fist | 511247001 |  |
@@ -1490,7 +1512,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,302 of 7,399 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,305 of 7,422 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -2197,6 +2219,9 @@ Every other card of the game (6,302 of 7,399 in `engine/anime/cards.tsv`) has no
 | Flame Swordsrealm | added card (#75) |
 | Flavian - Colosseum of the Gladiator Beasts | added card (#75) |
 | Flelf | added card (#75) |
+| Flower Cardian Boardefly | added card (#75) |
+| Flower Cardian Cherry Blossom | added card (#75) |
+| Flower Cardian Moonflowerviewing | added card (#75) |
 | Flowering Etoile the Melodious Magnificat | added card (#75) |
 | Fluffal Cat | added card (#75) |
 | Fluffal Crane | added card (#75) |
