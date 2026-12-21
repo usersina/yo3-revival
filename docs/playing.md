@@ -350,9 +350,9 @@ echoing Oxxxxxx txx Txxxxxxxx". Only you see it, so knowing your Deck pays. The 
 NPC that plays The True Name always names its top card.
 
 **Naming a card.** The True Name's card list follows what you type (the Filter button is gone: Enter still searches at once). The Aa button left of
-the reset button switches Fuzzy on or off. With Fuzzy on (the default), every word you type counts in any order, in the
+the reset button switches to an exact search and back: unlit (the default) is Fuzzy, lit is exact. With Fuzzy (the default), every word you type counts in any order, in the
 card's name or its effect text, and a small typo in a name is forgiven ("obleisk" finds Obelisk the Tormentor). With
-Fuzzy off, the name has to contain exactly what you typed (capitals aside).
+Aa lit, the name has to contain exactly what you typed (capitals aside).
 
 ## Tag Duels
 

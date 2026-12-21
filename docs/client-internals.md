@@ -387,7 +387,8 @@ from 8 two, a word's start enough). Off, the name contains the text as typed, ca
 (`txAtk`, `txDef`, `txSlash`) uses font 34, which the movie neither defines nor imports, so it drew boxes: the movie
 gives those fields the message line's font. The text box (`TextInputEx`, no `setSize`) is scaled to the room Filter left, so the movie scales its
 two text fields back (the placeholder, `guideTextField`, left-aligned); the placeholder is the DLL's words for the mode
-(`yo3_name_search_hint`, set as `yo3HintFuzzy`/`yo3HintExact`), and the switch reads "Aa". Live (2026-12-20, headless client): "obleisk" found Obelisk the Tormentor
+(`yo3_name_search_hint`, set as `yo3HintFuzzy`/`yo3HintExact`), and the switch reads "Aa", lit for the exact search as editors light their stricter one (since v0.1.71; unlit, the
+default, is Fuzzy). Live (2026-12-20, headless client): "obleisk" found Obelisk the Tormentor
 while typed, nothing with Fuzzy off; "paladin ritual" found Paladin of White Dragon by its name and text; the ATK/DEF
 showed as "500 / 2000".
 

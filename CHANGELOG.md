@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and
+  stays unlit for the default search by name or effect in any order.
+
 ## v0.1.70 (2026-12-20)
 
 - **Kaiba Corporation's list of characters**: scrolling it fast with the mouse wheel no longer makes every name

@@ -135,7 +135,7 @@ function captions()
    }
 }
 
-// The switch ("Aa", lit while Fuzzy is on): the reset button's size, just left of it. Filter has nothing left to do (the list follows the text, Enter
+// The switch ("Aa", lit for an exact name, as editors light theirs for the stricter search; unlit, the default, is Fuzzy): the reset button's size, just left of it. Filter has nothing left to do (the list follows the text, Enter
 // searches at once): it goes, and the text box takes its room up to the switch.
 function toggle()
 {
@@ -161,7 +161,7 @@ function toggle()
    b._y = r._y;
    b.paint = function(over)
    {
-      var on = _global.yo3NameFuzzy;
+      var on = !_global.yo3NameFuzzy;
       this.clear();
       this.lineStyle(2, over ? 0xD8ECFF : (on ? 0x8FB8E8 : 0x707070), 100);
       this.beginFill(on ? (over ? 0x3060B0 : 0x1C3C78) : (over ? 0x505050 : 0x303030), 100);
