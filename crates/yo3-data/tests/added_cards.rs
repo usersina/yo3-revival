@@ -199,12 +199,13 @@ fn a_printed_pack_holds_its_batches_cards_and_names_itself_in_every_language() {
 
 #[test]
 fn every_card_of_the_post_5ds_batches_is_in_a_pack() {
-    // The committed list: each printed card of a batch a printed pack names is in that pack, and the pack has every tier.
+    // The committed list: each printed card of a batch a printed pack names (not its Tokens) is in that pack, and the pack
+    // has every tier.
     let added = added();
     for pack in &yo3_data::added::PRINTED_PACKS {
         let tiers = yo3_data::added::printed_pack_tiers(&added, pack);
         let rows: std::collections::HashSet<u16> = tiers.iter().flatten().copied().collect();
-        let batch: Vec<_> = added.cards.iter().filter(|c| !c.anime_only && pack.notes.iter().any(|n| c.note.starts_with(n))).collect();
+        let batch: Vec<_> = added.cards.iter().filter(|c| !c.anime_only && !c.token && pack.notes.iter().any(|n| c.note.starts_with(n))).collect();
         assert!(!batch.is_empty(), "{}: no cards", pack.name);
         assert!(batch.iter().all(|c| rows.contains(&c.row)), "{}: a batch card outside the pack", pack.name);
         assert_eq!(tiers.len(), 4, "{}: Common, Rare, Super and Ultra all present", pack.name);

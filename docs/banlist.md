@@ -263,6 +263,8 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Frightfur Tiger | Destroys a card for each Fusion Material when Fusion Summoned: one Polymerization can clear a field. |
 | Predaprime Fusion | Fusion Summons with the opponent's monsters as material, none needing a Predator Counter: removal and a 2800 ATK Dragon from one card. |
 | Ostinato | Fusion Summons a Melodious from two cards of the Deck, and both materials come back at the End Phase: two monsters and a Fusion from one card. |
+| Speedroid Terrortop | Special Summons itself to an empty field and searches a Speedroid: a free monster and a Tuner for any deck's first Synchro Summon. |
+| Hi-Speedroid Kitedrake | Destroys every other card on the field when Synchro Summoned, from any WIND Machine Tuner and a Level 4: a field wipe from the Extra Deck. |
 
 ## Semi-Limited (2)
 

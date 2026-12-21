@@ -543,6 +543,17 @@ What each rule brought, and what it left out:
   `tests/melodious.rs` (16 scenarios: the summons from the hand, the searches and revives, each way the deck Fusion
   Summons, Ostinato's End Phase, the Fusion Monsters' effects); Revival Season limits Ostinato to one. They are in the
   Fusion Dimension pack (rarities: the four Maestra and Choir Fusions Ultra, the engine Super).
+- **After 5D's, batch 4 (2026-12-21):** the Synchro decks: Yugo's Speedroids and Hi-Speedroids and Rin's Windwitches,
+  with Clear Wing Synchro Dragon of the Four Heavenly Dragons, Crystal Wing Synchro Dragon and the Speedroid and Windwitch
+  Spells and Traps, 50 cards and the Speedroid Token (Block-n-Roll's) as rows 8362-8412 ("Post-5D's batch 4: Speedroid and
+  Windwitch (Yugo and Rin, ARC-V)"). Left out: Speedroid Colonel Clackers, Dominobutterfly, Hexasaucer, Marble Machine,
+  Passinglider, Wing Synchron and Clear Wing Fast Dragon (Pendulum Monsters) and Hi-Speedroid Rubber Band Shooter (a Link
+  Monster); Clear Wing Synchro Dragon was added before. Eight scripts `--find` noted read their own chosen target, which
+  always exists (`--checked`); Speedroid Wheel's lost LP has its case at ∞ in `tests/infinite_lp.rs`. Tested in
+  `tests/speedroid.rs` (24 scenarios: the Speedroids' summons and searches, their Spells, each Synchro Summon with its
+  effect, the Windwitches' burn and Crystal Bell's Fusion). Hi-Speedroid Chanbara gains its 200 ATK on a direct attack too,
+  as ProjectIgnis plays it. Revival Season limits Speedroid Terrortop and Hi-Speedroid Kitedrake to one. They are the first
+  cards of the Synchro Dimension pack (pack 302; rarities: the six aces Ultra, the engine Super).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

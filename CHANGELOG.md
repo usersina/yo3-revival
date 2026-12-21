@@ -19,6 +19,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Zuzu's Melodious**: 22 cards from the ARC-V anime's Fusion deck, every Melodious Diva, Songstress and Maestra that
   plays without Pendulum or Link, with Ostinato, Fortissimo and 1st Movement Solo. They are in the Fusion Dimension pack
   with the Frightfurs and Predaplants. Revival Season allows one Ostinato.
+- **Yugo's Speedroids and Rin's Windwitches**: 50 cards from the ARC-V anime's Synchro decks, every Speedroid,
+  Hi-Speedroid and Windwitch that plays without Pendulum or Link, with Clear Wing Synchro Dragon of the Four Heavenly
+  Dragons, Crystal Wing Synchro Dragon and their Spells and Traps. They are in a new pack, the **Synchro Dimension**.
+  Revival Season allows one Speedroid Terrortop and one Hi-Speedroid Kitedrake.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could
   target (Meteor Wave's Synchro Monster): the copy ends without an effect.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and

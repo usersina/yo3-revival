@@ -242,6 +242,17 @@ fn lp_lost_per_card_leaves_infinite_lp() {
     clean(&s);
 }
 
+/// Speedroid Wheel: "If you do not Special Summon, you lose LP equal to the result x 500", by Duel.SetLP(LP - result x 500):
+/// no Speedroid in the hand or Deck, so a finite loss, and ∞ stays.
+#[test]
+fn speedroid_wheel_losing_its_roll_leaves_infinite_lp() {
+    let wheel = card("Speedroid Wheel");
+    let Some(mut s) = infinite(&[hand(0, wheel), hand(0, KURIBOH)]) else { return };
+    s.run(&[Activate(wheel)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", wheel)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
 #[test]
 fn michion_halves_infinite_lp_to_infinity() {
     // The printed Michion halves the opponent's LP: half of ∞ is ∞.

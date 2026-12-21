@@ -371,6 +371,7 @@ Clear Rage Golem	auto	Drillago; Shadow Delver; Shadowslayer; Magic Hole Golem; T
 Clear Vicious Knight	auto	Swift Gaia the Fierce Knight; Penumbral Soldier Lady; Sword Hunter; Fusilier Dragon, the Dual-Mode Beast; Buster Blader; Diabolos, King of the Abyss; Dark Magician Girl; Reptilianne Medusa
 Clear Wall	auto	Black Whirlwind; Core Transport Unit; Verdant Sanctuary; Archfiend's Oath; D - Formation; Gateway of the Six; Toon World; Blaze Accelerator
 Clear Wing Synchro Dragon	auto	Stardust Dragon; Gungnir, Dragon of the Ice Barrier; Dragunity Knight - Trident; Exploder Dragonwing; Naturia Landoise; Red Dragon Archfiend; Black Rose Dragon; Chevalier de Fleur
+Clear Wing Synchro Dragon of the Four Heavenly Dragons	auto	Magical Android; Dragunity Knight - Barcha; Dragunity Knight - Vajrayana; Mist Valley Thunder Lord; Windmill Genex; Turbo Warrior; Dark End Dragon; Light End Dragon
 Clock Resonator	auto	Dark Resonator; Barrier Resonator; Creation Resonator; Flare Resonator; Iron Chain Coil; Psychic Commander; X-Saber Airbellum; Dark Tinker
 Clockwork Night	auto	Mokey Mokey Smackdown; Black Whirlwind; Core Transport Unit; Verdant Sanctuary; Archfiend's Oath; D - Formation; Gateway of the Six; Toon World
 Clorless, Chaos King of Dark World	auto	Armityle the Chaos Phantom; Chimeratech Overdragon; Elemental Hero Wild Wingman; Chimeratech Fortress Dragon; UFOroid Fighter; Worm Zero; Elemental Hero Divine Neos; Evil Hero Dark Gaia
@@ -417,6 +418,7 @@ Crystal Girl	auto	Crystal Seer; Genex Power Planner; Sinister Serpent; Jester Co
 Crystal Miracle	auto	Solemn Judgment; Solemn Warning; Pollinosis; Assault Counter; Dark Illusion; Destruction Jammer; Divine Punishment; Hero's Rule 2
 Crystal Rose	auto	Blue Rose Dragon; Revival Rose; Koa'ki Meiru Gravirose; Rose Witch; Regenerating Rose; Fallen Angel of Roses; Rose Tentacles; The Light - Hex-Sealed Fusion
 Crystal Skull	auto	Treeborn Frog; Cloudian - Sheep Cloud; Substitoad; Samsara Lotus; Evil Thorn; Ameba; T.A.D.P.O.L.E.; Crystal Seer
+Crystal Wing Synchro Dragon	auto	Stardust Dragon; Red Dragon Archfiend; Hundred Eyes Dragon; Chevalier de Fleur; Infernity Doom Dragon; Scrap Dragon; Dragunity Knight - Barcha; Majestic Star Dragon
 Cubic Ascension	auto	Destiny Signal; Revival of the Immortals; Spider Egg; Destiny Mirage; Hero Signal; Limit Impulse; Magician's Circle; Rope of Life
 Cubic Causality	auto	Magic Cylinder; Detonator Circle "A"; Updraft; Venom Burn; Ring of Destruction; Hate Buster; Eternal Dread; Bottomless Trap Hole
 Cubic Dharma	auto	Veil of Darkness; Blaze Accelerator; Black Whirlwind; Six Samurai United; Card Trader; Card of Safe Return; Heart of the Underdog; Lighten the Load
@@ -580,6 +582,7 @@ Diabound Kernel	auto	Lesser Fiend; Prometheus, King of the Shadows; Memory Crush
 Diamond Core of Koa'ki Meiru	auto	Iron Core of Koa'ki Meiru; Pot of Duality; Reinforcement of the Army; Terraforming; Fossil Dig; E - Emergency Call; Toon Table of Contents; Shien's Smoke Signal
 Diana the Light Spirit	auto	The Immortal of Thunder; Shining Angel; Elemental Hero Voltic; Apocatequil; Guardian Tryce; Batteryman Charger; Cyber Dragon; Hysteric Fairy
 Dice Dungeon	auto	Malefic World; Meklord Fortress; Jurassic World; Wasteland; Light Barrier; A Legendary Ocean; Iron Core Specimen Lab; Pandemonium
+Dice Roll Battle	auto	Dimensional Prison; Return from the Different Dimension; Assault Mode Activate; Reanimation Wave; Urgent Tuning; Bottomless Trap Hole; Arcana Call; Destiny Signal
 Dictator of D.	auto	Gravekeeper's Spy; Mystic Tomato; Allure Queen LV5; Zombie Master; Gravekeeper's Chief; Destiny Hero - Fear Monger; Pyramid Turtle; Blue Rose Dragon
 Dimension Conjurer	auto	Destiny Hero - Disk Commander; Synchro Fusionist; Darksea Float; Mystic Lamp; Genex Power Planner; Dark Mimic LV1; Genex Ally Solid; Jester Confit
 Dimension Dice	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Insect Imitation; Crystal Promise; Magnet Circle LV2
@@ -1029,6 +1032,15 @@ Heart of the Blue-Eyes	auto	Malefic Blue-Eyes White Dragon; Blue-Eyes Toon Drago
 Hero's Rule 1: Five Freedoms	auto	Mirror Force; Waboku; Volcanic Recharge; Bark of Dark Ruler; Call of the Earthbound; Scrap-Iron Scarecrow; Metalmorph; Roll Out!
 Hexa Spirit of the Ice Barrier	auto	Dewdark of the Ice Barrier; Cryomancer of the Ice Barrier; Defender of the Ice Barrier; Geomancer of the Ice Barrier; Copy Plant; Deep Sea Diva; Symphonic Warrior Basses; Reese the Ice Mistress
 Hexe Trude	auto	Sorciere de Fleur; Steelswarm Caucastag; Endymion, the Master Magician; Dark Magician of Chaos; Dark Voltanis; Lightning Punisher; Gravekeeper's Visionary; Dark Magician Knight
+Hi-Speed Re-Level	auto	Nobleman of Crossout; Allure of Darkness; Stardust Shimmer; Gold Sarcophagus; Synchro Change; Miracle Fusion; Card Destruction; Dark Hole
+Hi-Speedroid Chanbara	auto	Magical Android; Splendid Rose; Armory Arm; X-Saber Wayne; Stygian Sergeants; Frozen Fitzgerald; Ally of Justice Catastor; Daigusto Gulldos
+Hi-Speedroid Clear Wing Rider	auto	Magical Android; Red Nova Dragon; Shooting Star Dragon; Majestic Star Dragon; Malefic Paradox Dragon; Ally of Justice Decisive Armor; Atomic Scrap Dragon; Majestic Red Dragon
+Hi-Speedroid Cork Shooter	auto	Formula Synchron
+Hi-Speedroid Glider #2	auto	Formula Synchron
+Hi-Speedroid Hagoita	auto	Magical Android; Armory Arm; X-Saber Wayne; Frozen Fitzgerald; Ally of Justice Catastor; Daigusto Gulldos; Windmill Genex; Splendid Rose
+Hi-Speedroid Kendama	auto	Magical Android; Dragunity Knight - Gae Bulg; Genex Ally Triforce; Splendid Rose; Blackwing Armed Wing; Windmill Genex; Armory Arm; Turbo Warrior
+Hi-Speedroid Kitedrake	auto	Magical Android; Vindikite R-Genex; Hundred Eyes Dragon; Stardust Dragon; Chevalier de Fleur; Power Tool Dragon; Junk Destroyer; Karakuri Steel Shogun mdl 00X "Bureido"
+Hi-Speedroid Puzzle	auto	Magical Android; Daigusto Sphreeze; Lavalval Dragon; Armory Arm; Dragunity Knight - Gae Dearg; Power Tool Dragon; Vindikite R-Genex; Dark Diviner
 Hidden Temples of Necrovalley	auto	Toon World; Insect Barrier; The A. Forces; Ground Collapse; Messenger of Peace; Electromagnetic Shield; Burden of the Mighty; Spirit Message "A"
 Hidden Village of Ninjitsu Arts	auto	Future Visions; Malefic World; Meklord Fortress; Necrovalley; Pseudo Space; Jurassic World; Fusion Gate; Iron Core Specimen Lab
 High Rate Draw	auto	Bottomless Trap Hole; Dimensional Prison; Sakuretsu Armor; Torrential Tribute; Trap Hole; Infernity Break; Blackboost; D.D. Trap Hole
@@ -1054,6 +1066,7 @@ Ice Doll Mirror	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegan
 Ice Hand	auto	Freezing Beast; Revival Jam; Gigantes; Toon Mermaid; Aqua Spirit; Lord Poison; Toy Magician; Hydrogeddon
 Ice Knight	auto	Toon Mermaid; Gora Turtle of Illusion; Aquarian Alessa; Freezing Beast; Maiden of the Aqua; Mermaid Knight; Revival Jam; Aqua Spirit
 Ice Mirror	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Insect Imitation; Crystal Promise; Magnet Circle LV2
+Icy Breeze Refrain	auto	Revival Gift; Destiny Signal; Revival of the Immortals; Spider Egg; Destiny Mirage; Hero Signal; Trap Stun; Limit Impulse
 Illusion Gate	auto	Phantasmal Martyrs; Smashing Ground; Swords of Revealing Light; Fissure; Lightning Vortex; Soul Exchange; Lightwave Tuning; Nightmare's Steelcage
 Illusion Magic	auto	Koa'ki Meiru Initialize!; The Flute of Summoning Kuriboh; Indomitable Gladiator Beast; Quick Charger; Super Double Summon; Book of Moon; Mystical Space Typhoon; Magical Dimension
 Illusion of Chaos	auto	Magician of Black Chaos; Black Luster Soldier; Legendary Flame Lord; Chakra; Garlandolf, King of Destruction; Paladin of White Dragon; Garma Sword; Divine Grace - Northwemko
@@ -1615,6 +1628,7 @@ Rainbow Overdragon	auto	Blue-Eyes Ultimate Dragon; Dragon Master Knight; Element
 Rainbow Refraction	auto	Scapegoat; Fires of Doomsday; Multiply; Combination Attack; Gateway to Dark World; Mask Change; Cunning of the Six Samurai; Photon Generator Unit
 Raphion, the Timelord	auto	Winged Kuriboh LV10; Yubel; Earthbound Immortal Wiraqocha Rasca; Koitsu; Winged Kuriboh LV9; Orichalcos Shunoros; The Winged Dragon of Ra; Yubel - Terror Incarnate
 Raviel, Lord of Phantasms - Shimmering Scraper	auto	Raviel, Lord of Phantasms; Darkness Neosphere; Malefic Cyber End Dragon; The Wicked Dreadroot; Malefic Rainbow Dragon; Earthbound Immortal Ccapac Apu; Rainbow Dark Dragon; Steelswarm Hercules
+Re-dyce-cle	auto	Descending Lost Star; Star Siphon; Assault Mode Activate; Give and Take; Reanimation Wave; Revival Gift; Urgent Tuning; Bottomless Trap Hole
 Reactor Slime	auto	Trap Reactor ・Y FI; Summon Reactor ・SK; Spell Reactor ・RE; Freezing Beast; Revival Jam; Toon Mermaid; Des Dendle; Oyster Meister
 Reaper Scythe - Dreadscythe	auto	United We Stand; Mage Power; Insect Armor with Laser Cannon; Machine Conversion Factory; Laser Cannon Armor; Megamorph; Ring of Magnetism; Raregold Armor
 Rebellion	auto	Synchro Control; Enemy Controller; Book of Moon; Mystical Space Typhoon; Magical Dimension; Limiter Removal; Scapegoat; Graceful Dice
@@ -1785,6 +1799,7 @@ Shien's Daredevil	auto	Shien's Footsoldier; Tenkabito Shien; Enishi, Shien's Cha
 Shien's Dojo	auto	Code A Ancient Ruins; Machine Assembly Line; Ancient Gear Castle; Call of the Mummy; Machina Armored Unit; The World Tree; Gateway of the Six; Crystal Tree
 Shine Knight	auto	Level Warrior; Max Warrior; Solitaire Magician; Kaibaman; Marshmallon; Silent Strider; Noisy Gnat; Silent Swordsman LV3
 Shipping Archfiend	auto	Dark Resonator; Symphonic Warrior Piaano; Mist Valley Shaman; Dark Tinker; Fabled Miztoji; Defender of the Ice Barrier; Naturia Stinkbug; Symphonic Warrior Drumss
+Shock Surprise	auto	Dark Hole; Heavy Storm; Nobleman of Crossout; Raigeki; Ojama Delta Hurricane!!; Des Croaking; Final Destiny; Saber Slash
 Shooting Majestic Star Dragon	auto	Majestic Star Dragon; Majestic Red Dragon; Shooting Star Dragon; Malefic Paradox Dragon; Red Nova Dragon; Trident Dragion; Thor, Lord of the Aesir; Atomic Scrap Dragon
 Shooting Quasar Dragon	auto	Red Nova Dragon; Majestic Star Dragon; Malefic Paradox Dragon; Shooting Star Dragon; Majestic Red Dragon; Atomic Scrap Dragon; Vylon Omega; Odin, Father of the Aesir
 Shooting Star	auto	Raigeki Break; Icarus Attack; Volcanic Eruption; Anti-Magic Prism; Blast with Chain; Elemental Burst; Karakuri Trick House; Rain Storm
@@ -1851,6 +1866,32 @@ Spacetime Transcendence	auto	Machine Duplication; Monster Reborn; Crystal Beacon
 Speaker for the Ice Barriers	auto	Royal Knight of the Ice Barrier; Spellbreaker of the Ice Barrier; Strategist of the Ice Barrier; Dance Princess of the Ice Barrier; Shock Troops of the Ice Barrier; Warlock of the Ice Barrier; Numbing Grub in the Ice Barrier; Pilgrim of the Ice Barrier
 Specimen Inspection	auto	Abyssal Designator; Foolish Burial; Convert Contact; Polymerization; Hero Mask; Iron Core Immediate Disposal; Ruthless Denial; Snake Rain
 Speed Bird	auto	Blackwing - Shura the Blue Flame; Harpie Lady 2; Mist Condor; Dragunity Militum; Reptilianne Scylla; Garuda the Wind Spirit; Gladiator Beast Bestiari; Alector, Sovereign of Birds
+Speed Recovery	auto	Pot of Duality; Reinforcement of the Army; Terraforming; Fossil Dig; E - Emergency Call; Toon Table of Contents; Machine Duplication; Monster Reborn
+Speedlift	auto	Scapegoat; Fires of Doomsday; Multiply; Combination Attack; Gateway to Dark World; Mask Change; Cunning of the Six Samurai; Photon Generator Unit
+Speedroid Block-n-Roll	auto	Jetroid; Gyroid; Ambulanceroid; Submarineroid; Truckroid; Carrierroid; Drillroid; Stealthroid
+Speedroid CarTurbo	auto	Dragunity Darkspear; Gusto Gulldo; Fleur Synchron; Twilight Rose Knight; Dragunity Phalanx; Dragunity Partisan; Mist Valley Baby Roc; Blackwing - Gale the Whirlwind
+Speedroid Clear Wing Wonder	auto	Bottomless Trap Hole; Dimensional Prison; Sakuretsu Armor; Torrential Tribute; Trap Hole; Infernity Break; Synchro Deflector; D.D. Trap Hole
+Speedroid Darumaknocker	auto	Symphonic Warrior Piaano; Symphonic Warrior Drumss; Genex Ally Remote; Genex Spare; Malefic Parallel Gear; Iron Chain Coil; Blackwing - Kochi the Daybreak; Genex Ally Chemistrer
+Speedroid Den-Den Daiko Duke	auto	Dragunity Darkspear; Gusto Gulldo; Twilight Rose Knight; Fleur Synchron; Dragunity Partisan; Blackwing - Gale the Whirlwind; Dragunity Phalanx; Blackwing - Breeze the Zephyr
+Speedroid Double Yoyo	auto	Ambulanceroid; UFOroid; Jetroid; Drillroid; Gyroid; Steamroid; Stealthroid; Patroid
+Speedroid Dupligate	auto	Beast Soul Swap; Major Riot; Compulsory Evacuation Device; Offering to the Immortals; Destiny Signal; Revival of the Immortals; Spider Egg; Destiny Mirage
+Speedroid Fuki-Modoshi Piper	auto	Symphonic Warrior Piaano; Symphonic Warrior Drumss; Iron Chain Coil; Genex Spare; Mist Valley Shaman; Dark Resonator; Genex Ally Remote; The Fabled Rubyruda
+Speedroid Gum Prize	auto	Turbo Synchron; Gusto Egul; Glow-Up Bulb; The Fabled Peggulsus; Symphonic Warrior Basses; Fleur Synchron; Copy Plant; Turbo Rocket
+Speedroid Horse Stilts	auto	Jetroid; Gyroid; Ambulanceroid; Submarineroid; Truckroid; Drillroid; Stealthroid; Carrierroid
+Speedroid Maliciousmagnet	auto	Turbo Synchron; Gusto Egul; Fleur Synchron; Creation Resonator; Soaring Eagle Above the Searing Land; Gusto Skwirl; Synchro Magnet; Symphonic Warrior Basses
+Speedroid Menko	auto	Submarineroid; Ambulanceroid; Jetroid; Expressroid; Gyroid; Decoyroid; Truckroid; Carrierroid
+Speedroid Ohajikid	auto	Gyroid; Ambulanceroid; Jetroid; Decoyroid; Submarineroid; Truckroid; Carrierroid; Drillroid
+Speedroid Pachingo-Kart	auto	Drillroid; Carrierroid; Jetroid; Steamroid; Gyroid; Stealthroid; Patroid; Submarineroid
+Speedroid Razorang	auto	Submarineroid; Jetroid; Steamroid; Drillroid; Gyroid; Stealthroid; Patroid; Truckroid
+Speedroid Red-Eyed Dice	auto	Symphonic Warrior Basses; Copy Plant; Turbo Synchron; Spore; Delta Flyer; Infernity Avenger; Turbo Rocket; Fabled Raven
+Speedroid Rubberband Plane	auto	UFOroid; Ambulanceroid; Jetroid; Steamroid; Drillroid; Gyroid; Rescueroid; Stealthroid
+Speedroid Scratch	auto	Vehicroid Connection Zone; Pot of Duality; Reinforcement of the Army; Terraforming; Fossil Dig; E - Emergency Call; Toon Table of Contents; Shien's Smoke Signal
+Speedroid Skull Marbles	auto	UFOroid; Ambulanceroid; Rescueroid; Jetroid; Expressroid; Gyroid; Submarineroid; Armoroid
+Speedroid Taketomborg	auto	Ambulanceroid; Gyroid; UFOroid; Decoyroid; Jetroid; Submarineroid; Expressroid; Truckroid
+Speedroid Terrortop	auto	Gyroid; Jetroid; Ambulanceroid; Expressroid; Decoyroid; Drillroid; Stealthroid; Patroid
+Speedroid Tri-Eyed Dice	auto	Symphonic Warrior Piaano; Symphonic Warrior Drumss; Genex Ally Remote; Genex Spare; Malefic Parallel Gear; Iron Chain Coil; Mist Valley Shaman; Genex Ally Chemistrer
+Speedroid Ultra Hound	auto	Gyroid; Ambulanceroid; Jetroid; Decoyroid; Submarineroid; Truckroid; Carrierroid; Drillroid
+Speedroid Wheel	auto	Graceful Dice; Forbidden Chalice; Forbidden Graveyard; March Towards Ragnarok; Book of Moon; Mystical Space Typhoon; Jar Robber; Assault Revival
 Spell Power Mastery	auto	Pot of Duality; Reinforcement of the Army; Terraforming; Spell Power Grasp; Fossil Dig; E - Emergency Call; Toon Table of Contents; Shien's Smoke Signal
 Spell of Pain	auto	Assault Overload; Chain Strike; Mirage Tube; Spell Shattering Arrow; Poison of the Old Man; Grand Convergence; Telekinetic Power Well; Book of Moon
 Spellstone Sorcerer Karood	auto	Silent Magician LV4; Mythical Beast Cerberus; Banisher of the Radiance; Defender, the Magical Knight; Card Ejector; Summoner of Illusions; Crusader of Endymion; Lumina, Lightsworn Summoner
@@ -2211,6 +2252,15 @@ Wightlord	auto	Wightmare; Cyber Larva; Fabled Lurrie; Stardust Xiaolong; Watapon
 Wightprince	auto	King of the Skull Servants; Wightmare; Necro Fleur; Red-Eyes B. Chick; Infernity Mirage; Steelswarm Cell; Battle Fader; Steelswarm Scout
 Wightprincess	auto	Aurkus, Lightsworn Druid; Vampire Lady; Jain, Lightsworn Paladin; Blood Sucker; Shire, Lightsworn Spirit; Soul-Absorbing Bone Tower; Voltic Kong; Worm Xex
 Winds Over the Ice Barrier	auto	Magic Triangle of the Ice Barrier; Medallion of the Ice Barrier; Book of Life; Machine Duplication; Monster Reborn; Nobleman of Crossout; Miracle Fusion; Fake Hero
+Windwitch - Blizzard Bell	auto	Rose, Warrior of Revenge; Svartalf of the Nordic Alfar; Quickdraw Synchron; Turbo Rocket; Witch of the Black Rose; Mist Valley Soldier; Flamvell Magician; Eccentric Boy
+Windwitch - Crystal Bell	auto	King Dragun; Chimera the Flying Mythical Beast; Multiple Piece Golem; Ambulance Rescueroid; Elemental Hero Great Tornado; Elemental Hero Tempest; Elemental Hero Air Neos; Dark Paladin
+Windwitch - Diamond Bell	auto	Stardust Dragon; Chevalier de Fleur; Junk Destroyer; Infernity Doom Dragon; Scrap Dragon; Red Dragon Archfiend; Exploder Dragonwing; Crimson Mefist
+Windwitch - Freeze Bell	auto	Ancient Lamp; Fortune Lady Wind; Armed Dragon LV3; Gravekeeper's Spy; Night Wing Sorceress; Genex Worker; Hand of Nephthys; Mist Valley Thunderbird
+Windwitch - Glass Bell	auto	Mist Valley Soldier; Svartalf of the Nordic Alfar; Vylon Cube; Scrap Beast; Dragunity Corsesca; The Agent of Mystery - Earth; Arcane Apprentice; Dread Dragon
+Windwitch - Ice Bell	auto	Ancient Lamp; Giant Germ; Extra Veiler; Skull Knight #2; Armed Dragon LV3; Hand of Nephthys; Spirit Caller; Gravekeeper's Spy
+Windwitch - Snow Bell	auto	Gusto Egul; R-Genex Oracle; Turbo Synchron; Effect Veiler; Creation Resonator; Sunny Pixie; Soaring Eagle Above the Searing Land; Gusto Skwirl
+Windwitch - Winter Bell	auto	Genex Ally Triforce; Sun Dragon Inti; Ancient Sacred Wyvern; Lightning Warrior; Seven Swords Warrior; Dark Strike Fighter; Stardust Dragon; Tempest Magician
+Windwitch Chimes	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Insect Imitation; Crystal Promise; Magnet Circle LV2
 Wing Requital	auto	Card Destruction; Graceful Charity; Pot of Avarice; Pot of Greed; Destiny Draw; Trade-In; Fortune's Future; Card of Sanctity
 Winged Kuriboh LV6	auto	Winged Kuriboh LV9; Winged Kuriboh LV10; Destiny Hero - Malicious; Destiny Hero - Double Dude; Silent Magician LV4; Elemental Hero Voltic; Silent Swordsman LV5; Dark Lucius LV6
 Winged Kuriboh Sabatiel LV10	auto	Winged Kuriboh LV10; Winged Kuriboh LV9; Silent Magician LV8; Allure Queen LV7; Armed Dragon LV7; Ultimate Insect LV7; Winged Kuriboh; Armed Dragon LV10

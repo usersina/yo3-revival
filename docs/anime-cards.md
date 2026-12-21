@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 916 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 939 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -199,6 +199,8 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Royal Straight | subtype: -Quick-Play |
 | Skull Dice | kind: the game's card is a Trap, the anime one a Spell |
 | Soul Taker | subtype: +Quick-Play |
+| Speedroid Den-Den Daiko Duke | atk: 1000 -> 1200<br>def: 1000 -> 600 |
+| Speedroid Terrortop | flags: +Special Summon only |
 | Spell Absorption | subtype: +Quick-Play, -Continuous |
 | Stardust Spark Dragon | type: +Tuner |
 | Subspace Battle | subtype: +Continuous |
@@ -234,15 +236,15 @@ A card is released only when the client side of each difference is proven: the c
 
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
-| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 32 | Wall of Ivy: its token comes when it is attacked face-up |
+| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 33 | Wall of Ivy: its token comes when it is attacked face-up |
 | subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 31 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
 | type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
 | level | Level | 15 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
 | attribute | attribute | 21 | Granadora: DARK, so Umiiruka does not raise it |
 | race | type of monster (Warrior, Beast...) | 26 | Chiron the Mage: a Beast, so Sogen does not raise it |
-| atk | ATK, also a number that is not a multiple of ten, and `?` | 15 | Pumpking the King of Ghosts: 1500 ATK, the damage it takes |
-| def | DEF, as ATK | 21 | Earthbound Immortal Chacu Challhua: 1600 DEF |
+| atk | ATK, also a number that is not a multiple of ten, and `?` | 16 | Pumpking the King of Ghosts: 1500 ATK, the damage it takes |
+| def | DEF, as ATK | 22 | Earthbound Immortal Chacu Challhua: 1600 DEF |
 | kind | Monster, Spell or Trap | 21 | Mind Control: a Trap, activated on the opponent's turn |
 
 Negate Attack is the pinned database's anime card (a Quick-Play Spell that negates the attack and ends the Battle Phase), not the Counter Trap the game has; the version is the issue's open era decision, shown here so it can be checked in play.
@@ -529,6 +531,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Crystal Counter | 511001108 |  |
 | Crystal Pair | 511001129 |  |
 | Crystal Rose | 511002976 | names other anime cards |
+| Crystal Wing Synchro Dragon | 511003047 | names other anime cards |
 | Cubic Karma | 511004442 |  |
 | Cubic Mandala | 511004440 |  |
 | Cubic Rebirth | 511004436 |  |
@@ -782,6 +785,10 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Harpie's Feather Storm | 100000296 |  |
 | Haunted Shrine | 511002273 |  |
 | Hexe Trude | 511000434 |  |
+| Hi-Speed Re-Level | 511310016 |  |
+| Hi-Speedroid Chanbara | 511020002 |  |
+| Hi-Speedroid Hagoita | 511002524 |  |
+| Hi-Speedroid Puzzle | 511002223 |  |
 | Holding Arms | 511000164 |  |
 | Holding Legs | 511000165 |  |
 | Honest | 511021006 |  |
@@ -1031,6 +1038,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Rapid Warrior | 511002881 |  |
 | Rare Value | 511600378 |  |
 | Raviel, Lord of Phantasms | 511000261 | makes Phantasm Token |
+| Re-dyce-cle | 511106011 |  |
 | Reaper of the Cards | 511002504 |  |
 | Rebellion | 511001109 |  |
 | Red Cocoon | 511000902 |  |
@@ -1116,6 +1124,19 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Soul Union | 511000483 |  |
 | Spacetime Transcendence | 511000657 |  |
 | Specimen Inspection | 100000531 |  |
+| Speedroid Den-Den Daiko Duke | 511002222 |  |
+| Speedroid Horse Stilts | 511009170 |  |
+| Speedroid Maliciousmagnet | 511009380 |  |
+| Speedroid Menko | 511001277 |  |
+| Speedroid Pachingo-Kart | 511002377 |  |
+| Speedroid Razorang | 511001010 |  |
+| Speedroid Red-Eyed Dice | 511027556 |  |
+| Speedroid Rubberband Plane | 511009384 |  |
+| Speedroid Scratch | 511009169 |  |
+| Speedroid Skull Marbles | 511009385 |  |
+| Speedroid Taketomborg | 511050011 |  |
+| Speedroid Terrortop | 511017001 |  |
+| Speedroid Tri-Eyed Dice | 511027541 |  |
 | Spell Absorption | 511000377 |  |
 | Spell Calling | 511024007 |  |
 | Spell Chronicle | 511000300 |  |
@@ -1261,6 +1282,10 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | White Veil | 513000089 | names other anime cards |
 | Wicked Rebirth | 511002989 |  |
 | Wild Tornado | 511004111 |  |
+| Windwitch - Crystal Bell | 511002954 |  |
+| Windwitch - Ice Bell | 511002951 |  |
+| Windwitch - Snow Bell | 511002952 |  |
+| Windwitch - Winter Bell | 511002953 |  |
 | Wing Requital | 511000736 |  |
 | Winged Kuriboh | 511018019 |  |
 | Wish Dragon | 511002179 |  |
@@ -1333,7 +1358,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,054 of 7,028 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1619,6 +1644,7 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Clear Phantom | added card (#75) |
 | Clear Rage Golem | added card (#75) |
 | Clear Vicious Knight | added card (#75) |
+| Clear Wing Synchro Dragon of the Four Heavenly Dragons | added card (#75) |
 | Clorless, Chaos King of Dark World | added card (#75) |
 | Cloudian Aerosol | added card (#75) |
 | Comic Cat | added card (#75) |
@@ -1782,6 +1808,7 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Devotee of Nephthys | added card (#75) |
 | Diamond Core of Koa'ki Meiru | added card (#75) |
 | Diana the Light Spirit | added card (#75) |
+| Dice Roll Battle | added card (#75) |
 | Dictator of D. | added card (#75) |
 | Dimension Conjurer | added card (#75) |
 | Dimensional Barrier | added card (#75) |
@@ -2118,6 +2145,11 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Heart of the Blue-Eyes | added card (#75) |
 | Hero's Rule 1: Five Freedoms | added card (#75) |
 | Hexa Spirit of the Ice Barrier | added card (#75) |
+| Hi-Speedroid Clear Wing Rider | added card (#75) |
+| Hi-Speedroid Cork Shooter | added card (#75) |
+| Hi-Speedroid Glider #2 | added card (#75) |
+| Hi-Speedroid Kendama | added card (#75) |
+| Hi-Speedroid Kitedrake | added card (#75) |
 | Hidden Temples of Necrovalley | added card (#75) |
 | Hidden Village of Ninjitsu Arts | added card (#75) |
 | High Rate Draw | added card (#75) |
@@ -2135,6 +2167,7 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Ice Doll Mirror | added card (#75) |
 | Ice Hand | added card (#75) |
 | Ice Mirror | added card (#75) |
+| Icy Breeze Refrain | added card (#75) |
 | Illusion Gate | added card (#75, stand-in): upstream has a video game version only |
 | Illusion Magic | added card (#75) |
 | Illusion of Chaos | added card (#75) |
@@ -2688,6 +2721,7 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Shien's Dojo | added card (#75) |
 | Shine Knight | added card (#75) |
 | Shipping Archfiend | added card (#75) |
+| Shock Surprise | added card (#75) |
 | Shooting Majestic Star Dragon | added card (#75) |
 | Shooting Star | added card (#75) |
 | Shooting Star Dragon T.G. EX | added card (#75) |
@@ -2741,6 +2775,19 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Soundproofed | added card (#75) |
 | Speaker for the Ice Barriers | added card (#75) |
 | Speed Bird | added card (#75) |
+| Speed Recovery | added card (#75) |
+| Speedlift | added card (#75) |
+| Speedroid Block-n-Roll | added card (#75) |
+| Speedroid CarTurbo | added card (#75) |
+| Speedroid Clear Wing Wonder | added card (#75) |
+| Speedroid Darumaknocker | added card (#75) |
+| Speedroid Double Yoyo | added card (#75) |
+| Speedroid Dupligate | added card (#75) |
+| Speedroid Fuki-Modoshi Piper | added card (#75) |
+| Speedroid Gum Prize | added card (#75) |
+| Speedroid Ohajikid | added card (#75) |
+| Speedroid Ultra Hound | added card (#75) |
+| Speedroid Wheel | added card (#75) |
 | Spell Power Mastery | added card (#75) |
 | Spellstone Sorcerer Karood | added card (#75) |
 | Sphere Kuriboh | added card (#75) |
@@ -3007,6 +3054,11 @@ Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no
 | Wightprince | added card (#75) |
 | Wightprincess | added card (#75) |
 | Winds Over the Ice Barrier | added card (#75) |
+| Windwitch - Blizzard Bell | added card (#75) |
+| Windwitch - Diamond Bell | added card (#75) |
+| Windwitch - Freeze Bell | added card (#75) |
+| Windwitch - Glass Bell | added card (#75) |
+| Windwitch Chimes | added card (#75) |
 | Winged Kuriboh LV6 | added card (#75) |
 | Winged Kuriboh Sabatiel LV10 | added card (#75) |
 | Wiretap | added card (#75) |
