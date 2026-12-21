@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 907 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 916 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -360,6 +360,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 
 | Card | Anime card | Notes |
 | --- | --- | --- |
+| 1st Movement Solo | 511002490 |  |
 | Advanced Crystal Beast Amber Mammoth | 511001135 |  |
 | Advanced Crystal Beast Amethyst Cat | 511001115 |  |
 | Advanced Crystal Beast Cobalt Eagle | 511001111 |  |
@@ -397,6 +398,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Arcana Force EX - The Light Ruler | 511003201 | names other anime cards |
 | Arcana Force VII - The Chariot | 511016000 |  |
 | Arcana Force XV - The Fiend | 100000116 |  |
+| Aria the Melodious Diva | 511002486 |  |
 | Armityle the Chaos Phantom | 511000253 | names other anime cards |
 | Armored Cybern | 511002821 |  |
 | Arms Regeneration | 511000926 |  |
@@ -471,6 +473,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Byroad Sacrifice | 511756006 |  |
 | Call of the Haunted | 511002048 |  |
 | Candelato, the Beast of Light | 511000647 |  |
+| Canon the Melodious Diva | 511002488 |  |
 | Card Breaker | 810000050 |  |
 | Card of Demise | 511001149 |  |
 | Card of Sacrifice | 511002552 |  |
@@ -922,6 +925,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Meklord Emperor Granel ∞ | 511003222 |  |
 | Meklord Emperor Skiel ∞ | 513000173 |  |
 | Meklord Emperor Wisel ∞ | 513000167 |  |
+| Melodious Illusion | 511002489 |  |
 | Mesmeric Control | 511002166 |  |
 | Metaion, the Timelord | 513000039 | names other anime cards |
 | Metal Reflect Slime | 511009214 |  |
@@ -949,6 +953,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Motor Frenzy | 511002414 |  |
 | Motor Shell | 511002412 |  |
 | Mound of the Bound Creator | 100000280 |  |
+| Mozarta the Melodious Maestra | 511247018 |  |
 | Multiple Destruction | 511000627 |  |
 | Multiplication of Ants | 511018004 | names other anime cards |
 | Multiply | 810000034 | makes copies of a monster |
@@ -971,6 +976,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Odin, Father of the Aesir | 511000264 | names other anime cards |
 | Offering to the Immortals | 511247015 | makes Ceremonial Token |
 | Onmoraki | 100001003 |  |
+| Opera the Melodious Diva | 511247017 |  |
 | Orichalcos Shunoros | 170000167 | names other anime cards |
 | Orichalcos Sword of Sealing | 511001650 |  |
 | Over Limit | 511005644 |  |
@@ -1074,6 +1080,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Satellite Cannon | 511777001 |  |
 | Sauropod Brachion | 511003090 |  |
 | Scarlight Red Dragon Archfiend | 511009051 |  |
+| Schuberta the Melodious Maestra | 511030005 |  |
+| Score the Melodious Diva | 511002526 |  |
 | Scramble Egg | 511000623 |  |
 | Scrap Garage | 511002409 |  |
 | Sephylon, the Ultimate Timelord | 513000052 |  |
@@ -1097,6 +1105,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Slifer the Sky Dragon | 513000136 |  |
 | Solemn Authority | 511777010 |  |
 | Sonic Stun | 511001025 |  |
+| Soprano the Melodious Songstress | 511002485 |  |
 | Sorcerer of Dark Magic | 513000095 |  |
 | Soul Binding Gate | 513000082 | names other anime cards |
 | Soul Charge | 511000552 |  |
@@ -1286,7 +1295,8 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 
 | Card | Why |
 | --- | --- |
-| None now | Every reviewed card is enabled or retained on purpose. |
+| Bloom Diva the Melodious Choir | the script calls Card.IsMelodiousSongtress, which the engine's core does not have |
+| Bloom Prima the Melodious Choir | the script calls Card.IsMelodiousSongtress, which the engine's core does not have |
 
 ## Kept on purpose
 
@@ -1323,7 +1333,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,027 of 6,978 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1474,6 +1484,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | B.E.S. Big Core MK-3 | added card (#75) |
 | B.E.S. Blaster Cannon Core | added card (#75) |
 | B.E.S. Derringer Core | added card (#75) |
+| Bacha the Melodious Maestra | added card (#75) |
 | Back to the Front | added card (#75) |
 | Backup Squad | added card (#75) |
 | Baku the Beast Ninja | added card (#75) |
@@ -1839,6 +1850,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Elder of the Six Samurai | added card (#75) |
 | Electric Jellyfish | added card (#75) |
 | Electro Blaster | added card (#75) |
+| Elegy the Melodious Diva | added card (#75) |
 | Elemental HERO Blazeman | added card (#75) |
 | Elemental HERO Brave Neos | added card (#75) |
 | Elemental HERO Clay Guardian | added card (#75); its anime version is the anime-only Elemental HERO Clay Guardian (Anime), which plays it (one passcode, one card) |
@@ -1939,6 +1951,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Flame Swordsdance | added card (#75) |
 | Flame Swordsrealm | added card (#75) |
 | Flavian - Colosseum of the Gladiator Beasts | added card (#75) |
+| Flowering Etoile the Melodious Magnificat | added card (#75) |
 | Fluffal Cat | added card (#75) |
 | Fluffal Crane | added card (#75) |
 | Fluffal Dog | added card (#75) |
@@ -1951,6 +1964,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Forbidden Droplet | added card (#75) |
 | Force Resonator | added card (#75) |
 | Form Change | added card (#75) |
+| Fortissimo | added card (#75) |
 | Fortune Fairy Ann | added card (#75) |
 | Fortune Fairy Chee | added card (#75) |
 | Fortune Fairy En | added card (#75) |
@@ -2339,6 +2353,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Meklord Factory | added card (#75) |
 | Meklord Nucleus Infinity Core | added card (#75) |
 | Mektimed Blast | added card (#75) |
+| Melodious Concerto | added card (#75) |
 | Mental Seeker | added card (#75) |
 | Merciful Machine Angel | added card (#75) |
 | Merciless Scorpion of Serket | added card (#75) |
@@ -2451,6 +2466,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | One-Way Synchro | added card (#75) |
 | Opening of the Spirit Gates | added card (#75) |
 | Original Bamboo Sword | added card (#75) |
+| Ostinato | added card (#75) |
 | Out of the Blue | added card (#75) |
 | Outstanding Dog Mary | added card (#75) |
 | Over Fusion | added card (#75) |
@@ -2661,6 +2677,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Sengenjin Wakes from a Millennium | added card (#75) |
 | Senior Silver Ninja | added card (#75) |
 | Sentence of Doom | added card (#75) |
+| Serenade the Melodious Diva | added card (#75) |
 | Serene Psychic Witch | added card (#75) |
 | Shadow Ghoul of the Labyrinth | added card (#75) |
 | Shadow Impulse | added card (#75) |
@@ -2674,6 +2691,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Shooting Majestic Star Dragon | added card (#75) |
 | Shooting Star | added card (#75) |
 | Shooting Star Dragon T.G. EX | added card (#75) |
+| Shopina the Melodious Maestra | added card (#75) |
 | Shuttleroid | added card (#75) |
 | Silent Burning | added card (#75) |
 | Silent Magician | added card (#75) |
@@ -2710,6 +2728,8 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Snyffus | added card (#75) |
 | Soldier Gaia the Fierce Knight | added card (#75) |
 | Solemn Strike | added card (#75) |
+| Solo the Melodious Songstress | added card (#75) |
+| Sonata the Melodious Diva | added card (#75) |
 | Sonic Warrior | added card (#75) |
 | Soul Crossing | added card (#75) |
 | Soul Energy MAX!!! | added card (#75) |
@@ -2794,6 +2814,7 @@ Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no
 | Tactical Trainer of the Six Samurai | added card (#75) |
 | Tailwind of Gusto | added card (#75) |
 | Talons of Shurilane | added card (#75) |
+| Tamtam the Melodious Diva | added card (#75) |
 | Tellusion the Magna Warrior | added card (#75) |
 | Tenacity of the Monarchs | added card (#75) |
 | Tenchi Kaimei | added card (#75) |

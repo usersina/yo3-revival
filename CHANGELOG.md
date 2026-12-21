@@ -16,6 +16,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 ## Unreleased
 
 - **New cards** (#144): Power of the Guardians, Spirit of the Fall Wind and Diana the Light Spirit.
+- **Zuzu's Melodious**: 22 cards from the ARC-V anime's Fusion deck, every Melodious Diva, Songstress and Maestra that
+  plays without Pendulum or Link, with Ostinato, Fortissimo and 1st Movement Solo. They are in the Fusion Dimension pack
+  with the Frightfurs and Predaplants. Revival Season allows one Ostinato.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and
   stays unlit for the default search by name or effect in any order.
 

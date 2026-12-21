@@ -535,6 +535,14 @@ What each rule brought, and what it left out:
   open, each way the deck Fusion Summons, its revives and the Fusion Monsters' effects); Revival Season limits
   Predaprime Fusion to one. They are in the Fusion Dimension pack with Sora's (rarities: the aces Ultra, the engine
   Super).
+- **After 5D's, batch 3 (2026-12-21):** Zuzu's: every Melodious card the client can show, with Ostinato, Fortissimo and
+  1st Movement Solo, 22 cards as rows 8340-8361 ("Post-5D's batch 3: Melodious (Zuzu, ARC-V)"). Left out: Refrain and
+  Couplet the Melodious Songstress (Pendulum Monsters) and Bloom Harmonist the Melodious Composer (a Link Monster);
+  Brilliant Rose and Crystal Rose were added before. Melodious Concerto's script also takes Pendulum Zone cards as
+  material (none here) and Shopina's uses its target after a check: both added `--checked`. Tested in
+  `tests/melodious.rs` (16 scenarios: the summons from the hand, the searches and revives, each way the deck Fusion
+  Summons, Ostinato's End Phase, the Fusion Monsters' effects); Revival Season limits Ostinato to one. They are in the
+  Fusion Dimension pack (rarities: the four Maestra and Choir Fusions Ultra, the engine Super).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 
