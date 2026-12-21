@@ -590,6 +590,21 @@ What each rule brought, and what it left out:
   scenarios). No Revival Season limits. They are in
   a new pack, ZEXAL Duelists (pack 304, texts 23128-23129; rarities by a rule: Extra Deck and Level 7+ monsters Super,
   Level 5-6 Rare, Spells and Traps that negate, wipe, search or Special Summon Rare, three aces Ultra).
+- **After 5D's, batch 9 (2026-12-21):** ARC-V's small groups, the same way: 86 cards as rows 8656-8741 ("Post-5D's
+  batch 9: ARC-V's printed cards in no deck of their own"): Yosenju, Aquaactress, the new Goyo, the Star Fusions with
+  their materials, Doodle Beasts and cards in no archetype. Left out as dead here: the cards that need Performapal,
+  Performage, Raidraptor, Dark Contract, Spellbook, Yang Zing (Yazi, Chaofeng) or Flower Cardian (Fraud
+  Freeze, Super Koi Koi, Flower Gathering and Stacking, which wait for the Flower Cardian batch); Baxia stays, as it works
+  with any Wyrm. Blazing Mirror Force has cases at ∞ in `tests/infinite_lp.rs` (the anime Geh's original ATK is 0; at ∞
+  LP there is no damage taken to pass on). The added cards' smoke lost the anime Tenma the Sky Star from the hand: upstream types it a Token
+  (0x4021), as it did Iron Hans; a record in `engine/anime/records.json` gives it the official Effect Monster type, and
+  the anime map now holds any version typed a Token until it has one. Seven added cards of batches 3, 8 and 9 (Bloom
+  Diva and Prima, Jumbo Drill, Raijin, Idaten, Goyo Emperor and King) play as printed: their anime scripts call archetype
+  helpers the core lacks (`Kept` rows); Senko and Todoroki's anime rows have no script, and the anime Draw of Fate is not
+  reviewed. Tested in `tests/small_groups_arcv.rs` (13 scenarios). No Revival Season
+  limits: Quaking, Storming and Blazing Mirror Force are no stronger than Mirror Force, which any deck may play three of.
+  They are in a new pack, ARC-V Duelists (pack 305, texts 23208-23209; rarities by batch 8's rule, Shura the Combat
+  Star, Goyo Emperor and Mobius the Mega Monarch Ultra).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

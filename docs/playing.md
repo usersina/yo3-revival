@@ -544,8 +544,8 @@ the anime-only cards (cards from the anime never printed; five a pack, one of th
 on the shelf. The **Fusion Dimension** pack, first on the shelf after it, holds cards printed after 5D's (Sora's
 Frightfurs, Yuri's Predaplants, Zuzu's Melodious) at a booster pack's price, whatever the anime setting; the
 **Synchro Dimension** pack after it holds Yugo's Speedroids, Rin's Windwitches, Gong's Superheavy Samurai and Shinji's
-Battlewasps, the **Ritual Dimension** pack Aura's Prediction Princesses, and the **ZEXAL Duelists** pack the other
-cards ZEXAL's duelists played. Purchase Special Packs stays greyed out: those packs were event prizes whose contents are lost; the Stadium's Special Packs
+Battlewasps, the **Ritual Dimension** pack Aura's Prediction Princesses, and the **ZEXAL Duelists** and **ARC-V
+Duelists** packs the other cards those series' duelists played. Purchase Special Packs stays greyed out: those packs were event prizes whose contents are lost; the Stadium's Special Packs
 (above) are ours.
 
 **More decks:** the 22 theme decks (E-HERO EVOLUTION DECK, DRAGON'S DOMINION, STARDUST RISING, DRAGUNITY STORM and the

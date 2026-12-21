@@ -536,3 +536,26 @@ fn soul_strike_is_not_offered_at_infinite_lp() {
     let err = s.run_both([&[EndTurn, ChainOnAttack(strike)], &[Attack(WARWOLF)]]).expect_err("∞ LP is above 4000");
     assert!(err.contains("never"), "{err}");
 }
+
+#[test]
+fn blazing_mirror_force_on_an_infinite_attacker_takes_no_damage() {
+    // Blazing Mirror Force: "take damage equal to half the combined original ATK of those destroyed monsters, then
+    // inflict damage to your opponent equal to the damage you took". The anime Geh's original ATK is 0 in the card data
+    // (its ∞ comes from its own effect): Geh is destroyed and neither player takes damage.
+    let blazing = card("Blazing Mirror Force");
+    let Some(mut s) = answers(&[mon(1, GEH), set(0, blazing)]) else { return };
+    s.run_both([&[ChainOnAttack(blazing)], &[Attack(GEH), EndTurn]]).unwrap();
+    assert_eq!((s.lp(0), s.lp(1), s.count(1, "grave", GEH)), (8000, 8000, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn blazing_mirror_force_at_infinite_lp_takes_no_damage_to_pass_on() {
+    // Team 0 at ∞ destroys Warwolf: its 1000 damage leaves ∞ LP as it is (no change, no damage taken: the guards'
+    // finite damage at ∞), so there is no damage to inflict on team 1.
+    let blazing = card("Blazing Mirror Force");
+    let Some(mut s) = infinite(&[set(0, blazing), mon(1, WARWOLF)]) else { return };
+    s.run_both([&[EndTurn, ChainOnAttack(blazing)], &[Attack(WARWOLF), EndTurn]]).unwrap();
+    assert_eq!((s.lp(0), s.lp(1), s.count(1, "grave", WARWOLF)), (INFINITE, 8000, 1), "{}", s.context());
+    clean(&s);
+}

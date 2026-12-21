@@ -476,6 +476,10 @@ def build():
             entry["script"] = script
             if arow[6] not in (0, o) and arow[6] not in artworks.get(o, set()) and cid not in ALIAS_KEPT:
                 holds.append("alias: upstream aliases %d (%s), another card" % (arow[6], (card(official, arow[6]) or ("?",) * 8)[7]))
+            if arow[0] & 0x4000 and not orow[0] & 0x4000:
+                # A Token can't be in a hand, a Deck or a Graveyard: sent there, the core takes it out of the duel (the
+                # anime Tenma, upstream 511002012, typed a Token Effect Monster, vanished from the hand it was sent to).
+                holds.append("the anime card is typed a Token (upstream data), so it leaves the duel wherever a card would go but the field")
             if script is None and not (arow[0] & 0x10 and not arow[0] & 0x20):
                 holds.append("the anime card has an effect but no script")
             if arow[6] == 0:

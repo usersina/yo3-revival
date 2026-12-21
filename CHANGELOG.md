@@ -33,6 +33,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **ZEXAL's other printed cards**: 178 monsters, Spells and Traps that ZEXAL's duelists played outside a deck of their
   own, from Night Express Knight and Schwarzschild Limit Dragon to the Bounzers, Butterspies and Crashbugs, in a new
   pack, **ZEXAL Duelists**. Cards that only work with Photon, Utopia, Chronomaly or Gagaga are left out.
+- **ARC-V's other printed cards**: 86 more, from the Yosenju, the Aquaactresses, the new Goyo and the Star Fusions
+  (Idaten, Shura, Raijin) to Quaking, Storming and Blazing Mirror Force, in a new pack, **ARC-V Duelists**. Cards that
+  only work with Performapal, Raidraptor, Dark Contract or Spellbook are left out; the Flower Cardians' cards wait for
+  their own batch.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could
   target (Meteor Wave's Synchro Monster): the copy ends without an effect.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and

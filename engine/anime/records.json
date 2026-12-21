@@ -733,6 +733,25 @@
    "basis": "EDOPro's Boss Duel card, its script unchanged. The pinned row has no Level, Attribute or Type (0), which the client can't show: they are Number iC1000: Numerronius Numerronia's (LIGHT Fiend; its Rank 13 as Level 12, the highest the client shows: a guess). Its ATK and DEF are beyond the row's nine bits: \"?\" in lists, the engine's number on the field.",
    "text": "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) when a \"Don Thousand/Monster B\" you control is destroyed, and cannot be Special Summoned by other ways. Cannot be destroyed by card effects, also it cannot attack. Your opponent cannot target other monsters for an attack. During your opponent's End Phase, if they did not declare an attack this turn, they lose the Duel.\n\n-I Summon \"Number iC1000: Numerronius Numerronia\"!-",
    "strings": []
+  },
+  {
+   "cid": 13830,
+   "code": 511002012,
+   "official": 33837653,
+   "alias": 33837653,
+   "setcode": 1354,
+   "type": 33,
+   "level": 5,
+   "atk": 2100,
+   "def": 0,
+   "race": 1,
+   "attribute": 1,
+   "name": "Tenma the Sky Star (Anime)",
+   "reconstruction": false,
+   "upstream_script": true,
+   "basis": "The upstream row and script are used as they are; only the type is corrected: the pinned database marks this monster a Token (0x4021), so a copy sent to the hand or the Deck would vanish as a Token does (the added cards' smoke found it, 2026-12-21). Its type is the official card's, an Effect Monster (0x21).",
+   "text": "If you control an EARTH monster, you can Normal Summon this card without Tributing.",
+   "strings": []
   }
  ]
 }
