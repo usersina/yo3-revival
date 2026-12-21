@@ -18,6 +18,20 @@ SPEC.loader.exec_module(added)
 HAVE = os.path.exists(os.path.join(added.ENGINE, 'vendor', 'BabelCDB', 'cards.cdb')) and os.path.isdir(os.path.join(added.game_dir(), 'package'))
 
 
+@contextlib.contextmanager
+def example_not_added():
+    """The tables without Crystal Wing Synchro Dragon (Konami id 12321), the tests' example of a card that fits: batch 4
+    added it, and a card that stays unadded would be another batch's someday."""
+    with tempfile.TemporaryDirectory() as tmp:
+        table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
+        for src, dst, drop in ((added.TABLE, table, '\t12321\t'), (added.ANIME_TABLE, anime, '12321\t')):
+            with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
+                lines = a.read().split('\n')
+                b.write('\n'.join(l for l in lines if not (l.startswith(drop) if drop[0] != '\t' else drop in l[:12])))
+        with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime):
+            yield
+
+
 def waiting_anime_card(test):
     """`anime:PASSCODE` of a card of the anime-only batches not added yet (the batches add them one by one); the test is
     skipped once every batch is in."""
@@ -100,15 +114,16 @@ class AddedCards(unittest.TestCase):
         self.assertFalse([t for t in learned['kind'] if t & 0x800000], 'no Xyz kind in the client')
 
     def test_find_says_which_cards_fit_and_gives_their_lines(self):
-        found = {name: (line, why) for name, line, why in added.find(
-            ['crystal wing synchro dragon', 'Number 39: Utopia', 'Stardust Dragon', 'Shooting Quasar Dragon', 'Nope Nope'])}
-        line, why = found['Crystal Wing Synchro Dragon']
-        nxt = str(added.FIRST_ROW + len(added.table()))
-        self.assertEqual((line.split('\t')[:7], why), ([nxt, '12321', '', '', '', '', 'Crystal Wing Synchro Dragon'], []), 'the next row, its Konami id')
-        self.assertIn("can't show it", found['Number 39: Utopia'][1][0])
-        self.assertEqual(found['Stardust Dragon'][1], ['the game already has it'])
-        self.assertEqual(found['Shooting Quasar Dragon'][1], ['engine/added/cards.tsv already has it'])
-        self.assertIn('check the spelling', found['Nope Nope'][1][0])
+        with example_not_added():
+            found = {name: (line, why) for name, line, why in added.find(
+                ['crystal wing synchro dragon', 'Number 39: Utopia', 'Stardust Dragon', 'Shooting Quasar Dragon', 'Nope Nope'])}
+            line, why = found['Crystal Wing Synchro Dragon']
+            nxt = str(added.FIRST_ROW + len(added.table()))
+            self.assertEqual((line.split('\t')[:7], why), ([nxt, '12321', '', '', '', '', 'Crystal Wing Synchro Dragon'], []), 'the next row, its Konami id')
+            self.assertIn("can't show it", found['Number 39: Utopia'][1][0])
+            self.assertEqual(found['Stardust Dragon'][1], ['the game already has it'])
+            self.assertEqual(found['Shooting Quasar Dragon'][1], ['engine/added/cards.tsv already has it'])
+            self.assertIn('check the spelling', found['Nope Nope'][1][0])
 
     def test_spells_and_traps_are_the_games_kinds(self):
         ctx = added.load()
@@ -341,13 +356,14 @@ class AddedCards(unittest.TestCase):
         self.assertTrue(any('already the anime version of Rainbow Bridge Bifrost' in w for w in why), why)
 
     def test_find_gives_the_anime_table_line_and_what_the_anime_map_would_make_of_it(self):
-        # A printed card needs a line in engine/anime/cards.tsv too: --find writes it and runs the anime map's own rules
-        # on it. Crystal Wing Synchro Dragon's anime version is mapped; an anime-only card gets no line.
-        ctx = added.load()
-        results = added.find(['Crystal Wing Synchro Dragon', 'anime:170000172'], ctx)
-        rows = added.anime_rows(results, ctx)
-        self.assertEqual([r['line'] for r in rows], ['12321\tCrystal Wing Synchro Dragon\t50954680\t511003047\tAnime\tadded card (#75)'])
-        self.assertEqual(added.anime_outcomes(rows)[12321][0], 'mapped')
+        with example_not_added():
+            # A printed card needs a line in engine/anime/cards.tsv too: --find writes it and runs the anime map's own rules
+            # on it. Crystal Wing Synchro Dragon's anime version is mapped; an anime-only card gets no line.
+            ctx = added.load()
+            results = added.find(['Crystal Wing Synchro Dragon', 'anime:170000172'], ctx)
+            rows = added.anime_rows(results, ctx)
+            self.assertEqual([r['line'] for r in rows], ['12321\tCrystal Wing Synchro Dragon\t50954680\t511003047\tAnime\tadded card (#75)'])
+            self.assertEqual(added.anime_outcomes(rows)[12321][0], 'mapped')
 
     def test_an_anime_version_without_a_script_is_not_given(self):
         # Junk Armor (Manga) 511001638 aliases Junk Armor but has no script: the row gets no anime_id (the engine would
@@ -361,16 +377,17 @@ class AddedCards(unittest.TestCase):
 
 
     def test_find_notes_mechanics_the_game_never_had(self):
-        # The client can show a Spell, but Pendulum Call works on Pendulum Zones, Xyz Reborn brings back an Xyz Monster
-        # and Link Restart a Link Monster: --find names those lines to read. Crystal Wing Synchro Dragon and Crossout
-        # Designator mention none.
-        ctx = added.load()
-        notes = {name: added.notes(line, ctx) for name, line, _ in added.find(
-            ['Pendulum Call', 'Xyz Reborn', 'Link Restart', 'Crystal Wing Synchro Dragon', 'Crossout Designator'], ctx)}
-        self.assertTrue(any('Pendulum' in n for n in notes['Pendulum Call']), notes)
-        self.assertTrue(any('Xyz' in n for n in notes['Xyz Reborn']), notes)
-        self.assertTrue(any('Link' in n for n in notes['Link Restart']), notes)
-        self.assertEqual((notes['Crystal Wing Synchro Dragon'], notes['Crossout Designator']), ([], []))
+        with example_not_added():
+            # The client can show a Spell, but Pendulum Call works on Pendulum Zones, Xyz Reborn brings back an Xyz Monster
+            # and Link Restart a Link Monster: --find names those lines to read. Crystal Wing Synchro Dragon and Crossout
+            # Designator mention none.
+            ctx = added.load()
+            notes = {name: added.notes(line, ctx) for name, line, _ in added.find(
+                ['Pendulum Call', 'Xyz Reborn', 'Link Restart', 'Crystal Wing Synchro Dragon', 'Crossout Designator'], ctx)}
+            self.assertTrue(any('Pendulum' in n for n in notes['Pendulum Call']), notes)
+            self.assertTrue(any('Xyz' in n for n in notes['Xyz Reborn']), notes)
+            self.assertTrue(any('Link' in n for n in notes['Link Restart']), notes)
+            self.assertEqual((notes['Crystal Wing Synchro Dragon'], notes['Crossout Designator']), ([], []))
 
     def test_find_points_out_what_plays_differently_at_infinity(self):
         # Without holding a card back, --find points out a script that sets LP (Super All In!), works an amount out
@@ -440,27 +457,30 @@ class AddedCards(unittest.TestCase):
             self.assertIn(f'Stand-in ids: {free - 1} free after these (0 to give, {free - 1} kept back)', out.getvalue())
 
     def test_add_writes_both_tables_and_rebuilds(self):
-        # --add: the line with its note at the end of engine/added/cards.tsv, the anime table's line in id order, then the
-        # three generators. A card that can't be added, or one with notes not yet read (--checked), writes nothing.
-        with tempfile.TemporaryDirectory() as tmp:
-            table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
-            for src, dst in ((added.TABLE, table), (added.ANIME_TABLE, anime)):
-                with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
-                    b.write(a.read())
-            before = [open(table).read(), open(anime).read()]
-            ran = []
-            with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime), \
-                    mock.patch.object(added, 'regenerate', lambda: ran.append(1) or 0):
-                self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Number 39: Utopia', '--note', 'test']), 1)
-                self.assertEqual(added.main(['--add', 'Pendulum Call', '--note', 'test']), 1)
-                self.assertEqual(([open(table).read(), open(anime).read()], ran), (before, []), 'nothing written')
-                self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', '--note', 'asked by test']), 0)
-            last = open(table).read().rstrip('\n').split('\n')[-1].split('\t')
-            self.assertEqual((last[1], last[6], last[7]), ('12321', 'Crystal Wing Synchro Dragon', 'asked by test'))
-            ids = [int(l.split('\t')[0]) for l in open(anime).read().rstrip('\n').split('\n')[1:]]
-            self.assertIn(12321, ids)
-            self.assertEqual(ids, sorted(ids), 'the anime table stays in id order')
-            self.assertEqual(ran, [1])
+        with example_not_added():
+            # --add: the line with its note at the end of engine/added/cards.tsv, the anime table's line in id order, then the
+            # three generators. A card that can't be added, one with notes not yet read (--checked), or one given twice, writes
+            # nothing.
+            with tempfile.TemporaryDirectory() as tmp:
+                table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
+                for src, dst in ((added.TABLE, table), (added.ANIME_TABLE, anime)):
+                    with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
+                        b.write(a.read())
+                before = [open(table).read(), open(anime).read()]
+                ran = []
+                with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime), \
+                        mock.patch.object(added, 'regenerate', lambda: ran.append(1) or 0):
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Number 39: Utopia', '--note', 'test']), 1)
+                    self.assertEqual(added.main(['--add', 'Pendulum Call', '--note', 'test']), 1)
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Crystal Wing Synchro Dragon', '--note', 'test']), 1)
+                    self.assertEqual(([open(table).read(), open(anime).read()], ran), (before, []), 'nothing written')
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', '--note', 'asked by test']), 0)
+                last = open(table).read().rstrip('\n').split('\n')[-1].split('\t')
+                self.assertEqual((last[1], last[6], last[7]), ('12321', 'Crystal Wing Synchro Dragon', 'asked by test'))
+                ids = [int(l.split('\t')[0]) for l in open(anime).read().rstrip('\n').split('\n')[1:]]
+                self.assertIn(12321, ids)
+                self.assertEqual(ids, sorted(ids), 'the anime table stays in id order')
+                self.assertEqual(ran, [1])
 
 class Pure(unittest.TestCase):
     def test_the_databases_unofficial_text_note_is_left_out(self):

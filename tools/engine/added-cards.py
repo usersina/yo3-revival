@@ -1221,6 +1221,15 @@ def add(cards, note, checked=False):
     if not all(line for _, line, _ in results):
         print('\nnothing added: every card must fit (drop the ones that cannot)')
         return 1
+    seen, twice = set(), []
+    for name, line, _ in results:
+        key = line.split('\t')[1]
+        if key in seen:
+            twice.append(name)
+        seen.add(key)
+    if twice:
+        print(f'\nnothing added: given twice: {", ".join(twice)}')
+        return 1
     noted = [name for name, line, _ in results if notes(line, ctx)]
     if noted and not checked:
         print(f'\nnothing added: read the lines noted for {", ".join(noted)}; drop those cards, or add again with --checked')
