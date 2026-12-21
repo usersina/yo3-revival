@@ -15,6 +15,7 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **New cards** (#144): Power of the Guardians, Spirit of the Fall Wind and Diana the Light Spirit.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and
   stays unlit for the default search by name or effect in any order.
 

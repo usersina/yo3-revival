@@ -258,3 +258,82 @@ fn dodger_dragon_is_normal_summoned() {
     assert!(s.problems.is_empty(), "{:#?}", s.problems);
     assert_eq!(s.attack_of(0, dodger), Some(1900), "{}", s.context());
 }
+
+/// Spirit of the Fall Wind (#144): "If this card is Normal Summoned: You can add 1 Flip monster from your Deck to your
+/// hand." A Deck of Man-Eater Bugs (Flip) gives one more to the hand.
+#[test]
+fn spirit_of_the_fall_wind_searches_a_flip_monster() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (spirit, bug) = (card("Spirit of the Fall Wind"), card("Man-Eater Bug"));
+    let deck = [bug; 40];
+    let decks = [(&deck[..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let mut s = Scenario::start_field(&dir, 11, 8000, decks, &[Spawn { team: 0, place: SpawnPlace::Hand, cid: spirit }]).unwrap();
+    let before = s.count(0, "hand", bug);
+    s.run(&[Summon(spirit), Chain(spirit)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.attack_of(0, spirit), Some(1800), "{}", s.context());
+    assert_eq!(s.count(0, "hand", bug), before + 1, "a Flip monster came from the Deck: {}", s.context());
+}
+
+/// Diana the Light Spirit (#144): "Must first be Special Summoned (from your hand) by banishing 1 LIGHT monster from your
+/// GY. Once per turn, during your opponent's End Phase: Gain 1000 LP." Shining Angel (LIGHT) in the Graveyard pays for it;
+/// the opponent's turn ends with 1000 LP more.
+#[test]
+fn diana_the_light_spirit_is_summoned_by_banishing_a_light_monster_and_heals_at_the_opponents_end_phase() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (diana, angel) = (card("Diana the Light Spirit"), card("Shining Angel"));
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let field = [Spawn { team: 0, place: SpawnPlace::Hand, cid: diana }, Spawn { team: 0, place: SpawnPlace::Grave, cid: angel }];
+    let mut s = Scenario::start_field(&dir, 11, 8000, decks, &field).unwrap();
+    s.run(&[SpSummon(diana)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.attack_of(0, diana), Some(1700), "{}", s.context());
+    assert_eq!(s.count(0, "grave", angel), 0, "Shining Angel was banished: {}", s.context());
+    s.run(&[EndTurn, Summon(KURIBOH)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.lp(0), 9000, "1000 LP at the opponent's End Phase: {}", s.context());
+}
+
+/// Power of the Guardians (#144), an Equip Spell: "If an attack is declared involving the equipped monster: Place 1 Spell
+/// Counter on this card. The equipped monster gains 500 ATK/DEF for each Spell Counter on this card." Gemini Elf (1900)
+/// attacks directly with 2400.
+#[test]
+fn power_of_the_guardians_grows_the_equipped_monster_at_each_attack() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (power, elf) = (card("Power of the Guardians"), card("Gemini Elf"));
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let field = [Spawn { team: 0, place: SpawnPlace::Monster, cid: elf }, Spawn { team: 0, place: SpawnPlace::Hand, cid: power }];
+    let mut s = Scenario::start_field(&dir, 11, 8000, decks, &field).unwrap();
+    s.run(&[Activate(power)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.attack_of(0, elf), Some(1900), "no counter yet: {}", s.context());
+    s.run(&[Attack(elf)]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.attack_of(0, elf), Some(2400), "one Spell Counter: {}", s.context());
+    assert_eq!(s.lp(1), 8000 - 2400, "{}", s.context());
+}
+
+/// Power of the Guardians' second effect: "If the equipped monster would be destroyed by battle or card effect, you can
+/// remove 1 Spell Counter from your field, instead." After one attack (a counter), the equipped Gemini Elf survives the
+/// opponent's Dark Hole (Set on its field: the opponent goes first with this seed and passes its first turn) and loses its 500.
+#[test]
+fn power_of_the_guardians_spends_a_counter_to_save_the_equipped_monster() {
+    use yo3_server::duelcheck::scenario::card;
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    let Some(dir) = engine_dir() else { return };
+    let (power, elf) = (card("Power of the Guardians"), card("Gemini Elf"));
+    let decks = [(&[KURIBOH; 40][..], &[][..]), (&[KURIBOH; 40][..], &[][..])];
+    let field = [Spawn { team: 0, place: SpawnPlace::Monster, cid: elf }, Spawn { team: 0, place: SpawnPlace::Hand, cid: power },
+        Spawn { team: 1, place: SpawnPlace::SpellSet, cid: DARK_HOLE }];
+    let mut s = Scenario::start_field(&dir, 11, 8000, decks, &field).unwrap();
+    s.run_both([&[Activate(power), Attack(elf), EndTurn], &[EndTurn, Activate(DARK_HOLE)]]).unwrap();
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+    assert_eq!(s.count(1, "grave", DARK_HOLE), 1, "Dark Hole resolved: {}", s.context());
+    assert_eq!(s.attack_of(0, elf), Some(1900), "it stayed, its counter spent: {}", s.context());
+}

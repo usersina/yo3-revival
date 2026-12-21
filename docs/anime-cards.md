@@ -1323,7 +1323,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,013 of 6,953 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,016 of 6,956 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1770,6 +1770,7 @@ Every other card of the game (6,013 of 6,953 in `engine/anime/cards.tsv`) has no
 | Detonating Kuriboh | added card (#75) |
 | Devotee of Nephthys | added card (#75) |
 | Diamond Core of Koa'ki Meiru | added card (#75) |
+| Diana the Light Spirit | added card (#75) |
 | Dictator of D. | added card (#75) |
 | Dimension Conjurer | added card (#75) |
 | Dimensional Barrier | added card (#75) |
@@ -2480,6 +2481,7 @@ Every other card of the game (6,013 of 6,953 in `engine/anime/cards.tsv`) has no
 | Possessed Partnerships | added card (#75) |
 | Pot of Desires | added card (#75) |
 | Pot of Prosperity | added card (#75) |
+| Power of the Guardians | added card (#75) |
 | Power Tool Braver Dragon | added card (#75) |
 | Power Vice Dragon | added card (#75) |
 | Power-Up Adapter | added card (#75) |
@@ -2726,6 +2728,7 @@ Every other card of the game (6,013 of 6,953 in `engine/anime/cards.tsv`) has no
 | Spiral Fusion | added card (#75) |
 | Spiral Reborn | added card (#75) |
 | Spirit Charmers | added card (#75) |
+| Spirit of the Fall Wind | added card (#75) |
 | Spirit of Yubel | added card (#75) |
 | Spiritual Art Familiars | added card (#75) |
 | Spiritual Light Art - Hijiri | added card (#75) |

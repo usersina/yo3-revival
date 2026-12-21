@@ -40633,6 +40633,39 @@
    "genre": 0,
    "note": "Post-5D's batch 2: Predaplant (Yuri, ARC-V)",
    "konami_id": 22316
+  },
+  {
+   "row": 8337,
+   "cid": 13431,
+   "passcode": 1118137,
+   "name": "Power of the Guardians",
+   "desc": "If an attack is declared involving the equipped monster: Place 1 Spell Counter on this card. The equipped monster gains 500 ATK/DEF for each Spell Counter on this card. If the equipped monster would be destroyed by battle or card effect, you can remove 1 Spell Counter from your field, instead.",
+   "a": 13431,
+   "b": 146475112,
+   "genre": 4295491712,
+   "note": "asked by a player (#144)"
+  },
+  {
+   "row": 8338,
+   "cid": 12311,
+   "passcode": 26517393,
+   "name": "Spirit of the Fall Wind",
+   "desc": "If this card is Normal Summoned: You can add 1 Flip monster from your Deck to your hand.",
+   "a": 757936151,
+   "b": 143148552,
+   "genre": 32,
+   "note": "asked by a player (#144)"
+  },
+  {
+   "row": 8339,
+   "cid": 13914,
+   "passcode": 17257342,
+   "name": "Diana the Light Spirit",
+   "desc": "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 LIGHT monster from your GY. Once per turn, during your opponent's End Phase: Gain 1000 LP.",
+   "a": 841659994,
+   "b": 144195848,
+   "genre": 2097161,
+   "note": "asked by a player (#144)"
   }
  ],
  "npcs": [
