@@ -26,6 +26,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Gong's Superheavy Samurai**: 39 cards, every Superheavy Samurai that plays without Pendulum or Link, with the Soul
   monsters that equip themselves and the Synchro Monsters up to Steam Train King. They join the Speedroids and
   Windwitches in the Synchro Dimension pack.
+- **Shinji's Battlewasps**: 16 cards, the Insects that swarm the field for Synchro Summons, with their Spells and Trap,
+  up to Ballista the Armageddon and Grand Partisan the Revolution. They are in the Synchro Dimension pack too.
+- **Aura's Prediction Princesses**: 10 cards, the Flip monsters, Prediction Princess Tarotrei and its two Ritual Spells,
+  in a new pack, the **Ritual Dimension**. Tarotreith is left out: the game can't show a Ritual Monster of its kind.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could
   target (Meteor Wave's Synchro Monster): the copy ends without an effect.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and

@@ -199,6 +199,20 @@ Battleguard Echoes	auto	Spiders' Lair; Level Limit - Area B; Attack Pheromones; 
 Battleguard Howling	auto	Graverobber; Magic Cylinder; Compulsory Evacuation Device; Chain Detonation; Meteor Flare; Ring of Destruction; Hate Buster; D - Chain
 Battleguard King	auto	Swamp Battleguard; Lava Battleguard; Ultimate Tyranno; Poseidon Giant Beetle; Berserk Dragon; Black Luster Soldier - Envoy of the Beginning; Gilford the Legend; Ancient Gear Golem
 Battleguard Rage	auto	Mirror Wall; Gravity Bind; Ultimate Offering; Robbin' Goblin; Depth Amulet; Destiny Board; Light of Intervention; Morphtronic Bind
+Battlewasp - Arbalest the Rapidfire	auto	Spyder Spider; Red-Eyes Wyvern; Bird of Roses; Ultimate Insect LV3; Ultimate Insect LV5; Dragunity Militum; Silpheed; Blazewing Butterfly
+Battlewasp - Azusa the Ghost Bow	auto	Formula Synchron
+Battlewasp - Ballista the Armageddon	auto	Red Nova Dragon; Shooting Star Dragon; Majestic Star Dragon; Atomic Scrap Dragon; Jurrac Meteor; Malefic Paradox Dragon; Stardust Dragon; Loki, Lord of the Aesir
+Battlewasp - Dart the Hunter	auto	Atomic Firefly; Morphtronic Vacuumen; Masked Chopper; White Potan; Ameba; Marshmallon; Naturia Beans; Ultimate Insect LV1
+Battlewasp - Grand Partisan the Revolution	auto	Red Nova Dragon; Road Warrior; Shooting Star Dragon; Colossal Fighter; Atomic Scrap Dragon; Lightning Tricorn; Chaos Goddess; Majestic Star Dragon
+Battlewasp - Halberd the Charge	auto	Dark Strike Fighter; Lightning Warrior; Seven Swords Warrior; Underground Arachnid; Thermal Genex; Turbo Warrior; Crimson Mefist; Splendid Rose
+Battlewasp - Hama the Conquering Bow	auto	Chevalier de Fleur; Stardust Dragon; Dark Highlander; Crimson Mefist; Hundred Eyes Dragon; Black-Winged Dragon; Infernity Doom Dragon; Vindikite R-Genex
+Battlewasp - Nest	auto	Spacegate; Embodiment of Apophis; Call of the Haunted; Metal Reflect Slime; Cyber Shadow Gardna; Damage = Reptile; Desperate Tag; Human-Wave Tactics
+Battlewasp - Pin the Bullseye	auto	Reed Butterfly; Ultimate Insect LV1; Parasite Paracide; Evil Thorn; Samsara Lotus; Atomic Firefly; Giant Germ; Morphtronic Vacuumen
+Battlewasp - Rapier the Onslaught	auto	Ultimate Insect LV5; Handcuffs Dragon; The Tricky; Armed Dragon LV5; Cyber Dragon; Harpie Lady Sisters; Spyder Spider; Red-Eyes Wyvern
+Battlewasp - Sachi the Ceremonial Bow	auto	Underground Arachnid; Turbo Warrior; Dragunity Knight - Vajrayana; Queen of Thorns; Daigusto Gulldos; Mist Valley Thunder Lord; Windmill Genex; Archfiend Zombie-Skull
+Battlewasp - Sting the Poison	auto	Dragunity Corsesca; Scrap Worm; The Agent of Mystery - Earth; Dread Dragon; The White Stone of Legend; Fire Ant Ascator; Mist Valley Baby Roc; Mist Valley Windmaster
+Battlewasp - Twinbow the Attacker	auto	Ultimate Insect LV3; Ancient Lamp; Armed Dragon LV3; Mist Valley Thunderbird; Genex Worker; Howling Insect; Gray Wing; XX-Saber Emmersblade
+Battlewasp Wind	auto	Toon World; Insect Barrier; The A. Forces; Ground Collapse; Messenger of Peace; Electromagnetic Shield; Burden of the Mighty; Spirit Message "A"
 Beacon of White	auto	Premature Burial; Fulfillment of the Contract; Re-Fusion; Light Laser; Morphtronic Repair Unit; Autonomous Action Unit; D.D.R. - Different Dimension Reincarnation; Magical Labyrinth
 Beast of Talwar - The Sword Summit	auto	Toon Summoned Skull; Skull Archfiend of Lightning; Archfiend of Gilfer; Imprisoned Queen Archfiend; Infernity Archfiend; Mist Archfiend; Lesser Fiend; Terrorking Archfiend
 Beelze of the Diabolic Dragons	auto	Dark End Dragon; Blackwing - Silverwind the Ascendant; Light End Dragon; Ally of Justice Light Gazer; Dragunity Knight - Barcha; Hundred Eyes Dragon; Chaos King Archfiend; Red Dragon Archfiend
@@ -215,6 +229,7 @@ Beta The Electromagnet Warrior	auto	Rockstone Warrior; Turret Warrior; Shield Wa
 Big Bang Dragon Blow	auto	Premature Burial; Fulfillment of the Contract; United We Stand; Vicious Claw; Cyclone Blade; Morphtronic Cord; Morphtronic Repair Unit; Autonomous Action Unit
 Big Cannon Ogre	auto	Gorz the Emissary of Darkness; Flame Ogre; Infernity Destroyer; Lava Golem; Jurrac Spinos; Flamvell Fiend; Thestalos the Firestorm Monarch; Laval Judgment Lord
 Bingo Machine, Go!!!	auto	Pot of Duality; Reinforcement of the Army; Terraforming; Fossil Dig; E - Emergency Call; Toon Table of Contents; Shien's Smoke Signal; Raptor Wing Strike
+Black Cat-astrophe	auto	No Entry!!; Curse of Anubis; D - Shield; Amazoness Archers; Battle Mania; Dark Spirit of the Silent; Desert Sunlight; Kunai with Chain
 Black Dragon Collapserpent	auto	Infernity Archfiend; Blue Rose Dragon; Infernal Dragon; Machina Gearframe; Mystic Tomato; Zombie Master; Emissary of the Afterlife; Witch of the Black Forest
 Black Dragon Ninja	auto	Strike Ninja; Karakuri Ninja mdl 919 "Kuick"; Ninja Grandmaster Sasuke; Goe Goe the Gallant Ninja; White Ninja; Dark Simorgh; Yellow Baboon, Archer of the Forest; Karakuri Ninja mdl 339 "Sazank"
 Black Feather Whirlwind	auto	Code A Ancient Ruins; Machine Assembly Line; Ancient Gear Castle; Call of the Mummy; Machina Armored Unit; The World Tree; Gateway of the Six; Crystal Tree
@@ -1587,6 +1602,14 @@ Predapractice	auto	Pot of Duality; Reinforcement of the Army; Terraforming; Foss
 Predaprime Fusion	auto	De-Fusion; Super Polymerization; Contact Out; Dimension Explosion; Reverse of Neos; Scapegoat; Fires of Doomsday; Multiply
 Predaprimitive	auto	Smashing Ground; Swords of Revealing Light; Fissure; Lightning Vortex; Soul Exchange; Lightwave Tuning; Nightmare's Steelcage; Crystal Blessing
 Predapruning	auto	Premature Burial; Morphtronic Repair Unit; Autonomous Action Unit; Ancient Gear Fist; D.D.R. - Different Dimension Reincarnation; Magical Labyrinth; Ribbon of Rebirth; Supervise
+Prediction Princess Arrowsylph	auto	Sonic Bird; Harpie Queen; Hecatrice; R-Genex Turbo; Arsenal Summoner; Birdface; Genex Blastfan; Machina Defender
+Prediction Princess Astromorrigan	auto	Marshmallon; Bowganian; Fairy Archer; Des Koala; Memory Crusher; Gravekeeper's Curse; Cannon Soldier; Blast Sphere
+Prediction Princess Bibliomuse	auto	Great Moth; Dark Sage; Tualatin; Guardian Eatos; Darklord Superbia; Valkyrion the Magna Warrior; Malefic Stardust Dragon; Doom Dozer
+Prediction Princess Coinorma	auto	Gilasaurus; Pyramid Turtle; Crystal Beast Ruby Carbuncle; Marauding Captain; Tanngnjostr of the Nordic Beasts; Bubonic Vermin; Junk Forward; Shining Angel
+Prediction Princess Crystaldine	auto	Manju of the Ten Thousand Hands; Senju of the Thousand Hands; Gishki Shadow; Gishki Chain; Hecatrice; Izanami; Gishki Marker; Yaksha
+Prediction Princess Petalelf	auto	Cobraman Sakuzy; Card Blocker; Gonogo; Guardian Statue; Golem Sentry; Kangaroo Champ; Black Stego; Crystal Beast Emerald Tortoise
+Prediction Princess Tarotrei	auto	Shinato, King of a Higher Plane; Ruin, Queen of Oblivion; Reshef the Dark Being; Divine Grace - Northwemko; Herald of Perfection; Dark Master - Zorc; Magician of Black Chaos; Evigishki Soul Ogre
+Prediction Ritual	auto	Dawn of the Herald; Gishki Ceremonial Mirror; Shinato's Ark; Advanced Ritual Art; Black Illusion Ritual; Black Magic Ritual; Beastly Mirror Ritual; Black Luster Ritual
 Prey of the Jirai Gumo	auto	Call of the Haunted; Birthright; Graceful Revival; Hysteric Party; Limit Reverse; Amazoness Willpower; Miraculous Descent; Ninjitsu Art of Transformation
 Priestess with Eyes of Blue	auto	Effect Veiler; The White Stone of Legend; Sunny Pixie; Mind Master; D.D. Sprite; The Fabled Chawa; R-Genex Oracle; The Fabled Peggulsus
 Prima Light	auto	Shrink; Burial from a Different Dimension; Time Passage; Rush Recklessly; Berserker Crush; Blind Spot Strike; Bubble Illusion; Chain Summoning
@@ -1698,6 +1721,7 @@ Return of the Dragon Lords	auto	Book of Life; Question; Rekindling; Reptilianne 
 Return of the Monarchs	auto	Black Whirlwind; Core Transport Unit; Verdant Sanctuary; Archfiend's Oath; D - Formation; Gateway of the Six; Ascending Soul; Toon World
 Return of the Red-Eyes	auto	Embodiment of Apophis; Metal Reflect Slime; Cyber Shadow Gardna; Damage = Reptile; Desperate Tag; Human-Wave Tactics; Machine King - 3000 B.C.; Red Screen
 Revealer of the Ice Barrier	auto	Medium of the Ice Barrier; Dance Princess of the Ice Barrier; Strategist of the Ice Barrier; Spellbreaker of the Ice Barrier; Royal Knight of the Ice Barrier; Shock Troops of the Ice Barrier; General Gantala of the Ice Barrier; Sacred Spirit of the Ice Barrier
+Revival Swarm	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Insect Imitation; Crystal Promise; Magnet Circle LV2
 Revolution Cyber Dragon	auto	Cyber Dragon Zwei; Cyber Ogre; Proto-Cyber Dragon; Cyber Barrier Dragon; Cyber Laser Dragon; Cyber Dragon; Cyber Prima; Cyber Shark
 Revolution Synchron	auto	Synchro Magnet; Drill Synchron; Bri Synchron; Fleur Synchron; Junk Synchron; Nitro Synchron; Road Synchron; Quickdraw Synchron
 Ride of the Valkyries	auto	Pot of Duality; Reinforcement of the Army; Terraforming; Fossil Dig; E - Emergency Call; Toon Table of Contents; Machine Duplication; Monster Reborn
@@ -1944,6 +1968,7 @@ Subspace Battle	auto	Smashing Ground; Swords of Revealing Light; Fissure; Lightn
 Summon Dice	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Polymerization; Power Bond; Insect Imitation
 Summon Storm	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Insect Imitation; Crystal Promise; Magnet Circle LV2
 Summoner of the Sacred Beasts	auto	Raviel, Lord of Phantasms; Phantom Dragon; Guardian of Order; Worm Queen; The Creator; Tualatin; Batteryman Fuel Cell; Malefic Stardust Dragon
+Summoning Swarm	auto	Machine Duplication; Monster Reborn; Crystal Beacon; Elegant Egotist; Level Up!; Insect Imitation; Crystal Promise; Magnet Circle LV2
 Sun God Unification	auto	Dark Cure; Life Absorbing Machine; Solemn Wishes; The Eye of Truth; Call of the Haunted; Aegis of Gaia; Bad Reaction to Simochi; Mirror Wall
 Supay, Duskwalker	auto	Backup Warrior; Guardian Grarl; Gravekeeper's Chief; Cyber Dragon; Scrap Golem; XX-Saber Gardestrike; Cyborg Doctor; The Tricky
 Super B.E.S. Metal Slave	auto	Big Core; B.E.S. Covered Core; B.E.S. Big Core MK-2; B.E.S. Tetran; B.E.S. Crystal Core; Darklord Desire; The Wicked Dreadroot; Fusilier Dragon, the Dual-Mode Beast
@@ -2191,6 +2216,7 @@ Ultimate Fusion	auto	De-Fusion; Super Polymerization; Contact Out; Dimension Exp
 Ultimaya Tzolkin	auto	Red Nova Dragon; Malefic Paradox Dragon; Dark Flattop; Majestic Red Dragon; Hundred Eyes Dragon; Atomic Scrap Dragon; Shooting Star Dragon; Loki, Lord of the Aesir
 Unacceptable Result	auto	Scapegoat; Fires of Doomsday; Multiply; Combination Attack; Gateway to Dark World; Mask Change; Cunning of the Six Samurai; Photon Generator Unit
 Underworld Circle	auto	Toon World; Insect Barrier; The A. Forces; Ground Collapse; Messenger of Peace; Electromagnetic Shield; Burden of the Mighty; Spirit Message "A"
+Underworld Ritual of Prediction	auto	Advanced Ritual Art; Contract with the Abyss; Earth Chant; Forbidden Arts of the Gishki; Ritual of Destruction; Ritual of Grace; Gishki Ceremonial Mirror; Shinato's Ark
 Unification of the Cubic Lords	auto	Pyroxene Fusion; Destiny Signal; Revival of the Immortals; Spider Egg; Destiny Mirage; Hero Signal; Limit Impulse; Magician's Circle
 Unknown Synchron	auto	Fleur Synchron; Turbo Synchron; Changer Synchron; Junk Synchron; Synchro Magnet; Nitro Synchron; Quickdraw Synchron; Drill Synchron
 Unpossessed	auto	Embodiment of Apophis; Metal Reflect Slime; Cyber Shadow Gardna; Damage = Reptile; Desperate Tag; Human-Wave Tactics; Machine King - 3000 B.C.; Red Screen

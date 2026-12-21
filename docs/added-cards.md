@@ -563,6 +563,19 @@ What each rule brought, and what it left out:
   and the "no Spells or Traps in the Graveyard" condition, the searches and revives, the Soul monsters as equips,
   attacking in Defense Position, each Synchro Summon with its effect, Thief). No Revival Season limits. They are in the
   Synchro Dimension pack (rarities: the five aces Ultra, the engine Super).
+- **After 5D's, batch 6 (2026-12-21):** Shinji's: every Battlewasp, 16 cards as rows 8452-8467 ("Post-5D's batch 6:
+  Battlewasp (Shinji, ARC-V)") with Revival Swarm and Summoning Swarm. Two scripts read their own chosen target
+  (`--checked`). Tested in `tests/battlewasp.rs` (15 scenarios: the summons from the hand, Rapier placing Battlewasp
+  Wind, the searches and revives, Pin's and Dart's damage, Twinbow's second attack, Nest at an attack, each Synchro
+  Summon with Hama's second attack and Ballista's banish). No Revival Season limits. They are in the Synchro Dimension
+  pack (rarities: the three Level 8 and 12 Synchros Ultra).
+- **After 5D's, batch 7 (2026-12-21):** Aura's: the Prediction Princesses, 10 cards as rows 8468-8477 ("Post-5D's batch 7:
+  Prediction Princess (Aura, ARC-V)") with Black Cat-astrophe and both Ritual Spells. Left out: Prediction Princess
+  Tarotreith, a Ritual Effect Monster that must be Ritual Summoned (type 0x2000a1, which no game card has); Underworld
+  Ritual of Prediction stays for Tarotrei. Tested in `tests/prediction_princess.rs` (11 scenarios: each Flip effect,
+  Tarotrei's Ritual Summon with each Ritual Spell, Bibliomuse Set again when Tributed, Tarotrei turning a monster
+  face-down, Prediction Ritual's search, Black Cat-astrophe). No Revival Season limits. They are in a new pack, the
+  Ritual Dimension (pack 303, texts 23126-23127; rarities: Tarotrei and Bibliomuse Ultra).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

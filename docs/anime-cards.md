@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 945 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 960 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 5 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -183,6 +183,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Perfect Machine King | deck: Main/Extra Deck placement differs (Main Deck -> Fusion)<br>def: 1500 -> 2200 |
 | Phantasm Emperor Trilojig | type: -Effect |
 | Photon Thrasher | flags: -Special Summon only |
+| Prediction Princess Petalelf | level: 3 -> 2 |
 | Pumpkin Carriage | def: 300 -> 800 |
 | Pumpking the King of Ghosts | atk: 1800 -> 1500 |
 | Rainbow Dark Dragon | attribute: 32 -> 16 |
@@ -240,7 +241,7 @@ A card is released only when the client side of each difference is proven: the c
 | subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 31 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
 | type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
-| level | Level | 15 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
+| level | Level | 16 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
 | attribute | attribute | 21 | Granadora: DARK, so Umiiruka does not raise it |
 | race | type of monster (Warrior, Beast...) | 26 | Chiron the Mage: a Beast, so Sogen does not raise it |
 | atk | ATK, also a number that is not a multiple of ten, and `?` | 16 | Pumpking the King of Ghosts: 1500 ATK, the damage it takes |
@@ -420,6 +421,16 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Battlefield Tragedy | 511000714 |  |
 | Battleguard King | 511002035 |  |
 | Battleguard Rage | 511015110 |  |
+| Battlewasp - Arbalest the Rapidfire | 511001942 |  |
+| Battlewasp - Azusa the Ghost Bow | 511001947 |  |
+| Battlewasp - Ballista the Armageddon | 511001948 |  |
+| Battlewasp - Dart the Hunter | 511001943 |  |
+| Battlewasp - Halberd the Charge | 511001941 |  |
+| Battlewasp - Hama the Conquering Bow | 511001949 |  |
+| Battlewasp - Nest | 511001951 |  |
+| Battlewasp - Pin the Bullseye | 511001944 |  |
+| Battlewasp - Sting the Poison | 511001946 |  |
+| Battlewasp - Twinbow the Attacker | 511001945 |  |
 | Beelze of the Diabolic Dragons | 511001992 |  |
 | Beelzeus of the Diabolic Dragons | 511001993 |  |
 | Berserk Dragon | 511000378 |  |
@@ -1018,6 +1029,9 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Predaplant Drosophyllum Hydra | 511018007 |  |
 | Predaplant Ophrys Scorpio | 511009424 |  |
 | Predaplant Squid Drosera | 511010503 |  |
+| Prediction Princess Coinorma | 511000589 |  |
+| Prediction Princess Petalelf | 511000592 |  |
+| Prediction Princess Tarotrei | 511000587 |  |
 | Prima Light | 511000132 |  |
 | Prinzessin | 511000431 |  |
 | Protection of the Elements | 511000500 |  |
@@ -1066,6 +1080,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Reversal of Fate | 511016001 |  |
 | Revival Jam | 513000142 |  |
 | Revival Rose | 511002845 |  |
+| Revival Swarm | 511001989 |  |
 | Ride of the Valkyries | 100000532 |  |
 | Righty Driver | 511000743 |  |
 | Ring of Defense | 511002776 |  |
@@ -1167,6 +1182,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Suijin | 511002507 |  |
 | Summon Cloud | 511001924 |  |
 | Summon Dice | 511000480 |  |
+| Summoning Swarm | 511001950 |  |
 | Sun Dragon Inti | 511001981 |  |
 | Sunlight Unicorn | 511018014 |  |
 | Super Polymerization | 511003010 |  |
@@ -1364,7 +1380,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,087 of 7,067 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,098 of 7,093 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1527,6 +1543,10 @@ Every other card of the game (6,087 of 7,067 in `engine/anime/cards.tsv`) has no
 | Battleguard Cadet | added card (#75) |
 | Battleguard Echoes | added card (#75) |
 | Battleguard Howling | added card (#75) |
+| Battlewasp - Grand Partisan the Revolution | added card (#75) |
+| Battlewasp - Rapier the Onslaught | added card (#75) |
+| Battlewasp - Sachi the Ceremonial Bow | added card (#75) |
+| Battlewasp Wind | added card (#75) |
 | Beacon of White | added card (#75) |
 | Beast of Talwar - The Sword Summit | added card (#75) |
 | Beginning Knight | added card (#75) |
@@ -1538,6 +1558,7 @@ Every other card of the game (6,087 of 7,067 in `engine/anime/cards.tsv`) has no
 | Beta Evolution Pill - Ultranscendance | added card (#75) |
 | Beta The Electromagnet Warrior | added card (#75) |
 | Bingo Machine, Go!!! | added card (#75) |
+| Black Cat-astrophe | added card (#75) |
 | Black Dragon Collapserpent | added card (#75) |
 | Black Dragon Ninja | added card (#75) |
 | Black Feather Whirlwind | added card (#75) |
@@ -2567,6 +2588,11 @@ Every other card of the game (6,087 of 7,067 in `engine/anime/cards.tsv`) has no
 | Predaprime Fusion | added card (#75) |
 | Predaprimitive | added card (#75) |
 | Predapruning | added card (#75) |
+| Prediction Princess Arrowsylph | added card (#75) |
+| Prediction Princess Astromorrigan | added card (#75) |
+| Prediction Princess Bibliomuse | added card (#75) |
+| Prediction Princess Crystaldine | added card (#75) |
+| Prediction Ritual | added card (#75) |
 | Prey of the Jirai Gumo | added card (#75) |
 | Priestess with Eyes of Blue | added card (#75) |
 | Prior of the Ice Barrier | added card (#75) |
@@ -3019,6 +3045,7 @@ Every other card of the game (6,087 of 7,067 in `engine/anime/cards.tsv`) has no
 | Ultimate Flame Swordsman | added card (#75) |
 | Ultimate Fusion | added card (#75) |
 | Unacceptable Result | added card (#75) |
+| Underworld Ritual of Prediction | added card (#75) |
 | Unification of the Cubic Lords | added card (#75) |
 | Unpossessed | added card (#75) |
 | Upstart Golden Ninja | added card (#75) |
