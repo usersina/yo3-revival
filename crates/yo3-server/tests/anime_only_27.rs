@@ -709,6 +709,20 @@ fn dimension_trap_banishes_a_monster_and_a_trap_and_copies_the_trap() {
     assert_eq!((s.lp(0), s.lp(1)), (8000, 8000 - 1000), "Just Desserts' effect, 500 for each of 2 monsters: {}", s.context());
 }
 
+/// Dimension Trap copying the anime Meteor Wave ("Target 1 face-up Synchro Monster you control"): the cost can banish the
+/// only Synchro Monster, after the check found Meteor Wave could be activated. The copy then has nothing to target and
+/// ends without an effect; it ran Meteor Wave with no target, a Lua error (found by the card fuzz, seed 90951).
+#[test]
+fn dimension_trap_whose_cost_banishes_the_copied_traps_target_ends_without_an_effect() {
+    let [dim, meteor, gaia] = ["Dimension Trap", "Meteor Wave", "Gaia Knight, the Force of Earth"].map(card);
+    let Some(mut s) = field(&[], &[set(0, dim), mon(0, gaia), grave(0, meteor)]) else { return };
+    keep_hands(&mut s);
+    s.prefer(&[(0, gaia), (0, meteor)]);
+    s.run_both([&[EndTurn, Activate(dim)], &[EndTurn]]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "removed", gaia), s.count(0, "removed", meteor), s.count(0, "grave", dim)), (1, 1, 1), "{}", s.context());
+}
+
 /// Dimension Trap: with no Trap Card in my Graveyard, or no monster of mine, it is not offered.
 #[test]
 fn dimension_trap_needs_a_monster_and_a_trap_in_the_graveyard() {

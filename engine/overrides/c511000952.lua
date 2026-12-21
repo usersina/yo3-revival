@@ -3,7 +3,8 @@
 --that could be activated now, but then let the player choose among every Trap there (a Trap with no activation to copy until its
 --event comes, Mirror Force's attack, got its effect run with no event: a Lua error), and with nothing chosen it stopped on a
 --nil card. Now the choice takes the Traps the check took (and those answering a chain link), and a choice that comes out empty
---ends without an effect (batch 27's script note).
+--ends without an effect (batch 27's script note). So does a copy whose Trap can no longer be activated once the cost is paid:
+--the banished monster was the one its target needed (Meteor Wave's Synchro Monster), and it ran with no target.
 local s,id=GetID()
 function s.initial_effect(c)
 	--Activate
@@ -86,9 +87,14 @@ function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
 		teg,tep,tev,tre,tr,trp=g,p,chain,te2,REASON_EFFECT,p
 		g:KeepAlive()
 	end
+	local tg=te:GetTarget()
+	if tg and not tg(e,tp,teg,tep,tev,tre,tr,trp,0) then
+		--the cost banished what the copied Trap needed (Meteor Wave's only Synchro Monster): no effect, not a run without a target
+		s[Duel.GetCurrentChain()]=nil
+		return
+	end
 	s[Duel.GetCurrentChain()]=te
 	Duel.ClearTargetCard()
-	local tg=te:GetTarget()
 	e:SetCategory(te:GetCategory())
 	e:SetProperty(te:GetProperty())
 	if tg then tg(e,tp,teg,tep,tev,tre,tr,trp,1) end

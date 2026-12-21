@@ -19,6 +19,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Zuzu's Melodious**: 22 cards from the ARC-V anime's Fusion deck, every Melodious Diva, Songstress and Maestra that
   plays without Pendulum or Link, with Ostinato, Fortissimo and 1st Movement Solo. They are in the Fusion Dimension pack
   with the Frightfurs and Predaplants. Revival Season allows one Ostinato.
+- **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could
+  target (Meteor Wave's Synchro Monster): the copy ends without an effect.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and
   stays unlit for the default search by name or effect in any order.
 
