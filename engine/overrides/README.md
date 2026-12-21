@@ -121,8 +121,10 @@ says in a comment what it changes. These scripts are AGPL-3.0, like the ones the
 | `c43586926.lua` | Twin-Headed Behemoth | Comes back in the End Phase by itself (today: "You can"). |
 | `c16226786.lua` | Night Assailant | Returns any Flip Effect Monster but itself, another Night Assailant too (today: not "Night Assailant"). |
 | `c511000119.lua` | Dark Sanctuary (anime) | Its activation's condition read the event group without checking there was one: the anime Last Resort, asking whether each Field Spell in its Deck could be activated, stopped the duel on a Lua error. |
+| `c511009701.lua` | Transaction Rollback (anime, passcode 511009701) | Never copies another Transaction Rollback, as the printed card does not: upstream checked one in the Graveyard, which checked the Graveyard again, without end, until a Lua error stopped the duel (`tests/boss_duel.rs`, Copycat). Its target checks read the copied Trap only when there is one. |
 | `c511247013.lua` | Heartfelt Appeal (anime, passcode 511247013) | Ends without an effect when the opponent has no face-up monster left as it resolves: upstream read the highest DEF of an empty group and stopped on a Lua error (the card fuzz, `YO3_FUZZ_CARDS=9781`, seed 93400). |
 | `c513000035.lua` | T.G. Catapult Dragon (anime) | Its negation's condition read the activation's targets without checking there were any: an activation with the targeting flag and no targets yet (nil) stopped the duel with a Lua error (the per-card fuzz, seed 68290, 2026-12-07). |
+| `c6351147.lua` | Transaction Rollback (passcode 6351147) | Its target checks read the copied Trap only when there is one: a card copying it (Copycat) ran them with no Trap stored and stopped on a Lua error (the card tool's "label read by a copy"). |
 | `c75500286.lua` | Gold Sarcophagus | Its turn count is kept on Gold Sarcophagus, not the banished card: Konami's server popped up 1 and then 2 on Gold Sarcophagus in the Graveyard, and on the banished card the 2 came as it left for the hand. Play is unchanged. |
 
 When `engine/fetch.sh --update` moves the scripts' pin, compare each upstream script with the one it was copied from: an

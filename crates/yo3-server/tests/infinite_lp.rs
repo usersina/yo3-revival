@@ -559,3 +559,30 @@ fn blazing_mirror_force_at_infinite_lp_takes_no_damage_to_pass_on() {
     assert_eq!((s.lp(0), s.lp(1), s.count(1, "grave", WARWOLF)), (INFINITE, 8000, 1), "{}", s.context());
     clean(&s);
 }
+
+#[test]
+fn red_reboot_from_the_hand_at_infinite_lp_pays_half_and_keeps_infinity() {
+    // Red Reboot: "You can activate this card from your hand by paying half your LP". Half of ∞ is ∞ paid from ∞, which
+    // the guards leave as ∞ (Solemn Judgment's half too). Team 1's Jar of Greed is negated and Set again.
+    let [reboot, jar] = ["Red Reboot", "Jar of Greed"].map(card);
+    let Some(mut s) = infinite(&[hand(0, reboot), set(1, jar)]) else { return };
+    s.prefer(&[(0, KURIBOH)]); // the End Phase's hand-size discard keeps Red Reboot
+    s.run_both([&[EndTurn, ChainTo(reboot, jar)], &[Activate(jar)]]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", reboot), s.count(1, "szone", jar)), (INFINITE, 1, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn transaction_rollback_at_infinite_lp_pays_half_and_keeps_infinity() {
+    // Transaction Rollback: "Pay half your LP, then target 1 Normal Trap in your opponent's GY; this effect becomes that
+    // card's activation effect." From ∞, half is ∞ and ∞ is left; Jar of Greed's effect draws a card.
+    let [rollback, jar] = ["Transaction Rollback", "Jar of Greed"].map(card);
+    let Some(mut s) = infinite(&[set(0, rollback), Spawn { team: 1, place: Grave, cid: jar }]) else { return };
+    s.run(&[EndTurn]).unwrap();
+    s.run_both([&[], &[EndTurn]]).unwrap();
+    let before = s.count(0, "hand", KURIBOH);
+    s.run(&[Activate(rollback)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "hand", KURIBOH)), (INFINITE, before + 1), "{}", s.context());
+    clean(&s);
+}
+

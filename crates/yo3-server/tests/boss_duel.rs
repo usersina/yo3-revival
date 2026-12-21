@@ -147,7 +147,8 @@ fn copycat_asks_about_every_card_whose_activation_reads_its_label() {
     let [copycat, pot] = ["Copycat", "Pot of Greed"].map(card);
     let grave = |team, cid| Spawn { team, place: Grave, cid };
     let names = ["Cubic Mandala", "Cubic Wave", "Mirror Tablet", "Data Brain", "Space Jump", "Contact", "Fake Feather",
-                 "Trap of Darkness", "Bark of Dark Ruler", "Joker's Wild", "Wave Rebound", "Assault Armor"];
+                 "Trap of Darkness", "Bark of Dark Ruler", "Joker's Wild", "Wave Rebound", "Assault Armor",
+                 "Transaction Rollback"];
     let mut broken = Vec::new();
     for name in names {
         let asked = card(name);

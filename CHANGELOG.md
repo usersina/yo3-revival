@@ -37,6 +37,11 @@ Older entries describe their release at the time. For current setup, use the [RE
   (Idaten, Shura, Raijin) to Quaking, Storming and Blazing Mirror Force, in a new pack, **ARC-V Duelists**. Cards that
   only work with Performapal, Raidraptor, Dark Contract or Spellbook are left out; the Flower Cardians' cards wait for
   their own batch.
+- **VRAINS' other printed cards**: 42 more, from the Fairy Tails, Checksum and Defrag Dragon to Red Reboot, Evenly
+  Matched and Heavy Storm Duster, in a new pack, **VRAINS Duelists**. Cards that only work with Rokket, Tindangle,
+  Salamangreat or other later decks, or with Cyberse monsters, are left out.
+- **Transaction Rollback's anime version** no longer stops the duel when another Transaction Rollback is in the
+  Graveyard it looks at.
 - **Dimension Trap (anime)** no longer stops the duel when its cost banishes the only monster the copied Trap could
   target (Meteor Wave's Synchro Monster): the copy ends without an effect.
 - **Naming a card (The True Name)**: the Aa button now lights up for the exact name search, as in code editors, and

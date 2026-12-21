@@ -605,6 +605,17 @@ What each rule brought, and what it left out:
   limits: Quaking, Storming and Blazing Mirror Force are no stronger than Mirror Force, which any deck may play three of.
   They are in a new pack, ARC-V Duelists (pack 305, texts 23208-23209; rarities by batch 8's rule, Shura the Combat
   Star, Goyo Emperor and Mobius the Mega Monarch Ultra).
+- **After 5D's, batch 10 (2026-12-21):** VRAINS' small groups, the same way: 42 cards as rows 8742-8783 ("Post-5D's
+  batch 10: VRAINS' printed cards in no deck of their own"): the Fairy Tails and cards in no archetype. Left out as dead
+  here: the cards that need Salamangreat, Dinowrestler, Rokket, Tindangle, Altergeist or Decode Talker, and Grid Rod and
+  Security Block (Cyberse monsters, which the game has none of); Speedburst Dragon, Gameciel and Gravity Balance stay, as
+  their first effects work alone. Transaction Rollback reads the copied Trap only when there is one
+  (`engine/overrides/c6351147.lua`, the card tool's "label read by a copy"); its anime version also checked another
+  Transaction Rollback in the Graveyard, which checked the Graveyard again without end (`c511009701.lua`; Copycat's case
+  in `tests/boss_duel.rs`). Red Reboot and Transaction Rollback pay half of ∞ LP and keep ∞ (`tests/infinite_lp.rs`).
+  Tested in `tests/small_groups_vrains.rs` (10 scenarios). No Revival Season limits. They are in a new pack, VRAINS
+  Duelists (pack 306, texts 23210-23211; rarities by batch 8's rule, Cracking Dragon, Arkbrave Dragon and Fairy Tail -
+  Snow Ultra).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 
