@@ -146,8 +146,7 @@ def main(args):
         print("\n".join([f"token:{t}" for t in tokens] + [f"anime:{r['anime']}" for r in batch if r["anime"] not in tokens]))
         return 0
     if args[0] == "--list":
-        with open(os.path.join(ROOT, "engine", "added", "cards.tsv"), encoding="utf-8") as f:
-            have = {line.split("\t")[4] for line in f.read().splitlines()[1:]}
+        have = {line["anime"] for line in added_cards().table()}
         for n in sorted({int(r["batch"]) for r in rows}):
             batch = [r for r in rows if r["batch"] == str(n)]
             decks = sorted({r["deck"] for r in batch}, key=lambda d: -sum(r["deck"] == d for r in batch))

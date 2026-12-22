@@ -1,4 +1,4 @@
-//! Anime-only cards, group 1 (rows 5220-5254 of engine/added/cards.tsv): Dark Magic Retribution, Backup Gardna (Anime),
+//! Anime-only cards, group 1 (rows 5220-5254 of engine/added): Dark Magic Retribution, Backup Gardna (Anime),
 //! the Guardian cards, Mirror Tablet, Bounce Spell, Magical Pigeon, Necro Wall, Awakening from Beyond, Dark Spear,
 //! Summoning Clock, Limit Tribute, Nightmare Binding, Self Tribute and Counterbalance. These cards exist only in the
 //! anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core

@@ -1,4 +1,4 @@
-//! Anime-only cards, group 7 (rows 5437-5466 of engine/added/cards.tsv): Valon's Armor monsters and cards, and the last Duel
+//! Anime-only cards, group 7 (rows 5437-5466 of engine/added): Valon's Armor monsters and cards, and the last Duel
 //! Monsters decks (Tristan Taylor, Rebecca Hawkins, Rex Raptor, Crump, Bandit Keith, Mako Tsunami, Strings, Seto Kaiba and
 //! Yugi Muto). These cards exist only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`).
 //! Each effect goes through the real core with both seats' client models checked after every step (`duelcheck::scenario`);

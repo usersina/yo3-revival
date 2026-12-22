@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 14 (rows 6765-6788 of engine/added/cards.tsv): the printed cards of the Parshath and Vampire
+//! DM/GX/5D's archetype batch 14 (rows 6765-6788 of engine/added): the printed cards of the Parshath and Vampire
 //! archetypes. Printed cards, so every duel plays with the anime versions off (`Scenario::start_field`); each effect goes
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`).
 //! Covered: 23 of the 24 cards' effects, including every card the per-card fuzz flagged except Vampire Kingdom's own

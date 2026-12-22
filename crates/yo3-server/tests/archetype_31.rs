@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 31 (rows 7288-7322 of engine/added/cards.tsv): the Assault Blackwing monsters (Chidori, Kunai,
+//! DM/GX/5D's archetype batch 31 (rows 7288-7322 of engine/added): the Assault Blackwing monsters (Chidori, Kunai,
 //! Kusanagi, Onimaru, Raikiri, Sayo, Sohaya), the other Blackwing cards the game never had (Auster, Boreastorm, Chinook,
 //! Damascus, Decay, Gladius, Gofu and its Vague Shadow Token, Gram, Harmattan, Hillen, Kris, Nothung, Pinaki, Shamal, Sharnga,
 //! Simoon, Tornado, Twin Shadow, Vata, Zonda, Full Armor Master, Obsidian Hawk Joe) and the Jurrac cards (Astero, Impact, Megalo,

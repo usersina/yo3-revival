@@ -1,4 +1,4 @@
-//! Group 02 of the anime's printed cards (#75/#60, rows 4848-5205 of engine/added/cards.tsv): Berserker Soul to Clear
+//! Group 02 of the anime's printed cards (#75/#60, rows 4848-5205 of engine/added): Berserker Soul to Clear
 //! Cube. Each effect through the real core with both seats' client models checked after every step
 //! (`duelcheck::scenario`). Printed text with anime cards off; one test of the anime version with them on where it differs.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};
@@ -6,7 +6,7 @@ use yo3_server::engine::{Spawn, SpawnPlace::*};
 use serde_json::json;
 use yo3_server::ocg::{Response, idle, msg};
 
-// The added cards (ids from engine/added/cards.tsv).
+// The added cards (ids from engine/added).
 const BERSERKER_SOUL: u16 = 11153;
 const BLACK_ILLUSION: u16 = 11129;
 const BLACK_SONIC: u16 = 11175;

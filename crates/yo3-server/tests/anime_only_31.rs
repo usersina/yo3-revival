@@ -1,4 +1,4 @@
-//! Anime-only cards, group 31 (rows 6244-6269 of engine/added/cards.tsv): the video game's versions of anime cards that
+//! Anime-only cards, group 31 (rows 6244-6269 of engine/added): the video game's versions of anime cards that
 //! ProjectIgnis marks Video Game (Mr. Stein, Prince Ojin, Princess Rose, Sarina, Sartorius, Syrus Truesdale, Tania, Titan,
 //! Trueman, Yubel, Yusuke Fujiwara, Zure and the Knight of Dark World). Every duel plays with anime cards on
 //! (`Scenario::start_anime_field`); each effect goes through the real core with both seats' client models checked after

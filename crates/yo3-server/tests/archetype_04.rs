@@ -1,4 +1,4 @@
-//! Archetype batch 4 (rows 6478-6513 of engine/added/cards.tsv): the Archfiend monsters, Spells and Traps (Hot Red Dragon
+//! Archetype batch 4 (rows 6478-6513 of engine/added): the Archfiend monsters, Spells and Traps (Hot Red Dragon
 //! Archfiend and its Synchro line, Archfiend Emperor, Black Skull Dragon, the "Summoned Skull" cards). Printed cards, so every
 //! duel plays with anime cards off (`Scenario::start_field`); each effect goes through the real core with both seats' client
 //! models checked after every step. Traps are Set by a spawn and activated in turn 1.

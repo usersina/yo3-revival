@@ -1,4 +1,4 @@
-//! Printed anime cards, group 9 (rows 4848-5205 of engine/added/cards.tsv): Legion the Fiend Jester to the Meklord Army
+//! Printed anime cards, group 9 (rows 4848-5205 of engine/added): Legion the Fiend Jester to the Meklord Army
 //! monsters. Each effect through the real core with both seats' client models checked after every step
 //! (`duelcheck::scenario`); the printed text with anime cards off, the anime version where it differs, with them on.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};

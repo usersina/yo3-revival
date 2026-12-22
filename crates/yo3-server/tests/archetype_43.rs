@@ -1,4 +1,4 @@
-//! Batch 43 (rows 7671-7702 of engine/added/cards.tsv): the printed cards that support the game's cards by name, DM/GX/5D's
+//! Batch 43 (rows 7671-7702 of engine/added): the printed cards that support the game's cards by name, DM/GX/5D's
 //! support batch 43 (named.tsv): Ruin and Demise (Cycle, Breaking, Turning of the World), the Neo-Spacians and Elemental HERO
 //! Neos (Contact Gate, NEXT, Instant Contact, Over Fusion, EN Wave, Favorite Contact, Double Hero Attack, Protection of the
 //! Elements), Evil HEROes and Dark Fusion (Evil Mind, Dark Contact, Evil Assault, Dark Supremacy), Yubel (Geistgrinder Golem,

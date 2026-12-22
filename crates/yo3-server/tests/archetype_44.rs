@@ -1,4 +1,4 @@
-//! Support cards that name one of the game's cards, batch 44 (rows 7703-7734 of engine/added/cards.tsv): Arcana Force's coin
+//! Support cards that name one of the game's cards, batch 44 (rows 7703-7734 of engine/added): Arcana Force's coin
 //! cards, Junk Warrior's, Red Dragon Archfiend's (the biggest group: Crimson Gaia, Red Zone, Absolute Powerforce, Fiendish Golem,
 //! The Crimson King, Power Vice Dragon...), Plaguespreader Zombie's, Zombie World's, Morphtronic's and Black Rose Dragon's.
 //! These are printed cards: the duels play with the anime versions off (`Scenario::start_field`), each effect through the real

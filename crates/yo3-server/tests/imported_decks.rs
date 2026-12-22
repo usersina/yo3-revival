@@ -1,4 +1,4 @@
-//! Cards an imported EDOPro deck needed (rows 8138-8149 of engine/added/cards.tsv): Peropero Cerperus, Galaxy Cyclone, Elder
+//! Cards an imported EDOPro deck needed (rows 8138-8149 of engine/added): Peropero Cerperus, Galaxy Cyclone, Elder
 //! Entity Norden, PSY-Framelord Omega, Odd-Eyes Meteorburst Dragon, Clear Wing Synchro Dragon, Burning Soul and Jar of
 //! Avarice as printed (and Clear Wing's and Burning Soul's anime versions), and the anime-only Magician's Library, Spell
 //! Books from the Pot, Card of Compensation and Heaven's Lost Property (anime cards on). Each effect goes through the real

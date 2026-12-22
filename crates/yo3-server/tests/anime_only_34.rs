@@ -1,4 +1,4 @@
-//! Anime-only cards, group 34 (rows 6339-6369 of engine/added/cards.tsv): the video game's versions of anime cards
+//! Anime-only cards, group 34 (rows 6339-6369 of engine/added): the video game's versions of anime cards
 //! (ProjectIgnis' Video Game scope: the Tag Force texts, shown in the anime too) of Luna, Nicolas, Primo, Rex Goodwin, Roman
 //! Goodwin, Sector Security, Sherry LeBlanc, Tetsu Trudge, Vizor, Yusei Fudo and Z-one, with Zero Hole (GX). These cards exist
 //! only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the

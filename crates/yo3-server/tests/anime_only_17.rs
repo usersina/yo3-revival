@@ -1,4 +1,4 @@
-//! Anime-only cards, group 17 (rows 5765-5796 of engine/added/cards.tsv): Mr. Stein's, T-Bone's, Zure's, the Knight of Dark
+//! Anime-only cards, group 17 (rows 5765-5796 of engine/added): Mr. Stein's, T-Bone's, Zure's, the Knight of Dark
 //! World's, Jesse Anderson's, Blair Flannigan's and Damon's cards. These cards exist only in the anime, so every duel plays
 //! with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client
 //! models checked after every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and every Quick-Play

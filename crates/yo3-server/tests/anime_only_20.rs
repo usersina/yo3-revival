@@ -1,4 +1,4 @@
-//! Anime-only cards, group 20 (rows 5859-5882 of engine/added/cards.tsv): Skull Knight (character)'s, Titan's, Yusuke
+//! Anime-only cards, group 20 (rows 5859-5882 of engine/added): Skull Knight (character)'s, Titan's, Yusuke
 //! Fujiwara's, Axel Brodie's, Frost's and Nightshroud's cards (Reverse Effector, Undead Lineage, the Fiends, Clear
 //! Sacrifice, Nihilistic Summoning Technique, Dimensional Catapult, Volcanic Cyclone, Mirror of Duality, Attachment Dragon,
 //! the swords, Soul Guide, Cursed Waters Level 3, the Goblins, Scrap Fusion, Sealer Formation, Resurrection Tribute, Stage

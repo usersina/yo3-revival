@@ -1,4 +1,4 @@
-//! Staples, group 1 (rows 8129-8131 of engine/added/cards.tsv: popular printed cards the game never had): Called by the Grave,
+//! Staples, group 1 (rows 8129-8131 of engine/added: popular printed cards the game never had): Called by the Grave,
 //! Drowning Mirror Force and Trap Trick. Printed cards, anime off (`Scenario::start_field`); each effect goes through the real
 //! core with both seats' client models checked after every step. Called by the Grave banishes a monster from the opponent's
 //! Graveyard and negates its same-name copies (Tribe-Infecting Virus's ignition effect, against a control without the card), Drowning

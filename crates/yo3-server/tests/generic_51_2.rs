@@ -1,4 +1,4 @@
-//! Batch 51, group 2 (rows 7942-7971 of engine/added/cards.tsv: the printed cards of the DM/GX/5D's era that are in no archetype,
+//! Batch 51, group 2 (rows 7942-7971 of engine/added: the printed cards of the DM/GX/5D's era that are in no archetype,
 //! with their Tokens): 17 cards, chosen as the signature cards (Urubonus, Poisonous Viper, Ghost Fusion with the Ghost monsters that
 //! search it and the Fusion it brings, Dark Alligator and Dragonecro Nethersoul Dragon), the Token makers (Guivre's Wyvern Token,
 //! Dragonecro's Dark Soul Token, Dark Alligator's Alligator Tokens) and a seeded 30% sample (`random.Random(51)`). Printed cards,

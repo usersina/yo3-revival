@@ -1,4 +1,4 @@
-//! Anime-only cards, group 36 (rows 8867-8915 of engine/added/cards.tsv): ZEXAL's second, Reginald Kastle's (Shark's)
+//! Anime-only cards, group 36 (rows 8867-8915 of engine/added): ZEXAL's second, Reginald Kastle's (Shark's)
 //! cards and more of Yuma Tsukumo's, with the Fish Spawn Token. These cards exist only in the anime, so every duel plays
 //! with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client
 //! models checked after every step (`duelcheck::scenario`). Every Trap is Set first, and neither player has a Battle Phase

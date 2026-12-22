@@ -1,4 +1,4 @@
-//! Batch 42 (rows 7639-7670 of engine/added/cards.tsv): the printed cards that support the game's cards by name, DM/GX/5D's
+//! Batch 42 (rows 7639-7670 of engine/added): the printed cards that support the game's cards by name, DM/GX/5D's
 //! support batch 42 (named.tsv): Queen's/King's/Jack's Knight (Imperial Bower, Joker's Straight, Face Card Fusion, Thunderspeed
 //! Summon, Joker's Wild, Court of Cards), the XYZ-Dragon Cannon line, Cyber Dragon (Chimeratech Rampage Dragon, Future Fusion
 //! Nova), Elemental HERO Skydive Scorcher, the Wicked Gods (Divine Evolution), Uria, Hamon and Raviel (Opening of the Spirit

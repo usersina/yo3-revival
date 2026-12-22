@@ -1,5 +1,5 @@
 //! Scenario tests for the printed anime cards of group 10 (Meklord Astro Dragon Asterisk to Orichalcos Sword of Sealing, rows
-//! 4848-5205 of `engine/added/cards.tsv`): each effect through the real core with both seats' client models checked
+//! 4848-5205 of `engine/added`): each effect through the real core with both seats' client models checked
 //! after every step (`duelcheck::scenario`). The printed text is played with anime cards off; the anime version
 //! (`start_anime_field`) is tested where it does something else.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};

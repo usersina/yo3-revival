@@ -1,4 +1,4 @@
-//! Anime-only cards, group 24 (rows 5993-6023 of engine/added/cards.tsv): Lawton's, Crow Hogan's, Bolton's and Jakob's cards
+//! Anime-only cards, group 24 (rows 5993-6023 of engine/added): Lawton's, Crow Hogan's, Bolton's and Jakob's cards
 //! (the Ogres, Black Wing, the White Warriors, Chaos Life, Life Exchange, Granel Top 5, Wisel Attack 5...). These cards exist
 //! only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real
 //! core with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the anime ones.

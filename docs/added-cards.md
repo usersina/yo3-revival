@@ -91,6 +91,24 @@ of the game's marks) are left unset. A card's **rarity** (the gold or silver fra
 table's optional `rarity` column: empty for Common, or `rare`, `super`, `ultra`. The pinned data has no rarity, so
 `--find` leaves it empty.
 
+## Its group: the four files
+
+The table is four files in `engine/added/`, one per group. A card's group is the switch that puts it in play, so a host
+can choose, say, the 2011 game alone, or the game's era with its anime and none of the later series:
+
+| File | Group | What goes in it |
+| --- | --- | --- |
+| `legacy-boosters.tsv` | Legacy Boosters | Printed cards for the game's era: DM, GX and 5D's decks, their archetypes and support, the era's other cards |
+| `future-boosters.tsv` | Future Boosters | Printed cards of later series: ZEXAL, ARC-V and VRAINS decks, and the later staples imported decks asked for |
+| `legacy-episodes.tsv` | Legacy Episodes | Anime-only cards of DM, GX and 5D's; the manga's (Yu-Gi-Oh! R) and the Boss Duel cards ride along |
+| `future-episodes.tsv` | Future Episodes | Anime-only cards from ZEXAL on (Don Thousand's Boss Duel cards too) |
+
+A printed card goes in a Boosters file, an anime-only card in an Episodes file (the build refuses the other way round);
+a Token goes with the cards of its batch. Legacy or Future is the series the card's deck or duelist comes from, not its
+print date: a later printing for an archetype of the game's era (a new Blue-Eyes) is Legacy. Rows still count across the
+four files in one order, so a card can move to another group's file without changing its row: the generated
+`engine/added-cards.json` gives each card its `group`.
+
 ## Add one card
 
 1. **Check it fits**, by its English name (any case), its passcode, or `cid:N` (its Konami id):
@@ -108,10 +126,10 @@ table's optional `rarity` column: empty for Common, or `rare`, `super`, `ultra`.
 2. **Add it**, with a note for the table (who asked, the issue):
 
    ```bash
-   task cards:add -- "Black Rose Moonlight Dragon" --note "asked by Alice (#80)"
+   task cards:add -- "Black Rose Moonlight Dragon" --group legacy-boosters --note "asked by Alice (#80)"
    ```
 
-   This writes its line at the end of `engine/added/cards.tsv` and a printed card's line in `engine/anime/cards.tsv` (in
+   `--group` names [its file](#its-group-the-four-files). This writes its line at the end of that file and a printed card's line in `engine/anime/cards.tsv` (in
    id order), then runs the three generators: `tools/engine/added-cards.py` (`engine/added-cards.json`, the file the
    server and the launcher read), `tools/engine/anime-map.py` and `tools/engine/anime-pictures.py` (Desktop's
    [picture list](#its-picture)). It writes nothing unless every card fits, nor while a card has notes you haven't
@@ -136,7 +154,7 @@ The smoke test runs in tiers, so it keeps up as the cards grow:
 | Where | What plays |
 | ----- | ---------- |
 | Every run (`cargo nextest run`, `task check`, CI) | Every card's script loads and registers its effects: one duel per mode starts with every added card in a Deck (a second). Then today's tenth plays its two turns (rows ending in the day's digit, so each card plays within ten days; `YO3_SMOKE_SLICE=n` picks another) |
-| `task check:smoke` (after changing cards) | That tenth and the cards changed since the newest release tag, the working tree included: new or changed rows of `engine/added/cards.tsv`, cards whose own script in `engine/overrides/` changed, and cards calling a function a changed shared procedure there defines (`proc_equip.lua`'s `aux.AddEquipProcedure`...) |
+| `task check:smoke` (after changing cards) | That tenth and the cards changed since the newest release tag, the working tree included: new or changed rows of the group files in `engine/added/`, cards whose own script in `engine/overrides/` changed, and cards calling a function a changed shared procedure there defines (`proc_equip.lua`'s `aux.AddEquipProcedure`...) |
 | `task check:added`, `tools/check.py rust` and the release job | Every card, in the release build (about five minutes for 500 cards; the debug build took most of an hour) |
 
 `YO3_SMOKE=all`, `changed` or rows (`5217-5258,5300`) picks the cards by hand.
@@ -502,7 +520,7 @@ panel's Accounts page); the player sees it at their next map visit.
 ### Packs of printed cards
 
 A pack of printed cards gathers whole batches (`yo3_data::added::PRINTED_PACKS`: each pack names the start of its
-batches' notes in `engine/added/cards.tsv`), and the cards' `rarity` column puts them in its tiers (four Commons and one
+batches' notes in the group files of `engine/added/`), and the cards' `rarity` column puts them in its tiers (four Commons and one
 rarer card a pack, as the game's booster packs). It is sold like a booster pack (`pack-cost`), with anime cards on or
 off, listed after the Anime Collection and before the game's packs. Printed packs' texts are 23122-23129 for the first four, then 23208-23299 ([our text ids](client-internals.md#our-ui-text-ids)). **Fusion
 Dimension** (pack 301, 2026-12-19) holds batches 1 and 2, Sora's and Yuri's: 79 cards, 11 Ultra, 22 Super, 23 Rare and
@@ -728,13 +746,13 @@ its exact value in the card profile (as anime Wiraqocha Rasca's 1/1), which the 
 
 ## Add a batch
 
-The data side doesn't grow with the batch: one table, one command.
+The data side doesn't grow with the batch: one group file, one command.
 
 1. `task cards:find -- --find-file FILE`, FILE listing every candidate (a name, passcode or `cid:N` per line,
    `#` comments). It prints each verdict and the lines for the ones that fit, in order, each newer card with its own
    stand-in. Choose the order before adding: rows and stand-ins are permanent ([below](#rules-that-never-bend)).
 2. Read the lines each "read first" note names, and drop the cards that need a mechanic the game never had.
-3. Add the ones you keep with `task cards:add -- --add-file FILE --note "the batch, #issue"` (the same file, cut down;
+3. Add the ones you keep with `task cards:add -- --add-file FILE --group GROUP --note "the batch, #issue"` (the same file, cut down;
    `--checked` when you read every noted script and kept the cards anyway), then `task check:added`.
 4. Write the scenarios. They are independent of each other, so they can be written in parallel, one card each.
 5. One live session for the whole batch: `give-cards` each card, then Edit Deck and a duel or two with
@@ -814,13 +832,13 @@ comes with the next Desktop release; until then it shows the stand-in.
 
 ## Rules that never bend
 
-- **Rows are permanent.** Decks, trunks and saves store a card's row. A row is never reused, reordered or removed: a
+- **Rows are permanent once released.** Decks, trunks and saves store a card's row. A row is never reused, reordered or removed: a
   card added by mistake stays (it can be left out of every pack and never given).
 - **Stand-in ids are permanent** too: the game's pictures, regulations and logs name a card by its id. If a later
   update of the pinned data gives a real card a stand-in's id, `added-cards.py` refuses to build until that is sorted
   out; the added card keeps its id.
 - **No hand-typed card data.** Everything comes from the pinned data and the player's game. `engine/added-cards.json`
-  is generated: edit `engine/added/cards.tsv` and rebuild.
+  is generated: edit the group files in `engine/added/` and rebuild.
 - **No Konami files or artwork in the repository.** Downloaded pictures come from ProjectIgnis on each player's PC; the
   only shipped pictures are the project's own (the stand-in, and the owner's artwork in `crates/yo3-launcher/assets/pics/`).
 - **Each effect is tested.** A card goes in with a scenario per effect, as any card effect a player reports does.

@@ -1,4 +1,4 @@
-//! Cards that support the game's cards by name, batch 37 (rows 7479-7510 of engine/added/cards.tsv): the cards that name
+//! Cards that support the game's cards by name, batch 37 (rows 7479-7510 of engine/added): the cards that name
 //! "Blue-Eyes White Dragon" (Maiden with Eyes of Blue, Kaibaman the Legend, True Light, Roar of the Blue-Eyed Dragons...),
 //! "Flame Swordsman" (the Fighting Flame cards), "Skull Servant" (the Wight cards) and "Time Wizard". These are printed
 //! cards, so every duel plays with the anime versions off (`Scenario::start_field`). Each effect goes through the real

@@ -1,4 +1,4 @@
-//! Printed anime cards, group 15 (rows 4871-5160 of `engine/added/cards.tsv`): Toy Soldier, Trap Hole of Spikes, Triangle O,
+//! Printed anime cards, group 15 (rows 4871-5160 of `engine/added`): Toy Soldier, Trap Hole of Spikes, Triangle O,
 //! Tribute Burial, Tyrant Burst Dragon, Tyrant Wing, Unacceptable Result, Unknown Synchron, the Valkyries, Valkyrie's
 //! Embrace, Water of Life, Weathering Soldier, White Knight Lord, White Veil, Wing Requital, Wiretap, Yowie, Zaphion and
 //! Zushin. Each effect is played through the real core with both seats' client models checked after every step

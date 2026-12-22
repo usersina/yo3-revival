@@ -1,4 +1,4 @@
-//! DM/GX/5D's support cards that name one of the game's cards, batch 41 (rows 7607-7638 of engine/added/cards.tsv): the cards
+//! DM/GX/5D's support cards that name one of the game's cards, batch 41 (rows 7607-7638 of engine/added): the cards
 //! of Buster Blader (Wizard and Robot Buster Destruction Sword, Buster Dragon, Destruction Swordsman Fusion, Karma, Flash,
 //! Memories, Prologue), Obelisk the Tormentor (Fist of Fate, Soul Energy MAX!!!, The Breaking Ruin God), Slifer the Sky Dragon
 //! (Thunderforce Attack, The Revived Sky God), The Winged Dragon of Ra (Guardian Slime, Ancient Chant, Sun God Unification, The

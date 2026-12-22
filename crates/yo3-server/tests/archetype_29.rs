@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 29 (rows 7220-7256 of engine/added/cards.tsv): the Synchron cards (Accel, Assault, Jet, Necro,
+//! DM/GX/5D's archetype batch 29 (rows 7220-7256 of engine/added): the Synchron cards (Accel, Assault, Jet, Necro,
 //! Revolution, Rokket, Satellite, Stardust, Wheel Synchron, Synchron Carrier and its Synchron Token), the Resonators
 //! (Crimson, Darkness, Double, Red, Soul, Vision Resonator, Resonator Command), the Stardust Dragons and their cards (Accel
 //! Synchro, Victim Sanctuary, Spark, Chronicle Spark, Sifr Divine Dragon, Assault Warrior, Charge Warrior, Mirage, Re-Spark,

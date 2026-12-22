@@ -235,9 +235,11 @@ def unknown(cards, game, decisions):
 def load():
     db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
     cards = shown(db.execute('select d.id, d.alias, d.setcode, d.type, d.race, t.name from datas d join texts t on t.id = d.id').fetchall())
-    with open(os.path.join(ENGINE, 'added', 'cards.tsv'), newline='') as f:
-        added = {r['name'] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
-    # The game's own cards: cards.tsv also lists the added ones, whose set codes are not the game's archetypes.
+    added = set()
+    for group in ('legacy-boosters', 'future-boosters', 'legacy-episodes', 'future-episodes'):
+        with open(os.path.join(ENGINE, 'added', f'{group}.tsv'), newline='') as f:
+            added |= {r['name'] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
+    # The game's own cards: engine/anime/cards.tsv also lists the added ones, whose set codes are not the game's archetypes.
     with open(os.path.join(ENGINE, 'anime', 'cards.tsv'), newline='') as f:
         game = {int(r['edopro_id']) for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE) if r['edopro_id'] and r['name'] not in added}
     return cards, game, added

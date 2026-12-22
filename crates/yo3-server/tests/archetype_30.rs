@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 30 (rows 7257-7287 of engine/added/cards.tsv): the Morphtronic cards (Converter, Earfon, Scannen,
+//! DM/GX/5D's archetype batch 30 (rows 7257-7287 of engine/added): the Morphtronic cards (Converter, Earfon, Scannen,
 //! Smartfon, Telefon), the Fabled ones (Andwraith, Gammajin, Levilazebul, Marcosia, Realm's Revival, Treason, Stairway to a
 //! Fabled Realm, The Fabled Abanc, The Fabled Behilmoth), the Rose Dragons (Black Rose Dragon/Assault Mode, Bramble, Red,
 //! Roxrose, Ruddy, White Rose Dragon), the Naturia cards (Blessing, Camellia, Gaiastrio, Marron, Mole Cricket, Pineapple, Sacred

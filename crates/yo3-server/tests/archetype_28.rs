@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 28 (rows 7190-7219 of engine/added/cards.tsv): the Lightsworn cards of the Twilightsworn
+//! DM/GX/5D's archetype batch 28 (rows 7190-7219 of engine/added): the Lightsworn cards of the Twilightsworn
 //! and later years (Lightsworn Aegis, Dragonling, Judgment, Sanctuary, Felis, Lumina, Lyla, Jain, Ryko, Michael, Minerva,
 //! Raiden) and the Junk cards (Anchor, Armor, Breaker, Changer, Converter, Dragonlet, Giant, Mail, Meister, Puppet,
 //! Signal, Sleep, Speeder, Warrior Extreme, Warrior/Assault Mode, Starjunk Synchron, Starlight Junktion).

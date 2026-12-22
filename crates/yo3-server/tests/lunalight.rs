@@ -1,4 +1,4 @@
-//! Post-5D's batch 12 (engine/added/cards.tsv, "Post-5D's batch 12: Celina's Lunalight (ARC-V)"): Celina's Lunalights,
+//! Post-5D's batch 12 (engine/added, "Post-5D's batch 12: Celina's Lunalight (ARC-V)"): Celina's Lunalights,
 //! Beast-Warriors that search, revive and fuse each other. Printed cards: anime off (`Scenario::start_field`). Each
 //! scenario runs the real core and compares both clients' boards after each step. Covered: Gold Leo's search and discard,
 //! White Rabbit's revival with Blue Cat's doubling, Emerald Bird's draw sending Silver Hound for its summon from the Deck,

@@ -1,4 +1,4 @@
-//! Archetype batch 2 (rows 6424-6455 of engine/added/cards.tsv): Laval (the Laval monsters and Lavalval Synchros) and Ancient
+//! Archetype batch 2 (rows 6424-6455 of engine/added): Laval (the Laval monsters and Lavalval Synchros) and Ancient
 //! Gear (the monsters, Spells and Traps, the Fusion Monsters and Ancient Gear Token). Printed cards, anime off
 //! (`Scenario::start_field`); each effect goes through the real core with both seats' client models checked after every step.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};

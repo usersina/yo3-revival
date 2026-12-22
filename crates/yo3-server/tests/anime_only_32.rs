@@ -1,4 +1,4 @@
-//! Anime-only cards, group 32 (rows 6270-6302 of engine/added/cards.tsv): the video game's versions of anime cards
+//! Anime-only cards, group 32 (rows 6270-6302 of engine/added): the video game's versions of anime cards
 //! (ProjectIgnis' Video Game scope: the Tag Force texts) of Akiza Izinski, Andre, Aporia, Bolt Tanner, Breo, Devack, Don
 //! Piero, Ghost, Gill Randsborg and Grady. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after

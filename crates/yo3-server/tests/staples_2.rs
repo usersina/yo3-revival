@@ -1,4 +1,4 @@
-//! The printed staples added from EDOPro imports (rows 8129-8137 of engine/added/cards.tsv), second half: Where Arf Thou?, Ash
+//! The printed staples added from EDOPro imports (rows 8129-8137 of engine/added), second half: Where Arf Thou?, Ash
 //! Blossom & Joyous Spring and Forbidden Droplet. Where Arf Thou? is tested with its condition (a face-up Level 1 monster), the
 //! search, and its 2000 damage at the End Phase unless a monster of the same name is Normal Summoned; Ash Blossom with a search it
 //! negates (Reinforcement of the Army), the same search left alone as a control, and an effect it must not answer (Dark Hole);

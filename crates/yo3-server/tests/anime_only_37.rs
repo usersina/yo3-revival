@@ -1,4 +1,4 @@
-//! Anime-only cards, group 37 (rows 8916-8950 of engine/added/cards.tsv): ZEXAL's third, Kite Tenjo's Photon cards and
+//! Anime-only cards, group 37 (rows 8916-8950 of engine/added): ZEXAL's third, Kite Tenjo's Photon cards and
 //! Vector's. These cards exist only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`).
 //! Each effect goes through the real core with both seats' client models checked after every step (`duelcheck::scenario`).
 //! Every Trap is Set first, and neither player has a Battle Phase in turn 1, so team 0's attacks wait for turn 3. A Trap

@@ -1,4 +1,4 @@
-//! Post-5D's batch 2 (engine/added/cards.tsv, "Post-5D's batch 2: Predaplant (Yuri, ARC-V)"): Yuri's Predaplants with the
+//! Post-5D's batch 2 (engine/added, "Post-5D's batch 2: Predaplant (Yuri, ARC-V)"): Yuri's Predaplants with the
 //! Starving Venom Fusion Dragons and their Spells. Printed cards: anime off (`Scenario::start_field`). Each scenario runs
 //! the real core and compares both clients' boards after each step.
 //! Covered: the searches (Longinephila, Byblisp, Ophrys Scorpio with Darlingtonia Cobra, Lilizard, Predapractice,

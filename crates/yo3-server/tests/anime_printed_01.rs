@@ -1,4 +1,4 @@
-//! Scenario tests for the first group of the anime's printed cards (rows 4848-5205 of engine/added/cards.tsv): the
+//! Scenario tests for the first group of the anime's printed cards (rows 4848-5205 of engine/added): the
 //! Advanced Crystal Beasts and Advanced Dark, then the cards from "Afterglow" to "Battle of Sleeping Spirits". Each
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`). Texts: the
 //! printed ones (anime cards off) from the pinned official database; an anime version is tested with anime cards on.

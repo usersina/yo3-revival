@@ -1,4 +1,4 @@
-//! Anime-only cards, group 11 (rows 6180-6216 and 6370 of engine/added/cards.tsv): Nightshroud's Darkness cards, Axel Brodie's
+//! Anime-only cards, group 11 (rows 6180-6216 and 6370 of engine/added): Nightshroud's Darkness cards, Axel Brodie's
 //! Volcanic and Pyro cards and Jesse Anderson's Crystal Beast cards. These cards exist only in the anime, so every duel plays
 //! with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models
 //! checked after every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and Quick-Play Spell answering

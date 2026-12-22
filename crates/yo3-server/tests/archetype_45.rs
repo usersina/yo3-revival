@@ -1,4 +1,4 @@
-//! Support cards that name one of the game's cards, batch 45 (rows 7735-7766 of engine/added/cards.tsv): Black Rose Dragon's
+//! Support cards that name one of the game's cards, batch 45 (rows 7735-7766 of engine/added): Black Rose Dragon's
 //! second half (Vengeful Witch, Twilight Rose Black Knight, Black Rose Garden, Garden Rose Maiden), the Assault Mode cards
 //! (Psi-Reflector, Assault Sentinel, Assault Mode Zero, Assault Reboot, Assault Lich, Nightwinged Cleric, Duel Evolution -
 //! Assault Zone), Ancient Fairy Dragon's (Regulus, Spore, Kuribon, Ancient Fairy Life Dragon, World of Spirits, Eternal

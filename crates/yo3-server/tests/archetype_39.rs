@@ -1,4 +1,4 @@
-//! DM/GX/5D's support batch 39 (rows 7543-7574 of engine/added/cards.tsv): the printed cards that name the game's "Gaia the
+//! DM/GX/5D's support batch 39 (rows 7543-7574 of engine/added): the printed cards that name the game's "Gaia the
 //! Dragon Champion" (Galloping Gaia, the Spiral cards, Curse of Dragon the Magical Knight Dragon), "Black Luster Soldier"
 //! and "Gaia The Fierce Knight" (Gateway to Chaos, Envoy of Chaos, Beginning of Heaven and Earth, Artillery Catapult Turtle,
 //! the Super Soldier cards and the Beginning and Evening Twilight Knights), "Umi" (Abyss-strom, the Phantasm Spiral Spells,

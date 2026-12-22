@@ -1,4 +1,4 @@
-//! Anime-only cards, group 33 (rows 6303-6338 of engine/added/cards.tsv): the video game's versions of anime cards
+//! Anime-only cards, group 33 (rows 6303-6338 of engine/added): the video game's versions of anime cards
 //! (ProjectIgnis' Video Game scope: the Tag Force texts) of Greiger, Halldor, Hunter Pace, Jakob, Jean, Kalin Kessler, Lazar,
 //! Leo and Lester. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after

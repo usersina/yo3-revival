@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 12 (rows 6695-6730 of engine/added/cards.tsv): the printed cards of the Ninja archetype (the
+//! DM/GX/5D's archetype batch 12 (rows 6695-6730 of engine/added): the printed cards of the Ninja archetype (the
 //! Armor Ninjas, the Dragon Ninjas, Hanzo, Meizen, Yaguramaru, Getsuga...) and of the Salamandra / Metalmorph cards. Printed
 //! cards, so every duel plays with the anime versions off (`Scenario::start_field`); each effect goes through the real core
 //! with both seats' client models checked after every step (`duelcheck::scenario`).

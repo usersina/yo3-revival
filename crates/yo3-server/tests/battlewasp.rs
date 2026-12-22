@@ -1,4 +1,4 @@
-//! Post-5D's batch 6 (engine/added/cards.tsv, "Post-5D's batch 6: Battlewasp (Shinji, ARC-V)"): Shinji's Battlewasps, the
+//! Post-5D's batch 6 (engine/added, "Post-5D's batch 6: Battlewasp (Shinji, ARC-V)"): Shinji's Battlewasps, the
 //! Insects that swarm the field for Synchro Summons, and their Spells and Trap. Printed cards: anime off
 //! (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after each step.
 //! Covered: the summons from the hand (Twinbow, Pin, Rapier placing Battlewasp Wind), the searches and revives (Sting,

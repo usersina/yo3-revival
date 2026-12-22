@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 17 (rows 6834-6869 of engine/added/cards.tsv): the printed cards of the Possessed / Charmer,
+//! DM/GX/5D's archetype batch 17 (rows 6834-6869 of engine/added): the printed cards of the Possessed / Charmer,
 //! "roid", Necrovalley, Ojama, Daedalus and Agent archetypes. Printed cards, so every duel plays with the anime versions off
 //! (`Scenario::start_field`); each effect goes through the real core with both seats' client models checked after every step
 //! (`duelcheck::scenario`).

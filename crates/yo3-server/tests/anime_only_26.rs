@@ -1,4 +1,4 @@
-//! Anime-only cards, group 26 (rows 6055-6085 of engine/added/cards.tsv): Primo's, Professor Frank's, Aporia's, Familiar of
+//! Anime-only cards, group 26 (rows 6055-6085 of engine/added): Primo's, Professor Frank's, Aporia's, Familiar of
 //! Red Nova's, Kalin Kessler's and Luna's cards. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after every
 //! step (`duelcheck::scenario`); the texts are the anime ones. Most of the group's cards are Traps, and a Trap answering the

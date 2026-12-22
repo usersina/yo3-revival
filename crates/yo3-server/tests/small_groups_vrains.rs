@@ -1,4 +1,4 @@
-//! Post-5D's batch 10 (engine/added/cards.tsv, "Post-5D's batch 10: VRAINS' printed cards in no deck of their own"): the
+//! Post-5D's batch 10 (engine/added, "Post-5D's batch 10: VRAINS' printed cards in no deck of their own"): the
 //! printed cards VRAINS' duelists played outside a deck of their own, the Fairy Tails and cards in no archetype. Printed
 //! cards: anime off (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after
 //! each step. Covered: summon triggers (Fairy Tail - Snow and Luna, Motivating Captain, Sniffer Dragon, Poki Draco),

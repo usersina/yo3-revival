@@ -1,4 +1,4 @@
-//! Anime-only cards, group 5 (rows 5367-5403 of engine/added/cards.tsv): Yami Marik's, Valon's, Maximillion Pegasus',
+//! Anime-only cards, group 5 (rows 5367-5403 of engine/added): Yami Marik's, Valon's, Maximillion Pegasus',
 //! Dartz's, Jean-Claude Magnum's and Mai Valentine's cards. These cards exist only in the anime, so every duel plays with
 //! anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models
 //! checked after every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap here is Set first (a Trap

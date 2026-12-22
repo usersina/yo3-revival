@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 18 (rows 6870-6903 of engine/added/cards.tsv): the printed cards of the Ninjitsu Art (the Armor
+//! DM/GX/5D's archetype batch 18 (rows 6870-6903 of engine/added): the printed cards of the Ninjitsu Art (the Armor
 //! Ninjitsu Arts, Tenchi Kaimei, the Notebooks), Earthbound, Gandora and Mokey Mokey groups. Printed cards, so every duel plays
 //! with the anime versions off (`Scenario::start_field`); each effect goes through the real core with both seats' client models
 //! checked after every step (`duelcheck::scenario`).

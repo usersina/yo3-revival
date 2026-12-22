@@ -1,4 +1,4 @@
-//! Post-5D's batch 3 (engine/added/cards.tsv, "Post-5D's batch 3: Melodious (Zuzu, ARC-V)"): Zuzu's Melodious Divas,
+//! Post-5D's batch 3 (engine/added, "Post-5D's batch 3: Melodious (Zuzu, ARC-V)"): Zuzu's Melodious Divas,
 //! Songstresses and Maestras, their Fusion Spells and the Melodious supporters. Printed cards: anime off
 //! (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after each step.
 //! Covered: the summons from the hand (Solo, Canon, Sonata with its ATK, Serenade as two Tributes, Mozarta), the searches

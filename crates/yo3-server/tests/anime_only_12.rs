@@ -1,4 +1,4 @@
-//! Anime-only cards, group 12 (rows 5585-5618 of engine/added/cards.tsv): Orlando's, Sarina's and Alexis Rhodes' cards. These
+//! Anime-only cards, group 12 (rows 5585-5618 of engine/added): Orlando's, Sarina's and Alexis Rhodes' cards. These
 //! cards exist only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes
 //! through the real core with both seats' client models checked after every step; the texts are the anime ones. Every Trap
 //! and Quick-Play Spell answering the opponent is Set first, and neither player has a Battle Phase in turn 1.

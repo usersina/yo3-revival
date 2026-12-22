@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 13 (rows 6731-6764 of engine/added/cards.tsv): the printed cards of the Voiceless Voice, Eyes
+//! DM/GX/5D's archetype batch 13 (rows 6731-6764 of engine/added): the printed cards of the Voiceless Voice, Eyes
 //! Restrict, Magnet Warrior, Chimera, Gravekeeper's, Nimble and Buster Blader archetypes, and The Winged Dragon of Ra -
 //! Immortal Phoenix. Printed cards, so every duel plays with the anime versions off (`Scenario::start_field`); each effect goes
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`).

@@ -1,4 +1,4 @@
-//! The Dark Side of Dimensions (2016 movie), rows 6372-6391 of engine/added/cards.tsv: Aigami's Cubic cards, Kaiba's Chaos
+//! The Dark Side of Dimensions (2016 movie), rows 6372-6391 of engine/added: Aigami's Cubic cards, Kaiba's Chaos
 //! MAX and Yugi's Dragon Knight. Each effect through the real core with both seats' client models checked after every step
 //! (`duelcheck::scenario`); printed text with anime cards off, the anime version with them on where it differs.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};

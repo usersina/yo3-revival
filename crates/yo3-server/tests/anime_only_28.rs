@@ -1,4 +1,4 @@
-//! Anime-only cards, group 28 (rows 6119-6150 of engine/added/cards.tsv): Hermann's, Max's, Roman Goodwin's, Syd Barlow's,
+//! Anime-only cards, group 28 (rows 6119-6150 of engine/added): Hermann's, Max's, Roman Goodwin's, Syd Barlow's,
 //! Diablo's and Don Piero's cards. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and every Quick-Play Spell answering the

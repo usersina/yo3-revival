@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 32 (rows 7323-7355 of engine/added/cards.tsv): the Endymion and Magistus cards (Empire of Endymion,
+//! DM/GX/5D's archetype batch 32 (rows 7323-7355 of engine/added): the Endymion and Magistus cards (Empire of Endymion,
 //! Endymion's Lab, Endymion the Magistus of Mastery, Genni, Magia Magic - Thunder of Judgment, Regulus, Rogue, Verre), Power Tool
 //! Braver Dragon and Mecha Dragon, the Koa'ki Meiru cards (Diamond Core, Overload, Prototype, Supplier, Wall and the Koa'ki Meiru
 //! Token), the Infernity cards (Archer, Barrier, Conjurer, General, Knight, Paranoia, Patriarch, Pawn, Queen, Sage, Suppression,

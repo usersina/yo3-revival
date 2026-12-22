@@ -1,4 +1,4 @@
-//! Staples, part 3 (rows 8135-8137 of engine/added/cards.tsv: the printed staples the owner picked on 2026-12-13): Pot of
+//! Staples, part 3 (rows 8135-8137 of engine/added: the printed staples the owner picked on 2026-12-13): Pot of
 //! Prosperity (the 3 or 6 declaration offered only when the Extra Deck holds enough, the Deck-top add and the cards banished
 //! as cost), Dimensional Barrier (the five-option type window the client has to show, then a Synchro declared: its Special
 //! Summon refused and the effects of one on the field negated) and Borreload Savage Dragon (no Link Monster can exist here:

@@ -1,4 +1,4 @@
-//! Post-5D's batch 5 (engine/added/cards.tsv, "Post-5D's batch 5: Superheavy Samurai (Gong, ARC-V)"): Gong's Superheavy
+//! Post-5D's batch 5 (engine/added, "Post-5D's batch 5: Superheavy Samurai (Gong, ARC-V)"): Gong's Superheavy
 //! Samurai, the Soul monsters that equip themselves, and their Synchro Monsters. Printed cards: anime off
 //! (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after each step. The deck
 //! wants no Spell or Trap in its Graveyard; every scenario keeps it so unless it says otherwise.

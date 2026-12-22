@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 34 (rows 7390-7422 of engine/added/cards.tsv): the Malefic cards (Divide, Force, Paradigm Dragon,
+//! DM/GX/5D's archetype batch 34 (rows 7390-7422 of engine/added): the Malefic cards (Divide, Force, Paradigm Dragon,
 //! Paradigm Shift, Paradox Gear, Selector, Territory, Tune), Brilliant Rose, the Gem-Knight cards (Amber, Amethyst, Dispersion,
 //! Hollowcore, Iolite, Lady Brilliant Diamond, Lady Lapis Lazuli, Lady Rose Diamond, Lapis, Lazuli, Master Diamond, Master Diamond
 //! Dispersion, Nepyrim, Obsidian, Quartz, Sardonyx, Seraphinite, Zirconia) and the Vylon cards (Filament, Pentachloro, Polytope,

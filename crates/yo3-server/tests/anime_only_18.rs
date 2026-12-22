@@ -1,4 +1,4 @@
-//! Anime-only cards, group 18 (rows 5797-5828 of engine/added/cards.tsv): The D's, Trueman's, Zane Truesdale's, the
+//! Anime-only cards, group 18 (rows 5797-5828 of engine/added): The D's, Trueman's, Zane Truesdale's, the
 //! Emotionless Mask's, the Laughter Mask's and Lucien Grimley's cards. These cards exist only in the anime, so every duel
 //! plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both seats'
 //! client models checked after every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and every

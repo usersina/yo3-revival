@@ -1,4 +1,4 @@
-//! Anime-only cards, group 14 (rows 5658-5692 of engine/added/cards.tsv): Alice's Doll cards, Atticus Rhodes', Syrus
+//! Anime-only cards, group 14 (rows 5658-5692 of engine/added): Alice's Doll cards, Atticus Rhodes', Syrus
 //! Truesdale's and Bastion Misawa's. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and every Quick-Play Spell answering the

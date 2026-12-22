@@ -4,7 +4,7 @@
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};
 use yo3_server::engine::{Spawn, SpawnPlace::*};
 
-// Added cards (engine/added/cards.tsv; an id is the Konami id, or the stand-in where there is none).
+// Added cards (engine/added; an id is the Konami id, or the stand-in where there is none).
 const INFLUENCE_DRAGON: u16 = 9800;
 const DEMISE_LORD: u16 = 5169; // Invincible Demise Lord
 const SLASH_DRAW: u16 = 13814;

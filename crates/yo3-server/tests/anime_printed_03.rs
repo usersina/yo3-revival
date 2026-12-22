@@ -1,4 +1,4 @@
-//! Group 03 of the printed anime cards (rows 4848-5205 of `engine/added/cards.tsv`), Clear Effector to Dark Corridor: one
+//! Group 03 of the printed anime cards (rows 4848-5205 of `engine/added`), Clear Effector to Dark Corridor: one
 //! scenario per effect through the real core, with both seats' client models checked after every step
 //! (`duelcheck::scenario`). Anime cards off plays the printed text; a few tests turn them on to play the anime version.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, engine_dir};

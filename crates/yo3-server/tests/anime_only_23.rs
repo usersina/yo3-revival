@@ -1,4 +1,4 @@
-//! Anime-only cards, group 23 (rows 5959-5992 of engine/added/cards.tsv): Jack Atlas' and Akiza Izinski's cards. These cards
+//! Anime-only cards, group 23 (rows 5959-5992 of engine/added): Jack Atlas' and Akiza Izinski's cards. These cards
 //! exist only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the
 //! anime ones. Every Trap answering the opponent is Set first, and neither player has a Battle Phase in turn 1, so team 0's

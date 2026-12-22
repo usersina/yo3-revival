@@ -1,4 +1,4 @@
-//! Printed anime cards, group 16 (rows 4876-5178 of `engine/added/cards.tsv`): Dimension Dice, Dimension Fusion
+//! Printed anime cards, group 16 (rows 4876-5178 of `engine/added`): Dimension Dice, Dimension Fusion
 //! Destruction, Doom Virus Dragon, Double Evolution Pill, Double Fusion and Double Magical Arm Bind. Each effect is
 //! played through the real core with both seats' client models checked after every step (`duelcheck::scenario`): the
 //! printed effect with anime cards off, and one test of the anime version with them on where it differs.

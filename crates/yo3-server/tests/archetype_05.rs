@@ -1,4 +1,4 @@
-//! Archetype batch 5 (rows 6514-6543 of engine/added/cards.tsv): the rest of the Archfiends (Red Dragon Archfiend's Synchro
+//! Archetype batch 5 (rows 6514-6543 of engine/added): the rest of the Archfiends (Red Dragon Archfiend's Synchro
 //! line, Weiss, Scrap, Simul, Throne) and the Dark Magician and Gaia the Fierce Knight support. Printed cards, so every duel
 //! plays with anime cards off (`Scenario::start_field`).
 //! Not covered: Arisen Gaia's Tribute effect (the game's Black Luster Soldiers are Ritual Monsters), Scarlight's effect,

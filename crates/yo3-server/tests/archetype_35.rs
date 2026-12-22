@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 35 (rows 7423-7458 of engine/added/cards.tsv): the Gusto cards (Daigusto Falcos, Daigusto
+//! DM/GX/5D's archetype batch 35 (rows 7423-7458 of engine/added): the Gusto cards (Daigusto Falcos, Daigusto
 //! Laplampilica, Dust Storm of Gusto, Gusto Codor, Falco, Griffin, Vedir, Kamui, Musto, Pilica, Tailwind of Gusto, Whirlwind of
 //! Gusto), the Gishki Aquamirror cards (Aquamirror Cycle, Illusion, Contact with the Aquamirror, Focused Aquamirror), the Meklord
 //! cards (Army Deployer Obbligato, Assembly, Astro Dragon Triskelion, Astro the Eradicator, Deflection, Emperor Wisel - Synchro

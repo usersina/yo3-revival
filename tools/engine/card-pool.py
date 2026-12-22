@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The cards a deck can use on our server: the game's own and the added ones (engine/added/cards.tsv), searched by
+"""The cards a deck can use on our server: the game's own and the added ones (engine/added), searched by
 archetype or name, for designing NPC and official decks (docs/custom-npcs.md).
 
     tools/engine/card-pool.py --like "Blue-Eyes White Dragon"   every card of that card's archetypes (its set codes)
@@ -80,14 +80,11 @@ def pool():
     server knows it by (the client's for a game card, the database's for an added one)."""
     game = client_names()
     added, anime = {}, set()
-    with open(os.path.join(ROOT, 'engine', 'added', 'cards.tsv')) as f:
-        next(f)
-        for line in f:
-            cols = line.rstrip('\n').split('\t')
-            if cols[1]:
-                added[int(cols[1])] = cols[6]
-            elif cols[4]:
-                anime.add(cols[6])
+    for line in module('added_cards', 'tools', 'engine', 'added-cards.py').table():
+        if line['konami_id']:
+            added[int(line['konami_id'])] = line['name']
+        elif line['anime']:
+            anime.add(line['name'])
     db = sqlite3.connect(os.path.join(ROOT, 'engine', 'vendor', 'BabelCDB', 'cards.cdb'))
     rows = {name: (setcode, kind, atk, df, level) for name, setcode, kind, atk, df, level in
             db.execute('select texts.name, setcode, type, atk, def, level from datas join texts on datas.id = texts.id where alias = 0')}

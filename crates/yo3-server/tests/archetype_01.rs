@@ -1,4 +1,4 @@
-//! Archetype batch 1 (rows 6394-6423 of engine/added/cards.tsv): the Kuriboh monsters and the Sacred Beasts (Hamon, Uria,
+//! Archetype batch 1 (rows 6394-6423 of engine/added): the Kuriboh monsters and the Sacred Beasts (Hamon, Uria,
 //! Raviel, their Spells and Traps, Armityle and the Phantasm Fusion Monsters). These are printed cards, so every duel
 //! plays with anime cards off (`Scenario::start_field`); each effect goes through the real core with both seats' client
 //! models checked after every step. Every Trap and Quick effect answering the opponent is chained in turn 2, as neither

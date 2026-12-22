@@ -1,4 +1,4 @@
-//! Anime-only cards, group 3 (rows 5297-5324 of engine/added/cards.tsv): Mirage Ruler, Infestation, Parasite Worm,
+//! Anime-only cards, group 3 (rows 5297-5324 of engine/added): Mirage Ruler, Infestation, Parasite Worm,
 //! Turn Jump (Anime), 100-Year Awakening, Curse of Thorns, Thorn Princess, Mimesis, Parasite Caterpillar and Poison
 //! Butterfly, Seven Kid Goats, Little Red Riding Hood, Armored Centipede, Brave Attack, Lengard, Rainbow Blessing (DM) and
 //! Spell Textbook. These cards exist only in the anime, so every duel plays with anime cards on

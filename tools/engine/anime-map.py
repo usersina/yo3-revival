@@ -87,12 +87,14 @@ def table():
 
 
 def added_anime():
-    """{anime passcode: name} of the added cards that play one (engine/added/cards.tsv's `anime` column: the anime-only cards)."""
+    """{anime passcode: name} of the added cards that play one (the `anime` column of the group files in engine/added: the
+    anime-only cards)."""
     out = {}
-    for line in read(os.path.join(ENGINE, "added", "cards.tsv")).splitlines()[1:]:
-        f = line.split("\t")
-        if len(f) > 6 and f[4].isdigit():
-            out[f[4]] = f[6]
+    for group in ("legacy-boosters", "future-boosters", "legacy-episodes", "future-episodes"):
+        for line in read(os.path.join(ENGINE, "added", f"{group}.tsv")).splitlines()[1:]:
+            f = line.split("\t")
+            if len(f) > 6 and f[4].isdigit():
+                out[f[4]] = f[6]
     return out
 
 

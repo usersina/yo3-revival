@@ -1,4 +1,4 @@
-//! Anime-only cards, group 30 (rows 6217-6243 of engine/added/cards.tsv): the Video Game's versions of anime cards (the
+//! Anime-only cards, group 30 (rows 6217-6243 of engine/added): the Video Game's versions of anime cards (the
 //! Tag Force texts ProjectIgnis marks Video Game, which the anime showed too) and Bastion Misawa's Magnet Warriors Σ+, Ω− and
 //! Σ−: Arkana, Weevil Underwood, Adrian Gecko, Aster Phoenix, Bastion Misawa, Blair Flannigan, Chazz Princeton, Don Zaloog,
 //! Jaden Yuki, Jean-Louis Bonaparte, Jim Crocodile Cook, Lorenzo, Mad Dog and Mr. Huffington. These cards exist only in the

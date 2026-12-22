@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 15 (rows 6789-6805 of engine/added/cards.tsv): the printed cards of the Amazoness archetype.
+//! DM/GX/5D's archetype batch 15 (rows 6789-6805 of engine/added): the printed cards of the Amazoness archetype.
 //! Printed cards, so every duel plays with the anime versions off (`Scenario::start_field`); each effect goes through the
 //! real core with both seats' client models checked after every step (`duelcheck::scenario`).
 //! Covered: all 17 cards, among them the 17 the per-card fuzz flagged (its random play seldom drew the Fusion Summons, the Set

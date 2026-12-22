@@ -1,4 +1,4 @@
-//! Anime-only cards, group 27 (rows 6086-6118 of engine/added/cards.tsv): Breo's, Clark Smith's, Elsworth's, Lester's, Lyndon's
+//! Anime-only cards, group 27 (rows 6086-6118 of engine/added): Breo's, Clark Smith's, Elsworth's, Lester's, Lyndon's
 //! and Andre's cards (the Knights and Clock Knights, the Cups, the Reactors, the Flares and the Traps of the Different Dimension).
 //! These cards exist only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the

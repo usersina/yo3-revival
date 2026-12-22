@@ -1,4 +1,4 @@
-//! Post-5D's batch 9 (engine/added/cards.tsv, "Post-5D's batch 9: ARC-V's printed cards in no deck of their own"): the
+//! Post-5D's batch 9 (engine/added, "Post-5D's batch 9: ARC-V's printed cards in no deck of their own"): the
 //! printed cards ARC-V's duelists played outside a deck of their own, small groups (Yosenju, Aquaactress, Goyo, the Star
 //! Fusions) and cards in no archetype. Printed cards: anime off (`Scenario::start_field`). Each scenario runs the real
 //! core and compares both clients' boards after each step. Covered: summon triggers (Yosenju Kama 1, Senko the Skybolt

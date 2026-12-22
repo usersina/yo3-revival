@@ -1,4 +1,4 @@
-//! Anime-only cards, group 25 (rows 6024-6054 of engine/added/cards.tsv): Bashford's, Commander Koda's, Haley's, Leo's and
+//! Anime-only cards, group 25 (rows 6024-6054 of engine/added): Bashford's, Commander Koda's, Haley's, Leo's and
 //! Misty Tredwell's cards. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and every Quick-Play Spell answering the

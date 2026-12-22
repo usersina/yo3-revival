@@ -1,4 +1,4 @@
-//! Batch 51, group 1 (rows 7895-8024 of engine/added/cards.tsv: the printed cards in no archetype, with their Tokens): 17 cards,
+//! Batch 51, group 1 (rows 7895-8024 of engine/added: the printed cards in no archetype, with their Tokens): 17 cards,
 //! chosen as the signature cards (Talons of Shurilane, Soul Scissors, Light Law Medium, Mirror Barrier, Armament Reincarnation,
 //! Promotion, Gilti-Gearfried the Magical Steel Knight, Cassimolar), every Token maker of the group (Praying Mantis, Tellus the
 //! Little Angel, Armament Reincarnation, Motor Shell, Nine-Tailed Fox, Wish Dragon, Twin Pillars of Ice: the Token reaches the

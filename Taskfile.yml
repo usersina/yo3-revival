@@ -135,7 +135,7 @@ tasks:
     cmds:
       - python3 tools/engine/archetype-cards.py {{.CLI_ARGS}}
   cards:add:
-    desc: "Add cards to both tables and rebuild (-- \"Card Name\" ... --note \"who asked, #issue\" [--checked])"
+    desc: "Add cards to both tables and rebuild (-- \"Card Name\" ... --group GROUP --note \"who asked, #issue\" [--checked])"
     cmds:
       - python3 tools/engine/added-cards.py --add {{.CLI_ARGS}}
       # The new cards' stand-ins with More Cards off (#146), then the decks without them again

@@ -1,4 +1,4 @@
-//! Archetype batch 9 (rows 6626-6651 of engine/added/cards.tsv): the Millennium cards (Golem, Ankh, Revelation, Seeker,
+//! Archetype batch 9 (rows 6626-6651 of engine/added): the Millennium cards (Golem, Ankh, Revelation, Seeker,
 //! Illusionist, Restrict, Sengenjin, Shield of the Millennium Dynasty), Black Luster Soldier (Envoy, Legendary Swordsman, Sacred
 //! Soldier, Soldier of Light and Darkness, Super Soldier), the Gate Guardians (Thunder and Wind, Water and Thunder, Wind and
 //! Water, Combined, Labyrinth Wall Shadow) and the Toons (Cyber Dragon, Black Luster Soldier, Barrel Dragon, Buster Blader,

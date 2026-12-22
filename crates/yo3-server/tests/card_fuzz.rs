@@ -7,7 +7,7 @@
 //! stderr): each card's effects a player activates (from its script, `duelcheck::promises`) that never activated, and
 //! those that resolved and never once did something they declare (a Special Summon that never came).
 //!
-//! Which cards: `YO3_FUZZ_ROWS=5206-5300` (rows of engine/added/cards.tsv), or `YO3_FUZZ_CARDS=11173,5180` (the ids the
+//! Which cards: `YO3_FUZZ_ROWS=5206-5300` (rows of engine/added), or `YO3_FUZZ_CARDS=11173,5180` (the ids the
 //! client knows), else every 15th added card. `YO3_FUZZ_DUELS=n` duels per card and mode (3). `task check:fuzz`.
 //!
 //! The every-15th cards are split into [`SHARDS`] tests that run side by side (one serial test of them took 15 minutes,

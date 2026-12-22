@@ -1,4 +1,4 @@
-//! Anime-only cards, group 19 (rows 5829-5858 of engine/added/cards.tsv): Thunder (character), Vellian Crowler, Jaden Yuki,
+//! Anime-only cards, group 19 (rows 5829-5858 of engine/added): Thunder (character), Vellian Crowler, Jaden Yuki,
 //! Zane Truesdale, Anger Mask and Bob Banter's cards (with those of Chumley, Dox, Frost, Baou, Makoto, Mathmatica, Princess
 //! Rose and Scarr that share the batch). These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after

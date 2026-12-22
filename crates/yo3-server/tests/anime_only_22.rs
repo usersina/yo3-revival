@@ -1,4 +1,4 @@
-//! Anime-only cards, group 22 (rows 5928-5958 of engine/added/cards.tsv): Yusei Fudo's cards, the second half (Triangle
+//! Anime-only cards, group 22 (rows 5928-5958 of engine/added): Yusei Fudo's cards, the second half (Triangle
 //! Token to Wild Heart). These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`); the texts are the anime ones. Nearly every card here is a Trap, Set first (a Trap

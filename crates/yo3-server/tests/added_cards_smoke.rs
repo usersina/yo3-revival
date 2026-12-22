@@ -10,7 +10,7 @@
 //!    - unset (`cargo nextest run`, CI's tests): today's rotating tenth (row % 10 == days since 1970 % 10;
 //!      `YO3_SMOKE_SLICE=n` picks another), so every card plays within ten days;
 //!    - `changed` (`task check:smoke`): that tenth and the cards changed since the newest release tag, the working tree
-//!      included: new or changed rows of `engine/added/cards.tsv`, their own script overrides, and the cards calling a
+//!      included: new or changed rows of `engine/added`, their own script overrides, and the cards calling a
 //!      function a changed shared procedure in `engine/overrides/` defines;
 //!    - `all`: every card, as `task check:added` and the release job run it in the release build;
 //!    - `ROWS` (`5217-5258,5300`): those rows.
@@ -168,13 +168,13 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 fn changed(dir: &Path, cards: &[&AddedCard]) -> Result<(String, BTreeSet<u16>), String> {
     let base = git(dir, &["describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD"])?.trim().to_string();
     let files = git(dir, &["diff", "--name-only", &base, "--", "."])?;
-    let old = git(dir, &["show", &format!("{base}:./added/cards.tsv")]).unwrap_or_default();
-    let new = std::fs::read_to_string(dir.join("added/cards.tsv")).map_err(|e| format!("added/cards.tsv: {e}"))?;
+    let old = tables(|name| git(dir, &["show", &format!("{base}:./added/{name}")]).ok());
+    let new = tables(|name| std::fs::read_to_string(dir.join("added").join(name)).ok());
     let new_files = git(dir, &["ls-files", "--others", "--exclude-standard", "--", "overrides"])?;
     let files: Vec<&str> = files.lines().chain(new_files.lines()).collect();
     let mut rows = BTreeSet::new();
     // New or changed rows of the table, by column name (a column added to the table changes no row).
-    rows.extend(changed_rows(&table(&old), &table(&new)));
+    rows.extend(changed_rows(&old, &new));
     let by_passcode: HashMap<u32, u16> = cards.iter().map(|c| (c.passcode, c.row)).collect();
     let mut functions: Vec<String> = vec![];
     for file in &files {
@@ -214,7 +214,16 @@ fn changed_rows(old: &Table, new: &Table) -> BTreeSet<u16> {
     new.iter().filter(|(row, now)| old.get(row).is_none_or(|was| differs(was, now))).map(|(row, _)| *row).collect()
 }
 
-/// `engine/added/cards.tsv` as row → (column → value).
+/// The added cards' table as row → (column → value): its four group files, or the one file a release before them had
+/// (`cards.tsv`). A card moved to another group's file is no changed row.
+fn tables(read: impl Fn(&str) -> Option<String>) -> Table {
+    let groups = ["legacy-boosters", "future-boosters", "legacy-episodes", "future-episodes"];
+    let texts: Vec<String> = groups.iter().filter_map(|g| read(&format!("{g}.tsv"))).collect();
+    let texts = if texts.is_empty() { read("cards.tsv").into_iter().collect() } else { texts };
+    texts.iter().flat_map(|t| table(t)).collect()
+}
+
+/// One table file as row → (column → value).
 fn table(text: &str) -> Table {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();

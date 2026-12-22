@@ -1,4 +1,4 @@
-//! Anime-only cards, group 35 (rows 8830-8866 of engine/added/cards.tsv): the first of ZEXAL's, Yuma Tsukumo's cards
+//! Anime-only cards, group 35 (rows 8830-8866 of engine/added): the first of ZEXAL's, Yuma Tsukumo's cards
 //! (the anime's texts). These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`). Every Trap is Set first, and neither player has a Battle Phase in turn 1, so team 0's

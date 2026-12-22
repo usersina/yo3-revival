@@ -1,4 +1,4 @@
-//! Anime-only cards, group 2 (rows 5259-5296 of engine/added/cards.tsv): the Robot, Tank and Player Tokens, Aura Armor,
+//! Anime-only cards, group 2 (rows 5259-5296 of engine/added): the Robot, Tank and Player Tokens, Aura Armor,
 //! Burning Soul Sword, Celebration of Creation, Compensation Mediation, Hyper Refresh, Silver Dollar, Take One Chance,
 //! Clone Dragon, Flat LV4, Power Balance, Thirst for Compensation, Aetonyx Flame, Air Fortress Ziggurat, Fire Whip,
 //! Gorlag, Junk Dealer (Manga), KC-1 Crayton, Sky Union, Soldier Revolt, Tank Corps and Toy Robot Box. These cards exist

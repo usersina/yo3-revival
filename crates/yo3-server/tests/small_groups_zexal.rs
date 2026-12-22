@@ -1,4 +1,4 @@
-//! Post-5D's batch 8 (engine/added/cards.tsv, "Post-5D's batch 8: ZEXAL's printed cards in no deck of their own"): the
+//! Post-5D's batch 8 (engine/added, "Post-5D's batch 8: ZEXAL's printed cards in no deck of their own"): the
 //! printed cards ZEXAL's duelists played outside a deck of their own, small groups (Bounzer, Butterspy, Malicevorous,
 //! Super Defense Robot, Crashbug) and cards in no archetype. Printed cards: anime off (`Scenario::start_field`). Each
 //! scenario runs the real core and compares both clients' boards after each step. Covered: summons by their own

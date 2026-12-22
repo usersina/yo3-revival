@@ -4,18 +4,18 @@
     tools/engine/added-cards.py            write engine/added-cards.json
     tools/engine/added-cards.py --check    compare the committed file with a fresh build (exit 1 when it differs)
     tools/engine/added-cards.py --find CARD [CARD...]
-                                           whether each card can be added, and the line for engine/added/cards.tsv
+                                           whether each card can be added, and its line for a group file (below)
                                            when it can (rows continue after the table's). CARD is its English name
                                            (any case), its passcode, or `cid:N` (its Konami id)
                                            `anime:N` (an anime-only card's passcode in the unofficial database)
     tools/engine/added-cards.py --find-file FILE   the same for a file of cards, one per line (`#` comments)
-    tools/engine/added-cards.py --add CARD [CARD...] --note TEXT [--checked]
-                                           add them: each line with the note at the end of engine/added/cards.tsv, a
+    tools/engine/added-cards.py --add CARD [CARD...] --group GROUP --note TEXT [--checked]
+                                           add them: each line with the note at the end of engine/added/GROUP.tsv, a
                                            printed card's line in engine/anime/cards.tsv (in id order), then this build,
                                            tools/engine/anime-map.py and tools/engine/anime-pictures.py. All or nothing:
                                            a card that can't be added, or one whose script --find notes (below) before
                                            you read it and pass --checked, writes nothing
-    tools/engine/added-cards.py --add-file FILE --note TEXT [--checked]   the same for a file of cards
+    tools/engine/added-cards.py --add-file FILE --group GROUP --note TEXT [--checked]   the same for a file of cards
 
 --find also reads the script each card would play (our override, else ProjectIgnis') and notes the lines that use a
 mechanic the game never had (Xyz Materials or Monsters, Link, Pendulum Zones and Scales, the Extra Monster Zone; "cannot
@@ -24,8 +24,11 @@ play it as written. Read the lines; drop the card, or add it with --checked when
 skips Xyz Monsters). It also points out, without holding the card back, a script that sets LP, works an amount out
 from LP or makes an ∞ of its own: give such a card a case at ∞ in crates/yo3-server/tests/infinite_lp.rs.
 
-Input (committed): engine/added/cards.tsv, one line per added card: its permanent `row` (4834 on, after the game's last;
-never reused or reordered: decks and saves store rows), its Konami id, its `stand_in` id (below), its `rarity` (below,
+Input (committed): the four group files in engine/added, one line per added card. The file is the card's group, the switch
+that puts it in play: legacy-boosters.tsv (printed cards for the game's era, DM, GX and 5D's), future-boosters.tsv (printed
+cards of later series), legacy-episodes.tsv and future-episodes.tsv (anime-only cards, manga and Boss Duel ones included,
+by the series they appeared in); a Token goes with the cards of its batch. Each line: its permanent `row` (4834 on, after
+the game's last, counted across the four files; never reused or reordered: decks and saves store rows), its Konami id, its `stand_in` id (below), its `rarity` (below,
 empty for Common), `anime` (an anime-only card's passcode, below), its name (for reading the table) and a note.
 
 An **anime-only** card (one never printed: Orichalcos Gigas) has no Konami id: its `anime` column names its passcode in
@@ -83,7 +86,11 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 ENGINE = os.path.join(ROOT, 'engine')
-TABLE = os.path.join(ENGINE, 'added', 'cards.tsv')
+# The added cards' table, one file per group in this folder: which switch puts the card in play (#75, #146). A printed card
+# is Boosters, an anime-only card Episodes; Legacy for the game's era (DM, GX, 5D's), Future for later series. A Token goes
+# with the card of its batch. Rows run across the four files in one order.
+TABLE = os.path.join(ENGINE, 'added')
+GROUPS = ('legacy-boosters', 'future-boosters', 'legacy-episodes', 'future-episodes')
 ANIME_TABLE = os.path.join(ENGINE, 'anime', 'cards.tsv')
 OUT = os.path.join(ENGINE, 'added-cards.json')
 NPCS = os.path.join(ENGINE, 'added', 'npcs')     # one file per NPC: tools/engine/npcs.py
@@ -330,7 +337,7 @@ def risk_hints(line, ctx):
 
 
 def notes(line, ctx):
-    """What to read in the script of a card --find approved (its cards.tsv `line`): mechanics the game never had, or no
+    """What to read in the script of a card --find approved (its group file `line`): mechanics the game never had, or no
     script at all (a Normal Monster needs none)."""
     if not line:
         return []
@@ -473,10 +480,30 @@ def encode(d, cid, learned):
             kind << 3 | attribute << 8 | d['level'] << 12 | race << 19 | learned['art'] << 27, why)
 
 
+def group_file(group):
+    return os.path.join(TABLE, f'{group}.tsv')
+
+
 def table():
-    with open(TABLE, newline='') as f:
-        # QUOTE_NONE: a name may start with a quote ("A" Cell Recombination Device), which csv would take as quoting
-        return list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
+    """Every line of the four group files in row order, each with its `group`."""
+    lines = []
+    for group in GROUPS:
+        with open(group_file(group), newline='') as f:
+            # QUOTE_NONE: a name may start with a quote ("A" Cell Recombination Device), which csv would take as quoting
+            lines += [dict(line, group=group) for line in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)]
+    return sorted(lines, key=lambda line: int(line['row']))
+
+
+def group_problem(line, anime_only):
+    """Why a card is in the wrong group's file: an anime-only card is Episodes, a printed one Boosters (a Token either)."""
+    if (line.get('token') or '').strip():
+        return None
+    episodes = line['group'].endswith('-episodes')
+    if anime_only and not episodes:
+        return f'an anime-only card goes in an Episodes file, not {line["group"]}.tsv'
+    if not anime_only and episodes:
+        return f'a printed card goes in a Boosters file, not {line["group"]}.tsv'
+    return None
 
 
 def load():
@@ -649,6 +676,9 @@ def build():
         token = int(line['token']) if (line.get('token') or '').strip() else None
         if token is not None and (cid or anime_code is not None or sid is None):
             problems.append(f'{line["name"]}: a Token has a stand-in, no Konami id and no anime passcode')
+        problem = group_problem(line, anime_code is not None)
+        if problem:
+            problems.append(f'{line["name"]}: {problem}')
         if anime_code is not None:
             if cid:
                 problems.append(f'{line["name"]}: an anime-only card has no Konami id (konami_id stays empty)')
@@ -703,7 +733,7 @@ def build():
             desc = f'{BOSS_TAG if anime_code in BOSS_DUEL else ANIME_TAG}\r{desc}'
         genre = 0 if token is not None else genre_of(features(d, code, anime_code is None), ctx['anime_genre' if anime_code is not None else 'genre'])
         card = {'row': row, 'cid': client, 'passcode': code, 'name': d['name'], 'desc': desc,
-                'a': a, 'b': b | RARITY.get(rarity, 0) << 24, 'genre': genre, 'note': line['note']}
+                'a': a, 'b': b | RARITY.get(rarity, 0) << 24, 'genre': genre, 'group': line['group'], 'note': line['note']}
         if token is not None:
             card['token'] = True
             if token not in ctx['official_tokens']:
@@ -716,7 +746,7 @@ def build():
             card['konami_id'] = cid
         out.append(card)
     if problems:
-        raise SystemExit('engine/added/cards.tsv:\n  ' + '\n  '.join(problems))
+        raise SystemExit('engine/added (the group files):\n  ' + '\n  '.join(problems))
     for card in needs_more(out, rows, ctx):
         card['needs_more'] = True
     doc = {'format': FORMAT, 'version': 1, 'first_row': len(rows), 'cards': out}
@@ -1011,7 +1041,7 @@ def lookup(card, data, by_name, cid_of, passcode):
 
 
 def find(names, ctx=None):
-    """For each name: (the cards.tsv line or None, the reasons it can't be added). Rows follow the table's last."""
+    """For each name: (the group file line or None, the reasons it can't be added). Rows follow the table's last."""
     ctx = ctx or load()
     by_name = {}
     for code, d in ctx['data'].items():
@@ -1050,7 +1080,7 @@ def find(names, ctx=None):
         token = token_code(name, ctx) if lookup(name, ctx['data'], by_name, cid_of, ctx['passcode']) is None else None
         if token is not None:
             d = ctx['tokens'][token]
-            why = ['engine/added/cards.tsv already has it'] if token in listed_tokens else []
+            why = ['engine/added already has it'] if token in listed_tokens else []
             if d['name'].casefold() in ctx['game_tokens']:
                 why.append('the game has a Token of that name')
             sid = next_stand_in(ctx, taken)
@@ -1074,7 +1104,7 @@ def find(names, ctx=None):
                 anime_code = None
         if anime_code is not None:
             d = ctx['anime'][anime_code]
-            why = ['engine/added/cards.tsv already has it'] if anime_code in listed_anime else []
+            why = ['engine/added already has it'] if anime_code in listed_anime else []
             if anime_code in versions:
                 cid, printed = versions[anime_code]
                 why.append(f'it is already the anime version of {printed} (id {cid}, engine/anime-cards.json): with anime cards on, '
@@ -1102,7 +1132,7 @@ def find(names, ctx=None):
         if cid in ctx['in_game']:
             why.append('the game already has it')
         if cid in listed:
-            why.append('engine/added/cards.tsv already has it')
+            why.append('engine/added already has it')
         why += missing_tokens(code)
         # A card whose anime version engine/anime/cards.tsv marks Kept plays its printed effect either way: only its own Tokens.
         for anime in (c for c, a in ctx['anime'].items() if a['alias'] == code and cid not in ctx.get('kept', ())):
@@ -1213,7 +1243,7 @@ def regenerate():
     return 0
 
 
-def add(cards, note, checked=False):
+def add(cards, note, group, checked=False):
     """--add: both tables' lines for `cards`, then the generators; nothing written unless every card can go in."""
     ctx = load()
     results = find(cards, ctx)
@@ -1236,10 +1266,16 @@ def add(cards, note, checked=False):
     if noted and not checked:
         print(f'\nnothing added: read the lines noted for {", ".join(noted)}; drop those cards, or add again with --checked')
         return 1
+    wrong = [name for name, line, _ in results
+             if group_problem({'group': group, 'token': line.split('\t')[5]}, not line.split('\t')[1] and bool(line.split('\t')[4]))]
+    if wrong:
+        kind = 'Boosters' if group.endswith('-episodes') else 'Episodes'
+        print(f'\nnothing added: {", ".join(wrong)} belong(s) in a {kind} file, not {group}.tsv: add them on their own')
+        return 1
     note = ' '.join(note.split())
-    with open(TABLE, encoding='utf-8') as f:
+    with open(group_file(group), encoding='utf-8') as f:
         text = f.read()
-    with open(TABLE, 'w', encoding='utf-8') as f:
+    with open(group_file(group), 'w', encoding='utf-8') as f:
         f.write(text if text.endswith('\n') else text + '\n')
         for _, line, _ in results:
             f.write(line + note + '\n')
@@ -1252,11 +1288,11 @@ def add(cards, note, checked=False):
         lines.sort(key=lambda l: int(l.split('\t')[0]))
         with open(ANIME_TABLE, 'w', encoding='utf-8') as f:
             f.write(head + '\n' + '\n'.join(lines) + '\n')
-    print(f'\nadded {len(results)} card(s) to engine/added/cards.tsv' + (' and engine/anime/cards.tsv' if rows else '') + '; rebuilding...')
+    print(f'\nadded {len(results)} card(s) to engine/added/{group}.tsv' + (' and engine/anime/cards.tsv' if rows else '') + '; rebuilding...')
     if regenerate():
         return 1
     print('\nNext (docs/added-cards.md): a scenario test per effect, `task check:added`, a live check, then '
-          'docs/features.md and CHANGELOG.md. Rows and stand-ins are permanent once committed: check the order first.')
+          'docs/features.md and CHANGELOG.md. Rows and stand-ins are permanent once released: check the order first.')
     return 0
 
 
@@ -1272,6 +1308,8 @@ def main(argv=None):
     p.add_argument('--add', nargs='*', metavar='CARD', help='add these cards to both tables and rebuild (all or nothing)')
     p.add_argument('--add-file', metavar='FILE', help='the same for the cards in FILE, one per line')
     p.add_argument('--note', help="--add: the table's note for each card (who asked, the issue)")
+    p.add_argument('--group', choices=GROUPS, help='--add: the file the cards go in, the switch that puts them in play: '
+                   'Boosters for printed cards, Episodes for anime-only ones; Legacy for DM, GX and 5D\'s, Future for later series')
     p.add_argument('--checked', action='store_true', help='--add: the scripts --find notes were read and are fine')
     args = p.parse_args(argv)
     def from_file(path):
@@ -1287,14 +1325,16 @@ def main(argv=None):
     if args.add:
         if not args.note:
             p.error('--add needs --note (who asked, the issue): the table keeps it')
-        return add(args.add, args.note, args.checked)
+        if not args.group:
+            p.error('--add needs --group (' + ', '.join(GROUPS) + '): which switch puts the cards in play')
+        return add(args.add, args.note, args.group, args.checked)
     if args.find:
         ctx = load()
         results = find(args.find, ctx)
         report(results, ctx)
         lines = [line for _, line, _ in results if line]
         if lines:
-            print('\nLines for engine/added/cards.tsv (add a note after the last tab), or add them with --add CARD... --note TEXT:')
+            print('\nLines for a group file in engine/added (add a note after the last tab), or add them with --add CARD... --group GROUP --note TEXT:')
             print('\n'.join(lines))
         rows = anime_rows(results, ctx) if lines else []
         if rows:

@@ -1,5 +1,5 @@
 //! Cards the game never had (#75): `engine/added-cards.json` (made by `tools/engine/added-cards.py` from
-//! `engine/added/cards.tsv`), each a complete row of the client's card table after the game's own rows.
+//! `engine/added`), each a complete row of the client's card table after the game's own rows.
 //!
 //! Two consumers read the same list. The server adds the rows to the [`CardDb`] it uses for everything ([`CardDb::add`]),
 //! so decks, collections, deck checks and duels know the cards by row like any other. The launcher builds the extended
@@ -57,7 +57,7 @@ pub struct AddedCard {
     /// plays only with `more-cards` on as well as `anime-cards`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_more: bool,
-    /// Its line's note in engine/added/cards.tsv: the batch it came in, which puts a printed card in its pack
+    /// Its line's note in engine/added: the batch it came in, which puts a printed card in its pack
     /// ([`PRINTED_PACKS`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
@@ -1057,7 +1057,7 @@ pub fn anime_pack_tiers(added: &Added) -> Vec<Vec<u16>> {
 }
 
 /// A pack of printed cards the game never had: the batches named by `notes` (the start of their lines' note in
-/// engine/added/cards.tsv), sold in Blister's shop like the game's booster packs, at their price, whatever the anime
+/// engine/added), sold in Blister's shop like the game's booster packs, at their price, whatever the anime
 /// setting. Its two texts in [`PRINTED_PACK_TEXTS`].
 pub struct PrintedPack {
     pub id: u32,

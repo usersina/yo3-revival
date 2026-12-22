@@ -1,4 +1,4 @@
-//! Batch 50 (rows 7794-7894 of engine/added/cards.tsv), group 3: the cards that work with 5D's Synchro archetypes without being
+//! Batch 50 (rows 7794-7894 of engine/added), group 3: the cards that work with 5D's Synchro archetypes without being
 //! in them: Synchron (Righty Driver, Synchro Emergency, On Your Mark, Get Set, DUEL!), Junk (Catapult Warrior, Scrap-Iron
 //! Statue), Scrap (Guts of Steel), T.G. (TGX1-HL, TGX3-DX2, TG-SX1), Resonator (Red Warg, Red Rising Dragon, Time to Stand Up),
 //! Stardust (Cosmic Flare), the Warrior/Synchron/Stardust trio (Satellite Warrior, Synchro Chase, Final Cross) and Blackwing

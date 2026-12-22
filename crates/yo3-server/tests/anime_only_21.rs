@@ -1,4 +1,4 @@
-//! Anime-only cards, group 21 (rows 5883-5927 of engine/added/cards.tsv): Yusei Fudo's cards. These cards exist only in the
+//! Anime-only cards, group 21 (rows 5883-5927 of engine/added): Yusei Fudo's cards. These cards exist only in the
 //! anime, so every duel plays with anime cards on (`Scenario::start_rule`, anime cards on). Each effect goes through the real core
 //! with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the anime ones. Nearly
 //! every card here is a Trap, Set first (a Trap cannot be activated from the hand); neither player has a Battle Phase in

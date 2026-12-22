@@ -18,17 +18,30 @@ SPEC.loader.exec_module(added)
 HAVE = os.path.exists(os.path.join(added.ENGINE, 'vendor', 'BabelCDB', 'cards.cdb')) and os.path.isdir(os.path.join(added.game_dir(), 'package'))
 
 
+def copy_tables(tmp, edit=lambda text: text, extra=None):
+    """The four group files copied into `tmp`, each text through `edit`; `extra` (GROUP, LINE) appended to one: the folder
+    to patch in as added.TABLE."""
+    for group in added.GROUPS:
+        with open(added.group_file(group), encoding='utf-8') as a:
+            text = edit(a.read())
+        if extra and extra[0] == group:
+            text += extra[1] + '\n'
+        with open(os.path.join(tmp, f'{group}.tsv'), 'w', encoding='utf-8') as b:
+            b.write(text)
+    return tmp
+
+
 @contextlib.contextmanager
 def example_not_added(*konami_ids):
     """The tables without the given cards (Crystal Wing Synchro Dragon, Konami id 12321, by default), the tests' examples of
     cards that fit: batches added them, and a card that stays unadded would be another batch's someday."""
     drops = konami_ids or ('12321',)
+    def drop(column):
+        return lambda text: '\n'.join(l for l in text.split('\n') if (l.split('\t') + [''])[column] not in drops)
     with tempfile.TemporaryDirectory() as tmp:
-        table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
-        for src, dst, column in ((added.TABLE, table, 1), (added.ANIME_TABLE, anime, 0)):
-            with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
-                lines = a.read().split('\n')
-                b.write('\n'.join(l for l in lines if (l.split('\t') + [''])[column] not in drops))
+        table, anime = copy_tables(tmp, drop(1)), os.path.join(tmp, 'anime.tsv')
+        with open(added.ANIME_TABLE, encoding='utf-8') as a, open(anime, 'w', encoding='utf-8') as b:
+            b.write(drop(0)(a.read()))
         with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime):
             yield
 
@@ -123,7 +136,7 @@ class AddedCards(unittest.TestCase):
             self.assertEqual((line.split('\t')[:7], why), ([nxt, '12321', '', '', '', '', 'Crystal Wing Synchro Dragon'], []), 'the next row, its Konami id')
             self.assertIn("can't show it", found['Number 39: Utopia'][1][0])
             self.assertEqual(found['Stardust Dragon'][1], ['the game already has it'])
-            self.assertEqual(found['Shooting Quasar Dragon'][1], ['engine/added/cards.tsv already has it'])
+            self.assertEqual(found['Shooting Quasar Dragon'][1], ['engine/added already has it'])
             self.assertIn('check the spelling', found['Nope Nope'][1][0])
 
     def test_spells_and_traps_are_the_games_kinds(self):
@@ -152,19 +165,16 @@ class AddedCards(unittest.TestCase):
                          str(added.next_stand_in(ctx, {sid} | {int(l['stand_in']) for l in added.table() if l['stand_in']})), 'each card of a batch its own stand-in')
         # The table takes it: the client's id is the stand-in, the real one is kept.
         with tempfile.TemporaryDirectory() as tmp:
-            table = os.path.join(tmp, 'cards.tsv')
-            with open(added.TABLE) as f:
-                text = f.read()
-            with open(table, 'w') as f:
-                f.write(text + line + 'test\n')
+            table = copy_tables(tmp, extra=('future-boosters', line + 'test'))
             with mock.patch.object(added, 'TABLE', table):
                 card = added.build()['cards'][-1]
             self.assertEqual((card['cid'], card['konami_id'], card['a'] & 0x3FFF, card['passcode']), (sid, 17457, sid, 15443125))
-            for wrong, says in ((line.replace(f'\t{sid}\t', '\t\t'), 'give it a stand-in'),
-                                (line.replace(f'\t{sid}\t', '\t3900\t'), 'is a card of the game'),
-                                (line.replace(f'\t{sid}\t', '\t9709\t'), "already a card's Konami id")):
-                with open(table, 'w') as f:
-                    f.write(text + wrong + 'test\n')
+            self.assertEqual(card['group'], 'future-boosters', 'the file it is in')
+            for wrong, says, group in ((line.replace(f'\t{sid}\t', '\t\t'), 'give it a stand-in', 'future-boosters'),
+                                       (line.replace(f'\t{sid}\t', '\t3900\t'), 'is a card of the game', 'future-boosters'),
+                                       (line.replace(f'\t{sid}\t', '\t9709\t'), "already a card's Konami id", 'future-boosters'),
+                                       (line, 'a printed card goes in a Boosters file', 'future-episodes')):
+                copy_tables(tmp, extra=(group, wrong + 'test'))
                 with mock.patch.object(added, 'TABLE', table), self.assertRaises(SystemExit) as e:
                     added.build()
                 self.assertIn(says, str(e.exception))
@@ -199,20 +209,15 @@ class AddedCards(unittest.TestCase):
         later = ['Tearlaments Scheiren', 'Snake-Eye Ash', 'Sky Striker Ace - Raye', 'Mermail Abyssmegalo']
         line = next(line for _, line, _ in added.find(later, ctx) if line)
         with tempfile.TemporaryDirectory() as tmp:
-            table = os.path.join(tmp, 'cards.tsv')
-            with open(added.TABLE) as f:
-                text = f.read()
             def with_rarity(rarity):
                 parts = line.split('\t')
                 parts[3] = rarity
                 return '\t'.join(parts)
             for rarity, bits in (('', 0), ('ultra', 2), ('Rare', 4)):
-                with open(table, 'w') as f:
-                    f.write(text + with_rarity(rarity) + 'test\n')
+                table = copy_tables(tmp, extra=('future-boosters', with_rarity(rarity) + 'test'))
                 with mock.patch.object(added, 'TABLE', table):
                     self.assertEqual(added.build()['cards'][-1]['b'] >> 24 & 7, bits, rarity)
-            with open(table, 'w') as f:
-                f.write(text + with_rarity('shiny') + 'test\n')
+            table = copy_tables(tmp, extra=('future-boosters', with_rarity('shiny') + 'test'))
             with mock.patch.object(added, 'TABLE', table), self.assertRaises(SystemExit):
                 added.build()
 
@@ -227,20 +232,17 @@ class AddedCards(unittest.TestCase):
         ctx = added.load()
         card = waiting_anime_card(self)
         found = added.find(['Orichalcos Gigas', card, 'Orichalcos Shunoros (Anime)'], ctx)
-        self.assertEqual(found[0][2], ['engine/added/cards.tsv already has it'])
+        self.assertEqual(found[0][2], ['engine/added already has it'])
         line = found[1][1].split('\t')
         self.assertEqual((line[1], line[4]), ('', card[len('anime:'):]), 'no Konami id, its anime passcode')
         found = {n: (l, w) for n, l, w in found}
         self.assertIn('check the spelling', found['Orichalcos Shunoros (Anime)'][1][0], 'an anime version of a printed card is no anime-only card')
         with tempfile.TemporaryDirectory() as tmp:
-            table = os.path.join(tmp, 'cards.tsv')
-            with open(added.TABLE) as f:
-                text = f.read()
-            with open(table, 'w') as f:
-                f.write(re.sub(r'\t\t3968\t(\w*)\t170000171', r'\t4007\t3968\t\1\t170000171', text))
+            table = copy_tables(tmp, lambda text: re.sub(r'\t\t3968\t(\w*)\t170000171', r'\t4007\t3968\t\1\t170000171', text))
             with mock.patch.object(added, 'TABLE', table), self.assertRaises(SystemExit) as e:
                 added.build()
             self.assertIn('has no Konami id', str(e.exception))
+            self.assertEqual(gigas['group'], 'legacy-episodes')
 
     def test_an_armor_monster_is_an_effect_monster_to_the_client(self):
         # Psychic Armor Head (Valon's, TYPE_ARMOR 0x80000000 on an Effect Monster): the client's row is an Effect
@@ -248,7 +250,7 @@ class AddedCards(unittest.TestCase):
         ctx = added.load()
         found = {n: (l, w) for n, l, w in added.find(['anime:110000104', 'anime:170000196'], ctx)}
         armor = found['Psychic Armor Head']
-        self.assertTrue(armor[0] or 'engine/added/cards.tsv already has it' in armor[1], armor[1])
+        self.assertTrue(armor[0] or 'engine/added already has it' in armor[1], armor[1])
         d = ctx['anime'][110000104]
         a, b, why = added.encode(d, 7022, ctx['learned'])
         self.assertEqual(why, [])
@@ -333,7 +335,7 @@ class AddedCards(unittest.TestCase):
         # Ninja Soldier Katana is a vanilla anime monster with no script upstream (Ninja Master Shogun's Summon needs it):
         # it can be added; an Effect Monster without a script can't.
         (name, line, why), = added.find(['anime:511001319'], added.load())
-        self.assertTrue(line or 'engine/added/cards.tsv already has it' in why, why)
+        self.assertTrue(line or 'engine/added already has it' in why, why)
         self.assertIsNone(added.anime_problem(511001319, {'type': 0x11}))
         self.assertIn('no script', added.anime_problem(511001319, {'type': 0x21}))
 
@@ -468,35 +470,38 @@ class AddedCards(unittest.TestCase):
         if len(two) < 2:
             self.skipTest('every anime-only batch is added')
         with tempfile.TemporaryDirectory() as tmp:
-            table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
-            for src, dst in ((added.TABLE, table), (added.ANIME_TABLE, anime)):
-                with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
-                    b.write(a.read())
+            table, anime = copy_tables(tmp), os.path.join(tmp, 'anime.tsv')
+            with open(added.ANIME_TABLE, encoding='utf-8') as a, open(anime, 'w', encoding='utf-8') as b:
+                b.write(a.read())
             with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime), \
                     mock.patch.object(added, 'regenerate', lambda: 0), contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(added.main(['--add', *two, '--note', 'test', '--checked']), 0)
-                self.assertEqual(added.main(['--add', two[0], two[0], '--note', 'test', '--checked']), 1)
+                self.assertEqual(added.main(['--add', *two, '--group', 'legacy-boosters', '--note', 'test', '--checked']), 1,
+                                 'an anime-only card is no Boosters card')
+                self.assertEqual(added.main(['--add', *two, '--group', 'future-episodes', '--note', 'test', '--checked']), 0)
+                self.assertEqual(added.main(['--add', two[0], two[0], '--group', 'future-episodes', '--note', 'test', '--checked']), 1)
 
     def test_add_writes_both_tables_and_rebuilds(self):
         with example_not_added():
-            # --add: the line with its note at the end of engine/added/cards.tsv, the anime table's line in id order, then the
+            # --add: the line with its note at the end of its group file in engine/added, the anime table's line in id order, then the
             # three generators. A card that can't be added, one with notes not yet read (--checked), or one given twice, writes
             # nothing.
             with tempfile.TemporaryDirectory() as tmp:
-                table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
-                for src, dst in ((added.TABLE, table), (added.ANIME_TABLE, anime)):
-                    with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
-                        b.write(a.read())
-                before = [open(table).read(), open(anime).read()]
+                table, anime = copy_tables(tmp), os.path.join(tmp, 'anime.tsv')
+                with open(added.ANIME_TABLE, encoding='utf-8') as a, open(anime, 'w', encoding='utf-8') as b:
+                    b.write(a.read())
+                future = os.path.join(tmp, 'future-boosters.tsv')
+                before = [open(future).read(), open(anime).read()]
                 ran = []
                 with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime), \
                         mock.patch.object(added, 'regenerate', lambda: ran.append(1) or 0):
-                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Number 39: Utopia', '--note', 'test']), 1)
-                    self.assertEqual(added.main(['--add', 'Pendulum Call', '--note', 'test']), 1)
-                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Crystal Wing Synchro Dragon', '--note', 'test']), 1)
-                    self.assertEqual(([open(table).read(), open(anime).read()], ran), (before, []), 'nothing written')
-                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', '--note', 'asked by test']), 0)
-                last = open(table).read().rstrip('\n').split('\n')[-1].split('\t')
+                    g = ['--group', 'future-boosters']
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Number 39: Utopia', *g, '--note', 'test']), 1)
+                    self.assertEqual(added.main(['--add', 'Pendulum Call', *g, '--note', 'test']), 1)
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', 'Crystal Wing Synchro Dragon', *g, '--note', 'test']), 1)
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', '--group', 'future-episodes', '--note', 'test']), 1)
+                    self.assertEqual(([open(future).read(), open(anime).read()], ran), (before, []), 'nothing written')
+                    self.assertEqual(added.main(['--add', 'Crystal Wing Synchro Dragon', *g, '--note', 'asked by test']), 0)
+                last = open(future).read().rstrip('\n').split('\n')[-1].split('\t')
                 self.assertEqual((last[1], last[6], last[7]), ('12321', 'Crystal Wing Synchro Dragon', 'asked by test'))
                 ids = [int(l.split('\t')[0]) for l in open(anime).read().rstrip('\n').split('\n')[1:]]
                 self.assertIn(12321, ids)

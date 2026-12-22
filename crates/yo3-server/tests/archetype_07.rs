@@ -1,4 +1,4 @@
-//! Archetype batch 7 (rows 6568-6589 of engine/added/cards.tsv): the Red-Eyes cards and the Shien/Six Samurai support. Printed cards,
+//! Archetype batch 7 (rows 6568-6589 of engine/added): the Red-Eyes cards and the Shien/Six Samurai support. Printed cards,
 //! so every duel plays with anime cards off (`Scenario::start_field`); each effect goes through the real core with both seats'
 //! client models checked after every step. "Red-Eyes Black Dragon" is the game's own "Red-Eyes B. Dragon" (4088).
 //! Covered: the cards the per-card fuzz flagged, the signature cards (Alternative Black Dragon, Baby Dragon, Dark Dragoon, Black

@@ -1,4 +1,4 @@
-//! Anime-only cards, group 6 (rows 5404-5436 of engine/added/cards.tsv): Battle City's and the Big Five's cards (Umbra,
+//! Anime-only cards, group 6 (rows 5404-5436 of engine/added): Battle City's and the Big Five's cards (Umbra,
 //! Arkana, Gansley, Odion, Lumis, Leichter, Johnson, Nezbitt, Gurimo, Duke Devlin and Yami Yugi). These cards exist only in
 //! the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real
 //! core with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the anime ones.

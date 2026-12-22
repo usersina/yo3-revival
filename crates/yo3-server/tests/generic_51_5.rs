@@ -1,4 +1,4 @@
-//! Batch 51, group 5 (rows of engine/added/cards.tsv: the printed cards of the DM/GX/5D's era that are in no archetype): the cards
+//! Batch 51, group 5 (rows of engine/added: the printed cards of the DM/GX/5D's era that are in no archetype): the cards
 //! batch 51's per-card fuzz flagged, anime off. It listed effects it never activated and effects that resolved without doing what
 //! their category promised (a search that found nothing, a Special Summon that never came). A fuzz duel plays a Deck of the card
 //! and the cards its text names in quotes, so an effect that needs a card the Deck lacks (Crystal Girl's Level 5 WATER monster,

@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 19 (rows 6904-6939 of engine/added/cards.tsv): Armed Dragon (the Thunder levels, Armed Dragon
+//! DM/GX/5D's archetype batch 19 (rows 6904-6939 of engine/added): Armed Dragon (the Thunder levels, Armed Dragon
 //! LV10 White, the Spells and the support), Horus (the four Sons of Horus and the Black Flame Deity) and Gishki (the Mirrors,
 //! the Evigishki Ritual Monsters and the Gishki monsters). These are printed cards: anime versions off. Each effect goes
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`); neither player has

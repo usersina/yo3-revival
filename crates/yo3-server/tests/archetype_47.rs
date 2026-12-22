@@ -1,4 +1,4 @@
-//! Batch 47 (rows 7775-7786 of engine/added/cards.tsv): the DM/GX/5D cards of the three Types the game never had, which the
+//! Batch 47 (rows 7775-7786 of engine/added): the DM/GX/5D cards of the three Types the game never had, which the
 //! connection DLL teaches the client as its races 25-27 (`tools/mod/new-types.h`): Illusion (Fiend Reflection of the
 //! Millennium, Maiden of the Millennium Moon, Nightmare-Eyes Restrict, Chimera the Illusion Beast, Cornfield Coatl, Dark-Eyes
 //! Illusionist Faceless Mage, Mirror Swordknight), Creator God (Holactie the Creator of Light) and Wyrm (Metaphys Armed Dragon,

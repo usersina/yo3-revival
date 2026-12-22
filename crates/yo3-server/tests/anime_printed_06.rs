@@ -1,4 +1,4 @@
-//! Scenario tests for the sixth group of the anime's printed cards (rows 4848-5205 of engine/added/cards.tsv): the Fortune
+//! Scenario tests for the sixth group of the anime's printed cards (rows 4848-5205 of engine/added): the Fortune
 //! Fairies, the Fossil Fusion family, and the cards from "Full Moon Mirror" to "Goddess Skuld's Oracle". Each through the
 //! real core with both seats' client models checked after every step (`duelcheck::scenario`). Texts: the printed ones
 //! (anime cards off) from the pinned official database; an anime version is tested with anime cards on.

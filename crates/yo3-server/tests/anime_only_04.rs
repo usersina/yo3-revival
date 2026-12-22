@@ -1,4 +1,4 @@
-//! Anime-only cards, group 4 (rows 5334-5366 of engine/added/cards.tsv): Noah Kaiba's, Zigfried von Schroeder's, Solomon
+//! Anime-only cards, group 4 (rows 5334-5366 of engine/added): Noah Kaiba's, Zigfried von Schroeder's, Solomon
 //! Muto's and Vivian Wong's cards. These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap here is Set first (a Trap cannot be

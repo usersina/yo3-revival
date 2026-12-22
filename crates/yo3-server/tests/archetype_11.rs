@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 11 (rows 6684-6694 of engine/added/cards.tsv): the printed cards of the Thunder Dragons (with
+//! DM/GX/5D's archetype batch 11 (rows 6684-6694 of engine/added): the printed cards of the Thunder Dragons (with
 //! the game's own Thunder Dragon and Thunder Kid). Printed cards, so every duel plays with the anime versions off
 //! (`Scenario::start_field`); each effect goes through the real core with both seats' client models checked after every step
 //! (`duelcheck::scenario`).

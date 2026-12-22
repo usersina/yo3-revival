@@ -1,4 +1,4 @@
-//! Post-5D's batch 7 (engine/added/cards.tsv, "Post-5D's batch 7: Prediction Princess (Aura, ARC-V)"): Aura's Prediction
+//! Post-5D's batch 7 (engine/added, "Post-5D's batch 7: Prediction Princess (Aura, ARC-V)"): Aura's Prediction
 //! Princesses, Flip monsters that bring the Ritual Monster Tarotrei and its Ritual Spells. Printed cards: anime off
 //! (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after each step.
 //! Covered: each Flip effect (Arrowsylph, Crystaldine, Coinorma, Petalelf, Astromorrigan, Bibliomuse), Tarotrei's Ritual

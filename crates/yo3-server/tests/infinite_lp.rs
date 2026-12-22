@@ -30,7 +30,7 @@ const GRANEL: u16 = 9265; // the anime Meklord Emperor Granel ∞: its original 
 const SHADOW_SPELL: u16 = 4675; // -700 ATK
 const AXE_OF_DESPAIR: u16 = 4310; // +1000 ATK
 const MEGAMORPH: u16 = 4663; // with more LP than the opponent: half the original ATK
-// Added cards (engine/added/cards.tsv) that pay, set or compare LP:
+// Added cards (engine/added) that pay, set or compare LP:
 const CYBERNETIC_FUSION_SUPPORT: u16 = 10982; // pay half your LP
 const DARK_ELEMENT: u16 = 5049; // pay half your LP: a Gate Guardian from the hand
 const GATE_GUARDIAN: u16 = 4380;

@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 20 (rows 6940-6970 of engine/added/cards.tsv): Silent Swordsman and Silent Magician (the base
+//! DM/GX/5D's archetype batch 20 (rows 6940-6970 of engine/added): Silent Swordsman and Silent Magician (the base
 //! monsters and their Zero forms), B.E.S., Nephthys and Machina. These are printed cards: anime versions off. Each effect goes
 //! through the real core with both seats' client models checked after every step (`duelcheck::scenario`); neither player has
 //! a Battle Phase in turn 1, so team 0's attacks wait for turn 3.

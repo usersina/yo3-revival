@@ -1,4 +1,4 @@
-//! Batch 50, group 2 (rows 7794-7894 of engine/added/cards.tsv): printed cards that work with one of the game's archetypes
+//! Batch 50, group 2 (rows 7794-7894 of engine/added): printed cards that work with one of the game's archetypes
 //! without being in it, here the GX ones: HERO (Vision Fusion, Vision Release, Mask Charge, Fusion Destiny, Favorite Hero,
 //! Magistery Alchemist), Crystal Beast (Rainbow Bridge, Rainbow Bridge of Salvation, Rainbow Bridge of the Heart), Volcanic
 //! (Fire Ejection), Allure Queen (Allure Palace, Allure Dance), Gladiator Beast (Test Bear), Frog (Tradetoad), Silent

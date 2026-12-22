@@ -1,4 +1,4 @@
-//! Batch 46 (rows 7767-7774 of engine/added/cards.tsv): the eight cards earlier batches' tests found they could not summon
+//! Batch 46 (rows 7767-7774 of engine/added): the eight cards earlier batches' tests found they could not summon
 //! without them: the ABC-Dragon Buster line (A-Assault Core, B-Buster Drake, C-Crush Wyvern, ABC-Dragon Buster), Punishment
 //! Dragon (the partner of Judgment Dragon: Twilight Twin Dragons and Enlightenment Dragon name it), and the Ritual Spells and
 //! partner of two Ritual lines (Light and Darkness Ritual of Black Luster Soldier - Soldier of Light and Darkness and Skull

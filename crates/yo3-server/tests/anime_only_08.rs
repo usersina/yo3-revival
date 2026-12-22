@@ -1,4 +1,4 @@
-//! Anime-only cards, group 8 (rows 5467-5516 of engine/added/cards.tsv): Jaden Yuki's cards. These cards exist only in
+//! Anime-only cards, group 8 (rows 5467-5516 of engine/added): Jaden Yuki's cards. These cards exist only in
 //! the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real
 //! core with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the anime ones.
 //! Every Trap and every Quick-Play Spell answering the opponent is Set first, and neither player has a Battle Phase in

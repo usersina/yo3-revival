@@ -1,4 +1,4 @@
-//! DM/GX/5D's support cards that name one of the game's cards, batch 40 (rows 7575-7606 of engine/added/cards.tsv): the cards
+//! DM/GX/5D's support cards that name one of the game's cards, batch 40 (rows 7575-7606 of engine/added): the cards
 //! of Black Luster Soldier (Super Soldier Shield, Super Soldier Synthesis, Dragon Master Magia), Gate Guardian (Labyrinth
 //! Heavy Tank, Riryoku Guardian, Prey of the Jirai Gumo), Magician of Faith, Max Metalmorph and Metalmorph (Zoa, Metal
 //! Illusionist), Thousand-Eyes Restrict and Relinquished (Golden-Eyes Idol), Lord of D., Chimera, Jinzo (Psychic Bounder,

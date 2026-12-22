@@ -1,4 +1,4 @@
-//! Scenario tests for the fourteenth group of the anime's printed cards (rows 4848-5205 of engine/added/cards.tsv): the
+//! Scenario tests for the fourteenth group of the anime's printed cards (rows 4848-5205 of engine/added): the
 //! T.G. cards, the Legendary Dragon cards (The Claw of Hermos, The Eye of Timaeus, The Fang of Critias and what they
 //! summon), the Toon support, and a few others from "T.G. Hyper Librarian" to "Totem Pole". Each through the real core
 //! with both seats' client models checked after every step (`duelcheck::scenario`). Texts: the printed ones (anime cards

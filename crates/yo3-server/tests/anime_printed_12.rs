@@ -1,4 +1,4 @@
-//! Scenario tests for the twelfth group of the anime's printed cards (rows 4848-5205 of engine/added/cards.tsv): from
+//! Scenario tests for the twelfth group of the anime's printed cards (rows 4848-5205 of engine/added): from
 //! "Red-Eyes Spirit" to "Singularity Fiend". Each through the real core with both seats' client models checked after
 //! every step (`duelcheck::scenario`). Texts: the printed ones (anime cards off) from the pinned official database; an
 //! anime version is tested with anime cards on.

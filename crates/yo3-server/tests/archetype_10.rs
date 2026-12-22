@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 10 (rows 6652-6683 of engine/added/cards.tsv): the printed cards of the Monarchs (Tribute
+//! DM/GX/5D's archetype batch 10 (rows 6652-6683 of engine/added): the printed cards of the Monarchs (Tribute
 //! Summon support), Karakuri and Jinzo. They are printed cards, so every duel plays with the anime versions off
 //! (`Scenario::start_field`). Each effect goes through the real core with both seats' client models checked after every step
 //! (`duelcheck::scenario`).

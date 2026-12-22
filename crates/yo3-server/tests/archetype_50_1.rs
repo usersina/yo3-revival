@@ -1,4 +1,4 @@
-//! Batch 50, group 1 (rows 7794-7894 of engine/added/cards.tsv: the printed cards that work with one of the game's archetypes
+//! Batch 50, group 1 (rows 7794-7894 of engine/added: the printed cards that work with one of the game's archetypes
 //! without being in it): 18 cards, chosen as the signature cards of their archetype (Sage, Master, Beacon of White, Deep-Eyes,
 //! The Black Stone of Legend, Obliterate!!!, Obliterate!!! Blaze, King's Sarcophagus, Erebus, Priestess), a seeded 30% sample
 //! (`random.Random(50)`: Majesty with Eyes of Blue, Cards of the Red Stone, Paladin of Dark Dragon, Tessera, Skilled Red

@@ -1,4 +1,4 @@
-//! Anime-only cards, group 29 (rows 6151-6179 of engine/added/cards.tsv): Z-one's, Atticus Rhodes', Crow Hogan's, Ghost's,
+//! Anime-only cards, group 29 (rows 6151-6179 of engine/added): Z-one's, Atticus Rhodes', Crow Hogan's, Ghost's,
 //! Jack Atlas' and Marco's cards (and the 5D's duelists after them down to Vizor). These cards exist only in the anime, so
 //! every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both
 //! seats' client models checked after every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap is Set

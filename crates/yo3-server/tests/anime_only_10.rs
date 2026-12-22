@@ -1,4 +1,4 @@
-//! Anime-only cards, group 10 (rows 5552-5584 of engine/added/cards.tsv): Lyman Banner's and Sartorius' cards (the Alchemy
+//! Anime-only cards, group 10 (rows 5552-5584 of engine/added): Lyman Banner's and Sartorius' cards (the Alchemy
 //! Beasts and the spells that bring them, the Processes and the Helios cards; the Arcana Force spells, the tarot and the
 //! fortune-telling). These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after

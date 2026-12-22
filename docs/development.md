@@ -380,7 +380,7 @@ system behaves (making extra objects, swapping who acts, wrapping its calls):
 ## Add a card the game never had
 
 Since #75 the server can add cards after the game's own (the first: Shooting Quasar Dragon): `task cards:find -- NAME`
-checks a card fits (its kind, its stats, its script's mechanics), `task cards:add -- NAME --note TEXT` writes both
+checks a card fits (its kind, its stats, its script's mechanics), `task cards:add -- NAME --group GROUP --note TEXT` writes both
 tables and runs the generators, then a scenario test per effect, `task check:added` and a live check. The whole
 procedure, batches, testing, pictures and how the cards reach the game: [Adding cards](added-cards.md).
 

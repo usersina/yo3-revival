@@ -1,4 +1,4 @@
-//! Anime-only cards, group 13 (rows 5619-5657 of engine/added/cards.tsv): Brron, Mad King of Dark World's, Mad Dog's, Adrian
+//! Anime-only cards, group 13 (rows 5619-5657 of engine/added): Brron, Mad King of Dark World's, Mad Dog's, Adrian
 //! Gecko's and Yubel's cards (Darkness Half, the Sinister Doctrines and Wicked Canon, the Slimes, the Cloud cards, the
 //! Forbidden One cards, Fog King's Royal Sword). These cards exist only in the anime, so every duel plays with anime cards on
 //! (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models checked after every

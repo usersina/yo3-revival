@@ -1,4 +1,4 @@
-//! Batch 51, group 4 (rows 7997-8024 of engine/added/cards.tsv: printed cards in no archetype): 14 cards. The signature
+//! Batch 51, group 4 (rows 7997-8024 of engine/added: printed cards in no archetype): 14 cards. The signature
 //! cards of this slice (Serene Psychic Witch, Hushed Psychic Cleric, ESP Amplifier, Brain Hazard, Safe Zone, The Suppression
 //! Pluto, The Supremacy Sun, Debunk), a seeded 30% sample (`random.Random(51)`: Soundproofed, Sealing Ceremony of Mokuton,
 //! Feedback Warrior, Key Man the Key Warrior, Tenshin, Harmonic Waves) and the Level-changing cards, whose result is a

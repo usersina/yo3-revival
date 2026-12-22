@@ -1,4 +1,4 @@
-//! Post-5D's batch 4 (engine/added/cards.tsv, "Post-5D's batch 4: Speedroid and Windwitch (Yugo and Rin, ARC-V)"): Yugo's
+//! Post-5D's batch 4 (engine/added, "Post-5D's batch 4: Speedroid and Windwitch (Yugo and Rin, ARC-V)"): Yugo's
 //! Speedroids and Hi-Speedroids with the Clear Wing dragons, and Rin's Windwitches. Printed cards: anime off
 //! (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after each step.
 //! Covered: the Speedroids' summons and searches (Terrortop, Taketomborg, Double Yoyo, Horse Stilts, Red-Eyed Dice's

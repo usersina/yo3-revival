@@ -1,4 +1,4 @@
-//! Anime-only cards, group 16 (rows 5730-5764 of engine/added/cards.tsv): Camula's, Dr. Eisenstein's, Harrington Rosewood's,
+//! Anime-only cards, group 16 (rows 5730-5764 of engine/added): Camula's, Dr. Eisenstein's, Harrington Rosewood's,
 //! Jim Crocodile Cook's, Jean-Louis Bonaparte's and Maitre' D's cards. These cards exist only in the anime, so every duel plays
 //! with anime cards on (`Scenario::start_anime_field`). Each effect goes through the real core with both seats' client models
 //! checked after every step (`duelcheck::scenario`); the texts are the anime ones. Every Trap and every Quick-Play Spell

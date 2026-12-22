@@ -1,4 +1,4 @@
-//! Post-5D's batch 11 (engine/added/cards.tsv, "Post-5D's batch 11: Flower Cardian (ARC-V)"): the Flower Cardians, a deck
+//! Post-5D's batch 11 (engine/added, "Post-5D's batch 11: Flower Cardian (ARC-V)"): the Flower Cardians, a deck
 //! of hanafuda cards that draw and show, and their Spells and Trap. Printed cards: anime off (`Scenario::start_field`).
 //! Each scenario runs the real core and compares both clients' boards after each step. Covered: the draw-and-show of Flower
 //! Cardian Pine (a Flower Cardian kept, anything else sent away), the summons by condition (Cherry Blossom, Zebra Grass)

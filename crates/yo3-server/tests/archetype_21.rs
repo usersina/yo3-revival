@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 21 (rows 6971-7006 of engine/added/cards.tsv): Contrast HERO, Destiny HERO, Elemental HERO
+//! DM/GX/5D's archetype batch 21 (rows 6971-7006 of engine/added): Contrast HERO, Destiny HERO, Elemental HERO
 //! (the Neos Fusion Monsters, Core, the Wingmen and the support) and Evil HERO. These are printed cards: anime versions off.
 //! Each effect goes through the real core with both seats' client models checked after every step (`duelcheck::scenario`);
 //! neither player has a Battle Phase in turn 1, so team 0's attacks wait for turn 3. Fusion Monsters are made as the players

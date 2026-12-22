@@ -1,4 +1,4 @@
-//! Cards that give the older decks more to do (rows 8150-8193 of engine/added/cards.tsv, 2026-12-17): tribute and God plays,
+//! Cards that give the older decks more to do (rows 8150-8193 of engine/added, 2026-12-17): tribute and God plays,
 //! Normal Summons that bring a partner, Chaos and Dragon revivals, Synchro Monsters any deck can make, and answers from the
 //! hand or the field. Each effect goes through the real core with both seats' client models checked after every step.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};

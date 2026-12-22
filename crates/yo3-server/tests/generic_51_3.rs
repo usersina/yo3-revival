@@ -1,4 +1,4 @@
-//! Batch 51, group 3 (rows 7973-7996 of engine/added/cards.tsv: the printed cards of the era in no archetype): 17 cards, chosen as
+//! Batch 51, group 3 (rows 7973-7996 of engine/added: the printed cards of the era in no archetype): 17 cards, chosen as
 //! the signature cards (Maxx "C" and Droll & Lock Bird, the hand traps; Psychic Nightmare and Vortex the Whirlwind, the Synchros;
 //! The Grand Jupiter, The Blazing Mars, The Despair Uranus, The Tripper Mercury, Queen Butterfly Danaus, Chaos Hunter), the Token
 //! maker (Division, in its printed and its anime version), a seeded 30% sample (`random.Random(51)`: Psi-Blocker, Esper Girl,

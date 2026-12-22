@@ -1,4 +1,4 @@
-//! Archetype batch 6 (rows 6544-6567 of engine/added/cards.tsv): Watt, Harpie and Kairyu-Shin. Printed cards, so every duel
+//! Archetype batch 6 (rows 6544-6567 of engine/added): Watt, Harpie and Kairyu-Shin. Printed cards, so every duel
 //! plays with anime cards off (`Scenario::start_field`); each effect goes through the real core with both seats' client
 //! models checked after every step. Team 0's attacks wait for turn 3.
 //! Covered: the cards the per-card fuzz flagged, the signature cards (Wattcobra, Wattuna, Wattkyuki, Wattkingdom, Wattrain,

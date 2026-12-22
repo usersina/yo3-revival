@@ -1,4 +1,4 @@
-//! Anime-only cards, group 9 (rows 5517-5551 of engine/added/cards.tsv): Chazz Princeton's cards (the Ojama Union Beetles, the
+//! Anime-only cards, group 9 (rows 5517-5551 of engine/added): Chazz Princeton's cards (the Ojama Union Beetles, the
 //! Ojama Spells and Traps, the Level Monsters' Spells, the White Knights and his Equip and Continuous cards). These cards
 //! exist only in the anime, so every duel plays with anime cards on (`Scenario::start_anime_field`). Each effect goes through
 //! the real core with both seats' client models checked after every step (`duelcheck::scenario`); the texts are the anime ones.

@@ -1,4 +1,4 @@
-//! Archetype batch 8 (rows 6590-6625 of engine/added/cards.tsv): the Cyber Dragon family (Core, Drei, Herz, Nachster, Vier,
+//! Archetype batch 8 (rows 6590-6625 of engine/added): the Cyber Dragon family (Core, Drei, Herz, Nachster, Vier,
 //! Jormungardr, Pharos, Revolution Cyber Dragon, Cyber End Dragon the Decisive Strike Dragon, Cyber Eternity Dragon), the
 //! Cyber Angels (Izana, Natasha, Vrash) and the Cyberdark cards (Cannon, Claw, Chimera, Wurm, Inferno, Invasion, Realm,
 //! Cyberdarkness Dragon, Cyberdark End Dragon). Printed cards: anime off (`Scenario::start_field`).

@@ -1,4 +1,4 @@
-//! Batch 49 (rows 7791-7793 of engine/added/cards.tsv): the cards an imported Blue-Eyes deck needed that no rule had brought.
+//! Batch 49 (rows 7791-7793 of engine/added): the cards an imported Blue-Eyes deck needed that no rule had brought.
 //! The White Stone of Ancients supports "Blue-Eyes" without being one (no set code, no game card named in quotes); The Melody
 //! of Awakening Dragon and Dragon Revival Rhapsody are in no archetype. Printed cards, anime off (`Scenario::start_field`).
 //! Covered: every effect: the Stone's End Phase summon and its banish to recover a Blue-Eyes, the Melody's discard and two

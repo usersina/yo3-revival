@@ -1,4 +1,4 @@
-//! Batch 50, group 4 (rows 7794-7894 of engine/added/cards.tsv): printed cards that work with the Meklord, Power Tool, Gem-Knight,
+//! Batch 50, group 4 (rows 7794-7894 of engine/added): printed cards that work with the Meklord, Power Tool, Gem-Knight,
 //! Laval, Ice Barrier, Evolution Pill, Six Samurai and Magnet Warrior archetypes without being in them. Printed cards, anime off
 //! (`Scenario::start_field`), each effect through the real core with both seats' client models checked after every step.
 //! The Six Shinobi was left out of the batch: it needs 6 "Six Samurai" monsters with different Attributes, more than the client's

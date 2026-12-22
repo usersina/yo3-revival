@@ -1,4 +1,4 @@
-//! DM/GX/5D's support batch 38 (rows 7511-7542 of engine/added/cards.tsv): the printed cards that name the game's
+//! DM/GX/5D's support batch 38 (rows 7511-7542 of engine/added): the printed cards that name the game's
 //! "Dark Magician" (Dark Magical Circle, Eternal Soul, Bond Between Teacher and Student, Magician of Dark Illusion, Magician's
 //! Robe and Rod, Illusion Magic, Dark Magic Expanded, Inheritance, Twin Burst, Talisman, Mirror Force, Magicians' Souls and
 //! Combination, Timaeus, the Chaos Magicians...) and the first Gaia the Dragon Champion cards (Sky Galloping Gaia, Curse of

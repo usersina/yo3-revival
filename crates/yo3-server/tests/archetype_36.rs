@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 36 (rows 7459-7478 of engine/added/cards.tsv): the T.G. cards (T.G. Token, Shooting Star Dragon
+//! DM/GX/5D's archetype batch 36 (rows 7459-7478 of engine/added): the T.G. cards (T.G. Token, Shooting Star Dragon
 //! T.G. EX, All Clear, Booster Raptor, Close, Glaive Blaster, Limiter Removal, Mighty Striker, Over Dragonar, Rocket Salamander,
 //! Screw Serpent, Star Guardian, Tank Grub), Timelord Progenitor Vorpgate and the Cubic cards (Crimson Nova Trinity the Dark Cubic
 //! Lord, Cubic Ascension, Causality, Dharma, Duza the Meteor Cubic Vessel, Unification of the Cubic Lords).

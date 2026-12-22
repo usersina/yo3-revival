@@ -1,4 +1,4 @@
-//! Batch 48 (rows 7787-7790 of engine/added/cards.tsv): the DM/GX/5D cards of a kind the client lacks, each shown as one it
+//! Batch 48 (rows 7787-7790 of engine/added): the DM/GX/5D cards of a kind the client lacks, each shown as one it
 //! has while the engine, which reads the database, plays the real one (`tools/engine/added-cards.py`'s `shown_type`): Blue-Eyes
 //! Toon Ultimate Dragon (a Toon Fusion, shown as a Fusion), Blackwing - Sudri the Phantom Glimmer and its Phantom Glimmer
 //! Token (a Tuner Token, shown as a Token) and Big Bang Dragon Blow (the anime's Fusion of The Claw of Hermos, an Equip

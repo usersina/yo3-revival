@@ -1,4 +1,4 @@
-//! Post-5D's batch 1 (engine/added/cards.tsv, "Post-5D's batch 1: Frightfur (Sora, ARC-V)"): Sora's Fluffals, Edge Imps
+//! Post-5D's batch 1 (engine/added, "Post-5D's batch 1: Frightfur (Sora, ARC-V)"): Sora's Fluffals, Edge Imps
 //! and Frightfurs, with Toy Vendor, Suture Rebirth and Fusion Fright Waltz. Printed cards: anime off
 //! (`Scenario::start_field`). Each scenario runs the real core and compares both clients' boards after each step.
 //! Covered: the deck's searches (Fluffal Dog, Owl, Bear, Frightfur Patchwork), each way it Fusion Summons (Polymerization,

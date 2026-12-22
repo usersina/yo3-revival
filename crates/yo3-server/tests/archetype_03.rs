@@ -1,4 +1,4 @@
-//! Archetype batch 3 (rows 6456-6477 of engine/added/cards.tsv): Blue-Eyes (the Dragons, Fusion, Synchro and Ritual Monsters, Heart of
+//! Archetype batch 3 (rows 6456-6477 of engine/added): Blue-Eyes (the Dragons, Fusion, Synchro and Ritual Monsters, Heart of
 //! the Blue-Eyes), Battleguard and Exodia (the Legendary Defender, the two Incarnates, True Exodia). Printed cards, anime off
 //! (`Scenario::start_field`); each effect goes through the real core with both seats' client models checked after every step.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};

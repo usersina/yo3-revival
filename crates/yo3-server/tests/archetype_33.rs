@@ -1,4 +1,4 @@
-//! DM/GX/5D's archetype batch 33 (rows 7356-7389 of engine/added/cards.tsv): the Fishborg cards (Archer, Doctor, Harpooner,
+//! DM/GX/5D's archetype batch 33 (rows 7356-7389 of engine/added): the Fishborg cards (Archer, Doctor, Harpooner,
 //! Launcher, Planter), the Dragunity cards (Arma Gram, Couse, Divine Lance, Divine Wind, Draft, Falchion, Glow, Guisarme,
 //! Knights Areadbhair, Areus, Ascalon, Gormfaobhar and Luin, Legatus, Legion, Oubliette, Quirinus, Remus, Senatus, Whirlwind),
 //! Majestic Absorption, Majestic Mirage and Shooting Majestic Star Dragon, and the Reptilianne cards (Coatl, Lamia, Melusine,

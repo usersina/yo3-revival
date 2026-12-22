@@ -1,4 +1,4 @@
-//! More plays for the older decks, second part (rows 8194-8212 of engine/added/cards.tsv, 2026-12-17): the Magician Girls, the
+//! More plays for the older decks, second part (rows 8194-8212 of engine/added, 2026-12-17): the Magician Girls, the
 //! Dinosaurs' and Insects' newer cards, and ten staples. Each effect goes through the real core with both seats' client
 //! models checked after every step.
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};

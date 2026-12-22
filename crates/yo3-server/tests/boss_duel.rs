@@ -1,4 +1,4 @@
-//! EDOPro's Boss Duel cards and the cards added with them (rows 8213-8257 of engine/added/cards.tsv, 2026-12-18): Monster
+//! EDOPro's Boss Duel cards and the cards added with them (rows 8213-8257 of engine/added, 2026-12-18): Monster
 //! Replace, Silent Swordsman LV0, Fit of Rage (an Equip Trap the client shows as a Continuous Trap), Quick Summon's anime
 //! version, and the boss monsters whose ATK is beyond the client's rows (Don Thousand's, "?" in a list, the engine's number
 //! on the field). Each goes through the real core with both seats' client models checked after every step.
