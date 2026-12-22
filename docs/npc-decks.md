@@ -48,16 +48,26 @@ Revival Season's 2011 limits. It plays while both Boosters groups are off, and w
 | Antinomy | 1, 2, 3 | Genex; Karakuri; Karakuri with Machina Fortress |
 | Aigami (Diva) | 1, 2, 3 | Dark beatdown with Steelswarm; Steelswarm; Steelswarm Monarchs with Dark Armed Dragon |
 | Akiza Izinski | 3 | Plants and Black Rose Dragon |
+| Seto Kaiba, Joey Wheeler | 3 | Blue-Eyes with Crush Card Virus; Red-Eyes; both with strong Level 4 monsters |
+| Maximillion Pegasus | 3 | Toons with regular attackers beside them |
+| Yami Bakura | 3 | Dark Necrofear, Caius and Dark Armed Dragon |
+| Chazz Princeton | 3 | X-Head Cannon and Armed Dragons |
+| Hell Kaiser | 3 | Cyber Dragons, Power Bond and Machina Fortress |
+| Vellian Crowler | 3 | Ancient Gears with Geartown |
+| Weevil Underwood | 3 | Insects and Doom Dozer |
+| Paradox | 3 | Malefics and Beast King Barbaros with Malefic World |
 
 The Valkyries, T.G. and Cubic monsters are added cards, so those three characters play a theme of the era close to
-theirs, without their ace. Yami Yugi, Seto Kaiba, Joey, Mai, Yami Bakura, Chazz, Alexis, Hell Kaiser and Jack play the
-client's own level 3 preset instead, Konami's deck of the time.
+theirs, without their ace. Yami Yugi, Mai, Alexis and Jack play the client's own level 3 preset instead, Konami's deck of the time.
 
 Measured in the 2011 game (`YO3_BENCH_MODE=2011`, 8 duels against each of the four presets, 2026-12-22), levels 1, 2 and 3:
 Zigfried 0.75, 0.91, 0.94; Antinomy 0.80, 0.88, 0.98; Aigami 0.78, 0.84, 0.86; level 3 alone: Greiger 0.95, Akiza 0.94,
 Aporia 0.92, Primo 0.92, Rex Goodwin 0.80. Rex Goodwin's and Greiger's level 2 scored 0.55 each and were rebuilt with two
-Immortals and stronger Level 4 monsters; the new lists, and the other characters' level 3 with their stand-ins, are not
-measured yet.
+Immortals and stronger Level 4 monsters: 0.78 and 0.83 (0.73 and 0.77 with the printed cards, 0.66 and 0.72 with the
+anime ones). Then every level 3 (4 duels against each preset): eight scored below 0.60 and got a 2011 deck, with Seto
+Kaiba (0.62, 1 of 4 against the starter deck). At 8 duels: Joey 0.97 (from 0.56), Weevil 0.97 (0.41), Yami Bakura 0.94
+(0.56), Seto Kaiba 0.92, Pegasus 0.92 (0.50), Chazz 0.92 (0.47), Crowler 0.91 (0.59), Hell Kaiser 0.84 (0.59), Paradox
+0.83 (0.50), each its character's hardest level. The lowest left are Yubel 0.62 and Luna, Odion and Roman Goodwin 0.66.
 
 Stand-ins for the other decks are in `engine/added/native.tsv`. Mark a row `checked` when you pick them by hand: a card
 that works without its archetype (removal, a battle Trap, a good Level 4) beats one that shares a name or Type and does
