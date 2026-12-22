@@ -8,12 +8,41 @@ Each layer catches what the others can't. Run them in this order; don't call a l
 | --- | --- | --- |
 | [Check](#check) | broken rules: collections, names, weights, wrists, arm line, hands, the face's kind | the panel's Check; the export runs it |
 | [The part checks](#the-part-checks) | per exported piece: budgets, pictures, UVs, motion, the picker's frame | `task models:check -- PIECE.glb`; the export runs them |
+| [The eyes in motion](#the-eyes-in-motion) | an eyeball held off its place, wandering, or coming through the skin | `task models:eyes -- FILE.blend` |
 | [Compare with game](#compare-with-game) | Blender showing something the game won't (a tool bug, a view leak) | `task models:match -- FILE.blend` |
 | [The see-through test](#the-see-through-test) | holes: the scene behind showing through the head or between pieces | `task models:seethrough` |
 | [Clipping](#clipping) | hands and forearms going into the head or torso in the game's motion | `tools/models/clipping.blender.py` |
 | [Sheets from every angle](#sheets-from-every-angle) | shapes, gaps, floating pieces seen from the side or below | headless renders |
 | [Against the game's own](#against-the-games-own) | whether a quirk is ours or the game's | the same shots and numbers on the Pegasus sandbox |
 | [Live](#live-in-the-game) | the real client | a dev server and the headless client |
+
+## When something looks off
+
+The method that worked on Dartz, after several rounds of fixing by eye that didn't (2026-12-22):
+
+1. **Name the shot.** Find the set and frame of the screenshot and render that spot large, 900 pixels or more across the part.
+   What is wrong at the picker's size is rarely what it first looks like.
+2. **Find what is there.** Cast the camera's ray through the pixel: which mesh, which face, painted what. A "hole" may be a dark
+   wall, a "shadow" a gap.
+3. **Put the same number on Pegasus and Yami Yugi**: a distance, an angle, a thickness, a count, over **all 53 sets** and not at
+   rest ([their files](setup.md#study-the-games-own-characters)). If they have it too, it is how the game draws: leave it. If not,
+   their number is the target.
+4. **Look for the cause in this order: joints and weights, then shape, then paint.** Paint only hides a rigging fault from one
+   angle.
+5. **Change one thing on a scratch copy**, measure all sets again, and look at the same shot, the other side, eyes closed. If it
+   does something odd anywhere, drop it; don't fix the fix.
+6. **Back up, apply, export, and look in the real game** before calling it done.
+
+What each complaint turned out to be:
+
+| It looked like | It was | Page |
+| --- | --- | --- |
+| A black slab beside the iris | The eye joints holding a mirrored left eye 1.3 units off | [Faces](faces.md#faces-that-move) |
+| White on the cheek beside the eye | The eyeball's outer edge through the skin, in motion only | [below](#the-eyes-in-motion) |
+| Skin-coloured blocks inside the eye | A ring of the eyeball mapped to the forehead, hidden on the game's own | [Faces](faces.md#how-the-games-faces-are-built) |
+| A twisted sleeve | The elbow's weights blended over too long a stretch | [The character file](character-file.md) |
+| A card drifting from the hand | A hand modelled sagging at the wrist | [The character file](character-file.md) |
+| A hole in the hair | Background between a front lock and the forehead | [Heads and hair](heads-and-hair.md) |
 
 ## Check
 
@@ -37,6 +66,25 @@ rule, each with its fix. What Dartz's export showed, and what each means:
 | `face … vertices follow the eye, lid, brow or jaw joints` | WARN | Expected for a rigged face; wrong for a painted one ([faces](faces.md#two-kinds-of-face)) |
 | `animation a layer on the game's motion for the donor's bones …` | PASS | Your motion on the arms, head or hips: a change on the game's keys ([motion of your own](pieces.md#motion-of-your-own)) |
 | `materials N materials` | WARN | Each material is a mesh and a picture the game loads |
+
+## The eyes in motion
+
+```bash
+task models:eyes -- FILE.blend                          # measure; exit 1 on a FAIL
+task models:eyes -- FILE.blend --fix REPAIRED.blend     # a repaired copy, measured again; FILE is never changed
+```
+
+`tools/models/eyes.blender.py` follows the eyeballs through all 53 sets, five frames each, against the head:
+
+| Number | Limit | Yami Yugi | Pegasus | Dartz before | Dartz now |
+| --- | --- | --- | --- | --- | --- |
+| `twins`: the left eye's usual place against the right's, mirrored | 0.5 | 0.11 | one eye | **1.16** | 0.05 |
+| `stray`: the most an eye leaves its usual place (right, left) | 0.9 | 0.78, 0.78 | 0.55 | 0.62, 0.42 | 0.40, 0.19 |
+| `through`: sets where it shows through the skin (right, left) | 0 | 0, 0 | 0 | **32**, 0 | 0, 0 |
+
+Run it as soon as a face is rigged, and always after mirroring one. `--fix` repairs the joints' offset, the stray and the points
+coming through; look at the eyes close up afterwards. It works on the game's own files too (`task models:game`). A painted face has
+nothing to measure.
 
 ## Compare with game
 
@@ -110,8 +158,8 @@ row, or the reference in another colour on top. Useful extras:
 
 Before fixing a quirk, run the same test on the [Pegasus sandbox](setup.md#study-the-games-own-characters): the same shots, the same
 close-ups, the same numbers. If the original shows it (the dark inner corner of an eye from the side), it is how the game draws;
-leave it. Numbers worth comparing: how far each eye slides off the head over the 53 sets (Dartz's right eye 1.1, Pegasus's 1.0),
-holes per shot, triangles, the nose's lead.
+leave it. Numbers worth comparing: [the eyes'](#the-eyes-in-motion), a bent sleeve's thickness at the elbow (Pegasus 9.9 and 8.9,
+Dartz 9.4 and 8.9), the card's distance from the fingers, holes per shot, triangles, the nose's lead.
 
 ## Live in the game
 

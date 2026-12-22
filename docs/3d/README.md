@@ -20,8 +20,10 @@ faces. Anything made for a character can also become an item players wear.
 3. **Start the character's file** (`task models:new -- --npc NAME`): [the character file](character-file.md).
 4. **Work in Blender, in the game view** ([game view](game-view.md)): the shape first, then how it moves, then the paint
    ([the three layers](#the-three-layers)). Check until no FAIL; look at the Picker and the cut-ins.
-5. **Prove it, then export**: Compare with game, the see-through test, then `task models:character`
+5. **Prove it, then export**: the eyes in motion, the see-through test, Compare with game, then `task models:character`
    ([checking](checking.md), [export](export.md)).
+6. **Something looks off?** Measure it on the game's own characters before touching it:
+   [the method](checking.md#when-something-looks-off).
 
 ## The pages
 
@@ -58,6 +60,9 @@ painted costs both again.
 
 - **The game's own characters are the baseline.** Measure against them (Pegasus, Yami Yugi: [setup](setup.md#study-the-games-own-characters)).
   If the original shows a quirk (Pegasus's eye from the side), it is how the game draws; don't force a fix that warps something else.
+- **Measure in motion, and fix the cause.** Most of what looked like bad modelling on Dartz was the rig: an eye the joints held 1.3
+  units off, an elbow that pinched, a hand that sagged from its card. None of it shows in the rest pose, and painting over it made
+  it worse each time ([the method](checking.md#when-something-looks-off)).
 - **Blender is the source of truth, and the game view must match the game.** `task models:match` proves it shot by shot; when it
   doesn't match, the tool is wrong, not your eyes ([two tool bugs found that way](limitations.md#tool-bugs-found-and-fixed)).
 - **Start from what works.** A game head reshaped to the character beat every hand-built or generated head ([Dartz](dartz.md#how-the-face-was-made)).

@@ -46,6 +46,9 @@ The owner may have Blender open with the MCP add-on ("MCP for Blender", listenin
 
 ## Proving it
 
+- **Take the target number from Pegasus and Yami Yugi first**, over all 53 sets ([the method](checking.md#when-something-looks-off)).
+  An owner's "still broken" twice about one spot means the cause is elsewhere: stop adjusting and measure.
+- A test that finds a fault must also pass the game's own characters and the fixed file, or it isn't measuring the fault.
 - Numbers beside pictures: distances to the reference, triangles turned over, hole counts, a comparison's percentages.
 - When Blender and the game disagree, find out which is wrong before fixing the model ([checking](checking.md#compare-with-game)).
 - Report what you didn't check, and what you found that you couldn't fix.

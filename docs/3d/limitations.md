@@ -26,8 +26,8 @@ Accepted, because the game does the same or the cost of a fix is worse:
 | Quirk | Why it stays |
 | --- | --- |
 | A `yo3_width` other than 1.0 moves a disk or a cuff by a few pixels in Blender's view | The game widens the skeleton before posing it, Blender the posed figure. The check warns; model the build in the mesh and keep 1.0. |
-| From the side, an eye's inner corner shows a dark wedge | The game's Pegasus shows the same: it is the dark planes inside the lid. Bringing the eyeballs forward pushed them through the skin |
-| Eyes slide a little in the cut-ins | The eye joints turn them about the game's pivots; Dartz's right eye slides 1.1 units at most, Pegasus's own 1.0 |
+| From the side, an eye's inner corner shows a thin dark line | The game's Pegasus shows the same: it is the dark planes inside the lid. A slab as wide as the iris is a fault ([the eyes in motion](checking.md#the-eyes-in-motion)) |
+| Eyes slide a little in the cut-ins | The eye joints turn them about the game's pivots; Yami Yugi's leave their usual place by 0.8 at most, Pegasus's by 0.6 |
 | Background between hanging hair locks and the cheek, neck or shoulder | Hair design: separate locks. The head itself is closed ([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)) |
 | The part check warns about UVs past 0–1 on a face started from a game head | The game's own face uses them |
 | After a change to the body's motion, the cape and hair swing in Blender as before until the next export and `task models:motion` | Blender's swing is made from the figure installed for the character; the game bakes it from the changed motion ([pieces](pieces.md#motion-of-your-own)) |
@@ -45,8 +45,10 @@ So nobody has to try them again:
 | The designer's 3D model as the head | It has no skull under its hair, and its pieces overlap the face's edges; it was the reference for the face's proportions instead |
 | Remapping each face triangle to one flat colour | Lost the ink lines, which come from triangles straddling a swatch's edge; the colours were repainted in place instead |
 | Recolouring the game's iris | Its drawn iris sits low in the opening; Dartz's irises were drawn new, up under the lid |
-| Bringing the eyeballs forward to hide the inner-corner wedge | Parts poked through the skin beside the nose; the wedge is the game's own |
-| An inner hair curtain behind the locks | Changed nothing (the gaps are in front of it) and needs two layers to be seen from inside |
+| Bringing the eyeballs forward to hide the inner-corner wedge | Parts poked through the skin beside the nose; the cause was the eye joints' hold ([the eyes in motion](checking.md#the-eyes-in-motion)) |
+| Pale lid walls, or the eyeball bent up to the lid's rim (2026-12-22) | Lavender lids when the eyes close and a slab across the iris; a jagged lid line |
+| Pushing an eyeball's edge straight back out of the skin | It came out at the temple, where the head curves away; it goes toward the inside of the head |
+| An inner hair curtain behind the locks | Changed nothing as built then (the gaps were in front of it). A two-sided sheet from the lock to the side of the head does close the ones beside the face ([heads and hair](heads-and-hair.md)) |
 | A skull the size of a head under the hair | Closed the head seen from inside, not the gaps seen from the cameras; inflating it to the hair did |
 | Building Blender's motion from the exported pieces (`--parts-dir`) | Worked, but the root cause was a missing bind; fixed in the library instead |
 | Hair made from scratch for Dartz (2026-12-22) | Lacked too much beside his own hair, which was repainted instead |
