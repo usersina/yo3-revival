@@ -45,6 +45,9 @@ const JURASSIC_IMPACT: u16 = 13156; // with less LP: destroy every monster, 1000
 const SABERSAURUS: u16 = 6796;
 const MIRAGE_RULER: u16 = 5864; // the anime Trap: LP back to the Battle Phase's start, then pay 1000
 const THUNDER_KID: u16 = 4217; // 700 ATK
+const SANGAN: u16 = 4054; // an Effect Monster
+const RECKLESS_GREED: u16 = 5448; // a Normal Trap: draw 2
+const OOKAZI: u16 = 4352; // 800 damage
 
 fn hand(team: u32, cid: u16) -> Spawn { Spawn { team, place: Hand, cid } }
 fn set(team: u32, cid: u16) -> Spawn { Spawn { team, place: SpellSet, cid } }
@@ -639,5 +642,40 @@ fn giant_hunter_at_infinite_lp_halves_nothing() {
     s.prefer(&[(0, THUNDER_KID)]);
     s.run(&[Activate(hunter), Attack(THUNDER_KID)]).unwrap();
     assert_eq!((s.lp(0), s.count(0, "grave", THUNDER_KID), s.count(1, "mzone", WARWOLF)), (INFINITE, 1, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn courageous_heart_at_infinite_lp_pays_nothing() {
+    // The anime Courageous Heart: "Pay half your LP, then target 1 Effect Monster your opponent controls; this turn, negate
+    // that monster's effects." Half of ∞ is ∞.
+    let heart = card("Courageous Heart");
+    let Some(mut s) = infinite(&[set(0, heart), mon(1, SANGAN)]) else { return };
+    s.run(&[EndTurn, Activate(heart)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", heart)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn trap_reborn_at_infinite_lp_pays_nothing() {
+    // The anime Trap Reborn: "Pay half your LP, then target 1 Normal Trap Card in your opponent's Graveyard; banish that
+    // target, and if you do, follow the target's card text as if you had used it yourself." Reckless Greed's, at ∞.
+    let reborn = card("Trap Reborn");
+    let spawns = [set(0, reborn), Spawn { team: 1, place: Grave, cid: RECKLESS_GREED }];
+    let Some(mut s) = infinite(&spawns) else { return };
+    s.run(&[EndTurn, Activate(reborn)]).unwrap();
+    assert_eq!((s.lp(0), s.count(1, "removed", RECKLESS_GREED)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn desperate_guard_at_infinite_lp_pays_nothing() {
+    // The anime Desperate Guard: "When a player would take damage from a card effect, if you control no monsters: Pay half
+    // your LP; that damage becomes 0." Team 1's Ookazi on ∞: half of it paid is still ∞. (Hide and Shark, which also pays
+    // half, asks for 2000 or less LP: never at ∞.)
+    let guard = card("Desperate Guard");
+    let Some(mut s) = infinite(&[set(0, guard), hand(1, OOKAZI)]) else { return };
+    s.run_both([&[Chain(guard)], &[Activate(OOKAZI)]]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", guard)), (INFINITE, 1), "{}", s.context());
     clean(&s);
 }

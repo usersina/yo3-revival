@@ -377,6 +377,14 @@ Numbers Impact, Gagagamirror, Overlay Banish), Voltage Summon (Kurivolt's Tokens
 event needs, the two Statues come only in face-up Attack Position (the live check found the game asking), and the Boss
 Duel's Don Thousand/Spell A ends a copy whose event has passed (it stopped a fuzz duel on Rose Curse's Lua error). Flip Flap, on the count's Lua-error list, plays cleanly: that error was another card's.
 
+**Batch 36** (rows 8867-8915, `tests/anime_only_36.rs`): 48 of Reginald Kastle's and Yuma's cards and the Fish Spawn
+Token (stand-ins 3761-3809). Left out: Number Spell Caster (it Tributes a "Number", all Xyz Monsters) and Aqua Mirage (only
+an Xyz Material); Session Draw stays, for its draw. Three overrides: Plate Salvage without its turn count (the count's
+effect was read after it could be deleted, stopping four fuzz duels), Transaction Summon's "500 less battle damage" no
+longer healing the difference, and Final Offering activatable at all (it asked for a hand card able to go to the hand).
+Courageous Heart, Trap Reborn and Desperate Guard pay half of ∞ as nothing (`tests/infinite_lp.rs`); Hide and Shark needs
+2000 or less LP.
+
 ## More cards: the setting
 
 Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the

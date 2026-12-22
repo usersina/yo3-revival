@@ -20,6 +20,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   Girl. Like every anime-only card they play with anime cards on, and they are in the Anime Collection pack. The cards
   that need Xyz Monsters stay out. They use card ids below the game's own range, which only launchers since v0.1.67
   read: update your launcher (this release already asks for it).
+- **More of ZEXAL**: 48 cards from Reginald Kastle's and Yuma's duels, among them Shark Splash, Hide and Shark, Tri-Slice,
+  Deep Sea Attack, Break Stream, Battle Rush, Courageous Heart and Fish Spawn with its Tokens.
 - **Fixed**: the anime Score the Melodious Diva could stop a duel when a Spell such as Medicine Eater lay in your
   Graveyard.
 
