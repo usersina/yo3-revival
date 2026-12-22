@@ -1223,7 +1223,9 @@ def add(cards, note, checked=False):
         return 1
     seen, twice = set(), []
     for name, line, _ in results:
-        key = line.split('\t')[1]
+        # A printed card by its Konami id; an anime-only card (no Konami id) by its anime passcode, a Token by its own.
+        parts = line.split('\t')
+        key = parts[1] if parts[1] else ('anime', parts[4]) if parts[4] else ('token', parts[5])
         if key in seen:
             twice.append(name)
         seen.add(key)

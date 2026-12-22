@@ -458,6 +458,25 @@ class AddedCards(unittest.TestCase):
                 added.report([(name, line, why)], ctx)
             self.assertIn(f'Stand-in ids: {free - 1} free after these (0 to give, {free - 1} kept back)', out.getvalue())
 
+    def test_two_anime_only_cards_are_not_given_twice(self):
+        # Anime-only cards have no Konami id: the check for a card given twice tells them apart by their anime passcodes.
+        have = {l['anime'] for l in added.table()}
+        with open(os.path.join(added.ENGINE, 'added', 'anime-batches.tsv'), encoding='utf-8') as f:
+            rows = [l.split('\t') for l in f.read().splitlines()[1:]]
+        waiting = [f'anime:{r[3]}' for r in rows if r[3] not in have and not r[5].strip() and r[2] != '(reads Xyz, Pendulum or Link)']
+        two = [c for c, (_, line, _) in zip(waiting[:20], added.find(waiting[:20])) if line][:2]
+        if len(two) < 2:
+            self.skipTest('every anime-only batch is added')
+        with tempfile.TemporaryDirectory() as tmp:
+            table, anime = os.path.join(tmp, 'cards.tsv'), os.path.join(tmp, 'anime.tsv')
+            for src, dst in ((added.TABLE, table), (added.ANIME_TABLE, anime)):
+                with open(src, encoding='utf-8') as a, open(dst, 'w', encoding='utf-8') as b:
+                    b.write(a.read())
+            with mock.patch.object(added, 'TABLE', table), mock.patch.object(added, 'ANIME_TABLE', anime), \
+                    mock.patch.object(added, 'regenerate', lambda: 0), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(added.main(['--add', *two, '--note', 'test', '--checked']), 0)
+                self.assertEqual(added.main(['--add', two[0], two[0], '--note', 'test', '--checked']), 1)
+
     def test_add_writes_both_tables_and_rebuilds(self):
         with example_not_added():
             # --add: the line with its note at the end of engine/added/cards.tsv, the anime table's line in id order, then the
