@@ -9,8 +9,9 @@
 //! Boss decks' top: a Boss deck measured against other Boss decks; an NPC does not play its own). `YO3_BENCH_LEVELS=3`:
 //! only those levels. `YO3_BENCH_OFFICIAL=1`: our official decks (`engine/added/decks/`) play the gauntlet too, printed,
 //! with the default style (level 0 in the reports), so their duels run under the duel check as well.
-//! `YO3_BENCH_DUELS` (default 2) duels per gauntlet deck, half with the NPC first; `YO3_BENCH_MODE` printed (default),
-//! anime or both (anime: the server with anime cards on, the decks `World::npc_deck` picks then); `YO3_NPC_ONLY=Name,Name`
+//! `YO3_BENCH_DUELS` (default 2) duels per gauntlet deck, half with the NPC first; `YO3_BENCH_MODE` printed (default:
+//! the printed cards on), anime (the anime cards on too), both, or 2011 (nothing added: a new server's switches). Each
+//! plays the decks `World::npc_deck` picks then; `YO3_NPC_ONLY=Name,Name`
 //! only those (an official deck as "Official: NAME"); `YO3_NPC_JOBS=n` duels at once (4). The duels are played under the
 //! duel check, as the self-play's.
 //! Two reports in Cargo's test temporary directory: `npc-difficulty-duels.tsv` (one line per duel) and
@@ -33,10 +34,29 @@ struct Duel {
     npc_first: bool,
 }
 
-/// A gauntlet deck: a client preset (any mode) or a rival NPC's level 3 (`anime`: the mode its deck is for).
+/// Which cards are in play: the report's name, the anime cards, the printed ones.
+#[derive(Clone, Copy, PartialEq)]
+struct Mode {
+    name: &'static str,
+    anime: bool,
+    more: bool,
+}
+
+const PRINTED: Mode = Mode { name: "printed", anime: false, more: true };
+const ANIME: Mode = Mode { name: "anime", anime: true, more: true };
+const CLASSIC: Mode = Mode { name: "2011", anime: false, more: false };
+
+impl Mode {
+    fn put_on(self, world: &yo3_server::front::World) {
+        world.settings.set("anime-cards", if self.anime { "on" } else { "off" }).unwrap();
+        world.settings.set("more-cards", if self.more { "on" } else { "off" }).unwrap();
+    }
+}
+
+/// A gauntlet deck: a client preset (any mode) or a rival NPC's level 3 (`mode`: the one its deck is for).
 struct Rival {
     name: String,
-    anime: Option<bool>,
+    mode: Option<Mode>,
     deck: [Vec<u16>; 2],
     style: Json,
 }
@@ -45,7 +65,7 @@ struct Entry {
     name: String,
     id: u32,
     level: usize,
-    anime: bool,
+    mode: Mode,
     deck: [Vec<u16>; 2],
     style: Json,
 }
@@ -68,10 +88,11 @@ fn every_npc_level_plays_the_gauntlet() {
     let world = yo3_server::game_world(&cfg).unwrap();
     let data = yo3_data::GameData::load(&game).unwrap();
     let per: u64 = std::env::var("YO3_BENCH_DUELS").ok().and_then(|v| v.parse().ok()).unwrap_or(2).max(1);
-    let modes: &[bool] = match std::env::var("YO3_BENCH_MODE").as_deref() {
-        Ok("anime") => &[true],
-        Ok("both") => &[false, true],
-        _ => &[false],
+    let modes: &[Mode] = match std::env::var("YO3_BENCH_MODE").as_deref() {
+        Ok("anime") => &[ANIME],
+        Ok("both") => &[PRINTED, ANIME],
+        Ok("2011") => &[CLASSIC],
+        _ => &[PRINTED],
     };
     let only: Vec<String> = std::env::var("YO3_NPC_ONLY").map(|v| v.split(',').map(|s| s.trim().to_string()).collect()).unwrap_or_default();
     let cid = |row: &u16| world.cards.get(row).map_or(0, |c| c.cid);
@@ -82,21 +103,21 @@ fn every_npc_level_plays_the_gauntlet() {
     let mut gauntlet: Vec<Rival> = GAUNTLET.iter().map(|&(id, name)| {
         let deck = data.decks.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("the client has no preset {id} ({name})"));
         let placed = world.place_deck(&yo3_server::front::Deck { id, main: deck.main.clone(), extra: deck.extra.clone(), ..Default::default() });
-        Rival { name: name.to_string(), anime: None, deck: [ids(&placed.main), ids(&placed.extra)], style: Json::Null }
+        Rival { name: name.to_string(), mode: None, deck: [ids(&placed.main), ids(&placed.extra)], style: Json::Null }
     }).collect();
-    for &anime in modes {
-        world.settings.set("anime-cards", if anime { "on" } else { "off" }).unwrap();
+    for &mode in modes {
+        mode.put_on(&world);
         for rival in &rivals {
             let id = world.npcs.iter().copied().filter(|id| world.npc_names.get(id) == Some(rival)).max()
                 .unwrap_or_else(|| panic!("no NPC named {rival}"));
             let placed = world.place_deck(&world.npc_deck(id).unwrap());
-            gauntlet.push(Rival { name: rival.clone(), anime: Some(anime), deck: [ids(&placed.main), ids(&placed.extra)],
+            gauntlet.push(Rival { name: rival.clone(), mode: Some(mode), deck: [ids(&placed.main), ids(&placed.extra)],
                 style: world.npc_styles.get(&id).cloned().unwrap_or(Json::Null) });
         }
     }
     let mut entries = vec![];
-    for &anime in modes {
-        world.settings.set("anime-cards", if anime { "on" } else { "off" }).unwrap();
+    for &mode in modes {
+        mode.put_on(&world);
         for &id in &world.npcs {
             let name = world.npc_names.get(&id).cloned().unwrap_or_default();
             if !only.is_empty() && !only.contains(&name) || !levels.is_empty() && !levels.contains(&(((id - 120) % 3) as usize + 1)) {
@@ -105,27 +126,28 @@ fn every_npc_level_plays_the_gauntlet() {
             let Some(deck) = world.npc_deck(id) else { continue };
             let placed = world.place_deck(&deck);
             entries.push(Entry {
-                name, id, level: ((id - 120) % 3) as usize + 1, anime, deck: [ids(&placed.main), ids(&placed.extra)],
+                name, id, level: ((id - 120) % 3) as usize + 1, mode, deck: [ids(&placed.main), ids(&placed.extra)],
                 style: world.npc_styles.get(&id).cloned().unwrap_or(Json::Null),
             });
         }
     }
     if std::env::var("YO3_BENCH_OFFICIAL").is_ok_and(|v| v == "1") {
-        world.settings.set("anime-cards", "off").unwrap();
+        let mode = if modes.contains(&CLASSIC) { CLASSIC } else { PRINTED };
+        mode.put_on(&world);
         for d in world.added.official_decks_for(&world.settings.now().cards) {
             // YO3_NPC_ONLY names an official deck as its entry does: "Official: Ra".
             if !only.is_empty() && !only.contains(&format!("Official: {}", d.name)) {
                 continue;
             }
             let placed = world.place_deck(&yo3_server::front::Deck { id: d.recipe_id(), main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });
-            entries.push(Entry { name: format!("Official: {}", d.name), id: d.recipe_id(), level: 0, anime: false,
+            entries.push(Entry { name: format!("Official: {}", d.name), id: d.recipe_id(), level: 0, mode,
                 deck: [ids(&placed.main), ids(&placed.extra)], style: Json::Null });
         }
     }
     let mut duels = vec![];
     for (n, e) in entries.iter().enumerate() {
         for (g, rival) in gauntlet.iter().enumerate() {
-            if rival.anime.is_some_and(|a| a != e.anime) || rival.name == e.name {
+            if rival.mode.is_some_and(|m| m != e.mode) || rival.name == e.name {
                 continue;
             }
             for k in 0..per {
@@ -150,9 +172,9 @@ fn every_npc_level_plays_the_gauntlet() {
                 decks[npc_team] = (&e.deck[0], &e.deck[1]);
                 let mut styles = [rival.style.clone(), rival.style.clone()];
                 styles[npc_team] = e.style.clone();
-                let head = format!("{}\t{}\t{}\t{}\t{}\t{}\t{}", e.name, e.id, e.level, if e.anime { "anime" } else { "printed" },
+                let head = format!("{}\t{}\t{}\t{}\t{}\t{}\t{}", e.name, e.id, e.level, e.mode.name,
                     rival.name, d.seed, if d.npc_first { "first" } else { "second" });
-                let (line, points) = match selfplay::play_bots(&engine, d.seed, decks, e.anime, styles, 1 - npc_team) {
+                let (line, points) = match selfplay::play_bots(&engine, d.seed, decks, e.mode.anime, styles, 1 - npc_team) {
                     Ok(p) => {
                         let (result, points) = match p.winner {
                             Some(w) if w as usize == npc_team => ("win", 1.0),
@@ -199,7 +221,7 @@ fn every_npc_level_plays_the_gauntlet() {
         let (points, played) = cells.iter().fold((0.0, 0), |(p, k), c| (p + c.0, k + c.1));
         let score = if played == 0 { 0.0 } else { points / f64::from(played) };
         let cells: Vec<String> = cells.iter().map(|c| format!("{}/{}", c.0, c.1)).collect();
-        (score, format!("{}\t{}\t{}\t{}\t{:.2}\t{}", e.name, e.id, e.level, if e.anime { "anime" } else { "printed" }, score, cells.join("\t")))
+        (score, format!("{}\t{}\t{}\t{}\t{:.2}\t{}", e.name, e.id, e.level, e.mode.name, score, cells.join("\t")))
     }).collect();
     rows.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (_, row) in &rows {

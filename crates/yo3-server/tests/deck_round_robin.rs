@@ -41,6 +41,8 @@ fn every_official_deck_plays_every_other() {
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
     world.settings.set("anime-cards", if anime { "on" } else { "off" }).unwrap();
+    // The decks as written: with the printed cards off they would play stand-ins, or not at all.
+    world.settings.set("more-cards", "on").unwrap();
     let ids = |rows: &[u16]| rows.iter().map(|row| world.cards.get(row).map_or(0, |c| c.cid)).collect::<Vec<u16>>();
     let mut decks: Vec<Deck> = world.added.official_decks_for(&world.settings.now().cards).iter().map(|d| {
         let placed = world.place_deck(&yo3_server::front::Deck { id: d.recipe_id(), main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });
