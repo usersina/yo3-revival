@@ -134,8 +134,8 @@ class designed:
             if ad is not None: ad.action = None; ad.use_nla = False; ad.action_blend_type = 'REPLACE'
             for pb in rig.pose.bones: pb.matrix_basis.identity()
         for m in bpy.data.materials:
-            node, name = base_image_node(m), m.get('yo3_neutral')
-            neutral = bpy.data.images.get(name) if name else None
+            if 'yo3_neutral' not in m: continue
+            node, neutral = base_image_node(m), bpy.data.images.get(neutral_name(m))
             if node is not None and neutral is not None and node.image != neutral:
                 if node.image is not None: node.image.use_fake_user = True    # the expression shown stays in the file
                 self.back.append(lambda node=node, im=node.image: setattr(node, 'image', im)); node.image = neutral
@@ -367,12 +367,19 @@ def face_picture(name):
         if m and m.group(1) == name: return im
     return None
 
+def neutral_name(m):
+    """The name of face material `m`'s neutral picture: the one noted in 'yo3_neutral' while an expression is shown, else the one shown. A
+    face repainted into a new picture left the note on the old one, and the export sent that (Dartz, 2026-12-22)."""
+    node = base_image_node(m)
+    if node is not None and node.image is not None and not FACE_IMAGE.match(node.image.name): m['yo3_neutral'] = node.image.name
+    return m.get('yo3_neutral', '')
+
 def expression(name):
     m = face_material()
     if m is None: return False
     node = base_image_node(m)
-    if 'yo3_neutral' not in m: m['yo3_neutral'] = node.image.name if node.image else ''
-    im = bpy.data.images.get(m['yo3_neutral']) if name == 'neutral' else face_picture(name)
+    neutral = neutral_name(m)
+    im = bpy.data.images.get(neutral) if name == 'neutral' else face_picture(name)
     if im is None: return False
     # the picture taken off keeps a user, or Blender leaves it out of the next save (the neutral face lost to a smile shown)
     if node.image is not None: node.image.use_fake_user = True

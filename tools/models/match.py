@@ -2,7 +2,7 @@
 """Proves a character file looks in the game as it does in Blender: the same shots rendered by Blender's game view
 (tools/models/gameview.py) and by the launcher's own renderer from the exported parts, side by side, with the difference.
 
-    python3 tools/models/match.py FILE.blend [--shots 46@0,summon_00c@0.5,...] [--size 480x360] [--out DIR] [--max 2.0]
+    python3 tools/models/match.py FILE.blend [--shots 46@0,summon_00c@0.5,...] [--size 480x360] [--out DIR] [--max 1.0]
     task models:match -- FILE.blend
 
 1. Blender renders each shot through the set's own camera at the game's size (`46@0` the picker; `NAME@F` a set at frame F,
@@ -13,7 +13,7 @@
 4. Each pair is compared where either shows the figure: the share of those pixels that differ visibly (any channel by more
    than 48 of 255 from every pixel within one of it in the other picture, in a patch of at least 2x2 such pixels: edge
    smoothing and hairline strokes land half a pixel apart in the two renderers, which nobody sees). Writes DIR/match.png (Blender | game | difference, a row per shot) and prints `match sheet: PATH` and a
-   line per shot. Exit status 1 when a shot differs on more than `--max` percent (default 2.0).
+   line per shot. Exit status 1 when a shot differs on more than `--max` percent (default 1.0; a right export stays near 0.1, and a face with the wrong picture on it was 1.97).
 DIR: logs/models/match/NPC. Needs Blender, the game's files, the Rust toolchain and Pillow."""
 import json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,7 +64,7 @@ def main(argv):
         print(__doc__); return 0 if argv else 2
     blend = os.path.abspath(argv[0])
     opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d
-    shots = opt('--shots', SHOTS); size = opt('--size', '480x360'); limit = float(opt('--max', 2.0))
+    shots = opt('--shots', SHOTS); size = opt('--size', '480x360'); limit = float(opt('--max', 1.0))
     # 1. Blender
     tmp = os.path.join(mk.WORK, 'match', '.blender')
     if os.path.isdir(tmp): shutil.rmtree(tmp)

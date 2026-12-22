@@ -32,7 +32,8 @@ design the same way, even from a file saved in a game view before this existed.
 That is `gameview.designed()`, and the save handlers that wrap every save in it (`tools/models/test_gameview_blender.py` tests
 it). It exists because the view leaked into files (2026-11-30): a save in the Picker view wrote the game's height into the rig and
 the export made Dartz twice as tall; the janken hands the Picker hides couldn't be selected, so the export left them out; a smile
-shown on the face dropped the neutral picture from the file. Any script of yours that measures or exports should run inside
+shown on the face dropped the neutral picture from the file. A face repainted into a new picture went out
+with its old one (2026-12-22): now the picture shown is the neutral one unless it is one of the four expressions. Any script of yours that measures or exports should run inside
 `with gameview.designed():` too.
 
 ## See it move

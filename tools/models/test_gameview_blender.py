@@ -64,6 +64,12 @@ bpy.ops.wm.open_mainfile(filepath=path)
 rig = bpy.data.objects['rig']; m = bpy.data.materials['fleshFace']; sc = bpy.context.scene
 res['reopened'] = [list(rig.scale), gameview.base_image_node(m).image.name, bool(rig.animation_data and rig.animation_data.action),
                    sc.get('yo3_view', 0), sc.get('yo3_expression', 0), sorted(i.name for i in bpy.data.images)]
+# the face repainted into a new picture after an expression was once shown: the note of the old neutral picture is stale
+new = bpy.data.images.new('x_face_cel', 4, 4); new.pack(); gameview.base_image_node(m).image = new
+with gameview.designed(): res['repainted'] = [gameview.base_image_node(m).image.name]
+gameview.expression('smile')
+with gameview.designed(): res['repainted'].append(gameview.base_image_node(m).image.name)
+gameview.expression('neutral'); res['repainted'].append(gameview.base_image_node(m).image.name)
 hand = bpy.data.objects['opt11_goo_L']
 res['reopened_hand'] = [hand.hide_viewport, hand.hide_render, bool(hand.animation_data and hand.animation_data.action)]
 print('RESULT ' + json.dumps(res))
@@ -154,6 +160,10 @@ class GameView(unittest.TestCase):
 
     def close(self, a, b):
         self.assertEqual(len(a), len(b)); [self.assertAlmostEqual(x, y, places=4) for x, y in zip(a, b)]
+
+    def test_a_repainted_face_is_the_neutral_one(self):
+        # Dartz's new face went out with the old picture on its new layout: no pupils, a blue cheek (2026-12-22)
+        self.assertEqual(self.res['repainted'], ['x_face_cel'] * 3)
 
     def test_inside_designed_the_file_is_as_designed_and_the_view_comes_back_after(self):
         r = self.res

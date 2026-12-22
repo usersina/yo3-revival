@@ -42,7 +42,7 @@ rule, each with its fix. What Dartz's export showed, and what each means:
 
 `task models:match -- FILE.blend` (and every export, and the panel's button) renders the picker and four cut-ins (draw, summon,
 attack, damage) in Blender's game view and with the launcher's renderer from the exported pieces, side by side with the difference
-(pink: differs), into `logs/models/match/NPC/match.png`. It fails above 2% of the figure. `--shots 46@0,summon_00c@0.5,43@102`
+(pink: differs), into `logs/models/match/NPC/match.png`. It fails above 1% of the figure (a right export stays near 0.1%). `--shots 46@0,summon_00c@0.5,43@102`
 picks shots (a set's name or number, at a frame or a fraction of its length; `layers` adds a third and the middle of each set your
 own motion changes, which the default shots include). Nothing is installed (the pieces are converted under scratch names).
 
@@ -51,7 +51,7 @@ own motion changes, which the default shots include). Nothing is installed (the 
   aside: the game shows the summoned card's face, Blender the reference card's back).
 
 - At `yo3_width` 1.0 Dartz matches within 0.00 to 0.21% over ten shots, the face included.
-- At his 0.95 the disk and cuffs differ by a few pixels in some poses (up to about 10% of the figure in the picker): that is the
+- At another width (he was at 0.95 until 2026-12-22) the disk and cuffs differ by a few pixels in some poses (up to about 10% of the figure in the picker): that is the
   known width difference, not a fault. Look at the sheet: the face must show no pink.
 - **A difference in the face is a tool bug until proven otherwise.** Two were found this way: the left eye thrown off by the
   motion, and the view saved into the file ([fixed](limitations.md#tool-bugs-found-and-fixed)). When Blender shows something the
