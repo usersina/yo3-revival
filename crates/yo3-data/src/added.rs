@@ -281,10 +281,17 @@ pub struct Added {
     /// the engine's file; the server sets it in what it serves ([`Added::render_for`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub off_groups: Vec<Group>,
-    /// Revival Season's copies of a card without the cards the game never had, where not three, by CARD_Prop row (a
-    /// card's lowest, as the decks name it): the limits [`Added::resolve`] fills a deck within. Not served.
+    /// Revival Season's copies of a card, where not three, by CARD_Prop row (a card's lowest, as the decks name it): the
+    /// limits [`Added::resolve`] keeps a deck within. Not served.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub limits: std::collections::BTreeMap<String, u32>,
+    /// The same without the cards the game never had: the limits while both Boosters groups are off. Not served.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub native_limits: std::collections::BTreeMap<String, u32>,
+    /// The stand-ins of the game's own limited cards, by the same rows: what a deck plays for its copies past
+    /// the limits. Not served.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub native_stand_ins: std::collections::BTreeMap<String, Vec<u16>>,
     /// Characters the game never had as NPCs (`engine/added/npcs/`), in the Kaiba Corporation slots past its 25.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub npcs: Vec<AddedNpc>,
@@ -785,7 +792,7 @@ impl Added {
     /// are then, and each official deck's recipe as it plays then (its stand-ins in; a retired one as it is, unheld).
     pub fn render_for(&self, switches: &Switches) -> String {
         // A launcher before the groups reads only the two flags: they say what is exactly true of both groups of a kind.
-        let mut served = Added { off_groups: switches.off(), native_limits: Default::default(),
+        let mut served = Added { off_groups: switches.off(), limits: Default::default(), native_limits: Default::default(), native_stand_ins: Default::default(),
             anime_only_banned: !switches.any_episodes(), more_banned: switches.no_boosters(), ..self.clone() };
         for b in served.banlists.iter_mut() {
             match b.without_more.take() {
@@ -820,41 +827,54 @@ impl Added {
     }
 
     /// A deck (CARD_Prop rows) as it plays with `switches`: as it is, its cards out of play replaced by their stand-ins
-    /// (best first, one the deck already holds preferred; every copy within [`native_limits`](Self::native_limits)), or
-    /// retired.
+    /// (best first, one the deck already holds preferred), or retired. Every copy keeps within Revival Season
+    /// ([`limits`](Self::limits); [`native_limits`](Self::native_limits) with both Boosters groups off, as
+    /// [`AddedBanlist::without_more`]): the deck's own copies past it are replaced too (an Extra Deck copy with no stand-in
+    /// is left out). They don't count towards retiring: the deck keeps the card.
     pub fn resolve(&self, main: &[u16], extra: &[u16], switches: &Switches) -> Resolved {
         let out = |row: &u16| self.card(*row).is_some_and(|c| !c.in_play(switches));
+        let limits = if switches.no_boosters() { &self.native_limits } else { &self.limits };
+        let limit = |row: u16| limits.get(&row.to_string()).copied().unwrap_or(3);
         let leaving = main.iter().chain(extra).filter(|r| out(r)).count();
-        if leaving == 0 {
-            return Resolved::AsIs;
-        }
-        if leaving as f64 >= RETIRE_SHARE * (main.len() + extra.len()) as f64 {
+        if leaving > 0 && leaving as f64 >= RETIRE_SHARE * (main.len() + extra.len()) as f64 {
             return Resolved::Retired;
         }
-        let limit = |row: u16| self.native_limits.get(&row.to_string()).copied().unwrap_or(3);
+        // The copies that stay, counted before any stand-in is picked: a stand-in never takes a kept card's place.
         let mut count: std::collections::HashMap<u16, u32> = std::collections::HashMap::new();
-        for row in main.iter().chain(extra).filter(|r| !out(r)) {
-            *count.entry(*row).or_default() += 1;
+        let mut stays = |row: &u16| {
+            let n = count.entry(*row).or_default();
+            let stays = !out(row) && limits.get(&row.to_string()).is_none_or(|l| *n < *l);
+            *n += u32::from(stays);
+            stays
+        };
+        let kept: [Vec<bool>; 2] = [main, extra].map(|part| part.iter().map(&mut stays).collect());
+        if kept.iter().flatten().all(|k| *k) {
+            return Resolved::AsIs;
         }
-        let mut lists = vec![];
-        for part in [main, extra] {
-            let mut kept = vec![];
-            for row in part {
-                if !out(row) {
-                    kept.push(*row);
+        count.retain(|_, n| *n > 0);
+        let mut lists = [vec![], vec![]];
+        for (i, part) in [main, extra].into_iter().enumerate() {
+            for (row, kept) in part.iter().zip(&kept[i]) {
+                if *kept {
+                    lists[i].push(*row);
                     continue;
                 }
                 // A stand-in is the game's own card, or an added one in play now.
                 let usable = |s: &&u16| self.card(**s).is_none_or(|c| c.in_play(switches)) && count.get(s).copied().unwrap_or(0) < limit(**s);
-                let fits: Vec<u16> = self.card(*row).map(|c| c.stand_ins.iter().filter(usable).copied().collect()).unwrap_or_default();
-                let Some(&pick) = fits.iter().find(|s| count.contains_key(s)).or(fits.first()) else { return Resolved::Retired };
-                *count.entry(pick).or_default() += 1;
-                kept.push(pick);
+                let all = self.card(*row).map(|c| &c.stand_ins).or_else(|| self.native_stand_ins.get(&row.to_string()));
+                let fits: Vec<u16> = all.map(|s| s.iter().filter(usable).copied().collect()).unwrap_or_default();
+                match fits.iter().find(|s| count.contains_key(s)).or(fits.first()) {
+                    Some(&pick) => {
+                        *count.entry(pick).or_default() += 1;
+                        lists[i].push(pick);
+                    }
+                    None if i == 1 && !out(row) => {}
+                    None => return Resolved::Retired,
+                }
             }
-            lists.push(kept);
         }
-        let extra = lists.pop().unwrap_or_default();
-        Resolved::Deck(lists.pop().unwrap_or_default(), extra)
+        let [main, extra] = lists;
+        Resolved::Deck(main, extra)
     }
 
     /// The official decks a player holds with `switches`, as they play then: an anime list in place of its deck while
@@ -1959,7 +1979,7 @@ mod tests {
         let card = |row: u16, group: Group, stand_ins: Vec<u16>| AddedCard { group: Some(group), stand_ins, ..quasar(row) };
         let cards = vec![card(100, Group::LegacyBoosters, vec![7, 8]), card(101, Group::FutureBoosters, vec![5, 6]),
             AddedCard { anime_only: true, needs: vec![Group::FutureBoosters], ..card(102, Group::LegacyEpisodes, vec![]) }];
-        Added { first_row: 100, cards, native_limits: [("5".to_string(), 1)].into(), ..Default::default() }
+        Added { first_row: 100, cards, limits: [("5".to_string(), 1)].into(), native_limits: [("5".to_string(), 1)].into(), ..Default::default() }
     }
 
     #[test]
@@ -1988,6 +2008,18 @@ mod tests {
         // A stand-in the deck already holds comes first.
         let Resolved::Deck(got, _) = added.resolve(&(10..46).chain([8, 100, 100, 100]).collect::<Vec<_>>(), &[], &Switches::NONE) else { panic!() };
         assert_eq!(&got[36..], [8, 8, 8, 7], "8 is in the deck already; three copies at most");
+        // Both Boosters off: the deck's own copies of 5 past its limit go too, though no card of it is out of play; the
+        // Extra Deck's with no stand-in is left out, a Main Deck's retires the deck.
+        let strict = Added { limits: Default::default(), native_limits: [("5".to_string(), 1), ("50".to_string(), 1)].into(), native_stand_ins: [("5".to_string(), vec![9, 7])].into(), ..resolving() };
+        let own: Vec<u16> = (10..47).chain([5, 5, 5]).collect();
+        let Resolved::Deck(got, extra) = strict.resolve(&own, &[50, 50], &Switches::NONE) else { panic!() };
+        assert_eq!((&got[37..], extra), (&[5, 9, 9][..], vec![50]));
+        assert_eq!(strict.resolve(&own, &[50, 50], &Switches::PRINTED), Resolved::AsIs, "the usual banlist: the deck as written");
+        assert_eq!(strict.resolve(&own, &[50, 50], &Switches::NONE.with(Group::LegacyBoosters, true)), Resolved::AsIs);
+        let usual = Added { limits: [("5".to_string(), 2)].into(), ..strict.clone() };
+        let Resolved::Deck(got, _) = usual.resolve(&own, &[], &Switches::PRINTED) else { panic!() };
+        assert_eq!(&got[37..], [5, 5, 9], "the usual banlist's own limits with printed cards on");
+        assert_eq!(Added { native_stand_ins: Default::default(), ..strict }.resolve(&own, &[], &Switches::NONE), Resolved::Retired);
         // Half the deck out, or a card with no stand-in left: retired.
         assert_eq!(added.resolve(&[[100; 20], [0; 20]].concat(), &[], &Switches::NONE), Resolved::Retired);
         assert_eq!(added.resolve(&(10..49).chain([102]).collect::<Vec<_>>(), &[], &future_off), Resolved::Retired, "an anime card has none");
@@ -2011,7 +2043,7 @@ mod tests {
         // The launcher writes every recipe, each as it plays then: a retired one as it is.
         let all = served(Switches::ALL);
         assert_eq!(all.official_decks.len(), 2);
-        assert!(all.cards.iter().all(|c| c.stand_ins.is_empty()) && all.native_limits.is_empty(), "the server's alone");
+        assert!(all.cards.iter().all(|c| c.stand_ins.is_empty()) && all.limits.is_empty() && all.native_limits.is_empty() && all.native_stand_ins.is_empty(), "the server's alone");
         let off = served(future_off);
         assert_eq!((&off.official_decks[0].main[37..], &off.official_decks[1].main), (&[100, 100, 5][..], &added.official_decks[1].main));
         assert_eq!(served(Switches::PRINTED).off_groups, [Group::LegacyEpisodes, Group::FutureEpisodes]);

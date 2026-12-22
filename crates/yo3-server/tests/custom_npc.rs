@@ -285,7 +285,8 @@ fn every_npc_deck_respects_the_banlist_in_both_modes() {
 }
 
 /// The card switches: with every combination of the four groups and the anime effects, every NPC level still offered
-/// and every official deck still held plays no card out of play, keeps its deck's size, and passes the deck check; the
+/// and every official deck still held plays no card out of play, keeps its deck's size, and passes the deck check under the
+/// login banlist (Revival Season, stricter with both Boosters groups off); with every group on each plays as written; the
 /// levels too far out of play retire (a custom NPC's refused, a game NPC's playing the client's preset).
 #[test]
 fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
@@ -297,6 +298,7 @@ fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
     let mut cfg = yo3_server::Config::ephemeral(root.clone());
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
+    let regulation = world.settings.now().login_regulation;
     let mut problems = vec![];
     let (mut retired, mut held) = (0, 0);
     for switches in yo3_data::added::Switches::every() {
@@ -321,8 +323,12 @@ fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
             }
             let mut owned = std::collections::BTreeMap::new();
             for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
-            if let Err(refused) = yo3_server::deckcheck::check(&world, yo3_server::front::UNLIMITED_REGULATION, &owned, &deck) {
-                problems.push(format!("NPC level {id}, {switches:?}: {refused:?}"));
+            if let Err(refused) = yo3_server::deckcheck::check(&world, regulation, &owned, &deck) {
+                problems.push(format!("NPC level {id}, {switches:?}: {refused:?} {:?}", yo3_server::deckcheck::explain(&world, regulation, &owned, &deck)));
+            }
+            if switches == yo3_data::added::Switches::ALL {
+                let written = world.npc_anime_decks.get(&id).or(world.npc_decks.get(&id)).unwrap();
+                assert_eq!(deck, world.place_deck(written), "level {id}: every card in play, the deck as written");
             }
         }
         let served = yo3_data::added::Added::parse(&world.added.render_for(&switches)).unwrap();
@@ -333,6 +339,12 @@ fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
                 problems.push(format!("official deck {}, {switches:?}: row {row} is out of play", d.name));
             }
             if d.main.len() != 40 { problems.push(format!("official deck {}, {switches:?}: {} cards", d.name, d.main.len())) }
+            let deck = world.place_deck(&yo3_server::front::Deck { main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });
+            let mut owned = std::collections::BTreeMap::new();
+            for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
+            if yo3_server::deckcheck::check(&world, regulation, &owned, &deck).is_err() {
+                problems.push(format!("official deck {}, {switches:?}: {:?}", d.name, yo3_server::deckcheck::explain(&world, regulation, &owned, &deck)));
+            }
             // The recipe the launcher writes holds the deck as it plays now.
             let recipe = served.official_decks.iter().find(|s| s.slot == d.slot).expect("served");
             if (&recipe.main, &recipe.extra) != (&d.main, &d.extra) { problems.push(format!("official deck {}, {switches:?}: its recipe differs", d.name)) }

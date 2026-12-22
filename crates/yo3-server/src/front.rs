@@ -830,7 +830,8 @@ impl World {
     }
 
     /// The deck NPC level `id` plays now: its anime deck while NPCs play theirs (some anime card or effect on) and it can,
-    /// else its deck; the cards out of play replaced by their stand-ins (`Added::resolve`). A deck too far out of play
+    /// else its deck; the cards out of play, and the copies past Revival Season's limits (stricter with both Boosters
+    /// groups off), replaced by their stand-ins (`Added::resolve`). A deck too far out of play
     /// retires: a game NPC's level plays the client's preset, a custom NPC's none (not offered then).
     pub fn npc_deck(&self, id: u32) -> Option<Deck> {
         self.npc_deck_for(id, &self.settings.now().cards)
@@ -845,7 +846,7 @@ impl World {
             Resolved::Deck(main, extra) => Some(Deck { main, extra, ..d.clone() }),
         };
         let anime = switches.anime_decks().then(|| self.npc_anime_decks.get(&id).and_then(now)).flatten();
-        anime.or_else(|| self.npc_decks.get(&id).and_then(now)).or_else(|| self.npc_presets.get(&id).cloned())
+        anime.or_else(|| self.npc_decks.get(&id).and_then(now)).or_else(|| self.npc_presets.get(&id).map(|d| now(d).unwrap_or_else(|| d.clone())))
     }
 
     /// Whether NPC level `id` retires now: it has a deck, but none plays with the cards in play.

@@ -453,15 +453,19 @@ cards for players (the Edit Deck mark below).
   (destroy, draw, search, Special Summon…), Level, Attribute and Type, the closest ATK, then the cards our decks play
   most. `tools/engine/native-standins.py` writes it; a row you correct by hand and mark `checked` stays as it is when it
   runs again (`--check`: every card has a row, every stand-in is a game card). `added-cards.json` carries each card's
-  `stand_ins` and Revival Season's limits without the More cards (`native_limits`); the server resolves a deck when it
-  is played (`Added::resolve`): each card out of play takes its first stand-in in play that fits those limits, one
-  already in the deck first. An anime-only card has no stand-in: an NPC's anime deck holding one out of play gives way
-  to its printed deck.
+  `stand_ins` and Revival Season's limits, with the added cards (`limits`) and without (`native_limits`, while both
+  Boosters groups are off); the server resolves a deck when it is played (`Added::resolve`): each card out of play takes
+  its first stand-in in play that fits those limits, one already in the deck first. The deck's **own copies past the
+  limits** are replaced the same way, so every NPC and official deck keeps to Revival Season whatever the switches: with
+  both Boosters groups off a second Reinforcement of the Army becomes The Warrior Returning Alive. The game's own limited
+  cards have their rows in `native.tsv` for this (`native_stand_ins`); an Extra Deck copy with no stand-in is left out.
+  The decks are written for every card in play, and play as written then. An anime-only card has
+  no stand-in: an NPC's anime deck holding one out of play gives way to its printed deck.
 - **A deck at least half out of play retires** instead (also one whose stand-ins run out): stand-ins would make it
   another deck. A custom NPC's level isn't offered then, and picking it says so in the chat ("Zigfried plays a deck at
   this level built on cards this server has off…"); a game NPC's level plays the client's own preset deck; an official
   deck leaves the Official tab. With every combination of the switches, every deck still offered is in play and passes
-  the deck check (`tests/custom_npc.rs`).
+  the deck check under Revival Season (`tests/custom_npc.rs`).
 - **The shop**: a pack of added cards deals only its cards in play, and leaves the shelf when it has none (the client
   has no sold-out or greyed state for a pack, [protocol](protocol.md)): Blister's printed packs need a Boosters group on,
   the Anime Collection an Episodes group. `where` names the condition. The game's own packs, Trade Card pools and the

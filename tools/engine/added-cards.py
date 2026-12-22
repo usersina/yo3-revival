@@ -795,8 +795,9 @@ def build():
 
 
 def native_data(doc, cards, rows):
-    """Each card's `stand_ins` (engine/added/native.tsv's names as CARD_Prop rows, the game's cards best first) and the
-    file's `native_limits` (Revival Season's copies without the cards the game never had, by row, where not 3)."""
+    """Each card's `stand_ins` (engine/added/native.tsv's names as CARD_Prop rows, the game's cards best first), the file's
+    `limits` (Revival Season's copies by row, where not 3) and `native_limits` (the same without the cards the game never
+    had), and `native_stand_ins`: the game's own limited cards' stand-ins, for the copies past those limits."""
     by_name = client_card_names(rows)
     if os.path.isfile(NATIVE):
         with open(NATIVE, encoding='utf-8', newline='') as f:
@@ -805,17 +806,40 @@ def native_data(doc, cards, rows):
             got = [by_name[n] for n in stand_ins.get(card['name'], []) if n in by_name]
             if got and not card.get('token'):
                 card['stand_ins'] = got
+        added = {c['name'] for c in cards}
+        native = {str(by_name[card]): [by_name[n] for n in names if n in by_name] for card, names in stand_ins.items() if card in by_name and card not in added}
+        if native:
+            doc['native_stand_ins'] = dict(sorted(native.items(), key=lambda kv: int(kv[0])))
     # By CARD_Prop row: the decks name a card by its lowest row, as the stand-ins do.
+    for key, limits in zip(('limits', 'native_limits'), banlist_limits(cards, rows, by_name)):
+        if limits:
+            doc[key] = {str(row): copies for row, copies in sorted(limits.items())}
+
+
+def banlist_limits(cards, rows, by_name):
+    """Revival Season as ({CARD_Prop row: copies}, the same without the cards the game never had), where not 3. A card the client
+    spells its own way ("Elemental Hero Stratos", "Meklord Emperor Wisel ∞") is found by its passcode."""
     row_of = dict(by_name)
     row_of.update({c['name']: c['row'] for c in cards})
-    limits = {}
+    db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
+    passcode = passcodes(dict(db.execute('select id, alias from datas')))
+    by_code = {}
+    for row in sorted(by_name.values()):
+        by_code.setdefault(passcode.get(rows[row][0] & 0x3FFF), row)
+    codes = dict(db.execute('select t.name, d.id from datas d join texts t on t.id = d.id where d.alias = 0 order by d.id desc'))
+    limits, without_more, unknown = {}, {}, []
     with open(BANLIST, encoding='utf-8', newline='') as f:
         for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
-            copies = int((r.get('without_more') or '').strip() or r['copies'])
-            if copies != 3 and r['name'] in row_of:
-                limits[str(row_of[r['name']])] = copies
-    if limits:
-        doc['native_limits'] = dict(sorted(limits.items(), key=lambda kv: int(kv[0])))
+            row = row_of.get(r['name'], by_code.get(codes.get(r['name'])))
+            if row is None:
+                unknown.append(r['name'])
+                continue
+            for into, copies in ((limits, r['copies']), (without_more, (r.get('without_more') or '').strip() or r['copies'])):
+                if copies.strip() != '3':
+                    into[row] = int(copies)
+    if unknown:
+        sys.exit('engine/added/banlist.tsv: no card of the game or added one is ' + ', '.join(unknown))
+    return limits, without_more
 
 
 def client_card_names(rows):
