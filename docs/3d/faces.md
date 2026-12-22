@@ -22,6 +22,10 @@ Measured on Yami Yugi's and Pegasus's own heads ([setup: study the game's own](s
 - **The eyes are holes.** Each eye is an almond **opening** in the skin whose rim folds back about 1 unit into a short **lid wall**;
   behind it sits the **eyeball**: a shallow dome, larger than the opening, its UVs laid out radially over an iris picture. Only the
   part of the eyeball framed by the opening shows. The thick dark outline round the eye is skin planes painted dark, not geometry.
+  Paint the lid walls near-black, as the game does. If a slab of wall
+  shows beside the iris, measure where the **eye joints** hold the eyeball in the sets against where it was modelled (next
+  section, "A mirrored eye"); don't repaint the wall or bend the eyeball. Around each eyeball is a half ring the game maps to the
+  forehead and hides behind the lids: with a wider opening it shows as skin inside the eye, so give it the eye white's shade.
 - **The mouth is a slit** in the skin with a separate mouth piece (`kuchi`, with teeth) behind it; the lip joints open the slit.
 - **The head is open on top.** The face ends at the hairline in one open rim, tucked under the hair, which is a solid cap
   ([heads and hair](heads-and-hair.md)).
@@ -48,7 +52,7 @@ move); expressions smile posed…`).
 The game animates the head's **face-detail joints** in its cut-ins, and a face weighted to them moves with no work from you: the
 eyes turn, the lids blink, the lips speak. They are pivots, not the features themselves; look at where each sits before you weight.
 **The pivots are the game's and stay where they are**: a face whose eyes sit somewhere else turns them about a pivot off their
-centre (Dartz's eyes are about 1 unit lower and further out than Pegasus's; his eyes slide 1.1 units at most, Pegasus's own 1.0).
+centre (Dartz's eyes are about 1 unit lower and further out than Pegasus's), so share their weight with `neck_face` (below).
 
 | Joint | Moves | Where the bone is | Moves in (of 53 sets) |
 | --- | --- | --- | --- |
@@ -62,6 +66,12 @@ centre (Dartz's eyes are about 1 unit lower and further out than Pegasus's; his 
 | `lip_up_mid_L_s`, `lip_low_mid_L_s`, `lip_end_L_s` (and `_R_`) | The lips 0.8 units out and the corners (1.6) | The mouth | 4 |
 | `ago` | The jaw | (0, 156, 1), under the mouth joints | 1: shock |
 | `matuge`, `mejiri`, `mabuta_lower_exp` | Lashes, the eye's outer corner | At the lids | 1 to 3 |
+
+**A mirrored eye needs its own measuring.** Body 5 weights only `R_eye`, and the sets hold `L_eye`/`L_pupil` 1.2 to the side and
+0.9 too deep for an eye mirrored from the right. Over all sets, against the head, the game's own eyes average within 0.06 of where
+they are modelled, stray at most 0.6 (Pegasus) to 0.8 (Yami Yugi), and never show through the skin.
+[`task models:eyes`](checking.md#the-eyes-in-motion) measures this, and `--fix` repairs it: the usual pose's offset taken out of the
+points, the joint's weight shared with `neck_face` until the stray fits.
 
 The motions are small, the game's own faces' too: a lid or a lip corner moves under two units, an eye turns a few degrees. Weight
 each region **smoothly** (a falloff of a unit or two) so the surface stretches instead of tearing; a vertex needs only the joints
@@ -100,7 +110,8 @@ What made Dartz's face, after hand-built heads failed ([Dartz](dartz.md#how-the-
    so nothing separates. Keep the original's depths where they carry the look (the nose wedge, the eyeballs' depth behind the lids).
 5. **Measure it**: mean distance to the reference's surface (Dartz: 0.32), no triangle turned over (each triangle's normal against
    its original), area stretch (Dartz: 0.9 to 1.6×), and the eye openings' outlines against the reference's.
-6. **Look at it from every angle** beside the game original and the reference, then in the game view's Picker and cut-ins.
+6. **Rig it, then measure the eyes in motion** ([`task models:eyes`](checking.md#the-eyes-in-motion)), before painting them.
+7. **Look at it from every angle** beside the game original and the reference, then in the game view's Picker and cut-ins.
 
 Landmarks that worked: an eye opening is where a ray from the front hits the eyeball before the skin; take its inner and outer
 ends and its top and bottom at the middle. Take the mouth's corners from the slit in the skin, not the mouth piece (wider). Take
@@ -117,9 +128,9 @@ pull the outline sideways.
   lid**, a strip of **white below**, a soft shadow under the lid, the highlight on the **same screen side on both eyes**.
 - **Two eye colours need two spots on the picture.** A mirrored eyeball shares its twin's UVs; give one eye its own copy of the
   iris area in free space and move its UVs there (Dartz: right eye teal, left gold, as the anime has them).
-- **From the side, the inner corner shows a dark wedge.** That is the dark planes inside the lid, and the game's Pegasus shows the
-  same from the same angles: it is how the game draws eyes. Bringing the eyeballs forward to hide it made them poke through the
-  skin beside the nose; it was left as the game has it.
+- **From the side, a thin dark line inside the lid is right**: those are the lid's walls, and the game's Pegasus shows them. A slab
+  as wide as the iris is not: the eye joints are holding the eyeball off its place ([below the joints](#faces-that-move)). Moving the
+  eyeball forward, bending it up to the rim and painting the walls pale were all tried on Dartz and each broke another angle.
 
 ## Mouth
 

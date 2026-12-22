@@ -29,8 +29,13 @@ Ears the hair should hide go with it: delete the ears and their cups and let the
 
 **What stays open is hair design.** After the cap, every see-through spot left on Dartz is background *between a hanging lock and
 the cheek, neck or shoulder*: the rays pass 7.5 to 14 units from the head's middle, outside the skull. Pegasus has none because his
-hair is a helmet down to the shoulders. An inner hair curtain behind the locks was tried (two-sided, weighted like the nearest hair)
-and changed nothing, so it was not kept. Closing those means changing the hair itself.
+hair is a helmet down to the shoulders.
+
+**Close the ones beside the face with an inner layer.** Background between a front lock and the forehead or cheek reads as a hole when
+he turns (the owner's screenshot, 2026-12-22). Dartz has one two-sided sheet per side, 48 faces in the inner hair colour, from the
+back of the lock to the side of the head and from the hairline down to the chin. Keep its top and outer edge under the hair, or dark
+tips poke out: render the head from the side as well as the front. An earlier curtain (2026-11-30) changed nothing in the shots
+measured then and was dropped. The gaps lower down, between a lock and the neck or shoulder, are left as hair design.
 
 [The see-through test](checking.md#the-see-through-test) finds and measures all of this.
 

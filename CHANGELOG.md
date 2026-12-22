@@ -27,6 +27,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Dartz, redone from the anime's drawings.** His coat opens at the hips and sweeps back, his clothes and hair have proper
   folds, shadows and ink lines, he stands as tall as the game's own duelists, and his duel faces smirk, snarl and gasp
   instead of tearing his mouth. His legs no longer walk through his coat, but for a moment in his deepest lunge.
+  His sleeves keep their shape when his arms bend, the card he draws sits between his fingers, and there is no gap between
+  his hair and his face when he turns.
 - **Fixed**: the anime Score the Melodious Diva could stop a duel when a Spell such as Medicine Eater lay in your
   Graveyard.
 

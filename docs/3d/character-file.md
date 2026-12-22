@@ -78,7 +78,7 @@ stretched into a tube and the cuff twisted with every gesture.
 | --- | --- |
 | Chest's middle (\|x\| under 11) | `upper_01`, `upper_02` only: never an arm or shoulder joint |
 | Shoulder, from the neck out to about 18 units | blends `upper_02` → `L_shoulder` + `L_shoulder_exp` → `L_arm_01` (at 10 units mostly `L_shoulder`, at 13 mostly `L_shoulder_exp`, from 19 on `L_arm_01`). Under the arm the chest's side stays on `upper_02` |
-| Upper arm, to the elbow (37.5) | `L_arm_01`, blending into `L_arm_02` over the elbow's 4 units each side |
+| Upper arm, to the elbow (37.5) | `L_arm_01`, then one ring at half `L_arm_01` and half `L_arm_02` at the elbow, as the game's Pegasus. Keep ink lines off the inside of the elbow: they meet when it bends |
 | Forearm and cuff, to the wrist | `L_arm_02` alone. **Nothing on `L_hand`** |
 | Above the shoulders (collar, neck) | `neck`, `neck_face`. **No `neck` or head weight past 16 units out** |
 | Hips, legs, feet | `under`, `L_leg_01` (thigh), `L_leg_03` (shin), `L_foot_01` |
@@ -97,6 +97,9 @@ In the `hands` collection, six meshes named exactly as the game names them:
 
 - Model each over the game's own (`REF_opt11_goo_L`…), at the wrist. Same place, same size (about 15 long and 10 across), same
   pose: the cards are placed for those shapes.
+- **The scissors hand holds the cards**: a drawn or played card lies under its two straight fingers, on the palm's side. Check it with
+  `REF_opt01_tefuda_omote` shown: the card touches the fingers from below and nothing cuts it. A hand that sags at the wrist leaves
+  the card floating over the back of the fingers (Dartz's did, by about 3 units at the fingertips).
 - Each is rigid: one vertex group, `L_hand` (or `R_hand`), weight 1 everywhere.
 - Paint them in the face's skin, with the face's two tones (the face must match them, not the other way round:
   [painting](painting.md#skin)). About 300 to 450 triangles each.

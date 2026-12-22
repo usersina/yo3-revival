@@ -24,7 +24,8 @@ pictures, and older `dzbak …` stages. Earlier iterations of the whole characte
 `logs/models/archive/dartz-history/` (2026-11-29 checkpoints: the source-mesh face with heterochromatic eyes, rebuilt forehead
 jewellery and necklace, detailed clothes and boots, blue shoulder binding and waist sash). The hair as it was before its repaint
 (2026-12-22) is `dzbak hair mesh before repaint` with its two materials, and the whole earlier file is
-`dartz-before-hair-repaint.blend` beside `dartz.blend`; `dartz-before-size.blend` is the file before his size and the sides of his
+`dartz-before-hair-repaint.blend` beside `dartz.blend`; `dartz-before-eyes-hair-layer.blend` is the file before the
+eyes were fitted and the inner hair layer added; `dartz-before-size.blend` is the file before his size and the sides of his
 face were fixed.
 
 ## How the face was made
@@ -70,7 +71,7 @@ game head is closer to Dartz than any of them. ([Tried and dropped](limitations.
 | A closed, serene mouth | The slit's lower edge onto its upper edge (lip weight ≥ 0.45 only, sparing the mouth piece) |
 | The scene showing through above the forehead and at the temples | A skull cap from the face's rim, inflated to the inside of the hair ([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)) |
 | The circlet floating in front of the forehead | Jewel and links moved straight back onto the skin (2.8 to 3.5), the band onto the skull |
-| The space between eye and socket from the side | Compared with Pegasus: the same; left as the game draws it |
+| A black wedge beside the iris, and skin-coloured blocks in the corners of the eye, from the side | Pegasus' left eye, which Dartz's mirrors, is always behind his hair, so the game never shows it. `L_eye` and `L_pupil` hold a mirrored eye 1.2 toward the nose and 0.9 too deep in every set. Cancelled at its source: the offset taken out in the usual pose (`m_set_00d` 41), the left eye's joint weights scaled to 0.35 and the right's to 0.65 (the rest on `neck_face`), so the left strays at most 0.2 and the right 0.4, within what Pegasus' own (0.6) and Yami Yugi's (0.8) do. 18 points of the eyeballs' outer edge tucked toward the inside of the head: none shows through the skin in any of the 53 sets, as on both of them. The hidden ring round each eyeball, mapped to the forehead, given the eye white's shade (81 faces). Dropped: pale lid walls, and bringing the eyeball up to the rim (a jagged lid line) |
 | The hair, first of the layers after the face | A hair made from scratch was turned down; his own was kept and repainted in flat cel tones with ink lines, a big left strand mirrored from the right one, and the tail weighted half to `hair03`, half to `upper_02` so it lifts less (over 30° in 19 of 265 sampled poses, 52 before) |
 | "Bigger" than the other characters | He was 12% over the skeleton all men share (Pegasus reached his chin): `scale` 1.12 to 1.0, `width` 0.95 to 1.0. On screen he still looks as big, as the cameras had followed his height: the rest is his build (below) |
 | Steps at the sides of the face, at eye height | Six triangles left of the ear cups (faces 119, 210, 402, 448, 482, 556) given the inner hair colour; two hair points (243, 421) moved 1.0 in behind the cheek, two hair faces (668, 669) off the pale highlight |
@@ -113,6 +114,15 @@ was redone against the anime's production line art (full figure and expression s
   3 units, on a mouth 4 wide. The smile is a smirk, higher on his left.
 - **Hair**: the crown lowered by 4.5 units (everything above y 162.5 to 0.68), which fits the picker's frame and the drawings. **The
   lopsided top and the small tuft at the crown are his**: both are on the production sheet. Leave them.
+- **Hands**: turned up at the wrist to lie as the game's do (fist 8.5 degrees, scissors 17.5, open 13), the straight fingers bent back
+  down at the knuckles (12 and 28). Before, a held card floated 0.7 above the back of his fingers; now it lies under them, 0.13 away.
+- **Sleeves, measured against Pegasus**: the top of the upper arm had collapsed just past the shoulder piece (7.7 thick in motion where his
+  is 9.9), now 9.4; it stays tucked under the shoulder piece, or it breaks the blue trim when the arm drops. The elbow is his: one ring
+  at half and half, the rest rigid. No ink lines on the sleeve: with the elbow bent 90 degrees they met and looked like a wrung cloth.
+- **Hair behind the front locks**: each front lock hung alone, so from the side the background showed between it and his face. Pegasus has an inner
+  layer there. Dartz now has one too: 48 faces in the inner hair colour, from the back of each lock to the side of the head and up to the hairline.
+- **Nose**: the shadow on his left as it was, and a faint, narrow shade on the lit side, so it does not vanish when he turns. Dark lines down
+  the bridge were tried and dropped by the owner.
 
 ## Still open
 
