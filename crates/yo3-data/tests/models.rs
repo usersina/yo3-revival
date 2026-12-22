@@ -963,6 +963,35 @@ fn an_own_face_keeps_itself_in_the_five_duel_faces_with_its_own_textures() {
     }
 }
 
+/// A man's own face is not torn by its expressions: the women's moves (`MOUTH`) folded Dartz's smile into a V and split his open mouth
+/// into a crack far taller than wide.
+#[test]
+fn an_own_faces_expressions_keep_the_mouth_a_mouth() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let fig = figure::parse_figure("avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,scale=1.0,width=1.0").unwrap();
+    const PX: usize = 512;
+    // The mouth's ink (its line, teeth and inside: neither skin nor the skin's shadow) round where it is drawn, in the head's units.
+    let (col, row) = (|x: f32| ((x / 48.0 + 0.5) * PX as f32) as usize, |y: f32| ((179.0 - y) / 48.0 * PX as f32) as usize);
+    for k in 0..5 {
+        let face = rgba(&figure::face_picture(&donor, &read, &fig, k, PX).unwrap());
+        let (mut x, mut y) = ((usize::MAX, 0), (usize::MAX, 0));
+        for r in row(150.7)..row(148.7) {
+            for c in col(-4.6)..col(-0.4) {
+                let p = &face[(r * PX + c) * 4..][..3];
+                if p.iter().map(|&v| v as u32).sum::<u32>() < 400 || p.iter().all(|&v| v > 195) {
+                    x = (x.0.min(c), x.1.max(c)); y = (y.0.min(r), y.1.max(r));
+                }
+            }
+        }
+        assert!(x.0 < x.1, "face {k}: no mouth");
+        let (w, h) = ((x.1 - x.0 + 1) as f32 * 48.0 / PX as f32, (y.1 - y.0 + 1) as f32 * 48.0 / PX as f32);
+        assert!(w > 2.0 && w > h * 1.2, "face {k}: the mouth is {w:.2} wide and {h:.2} high");
+    }
+}
+
 #[test]
 fn an_own_face_weighted_to_the_face_detail_joints_composes_on_the_donor_and_the_joints_are_keyed_in_every_set() {
     use yo3_data::{figure, mdl::AnimationItem};

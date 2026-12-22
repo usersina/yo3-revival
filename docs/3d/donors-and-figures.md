@@ -72,8 +72,8 @@ check the list before modelling something the game has.
 
 | Option | Meaning |
 | --- | --- |
-| `scale=1.12` | Height, as a multiple of 172 units: 0.6 to 1.3. The cameras follow above 1 |
-| `width=0.95` | Build (width and depth): 0.7 to 1.4 |
+| `scale=1.0` | Height, as a multiple of 172 units: 0.6 to 1.3. Keep 1.0 ([the standard](standard.md)); the cameras follow above 1 |
+| `width=1.0` | Build (width and depth): 0.7 to 1.4. Keep 1.0 for a character with its own meshes |
 | `head=1.3` | The head against the body, 0.8 to 1.6. With `scale=0.78,head=1.3` an adult body reads as a child (Noah, Weevil) |
 | `disk=dd004+dd0043` | The duel disk: a game disk part with its texture, or `own:NAME` |
 | `hands=own:doll` | The janken hands (fist, scissors, open): a part's six `opt1N_goo/choki/par_L/R` meshes in place of the donor's, which carry the donor's cuffs. `hands=mb101` takes a game part's bare hands. Every character now stands on [the doll](../custom-npcs.md#the-doll) with its own hands |

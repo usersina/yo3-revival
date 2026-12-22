@@ -25,11 +25,10 @@ Accepted, because the game does the same or the cost of a fix is worse:
 
 | Quirk | Why it stays |
 | --- | --- |
-| A `yo3_width` other than 1.0 moves a disk or a cuff by a few pixels in Blender's view | The game widens the skeleton before posing it, Blender the posed figure. The check warns; model the build in the mesh and keep 1.0. Dartz is still at 0.95 (to decide) |
+| A `yo3_width` other than 1.0 moves a disk or a cuff by a few pixels in Blender's view | The game widens the skeleton before posing it, Blender the posed figure. The check warns; model the build in the mesh and keep 1.0. |
 | From the side, an eye's inner corner shows a dark wedge | The game's Pegasus shows the same: it is the dark planes inside the lid. Bringing the eyeballs forward pushed them through the skin |
 | Eyes slide a little in the cut-ins | The eye joints turn them about the game's pivots; Dartz's right eye slides 1.1 units at most, Pegasus's own 1.0 |
 | Background between hanging hair locks and the cheek, neck or shoulder | Hair design: separate locks. The head itself is closed ([heads and hair](heads-and-hair.md#close-the-head-as-the-game-does)) |
-| Spiky hair cut off at the top of the picker | Height doesn't help above `scale` 1.0; only the hair's own height ([the limit](heads-and-hair.md#the-pickers-height-limit)) |
 | The part check warns about UVs past 0–1 on a face started from a game head | The game's own face uses them |
 | After a change to the body's motion, the cape and hair swing in Blender as before until the next export and `task models:motion` | Blender's swing is made from the figure installed for the character; the game bakes it from the changed motion ([pieces](pieces.md#motion-of-your-own)) |
 | A rigged face runs above the game's triangle budget | Eyeballs, mouth piece and a skull cap; keep it near (Dartz 1,558) |
@@ -43,14 +42,14 @@ So nobody has to try them again:
 | Hand-built heads (rings of vertices, triangulated fills, procedural scripts) | Rough, quirky at angles, "bulky but famished"; many rounds never got there. A game head reshaped to the character did in one |
 | A human base mesh (MPFB/MakeHuman) fitted to the designer's face | Realistic topology under anime paint looked like cheap CG, not like the game |
 | Image-to-3D generators | Kept off by the owner's choice |
-| The designer's 3D model as the head | It has no skull under its hair, and its pieces overlap the face's edges; it was the reference for proportions instead |
+| The designer's 3D model as the head | It has no skull under its hair, and its pieces overlap the face's edges; it was the reference for the face's proportions instead |
 | Remapping each face triangle to one flat colour | Lost the ink lines, which come from triangles straddling a swatch's edge; the colours were repainted in place instead |
 | Recolouring the game's iris | Its drawn iris sits low in the opening; Dartz's irises were drawn new, up under the lid |
 | Bringing the eyeballs forward to hide the inner-corner wedge | Parts poked through the skin beside the nose; the wedge is the game's own |
 | An inner hair curtain behind the locks | Changed nothing (the gaps are in front of it) and needs two layers to be seen from inside |
 | A skull the size of a head under the hair | Closed the head seen from inside, not the gaps seen from the cameras; inflating it to the hair did |
 | Building Blender's motion from the exported pieces (`--parts-dir`) | Worked, but the root cause was a missing bind; fixed in the library instead |
-| Trimming Dartz's top hair spikes for the picker | The owner kept them, to judge in the game |
+| Hair made from scratch for Dartz (2026-12-22) | Lacked too much beside his own hair, which was repainted instead |
 
 ## Tool bugs found and fixed
 

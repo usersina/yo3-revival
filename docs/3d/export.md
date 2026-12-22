@@ -67,7 +67,7 @@ For a character:
 3. [ ] Compare with game: the face shows no pink; attach `logs/models/match/NAME/match.png`.
 4. [ ] The see-through test: no hole through the head ([checking](checking.md#the-see-through-test)).
 5. [ ] Compared with the game's own where something looked odd ([checking](checking.md#against-the-games-own)).
-6. [ ] No piece still marked `yo3_game`; `yo3_width` 1.0 unless agreed.
+6. [ ] No piece still marked `yo3_game`; `yo3_scale` and `yo3_width` 1.0 ([the standard](standard.md)).
 7. [ ] Where the model and pictures come from, written down.
 
 For each piece made alone (a player item):

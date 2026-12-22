@@ -975,9 +975,28 @@ const MOUTH: [(&[u8], [[f32; 2]; 4]); 9] = [
     (b"mabuta_upper", [[0.0, -0.9], [0.0, -0.8], [0.0, 0.4], [0.0, -2.8]]),
 ];
 
+/// [`MOUTH`] for a face of our own (`own:NAME_face`): a man's drawn face at the head's real size, its mouth a closed slit 4 units wide, which
+/// the women's moves tear open (the smile folded into a V, the open mouth into a tall crack). Each side on its own, so the smile
+/// can be a smirk.
+const OWN_MOUTH: [(&[u8], [[f32; 2]; 4]); 13] = [
+    (b"lip_end_L_s", [[0.35, 0.75], [0.1, -0.45], [-0.25, -0.35], [0.0, 0.1]]),
+    (b"lip_end_R_s", [[-0.2, 0.35], [-0.1, -0.45], [0.25, -0.35], [0.0, 0.1]]),
+    (b"lip_up_mid_L_s", [[0.15, 0.2], [0.0, 0.05], [0.0, 0.15], [0.0, 0.0]]),
+    (b"lip_up_mid_R_s", [[-0.1, 0.05], [0.0, 0.05], [0.0, 0.15], [0.0, 0.0]]),
+    (b"lip_low_mid_L_s", [[0.15, 0.2], [0.0, -0.35], [0.0, -0.95], [0.0, 0.0]]),
+    (b"lip_low_mid_R_s", [[-0.1, 0.05], [0.0, -0.35], [0.0, -0.95], [0.0, 0.0]]),
+    (b"lip_low_cent_s", [[0.0, -0.05], [0.0, -0.35], [0.0, -1.15], [0.0, 0.0]]),
+    (b"lip_up_cent_s", [[0.0, -0.05], [0.0, 0.1], [0.0, 0.25], [0.0, 0.0]]),
+    (b"ago", [[0.0, 0.0], [0.0, -0.1], [0.0, -0.6], [0.0, 0.0]]),
+    (b"mayu_inner", [[0.0, 0.1], [0.0, -0.7], [0.0, 1.1], [0.0, 0.1]]),
+    (b"mayu_outer", [[0.0, 0.35], [0.0, 0.4], [0.0, 0.1], [0.0, 0.0]]),
+    (b"mabuta_upper", [[0.0, -0.3], [0.0, -0.3], [0.0, 0.25], [0.0, -2.8]]),
+    (b"mabuta_lower", [[0.0, 0.2], [0.0, 0.2], [0.0, -0.1], [0.0, 0.0]]),
+];
+
 /// Poses the mouth joints of animation set 46 for expression `look` (0 neutral, 1 happy, 2 angry, 3 hurt, 4 eyes shut): each
 /// joint's resting position moved by [`MOUTH`], the `_R` joint mirrored. A model without those joints is left alone.
-fn express(model: &mut Model, look: usize) {
+fn express(model: &mut Model, look: usize, own: bool) {
     if look == 0 || look > 4 { return }
     let mut rest: HashMap<Name, [f32; 3]> = HashMap::new();
     model.each_frame(&mut |f| for item in &f.items {
@@ -987,9 +1006,10 @@ fn express(model: &mut Model, look: usize) {
         }
     });
     let Some(Top::Animation(set)) = model.items.iter_mut().filter(|i| matches!(i, Top::Animation(_))).nth(46) else { return };
-    for (name, deltas) in MOUTH {
+    let moves: Vec<(&[u8], [[f32; 2]; 4])> = if own { OWN_MOUTH.to_vec() } else { MOUTH.to_vec() };
+    for (name, deltas) in moves {
         for (joint, mirror) in [(name.to_vec(), 1.0f32), (name.iter().map(|&b| if b == b'L' { b'R' } else { b }).collect::<Vec<u8>>(), -1.0)] {
-            if mirror < 0.0 && joint == name { continue }
+            if mirror < 0.0 && (own || joint == name) { continue }
             let Some(p) = rest.get(&joint) else { continue };
             let [dx, dy] = deltas[look - 1];
             let to = [p[0] + dx * mirror, p[1] + dy, p[2]];
@@ -1025,7 +1045,8 @@ fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     let (built, textures) = compose(donor, read, figure)?;
     let mut model = Model::parse(&built)?;
     neutral_pose(&mut model, read, figure);
-    if pose || figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look) }
+    let own = figure.parts.iter().any(|p| is_face(&p.model) && p.model.starts_with(OWN));
+    if pose || figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look, own) }
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
     let s = figure.scale;
     let view = crate::render::View { outline, set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };

@@ -127,7 +127,7 @@ build, 2 is a stand-in whose outfit or face the parts do not have. The last colu
 
 | Slot | Name | Donor | Parts (`~` a colour) | Scale | Width | Skin | Match | A custom mesh would add |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012` | 1.12 | 0.95 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
+| 25 | Dartz | np005 | `own:dartz_hair` (Blender, [below](#a-model-from-blender)), `mf041`, `mb012`; since 2026-11 his [own parts](3d/dartz.md) | 1.0 | 1.0 |  | 4 | his long coat and Orichalcos pendant, a bare cape |
 | 26 | Rafael | np005 | `mh031~e0c870`, `mf002`, `mb014` | 1.06 | 1.1 |  | 3 | his armoured coat and long hair; a broader chest |
 | 27 | Valon | np005 | `mh040~c8a060`, `mf010`, `mb049` | 0.97 | 1.05 | 1 | 3 | his Dark God's armour, the head band |
 | 28 | Alister | np005 | `mh041~202838`, `mf002`, `mb050` | 1.0 | 1 |  | 2 | his coat and goatee, a face of his own |
@@ -166,7 +166,7 @@ Contact sheets: the whole roster in the picker's pose from `tools/models/figure-
 engine/added-cards.json`, the picker itself live (below). Checked live on a scratch server and the headless client
 (2026-11-28, np005 and np003 donors): the picker for all 34 (every body, hair, cloak and the heights), the talk scene,
 the janken with the rendered face and the duel's cut-ins ("Start Duel", draw, summon) for Blair Flannigan (the small
-woman), Dartz (the tallest) and Nightshroud (cloaked). Heights of 1.06 to 1.12 for Dartz, Rafael, Zigfried, Odion and Greiger and the camera that follows them: 2026-11-28 (below).
+woman), Dartz (then the tallest) and Nightshroud (cloaked). Heights of 1.06 to 1.12 for Dartz, Rafael, Zigfried, Odion and Greiger and the camera that follows them: 2026-11-28 (below); Dartz is back at 1.0 since 2026-12-22, the game's own height.
 
 ## Adding a character
 

@@ -19,7 +19,7 @@ assembled from pieces on one of the game's bodies.
 - A text line in the character's file under `engine/added/npcs/custom/`, the **figure**, lists what the character wears plus height, build and duel disk:
 
   ```text
-  avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,scale=1.12,width=0.95
+  avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,scale=1.0,width=1.0
   ```
 
   [The figure line](donors-and-figures.md#the-figure-line) has every option. `task models:character` writes it for you.

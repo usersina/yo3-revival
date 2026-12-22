@@ -8,6 +8,8 @@ How an agent works on a character in this project, learned on Dartz. Everything 
 
 - **Agree one layer before the next**: the mesh first (with renders the owner approves), then rigging, then paint. Don't rig or
   paint a shape the owner hasn't agreed.
+- **[The standard](standard.md) is what counts.** The other pages can be stale: never defend a result with them. When the owner decides
+  something, write it there and correct the pages that say otherwise, in the same change.
 - **The game's own characters are the baseline.** Look at how the original does something before inventing a way; if a fix warps
   or does something odd, drop it and say so.
 - **Don't force it.** A quirk the game's own characters share is accepted.

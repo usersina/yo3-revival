@@ -52,8 +52,8 @@ warns from 2% inside the edge.
 - **Height doesn't help.** Above `scale` 1.0 the picker camera pulls back with the figure, so a piece's place in the frame depends
   on its own shape, not the figure's height (only a figure below 1.0 sits lower).
 - **Spiky hair and hats are the usual culprits.** Dartz's top spikes rise 6% above the frame in the standing pose (−3.6% at rest):
-  about 1 unit off their tips passes (still a warning at the edge), about 5 to 6 units fits fully. The owner kept them as they are
-  for now, to judge in the game (2026-11-30), so his hair does not export yet ([Dartz](dartz.md#still-open)).
+  about 1 unit off their tips passes (still a warning at the edge), about 5 to 6 units fits fully. In the game they were cut off in the
+  picker and in the talk, so his crown came down by 4.5 units (2026-12-22, [Dartz](dartz.md#rebuilt-against-the-production-sheet)).
 
 ## Pieces worn on the head
 

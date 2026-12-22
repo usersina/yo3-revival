@@ -81,7 +81,8 @@ face of your own as itself. Two ways to give it expressions, mixable:
    mesh and weights are the face's, so it still blinks and speaks in the cut-ins.
 2. **Poses.** With no picture for an expression (or `faces=pose` in the figure line) a rigged face's joints are posed: lip corners
    up for the smile and down for angry and hurt, the jaw open for shocked, the brows slanted for angry, the upper lid down for
-   closed. Dartz uses poses for all four.
+   closed. Dartz uses poses for all four. A face of ours has its own table of moves (`OWN_MOUTH` in `figure.rs`), under one unit for the
+   lips: the women's table, up to three units, tears a man's 4-unit mouth.
 
 ## Building a face: the method that works
 

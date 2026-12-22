@@ -27,6 +27,7 @@ faces. Anything made for a character can also become an item players wear.
 
 | Page | What it covers |
 | --- | --- |
+| [What a character must be](standard.md) | **The standard, and it wins over every other page**: what is settled, what is still to settle |
 | [Setup](setup.md) | Tools, the game install, where files live, opening a file (game view, live Blender for agents), backups, studying the game's own characters |
 | [How the game builds a character](game-model.md) | Donors, parts, the figure line, the skeleton and its 53 animation sets, skinning and bind matrices, the face joints, cameras, no lighting |
 | [The character file](character-file.md) | The one `.blend` per character: properties, collections, mesh rules, the body and the six janken hands, weights, modelling rules, helpers for imported models |
