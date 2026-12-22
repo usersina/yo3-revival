@@ -671,7 +671,7 @@ def doc(data):
     releases = release_report(data)
     out = ["# Anime card versions", "",
            "<!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->", "",
-           "With the `anime-cards` setting on (a host sets it; a single player turns on **Anime cards** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the %d cards below play by their"
+           "With the `anime-effects` setting on (a host sets it; a single player turns on **Anime Effects** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the %d cards below play by their"
            " anime effects, ProjectIgnis' unofficial scripts (CardScripts `%s`), in NPC and player duels, and the game shows them as"
            " their anime versions: the **card profile**. The other cards, and the %d retained or held back below, play and show as they always did."
            " The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading"
@@ -686,12 +686,12 @@ def doc(data):
            "| Card display | The anime card's effect text under an **[Anime]** line and, when you provide it, its artwork ([below](#artwork)) |",
            "| Saved decks | Cards keep their place in the collection and their quantities in every deck; a card whose class changes (Flame Swordsman: Extra Deck in the game, Main Deck in the anime) moves to the list the profile puts it in, in the server's decks (list, uploads, checks, NPC and official decks) and in your own local deck files (the launcher places them before the game starts, [below](#local-deck-files)), with no manual editing |",
            "| Duel check | `--duel-check` compares the client's view with the engine, and holds the profile's cards to what the profile changes of them (what is the game's own is the client's data, which `card_data.rs` holds equal to the engine's for every card): the first time a profile monster is face-up on the field its base ATK and DEF (a `?` too) must be the profile's, and the self-play (`tests/duel_check.rs`, anime decks of 60 duels by default, 300 with `task check:selfplay`, and decks made of the cards the profile changes) also checks each deck card's Level, race and attribute against the engine's card data (on the field those are the effects' as much as the card's), so a profile that disagrees with what the engine plays fails the check (`a_profile_that_differs_from_the_engine_fails_the_duel_check` proves it fails). The native checkpoints (`[YO3 EXPECT]`) hash the stats the client actually received, which come from the profile's row and the engine's field reports |",
-           "", "The server picks the profile (the `anime-cards` setting, later an event) and pins it: the game fetches it once, when it starts"
+           "", "The server picks the profile (the `anime-effects` setting, later an event) and pins it: the game fetches it once, when it starts"
            " (`GET /web/card-profile` through the launcher, which only a signed-in launcher reaches), and reads its card table once."
            " **A change of profile therefore needs a restart of the game** (Play again), until it is proven that every cached card"
            " refreshes safely.", "",
            "### When the profile changes", "",
-           "- **A server restart activates the profile the saved setting selects**; a live change (`yo3 set anime-cards on|off`) applies to the next request"
+           "- **A server restart activates the profile the saved setting selects**; a live change (`yo3 set anime-effects on|off`) applies to the next request"
            " for it. The rules engine reads the same setting at each duel, so it plays the anime scripts exactly while the pinned profile is the anime one.",
            "- **The server remembers what each signed-in game fetched** (the profile's name and hash, by launcher session) and **an open game that loaded"
            " another profile than the pinned one is refused every duel**, not just warned: it would play with the card data it started with. It is refused at"
