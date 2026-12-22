@@ -333,6 +333,37 @@ Konami id and no official data: its data and script are ProjectIgnis' anime ones
 - **Review it like an anime version**: its script is the community's reconstruction of what the anime showed; a card
   whose anime text is unknown waits. Test it with `Scenario::start_anime` or `start_anime_field`.
 
+### After 5D's: how many could come (2026-12-18)
+
+The anime-only cards of ZEXAL, ARC-V and VRAINS, counted before adding any (#138). The list is Yugipedia's three
+anime-card galleries (3,680 entries), without their Xyz, Link, Pendulum and Token sections, matched by name against
+the pinned databases: 1,707 printed cards (the small groups and archetype batches above), 1,154 anime-only cards with a
+ProjectIgnis script and 122 with none. Each of the 1,154 went through `added-cards.py --find`; the ones it accepted
+were added to a throwaway copy of the tables and fuzzed (`card_fuzz`, both modes), and their pictures looked up on the
+picture server.
+
+| Anime-only cards with a script | ZEXAL | ARC-V | VRAINS | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Accepted, no blocking notes, fuzz passed | 391 | 261 | 85 | 737 |
+| Accepted, script reads Xyz, Pendulum or Link, fuzz passed | 114 | 44 | 78 | 236 |
+| Accepted, a Lua error in the fuzz | 12 | 6 | 5 | 23 |
+| Refused: needs a Token the client has no card for | 8 | 7 | 16 | 31 |
+| Refused: a kind (Pendulum, Link) or Type (Cyberse) the client can't show | 0 | 91 | 30 | 121 |
+| Refused: already added, or other | 0 | 6 | 0 | 6 |
+| No script in the pinned data (not counted above) | 34 | 66 | 22 | 122 |
+
+- **About 740 can come as they are**, most of them ZEXAL's: enough for the free ids below 3900
+  ([card ids](client-internals.md#card-ids-the-14-bit-field-and-the-lookups-range)). Every accepted card has a picture.
+- **The 236 that read Xyz, Pendulum or Link** load and play, but those lines are dead here (ZEXAL's are mostly Number
+  and Rank-Up support): judge them card by card, as the small groups were.
+- **The Lua errors**, each a scenario test and an override before its batch: Deep Anglerfish, Ferocious Flora, Flip
+  Flap, Level Doubler, Counter Meowsure, Desert Field, Photon Wing, Bug Switch, Xyz Coat, Neutrino Dowsing, Hyper
+  Quick! and Chaos Rising (ZEXAL); Magnet Chameleon, Shaman Battleguard, Montage Fusion, Raidraptor - Rig, Lyrilusc -
+  Bird Song and Sky Illusion (ARC-V); Effect Cowl, Link Processing Failure, Dimension Link, Hydradrive Rebuild and
+  TA.I.med Technique (VRAINS); and D-Soul Burst, whose gallery name differs from the database's, so the table
+  doesn't count it.
+- **The Token cards** wait for their Tokens' rows, as earlier anime batches gave them.
+
 ## More cards: the setting
 
 Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the
