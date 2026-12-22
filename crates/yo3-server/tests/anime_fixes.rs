@@ -19,6 +19,9 @@
 //!   (`engine/overrides/c511002698.lua`);
 //! - a Field Spell Set over one Stardust Spark Dragon (Manga) keeps: the core puts it back at its place in the hand (a
 //!   hand-to-hand move), which the client is not shown (`translate/events.rs`, `move_card`).
+//! - the anime Score the Melodious Diva's search of the Graveyard asking a Spell's target check only of a Free Chain Spell
+//!   (`engine/overrides/c511002526.lua`): it asked Medicine Eater's too, which reads the Tribute Summon it waits for, and
+//!   stopped the duel on a Lua error (the per-card fuzz, Score's seed 90471);
 //! - Yubel's End Phase question says it Tributes ("Tribute 1 other monster", not the Special Summon string ProjectIgnis' script
 //!   showed: `engine/overrides/c511001391.lua`).
 use yo3_server::duelcheck::scenario::{Action::*, Scenario, card, engine_dir};
@@ -337,4 +340,22 @@ fn yubels_end_phase_question_says_it_tributes() {
     clean(&s);
     assert_eq!(s.count(0, "mzone", YUBEL), 1, "{}", s.context());
     assert_eq!(s.count(0, "grave", FILLER), 1, "the Imp was Tributed: {}", s.context());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Score the Melodious Diva (anime)
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Score the Melodious Diva (anime): "You can send this card from your hand to the Graveyard, then target 2 Spells with the
+/// same name in your Graveyard; banish both targets, and if you do, activate the effect of those cards." Two Dian Ketos are
+/// banished and their effect gives 1000 LP; Medicine Eater, a Quick-Play Spell that waits for a Tribute Summon, lies in
+/// the Graveyard beside them and is passed over (its target check, asked with no Summon, stopped the duel).
+#[test]
+fn score_the_melodious_diva_passes_over_a_spell_that_waits_for_an_event() {
+    let [score, eater] = ["Score the Melodious Diva", "Medicine Eater"].map(card);
+    let grave = |cid| Spawn { team: 0, place: Grave, cid };
+    let Some(mut s) = field(&[hand(0, score), grave(DIAN_KETO), grave(DIAN_KETO), grave(eater), grave(eater)]) else { return };
+    s.run(&[Activate(score)]).unwrap();
+    clean(&s);
+    assert_eq!((s.count(0, "removed", DIAN_KETO), s.count(0, "grave", eater), s.lp(0)), (2, 2, 9000), "{}", s.context());
 }

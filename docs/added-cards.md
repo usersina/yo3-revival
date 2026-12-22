@@ -370,6 +370,13 @@ ZEXAL's are in the work list as batches 35 to 49 (`engine/added/anime-batches.ts
 the others, without touching them: 35 to 46 the 412 ready cards (Yuma's first), 47 to 49 the 117 whose scripts read
 Xyz, Pendulum or Link, to judge card by card. ARC-V and VRAINS follow the same way.
 
+**Batch 35** (rows 8830-8866, `tests/anime_only_35.rs`): 37 of Yuma's 45 cards, the first in ids below 3900
+(stand-ins 3809-3845). Left out: the six that read Xyz Monsters (Utopia Sword, Utopian Hope, Numbers Evocation,
+Numbers Impact, Gagagamirror, Overlay Banish), Voltage Summon (Kurivolt's Tokens, an Xyz Monster's) and V Call, whose
+"V" monsters are all an Xyz Monster's or a Link's. Four overrides: Double Bind turns on the stats-changed procedure its
+event needs, the two Statues come only in face-up Attack Position (the live check found the game asking), and the Boss
+Duel's Don Thousand/Spell A ends a copy whose event has passed (it stopped a fuzz duel on Rose Curse's Lua error). Flip Flap, on the count's Lua-error list, plays cleanly: that error was another card's.
+
 ## More cards: the setting
 
 Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the

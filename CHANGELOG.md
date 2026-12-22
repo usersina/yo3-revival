@@ -13,6 +13,16 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **ZEXAL's anime cards begin**: 37 cards from Yuma Tsukumo's duels in the anime, among them Gagaga Guardian, Revenge
+  Attack, Double Tension, Flip Flap, Three Card Summon, Plus Star 123 and the Statues of Dark Magician and Dark Magician
+  Girl. Like every anime-only card they play with anime cards on, and they are in the Anime Collection pack. The cards
+  that need Xyz Monsters stay out. They use card ids below the game's own range, which only launchers since v0.1.67
+  read: update your launcher (this release already asks for it).
+- **Fixed**: the anime Score the Melodious Diva could stop a duel when a Spell such as Medicine Eater lay in your
+  Graveyard.
+
 ## v0.1.71 (2026-12-21)
 
 - **New cards** (#144): Power of the Guardians, Spirit of the Fall Wind and Diana the Light Spirit.

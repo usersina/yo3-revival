@@ -628,3 +628,16 @@ fn super_all_in_at_infinite_lp_halves_to_infinity() {
     assert_eq!((s.lp(0), s.count(0, "grave", pine), s.count(0, "grave", paulownia)), (INFINITE, 1, 1), "{}", s.context());
     clean(&s);
 }
+
+#[test]
+fn giant_hunter_at_infinite_lp_halves_nothing() {
+    // The anime Giant Hunter: "If your LP are lower than your opponent's, the ATK of the equipped monster's attack target is
+    // halved until the end of the Battle Phase." ∞ is not lower than 8000: Thunder Kid (700), equipped, attacks Warwolf,
+    // which keeps its 2000 and destroys it.
+    let hunter = card("Giant Hunter");
+    let Some(mut s) = infinite(&[hand(0, hunter), mon(0, THUNDER_KID), mon(1, WARWOLF)]) else { return };
+    s.prefer(&[(0, THUNDER_KID)]);
+    s.run(&[Activate(hunter), Attack(THUNDER_KID)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", THUNDER_KID), s.count(1, "mzone", WARWOLF)), (INFINITE, 1, 1), "{}", s.context());
+    clean(&s);
+}
