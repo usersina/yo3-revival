@@ -364,6 +364,12 @@ picture server.
   doesn't count it.
 - **The Token cards** wait for their Tokens' rows, as earlier anime batches gave them.
 
+ZEXAL's are in the work list as batches 35 to 49 (`engine/added/anime-batches.tsv`, `anime-batches.py --list`):
+`tools/engine/anime-galleries.py ZEXAL` reads the gallery and each card's page (its decks) into
+`logs/anime-galleries/ZEXAL.csv`, and `anime-batches.py --append` that file adds the series' batches by deck after
+the others, without touching them: 35 to 46 the 412 ready cards (Yuma's first), 47 to 49 the 117 whose scripts read
+Xyz, Pendulum or Link, to judge card by card. ARC-V and VRAINS follow the same way.
+
 ## More cards: the setting
 
 Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the
