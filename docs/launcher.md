@@ -16,8 +16,7 @@ terminal. Both editions include the server, rules engine and required connection
   - [Settings](#settings)
     - [Card pictures](#card-pictures)
     - [Screen size](#screen-size)
-    - [Anime cards](#anime-cards)
-    - [More Cards](#more-cards)
+    - [Card switches](#card-switches)
     - [Destiny Draw](#destiny-draw)
     - [Debug duels](#debug-duels)
     - [Banlist](#banlist)
@@ -199,7 +198,7 @@ rest of the launcher's notices, not lines in the server panel; a long form scrol
 
 **Open to friends**, under **Your own server** on the Singleplayer tab, opens your own server to
 your friends, like a game's "Open to LAN". You play as yourself, with your own cards, decks and record, and your
-friends join the same server. Settings' card options (anime cards, Destiny Draw, the revival rule, face-up Defense
+friends join the same server. Settings' card options (the card switches, Destiny Draw, the revival rule, face-up Defense
 Summons) are its rules. It stays open while YO3 Revival is open.
 
 ![Your own server open to friends: a friend online with Kick and Ban, an invite link and the address](../screenshots/host-friends.png)
@@ -254,13 +253,13 @@ press **I saved it**), then Settings. In a text box the first Escape only leaves
 | --- | --- |
 | Game | The game folder (**Change…** opens Setup), **Verify** (checks the game and YO3 Revival's own files in full, and says how to fix what isn't right), the [screen size](#screen-size), [opening the game without the launcher](#open-the-game-directly) (a tick: pressing it sets it up at once, asking Windows for permission when the game folder needs it), **Add** for a desktop shortcut, and [**Card pictures**](#card-pictures) |
 | Accounts | Each server you're signed in to on this PC: **Sign out**, **Sign out everywhere** (every PC signed in to the account must sign in again; asks for the password when this PC didn't stay signed in) and **Change password** (signs every PC out, this one too) |
-| Singleplayer | **Anime cards** (your own server's `anime-cards` setting, [see below](#anime-cards); while some of their pictures are missing, a link under it leads to Card pictures), **More Cards** (your own server's `more-cards` setting, on by default, [see below](#more-cards)), **Destiny Draw** (your own server's `destiny-draw` setting, [see below](#destiny-draw)), **Revival** (your own server's `revival-rule` setting: Official rules; Ignoring conditions: all; Anime: any revival, the default; from the next duel, [house rules](rules-privacy.md#house-rules)), **Face-up Defense summons** (your own server's `face-up-defense-summons` setting, off by default: a Normal Summon asks Attack or face-up Defense Position, as in the anime; from the next duel, [house rules](rules-privacy.md#house-rules)), the [banlist](#banlist), **Back up now**, the clock button (restores a backup from a recent start) and the folder button (opens your data folder), **EDOPro decks** (**Import…** keeps an EDOPro deck file, `.ydk`, as one of your player's decks, in Load Deck the next time the game lists them; **N decks** shows your decks, and each one's download button saves it as a `.ydk` file for EDOPro, its pencil renames it in its line and its bin deletes it after asking in a dialog (v0.1.61: the game follows at the next PLAY, on every PC; both wait while the game is open); cards your server doesn't have are left out, and cards you don't hold are named), **Your banlists** (**Import…** keeps an EDOPro banlist, an `lflist.conf`'s first list, as one of your own, up to the server's `player-banlists`, 3 by default; pick it in the game's Edit Deck → Change Regulations after its next start; **N banlists** shows yours, each with a download button that saves it as an `lflist.conf` and a bin that deletes it), **Unlock all cards** (three of every card, in every artwork, for every player of your own server, once; it asks first in a dialog. Beside it, your player's cards out of every card, as 1,214 / 5,030; after the unlock it reads **All cards unlocked**, until an update adds cards, which **Unlock N new** gives), **NPCs** (the language model NPCs play and speak with, and its settings, [see below](#npc-minds)), **Reset…** (starts your Singleplayer data again; the old data is kept beside it, renamed). **Since v0.1.28 (2026-11-29):** whatever can't be undone (Reset, Unlock, deleting a banlist, Reset local game data, and the Accounts page's Sign out everywhere and Change password) asks in a dialog over Settings; Cancel, its × or Escape closes it |
+| Singleplayer | **Card pool**: the presets and the **card switches** (**Legacy Boosters**, **Future Boosters**, **Legacy Episodes**, **Future Episodes** and **Anime Effects**: your own server's settings of those names, [see below](#card-switches); while some anime pictures are missing, a link under Anime Effects leads to Card pictures); **House rules**: **Destiny Draw** (your own server's `destiny-draw` setting, [see below](#destiny-draw)), **Revival** (your own server's `revival-rule` setting: Official rules; Ignoring conditions: all; Anime: any revival, the default; from the next duel, [house rules](rules-privacy.md#house-rules)), **Face-up Defense summons** (your own server's `face-up-defense-summons` setting, off by default: a Normal Summon asks Attack or face-up Defense Position, as in the anime; from the next duel, [house rules](rules-privacy.md#house-rules)), the [banlist](#banlist), **Back up now**, the clock button (restores a backup from a recent start) and the folder button (opens your data folder), **EDOPro decks** (**Import…** keeps an EDOPro deck file, `.ydk`, as one of your player's decks, in Load Deck the next time the game lists them; **N decks** shows your decks, and each one's download button saves it as a `.ydk` file for EDOPro, its pencil renames it in its line and its bin deletes it after asking in a dialog (v0.1.61: the game follows at the next PLAY, on every PC; both wait while the game is open); cards your server doesn't have are left out, and cards you don't hold are named), **Your banlists** (**Import…** keeps an EDOPro banlist, an `lflist.conf`'s first list, as one of your own, up to the server's `player-banlists`, 3 by default; pick it in the game's Edit Deck → Change Regulations after its next start; **N banlists** shows yours, each with a download button that saves it as an `lflist.conf` and a bin that deletes it), **Unlock all cards** (three of every card, in every artwork, for every player of your own server, once; it asks first in a dialog. Beside it, your player's cards out of every card, as 1,214 / 5,030; after the unlock it reads **All cards unlocked**, until an update adds cards, which **Unlock N new** gives), **NPCs** (the language model NPCs play and speak with, and its settings, [see below](#npc-minds)), **Reset…** (starts your Singleplayer data again; the old data is kept beside it, renamed). **Since v0.1.28 (2026-11-29):** whatever can't be undone (Reset, Unlock, deleting a banlist, Reset local game data, and the Accounts page's Sign out everywhere and Change password) asks in a dialog over Settings; Cancel, its × or Escape closes it |
 | Advanced | On Linux, the Wine prefix and the Wine program (empty for Wine's defaults; **Save** checks it); **Detailed logs** for your servers; **Send logs when something breaks** ([problem reports](#problem-reports)); **Export logs…** and the folder button beside it (opens the logs folder); [Reset local game data](#reset-local-game-data) |
 | About | The version, **Check for updates**, release notes, the project, licences and credits |
 
 ### Card pictures
 
-Settings → Game → **Card pictures** (v0.1.17 (2026-11-22); before, **Anime pictures** under the Anime cards switch in Settings →
+Settings → Game → **Card pictures** (v0.1.17 (2026-11-22); before, **Anime pictures** under the anime switch in Settings →
 Singleplayer) holds the pictures of the anime cards and of the [cards the game never had](anime-cards.md#artwork) (Shooting
 Quasar Dragon, Divine Serpent Geh and the others your host gives): about 16 MB from ProjectIgnis' picture server. The game's own cards keep their artwork.
 With them come the duel field pictures of the added Field Spells (The Seal of Orichalcos, Advanced Dark, Toon Kingdom...),
@@ -306,30 +305,39 @@ choose **Original** to play.
 loader sets it up before the game makes its window). Change the size in Settings, PLAY once, and the next direct start follows.
 A game this can't scale just opens at its own size.
 
-### Anime cards
+### Card switches
 
-Settings → Singleplayer → **Anime cards** (off by default) plays some cards as they were in the anime: [the list](anime-cards.md). It
-is your own server's `anime-cards` setting, so the switch shows what the server has (asked of it while it runs, read from its
-saved settings while it is stopped) and writes it the same way. It takes effect from the next game start; with the game open,
-**RESTART THE GAME** appears on the main screen. Turning it on while some pictures are missing opens a dialog: what is about to be
-downloaded (about 16 MB from ProjectIgnis' picture server, how many of the cards still have no picture, that a card without one keeps
-the game's artwork), **Get pictures** (the dialog closes and the bar under the switch shows the download; the result is a toast) or **Not now**. The switch stays on
-whatever you choose, and [Card pictures](#card-pictures) downloads later. A server you join never shows this switch: its host
-decides.
+Settings → Singleplayer's **Card pool** group holds five switches, your own server's live settings of the same names
+([what each holds](added-cards.md#the-card-switches)). Above them, five presets set them all at once: **2011 game**
+(everything off: the game's own cards, a new server's choice), **Printed cards** (both Boosters groups: what a server
+had before the groups), **Game's era** (Legacy Boosters, Legacy Episodes and Anime Effects), **Everything**, and
+**Custom**. Exactly one is lit: the preset the switches match, else Custom. Any mix that matches no preset is your
+Custom mix and the launcher remembers the latest one, so after trying a preset, **Custom** puts it back (greyed out until
+you have made one). The four groups are a grid, Legacy and Future by Boosters and Episodes, with Anime Effects under it:
 
-### More Cards
+- **Legacy Boosters** and **Future Boosters**: the printed cards the game never had, up to 5D's and
+  from ZEXAL on ([the list](added-cards.md)). Off on a new server; a server from before the groups keeps them on.
+- **Legacy Episodes** and **Future Episodes** (off by default): the cards only seen in the anime, up to 5D's (with the
+  manga's and the Boss Duel cards) and from ZEXAL on.
+- **Anime Effects** (off by default): some of the game's own cards play as they were in the anime ([the list](anime-cards.md)).
 
-Settings → Singleplayer → **More Cards** (on by default) is your own server's `more-cards` setting, read from and written to
-it the same way as Anime cards: the printed cards the game never had ([the list](added-cards.md)). Off, they stay in your
-trunk and decks but are Forbidden in every banlist, a deck with one can't duel (Select Deck names the card in the chat), NPCs
-play the game's own cards in their place, and their packs leave the shop ([what changes](added-cards.md#more-cards-the-setting)).
-Nothing is deleted: turning it back on restores everything. It takes effect from the next game start; with the game open,
-**RESTART THE GAME** appears on the main screen. A server you join never shows this switch: its host decides.
+Each shows what the server has (asked of it while it runs, read from its saved settings while it is stopped) and writes it
+the same way. A group off, its cards stay in your trunk and decks but are Forbidden in every banlist, a deck with one
+can't duel (Select Deck names the card and its group in the chat), NPCs play other cards in their place, and its packs
+leave the shop. Nothing is deleted: turning it back on restores everything. A change takes effect from the next game
+start; with the game open, **RESTART THE GAME** appears on the main screen.
+
+Bringing anime cards into play (an Episodes group or Anime Effects, by a switch or a preset, when none was on) while
+some pictures are missing opens a dialog: what is about to be
+downloaded (about 16 MB from ProjectIgnis' picture server, how many of the cards still have no picture, that a card
+without one keeps the game's artwork), **Get pictures** (the dialog closes and the bar under the switch shows the
+download; the result is a toast) or **Not now**. The switch stays on whatever you choose, and
+[Card pictures](#card-pictures) downloads later. A server you join never shows these switches: its host decides.
 
 ### Destiny Draw
 
 Settings → Singleplayer → **Destiny Draw** (off by default) is your own server's `destiny-draw` setting, read from and written to it
-the same way as Anime cards. It takes effect at your next duel, with no restart, against the computer and against friends on your
+the same way as the card switches. It takes effect at your next duel, with no restart, against the computer and against friends on your
 server: once per duel, when you are in danger at your Draw Phase, the game asks whether to draw one of the cards you tagged
 Destiny ([when, and how to tag them](playing.md#destiny-draw)). A server you join never shows this switch: its host decides.
 

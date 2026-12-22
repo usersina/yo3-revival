@@ -243,7 +243,7 @@ impl Table {
         let (mut m0, e0, mut m1, e1) = (cids(&lead.main), cids(&lead.extra), cids(&other.main), cids(&other.extra));
         shuffle(&mut self.rng, &mut m0);
         shuffle(&mut self.rng, &mut m1);
-        let (anime, house) = { let now = self.world.settings.now(); (now.anime_cards, crate::engine::House::of(&now)) };
+        let (anime, house) = { let now = self.world.settings.now(); (now.cards.anime_data(), crate::engine::House::of(&now)) };
         let mut engine = match Engine::start_house(&dir, anime, house) {
             Ok(engine) => engine,
             Err(e) => {

@@ -401,7 +401,7 @@ Their restriction elsewhere is for Xyz, Link or later decks, or they are good wi
 
 ## With More Cards off
 
-A host can keep the cards the game never had out of play (`more-cards` off, [added cards](added-cards.md#more-cards-the-setting)). These rows exist only because of those cards, so they go back to their copies without them.
+A host can keep the cards the game never had out of play (both Boosters groups off, [added cards](added-cards.md#the-card-switches)). These rows exist only because of those cards, so they go back to their copies without them.
 
 | Card | Copies | Without More Cards |
 | --- | --- | --- |

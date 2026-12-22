@@ -206,6 +206,7 @@ pub fn initialize(dir: &Path) -> io::Result<()> {
     let app: u32 = tx.pragma_query_value(None, "application_id", |r| r.get(0)).map_err(sql)?;
     let version: u32 = tx.pragma_query_value(None, "user_version", |r| r.get(0)).map_err(sql)?;
     let tables: u32 = tx.query_row("SELECT count(*) FROM sqlite_master WHERE type='table'", [], |r| r.get(0)).map_err(sql)?;
+    let mut created = false;
     match (app, version) {
         (APPLICATION_ID, SCHEMA) => {
             let check: String = tx.query_row("PRAGMA quick_check", [], |r| r.get(0)).map_err(sql)?;
@@ -227,6 +228,7 @@ pub fn initialize(dir: &Path) -> io::Result<()> {
         }
         (APPLICATION_ID, 2..=5) => { tx.pragma_update(None, "user_version", SCHEMA).map_err(sql)?; }
         (0, 0) if tables == 0 => {
+            created = true;
             tx.execute_batch(SCHEMA_SQL).map_err(sql)?;
             tx.pragma_update(None, "application_id", APPLICATION_ID).map_err(sql)?;
             tx.pragma_update(None, "user_version", SCHEMA).map_err(sql)?;
@@ -254,7 +256,32 @@ pub fn initialize(dir: &Path) -> io::Result<()> {
         }
     }
     tx.execute_batch(EFFECTS_TABLE).map_err(sql)?;
+    keep_printed_cards(&tx, created)?;
     tx.commit().map_err(sql)
+}
+
+/// The row that says a data folder has been through [`keep_printed_cards`] (a domain of its own, which no setting saves
+/// over and an older server ignores).
+const CARD_GROUPS_MARK: &str = "card-groups";
+
+/// A new server starts as the 2011 game (every card group off). A server from before the groups played the printed added
+/// cards unless its host had turned More Cards off, and its `more-cards` was saved only then: so, once, a data folder
+/// that already existed and saved nothing about them gets `more-cards` on, which `settings::Live::open` turns into both
+/// Boosters groups. `created`: the database was made just now.
+fn keep_printed_cards(tx: &Connection, created: bool) -> io::Result<()> {
+    let marked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM domains WHERE name=?1)", [CARD_GROUPS_MARK], |r| r.get(0)).map_err(sql)?;
+    if marked { return Ok(()) }
+    if !created {
+        let scalars: Option<String> = tx.query_row("SELECT scalars FROM domains WHERE name='settings.json'", [], |r| r.get(0)).optional().map_err(sql)?;
+        let mut saved: serde_json::Map<String, Json> = match &scalars { Some(s) => serde_json::from_str(s).map_err(io::Error::other)?, None => Default::default() };
+        if !["more-cards", "legacy-boosters", "future-boosters"].iter().any(|k| saved.contains_key(*k)) {
+            saved.insert("more-cards".into(), Json::String("on".into()));
+            tx.execute("INSERT INTO domains(name, scalars, shape) VALUES ('settings.json', ?1, '{}') ON CONFLICT(name) DO UPDATE SET scalars=excluded.scalars",
+                [Json::Object(saved).to_string()]).map_err(sql)?;
+        }
+    }
+    tx.execute("INSERT INTO domains(name, scalars, shape) VALUES (?1, ?2, '{}')", (CARD_GROUPS_MARK, serde_json::json!({ "since": env!("CARGO_PKG_VERSION") }).to_string())).map_err(sql)?;
+    Ok(())
 }
 
 // Receipts deliberately survive audit pruning. No expiry: a request ID is never silently reusable.
@@ -952,6 +979,41 @@ mod tests {
         let friends = json!({ "friends": [[1001, 1002]], "ignored": [], "names": { "1001": "Yugi" } });
         write(&d.join("friends.json"), &friends).unwrap();
         assert_eq!(read(&d.join("friends.json")).unwrap(), Some(friends));
+    }
+
+    /// A new server starts as the 2011 game; one from before the card groups keeps its printed cards, once, unless its
+    /// host had turned them off; a later host's choice stays.
+    #[test]
+    fn a_server_from_before_the_card_groups_keeps_its_printed_cards() {
+        let settings = |d: &Path| crate::settings::Live::open(Some(&d.join("settings.json")), vec![]).unwrap().now().cards;
+        let new = dir("groups-new");
+        initialize(&new).unwrap();
+        assert_eq!(settings(&new), yo3_data::added::Switches::NONE, "a new server: the 2011 game");
+        let old = |name: &str, saved: Json| {
+            let d = dir(name);
+            initialize(&d).unwrap();
+            write(&d.join("settings.json"), &saved).unwrap();
+            hold(&d).unwrap().execute("DELETE FROM domains WHERE name=?1", [CARD_GROUPS_MARK]).unwrap();
+            close(&d);
+            initialize(&d).unwrap();
+            d
+        };
+        let d = old("groups-old", json!({ "turn-seconds": "90" }));
+        assert_eq!(settings(&d), yo3_data::added::Switches::PRINTED, "printed cards, as before");
+        close(&d);
+        crate::settings::Live::open(Some(&d.join("settings.json")), vec![]).unwrap().set("legacy-boosters", "off").unwrap();
+        close(&d);
+        initialize(&d).unwrap();
+        assert!(!settings(&d).legacy_boosters, "once: a host's later choice stays");
+        let off = old("groups-off", json!({ "more-cards": "off", "anime-cards": "on" }));
+        let now = settings(&off);
+        assert!(!now.legacy_boosters && !now.future_boosters && now.legacy_episodes && now.anime_effects, "{now:?}");
+        let empty = dir("groups-empty");
+        initialize(&empty).unwrap();
+        hold(&empty).unwrap().execute("DELETE FROM domains WHERE name=?1", [CARD_GROUPS_MARK]).unwrap();
+        close(&empty);
+        initialize(&empty).unwrap();
+        assert_eq!(settings(&empty), yo3_data::added::Switches::PRINTED, "no settings saved at all: printed cards too");
     }
 
     /// The point of rows (#22): one account's change writes that account's row, not every account.

@@ -247,10 +247,11 @@ If a protected monster disappears, a slot appears empty but remains occupied, or
 
 ## Anime card versions
 
-Playing alone, turn on **Anime cards** in Desktop's Settings → Singleplayer: it is your own server's `anime-cards` setting, off
-by default, and it shows what the server really has. Turning it on offers the anime pictures right away (a dialog: about 16 MB
+Playing alone, turn on **Anime Effects** in Desktop's Settings → Singleplayer: it is your own server's `anime-effects`
+setting, off by default, and it shows what the server really has (beside it, **Legacy Episodes** and **Future Episodes**
+put the anime-only cards in play, [below](#anime-card-versions)). Turning it on offers the anime pictures right away (a dialog: about 16 MB
 from ProjectIgnis' picture server, how many cards have none yet, **Get pictures** or **Not now**; the switch stays on either way).
-A host of a server sets `anime-cards` to `on` ([the setting](guide.md#live-settings)) for everyone who plays there; a server you
+A host of a server sets `anime-effects` to `on` ([the setting](guide.md#live-settings)) for everyone who plays there; a server you
 join is always its host's choice and has no switch for you. A change takes effect at the next duel; a game that is already open
 shows RESTART THE GAME on the main screen, because the game fetches its cards once when it starts. Then NPC duels and duels
 between players play **421 cards by their anime effects** instead of the game's: Card of Sanctity has both players draw until they hold six cards, Mirror Force also hurts
@@ -303,14 +304,15 @@ Deck card.
   or double of it; an ATK of ∞ stays ∞ through +1000 or -700, and ∞ against ∞ is a tie. A card that takes all your LP
   takes ∞ (Ra's "pay all but 1": you keep 1 and Ra gets ∞; De-Fusion gives it back), and "your LP become X" makes it X.
   A finite LP above 99,999 shows 99,999, the most the counter draws.
-- **Anime-only cards** (Orichalcos Gigas, Orichalcos Kyutora, Arduous Decision...) play only with anime cards on. With
-  them off, a deck holding one can't duel: the chat names the card to take out.
-- **Yu-Gi-Oh! R manga cards** such as Alpha-Wave Emission and Mantis Egg use the same **Anime cards** switch. The
+- **Anime-only cards** (Orichalcos Gigas, Orichalcos Kyutora, Arduous Decision...) play only with their group on:
+  **Legacy Episodes** up to 5D's, **Future Episodes** from ZEXAL on. With it off, a deck holding one can't duel: the chat
+  names the card to take out.
+- **Yu-Gi-Oh! R manga cards** such as Alpha-Wave Emission and Mantis Egg are Legacy Episodes cards. The
   printed Puppets, Powered Crawler, Toy Tank and Two-for-One Repair Job don't need it.
-- **GX Yokai.** With **Anime cards** on, Crow Tengu, Gozuki and the other mapped GX manga cards use Yokai.
+- **GX Yokai.** With **Anime Effects** on, Crow Tengu, Gozuki and the other mapped GX manga cards use Yokai.
   Haunted Shrine revives Yokai, not Zombies, and Nine-Tailed Fox makes Yokai Tokens. With it off, those cards
   keep their printed effects. The Yokai filter is still available in Edit Deck, but Type declaration in a duel only offers
-  Yokai when **Anime cards** is on.
+  Yokai when **Anime Effects** is on.
 - **The Egyptian Gods and Skill Drain.** Skill Drain negates the Gods that are already on the field until the end of that turn
   (Slifer's and Ra's ATK is the God itself, as a printed one: Skill Drain does not take it, and the field shows it white), then they come back although Skill Drain stays face up. A God summoned while Skill Drain is
   face up is not affected, until the next Skill Drain is activated: each activation negates the Gods on the field for
@@ -539,10 +541,10 @@ you've lent out can't be given. Rental lends you 5 cards of your choice for 100 
 and confirm. They count as borrowed, like a rental from a friend, and a new rental from the shop returns the last one.
 The shelf of Blister's list has one more pool (the game's own card list) that holds cards no booster pack gives; 10 cards
 buy one of them, like the others. Packs rarely (about one pull in twenty) give another artwork of a card than the usual one.
-While the server plays the anime cards, the shelf has one more pack: the **Anime Collection** (300 BP), the only way to
-the anime-only cards (cards from the anime never printed; five a pack, one of them rarer). With anime cards off it isn't
-on the shelf. The **Fusion Dimension** pack, first on the shelf after it, holds cards printed after 5D's (Sora's
-Frightfurs, Yuri's Predaplants, Zuzu's Melodious, Celina's Lunalights) at a booster pack's price, whatever the anime setting; the
+While an Episodes group is on, the shelf has one more pack: the **Anime Collection** (300 BP), the only way to
+the anime-only cards (cards from the anime never printed; five a pack, one of them rarer), dealing those of the groups
+that are on. With both off it isn't on the shelf. The **Fusion Dimension** pack, first on the shelf after it, holds cards printed after 5D's (Sora's
+Frightfurs, Yuri's Predaplants, Zuzu's Melodious, Celina's Lunalights) at a booster pack's price, while **Future Boosters** is on; the
 **Synchro Dimension** pack after it holds Yugo's Speedroids, Rin's Windwitches, Gong's Superheavy Samurai, Shinji's
 Battlewasps and the Flower Cardians, the **Ritual Dimension** pack Aura's Prediction Princesses, and the **ZEXAL Duelists**, **ARC-V
 Duelists** and **VRAINS Duelists** packs the other cards those series' duelists played. Purchase Special Packs stays greyed out: those packs were event prizes whose contents are lost; the Stadium's Special Packs

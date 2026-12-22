@@ -128,10 +128,13 @@ fn turning_more_cards_off_says_how_many_players_decks_hold_more_cards() {
     use yo3_data::added::{Added, AddedCard};
     let mut f = Fixture::new("more-decks");
     let card = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: String::new(), a: 1021, b: 13 << 3,
-        genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new() };
+        genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new(),
+        group: Some(yo3_data::added::Group::FutureBoosters), needs: vec![], stand_ins: vec![] };
     let api = &mut f.api;
     api.world = Some(Arc::new(yo3_server::front::World { added: Arc::new(Added { first_row: 21, cards: vec![card], ..Default::default() }),
         ..yo3_server::front::World::new(vec![]) }));
+        // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+        api.apply(&Op::Set { name: "more-cards".into(), value: "on".into() }, "host").unwrap();
     {
         let mut accounts = api.accounts.lock().unwrap();
         accounts.add_account(&["Yugi".into(), "Joey".into()]).unwrap();
@@ -141,7 +144,7 @@ fn turning_more_cards_off_says_how_many_players_decks_hold_more_cards() {
         accounts.update_player(ids[1], |p| p.uploaded = vec![deck(vec![1; 40])]).unwrap();
     }
     let said = api.apply(&Op::Set { name: "more-cards".into(), value: "off".into() }, "host").unwrap().to_string();
-    assert!(said.contains("1 player has 1 saved deck with More cards: Select Deck refuses it"), "{said}");
+    assert!(said.contains("1 player has 1 saved deck with cards that leave play: Select Deck refuses it"), "{said}");
     let again = api.apply(&Op::Set { name: "more-cards".into(), value: "on".into() }, "host").unwrap().to_string();
     assert!(!again.contains("saved deck"), "only when turned off: {again}");
 }

@@ -145,7 +145,7 @@ pub fn decks(world: &World, slot: u32) -> String {
     let mut out = String::new();
     for level in 0..3 {
         let id = FIRST_NPC + 3 * slot + level;
-        let Some(deck) = world.npc_deck(id).map(|d| world.place_deck(d)) else { continue };
+        let Some(deck) = world.npc_deck(id).map(|d| world.place_deck(&d)) else { continue };
         out.push_str(&format!("deck|{level}|{}\n", clean(world.npc_titles.get(&id).map(String::as_str).unwrap_or(""))));
         let mut counts = [0u32; 10];
         for (tag, rows) in [("m", &deck.main), ("e", &deck.extra), ("s", &deck.side)] {

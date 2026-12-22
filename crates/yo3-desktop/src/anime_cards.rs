@@ -1,4 +1,5 @@
-//! The Anime cards (#60), More Cards (#146) and Destiny Draw (#71) switches of Settings → Singleplayer: your own server's live `anime-cards` setting. The value is always
+//! The card switches (the four card groups and the anime effects), Destiny Draw (#71) and the house rules of Settings →
+//! Singleplayer: your own server's live settings of those names. The value is always
 //! the server's: read from the running server (its admin API), else from the saved settings in its data folder, and written
 //! the same two ways, so there is no copy in the launcher that could drift. A running server applies it at the next duel and
 //! its card profile then differs from the one an open game loaded, which is what makes Desktop offer RESTART THE GAME; a
@@ -7,11 +8,11 @@ use anyhow::Context;
 use yo3_server::api::{self, Op};
 use crate::{Backend, Settings};
 
-/// The setting's name in the server's registry.
-pub const NAME: &str = "anime-cards";
+/// The anime effects' setting: the game's cards as the anime played and drew them (#60).
+pub const ANIME_EFFECTS: &str = "anime-effects";
 
-/// The More Cards switch's setting (#146): the printed cards the game never had, on by default; kept the same way.
-pub const MORE_CARDS: &str = "more-cards";
+/// The card switches' settings in Settings' order: the four groups (yo3_data::added::Group), then the anime effects.
+pub const CARD_SWITCHES: [&str; 5] = ["legacy-boosters", "future-boosters", "legacy-episodes", "future-episodes", ANIME_EFFECTS];
 
 /// The Destiny Draw switch's setting (#71), kept the same way.
 pub const DESTINY_DRAW: &str = "destiny-draw";
@@ -26,17 +27,33 @@ pub const DEFENSE_SUMMONS: &str = "face-up-defense-summons";
 pub const DEBUG_DUELS: &str = "debug-duels";
 
 impl Backend {
-    /// Whether your own server plays the anime card versions: asked of the running server, else read from its saved settings.
-    pub fn anime_cards(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, NAME) }
+    /// Your own server's card switches (`CARD_SWITCHES`): asked of the running server, else read from its saved settings.
+    pub fn card_switches(&self, settings: &Settings) -> anyhow::Result<yo3_data::added::Switches> {
+        let mut out = yo3_data::added::Switches::NONE;
+        for g in yo3_data::added::Group::ALL {
+            out = out.with(g, self.flag(settings, g.name())?);
+        }
+        out.anime_effects = self.flag(settings, ANIME_EFFECTS)?;
+        Ok(out)
+    }
 
-    /// Turns the anime card versions on or off (off is the default) on your own server, and returns the value the server now has.
-    pub fn set_anime_cards(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, NAME, on) }
+    /// Turns the card switch `name` (one of `CARD_SWITCHES`) on or off on your own server, and returns the value the server
+    /// now has; the game sees it from the next PLAY.
+    pub fn set_card_switch(&self, settings: &Settings, name: &str, on: bool) -> anyhow::Result<bool> {
+        anyhow::ensure!(CARD_SWITCHES.contains(&name), "not a card switch: {name}");
+        self.set_flag(settings, name, on)
+    }
 
-    /// Whether your own server plays the printed cards the game never had (#146, on by default): read the same two ways.
-    pub fn more_cards(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, MORE_CARDS) }
-
-    /// Turns More Cards on or off on your own server; the game sees it from the next PLAY, as anime cards.
-    pub fn set_more_cards(&self, settings: &Settings, on: bool) -> anyhow::Result<bool> { self.set_flag(settings, MORE_CARDS, on) }
+    /// Sets every card switch to `target` (a preset) on your own server, the ones that differ one by one, and returns the
+    /// switches the server now has.
+    pub fn set_card_switches(&self, settings: &Settings, target: yo3_data::added::Switches) -> anyhow::Result<yo3_data::added::Switches> {
+        let now = self.card_switches(settings)?;
+        for g in yo3_data::added::Group::ALL {
+            if now.on(g) != target.on(g) { self.set_flag(settings, g.name(), target.on(g))?; }
+        }
+        if now.anime_effects != target.anime_effects { self.set_flag(settings, ANIME_EFFECTS, target.anime_effects)?; }
+        self.card_switches(settings)
+    }
 
     /// Whether your own server offers Destiny Draw (#71): read the same two ways.
     pub fn destiny_draw(&self, settings: &Settings) -> anyhow::Result<bool> { self.flag(settings, DESTINY_DRAW) }
@@ -105,11 +122,12 @@ impl Backend {
 
     fn set_flag_at(&self, live: Option<yo3_server::admin::Live>, data: &std::path::Path, settings: &Settings, name: &str, on: bool) -> anyhow::Result<bool> {
         if let Some(live) = live.clone() {
-            let op = if on { Op::Set { name: name.into(), value: "on".into() } } else { Op::Reset { name: name.into() } };
+            // The default resets (so a later default applies), the other value is set.
+            let op = if is_default(name, on) { Op::Reset { name: name.into() } } else { Op::Set { name: name.into(), value: if on { "on" } else { "off" }.into() } };
             api::call(&live, &op).map_err(anyhow::Error::msg)?;
         } else {
             let saved = self.saved_at(data, settings)?;
-            let done = if on { saved.set(name, "on") } else { saved.reset(name) };
+            let done = if is_default(name, on) { saved.reset(name) } else { saved.set(name, if on { "on" } else { "off" }) };
             done.map_err(anyhow::Error::msg)?;
         }
         self.flag_at(live, data, settings, name)
@@ -128,6 +146,11 @@ impl Backend {
     }
 }
 
+/// Whether `on` is the on/off setting `name`'s default.
+fn is_default(name: &str, on: bool) -> bool {
+    yo3_server::settings::find(name).is_some_and(|s| (s.default)() == if on { "on" } else { "off" })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,7 +158,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use yo3_server::admin;
 
-    /// A server that answers `settings`, `set` and `reset` for `anime-cards`, keeping its value; the requests it got.
+    /// A server that answers `settings`, `set` and `reset` for `anime-effects`, keeping its value; the requests it got.
     fn mock(listener: std::net::TcpListener, value: Arc<Mutex<String>>, seen: Arc<Mutex<Vec<String>>>) {
         std::thread::spawn(move || for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
@@ -149,7 +172,7 @@ mod tests {
             let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
             seen.lock().unwrap().push(body.to_string());
             let result = match body["op"].as_str().unwrap() {
-                "settings" => serde_json::json!({ "settings": [{ "name": NAME, "value": *value.lock().unwrap() }] }),
+                "settings" => serde_json::json!({ "settings": [{ "name": ANIME_EFFECTS, "value": *value.lock().unwrap() }] }),
                 "set" => { *value.lock().unwrap() = body["value"].as_str().unwrap().to_string(); serde_json::json!({ "message": "ok" }) }
                 _ => { *value.lock().unwrap() = "off".into(); serde_json::json!({ "message": "ok" }) }
             };
@@ -169,8 +192,8 @@ mod tests {
         let root = scratch("stopped");
         let backend = Backend::new(root.clone()).unwrap();
         let settings = Settings::default();
-        assert!(!backend.anime_cards(&settings).unwrap(), "off until a player turns it on");
-        assert!(backend.set_anime_cards(&settings, true).unwrap());
+        assert!(!backend.flag(&settings, ANIME_EFFECTS).unwrap(), "off until a player turns it on");
+        assert!(backend.set_card_switch(&settings, ANIME_EFFECTS, true).unwrap());
         // A fresh read, as the server's start would do, sees what was saved: the server keeps its settings in server.db
         // and ignores a settings.json file (live on Windows 11: the switch set before the first start was lost).
         let data = backend.data_dir(&settings);
@@ -178,11 +201,26 @@ mod tests {
         assert!(!file.exists(), "a plain settings.json is a file the server doesn't read");
         yo3_server::store::initialize(&data).unwrap();
         let as_the_server_reads_it = yo3_server::settings::Live::open(Some(&file), Vec::new()).unwrap();
-        assert!(as_the_server_reads_it.now().anime_cards, "the server's start finds the switch on");
-        assert!(Backend::new(root.clone()).unwrap().anime_cards(&settings).unwrap());
-        assert!(!backend.set_anime_cards(&settings, false).unwrap());
-        assert!(!yo3_server::settings::Live::open(Some(&file), Vec::new()).unwrap().now().anime_cards, "off is the default again");
+        assert!(as_the_server_reads_it.now().cards.anime_effects, "the server's start finds the switch on");
+        assert!(Backend::new(root.clone()).unwrap().flag(&settings, ANIME_EFFECTS).unwrap());
+        assert!(!backend.set_card_switch(&settings, ANIME_EFFECTS, false).unwrap());
+        assert!(!yo3_server::settings::Live::open(Some(&file), Vec::new()).unwrap().now().cards.anime_effects, "off is the default again");
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_new_server_is_the_2011_game_and_the_switches_read_together() {
+        let root = scratch("groups");
+        let backend = Backend::new(root.clone()).unwrap();
+        let settings = Settings::default();
+        assert_eq!(backend.card_switches(&settings).unwrap(), yo3_data::added::Switches::NONE, "a new server: the 2011 game");
+        assert!(backend.set_card_switch(&settings, "legacy-boosters", true).unwrap());
+        assert!(backend.set_card_switch(&settings, "legacy-episodes", true).unwrap());
+        assert!(!backend.set_card_switch(&settings, "legacy-episodes", false).unwrap(), "back to off: the default");
+        let now = backend.card_switches(&settings).unwrap();
+        assert!(now.legacy_boosters && !now.future_boosters && !now.legacy_episodes && !now.future_episodes && !now.anime_effects, "{now:?}");
+        assert!(backend.set_card_switch(&settings, "anime-cards", true).is_err(), "only the card switches");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -204,7 +242,7 @@ mod tests {
         let settings = Settings::default();
         assert!(!backend.destiny_draw(&settings).unwrap(), "off until a player turns it on");
         assert!(backend.set_destiny_draw(&settings, true).unwrap());
-        assert!(!backend.anime_cards(&settings).unwrap(), "the other switch is untouched");
+        assert!(!backend.flag(&settings, ANIME_EFFECTS).unwrap(), "the other switch is untouched");
         let data = backend.data_dir(&settings);
         assert!(yo3_server::settings::Live::open(Some(&data.join("settings.json")), Vec::new()).unwrap().now().destiny_draw, "the server's start finds it on");
         assert!(!backend.set_destiny_draw(&settings, false).unwrap());
@@ -238,10 +276,10 @@ mod tests {
         mock(listener, value.clone(), seen.clone());
         // The server says on while the saved file says nothing: the server's value is the one shown.
         *value.lock().unwrap() = "on".into();
-        assert!(backend.anime_cards(&settings).unwrap());
-        assert!(!backend.set_anime_cards(&settings, false).unwrap());
+        assert!(backend.flag(&settings, ANIME_EFFECTS).unwrap());
+        assert!(!backend.set_card_switch(&settings, ANIME_EFFECTS, false).unwrap());
         assert_eq!(*value.lock().unwrap(), "off");
-        assert!(backend.set_anime_cards(&settings, true).unwrap());
+        assert!(backend.set_card_switch(&settings, ANIME_EFFECTS, true).unwrap());
         assert_eq!(*value.lock().unwrap(), "on");
         let ops: Vec<String> = seen.lock().unwrap().iter().map(|b| serde_json::from_str::<serde_json::Value>(b).unwrap()["op"].as_str().unwrap().to_string()).collect();
         assert_eq!(ops, ["settings", "reset", "settings", "set", "settings"]);

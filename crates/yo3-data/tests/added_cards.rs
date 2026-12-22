@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use yo3_data::added::{Added, extend_files};
+use yo3_data::added::{Added, Group, Switches, extend_files};
 use yo3_data::{CardDb, Ypk, default_game_dir};
 
 fn game() -> Option<Ypk> {
@@ -73,69 +73,38 @@ fn banlist(blob: &[u8]) -> yo3_data::Regulation {
 }
 
 #[test]
-fn with_anime_cards_off_every_banlist_forbids_the_anime_only_cards() {
-    // The server serves the added cards with `anime_only_banned` while anime cards are off: the launcher then writes each
-    // of the game's 20 banlists (Unlimited too) with the anime-only cards allowed no copy, so Edit Deck marks them and the
-    // game's own deck check refuses them. The printed added cards and the game's own keep their limits. On, nothing.
+fn every_banlist_forbids_the_cards_out_of_play_and_nothing_else() {
+    // The server serves the added cards with the groups it has off (`off_groups`): the launcher then writes each of the
+    // game's 20 banlists (Unlimited too) with the cards out of play allowed no copy, so Edit Deck marks them and the
+    // game's own deck check refuses them. The cards in play and the game's own keep their limits; all on, nothing.
     let Some(ypk) = game() else { return };
     let added = added();
     let read = |n: &str| ypk.read(n).unwrap();
-    let anime_only: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token).map(|c| c.cid).collect();
-    let printed: Vec<u16> = added.cards.iter().filter(|c| !c.anime_only && !c.token).map(|c| c.cid).collect();
-    assert!(!anime_only.is_empty() && !printed.is_empty());
-    let on = Added::parse(&added.render_for(true, true)).unwrap();
-    assert!(!on.anime_only_banned && extend_files(read, &on).unwrap().iter().all(|(n, _)| !n.starts_with("data/regulation/")));
-    let off = Added::parse(&added.render_for(false, true)).unwrap();
-    assert!(off.anime_only_banned && off.hash() != on.hash(), "another folder of files for the launcher");
-    let out: HashMap<String, Vec<u8>> = extend_files(read, &off).unwrap().into_iter().collect();
-    for id in 1..=20 {
-        let name = format!("data/regulation/{id}.y3r");
-        let game = banlist(&ypk.read(&name).unwrap().expect("the game's banlist"));
-        let ours = out.get(&name).map_or_else(|| game.clone(), |b| banlist(b));
-        for &cid in &anime_only {
-            assert_eq!(ours.limit(cid), 0, "banlist {id}: anime-only card {cid}");
-        }
-        for &cid in printed.iter().chain(&[4007, 4342, 4966]) {
-            assert_eq!(ours.limit(cid), game.limit(cid), "banlist {id}: card {cid} keeps its limit");
-        }
-    }
-    assert!(out.contains_key("data/regulation/3.y3r"), "Unlimited, which forbids nothing of its own, is written too");
-}
-
-#[test]
-fn with_more_cards_off_every_banlist_forbids_the_more_cards() {
-    // #146: the printed cards the game never had (the More pool) are Forbidden in every banlist while `more-cards` is
-    // off, as the anime-only cards are while anime cards are off; the anime-only cards and the game's own keep their
-    // limits. They stay in trunks and decks: nothing else changes.
-    let Some(ypk) = game() else { return };
-    let added = added();
-    let read = |n: &str| ypk.read(n).unwrap();
-    // The anime-only cards built on More cards go with them (`needs_more`: D - Boost names D - Force).
-    let more: Vec<u16> = added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.cid).collect();
-    let anime_only: Vec<u16> = added.cards.iter().filter(|c| c.anime_only && !c.token && !c.needs_more).map(|c| c.cid).collect();
-    assert!(more.len() > 2000, "{}", more.len());
+    let all = Added::parse(&added.render_for(&Switches::ALL)).unwrap();
+    assert!(all.off_groups.is_empty() && extend_files(read, &all).unwrap().iter().all(|(n, _)| !n.starts_with("data/regulation/")));
+    // D - Boost (an anime card) names D - Force (a Legacy Booster): it needs both.
     let boost = added.cards.iter().find(|c| c.name == "D - Boost").expect("D - Boost");
-    assert!(boost.anime_only && boost.needs_more && more.contains(&boost.cid));
-    let on = Added::parse(&added.render_for(true, true)).unwrap();
-    let off = Added::parse(&added.render_for(true, false)).unwrap();
-    assert!(off.more_banned && !off.anime_only_banned && off.hash() != on.hash(), "another folder of files for the launcher");
-    let out: HashMap<String, Vec<u8>> = extend_files(read, &off).unwrap().into_iter().collect();
-    for id in 1..=20 {
-        let name = format!("data/regulation/{id}.y3r");
-        let game = banlist(&ypk.read(&name).unwrap().expect("the game's banlist"));
-        let ours = out.get(&name).map_or_else(|| game.clone(), |b| banlist(b));
-        for &cid in &more {
-            assert_eq!(ours.limit(cid), 0, "banlist {id}: More card {cid}");
-        }
-        for &cid in anime_only.iter().chain(&[4007, 4342, 4966]) {
-            assert_eq!(ours.limit(cid), game.limit(cid), "banlist {id}: card {cid} keeps its limit");
+    assert_eq!((boost.group(), &boost.needs), (Group::LegacyEpisodes, &vec![Group::LegacyBoosters]));
+    for group in Group::ALL {
+        assert!(added.cards.iter().filter(|c| !c.token && c.group() == group).count() > 100, "{group:?}");
+        let switches = Switches::ALL.with(group, false);
+        let off = Added::parse(&added.render_for(&switches)).unwrap();
+        assert!(off.hash() != all.hash(), "another folder of files for the launcher");
+        let out: HashMap<String, Vec<u8>> = extend_files(read, &off).unwrap().into_iter().collect();
+        assert!(out.contains_key("data/regulation/3.y3r"), "Unlimited, which forbids nothing of its own, is written too");
+        for id in [1, 3, 20] {
+            let name = format!("data/regulation/{id}.y3r");
+            let game = banlist(&ypk.read(&name).unwrap().expect("the game's banlist"));
+            let ours = out.get(&name).map_or_else(|| game.clone(), |b| banlist(b));
+            for card in added.cards.iter().filter(|c| !c.token) {
+                let want = if card.in_play(&switches) { game.limit(card.cid) } else { 0 };
+                assert_eq!(ours.limit(card.cid), want, "{group:?} off, banlist {id}: {}", card.name);
+            }
+            for cid in [4007, 4342, 4966] {
+                assert_eq!(ours.limit(cid), game.limit(cid), "banlist {id}: card {cid} keeps its limit");
+            }
         }
     }
-    // Both off: both pools Forbidden.
-    let both = Added::parse(&added.render_for(false, false)).unwrap();
-    let out: HashMap<String, Vec<u8>> = extend_files(read, &both).unwrap().into_iter().collect();
-    let unlimited = banlist(&out["data/regulation/3.y3r"]);
-    assert!(more.iter().chain(&anime_only).all(|&c| unlimited.limit(c) == 0));
 }
 
 #[test]
@@ -145,7 +114,7 @@ fn the_anime_collection_pack_holds_the_anime_only_cards_and_names_itself_in_ever
     let Some(ypk) = game() else { return };
     let mut added = yo3_data::added::Added { first_row: 5, ..Default::default() };
     let card = |row: u16, rarity: u32, anime_only: bool, token: bool| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1, name: format!("C{row}"),
-        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false, needs_more: false, note: String::new() };
+        desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token, boss: false, needs_more: false, group: None, needs: vec![], stand_ins: vec![], note: String::new() };
     let boss = yo3_data::added::AddedCard { boss: true, ..card(10, 0, true, false) };
     added.cards = vec![card(5, 0, true, false), card(6, 4, true, false), card(7, 0, true, false), card(8, 0, false, false), card(9, 0, true, true), boss];
     assert_eq!(yo3_data::added::anime_pack_tiers(&added), vec![vec![5, 7], vec![6]], "Commons, then Rares; the printed card, the Token and the Boss Duel card left out");
@@ -174,7 +143,7 @@ fn a_printed_pack_holds_its_batches_cards_and_names_itself_in_every_language() {
     // anime-only, no Token; its file beside the Anime Collection's and its texts 23122-23123 in every table.
     let Some(ypk) = game() else { return };
     let card = |row: u16, rarity: u32, anime_only: bool, note: &str| yo3_data::added::AddedCard { row, cid: 9000 + row, passcode: 1,
-        name: format!("C{row}"), desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token: false, boss: false, needs_more: false, note: note.into() };
+        name: format!("C{row}"), desc: String::new(), a: 0, b: rarity << 24, genre: 0, anime_only, token: false, boss: false, needs_more: false, group: None, needs: vec![], stand_ins: vec![], note: note.into() };
     let added = yo3_data::added::Added { first_row: 5, cards: vec![card(5, 0, false, "Post-5D's batch 1: Frightfur (Sora, ARC-V)"),
         card(6, 2, false, "Post-5D's batch 2: Predaplant (Yuri, ARC-V)"), card(7, 0, false, "first added card"),
         card(8, 0, true, "Post-5D's batch 1: an anime card"), card(9, 4, false, "Post-5D's batch 1: Frightfur")], ..Default::default() };
@@ -221,7 +190,7 @@ fn the_custom_npc_slots_texts_are_free_in_every_language() {
     use yo3_data::added::{AddedNpc, AddedNpcLevel, CUSTOM_NPC_SLOTS, LANGUAGES};
     let Some(ypk) = game() else { return };
     let npc = |slot: u32| AddedNpc { slot, name: "N".into(), help: "H".into(), series: 0, body: 0, figure: None, cutin_bg: None, ace: None, trump: None,
-        levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() }).collect(),
+        levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![] }).collect(),
         lines: (0..300).map(|n| (n.to_string(), "L".into())).collect() };
     for lang in LANGUAGES {
         let texts = yo3_data::parse_texts(&ypk.read(&format!("data/text/txttbl_{lang}.bin")).unwrap().unwrap());

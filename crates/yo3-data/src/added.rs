@@ -53,17 +53,175 @@ pub struct AddedCard {
     /// where it would be a pull no deck can use; the host gives it (`give-cards`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub boss: bool,
-    /// An anime-only card built on More cards (#146: its script names one, or its archetype has only More cards): it
-    /// plays only with `more-cards` on as well as `anime-cards`.
+    /// An anime-only card built on More cards (#146), as servers before the card groups served it; read for them only
+    /// (the groups' [`needs`](Self::needs) say it now).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_more: bool,
+    /// Its group: the switch that puts it in play (the file of engine/added it is in). A server before the groups sent
+    /// none: [`group`](Self::group) works it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<Group>,
+    /// The other groups it is built on (its script names one of their cards, or its archetype is theirs): it plays only
+    /// while they are on too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<Group>,
+    /// The game's cards that take its place in an NPC's or official deck while it is out of play, best first (CARD_Prop
+    /// rows, engine/added/native.tsv): [`Added::resolve`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stand_ins: Vec<u16>,
     /// Its line's note in engine/added: the batch it came in, which puts a printed card in its pack
     /// ([`PRINTED_PACKS`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
 }
 
+/// A group of added cards (engine/added/GROUP.tsv), each in play while the server's setting of its name is on: printed
+/// cards (Boosters) or anime-only ones (Episodes), of the game's era (Legacy: DM, GX, 5D's) or later series (Future).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Group {
+    LegacyBoosters,
+    FutureBoosters,
+    LegacyEpisodes,
+    FutureEpisodes,
+}
+
+impl Group {
+    pub const ALL: [Group; 4] = [Group::LegacyBoosters, Group::FutureBoosters, Group::LegacyEpisodes, Group::FutureEpisodes];
+
+    /// Its setting's and file's name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Group::LegacyBoosters => "legacy-boosters",
+            Group::FutureBoosters => "future-boosters",
+            Group::LegacyEpisodes => "legacy-episodes",
+            Group::FutureEpisodes => "future-episodes",
+        }
+    }
+
+    /// How players read it: Legacy Boosters...
+    pub fn title(self) -> &'static str {
+        match self {
+            Group::LegacyBoosters => "Legacy Boosters",
+            Group::FutureBoosters => "Future Boosters",
+            Group::LegacyEpisodes => "Legacy Episodes",
+            Group::FutureEpisodes => "Future Episodes",
+        }
+    }
+
+    /// An Episodes group: anime-only cards.
+    pub fn episodes(self) -> bool {
+        matches!(self, Group::LegacyEpisodes | Group::FutureEpisodes)
+    }
+}
+
+/// Which cards a server has in play: each [`Group`] of added cards, and the game's own cards played by their anime
+/// effects (`anime_effects`, the reviewed anime versions, #60).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Switches {
+    pub legacy_boosters: bool,
+    pub future_boosters: bool,
+    pub legacy_episodes: bool,
+    pub future_episodes: bool,
+    pub anime_effects: bool,
+}
+
+impl Switches {
+    /// A new server's: the 2011 game, nothing added and no anime effect (a server from before the groups keeps its
+    /// printed cards: `store::keep_printed_cards` in the server).
+    pub const DEFAULT: Switches = Switches::NONE;
+    /// Every printed card, no anime one: what a server had before the card groups unless its host changed it.
+    pub const PRINTED: Switches = Switches { legacy_boosters: true, future_boosters: true, legacy_episodes: false, future_episodes: false, anime_effects: false };
+    /// Everything on.
+    pub const ALL: Switches = Switches { legacy_boosters: true, future_boosters: true, legacy_episodes: true, future_episodes: true, anime_effects: true };
+    /// The game as it was (2011): nothing added, no anime effect.
+    pub const NONE: Switches = Switches { legacy_boosters: false, future_boosters: false, legacy_episodes: false, future_episodes: false, anime_effects: false };
+
+    /// The switches of the two settings before the groups (#146): `anime-cards` (both Episodes groups and the anime
+    /// effects) and `more-cards` (both Boosters groups).
+    pub fn of_pools(anime: bool, more: bool) -> Switches {
+        Switches { legacy_boosters: more, future_boosters: more, legacy_episodes: anime, future_episodes: anime, anime_effects: anime }
+    }
+
+    pub fn on(&self, group: Group) -> bool {
+        match group {
+            Group::LegacyBoosters => self.legacy_boosters,
+            Group::FutureBoosters => self.future_boosters,
+            Group::LegacyEpisodes => self.legacy_episodes,
+            Group::FutureEpisodes => self.future_episodes,
+        }
+    }
+
+    pub fn with(mut self, group: Group, on: bool) -> Switches {
+        match group {
+            Group::LegacyBoosters => self.legacy_boosters = on,
+            Group::FutureBoosters => self.future_boosters = on,
+            Group::LegacyEpisodes => self.legacy_episodes = on,
+            Group::FutureEpisodes => self.future_episodes = on,
+        }
+        self
+    }
+
+    /// The groups switched off.
+    pub fn off(&self) -> Vec<Group> {
+        Group::ALL.into_iter().filter(|g| !self.on(*g)).collect()
+    }
+
+    /// Some anime-only card is in play: the engine loads the anime cards' data and scripts.
+    pub fn any_episodes(&self) -> bool {
+        self.legacy_episodes || self.future_episodes
+    }
+
+    /// No printed card the game never had is in play: banlists keep the copies they have without them (Revival Season's
+    /// `without_more` rows).
+    pub fn no_boosters(&self) -> bool {
+        !self.legacy_boosters && !self.future_boosters
+    }
+
+    /// The rules engine loads the anime cards' data: an anime-only card or an anime effect is on.
+    pub fn anime_data(&self) -> bool {
+        self.anime_effects || self.any_episodes()
+    }
+
+    /// NPCs play their anime decks (and official decks their anime lists): some anime card or effect is on.
+    pub fn anime_decks(&self) -> bool {
+        self.anime_effects || self.any_episodes()
+    }
+
+    /// Every combination of the five switches, for the tests that hold for each.
+    pub fn every() -> impl Iterator<Item = Switches> {
+        (0u8..32).map(|b| Switches { legacy_boosters: b & 1 != 0, future_boosters: b & 2 != 0, legacy_episodes: b & 4 != 0,
+            future_episodes: b & 8 != 0, anime_effects: b & 16 != 0 })
+    }
+}
+
+/// What [`Added::resolve`] makes of a deck with the cards out of play now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolved {
+    /// Every card of it is in play.
+    AsIs,
+    /// Too many of its cards are out (at least [`RETIRE_SHARE`]), or one has no stand-in left within the limits: a custom
+    /// NPC's level isn't offered, a game NPC's plays the client's preset, an official deck leaves the Official tab.
+    Retired,
+    /// Its lists with the cards out of play replaced by their stand-ins (main, extra).
+    Deck(Vec<u16>, Vec<u16>),
+}
+
+/// The share of a deck's cards out of play from which it retires rather than play stand-ins.
+pub const RETIRE_SHARE: f64 = 0.5;
+
 impl AddedCard {
+    /// Its group: the one its file gave, else (a server before the groups) Legacy Episodes for an anime-only card and
+    /// Legacy Boosters for the others.
+    pub fn group(&self) -> Group {
+        self.group.unwrap_or(if self.anime_only { Group::LegacyEpisodes } else { Group::LegacyBoosters })
+    }
+
+    /// Whether a player's deck may hold it now: its group and the groups it needs are on. A Token is never held.
+    pub fn in_play(&self, switches: &Switches) -> bool {
+        !self.token && switches.on(self.group()) && self.needs.iter().all(|g| switches.on(*g))
+    }
+
     /// A More card (#146): a printed card the game never had, in play only while the server's `more-cards` setting is
     /// on. Not an anime-only card (the Anime pool, `anime-cards`), nor a Token (no card a player holds).
     pub fn more(&self) -> bool {
@@ -118,6 +276,15 @@ pub struct Added {
     /// engine's file; the server sets it in what it serves.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub more_banned: bool,
+    /// The groups the server has off now: their cards (and the cards needing them) are Forbidden in every banlist the
+    /// launcher writes, as [`anime_only_banned`](Self::anime_only_banned) and [`more_banned`](Self::more_banned) did. Not in
+    /// the engine's file; the server sets it in what it serves ([`Added::render_for`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub off_groups: Vec<Group>,
+    /// Revival Season's copies of a card without the cards the game never had, where not three, by CARD_Prop row (a
+    /// card's lowest, as the decks name it): the limits [`Added::resolve`] fills a deck within. Not served.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub native_limits: std::collections::BTreeMap<String, u32>,
     /// Characters the game never had as NPCs (`engine/added/npcs/`), in the Kaiba Corporation slots past its 25.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub npcs: Vec<AddedNpc>,
@@ -161,44 +328,7 @@ pub struct OfficialDeck {
     /// shown only then ([`official_decks_for`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anime_of: Option<u16>,
-    /// Its lists while the server has More Cards off (#146, tools/engine/added-cards.py): the More cards replaced by
-    /// game cards (engine/added/native.tsv). Empty: no card of it leaves.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub native_main: Vec<u16>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub native_extra: Vec<u16>,
-    /// At least half More cards: it leaves the Official tab while More Cards are off.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub retired: bool,
 }
-
-/// The official decks a player sees with anime cards and More Cards on or off: an anime list in place of its deck, or
-/// the deck alone; with More Cards off, not the retired ones.
-pub fn official_decks_for(decks: &[OfficialDeck], anime: bool, more: bool) -> impl Iterator<Item = &OfficialDeck> {
-    decks.iter().filter(move |d| more || !d.retired).filter(move |d| match d.anime_of {
-        Some(_) => anime,
-        None => !(anime && decks.iter().any(|other| other.anime_of == Some(d.slot))),
-    })
-}
-
-/// An NPC level's decks while the server has More Cards off (#146), as tools/engine/added-cards.py writes them: its
-/// printed and anime decks with the More cards replaced by game cards (empty: no card of that deck leaves), or `retired`
-/// when a deck is at least half More cards (a custom NPC's level isn't offered then, a game NPC's plays the client's preset).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct WithoutMore {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub native_deck: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub native_extra: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub native_anime_deck: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub native_anime_extra: Vec<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub retired: bool,
-}
-
-
 
 /// The official decks' recipe ids (`data/recipe/<id>.y3d`): past the game's (1-219).
 pub const OFFICIAL_DECK_IDS: u32 = 900;
@@ -429,9 +559,6 @@ pub struct AddedNpcLevel {
     /// in place of one copy of `instead` (in `anime_deck` or `anime_extra`) until the server knows the card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_waiting: Vec<AnimeWaiting>,
-    /// Its decks while More Cards are off (#146).
-    #[serde(flatten, default)]
-    pub without_more: WithoutMore,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -491,9 +618,6 @@ pub struct GameNpcLevel {
     pub anime_extra: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_waiting: Vec<AnimeWaiting>,
-    /// Its decks while More Cards are off (#146); `retired` plays the client's preset.
-    #[serde(flatten, default)]
-    pub without_more: WithoutMore,
 }
 
 impl GameNpcLevel {
@@ -657,37 +781,97 @@ fn hash_of(json: &str, own_parts: Option<u64>) -> String {
 }
 
 impl Added {
-    /// The file the server serves the launcher with anime cards (`anime`) and More Cards (`more`, #146) on or off: off,
-    /// that pool's cards are banned.
-    pub fn render_for(&self, anime: bool, more: bool) -> String {
-        let anime_banned = !anime && self.cards.iter().any(|c| c.anime_only && !c.token);
-        let more_banned = !more && self.cards.iter().any(AddedCard::out_without_more);
-        let swap = !more && (self.banlists.iter().any(|b| b.without_more.is_some()) || self.official_decks.iter().any(|d| !d.native_main.is_empty() || !d.native_extra.is_empty()));
-        if (anime_banned, more_banned) == (self.anime_only_banned, self.more_banned) && !swap {
-            return self.render();
-        }
-        let mut served = Added { anime_only_banned: anime_banned, more_banned, ..self.clone() };
+    /// The file the server serves the launcher with `switches`: the cards out of play banned, the banlists' lists as they
+    /// are then, and each official deck's recipe as it plays then (its stand-ins in; a retired one as it is, unheld).
+    pub fn render_for(&self, switches: &Switches) -> String {
+        // A launcher before the groups reads only the two flags: they say what is exactly true of both groups of a kind.
+        let mut served = Added { off_groups: switches.off(), native_limits: Default::default(),
+            anime_only_banned: !switches.any_episodes(), more_banned: switches.no_boosters(), ..self.clone() };
         for b in served.banlists.iter_mut() {
             match b.without_more.take() {
-                Some(lists) if !more => b.lists = lists,
+                Some(lists) if switches.no_boosters() => b.lists = lists,
                 _ => {}
             }
         }
-        // An official deck's recipe as the launcher writes it: its More-off lists then (a retired one stays, unheld).
-        for d in served.official_decks.iter_mut().filter(|_| !more) {
-            if !d.native_main.is_empty() || !d.native_extra.is_empty() {
-                d.main = std::mem::take(&mut d.native_main);
-                d.extra = std::mem::take(&mut d.native_extra);
+        for d in served.official_decks.iter_mut() {
+            if let Resolved::Deck(main, extra) = self.resolve(&d.main, &d.extra, switches) {
+                (d.main, d.extra) = (main, extra);
             }
+        }
+        for card in served.cards.iter_mut() {
+            card.stand_ins.clear();
         }
         served.render()
     }
 
-    /// The Konami ids of the cards the server bans now: the anime-only ones while anime cards are off, the More ones while
-    /// More Cards are off.
+    /// The Konami ids of the cards the server bans now: those out of play ([`AddedCard::in_play`] with the groups off),
+    /// and, from a server before the groups, the anime-only ones while anime cards were off and the More ones while More
+    /// Cards were.
     fn banned_cids(&self) -> Vec<u16> {
-        let banned = |c: &&AddedCard| !c.token && ((self.anime_only_banned && c.anime_only) || (self.more_banned && c.out_without_more()));
+        let off = |g: &Group| self.off_groups.contains(g);
+        let banned = |c: &&AddedCard| !c.token && ((self.anime_only_banned && c.anime_only) || (self.more_banned && c.out_without_more())
+            || off(&c.group()) || c.needs.iter().any(off));
         self.cards.iter().filter(banned).map(|c| c.cid).collect()
+    }
+
+    /// The added card of `row`, if it is one.
+    pub fn card(&self, row: u16) -> Option<&AddedCard> {
+        self.cards.get(usize::from(row.checked_sub(self.first_row)?)).filter(|c| c.row == row)
+    }
+
+    /// A deck (CARD_Prop rows) as it plays with `switches`: as it is, its cards out of play replaced by their stand-ins
+    /// (best first, one the deck already holds preferred; every copy within [`native_limits`](Self::native_limits)), or
+    /// retired.
+    pub fn resolve(&self, main: &[u16], extra: &[u16], switches: &Switches) -> Resolved {
+        let out = |row: &u16| self.card(*row).is_some_and(|c| !c.in_play(switches));
+        let leaving = main.iter().chain(extra).filter(|r| out(r)).count();
+        if leaving == 0 {
+            return Resolved::AsIs;
+        }
+        if leaving as f64 >= RETIRE_SHARE * (main.len() + extra.len()) as f64 {
+            return Resolved::Retired;
+        }
+        let limit = |row: u16| self.native_limits.get(&row.to_string()).copied().unwrap_or(3);
+        let mut count: std::collections::HashMap<u16, u32> = std::collections::HashMap::new();
+        for row in main.iter().chain(extra).filter(|r| !out(r)) {
+            *count.entry(*row).or_default() += 1;
+        }
+        let mut lists = vec![];
+        for part in [main, extra] {
+            let mut kept = vec![];
+            for row in part {
+                if !out(row) {
+                    kept.push(*row);
+                    continue;
+                }
+                // A stand-in is the game's own card, or an added one in play now.
+                let usable = |s: &&u16| self.card(**s).is_none_or(|c| c.in_play(switches)) && count.get(s).copied().unwrap_or(0) < limit(**s);
+                let fits: Vec<u16> = self.card(*row).map(|c| c.stand_ins.iter().filter(usable).copied().collect()).unwrap_or_default();
+                let Some(&pick) = fits.iter().find(|s| count.contains_key(s)).or(fits.first()) else { return Resolved::Retired };
+                *count.entry(pick).or_default() += 1;
+                kept.push(pick);
+            }
+            lists.push(kept);
+        }
+        let extra = lists.pop().unwrap_or_default();
+        Resolved::Deck(lists.pop().unwrap_or_default(), extra)
+    }
+
+    /// The official decks a player holds with `switches`, as they play then: an anime list in place of its deck while
+    /// NPCs play their anime decks ([`Switches::anime_decks`]) and it plays, else the deck; the cards out of play replaced
+    /// by their stand-ins, a retired deck left out.
+    pub fn official_decks_for(&self, switches: &Switches) -> Vec<OfficialDeck> {
+        let now = |d: &OfficialDeck| match self.resolve(&d.main, &d.extra, switches) {
+            Resolved::AsIs => Some(d.clone()),
+            Resolved::Retired => None,
+            Resolved::Deck(main, extra) => Some(OfficialDeck { main, extra, ..d.clone() }),
+        };
+        let anime: Vec<OfficialDeck> = if switches.anime_decks() { self.official_decks.iter().filter(|d| d.anime_of.is_some()).filter_map(now).collect() } else { vec![] };
+        let mut out: Vec<OfficialDeck> = self.official_decks.iter().filter(|d| d.anime_of.is_none() && !anime.iter().any(|a| a.anime_of == Some(d.slot)))
+            .filter_map(now).collect();
+        out.extend(anime);
+        out.sort_by_key(|d| d.slot);
+        out
     }
 
     /// The file the server serves the launcher (and the launcher reads back).
@@ -1769,17 +1953,68 @@ fn custom_banlists(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Re
 
 #[cfg(test)]
 mod tests {
-    /// #146: with More Cards off the served file's official decks hold their stand-in lists, so the recipes the launcher
-    /// writes are the decks the player can use then; with them on, the decks as written.
+    /// A deck of rows 0-39 and a Fusion (row 50) beside the added cards 100 (a Legacy Booster), 101 (a Future Booster,
+    /// limited by its stand-in 5) and 102 (a Legacy Episode needing Future Boosters).
+    fn resolving() -> Added {
+        let card = |row: u16, group: Group, stand_ins: Vec<u16>| AddedCard { group: Some(group), stand_ins, ..quasar(row) };
+        let cards = vec![card(100, Group::LegacyBoosters, vec![7, 8]), card(101, Group::FutureBoosters, vec![5, 6]),
+            AddedCard { anime_only: true, needs: vec![Group::FutureBoosters], ..card(102, Group::LegacyEpisodes, vec![]) }];
+        Added { first_row: 100, cards, native_limits: [("5".to_string(), 1)].into(), ..Default::default() }
+    }
+
     #[test]
-    fn with_more_cards_off_an_official_deck_is_served_with_its_stand_ins() {
-        let deck = super::OfficialDeck { slot: 4, name: "Ra".into(), main: vec![21; 40], native_main: vec![1; 40], native_extra: vec![2], ..Default::default() };
-        let added = super::Added { first_row: 21, official_decks: vec![deck], ..Default::default() };
-        let on = super::Added::parse(&added.render_for(false, true)).unwrap();
-        assert_eq!((on.official_decks[0].main[0], on.official_decks[0].extra.len()), (21, 0));
-        let off = super::Added::parse(&added.render_for(false, false)).unwrap();
-        assert_eq!((off.official_decks[0].main[0], &off.official_decks[0].extra), (1, &vec![2]));
-        assert!(off.official_decks[0].native_main.is_empty(), "served once");
+    fn a_card_is_in_play_while_its_group_and_the_groups_it_needs_are_on() {
+        let added = resolving();
+        let episode = &added.cards[2];
+        assert!(episode.in_play(&Switches::ALL));
+        assert!(!episode.in_play(&Switches::ALL.with(Group::FutureBoosters, false)), "it needs the Future Boosters");
+        assert!(!episode.in_play(&Switches::DEFAULT), "Legacy Episodes are off by default");
+        assert!(added.cards[0].in_play(&Switches::PRINTED) && !added.cards[0].in_play(&Switches::NONE));
+        // A server before the groups sent none: an anime-only card is a Legacy Episode, the others Legacy Boosters.
+        assert_eq!((AddedCard { group: None, anime_only: true, ..quasar(3) }.group(), quasar(3).group()), (Group::LegacyEpisodes, Group::LegacyBoosters));
+        assert_eq!(Switches::of_pools(true, false), Switches { legacy_episodes: true, future_episodes: true, anime_effects: true, ..Switches::NONE });
+        assert_eq!(Switches::every().count(), 32);
+    }
+
+    #[test]
+    fn a_deck_plays_its_cards_out_of_play_by_their_stand_ins_within_the_limits() {
+        let added = resolving();
+        let main: Vec<u16> = (10..47).chain([100, 101, 101]).collect();
+        assert_eq!(added.resolve(&main, &[50], &Switches::ALL), Resolved::AsIs);
+        // Only the Future Boosters off: 101 leaves, its first stand-in (5) is limited to one, so the second copy is 6.
+        let future_off = Switches::ALL.with(Group::FutureBoosters, false);
+        let Resolved::Deck(got, extra) = added.resolve(&main, &[50], &future_off) else { panic!() };
+        assert_eq!((&got[37..], extra), (&[100, 5, 6][..], vec![50]));
+        // A stand-in the deck already holds comes first.
+        let Resolved::Deck(got, _) = added.resolve(&(10..46).chain([8, 100, 100, 100]).collect::<Vec<_>>(), &[], &Switches::NONE) else { panic!() };
+        assert_eq!(&got[36..], [8, 8, 8, 7], "8 is in the deck already; three copies at most");
+        // Half the deck out, or a card with no stand-in left: retired.
+        assert_eq!(added.resolve(&[[100; 20], [0; 20]].concat(), &[], &Switches::NONE), Resolved::Retired);
+        assert_eq!(added.resolve(&(10..49).chain([102]).collect::<Vec<_>>(), &[], &future_off), Resolved::Retired, "an anime card has none");
+    }
+
+    /// The served file's official decks are the ones a player holds then, as they play: the recipes the launcher writes
+    /// are decks the player can use.
+    #[test]
+    fn an_official_deck_is_served_as_it_plays_now() {
+        let mut added = resolving();
+        added.official_decks = vec![OfficialDeck { slot: 4, name: "Ra".into(), main: (10..47).chain([100, 100, 101]).collect(), ..Default::default() },
+            OfficialDeck { slot: 5, name: "Ra (anime)".into(), main: (10..49).chain([102]).collect(), anime_of: Some(4), ..Default::default() }];
+        let served = |s: Switches| Added::parse(&added.render_for(&s)).unwrap();
+        let held = |s: Switches| added.official_decks_for(&s).iter().map(|d| d.slot).collect::<Vec<_>>();
+        assert_eq!(held(Switches::ALL), [5], "the anime list in its deck's place");
+        assert_eq!(held(Switches::PRINTED), [4]);
+        // Anime decks on but its anime card out (it needs the Future Boosters): the printed deck, with its stand-in.
+        let future_off = Switches::ALL.with(Group::FutureBoosters, false);
+        assert_eq!(held(future_off), [4]);
+        assert_eq!(added.official_decks_for(&future_off)[0].main[37..], [100, 100, 5]);
+        // The launcher writes every recipe, each as it plays then: a retired one as it is.
+        let all = served(Switches::ALL);
+        assert_eq!(all.official_decks.len(), 2);
+        assert!(all.cards.iter().all(|c| c.stand_ins.is_empty()) && all.native_limits.is_empty(), "the server's alone");
+        let off = served(future_off);
+        assert_eq!((&off.official_decks[0].main[37..], &off.official_decks[1].main), (&[100, 100, 5][..], &added.official_decks[1].main));
+        assert_eq!(served(Switches::PRINTED).off_groups, [Group::LegacyEpisodes, Group::FutureEpisodes]);
     }
 
     #[test]
@@ -1832,7 +2067,7 @@ mod tests {
     fn quasar(row: u16) -> AddedCard {
         AddedCard { row, cid: 30, passcode: 35952884, name: "Bravo".into(), desc: "Text\rmore".into(),
             a: 30 | 400 << 14 | 400 << 23, b: 18 << 3 | 1 << 8 | 12 << 12 | 1 << 19 | 1 << 27, genre: 5, anime_only: false, token: false, boss: false, needs_more: false,
-            note: String::new() }
+            group: None, needs: vec![], stand_ins: vec![], note: String::new() }
     }
 
     /// A game of three rows (0 empty, "Alpha" id 10, "Charlie" id 12) in English and the readings.
@@ -1894,9 +2129,14 @@ mod tests {
         let mut season = added.banlists[0].clone();
         season.without_more = Some([vec![12], vec![], vec![10], vec![]]);
         let with = Added { banlists: vec![season], ..Default::default() };
-        let off = Added::parse(&with.render_for(true, false)).unwrap();
+        let off = Added::parse(&with.render_for(&Switches { legacy_boosters: false, future_boosters: false, ..Switches::ALL })).unwrap();
         assert_eq!((off.banlists[0].lists.clone(), off.banlists[0].without_more.clone()), ([vec![12], vec![], vec![10], vec![]], None));
-        assert_eq!(Added::parse(&with.render_for(true, true)).unwrap().banlists[0].lists, [vec![12], vec![10], vec![], vec![]]);
+        for one_on in [Switches::PRINTED, Switches::NONE.with(Group::FutureBoosters, true)] {
+            assert_eq!(Added::parse(&with.render_for(&one_on)).unwrap().banlists[0].lists, [vec![12], vec![10], vec![], vec![]], "{one_on:?}");
+        }
+        // The groups a server has off ban their cards, and the cards needing them.
+        let grouped = Added { off_groups: vec![Group::FutureBoosters], ..resolving() };
+        assert_eq!(grouped.banned_cids().len(), 2, "101 and 102 (built on it), not 100");
     }
 
     #[test]
@@ -1983,13 +2223,13 @@ mod tests {
 
     fn npc(slot: u32) -> AddedNpc {
         AddedNpc { slot, name: format!("N{slot}"), help: "H".into(), series: 0, body: 3, figure: None, cutin_bg: None, ace: None, trump: None,
-            levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() }).collect(),
+            levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![] }).collect(),
             lines: Default::default() }
     }
 
     #[test]
     fn game_npcs_anime_decks_take_the_games_slots_once_with_three_levels() {
-        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() };
+        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![] };
         let npc = |slot| GameNpc { slot, name: "N".into(), ace: None, trump: None, levels: vec![level.clone(); 3] };
         assert!(check_game_npcs(&[npc(0), npc(24)]).is_ok());
         assert!(check_game_npcs(&[npc(25)]).unwrap_err().contains("(0-24)"));
@@ -1998,7 +2238,7 @@ mod tests {
         let extra_only = GameNpcLevel { extra: vec!["E".into()], ..level.clone() };
         assert!(check_game_npcs(&[GameNpc { levels: vec![level.clone(), level.clone(), extra_only], ..npc(3) }]).unwrap_err().contains("no printed deck"));
         let waiting = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["Old".into(), "Old".into()], anime_extra: vec![],
-            anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }], without_more: Default::default() };
+            anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }] };
         assert_eq!(waiting.anime_cards(|n| n == "New").0, vec!["New".to_string(), "Old".into()]);
         assert_eq!(waiting.anime_cards(|_| false).0, vec!["Old".to_string(), "Old".into()]);
     }
@@ -2057,7 +2297,7 @@ mod tests {
             anime_deck: vec!["A".into(), "Stand-in".into(), "Stand-in".into()], anime_extra: vec!["Fusion".into()],
             anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Stand-in".into() },
                 AnimeWaiting { card: "New Fusion".into(), instead: "Fusion".into() },
-                AnimeWaiting { card: "Later".into(), instead: "A".into() }], without_more: Default::default() };
+                AnimeWaiting { card: "Later".into(), instead: "A".into() }] };
         let (main, extra) = level.anime_cards(|n| n != "Later");
         assert_eq!(main, ["A", "New", "Stand-in"], "one copy replaced, the card not yet known waits");
         assert_eq!(extra, ["New Fusion"]);
@@ -2200,7 +2440,7 @@ mod tests {
         files.insert("data/recipe/15.y3d".into(), yo3_proto::frame(&recipe.encode()));
         let empty = with_texts(&[0u8; 8], &[]).unwrap();
         for lang in LANGUAGES { files.insert(format!("data/text/txttbl_{lang}.bin"), empty.clone()); }
-        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9], anime_of: None, ..Default::default() };
+        let deck = OfficialDeck { slot: 3, name: "Blue-Eyes".into(), description: "Dragons.".into(), main: vec![7; 40], extra: vec![9], anime_of: None };
         let added = Added { official_decks: vec![deck.clone()], ..Default::default() };
         let read = |name: &str| files.get(name).cloned();
         let out: HashMap<String, Vec<u8>> = catalogue_file(&read, &added).unwrap().into_iter()

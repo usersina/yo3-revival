@@ -89,7 +89,7 @@ fn every_npc_level_plays_the_gauntlet() {
         for rival in &rivals {
             let id = world.npcs.iter().copied().filter(|id| world.npc_names.get(id) == Some(rival)).max()
                 .unwrap_or_else(|| panic!("no NPC named {rival}"));
-            let placed = world.place_deck(world.npc_deck(id).unwrap());
+            let placed = world.place_deck(&world.npc_deck(id).unwrap());
             gauntlet.push(Rival { name: rival.clone(), anime: Some(anime), deck: [ids(&placed.main), ids(&placed.extra)],
                 style: world.npc_styles.get(&id).cloned().unwrap_or(Json::Null) });
         }
@@ -103,7 +103,7 @@ fn every_npc_level_plays_the_gauntlet() {
                 continue;
             }
             let Some(deck) = world.npc_deck(id) else { continue };
-            let placed = world.place_deck(deck);
+            let placed = world.place_deck(&deck);
             entries.push(Entry {
                 name, id, level: ((id - 120) % 3) as usize + 1, anime, deck: [ids(&placed.main), ids(&placed.extra)],
                 style: world.npc_styles.get(&id).cloned().unwrap_or(Json::Null),
@@ -112,7 +112,7 @@ fn every_npc_level_plays_the_gauntlet() {
     }
     if std::env::var("YO3_BENCH_OFFICIAL").is_ok_and(|v| v == "1") {
         world.settings.set("anime-cards", "off").unwrap();
-        for d in yo3_data::added::official_decks_for(&world.added.official_decks, false, true) {
+        for d in world.added.official_decks_for(&world.settings.now().cards) {
             // YO3_NPC_ONLY names an official deck as its entry does: "Official: Ra".
             if !only.is_empty() && !only.contains(&format!("Official: {}", d.name)) {
                 continue;

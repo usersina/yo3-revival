@@ -81,7 +81,7 @@ def load():
             native.setdefault(name, dict(data[code], name=name))
     with open(os.path.join(ENGINE, 'added-cards.json'), encoding='utf-8') as f:
         added = json.load(f)['cards']
-    out = [c for c in added if not c.get('token') and (not c.get('anime_only') or c.get('needs_more'))]
+    out = [c for c in added if not c.get('token') and (not c.get('anime_only') or any(g.endswith('-boosters') for g in c.get('needs', [])))]
     leaving = {c['name']: data[c['passcode']] for c in out if c['passcode'] in data}
     forbidden = set()
     with open(os.path.join(ENGINE, 'added', 'banlist.tsv'), encoding='utf-8', newline='') as f:

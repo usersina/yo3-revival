@@ -19,8 +19,9 @@
 //! one holding `vendor/`, from `engine/fetch.sh`) is the first argument, else this program's own directory's parent
 //! when it sits in `engine/bin/`, else `engine/` under the current directory.
 //!
-//! With the environment variable `YO3_ANIME=1` (the server's `anime-cards` setting) the cards `anime-cards.json` approves
-//! play as their anime versions: their data from the unofficial database, their scripts from `unofficial/` (cards.rs).
+//! With the environment variable `YO3_ANIME=1` (the server has an Episodes group or `anime-effects` on) the anime cards'
+//! data comes in (the unofficial database, scripts in `unofficial/`, cards.rs): the anime-only added cards play, and the
+//! cards `anime-cards.json` approves play as their anime versions unless `YO3_ANIME_EFFECTS=0` (`anime-effects` off).
 //! The house rules come the same way: `YO3_REVIVAL` (the `revival-rule` setting, house_rules.lua) and
 //! `YO3_DEFENSE_SUMMONS=1` (the `face-up-defense-summons` setting: a Normal Summon may be in face-up Defense Position).
 use std::io::{BufRead, Write};
@@ -99,6 +100,8 @@ pub fn identity(vendor: &Path) -> serde_json::Value {
         "added_cards": file_sha256(&vendor.parent().unwrap_or(vendor).join("added-cards.json")),
         // The anime versions: whether they are on, and the map and database they read.
         "anime": anime,
+        // With the anime data on, whether the game's cards play their anime versions (`YO3_ANIME_EFFECTS=0`: not).
+        "anime_effects": anime && anime_effects(),
         "anime_map": if anime { file_sha256(&cards::anime_map_file(vendor)) } else { String::new() },
         "database_unofficial": if anime { file_sha256(&vendor.join("BabelCDB/cards-unofficial.cdb")) } else { String::new() },
         // The `revival-rule` house rule it plays by (house_rules.lua, built into this program).
@@ -108,9 +111,15 @@ pub fn identity(vendor: &Path) -> serde_json::Value {
     })
 }
 
-/// Whether the anime card versions are on (`YO3_ANIME=1`).
+/// Whether the anime cards' data is on (`YO3_ANIME=1`).
 fn anime_on() -> bool {
     std::env::var("YO3_ANIME").is_ok_and(|v| v == "1")
+}
+
+/// Whether, with the anime data on, the game's cards play their anime versions: unless `YO3_ANIME_EFFECTS=0` (the
+/// server's `anime-effects` off while an Episodes group is on).
+fn anime_effects() -> bool {
+    std::env::var("YO3_ANIME_EFFECTS").map_or(true, |v| v != "0")
 }
 
 fn main() {
@@ -123,7 +132,7 @@ fn main() {
         std::process::exit(2);
     }
     let vendor = engine_dir().join("vendor");
-    let cards = match cards::Cards::open_with(&vendor, anime_on()) {
+    let cards = match cards::Cards::open_versions(&vendor, anime_on(), anime_effects()) {
         Ok(cards) => cards,
         Err(e) => {
             eprintln!("yo3-engine: {e}");

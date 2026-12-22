@@ -162,20 +162,28 @@ pub fn pack_price(pack: &ShopPack, shop: &crate::settings::Shop) -> u32 {
     if pack.id == ANIME_PACK { shop.anime_pack_cost } else { shop.pack_cost }
 }
 
-/// Whether `pack` is on sale now: every booster pack of the game's, the Anime Collection only with anime cards on, a
-/// pack of printed cards the game never had only with More Cards on (#146: it is all More cards; the client has no
-/// sold-out state, so it leaves the shelf).
-pub fn on_sale(pack: &ShopPack, anime_cards: bool, more_cards: bool) -> bool {
+/// The rows of `pack` out of play with `switches` (added cards whose groups are off): it no longer deals them.
+pub fn out_of_play(world: &crate::front::World, pack: &ShopPack, switches: &yo3_data::added::Switches) -> Vec<u16> {
+    pack.tiers.iter().flatten().copied().filter(|r| world.added.card(*r).is_some_and(|c| !c.in_play(switches))).collect()
+}
+
+/// Whether `pack` is on sale with `switches`: every booster pack of the game's, and a pack of added cards (the Anime
+/// Collection, the packs of printed cards) while some of its cards are in play; it deals only those then. The client has
+/// no sold-out state, so a pack with none leaves the shelf.
+pub fn on_sale(world: &crate::front::World, pack: &ShopPack, switches: &yo3_data::added::Switches) -> bool {
     match pack.id {
-        ANIME_PACK => anime_cards,
-        id if added_pack(id) => more_cards,
-        _ => true,
+        ANIME_PACK if !switches.any_episodes() => return false,
+        id if added_pack(id) && switches.no_boosters() => return false,
+        id if id != ANIME_PACK && !added_pack(id) => return true,
+        _ => {}
     }
+    let out = out_of_play(world, pack, switches);
+    pack.tiers.iter().flatten().any(|r| !out.contains(r))
 }
 
 /// What a sale id sells.
 pub enum Goods<'a> {
-    /// A pack, with the rows it no longer deals now (the anime cards built on More cards while More Cards are off).
+    /// A pack, with the rows it no longer deals now (its cards out of play).
     Pack(&'a ShopPack, Vec<u16>),
     Deck(&'a ShopDeck),
     /// A protector or an avatar item (with its name text), by pbin id.
@@ -187,8 +195,7 @@ impl<'a> Goods<'a> {
     pub fn find(world: &'a crate::front::World, sale_id: u32) -> Option<Goods<'a>> {
         if let Some(pack) = world.packs.iter().find(|p| p.id == sale_id) {
             let now = world.settings.now();
-            let out = if now.more_cards { vec![] } else { world.added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.row).collect() };
-            return on_sale(pack, now.anime_cards, now.more_cards).then_some(Goods::Pack(pack, out));
+            return on_sale(world, pack, &now.cards).then_some(Goods::Pack(pack, out_of_play(world, pack, &now.cards)));
         }
         let item = sale_id.checked_sub(ITEM_SALE).and_then(|id| u16::try_from(id).ok());
         if let Some(id) = item {

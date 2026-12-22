@@ -92,6 +92,9 @@ pub struct Settings {
     /// A new version downloads by itself as soon as the check finds it (Settings → About). Off: the footer says it is
     /// available and the player downloads it from the Update window.
     pub auto_updates: bool,
+    /// Settings → Singleplayer's Custom card pool: the player's latest own mix of the card switches (one that matches no
+    /// preset), which the Custom button puts back. None until they make one.
+    pub custom_cards: Option<yo3_data::added::Switches>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -100,7 +103,7 @@ impl Default for Settings {
             player_name: "Duelist".into(), local_account: String::new(), resolution: String::new(),
             banlist: String::new(), setup_complete: false, game_fingerprint: String::new(), direct_start: true,
             wine_binary: String::new(), log_level: String::new(), host_port: 7443, host_share: String::new(), host_name: String::new(),
-            host_bind: "0.0.0.0".into(), host_bind_interface: None, problem_reports: true, card_pictures: false, auto_updates: false }
+            host_bind: "0.0.0.0".into(), host_bind_interface: None, problem_reports: true, card_pictures: false, auto_updates: false, custom_cards: None }
     }
 }
 

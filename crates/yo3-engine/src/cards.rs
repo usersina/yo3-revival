@@ -241,12 +241,19 @@ impl Cards {
     /// The cards as the client's game has them (the anime versions off).
     #[cfg(test)]
     pub fn open(vendor: &Path) -> Result<Cards, String> {
-        Cards::open_with(vendor, false)
+        Cards::open_versions(vendor, false, false)
     }
 
-    /// `open`, with `anime`: the cards of `engine/anime-cards.json` play as their anime versions (their data from the
-    /// unofficial database, their scripts from `unofficial/`), everything else as it is.
+    /// `open`, with `anime`: the anime cards' data (the unofficial database, scripts in `unofficial/`), the anime-only
+    /// added cards, and the cards of `engine/anime-cards.json` played as their anime versions.
+    #[cfg(test)]
     pub fn open_with(vendor: &Path, anime: bool) -> Result<Cards, String> {
+        Cards::open_versions(vendor, anime, anime)
+    }
+
+    /// `open_with`, the anime versions of the game's cards only with `effects` too (the server's `anime-effects`): with
+    /// `anime` alone, the anime-only cards play and the game's cards keep their own effects.
+    pub fn open_versions(vendor: &Path, anime: bool, effects: bool) -> Result<Cards, String> {
         let path = vendor.join("BabelCDB/cards.cdb");
         std::fs::metadata(&path).map_err(|e| format!("open '{}': {e}", path.display()))?;
         let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
@@ -367,7 +374,7 @@ impl Cards {
                 rows.insert(r.code, [r.kind, r.level, r.atk, r.def, r.attribute, r.race, r.alias as i64, r.setcode as i64]);
                 records.insert(r.code, r);
             }
-            for (cid, code) in read_anime_map(&file)? {
+            for (cid, code) in read_anime_map(&file)?.into_iter().filter(|_| effects) {
                 if !rows.contains_key(&code) || !passcode_of.contains_key(&cid) {
                     return Err(format!("{}: card {cid} maps to {code}, which the card data lacks", file.display()));
                 }

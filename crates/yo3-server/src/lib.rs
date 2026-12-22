@@ -493,26 +493,13 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             if !world.npcs.contains(&id) { continue }
             let printed = world.npc_decks.get(&id).map_or(id * 100, |d| d.id);
             let deck = |main: &[String], extra: &[String]| Deck { id: printed, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
-            // With More Cards off (#146): a retired level plays the client's preset, printed and anime alike.
-            let off = &level.without_more;
-            let preset = world.npc_decks.get(&id).cloned();
-            if !level.deck.is_empty() {
-                world.npc_decks.insert(id, deck(&level.deck, &level.extra));
-            }
-            if off.retired {
-                if let Some(preset) = preset {
-                    world.npc_native_decks.insert(id, preset.clone());
-                    world.npc_native_anime_decks.insert(id, preset);
-                }
-            } else if !off.native_deck.is_empty() {
-                world.npc_native_decks.insert(id, deck(&off.native_deck, &off.native_extra));
+            // A deck of ours keeps the client's preset for when it retires (`World::npc_deck`).
+            if !level.deck.is_empty() && let Some(preset) = world.npc_decks.insert(id, deck(&level.deck, &level.extra)) {
+                world.npc_presets.insert(id, preset);
             }
             if level.anime_deck.is_empty() { continue }
             let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
             world.npc_anime_decks.insert(id, deck(&main, &extra));
-            if !off.retired && !off.native_anime_deck.is_empty() {
-                world.npc_native_anime_decks.insert(id, deck(&off.native_anime_deck, &off.native_anime_extra));
-            }
         }
     }
     // Their names for titles (a custom NPC that is one of the client's characters earns its titles: `titles::CUSTOM_NPCS`).
@@ -536,17 +523,6 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             world.npc_series.insert(id, npc.series);
             let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
             world.npc_decks.insert(id, deck(&level.deck, &level.extra));
-            // With More Cards off (#146): the decks without them where they differ; a retired level isn't offered.
-            let off = &level.without_more;
-            if off.retired {
-                world.npc_retired.insert(id);
-            }
-            if !off.native_deck.is_empty() {
-                world.npc_native_decks.insert(id, deck(&off.native_deck, &off.native_extra));
-            }
-            if !off.native_anime_deck.is_empty() {
-                world.npc_native_anime_decks.insert(id, deck(&off.native_anime_deck, &off.native_anime_extra));
-            }
             if !level.anime_deck.is_empty() {
                 // A later batch's card plays once the server has it (`anime_waiting`), its stand-in until then.
                 let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
@@ -556,14 +532,14 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
     }
 }
 
-/// The packs of added cards for `/where`: the Anime Collection (`shop::ANIME_PACK`, the anime-only cards, sold while
-/// anime cards are on) and each pack of printed cards (`yo3_data::added::PRINTED_PACKS`).
+/// The packs of added cards for `/where`: the Anime Collection (`shop::ANIME_PACK`, the anime-only cards, sold while an
+/// Episodes group is on) and each pack of printed cards (`yo3_data::added::PRINTED_PACKS`, while a Boosters group is).
 fn added_pack_sources(data: &yo3_data::GameData, added: &yo3_data::added::Added) -> Vec<sources::CardSource> {
     yo3_data::added::added_packs(added).into_iter().filter_map(|(id, _, _, tiers)| {
         let cards: std::collections::HashSet<u16> = tiers.iter().flatten().filter_map(|row| data.cards.by_row(*row).map(|c| c.cid)).collect();
         let name = match yo3_data::added::PRINTED_PACKS.iter().find(|p| p.id == id) {
-            Some(p) => format!("the {} pack (Blister's, while the server has More Cards on)", p.name),
-            None => "the Anime Collection pack (Blister's, while the server plays the anime cards)".into(),
+            Some(p) => format!("the {} pack (Blister's, while the server has its cards on)", p.name),
+            None => "the Anime Collection pack (Blister's, while the server has its cards on)".into(),
         };
         (!cards.is_empty()).then_some(sources::CardSource { kind: sources::Kind::Pack, name, cards })
     }).collect()
@@ -847,7 +823,7 @@ pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::pa
     let world = world(&cfg, 0, 0)?;
     let settings = settings::Live::open(data_dir.map(|d| d.join("settings.json")).as_deref(), world.banlists.clone())?;
     let now = settings.now();
-    Ok(world.added_render(now.anime_cards, now.more_cards))
+    Ok(world.added_render(&now.cards))
 }
 
 /// How long a user event waits between two of its rounds: the winners get through the result screens to the lobby.

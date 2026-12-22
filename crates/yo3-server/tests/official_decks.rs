@@ -18,6 +18,9 @@ fn every_official_deck_passes_the_deck_check_under_the_login_banlist() {
     let mut cfg = yo3_server::Config::ephemeral(root.clone());
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
+    // The decks as written: printed cards on, as on a server from before the card groups (each switch combination:
+    // `with_every_switch_combination_every_deck_still_offered_is_in_play`).
+    world.settings.set("more-cards", "on").unwrap();
     // The login banlist is the server's default, Revival Season (banlists::BUILT_IN), not the game's Season 16.
     let regulation = world.settings.now().login_regulation;
     assert_eq!(world.banlists.iter().find(|(id, _)| *id == regulation).map(|(_, n)| n.as_str()), Some(yo3_server::banlists::BUILT_IN_NAME));

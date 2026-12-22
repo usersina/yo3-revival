@@ -277,7 +277,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                 handshake(tls, &gate, &|with_online: bool| {
                     let online = if with_online { u32::try_from(hub.locked().online()).ok() } else { None };
                     let mut info = gate.info(world.engine_problem.is_none(), online);
-                    info.card_profile = world.profiles.current_hash(world.settings.now().anime_cards);
+                    info.card_profile = world.profiles.current_hash(world.settings.now().cards.anime_effects);
                     info
                 }, peer.ip()).await
             }).await;
@@ -335,7 +335,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                         // The card profile (#60): what the connection DLL rewrites the client's card table with at start. The
                         // server notes which one this account's game loaded; a game that runs another is refused every duel (`FrontSession::stale_game`).
                         if path.split('?').next() == Some(CARD_PROFILE_PATH) {
-                            let body = world.profiles.file(world.settings.now().anime_cards);
+                            let body = world.profiles.file(world.settings.now().cards.anime_effects);
                             let loaded = crate::profile::Profile::identify(&body).unwrap_or_default();
                             // The launcher asks too, to place the local decks (`?for=decks`): that proves nothing about the game.
                             let for_decks = launcher_read(path);
@@ -406,7 +406,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                         // The added cards (#75): the launcher extends the game's card files with them before releasing the game.
                         if path.split('?').next() == Some(ADDED_CARDS_PATH) {
                             let now = world.settings.now();
-                            let body = world.added_render(now.anime_cards, now.more_cards);
+                            let body = world.added_render(&now.cards);
                             tracing::info!(peer = %peer, user = identity.user_id, "[tls] read the added cards ({})", world.added.cards.len());
                             let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                             tls.write_all(head.as_bytes()).await?;

@@ -807,7 +807,7 @@ impl DuelSession {
     /// The player's engine team in the duel `--duel-replay` replays (None: no replay, or the recording can't say).
     fn replay_player_team(&self) -> Option<u32> {
         let r = self.world.test_replay.as_ref()?;
-        let npc = self.entry.as_ref()?.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(d));
+        let npc = self.entry.as_ref()?.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(&d));
         let cids = |rows: &[u16]| rows.iter().filter_map(|r| self.world.cards.get(r).map(|c| c.cid)).collect::<Vec<u16>>();
         let npc: Vec<u16> = npc.map(|d| [cids(&d.main), cids(&d.extra)].concat()).unwrap_or_default();
         let team = r.player_team(&npc);
@@ -826,7 +826,7 @@ impl DuelSession {
 
     fn engine_opening(&mut self, first: u32, dir: &std::path::Path) -> Option<Vec<Message>> {
         let mut entry = self.entry.clone()?;
-        let mut npc = entry.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(d))?;
+        let mut npc = entry.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(&d))?;
         // A testing aid (--duel-field), as in duels between players: team 0 is the player, team 1 the computer. Each card
         // joins its side's deck (so the game's card table has it) and the engine moves it to its place as the duel starts.
         let player_team = if first == CLIENT { 0 } else { 1 };
@@ -856,7 +856,7 @@ impl DuelSession {
         // theirs at the levels chosen.
         let hall = self.identity.and_then(|i| self.world.tag_choices.locked().get(i.user_id))
             .filter(|c| Some(c.leader) == entry.npc_id);
-        let deck_of = |id: u32| self.world.npc_deck(id).map(|d| { let d = self.world.place_deck(d); (d.main, d.extra) });
+        let deck_of = |id: u32| self.world.npc_deck(id).map(|d| { let d = self.world.place_deck(&d); (d.main, d.extra) });
         let mut tag: Option<[(Vec<u16>, Vec<u16>); 2]> =
             match (tag_partners(hall.is_some(), replay.is_some(), self.world.test_tag.is_some()), hall, &self.world.test_tag) {
                 (TagPartners::Hall, Some(c), _) => deck_of(c.partner).zip(deck_of(c.leader_partner)).map(|(mine, theirs)| [mine, theirs]),
@@ -891,7 +891,7 @@ impl DuelSession {
             self.shuffle(&mut m0);
             self.shuffle(&mut m1);
         }
-        let (anime, house) = { let now = self.world.settings.now(); (now.anime_cards, crate::engine::House::of(&now)) };
+        let (anime, house) = { let now = self.world.settings.now(); (now.cards.anime_data(), crate::engine::House::of(&now)) };
         let mut engine = Engine::start_house(dir, anime, house).map_err(|e| tracing::warn!("rules engine not started: {e}")).ok()?;
         if self.world.duel_check { engine.record(); }
         if !spawns.is_empty() { engine.spawn_at_start(spawns); }
@@ -1460,7 +1460,7 @@ impl DuelSession {
         }
         // The decks as the engine played them (a tag duel's second side starts with its partner's), else as chosen.
         let played = self.played.as_ref();
-        let [my_deck, npc_deck] = played.map(|p| [&p.decks[0], &p.decks[1]]).unwrap_or([&entry.deck, npc]);
+        let [my_deck, npc_deck] = played.map(|p| [&p.decks[0], &p.decks[1]]).unwrap_or([&entry.deck, &npc]);
         let mut theirs = hub.side(player_id, npc_deck, 1);
         theirs.player_id = npc_id;
         theirs.name = self.world.npc_names.get(&npc_id).cloned().unwrap_or_default();
@@ -1491,7 +1491,7 @@ impl DuelSession {
     /// without the player's deck and an NPC to play.
     fn opening(&mut self, first: u32) -> Vec<Message> {
         let Some(entry) = self.entry.clone() else { return vec![] };
-        let Some(npc) = entry.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(d)) else { return vec![] };
+        let Some(npc) = entry.npc_id.and_then(|id| self.world.npc_deck(id)).map(|d| self.world.place_deck(&d)) else { return vec![] };
         let mut out = vec![setup(first, &entry.deck, &npc)];
         // uids 1.. in table order: the client's deck, then the CPU's.
         let mut decks = [entry.deck.main.clone(), npc.main.clone()];

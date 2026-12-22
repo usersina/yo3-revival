@@ -360,7 +360,7 @@ fn the_defense_summons_rule_reaches_the_engine_and_its_identity() {
     let Some(_) = engine() else { return };
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../engine");
     for on in [false, true] {
-        let house = House { revival: Revival::GraveyardIsGraveyard, defense_summons: on };
+        let house = House { revival: Revival::GraveyardIsGraveyard, defense_summons: on, ..House::OFFICIAL };
         let identity = Engine::start_house(&dir, false, house).unwrap().identity().unwrap();
         assert_eq!((identity["defense_summons"].as_bool(), identity["revival_rule"].as_str()), (Some(on), Some("graveyard-is-graveyard")));
     }

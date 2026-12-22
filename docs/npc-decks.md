@@ -62,11 +62,11 @@ and floodgates it does not have to time. Prefer an archetype's direct engine ove
 
 ## Anime decks
 
-With the server's `anime-cards` setting on, an NPC plays its level's anime deck. A Boss level's anime deck is its printed
+With an Episodes group or the server's `anime-effects` on, an NPC plays its level's anime deck, while every card of it is in play (an anime-only card of a group that is off: its printed deck). A Boss level's anime deck is its printed
 Boss deck with the anime-only versions swapped in where the character played them in the show (the same core and
 strength, the show's cards on top), not a separate deck. Official decks (Load Deck's Official tab) are printed only.
 
-The exception: a printed engine whose cards have anime versions that work differently. With anime cards on, every card
+The exception: a printed engine whose cards have anime versions that work differently. With `anime-effects` on, every card
 with an anime version plays it (ProjectIgnis' anime script, unchanged), so a printed combo can stop existing. The anime
 Earthbound Prisoners and Servants are such cards: anime Ground Keeper protects instead of summoning from the Deck, and
 anime Earthbound Prison gives no extra Normal Summon. The anime Immortals also destroy themselves without a Field Spell,

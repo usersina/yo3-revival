@@ -564,7 +564,8 @@ duel replays only with the same overrides. The old sidecar (`engine/duelcore.ts`
 compares like with like. After `engine/fetch.sh --update`, compare each overridden card's new upstream script with the one it was copied
 from: carry an upstream change over, or delete an override upstream has fixed.
 
-**Anime card versions (#60).** The host's `anime-cards` setting starts the engine with `YO3_ANIME=1`
+**Anime card versions (#60).** An Episodes group or the host's `anime-effects` setting starts the engine with `YO3_ANIME=1`, and
+`YO3_ANIME_EFFECTS=0` beside it while `anime-effects` is off (the anime-only cards play, no anime version of the game's cards)
 (`Engine::start_with` in `crates/yo3-server/src/engine.rs`, `Cards::open_with` in `crates/yo3-engine/src/cards.rs`): the cards `engine/anime-cards.json` maps play as their
 ProjectIgnis unofficial versions (data from `cards-unofficial.cdb`, scripts from `CardScripts/unofficial/`, which also
 holds `proc_unofficial.lua`), keyed by the client's Konami id as ever. Nothing is derived from upstream aliases. The map is

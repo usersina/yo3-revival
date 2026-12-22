@@ -27,7 +27,7 @@ This guide covers adding one, the art it can have, and authoring a 3D body; the 
 | The definition | `engine/added/npcs/custom/SLOT-NAME.json`, one file each (`engine/added/schemas/npc.schema.json`) | name, help text, tab, body, figure, ace and trump card, three levels' decks (printed and anime), lines |
 | Carried to everyone | `engine/added-cards.json` (`tools/engine/added-cards.py` checks the NPC files against their schemas and copies them in) | the server reads it at start, and serves it to each launcher with the added cards |
 | The roster | `yo3_server::add_custom_npcs` (`lib.rs`) | the levels' ids join the `0x2711` roster on their tab; their decks (each card by its English name) and bot style (`crates/yo3-server/src/npc_characters.json`) |
-| The decks | `World::npc_deck` | the anime deck while the server has `anime-cards` on, else the printed one |
+| The decks | `World::npc_deck` | the anime deck while an Episodes group or `anime-effects` is on and its cards are in play, else the printed one; cards out of play by their stand-ins, or none (retired) |
 | The game's files | `yo3_data::added::text_files`, `npc_files` (the launcher writes them with the added cards) | the UI texts (name, help, deck titles, lines), the body (`model/np025/`), the portrait (`npc/npcsel025.png`) and the faces (`face/np025f0-4.png`) |
 | The duel's cut-ins | the connection DLL | the game's cut-in loads a body only for slots below 25 (`0x4E3C1D`), times its sounds from a 25-row table (`0x78BBF8`) and picks its background swf from a 26-entry table (`0x788C40`): raised to 100, the custom slots' timing rows their donor's and their background their own `cutin_bg` or the donor's (`model/npNNN/donor.txt`) |
 | Serving them | the connection DLL (`tools/mod/card-profile.h`, `added-cards-logic.h` `yo3_added_npc_path`) | redirects the game's opens of `data/npc/npcsel025.png` and `data/face/np025f*.png`; gives the game's 25-entry model table room for 100 (`npc_models_install`, the read at `0x4E430F`) and points slots 25-99 at the launcher folder's bodies by their full path (the resource manager looks in the archives before opening anything, so a relative path never reaches the file hook) |
@@ -206,7 +206,7 @@ shows what each means and marks a mistake as you type. `task npcs -- check` chec
 | `ace`, `trump` | its ace monster and trump card by card name (each in one of its decks): the client plays the ace's own summon and attack cut-ins and the trump card's own activation for them |
 | `cutin_bg` | the duel cut-in's background, `data/gfx/cutin_bg_npc01.swf` to `10` (optional; absent: the body's) |
 | `levels[].anime_waiting` | anime-only cards of a later batch the anime deck wants (optional): `[{"card": "…", "instead": "…"}]`, each in place of one copy of `instead` (in `anime_deck`, or `anime_extra` for an Extra Deck card) until the server has the card, then swapped in by itself (`AddedNpcLevel::anime_cards`) |
-| `levels` | three, easiest first: a deck `title` (text `0x5FB4 + 2·id`, from id 250 `200000 + 2·id`), the printed `deck` (and optional `extra`), and an `anime_deck` (and `anime_extra`) played while `anime-cards` is on; 40-60 cards, each by its exact English name as the server knows it (the game's cards and the added ones) |
+| `levels` | three, easiest first: a deck `title` (text `0x5FB4 + 2·id`, from id 250 `200000 + 2·id`), the printed `deck` (and optional `extra`), and an `anime_deck` (and `anime_extra`) played while an Episodes group or `anime-effects` is on; 40-60 cards, each by its exact English name as the server knows it (the game's cards and the added ones) |
 | `lines` | what they say, by line number (below) |
 
 Then run `python3 tools/engine/added-cards.py` (writes `added-cards.json`), add the character's bot style to
@@ -218,7 +218,7 @@ hurt, win, lose; `banter.rs`'s test requires them for every character), and chec
 ## The game's own NPCs' anime decks
 
 The game's 25 NPCs keep their printed decks: the client's presets, Konami's, which the deck recipes players win give. With
-the server's `anime-cards` on, a level can play an anime deck of ours instead, from its file in `engine/added/npcs/game/`
+an Episodes group or `anime-effects` on, a level can play an anime deck of ours instead, from its file in `engine/added/npcs/game/`
 (`01-seto-kaiba.json`, `engine/added/schemas/game-npc.schema.json`), which also names its ace and trump card:
 
 ```json
@@ -834,12 +834,12 @@ tools/client/vclient.sh start && tools/client/vclient.sh login 0
 
 - `cargo nextest run -p yo3-server --test custom_npc` (roster, tab, every character's decks known and legal in both
   modes, a bot style each), `task check:npcs` (`tests/custom_npc_selfplay.rs`: each level's deck in duels the bot plays
-  on both sides against a hero of its series, anime cards off and on, and with More Cards off too (the decks with the
+  on both sides against a hero of its series, anime cards off and on, and with both Boosters groups off too (the decks with the
   game's own cards standing in, #146; a retired level is skipped), under the duel check; a report of results, stalls
   and the bosses summoned), `-p yo3-data --test models`
   (every game model round-trips; the mannequin builds and keeps its 53 animations).
-- Live, with a scratch server (`task dev:server`, `scratch-server.py admin set anime-cards on|off`) and the headless
+- Live, with a scratch server (`task dev:server`, `scratch-server.py admin set anime-cards on|off`, which sets the anime switches together) and the headless
   client: Kaiba Corporation (765, 275), click through the greeting to the list, select the character (its portrait and
   body on the right, its help on the left), select again for the talk (its lines, its body), then Yes, Select Deck's
-  OK and the janken: its face, its lines in the duel. Switching `anime-cards` needs a new Play (a game showing the other
+  OK and the janken: its face, its lines in the duel. Switching the card switches needs a new Play (a game showing the other
   card versions is refused).

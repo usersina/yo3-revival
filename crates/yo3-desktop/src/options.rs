@@ -28,6 +28,8 @@ pub enum Change {
     CardPictures(bool),
     /// A new version downloads by itself (Settings → About).
     AutoUpdates(bool),
+    /// The Custom card pool: the player's latest own mix (Settings → Singleplayer).
+    CustomCards(yo3_data::added::Switches),
     /// Open to friends: your server's port (`listen_port`), for you and friends.
     HostPort(u16),
     /// Open to friends: the address friends dial ("" for this PC's network address).
@@ -69,6 +71,7 @@ impl Change {
             Change::ProblemReports(on) => settings.problem_reports = *on,
             Change::CardPictures(on) => settings.card_pictures = *on,
             Change::AutoUpdates(on) => settings.auto_updates = *on,
+            Change::CustomCards(mix) => settings.custom_cards = Some(*mix),
             // Open to friends' port is your own server's (`listen_port`): one server, one port.
             Change::HostPort(port) => {
                 ensure!(*port >= 1024, "Choose a port from 1024 to 65535.");

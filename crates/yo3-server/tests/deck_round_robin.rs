@@ -42,7 +42,7 @@ fn every_official_deck_plays_every_other() {
     let world = yo3_server::game_world(&cfg).unwrap();
     world.settings.set("anime-cards", if anime { "on" } else { "off" }).unwrap();
     let ids = |rows: &[u16]| rows.iter().map(|row| world.cards.get(row).map_or(0, |c| c.cid)).collect::<Vec<u16>>();
-    let mut decks: Vec<Deck> = yo3_data::added::official_decks_for(&world.added.official_decks, anime, true).map(|d| {
+    let mut decks: Vec<Deck> = world.added.official_decks_for(&world.settings.now().cards).iter().map(|d| {
         let placed = world.place_deck(&yo3_server::front::Deck { id: d.recipe_id(), main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });
         Deck { name: d.name.clone(), cards: [ids(&placed.main), ids(&placed.extra)] }
     }).collect();

@@ -350,7 +350,7 @@ fn every_player_holds_our_official_decks() {
     // Our official decks (engine/added/decks/) are recipes the launcher adds to the game: catalogue row 3000 + slot
     // (kind 5, its recipe id 900 + slot), which the Official tab (0x43D8D0) lists for a player whose pbin bit is set
     // (live, 2026-12-13: recipe 900 at row 3000 listed last, Load filled the editor). Every player holds them.
-    let deck = yo3_data::added::OfficialDeck { slot: 4, name: "Cyber Dragon".into(), description: String::new(), main: vec![1; 40], extra: vec![], anime_of: None, ..Default::default() };
+    let deck = yo3_data::added::OfficialDeck { slot: 4, name: "Cyber Dragon".into(), description: String::new(), main: vec![1; 40], extra: vec![], anime_of: None };
     let added = yo3_data::added::Added { official_decks: vec![deck], ..Default::default() };
     let world = World { added: std::sync::Arc::new(added), ..world() };
     let mut c = Server::with_world(world).join(1001, "Yugi");
@@ -364,7 +364,7 @@ fn every_player_holds_our_official_decks() {
 #[test]
 fn an_official_decks_anime_list_takes_its_place_with_anime_cards_on() {
     // Both are recipes in the game's files; the player's items (the pbin bits the Official tab reads) say which is listed.
-    let deck = |slot, anime_of| yo3_data::added::OfficialDeck { slot, name: "Ra".into(), description: String::new(), main: vec![1; 40], extra: vec![], anime_of, ..Default::default() };
+    let deck = |slot, anime_of| yo3_data::added::OfficialDeck { slot, name: "Ra".into(), description: String::new(), main: vec![1; 40], extra: vec![], anime_of };
     let added = std::sync::Arc::new(yo3_data::added::Added { official_decks: vec![deck(4, None), deck(5, None), deck(16, Some(5))], ..Default::default() });
     for (anime, shown) in [("off", [true, true, false]), ("on", [true, false, true])] {
         let world = World { added: added.clone(), ..world() };
@@ -377,10 +377,14 @@ fn an_official_decks_anime_list_takes_its_place_with_anime_cards_on() {
 
 #[test]
 fn a_retired_official_deck_leaves_the_official_tab_while_more_cards_are_off() {
-    // #146: a deck at least half More cards (`retired`, tools/engine/added-cards.py) isn't held while More Cards are off;
-    // the others stay (their recipes then hold the stand-ins: yo3-data's render_for).
-    let deck = |slot, retired| yo3_data::added::OfficialDeck { slot, name: "Deck".into(), description: String::new(), main: vec![1; 40], extra: vec![], retired, ..Default::default() };
-    let added = std::sync::Arc::new(yo3_data::added::Added { official_decks: vec![deck(4, false), deck(7, true)], ..Default::default() });
+    // A deck at least half cards out of play (with no stand-in) isn't held while their group is off; the others stay
+    // (their recipes then hold the stand-ins: yo3-data's render_for).
+    use yo3_data::added::{AddedCard, Group};
+    let card = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: "text".into(), a: 1021, b: 1, genre: 0,
+        anime_only: false, token: false, boss: false, needs_more: false, note: String::new(), group: Some(Group::FutureBoosters), needs: vec![], stand_ins: vec![] };
+    let deck = |slot, main: Vec<u16>| yo3_data::added::OfficialDeck { slot, name: "Deck".into(), description: String::new(), main, extra: vec![], ..Default::default() };
+    let added = std::sync::Arc::new(yo3_data::added::Added { first_row: 21, cards: vec![card],
+        official_decks: vec![deck(4, vec![1; 40]), deck(7, [21; 20].into_iter().chain([1; 20]).collect())], ..Default::default() });
     for (more, shown) in [("on", [true, true]), ("off", [true, false])] {
         let world = World { added: added.clone(), ..world() };
         world.settings.set("more-cards", more).unwrap();

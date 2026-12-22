@@ -841,7 +841,7 @@ packs' texts being 23000-23119; the table becomes a map at load, `0x51E6C0`, so 
 redirects the game's opens of those three (`yo3_added_pack_path`): the pack file loader `0x52DCF0` checks no id and is
 the only reader of a pack file (the shop `0x48C790`, Trade Card, rental, the Card Album's pack selector `0x413800`, the
 present window `0x476DE0`), and the shop's Flash loads the picture itself (`loadClip("../img/pack/" + image)`, no
-existence check). The server lists the pack in `0x1C22` (and sells it) only while `anime-cards` is on: the shop has no
+existence check). The server lists the pack in `0x1C22` (and sells it) only while an Episodes group is on (before the groups, `anime-cards`), dealing only its cards in play: the shop has no
 sold-out state (`item_max` only caps the purchase's count). Price `anime-pack-cost` (300 BP). The text tables load at
 boot, before any card file, so the DLL learns the folder at their open too. Live (2026-11-26, Wine, a scratch server):
 Flash asks `data/img/pack/<name>` (the game's own `CL_001.png` the same way); the pack first on the shelf with its
@@ -851,8 +851,8 @@ visit (the game asks for the list on entering the shop). Status: confirmed.
 
 **Packs of printed cards (ours).** The same for pack 301 (Fusion Dimension, `yo3_data::added::PRINTED_PACKS`): `pack/301.y3a`
 with `name_id` 23122, `discription_id` 23123, `pack_image` `YO3_FUSION_1.png` (the launcher writes the Anime Collection's
-art under that name until the owner's), listed in `0x1C22` and sold whatever `anime-cards` says, at `pack-cost`, while `more-cards` is on (#146: with it off a
-printed pack is all More cards, so it is neither listed nor sold, as the Anime Collection with anime cards off; the
+art under that name until the owner's), listed in `0x1C22` and sold at `pack-cost` while a Boosters group holding its cards is on (#146: with them off a
+printed pack has no card in play, so it is neither listed nor sold, as the Anime Collection with the Episodes groups off; the
 client has no sold-out or greyed state for a pack: `AddPack` (`0x48C790`) passes id, texts, picture, date, cost, `max`
 and `trade` only, and `shop.swf`'s labels have none. The Anime Collection then deals none of the anime cards built on More
 cards, `needs_more`). The
@@ -1232,7 +1232,7 @@ saved, but it can't duel yet:"; the save stays unanswered and kept), and for the
 (`GET /web/card-profile`, tools/mod/card-profile.h) and rewrites the client's card table in memory; it reads it once. The
 server notes, per signed-in launcher session, which profile (name and hash) each game fetched (`Profiles::note_launch`;
 the launcher's own read to place local decks, `?for=decks`, is not noted). A game is **current** when that hash is the
-pinned one (`anime-cards` on: the anime profile's; off: none, the game's own) and a game that fetched nothing counts as
+pinned one (`anime-effects` on: the anime profile's; off: none, the game's own) and a game that fetched nothing counts as
 the game's own. A game that is not current is refused at every way into a duel, each with the reply the client already
 shows for a refusal, and a `0x2455` line from "Server" first (the one text, `STALE_GAME_NOTE`: close the game and press
 Play again):
@@ -1304,7 +1304,7 @@ deck of `engine/added/decks/` (slot N): the recipe `data/recipe/<900+N>.y3d` (a 
 with its own `deck_id`, `name_id`/`discription_id` texts 24200 + 2N and + 1 as digit strings, `pbin_no`, cards), the
 catalogue row 3000 + N (kind 5, `a` the recipe id) and the texts (`yo3_data::added::official_deck_files`,
 `catalogue_file`, `text_files`). The server sets row 3000 + N in every player's items (`World::granted_items`; of a deck and its
-anime list, `anime_of`, only the one for the `anime-cards` setting); an
+anime list, `anime_of`, only the one the card switches play: `World::granted_items`; a deck too far out of play is held by no one); an
 older launcher's catalogue has no row there, which the tab skips. Status: confirmed (live, hand-made); contract
 `deck_contract.rs` `every_player_holds_our_official_decks`, `yo3-data` `official_decks_are_recipes_with_a_catalogue_row_and_texts`.
 
@@ -3286,7 +3286,7 @@ into a remote URL. See [authentication.md](authentication.md) for setup and cred
 
 **Card profile (#60, not a game request).** The connection DLL asks the launcher's local relay for
 `GET /session/<launch cookie>/web/card-profile` once, when the game starts; the launcher carries it over the authenticated HTTP
-role and the server answers it itself (`transport.rs`, never the local HTTP server) with the profile the `anime-cards` setting
+role and the server answers it itself (`transport.rs`, never the local HTTP server) with the profile the `anime-effects` setting
 selects: `text/plain`, an empty body for the game's own cards, else the client file `yo3-card-profile 1`
 (`crates/yo3-server/src/profile.rs`: `profile NAME`, `hash`, then `card ROW CID A B GENRE ATK DEF` per CARD_Prop row, `text ROW
 "json"`, `art CID`). The server notes the name and hash against the account; a duel tells a game that fetched another one to restart
