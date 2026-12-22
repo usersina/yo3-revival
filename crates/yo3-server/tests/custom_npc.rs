@@ -171,7 +171,7 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     let mut added = yo3_data::added::Added::load(&engine).unwrap();
     let mut data = yo3_data::GameData::load(&game).unwrap();
     data.cards.add(&added).unwrap();
-    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![] };
+    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![], classic_deck: vec![], classic_extra: vec![] };
     added.game_npcs = vec![yo3_data::added::GameNpc { slot: 0, name: "Yami Yugi".into(), ace: None, trump: None,
         levels: vec![level(vec!["Orichalcos Gigas"; 40]), level(vec![]), yo3_data::added::GameNpcLevel {
             deck: vec!["Blue-Eyes White Dragon".into(); 40], extra: vec!["Blue-Eyes Ultimate Dragon".into()], ..level(vec!["Dark Magician"; 40]) }] }];
@@ -287,7 +287,7 @@ fn every_npc_deck_respects_the_banlist_in_both_modes() {
 /// The card switches: with every combination of the four groups and the anime effects, every NPC level still offered
 /// and every official deck still held plays no card out of play, keeps its deck's size, and passes the deck check under the
 /// login banlist (Revival Season, stricter with both Boosters groups off); with every group on each plays as written; the
-/// levels too far out of play retire (a custom NPC's refused, a game NPC's playing the client's preset).
+/// levels too far out of play play their 2011 deck or the client's preset, so every level stays offered.
 #[test]
 fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
     let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
@@ -350,7 +350,18 @@ fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
             if (&recipe.main, &recipe.extra) != (&d.main, &d.extra) { problems.push(format!("official deck {}, {switches:?}: its recipe differs", d.name)) }
         }
     }
-    assert!(retired > 0, "the custom levels built on cards out of play retire");
+    assert_eq!(retired, 0, "every level has a deck to play: its own, a 2011 one or the client's preset");
+    // The 2011 decks (`classic_deck`): the game's own cards only, whole, and what the 2011 game plays.
+    assert!(!world.npc_classic_decks.is_empty());
+    for npc in world.added.npcs.iter().map(|n| (n.ids(), n.levels.iter().map(|l| &l.classic_deck).collect::<Vec<_>>()))
+        .chain(world.added.game_npcs.iter().map(|n| (n.ids(), n.levels.iter().map(|l| &l.classic_deck).collect()))) {
+        for (id, written) in npc.0.into_iter().zip(npc.1).filter(|(_, d)| !d.is_empty()) {
+            let deck = &world.npc_classic_decks[&id];
+            assert_eq!(deck.main.len(), written.len(), "level {id}: every card is one of the game's");
+            assert!(deck.cards().all(|r| world.added.card(r).is_none()), "level {id}: the game's own cards only");
+            assert_eq!(world.npc_deck_for(id, &yo3_data::added::Switches::NONE).as_ref(), Some(deck), "level {id}: as written in the 2011 game");
+        }
+    }
     assert!(held > 0);
     let _ = std::fs::remove_dir_all(root);
     assert!(problems.is_empty(), "{}\n{}", problems.len(), problems.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));

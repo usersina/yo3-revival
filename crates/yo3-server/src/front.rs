@@ -644,6 +644,9 @@ pub struct World {
     /// An NPC's anime deck (`engine/added/npcs/`), played instead while NPCs play their anime decks
     /// (`Switches::anime_decks`) and it can.
     pub npc_anime_decks: HashMap<u32, Deck>,
+    /// An NPC level's deck in the 2011 game, of the game's own cards only (`classic_deck`, `engine/added/npcs/`): what it
+    /// plays while both Boosters groups are off, and when its deck retires (`World::npc_deck`).
+    pub npc_classic_decks: HashMap<u32, Deck>,
     /// The client's preset of a game NPC's level that plays a deck of ours (a Boss deck): what it plays when that deck
     /// retires (`World::npc_deck`).
     pub npc_presets: HashMap<u32, Deck>,
@@ -832,7 +835,8 @@ impl World {
     /// The deck NPC level `id` plays now: its anime deck while NPCs play theirs (some anime card or effect on) and it can,
     /// else its deck; the cards out of play, and the copies past Revival Season's limits (stricter with both Boosters
     /// groups off), replaced by their stand-ins (`Added::resolve`). A deck too far out of play
-    /// retires: a game NPC's level plays the client's preset, a custom NPC's none (not offered then).
+    /// retires: the level plays its 2011 deck (`npc_classic_decks`, which also comes first while both Boosters groups are
+    /// off), else a game NPC's plays the client's preset and a custom NPC's none (not offered then).
     pub fn npc_deck(&self, id: u32) -> Option<Deck> {
         self.npc_deck_for(id, &self.settings.now().cards)
     }
@@ -846,7 +850,10 @@ impl World {
             Resolved::Deck(main, extra) => Some(Deck { main, extra, ..d.clone() }),
         };
         let anime = switches.anime_decks().then(|| self.npc_anime_decks.get(&id).and_then(now)).flatten();
-        anime.or_else(|| self.npc_decks.get(&id).and_then(now)).or_else(|| self.npc_presets.get(&id).map(|d| now(d).unwrap_or_else(|| d.clone())))
+        let classic = || self.npc_classic_decks.get(&id).and_then(now);
+        let own = || self.npc_decks.get(&id).and_then(now);
+        let printed = if switches.no_boosters() { classic().or_else(own) } else { own().or_else(classic) };
+        anime.or(printed).or_else(|| self.npc_presets.get(&id).map(|d| now(d).unwrap_or_else(|| d.clone())))
     }
 
     /// Whether NPC level `id` retires now: it has a deck, but none plays with the cards in play.
@@ -921,6 +928,7 @@ impl World {
             npcs: vec![],
             npc_decks: HashMap::new(),
             npc_anime_decks: HashMap::new(),
+            npc_classic_decks: HashMap::new(),
             npc_presets: HashMap::new(),
             npc_series: HashMap::new(),
             field_pictures: Default::default(),

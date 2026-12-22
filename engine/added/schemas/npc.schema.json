@@ -46,7 +46,9 @@
     "extra": {"$ref": "#/$defs/cards"},
     "anime_deck": {"$ref": "#/$defs/cards", "description": "Played instead while the server has anime cards on."},
     "anime_extra": {"$ref": "#/$defs/cards"},
-    "anime_waiting": {"$ref": "#/$defs/waiting"}
+    "anime_waiting": {"$ref": "#/$defs/waiting"},
+    "classic_deck": {"$ref": "#/$defs/cards", "description": "Its deck in the 2011 game, the game's own cards only: played while both Boosters groups are off, and when `deck` retires. Absent: `deck` with stand-ins (docs/added-cards.md)."},
+    "classic_extra": {"$ref": "#/$defs/cards"}
    }
   }
  }

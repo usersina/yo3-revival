@@ -462,9 +462,10 @@ cards for players (the Edit Deck mark below).
   The decks are written for every card in play, and play as written then. An anime-only card has
   no stand-in: an NPC's anime deck holding one out of play gives way to its printed deck.
 - **A deck at least half out of play retires** instead (also one whose stand-ins run out): stand-ins would make it
-  another deck. A custom NPC's level isn't offered then, and picking it says so in the chat ("Zigfried plays a deck at
-  this level built on cards this server has off…"); a game NPC's level plays the client's own preset deck; an official
-  deck leaves the Official tab. With every combination of the switches, every deck still offered is in play and passes
+  another deck. An NPC's level plays its **2011 deck** then, one of the game's own cards only (`classic_deck` in its file,
+  [NPC decks](npc-decks.md#the-2011-decks)), which also comes first while both Boosters groups are off. Without one, a
+  game NPC's level plays the client's own preset deck and a custom NPC's isn't offered (picking it says so in the chat;
+  no level of ours is left so); an official deck leaves the Official tab. With every combination of the switches, every deck still offered is in play and passes
   the deck check under Revival Season (`tests/custom_npc.rs`).
 - **The shop**: a pack of added cards deals only its cards in play, and leaves the shelf when it has none (the client
   has no sold-out or greyed state for a pack, [protocol](protocol.md)): Blister's printed packs need a Boosters group on,

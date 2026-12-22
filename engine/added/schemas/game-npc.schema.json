@@ -29,7 +29,9 @@
      },
      "anime_deck": {"$ref": "npc.schema.json#/$defs/cards"},
      "anime_extra": {"$ref": "npc.schema.json#/$defs/cards"},
-     "anime_waiting": {"$ref": "npc.schema.json#/$defs/waiting"}
+     "anime_waiting": {"$ref": "npc.schema.json#/$defs/waiting"},
+     "classic_deck": {"$ref": "npc.schema.json#/$defs/cards", "description": "As a custom NPC's: its deck in the 2011 game. Absent: `deck` with stand-ins, or the preset when it retires."},
+     "classic_extra": {"$ref": "npc.schema.json#/$defs/cards"}
     }
    }
   }

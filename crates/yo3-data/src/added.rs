@@ -566,6 +566,12 @@ pub struct AddedNpcLevel {
     /// in place of one copy of `instead` (in `anime_deck` or `anime_extra`) until the server knows the card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_waiting: Vec<AnimeWaiting>,
+    /// Its deck in the 2011 game, the game's own cards only: played while both Boosters groups are off, and when its own
+    /// deck retires (`World::npc_deck`). Empty: stand-ins, as every other deck.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classic_deck: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classic_extra: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -625,6 +631,12 @@ pub struct GameNpcLevel {
     pub anime_extra: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anime_waiting: Vec<AnimeWaiting>,
+    /// Its deck in the 2011 game, the game's own cards only: played while both Boosters groups are off, and when its own
+    /// deck retires (`World::npc_deck`). Empty: stand-ins, as every other deck.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classic_deck: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classic_extra: Vec<String>,
 }
 
 impl GameNpcLevel {
@@ -2255,13 +2267,13 @@ mod tests {
 
     fn npc(slot: u32) -> AddedNpc {
         AddedNpc { slot, name: format!("N{slot}"), help: "H".into(), series: 0, body: 3, figure: None, cutin_bg: None, ace: None, trump: None,
-            levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![] }).collect(),
+            levels: (0..3).map(|_| AddedNpcLevel { title: "T".into(), deck: vec![], extra: vec![], anime_deck: vec![], anime_extra: vec![], anime_waiting: vec![], classic_deck: vec![], classic_extra: vec![] }).collect(),
             lines: Default::default() }
     }
 
     #[test]
     fn game_npcs_anime_decks_take_the_games_slots_once_with_three_levels() {
-        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![] };
+        let level = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["A".into()], anime_extra: vec![], anime_waiting: vec![], classic_deck: vec![], classic_extra: vec![] };
         let npc = |slot| GameNpc { slot, name: "N".into(), ace: None, trump: None, levels: vec![level.clone(); 3] };
         assert!(check_game_npcs(&[npc(0), npc(24)]).is_ok());
         assert!(check_game_npcs(&[npc(25)]).unwrap_err().contains("(0-24)"));
@@ -2270,7 +2282,7 @@ mod tests {
         let extra_only = GameNpcLevel { extra: vec!["E".into()], ..level.clone() };
         assert!(check_game_npcs(&[GameNpc { levels: vec![level.clone(), level.clone(), extra_only], ..npc(3) }]).unwrap_err().contains("no printed deck"));
         let waiting = GameNpcLevel { deck: vec![], extra: vec![], anime_deck: vec!["Old".into(), "Old".into()], anime_extra: vec![],
-            anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }] };
+            anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Old".into() }], classic_deck: vec![], classic_extra: vec![] };
         assert_eq!(waiting.anime_cards(|n| n == "New").0, vec!["New".to_string(), "Old".into()]);
         assert_eq!(waiting.anime_cards(|_| false).0, vec!["Old".to_string(), "Old".into()]);
     }
@@ -2329,7 +2341,7 @@ mod tests {
             anime_deck: vec!["A".into(), "Stand-in".into(), "Stand-in".into()], anime_extra: vec!["Fusion".into()],
             anime_waiting: vec![AnimeWaiting { card: "New".into(), instead: "Stand-in".into() },
                 AnimeWaiting { card: "New Fusion".into(), instead: "Fusion".into() },
-                AnimeWaiting { card: "Later".into(), instead: "A".into() }] };
+                AnimeWaiting { card: "Later".into(), instead: "A".into() }], classic_deck: vec![], classic_extra: vec![] };
         let (main, extra) = level.anime_cards(|n| n != "Later");
         assert_eq!(main, ["A", "New", "Stand-in"], "one copy replaced, the card not yet known waits");
         assert_eq!(extra, ["New Fusion"]);

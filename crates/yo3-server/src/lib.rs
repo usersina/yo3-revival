@@ -497,6 +497,9 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             if !level.deck.is_empty() && let Some(preset) = world.npc_decks.insert(id, deck(&level.deck, &level.extra)) {
                 world.npc_presets.insert(id, preset);
             }
+            if !level.classic_deck.is_empty() {
+                world.npc_classic_decks.insert(id, deck(&level.classic_deck, &level.classic_extra));
+            }
             if level.anime_deck.is_empty() { continue }
             let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
             world.npc_anime_decks.insert(id, deck(&main, &extra));
@@ -523,6 +526,9 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
             world.npc_series.insert(id, npc.series);
             let deck = |main: &[String], extra: &[String]| Deck { id: id * 100, name: String::new(), main: rows(main), extra: rows(extra), side: vec![], protector: 0 };
             world.npc_decks.insert(id, deck(&level.deck, &level.extra));
+            if !level.classic_deck.is_empty() {
+                world.npc_classic_decks.insert(id, deck(&level.classic_deck, &level.classic_extra));
+            }
             if !level.anime_deck.is_empty() {
                 // A later batch's card plays once the server has it (`anime_waiting`), its stand-in until then.
                 let (main, extra) = level.anime_cards(|name| row_of.contains_key(name));
@@ -734,6 +740,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 })
                 .collect(),
             npc_anime_decks: std::collections::HashMap::new(),
+            npc_classic_decks: std::collections::HashMap::new(),
             npc_signatures: std::collections::HashMap::new(),
             npc_series: std::collections::HashMap::new(),
             // The game's own field pictures and the added Field Spells': the launcher puts one in its folder for each (the

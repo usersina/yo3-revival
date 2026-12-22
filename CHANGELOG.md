@@ -21,7 +21,7 @@ Older entries describe their release at the time. For current setup, use the [RE
   Effects** plays the game's own cards as they were in the anime. Presets set them in one click: **2011 game**,
   **Printed cards**, **Game's era**, **Everything**, and **Custom**, which puts back your own mix. A card of a group
   that's off stays in your trunk but is Forbidden, NPCs play other cards in its place (and keep to the banlist, which is
-  stricter in the 2011 game), and the shop's packs deal only the cards in play. A new server starts as the 2011 game; a server you already had keeps the cards it played.
+  stricter in the 2011 game; a character built on newer cards, such as Antinomy or Aigami, has a deck of its own for it), and the shop's packs deal only the cards in play. A new server starts as the 2011 game; a server you already had keeps the cards it played.
 - **ZEXAL's anime cards begin**: 37 cards from Yuma Tsukumo's duels in the anime, among them Gagaga Guardian, Revenge
   Attack, Double Tension, Flip Flap, Three Card Summon, Plus Star 123 and the Statues of Dark Magician and Dark Magician
   Girl. Like every anime-only card from ZEXAL on they play with Future Episodes on, and they are in the Anime Collection pack. The cards

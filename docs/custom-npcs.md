@@ -27,7 +27,7 @@ This guide covers adding one, the art it can have, and authoring a 3D body; the 
 | The definition | `engine/added/npcs/custom/SLOT-NAME.json`, one file each (`engine/added/schemas/npc.schema.json`) | name, help text, tab, body, figure, ace and trump card, three levels' decks (printed and anime), lines |
 | Carried to everyone | `engine/added-cards.json` (`tools/engine/added-cards.py` checks the NPC files against their schemas and copies them in) | the server reads it at start, and serves it to each launcher with the added cards |
 | The roster | `yo3_server::add_custom_npcs` (`lib.rs`) | the levels' ids join the `0x2711` roster on their tab; their decks (each card by its English name) and bot style (`crates/yo3-server/src/npc_characters.json`) |
-| The decks | `World::npc_deck` | the anime deck while an Episodes group or `anime-effects` is on and its cards are in play, else the printed one; cards out of play by their stand-ins, or none (retired) |
+| The decks | `World::npc_deck` | the anime deck while an Episodes group or `anime-effects` is on and its cards are in play, else the printed one; cards out of play by their stand-ins, or the level's 2011 deck (`classic_deck`, [NPC decks](npc-decks.md#the-2011-decks)) |
 | The game's files | `yo3_data::added::text_files`, `npc_files` (the launcher writes them with the added cards) | the UI texts (name, help, deck titles, lines), the body (`model/np025/`), the portrait (`npc/npcsel025.png`) and the faces (`face/np025f0-4.png`) |
 | The duel's cut-ins | the connection DLL | the game's cut-in loads a body only for slots below 25 (`0x4E3C1D`), times its sounds from a 25-row table (`0x78BBF8`) and picks its background swf from a 26-entry table (`0x788C40`): raised to 100, the custom slots' timing rows their donor's and their background their own `cutin_bg` or the donor's (`model/npNNN/donor.txt`) |
 | Serving them | the connection DLL (`tools/mod/card-profile.h`, `added-cards-logic.h` `yo3_added_npc_path`) | redirects the game's opens of `data/npc/npcsel025.png` and `data/face/np025f*.png`; gives the game's 25-entry model table room for 100 (`npc_models_install`, the read at `0x4E430F`) and points slots 25-99 at the launcher folder's bodies by their full path (the resource manager looks in the archives before opening anything, so a relative path never reaches the file hook) |
@@ -232,9 +232,9 @@ three levels names its cards as a custom character's anime deck does (`anime_wai
 `anime_deck` plays its preset in both modes. The deck keeps the preset's id, so its recipe stays the preset's.
 `tests/custom_npc.rs` checks every such deck with anime cards on, and `task check:npcs` plays them (anime cards on).
 
-No NPC deck, the game's or ours, is held to a banlist: only players' decks are. The deck test checks sizes, Extra Deck
-placement, three copies at most (the game's Unlimited list) and cards the engine has, so a character can play its
-Forbidden favourites (the game's own presets already do: Yusei's Heavy Storm).
+Every NPC deck keeps to Revival Season, the login banlist ([the three levels](npc-decks.md#the-three-levels)). The
+server doesn't check an NPC's deck when a duel starts; the deck tests do (`every_npc_deck_respects_the_banlist_in_both_modes`),
+with its size, its Extra Deck and that the engine has each card.
 
 ## Lines
 
