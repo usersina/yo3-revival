@@ -22,6 +22,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   read: update your launcher (this release already asks for it).
 - **More of ZEXAL**: 48 cards from Reginald Kastle's and Yuma's duels, among them Shark Splash, Hide and Shark, Tri-Slice,
   Deep Sea Attack, Break Stream, Battle Rush, Courageous Heart and Fish Spawn with its Tokens.
+- **Kite's and Vector's cards**: 35 more of ZEXAL's anime cards, among them Photon World, Photon Specter, Galaxy Burst,
+  Photon Wind, Damage Pot, Evil 1 and the Umbral Horror cards. The Photon cards work with Photon Thrasher.
 - **Fixed**: the anime Score the Melodious Diva could stop a duel when a Spell such as Medicine Eater lay in your
   Graveyard.
 

@@ -679,3 +679,26 @@ fn desperate_guard_at_infinite_lp_pays_nothing() {
     assert_eq!((s.lp(0), s.count(0, "grave", guard)), (INFINITE, 1), "{}", s.context());
     clean(&s);
 }
+
+#[test]
+fn mirror_shade_at_infinite_lp_pays_nothing() {
+    // The anime Mirror Shade: "Pay half your LP; you take no battle damage this turn." Half of ∞ is ∞.
+    let shade = card("Mirror Shade");
+    let Some(mut s) = infinite(&[set(0, shade)]) else { return };
+    s.run(&[EndTurn, Activate(shade)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", shade)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn evil_1_at_infinite_lp_leaves_infinite() {
+    // The anime Evil 1: "... monsters cannot be destroyed by this battle, also the battle damage taken becomes equal to the
+    // Life Points of the player who would take that damage -1." Thunder Kid (700) attacks Warwolf: the damage is ∞ - 1, itself
+    // ∞, and ∞ LP stay ∞ (as every amount taken from ∞); both monsters stay.
+    let evil = card("Evil 1");
+    let Some(mut s) = infinite(&[set(0, evil), mon(0, THUNDER_KID), mon(1, WARWOLF)]) else { return };
+    s.prefer(&[(0, THUNDER_KID)]);
+    s.run(&[EndTurn, Attack(THUNDER_KID), Chain(evil)]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "mzone", THUNDER_KID), s.count(1, "mzone", WARWOLF)), (INFINITE, 1, 1), "{}", s.context());
+    clean(&s);
+}

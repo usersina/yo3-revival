@@ -385,6 +385,14 @@ longer healing the difference, and Final Offering activatable at all (it asked f
 Courageous Heart, Trap Reborn and Desperate Guard pay half of ∞ as nothing (`tests/infinite_lp.rs`); Hide and Shark needs
 2000 or less LP.
 
+**Batch 37** (rows 8916-8950, `tests/anime_only_37.rs`): 35 of Kite Tenjo's and Vector's cards (stand-ins 3726-3760).
+Left out: Destiny Overlay (an Xyz Summon), Cursed Chaos and Chaos Rising ("Number C" monsters) and Galaxy Shockwave (no
+"Galaxy" monster in the game or added). The "Photon" monsters a player holds are Photon Thrasher and the batch's Photon
+Specter. One override: Giant Sky Sword waited for a monster under another player's control, which its text does not ask.
+Card of Adversity's script asks for a Special Summoned monster on the opponent's side ("including a Special Summoned
+monster"), kept as it is. At ∞ (`tests/infinite_lp.rs`): Mirror Shade pays nothing, and Evil 1's "LP - 1" is ∞ again, so
+∞ LP stay; Giant Sky Sword needs 1000 or less LP.
+
 ## More cards: the setting
 
 Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the
