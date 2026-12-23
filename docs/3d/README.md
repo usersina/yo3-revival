@@ -75,10 +75,9 @@ painted costs both again.
 
 What Dartz taught that saves the most time on the others (2026-12-23), in the order you meet it:
 
-1. **Fix the shared base first.** The 33 other characters stand on the same placeholder mannequin (`own:doll`). Make one starting file
-   from what works on Dartz (the hands, the joints, the sleeve's rings, the lining), try it on one very different character (a woman, a
-   child), then do the rest; otherwise the same faults are fixed 33 times. That file isn't made yet, and whether cards float off the
-   mannequin's hands as they did off Dartz's isn't checked.
+1. **Start from the shared base.** 33 characters still stand on the placeholder mannequin (`own:doll`). Its arms and hands are now on the game's
+   line, clothes are cut from it with its weights, and heads come from code. Four characters were made whole that way, one for each kind of body, as
+   [references to copy from](pieces.md#the-four-references); they aren't opponents in the game.
 2. **Design for the three-quarter view.** The game's duel faces and most of its portraits are turned about a third to the side. From
    there Dartz's missing nose, his eye set too far back and the hole in his hair showed; from the front they didn't. Look from 33
    degrees, both sides, from the first rough shape.
@@ -88,6 +87,8 @@ What Dartz taught that saves the most time on the others (2026-12-23), in the or
 4. **Run the hardest poses on the rough model**, before any paint: [the list](checking.md#the-hardest-poses-first). A shape changed
    after painting is painted twice.
 5. **Use the same duel for every live check**: [the recipe](checking.md#seeing-him-hurt).
+6. **Look at a dozen sets, not four.** Two finished characters had passed every number when the lids' spikes, the hollow cuffs and the jacket through the collar turned
+   up, each in sets nobody had looked at. Take one frame from each family: draw, summon, attack, effect, set, damage, shock, turn call.
 
 ## Glossary
 

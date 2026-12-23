@@ -102,10 +102,15 @@ task models:eyes -- FILE.blend --fix REPAIRED.blend     # a repaired copy, measu
 | `twins`: the left eye's usual place against the right's, mirrored | 0.5 | 0.11 | one eye | **1.16** | 0.05 |
 | `stray`: the most an eye leaves its usual place (right, left) | 0.9 | 0.78, 0.78 | 0.55 | 0.62, 0.42 | 0.40, 0.19 |
 | `through`: sets where it shows through the skin (right, left) | 0 | 0, 0 | 0 | **32**, 0 | 0, 0 |
+| `spikes`: the most an edge of the face's skin stretches (the neck left out) | 2.4 | not measured | 1.64 | not measured | 1.77 |
+
+`spikes` is from 2026-12-23: the upper lids of two finished faces shot out of their heads in most sets, and the other numbers all passed. They hung on
+`mabuta_upper`, which the women's animations hold 17 units from its rest. Mai's own face reads 2.22 (a blink), those lids 11.49. Mai also reads one
+set of `through` on each eye: that limit is stricter than the game.
 
 Run it as soon as a face is rigged, and always after mirroring one. `--fix` repairs the joints' offset, the stray and the points
 coming through; look at the eyes close up afterwards. It works on the game's own files too (`task models:game`). A painted face has
-nothing to measure.
+no eyeballs to measure; its skin is still checked for `spikes`.
 
 ## The sleeves in motion
 
@@ -142,6 +147,8 @@ own motion changes, which the default shots include). Nothing is installed (the 
 - At `yo3_width` 1.0 Dartz matches within 0.00 to 0.21% over ten shots, the face included.
 - At another width (he was at 0.95 until 2026-12-22) the disk and cuffs differ by a few pixels in some poses (up to about 10% of the figure in the picker): that is the
   known width difference, not a fault. Look at the sheet: the face must show no pink.
+- The card on the disk alone can pass the 1.0% limit in `summon_00c` (the reference `bram`: 1.10%, all of it the card, on 2026-12-23). When the sheet's pink is
+  only that card, the file matches.
 - **A difference in the face is a tool bug until proven otherwise.** Two were found this way: the left eye thrown off by the
   motion, and the view saved into the file ([fixed](limitations.md#tool-bugs-found-and-fixed)). When Blender shows something the
   game doesn't, the game (the launcher's renderer) is right.
@@ -156,7 +163,9 @@ blender --background FILE.blend --python tools/models/clipping.blender.py -- [--
 
 One line per set with its deepest point, and a total. The doll (2026-11-30): 11 of 53 sets at 0.8 or more, the deepest 7.8
 into the torso in the attacks' frame 6; a hand at the mouth or the forehead is the game's own gesture and measures as touching.
-Look at the frame it names before changing anything: a forearm behind the disk is never seen.
+Look at the frame it names before changing anything: a forearm behind the disk is never seen. Hats, veils, collars and other open sheets
+read as deep hits up to the tool's own 8-unit reach (44 of 53 sets for a veiled hat; the worst of them, looked at, were fists held to the face):
+the number only says where to look.
 
 ## The see-through test
 

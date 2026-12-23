@@ -118,6 +118,19 @@ ends and its top and bottom at the middle. Take the mouth's corners from the sli
 outline points from the face's own surface at the same relative heights on both, ignoring side pieces (ears, temples) that would
 pull the outline sideways.
 
+## A head from code
+
+For a character with no game face near it, `tools/models/animehead.py` builds a stylised head from a table of outlines: real eye openings with lid
+walls, eyeballs behind them, a mouth that opens, and the weights. [The four references](pieces.md#the-four-references)
+have theirs from it. `Head(rows, eye, nose, ...)`: the outline at each height, the left eye's opening, how far the nose stands out (1.5 to 2.4).
+
+- **Hang the lids on `matuge` and `mejiri`, never on `mabuta_upper`**: the women's bodies fling it ([the spikes check](checking.md#the-eyes-in-motion)).
+- **On the men's body (np005) pass `still=True`**: the game never binds its left eye's joints, and they hold an eyeball 12 units up, on the forehead. The
+  eyes then follow the head alone; they turn so little in the sets that it doesn't show.
+- **Closed eyes are a picture**, not a pose: skin over the eyeball and the lid's wall, and one lash line across both. The `smile` and `angry` pictures
+  carry the brows and a bigger mouth; at 128 pixels a pose alone doesn't read.
+- **Leave the teeth out of the mouth behind the lips**: they show as white specks along a closed mouth.
+
 ## Eyes
 
 - **The opening's shape is the character's**: Dartz's is a slanted almond, flat underneath, rising to a sharp outer corner. The

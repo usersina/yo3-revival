@@ -136,8 +136,8 @@ textures, or has its joints posed ([faces](faces.md#expressions)).
 | `np0NNf0.png` to `f4.png` | 128×128 | The duel faces: 0 neutral, 1 confident smile, 2 angry, 3 shocked or hurt, 4 eyes closed (smug or laughing). Same tight head-and-shoulders framing in all five, on a gradient |
 
 **Put `portrait=close` in the figure line** for a finished character: it frames the rendered pictures as the game frames its own
-(twelve of its faces and eight of its portraits read against a ruler, 2026-12-23; asked for by the owner; Dartz has it, the other custom
-characters not yet):
+(twelve of its faces and eight of its portraits read against a ruler, 2026-12-23; asked for by the owner; Dartz has it, the
+placeholders not yet):
 
 | | The game's own | Without it | `portrait=close` (Dartz) |
 | --- | --- | --- | --- |
@@ -149,9 +149,10 @@ characters not yet):
 | Portrait: rows drawn, of 512 | 47 to 431, cut flat at the chest or waist | 84 to the bottom | 47 to 431 |
 | Portrait: height of the eyes | 128 to 238 | 192 | 175 |
 
-The numbers are `CLOSE_FACE` and `CLOSE_PORTRAIT` in `crates/yo3-data/src/figure.rs`; the window is one for all, set on Dartz's head.
-**Not done yet:** a child, a very tall character or big hair needs the window to follow the head's own place and size; build that before
-the second character uses it.
+The numbers are `CLOSE_FACE` and `CLOSE_PORTRAIT` in `crates/yo3-data/src/figure.rs`; the window was set on Dartz's
+head and fits the women's base as it is. A tall hat makes the portrait's window grow until it fits (`close_portrait`: a straw hat's crown was cut
+flat); hair that only touches the edge keeps the usual one, and the duel faces always cut the top. A child's
+bigger head gets the same (measured in the pose the portrait shows: a man's file rests 10 units lower than he stands).
 
 Run `cargo run -p yo3-data --example figure_portraits` to render the current ones for comparison. Details:
 [Art](../custom-npcs.md#art).

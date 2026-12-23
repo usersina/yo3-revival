@@ -50,11 +50,38 @@ paints them (it needs pycairo).
 3. **Put** the pieces and their picture into a character's file with `--put`.
 4. **Look in flat colours first**, all round and in the game's poses, and paint only once the shape is agreed.
 
-What the first trial taught:
+### The four references
+
+Four whole characters made this way are in `tools/models/figures/`, one for each kind of body. They are original people, there to copy from: none is an
+opponent in the game.
+
+| Folder | Body | What it shows |
+| --- | --- | --- |
+| `linden` | a woman (np003) | a long dress, puffed sleeves, a straw hat with a veil, a braid |
+| `juno` | a woman (np003) | trousers, a short jacket, a fleece collar, short layered hair, goggles, a rope belt |
+| `bram` | a man (np005) | a belted coat to the thigh, a turned-up collar, sea boots, a beard and moustache, a knit cap |
+| `odo` | a child (np005 at 0.78) | a bigger head on a small body, a loose jumper, shorts and bare knees, a scarf, a kite on the back |
+
+Each folder is a character's source: `figure.json` (its body, what is cut from the mannequin, which piece goes where), `shape.py` and `paint.py`. Its file is
+built from them, the same every time: `python3 tools/models/figure.py bram OUT.blend`. Start from a copy of the nearest one. `figurekit.py` has what they
+share: bands that follow the body, cuffs, wrists, blades of hair, a child's head. For the game, a character also needs
+[its file](../custom-npcs.md) under the same name; then `python3 tools/models/character.py OUT.blend` checks, exports and installs it.
+
+### What they taught
 
 - Long hanging pieces on the women's hair joints (`hair_L02`, `hair_Lrim`) are thrown about in the big moves. A piece that should
   lie still takes the weights of the chest under it, blended into `neck_face` at the top.
 - Where a bare arm meets a sleeveless top, draw the arm in a little under the cloth, or it breaks through when the arm rises.
+- **Give every open cuff a skin wrist**: a tube from inside the cuff (`L_arm_02`) to the hand (`L_hand`), its weights shared out along it. Without it
+  the hand floats beside a hollow cuff when it turns, worst in `damage_00b`. The game's own bodies have one.
+- Cloth hidden under a collar takes the collar's weights, or it comes through when the neck bends.
+- A ring seen from the front needs its inner wall to face the middle; a lens or gem that meets the rim needs no inner wall at all.
+- End a cut sleeve inside its cuff: past x 63.5 its open end counts as an open wrist, and the file's check stops there.
+- A coat or jumper to the thigh hangs from the hips and shares each leg's swing, more towards the hem and blended across the middle. Measure it from the
+  coat and the body together: the seat stands out further than the coat's back.
+- **A child** is a figure at `scale` 0.78 with the head made 1.24 times bigger in the mesh (`bigger_head`), clothes cut a little loose, and a long hem over
+  shorts to shorten the legs. The cut-ins' cameras come down to it.
+- Stripes can't cross the shoulder: the body's run flat and the sleeve's run round, and they meet in teeth. Leave the yoke plain.
 - A hood needs its `inside` point to follow the head's height; one fixed point turns some of its faces the wrong way.
 
 ## Motion of your own

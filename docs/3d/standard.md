@@ -16,7 +16,7 @@ guide says something else, that page is stale, so correct it. A rule moves from 
 | Be judged beside Pegasus and Yami at one scale, turned round from every side, then in the real game | Be called done from Blender alone, or from an export forced past a FAIL | 2026-12-22 |
 | Have shoulders, sleeves and cuffs near the game's build | Look bulky beside Pegasus | 2026-12-22 |
 | Have its faults found and fixed by measuring Pegasus and Yami over their animations ([the method](checking.md#when-something-looks-off)) | Be fixed by eye, one screenshot at a time | 2026-12-22 |
-| Have eyes that sit and move as theirs do (`task models:eyes` passes) | Show lid wall as a slab beside the iris, skin inside the eye, or eye white through the skin | 2026-12-22 |
+| Have eyes that sit and move as theirs do (`task models:eyes` passes) | Show lid wall as a slab beside the iris, skin inside the eye, eye white through the skin, or a lid pulled out into a spike | 2026-12-22 |
 
 Asked for by the owner ("a clean one") on Dartz's clothes, 2026-12-23, and measured over all 53 sets:
 
@@ -43,5 +43,5 @@ Done this way on Dartz on 2026-12-22, for the owner to confirm as the rule for e
 | Expressions | a torn mouth | Each reads at a glance at 128 pixels; the mouth stays a mouth |
 | Background between a front lock and the face | a hole when he turned | A two-sided inner layer in the inner hair colour ([heads and hair](heads-and-hair.md)) |
 | A drawn card | floated about 0.7 off the fingers | Touches them (0.13) |
-| What a new character starts from | the placeholder mannequin | One base file made from Dartz's hands, joints, sleeves and lining ([why](README.md#before-the-next-character)); to be made |
+| What a new character starts from | the placeholder mannequin | The mannequin with arms and hands on the game's line (`new-character.py`), clothes cut from it and a [head from code](faces.md#a-head-from-code); tried on two women, a man and a child, whole duels in the game: [the four references](pieces.md#the-four-references) |
 | Hair above the picker's frame | 6% over, forced past the check | The export passes without `--force` |

@@ -61,7 +61,7 @@ an older launcher refuses them when it writes the added files.
 
 ## The characters
 
-34 so far, each in a body of avatar parts ([their parts](#the-characters-bodies)) with a portrait and faces rendered from it, three levels (titles easiest first), printed and anime
+34 so far. Dartz has a finished body of his own; the other 33 stand on the plain mannequin (`own:doll`) as placeholders; the avatar parts first picked for them are [below](#the-characters-bodies). Each has a portrait and faces rendered from it, three levels (titles easiest first), printed and anime
 decks that pass the server's deck check in both modes (`tests/custom_npc.rs`), talk, chat lines and a bot style.
 "Waiting" counts the later-batch anime-only cards their anime decks list (`anime_waiting`): each plays its stand-in
 until the server has the card.
@@ -363,8 +363,9 @@ its own skeleton has no frame for (np016's `disc_rim02`) is left as the game has
 camera keys (position, target and field of view, `AnimationItem::Camera`), and the picker and the talk play set 46
 (`posture_00`), whose keys sit at (58, 136, -185) looking at (0, 132, -18) for a standard body, a child's lower and farther.
 `compose` takes every set's position and target keys out from the feet by the figure's scale when it is above 1, so a
-tall figure's head stays in the frame as a standard one's does (`scale_cameras`; a smaller figure keeps the camera and
-stands lower, as a smaller person would). Live (2026-11-28, scratch server, headless client): Dartz at 1.12 with his head
+tall figure's head stays in the frame as a standard one's does (`scale_cameras`). A smaller figure
+keeps the picker's and the talk's camera and stands lower, as a smaller person would; its cut-ins' cameras come down to aim at the same place on
+its body (`lower_cameras`, 2026-12-23: before, a child's damage sets showed only its hair). Live (2026-11-28, scratch server, headless client): Dartz at 1.12 with his head
 in the picker and in the talk, Rafael and Zigfried at 1.06 with their spiky and long hair, Odion at 1.1; before, the
 limit was 1.04 (1.0 with spiky hair) and at 1.05 the head was cut off. The limit now is 1.3 (`MAX_SCALE`) and 0.6 the other
 way, where the held card still meets the disk. Tools: `tools/models/figure-sheet.py` (a labelled contact sheet of figures
