@@ -41,6 +41,11 @@ The owner may have Blender open with the MCP add-on ("MCP for Blender", listenin
   trees from mesh data and matrices.
 - Render in the game's look with `gameview.look(scene)`; the rig's object scale may hold the view's height in a file saved before
   2026-11-30: set it to 1 for bind-pose renders.
+- **Render in two Blenders at once, not eight**: split the shot list in halves. Each command should end within a minute or two; a longer one goes in the background
+  with its output in a file.
+- **Read Blender's output, not its exit status**: it ends with 0 after a Python error. Look for `Traceback` and `Error`.
+- **A character that isn't in the game** is tried in a worktree of its own (`git worktree add --detach DIR main`): its parts and NPC file go there, and the
+  branch you will merge never sees them. Give that worktree a build of its own, and check that the character is in it before starting a client.
 - Long jobs (the full test suite, the motion's Rust build) share Cargo's build lock: run them in the background and expect them to
   wait for each other.
 
@@ -52,6 +57,7 @@ The owner may have Blender open with the MCP add-on ("MCP for Blender", listenin
 - Numbers beside pictures: distances to the reference, triangles turned over, hole counts, a comparison's percentages.
 - When Blender and the game disagree, find out which is wrong before fixing the model ([checking](checking.md#compare-with-game)).
 - Report what you didn't check, and what you found that you couldn't fix.
+- **Say where a model comes from only after looking** (the file's own tags and credits), not from memory: Dartz's clothes were first credited to the wrong person.
 
 ## Skills that helped
 

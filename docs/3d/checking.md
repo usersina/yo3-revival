@@ -45,6 +45,7 @@ What each complaint turned out to be:
 | A sleeve that flares below the elbow | The sleeve thinner at the elbow than on both sides of it | [The sleeves in motion](#the-sleeves-in-motion) |
 | A dark gap in a sleeve or a cuff | Cloth that ends just short of the next piece, or whose turned-over side the game doesn't draw | [Clothes](pieces.md#clothes-that-hold-in-motion) |
 | A card drifting from the hand | A hand modelled sagging at the wrist | [The character file](character-file.md) |
+| A thick black edge on the eye, worst on the far one in a turned face | The eyeball too deep in the head: the lid's wall seen from the side | [Faces](faces.md#how-deep-the-eyeball-sits) |
 | A hole in the hair | Background between a front lock and the forehead | [Heads and hair](heads-and-hair.md) |
 
 ## Check
@@ -220,23 +221,50 @@ env -u YO3_VERSION cargo build --release -p yo3-server -p yo3-launcher -p yo3-en
 task dev:server
 ```
 
-### Seeing him hurt
+**Is the character in what you started?** Two places, and both must have it:
 
-The hurt scene depends on how much he loses and how often he has lost it ([the moments](pieces.md#bones-and-animation-of-your-own)):
-under 1,000 only his line shows; 2,000 or more plays `damage_01` the first time, then every 4th; damage to 0 always plays. So record
+- the 3D parts are compiled into the **launcher**: `grep -ac PREFIX_outfit target/release/yo3-launcher` counts its part names (0: not built in; the
+  server's program never has them);
+- the list of opponents is read when the server **starts**, from `engine/added-cards.json` of the folder it is started in. A server started from
+  another checkout shows that checkout's opponents, whatever its program holds.
+
+So try a character that isn't in the game yet in a worktree of its own, built and started there, and never commit from it.
+
+### Seeing a character hurt
+
+The hurt scene depends on how much they lose and how often they have lost it ([the moments](pieces.md#bones-and-animation-of-your-own)):
+under 1,000 only their line shows; 2,000 or more plays `damage_01` the first time, then every 4th; damage to 0 always plays. So record
 **the first big hit**. On Dartz (2026-12-23) a direct attack for 3,000 played it and the second one didn't; four burn spells of 500
 to 1,000 played none, though by that rule the first 1,000 should have (not explained). The portrait beside the LP stayed neutral.
 
+A setup that shows two of the three poses in one short duel (Odo Pell, 2026-12-23): a Blue-Eyes on your field, Raigeki, Heavy Storm and Monster Reborn
+in your hand, and few LP, so the first hit is big and the next one ends it.
+
 ```bash
-task dev:server -- -- --duel-lp 8000 --duel-time 0,0 --duel-check \
-  --duel-field 0:mzone:4007,0:mzone:4007,0:mzone:4007,0:mzone:5594
+task dev:server -- -- --duel-lp 3500 --duel-time 0,0 \
+  --duel-field 0:mzone:4007,0:hand:4343,0:hand:4891,0:hand:4842
 ```
 
-Three Blue-Eyes White Dragons and Spell Canceller on your side: without the last, his Dark Hole or Raigeki clears them. Then:
+1. On the map: Kaiba Corporation (765,275), wait about 15 seconds, then exactly two clicks through the talk. The list shows ten rows, 40 pixels apart
+   from y=150; the added characters are at its end (scroll with the arrow at 636,524).
+2. **Go second** (512,382): no attack is allowed on turn 1. Wait until your cards are dealt and it is Turn 2, close to a minute; a click before that is lost.
+3. Raigeki clears their monsters. BP (645,240), click the dragon, then **Yes** (557,362) to "Attack your opponent directly?". `damage_01` comes about
+   6 seconds later and lasts 3.
+4. End the turn. Any later damage that takes them to 0 plays `damage_02`: 900 from a battle did.
 
-1. Wait until the cards are dealt (a click before that is lost). If you go first, end the turn: no attack is allowed on turn 1.
-2. Attack his monster with Spell Canceller, which also draws out a trap, then with a dragon if the monster still stands.
-3. Start recording, attack directly with a dragon and answer **Yes** to "Attack your opponent directly?".
+Screenshots miss it. Record the client's own display and take the frames out afterwards (`:80` and the window's corner are the example's; use yours):
+
+```bash
+ffmpeg -f x11grab -framerate 8 -video_size 1024x768 -i :80.0+128,141 -t 60 hit.mkv
+ffmpeg -i hit.mkv -vf fps=8,scale=480:360 frames/%04d.png
+```
+
+The cut-in's frames are the ones with a blue background in both top corners. Put a dozen on one sheet and look at the **last** ones too: the arm comes
+down and the face turns to three quarters, which no other moment shows so large. That is where Odo's eyelids turned out to be drawn far too thick
+([deep eyes](faces.md#how-deep-the-eyeball-sits)).
+
+If an attack does nothing, read the duel log before blaming the click: the opponent may have played Waboku. If clicks go nowhere, the screen may be waiting
+for a target: a right click cancels.
 
 ## The tools' own tests
 

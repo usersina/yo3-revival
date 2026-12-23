@@ -143,7 +143,7 @@ the clothes was blurred. The clothes are now built as separate clean pieces; the
   the replaced meshes stay inside as `dzbak …`.
 - **Portrait and duel faces**: close and turned to the player as the game's own (`portrait=close`), where he stood small and front-on.
 - Seen in the real client 2026-12-23: the picker, the talk, the duel's opening, his portrait beside the LP, and the hurt scene of a
-  3,000 hit ([how](checking.md#seeing-him-hurt)).
+  3,000 hit ([how](checking.md#seeing-a-character-hurt)).
 - Not his: the background standing empty for a moment before his first summon. Kaiba's does the same, while the game loads the card.
 
 The rest is in the [backlog](https://github.com/usersina/yo3-revival/issues/138) ("3D characters: the full rigging system").

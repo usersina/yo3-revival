@@ -29,6 +29,7 @@ faces. Anything made for a character can also become an item players wear.
 
 | Page | What it covers |
 | --- | --- |
+| [A character, start to finish](workflow.md) | **The order of work**: what to settle first, the steps and when to go on, which tool answers which question |
 | [What a character must be](standard.md) | **The standard, and it wins over every other page**: what is settled, what is still to settle |
 | [Setup](setup.md) | Tools, the game install, where files live, opening a file (game view, live Blender for agents), backups, studying the game's own characters |
 | [How the game builds a character](game-model.md) | Donors, parts, the figure line, the skeleton and its 53 animation sets, skinning and bind matrices, the face joints, cameras, no lighting |
@@ -73,7 +74,7 @@ painted costs both again.
 
 ## Before the next character
 
-What Dartz taught that saves the most time on the others (2026-12-23), in the order you meet it:
+What Dartz taught that saves the most time on the others (2026-12-23), in the order you meet it. [The whole route](workflow.md) puts it in steps:
 
 1. **Start from the shared base.** 33 characters still stand on the placeholder mannequin (`own:doll`). Its arms and hands are now on the game's
    line, clothes are cut from it with its weights, and heads come from code. Four characters were made whole that way, one for each kind of body, as
@@ -86,7 +87,7 @@ What Dartz taught that saves the most time on the others (2026-12-23), in the or
    painting details.
 4. **Run the hardest poses on the rough model**, before any paint: [the list](checking.md#the-hardest-poses-first). A shape changed
    after painting is painted twice.
-5. **Use the same duel for every live check**: [the recipe](checking.md#seeing-him-hurt).
+5. **Use the same duel for every live check**: [the recipe](checking.md#seeing-a-character-hurt).
 6. **Look at a dozen sets, not four.** Two finished characters had passed every number when the lids' spikes, the hollow cuffs and the jacket through the collar turned
    up, each in sets nobody had looked at. Take one frame from each family: draw, summon, attack, effect, set, damage, shock, turn call.
 
