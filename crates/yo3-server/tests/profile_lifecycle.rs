@@ -127,6 +127,21 @@ fn a_game_that_loaded_another_profile_cannot_start_any_duel() {
 }
 
 #[test]
+fn an_episodes_group_without_anime_effects_leaves_every_game_current() {
+    // The anime-only cards need the anime data in the engine, not the game's cards in their anime versions: a duel's chat
+    // told every player to restart, right after they had.
+    let server = Server::with_world(world(false));
+    for group in ["legacy-episodes", "future-episodes"] { server.world.settings.set(group, "on").unwrap(); }
+    let who = Identity { user_id: 1001, session_id: 1001 };
+    let mut c = game(&server, 1001, "Yugi", Some(""));
+    assert!(!server.world.game_is_stale(who));
+    assert_eq!(npc(&mut c).request(), Some(0x17AD));
+    assert!(!told(&mut c));
+    server.world.settings.set("anime-effects", "on").unwrap();
+    assert!(server.world.game_is_stale(who));
+}
+
+#[test]
 fn a_game_that_loaded_nothing_cannot_duel_while_a_profile_is_pinned_but_standard_mode_serves_every_client() {
     // A game started before the host turned the profile on, or without the connection DLL's profile support: it fetched
     // nothing, so nothing proves it shows the pinned cards.

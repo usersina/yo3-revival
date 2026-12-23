@@ -280,7 +280,6 @@ impl Table {
             }
         }
         let answer = engine.new_duel_with(crate::duel::next(&mut self.rng), lp, [(&m0, &e0), (&m1, &e1)], &self.world.card_names, &skills);
-        let anime = engine.plays_anime();
         let view = self.world.card_view();
         self.engine = Some(engine);
         // A hosted duel's time_turn and time_total, else the `turn-seconds` and `total-seconds` settings, unless a test
@@ -315,7 +314,7 @@ impl Table {
             translator.lang = self.hub.locked().lang_of(self.seats[s].player_id).unwrap_or(1);
             translator.set_hints(self.seats[s].entry.hints);
             if let Some(note) = destiny[s] { translator.note(note); }
-            if let Some(user) = self.seats[s].entry.identity.filter(|i| !self.world.profiles.current_for(*i, anime)).map(|i| i.user_id) {
+            if let Some(user) = self.seats[s].entry.identity.filter(|i| self.world.game_is_stale(*i)).map(|i| i.user_id) {
                 tracing::info!("user {user}'s game runs another card profile than the server's now");
                 translator.note(crate::engine::RESTART_NOTE);
             }
