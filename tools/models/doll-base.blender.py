@@ -1,7 +1,7 @@
 """The mannequin's arms and hands as the game's own characters have them: what every character started from it keeps
 (docs/3d/README.md, "Before the next character"). Run on a file that holds the doll:
 
-    blender --background FILE.blend --python tools/models/doll-base.blender.py -- --out OUT.blend
+    blender --background FILE.blend --python tools/models/doll-base.blender.py -- [--woman] --out OUT.blend
 
 - **Arms** (`outfit`): weighted by the profile Mai (np003) and Pegasus (np005) share. The shoulder hands over to the upper arm between
   12 and 18 units out, with no `_exp` joint; the elbow within 4 units; the forearm is all `arm_02`. Blended over 13 units, as automatic
@@ -9,7 +9,10 @@
 - **Hands** (`hands`): bent up at the knuckles as Dartz's were (approved 2026-12-22): a held card floated 0.8 above the back of the
   scissors' fingers, and now lies under them.
 
-`doll.blender.py` runs the same two steps when it makes the doll from scratch. A hand already bent (`yo3_bent`) is left alone."""
+- **A woman's outline** (`--woman`; `new-character.py` does it on the women's bodies): the same plain mannequin with the waist, ribs, hips
+  and limbs of Mai's figure, for clothes to be cut on. Its head, hands, shoulders and arm line stay.
+
+`doll.blender.py` runs the first two steps when it makes the doll from scratch. A hand already bent (`yo3_bent`) is left alone."""
 import sys
 import bpy
 
@@ -32,6 +35,11 @@ BEND = {   # out, out per unit up, up, up per unit up
             (-0.225, -0.225, -0.222, -0.23, -0.207, -0.259, 0.083, 0.337, 0.232, 0.263, 0.258, 0.256),
             (-0.0, 0.338, 0.673, 1.017, 1.326, 1.757, 1.875, 1.361, 1.012, 0.61, 0.228, -0.164),
             (-0.026, -0.026, -0.026, -0.026, -0.029, -0.012, -0.031, -0.023, -0.044, -0.03, -0.036, -0.033))}
+
+# A woman's outline: at each height, the trunk's width and depth against the mannequin's, and how far forward it moves
+WOMAN = [(150, .86, .88, 0), (141, .92, .94, 0), (136, .90, .96, -.3), (131, .87, 1.0, -1.1), (127, .86, .97, -1.0), (122, .84, .90, -.2), (116, .84, .84, .2), (112, .84, .84, .2),
+         (108, .93, .90, 0), (104, 1.04, .96, 0), (99, 1.09, .97, 0), (93, 1.09, .97, 0), (86, 1.02, .95, 0), (80, .96, .93, 0)]
+WOMAN_LEG = [(80, .96), (70, .86), (57, .86), (40, .82), (20, .84), (10, .9), (0, .9)]     # each leg about its own middle, 7.6 out
 
 
 def smooth(t):
@@ -63,6 +71,30 @@ def arms(ob):
             group = ob.vertex_groups.get(k) or ob.vertex_groups.new(name=k); names[group.index] = k; group.add([v.index], w / total, 'REPLACE')
 
 
+def woman(ob):
+    def row(table, z, k): return next((a[k] + (b[k] - a[k]) * (a[0] - z) / (a[0] - b[0]) for a, b in zip(table, table[1:]) if a[0] >= z >= b[0]), table[0 if z > table[0][0] else -1][k])
+    there = ob.matrix_world; back = there.inverted()
+    for v in ob.data.vertices:
+        p = there @ v.co; x = abs(p.x); s = 1 if p.x > 0 else -1
+        if p.z > 153: continue                                              # the head
+        if x > 18 and p.z > 126:                                            # the arms slimmer about their own line, the wrist as it is
+            k = 1 - .14 * smooth((x - 18) / 6) * smooth((65 - x) / 6); p.y = 1.5 + (p.y - 1.5) * k; p.z = 139.8 + (p.z - 139.8) * k; v.co = back @ p; continue
+        if p.z >= 80:
+            k = 1 - smooth((x - 11) / 7) if p.z > 126 else 1                # the arms and shoulders stay on their joints
+            w, d, f = (row(WOMAN, p.z, i) for i in (1, 2, 3)); k *= smooth((153 - p.z) / 4)
+            p.x *= 1 + (w - 1) * k; p.y = -2.8 + (p.y + 2.8) * (1 + (d - 1) * k) + f * k * smooth((2 - p.y) / 6)
+        else:
+            w = row(WOMAN_LEG, p.z, 1); t = smooth((80 - p.z) / 10)          # from the hips' scale into each leg's own
+            mid = bone_y(p.z); p.x = s * ((x * .96) * (1 - t) + (7.6 + (x - 7.6) * w) * t); p.y = mid + (p.y - mid) * (.93 * (1 - t) + w * t) if p.z > 9 else p.y
+        v.co = back @ p
+    ob.data.update()
+
+
+def bone_y(z):      # the leg's middle, front to back, at a height (hip, knee, ankle joints)
+    pts = [(12.4, 3.5), (56.5, -2.2), (100.3, -3.7)]; z = min(max(z, 12.4), 100.3); a, b = (pts[0], pts[1]) if z < 56.5 else (pts[1], pts[2])
+    return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0])
+
+
 def bend(hand):
     if hand.get('yo3_bent'): return
     rows = next((r for k, r in BEND.items() if '_%s_' % k in hand.name), None)
@@ -81,7 +113,9 @@ def main():
     for ob in bpy.data.objects:
         if ob.type != 'MESH' or ob.name.startswith('REF_'): continue
         kinds = {c.name for c in ob.users_collection}
-        if 'outfit' in kinds and not ob.name.startswith('opt'): arms(ob)
+        if 'outfit' in kinds and not ob.name.startswith('opt'):
+            arms(ob)
+            if '--woman' in argv: woman(ob)
         elif ob.name.startswith('opt1'): bend(ob)
     bpy.ops.wm.save_as_mainfile(filepath=argv[argv.index('--out') + 1], copy=True); print('doll-base: arms weighted, hands bent')
 

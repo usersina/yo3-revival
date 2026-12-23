@@ -19,6 +19,7 @@ PREFIX_MAX = 16 - len('_outfit')          # part names are at most 16 characters
 MATERIAL = {'face': ('flesh', 'eye'), 'hair': ('hair',), 'outfit': ('body',), 'cape': ('body',), 'accessory': ('accessory', 'glass'),
             'disk': ('ddisk',), 'hands': ('body', 'flesh')}
 # The game's janken hands by the names its animations show and hide them by: fist, scissors, open; left, right.
+WOMEN = (3,)      # the game bodies a new character starts on with a woman's outline (3: Mai Valentine's, all six of our women stand on it)
 HANDS = {'opt11_goo_L': 'L', 'opt12_goo_R': 'R', 'opt13_choki_L': 'L', 'opt14_choki_R': 'R', 'opt15_par_L': 'L', 'opt16_par_R': 'R'}
 EXPRESSIONS = ('smile', 'angry', 'shocked', 'closed')
 EXPRESSION_IMAGE = re.compile(r'^(?:.*_)?face_(smile|angry|shocked|closed)(?:\.png)?(?:\.\d{3})?$')

@@ -2,7 +2,7 @@
 """Starts a character's Blender file: the one file you model, paint and test it in, and make it from
 (docs/3d/setup.md, "Start a character").
 
-    python3 tools/models/new-character.py --npc NAME [--prefix P] [--from OLD.blend | --game N] [--out FILE.blend] [--force]
+    python3 tools/models/new-character.py --npc NAME [--prefix P] [--from OLD.blend | --game N] [--out FILE.blend] [--force] [--man]
     task models:new -- --npc Dartz --prefix dz
     task models:new -- --npc Dartz --game 5 --out logs/models/try/pegasus.blend     (start from the game's Pegasus)
 
@@ -12,7 +12,8 @@ visibility, the texts yo3_check.py, yo3_motion.py and yo3_helpers.py), with the 
 engine/added/npcs/ (yo3_npc, yo3_prefix, yo3_donor, and its height and build), and to start from either
 
   * the doll (default): its body in `outfit` and its six game-shaped janken hands in `hands`. It passes every rule of the
-    character file and moves as the game moves it: replace and reshape it piece by piece; or
+    character file and moves as the game moves it: replace and reshape it piece by piece. On the women's body (np003) it is
+    given a woman's outline (doll-base.blender.py; `--man` leaves it); or
   * `--from OLD.blend`: the pieces of an earlier model on the same rig (its part collections, materials, pictures and the
     face's expression pictures); or
   * `--game N`: one of the game's 25 characters (body N, from your game install), every mesh in the collection of its kind,
@@ -57,6 +58,7 @@ def main(argv):
     shutil.copyfile(starter, out)
     figure = dict(i.split('=', 1) for i in who.get('figure', '').split(',') if i.startswith(('scale=', 'width=')))
     args = ['--npc', name, '--prefix', prefix, '--donor', str(donor)] + [x for k in ('scale', 'width') if k in figure for x in ('--' + k, figure[k])]
+    if '--man' in argv: args += ['--man']
     if opt('--from'): args += ['--from', os.path.abspath(opt('--from'))]
     if opt('--game') is not None: args += ['--game', opt('--game'), '--game-dir', mk.game_dir(opt('--game-dir')) or '']
     r = subprocess.run(['blender', '--background', out, '--python', os.path.join(HERE, 'newchar.blender.py'), '--'] + args + ['--save'],

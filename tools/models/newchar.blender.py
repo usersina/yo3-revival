@@ -71,6 +71,12 @@ def main():
         hands = partimport.import_part('doll', 'hands', rig, keep=lambda frame: frame in charspec.HANDS)
         for m in {s.material for o in hands for s in o.material_slots if s.material}:
             if not m.name.startswith(charspec.MATERIAL['hands']): m.name = 'body_' + m.name   # the game's kind by its prefix
+        if int(arg('--donor', 5)) in charspec.WOMEN and '--man' not in argv:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location('doll_base', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'doll-base.blender.py'))
+            base = importlib.util.module_from_spec(spec); spec.loader.exec_module(base)
+            for o in body: base.woman(o)
+            print('new: a woman\'s outline, by Mai\'s figure (--man leaves the doll as it is)')
         print('new: the doll: %s in outfit, %d janken hands in hands' % (', '.join(o.name for o in body), len(hands)))
     props = gameimport.bring_props(int(arg('--donor', 5)), arg('--game-dir', gameimport.GAME_DIR), rig)
     print('new: the body\'s disk and cards as references (shown in the game views as the game shows them): %d' % len(props))
