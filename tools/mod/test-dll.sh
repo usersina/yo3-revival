@@ -30,6 +30,9 @@ done
 echo 'PASS: incompatible game hooks and missing launch state identify their failure stage'
 wine "$MOD/yo3-resolution-test.exe"
 wine "$MOD/yo3-teardown-test.exe"
+wine "$MOD/yo3-crash-log-test.exe"
+GAME="${YO3_GAME_DIR:-$HOME/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3}/yo3.exe"
+if [[ -f "$GAME" ]]; then wine "$MOD/yo3-card-rows-test.exe" "$(winepath -w "$GAME" 2>/dev/null)"; else wine "$MOD/yo3-card-rows-test.exe"; fi
 wine "$MOD/yo3-rental-return-test.exe"
 wine "$MOD/yo3-duel-numbers-test.exe"
 wine "$MOD/yo3-web-links-test.exe"

@@ -27,6 +27,8 @@ PY
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-ui-state-test.exe ui-state-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-resolution-test.exe resolution-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-teardown-test.exe teardown-test.c
+"$CC" -O2 -Wall -Wextra -Werror -o build/yo3-crash-log-test.exe crash-log-test.c
+"$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-rows-test.exe card-rows-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-rental-return-test.exe rental-return-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-duel-numbers-test.exe duel-numbers-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-web-links-test.exe web-links-test.c

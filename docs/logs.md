@@ -58,6 +58,7 @@ python3 tools/logs/yo3log.py REPORT.zip --level warn                            
 python3 tools/logs/yo3log.py server.log --user 1001 --since 10:00                # one account's lines from 10:00 (UTC)
 python3 tools/logs/yo3log.py logs/ --duel 20261124-101500-001 --json | jq .      # one duel's lines, as yo3-log/1
 python3 tools/logs/yo3log.py logs/ --src dll,wine --grep "page fault"            # the game side of a crash
+python3 tools/logs/yo3log.py logs/ --src dll --grep "crash:"                    # why and where the game died, since v0.1.72
 ```
 
 The game's, the engine's and packet traces (`src` `client`, `engine`, `packet`) are left out unless `--traces` is
