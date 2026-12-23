@@ -37,6 +37,14 @@ Older entries describe their release at the time. For current setup, use the [RE
   disk is sharp, and in motion his clothes hold: no leg through the coat, no gap at the shoulder, no pinched elbow. The card he
   draws sits between his fingers, and there is no gap between his hair and his face when he turns. His portrait and duel
   faces are close up and turned to you, like the game's own.
+- **Fixed: the game closed by itself in Edit Deck, Load Deck or when picking a deck for a duel** (#151, #152). The game had
+  room for 8,192 cards in its own tables and the newest cards went past that, so a deck with certain cards in it broke
+  the game. It has room for all of them now.
+- **Fixed**: with an Episodes group on and Anime Effects off, every duel's chat told you to restart the game although
+  nothing had changed.
+- **A damaged deck file no longer stops the game from starting**: the launcher moves it to a `damaged-decks` folder beside
+  your decks and says so in its log.
+- **If the game does close by itself, the log now says where it was**, so a problem report is enough to look into it.
 - **Fixed**: short opponents such as Noah, Weevil, Blair and Rex stood too low in the duel's close-ups, and when they took damage only the top of their
   head was in the picture. The camera now comes down to them.
 - **Fixed**: the anime Score the Melodious Diva could stop a duel when a Spell such as Medicine Eater lay in your

@@ -925,7 +925,7 @@ impl DuelSession {
                 // On its own judgement (#129) it reads the cards' texts as this duel plays them (the anime versions' when
                 // the server plays those) and knows its deck.
                 let mut texts = self.world.card_texts.clone();
-                if let Some(view) = self.world.profiles.selected(anime) {
+                if let Some(view) = self.world.profiles.selected(self.world.settings.now().cards.anime_effects) {
                     let mut t = (*texts).clone();
                     for target in view.profile.targets.values() {
                         if let (Some(text), Some(name)) = (&target.text, self.world.card_names.get(&target.cid)) {
@@ -1002,7 +1002,7 @@ impl DuelSession {
         translator.tokens(self.world.token_rows.clone());
         translator.set_hints(entry.hints);
         if destiny { translator.note(destiny_note(&destiny_cards)); }
-        if let Some(id) = self.identity.filter(|i| !self.world.profiles.current_for(*i, anime)) {
+        if let Some(id) = self.identity.filter(|i| self.world.game_is_stale(*i)) {
             tracing::info!("user {}'s game runs another card profile than the server's now", id.user_id);
             translator.note(crate::engine::RESTART_NOTE);
         }

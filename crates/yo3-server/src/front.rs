@@ -885,6 +885,12 @@ impl World {
         }
     }
 
+    /// Whether the game of `who` loaded other card versions than the server plays now (`Profiles::current_for`). It is the
+    /// Anime Effects switch alone that changes them: an Episodes group needs the anime data in the engine and nothing else.
+    pub fn game_is_stale(&self, who: crate::auth::Identity) -> bool {
+        !self.profiles.current_for(who, self.settings.now().cards.anime_effects)
+    }
+
     /// The card data duels, deck checks and deck placement use now: the game's own, or the selected profile's.
     pub fn card_view(&self) -> crate::profile::CardView {
         match self.profiles.selected(self.settings.now().cards.anime_effects) {
@@ -3415,7 +3421,7 @@ impl FrontSession {
     /// (tests; the TLS front always has one) is never stale.
     fn stale_game(&self) -> bool {
         let Some(who) = self.identity else { return false };
-        if self.world.profiles.current_for(who, self.world.settings.now().cards.anime_effects) { return false }
+        if !self.world.game_is_stale(who) { return false }
         tracing::info!("user {}'s game runs another card profile than the server's now; refused", who.user_id);
         let _ = self.outbox.send(chat_note("Server", crate::engine::STALE_GAME_NOTE));
         true

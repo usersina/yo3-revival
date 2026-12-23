@@ -273,6 +273,30 @@ pub fn write_missing(folder: &Path, body: &str) -> Written {
     out
 }
 
+/// Moves each deck file the game could not read out of every player's `decks` folder, into `damaged-decks` beside it: the
+/// game reads the deck list as a player is chosen and dies on a file cut short (0x52C71A), so one such file kept its player
+/// out for good. Run before [`write_missing`], which then writes the server's copy of that deck again. Nothing is deleted,
+/// and a file that can't be opened at all is left alone. The names moved, as "player's deck".
+pub fn set_aside_damaged(folder: &Path) -> Vec<String> {
+    let mut moved = vec![];
+    for home in std::fs::read_dir(folder.join("players")).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()) {
+        for entry in std::fs::read_dir(home.join("decks")).into_iter().flatten().filter_map(Result::ok) {
+            let file = entry.path();
+            if file.extension().is_none_or(|e| !e.eq_ignore_ascii_case("y3d")) { continue }
+            let Ok(bytes) = std::fs::read(&file) else { continue };
+            if decode_file(&bytes).is_ok_and(|deck| rows(&deck, "main").is_some()) { continue }
+            let aside = home.join("damaged-decks");
+            let stem = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            let free = (1..).map(|n| aside.join(if n == 1 { format!("{stem}.y3d") } else { format!("{stem} ({n}).y3d") })).find(|p| !p.exists());
+            let Some(to) = free else { continue };
+            if std::fs::create_dir_all(&aside).and_then(|()| std::fs::rename(&file, to)).is_ok() {
+                moved.push(format!("{}'s deck \"{stem}\"", home.file_name().unwrap_or_default().to_string_lossy()));
+            }
+        }
+    }
+    moved
+}
+
 /// The game's `Yu-Gi-Oh! ONLINE 3` folder for the server with this game data id, given the original one: the original
 /// folder when it is unclaimed or claimed by this id (`revival-server.txt`, tools/mod/documents.h), else
 /// `<Documents>/YO3 Revival/servers/<id>/Yu-Gi-Oh! ONLINE 3`.
@@ -376,6 +400,23 @@ mod tests {
         assert_eq!((rows(&written, "main"), rows(&written, "extra"), rows(&written, "side")), (Some(vec![10, 10, 20]), Some(vec![30]), Some(vec![40])));
         assert_eq!(write_missing(dir.path(), &body).written, 0, "nothing again");
         assert_eq!(write_missing(dir.path(), "not json").failed.len(), 1);
+    }
+
+    #[test]
+    fn a_deck_file_cut_short_is_set_aside_and_the_others_stay() {
+        let whole = deck(&[1149, 1449], &[]);
+        let dir = fixture(&[("Whole.y3d", whole.clone()), ("Cut.y3d", whole[..whole.len() / 2].to_vec()), ("Empty.y3d", vec![])]);
+        let mut moved = set_aside_damaged(dir.path());
+        moved.sort();
+        assert_eq!(moved, ["Duelist's deck \"Cut\"", "Duelist's deck \"Empty\""]);
+        let home = dir.path().join("players/Duelist");
+        assert!(home.join("decks/Whole.y3d").exists() && !home.join("decks/Cut.y3d").exists());
+        assert!(home.join("damaged-decks/Cut.y3d").exists());
+        // Again: nothing left to move, and a second damaged file of the same name keeps the first.
+        assert!(set_aside_damaged(dir.path()).is_empty());
+        std::fs::write(home.join("decks/Cut.y3d"), b"x").unwrap();
+        assert_eq!(set_aside_damaged(dir.path()).len(), 1);
+        assert!(home.join("damaged-decks/Cut (2).y3d").exists());
     }
 
     #[test]

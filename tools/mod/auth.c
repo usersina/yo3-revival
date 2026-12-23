@@ -27,6 +27,7 @@ __declspec(dllexport) const Yo3ModMetadata Yo3ModInfo __attribute__((section(".y
 };
 static int mod_ready;
 static void diagnostics_ready(void); /* diagnostics.h */
+static void crash_log_ready(void); /* crash-log.h */
 static LONG reported_ready;
 __declspec(dllexport) DWORD WINAPI Yo3ModReady(void *unused) {
     (void)unused;
@@ -39,6 +40,7 @@ __declspec(dllexport) DWORD WINAPI Yo3ModReady(void *unused) {
                 GetACP(), GetOEMCP(), (unsigned)GetUserDefaultUILanguage(), (unsigned long)GetUserDefaultLCID());
         survey_run(); /* what else runs in the game (#68): outside DllMain, before the game does */
         diagnostics_ready(); /* the game's trace unbuffered, its default language and font (#108) */
+        crash_log_ready(); /* where the game was when it dies (#152) */
     }
     return mod_ready ? YO3_MOD_ABI : 0;
 }
@@ -239,10 +241,12 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "web-links.h"
 #include "card-search.h"
 #include "card-profile.h"
+#include "card-rows.h"
 #include "signout.h"
 #include "chat-filter.h"
 #include "teardown.h"
 #include "diagnostics.h"
+#include "crash-log.h"
 #include "player-select.h"
 #include "language.h"
 
@@ -298,6 +302,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     if (!deck_upload_install()) return mod_failure("stage=mod-deck-hook: Game deck editor code is unsupported. Validate the original v1.153 executable.\r\n");
     if (!card_search_install()) return mod_failure("stage=mod-card-search: Game card search code is unsupported. Validate the original v1.153 executable.\r\n");
     if (!card_profile_install()) return mod_failure("stage=mod-card-profile: Game card data code is unsupported. Validate the original v1.153 executable.\r\n");
+    if (!card_rows_install()) return mod_failure("stage=mod-card-rows: Game card counting code is unsupported. Validate the original v1.153 executable.\r\n");
     if (!netlog_install()) return mod_failure("stage=mod-netlog: Game network code is unsupported. Validate the original v1.153 executable.\r\n");
     const char *resolution_error = resolution_install(); /* opt in (YO3_RESOLUTION): nothing installed when off */
     if (resolution_error) return mod_failure(resolution_error);

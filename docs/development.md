@@ -118,6 +118,21 @@ no game, and the release builds it names (the Linux server, and the Windows `yo3
 YO3_WINEPREFIX=/tmp/wine-direct YO3_GAME_DIR="$HOME/.wine/drive_c/Program Files (x86)/Konami/Yu-Gi-Oh! ONLINE 3" task check:mod
 ```
 
+### The real-game checks
+
+The server's tests, the duel check and the self-play never run the game, so a limit of the game itself goes unseen: the
+added cards passed its 8,192 rows in v0.1.64 and players' games closed by themselves until v0.1.72 (#151, #152). Three
+layers cover that now:
+
+| Layer | Where it runs | What it catches |
+| --- | --- | --- |
+| `tools/engine/test_client_limits.py`: our cards and characters against the room the connection DLL makes, read from its sources | CI and `task check -- py`, under a second | content past a [known limit](client-internals.md#what-the-game-holds-a-fixed-number-of) |
+| `task check:game` (`tools/release/game-check.py run`): the DLL's tests, one against `yo3.exe`'s own bytes, and every added card previewed in the real game (`tools/client/card-sweep.py`), about 20 minutes | a development machine: it needs the game, Wine and a private display (`YO3_INSTANCE=b`) | limits nobody knows of yet |
+| `tools/release/game-check.py verify`: the record `check:game` writes, `tools/release/game-check.json`, is of these very files | the release job's first step, a second | a release whose cards, characters or DLL changed after the checks |
+
+CI can't run the middle one: the game's files are Konami's and are never in the repository or on the runner. So the
+record is the gate: commit it with the release, and run the checks again when CI says they are stale.
+
 ### Release CI
 
 The release job (`.github/workflows/release.yml`) on the home runner builds once and tests once (2026-11-29):
@@ -966,7 +981,8 @@ The separate Ed25519 update signatures remain required.
    `## vX.Y.Z (YYYY-MM-DD)` heading and set that same version in the workspace `Cargo.toml` (without the leading v).
    Update `Cargo.lock` too. Never move or reuse a published tag. In
    [features](features.md), replace each "Unreleased" in the Since column with that version and date.
-2. Keep documentation/screenshots current, run required checks and live-test the extracted bundles.
+2. Keep documentation/screenshots current, run required checks and live-test the extracted bundles. Run `task check:game`
+   last and commit its record: the release job stops without it ([the real-game checks](#the-real-game-checks)).
 3. Commit in logical slices on a feature branch. Follow the working guide's local merge policy and ask before pushing.
 4. A push to `main` with an untagged top changelog version runs the release workflow: tests/lints, the Desktop/Scripts/Server bundles,
    the mandatory packaged-updater check (also from the latest published Desktop version), a `SHA256SUMS` file signed as `SHA256SUMS.sig` with the

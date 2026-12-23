@@ -336,6 +336,10 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
     // The local decks follow the card profile the game is about to load (#60); nothing here can stop the game from starting.
     if let (Some(_), Some(original)) = (session, &args.client_data) {
         let folder = yo3_launcher::decks::folder_for(original, &proxy.server_id);
+        // A damaged deck file ends the game as its player is chosen: out of its way first, so the server's copy comes back.
+        for moved in yo3_launcher::decks::set_aside_damaged(&folder) {
+            log.warn(&format!("Local decks: {moved} is damaged, moved to the player's damaged-decks folder"));
+        }
         // The decks the server keeps that this PC lacks: the game's own deck list brings only ten.
         match yo3_launcher::decks::fetch_decks(proxy.ports.http, &hex(&proxy.cookie)).await {
             Ok(body) => {

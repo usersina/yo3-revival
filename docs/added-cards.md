@@ -109,6 +109,9 @@ print date: a later printing for an archetype of the game's era (a new Blue-Eyes
 four files in one order, so a card can move to another group's file without changing its row: the generated
 `engine/added-cards.json` gives each card its `group`.
 
+The client has [room for 16,384 rows](client-internals.md#what-the-game-holds-a-fixed-number-of), the game's own included; a
+test fails before the added cards pass them.
+
 ## Add one card
 
 1. **Check it fits**, by its English name (any case), its passcode, or `cid:N` (its Konami id):

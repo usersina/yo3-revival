@@ -1879,10 +1879,56 @@ Researched 2026-11-28 from `data/avatar/*.mdl` and the exe (addresses are the pr
 - In chat, the client prints its own lines only from the server's `0x2455` echo, its own name in cyan and others' in
   white.
 
+## What the game holds a fixed number of
+
+The game's files were final, so it checks few of the numbers in them. Anything we add to is bounded by one of these;
+check it here before adding a new kind of content, and give a bound that data can reach a test.
+
+| What grows | The game's bound | Now | What fails past it |
+| --- | --- | --- | --- |
+| Card rows, in the tables by row | `0x2000` (8,192) | `0x10000`, every 16-bit row ([below](#tables-by-card-row-151-152)) | memory overwritten: a crash that depends on the card |
+| Card rows, in Edit Deck's tags | `0x2000` | `0x4000` (`CARD_TAGS_ROWS`) | `test_client_limits.py` fails first |
+| Card rows, "new" flags after a duel | `0x2000` | the same: a later card is never marked new | nothing breaks |
+| Konami ids | 14 bits (16,383) | [stand-in ids](#card-ids-the-14-bit-field-and-the-lookups-range) | `added-cards.py` refuses the card, and `test_client_limits.py` |
+| NPC slots, their experience, texts, bodies and cut-ins | 25 slots, id 256 | 100 slots, id 512 ([custom NPCs](custom-npcs.md#how-many)) | `Added::parse` refuses the slot |
+| Avatar items by kind | the style tables | [avatar items](avatar-items.md) | the item file's check |
+| Custom banlists | their text ids 23130-23199 | 70 (`MAX_BANLISTS`) | the rest aren't served |
+
+How it was looked for (2026-12-23): every instruction below `0x5C0000` that indexes a table at a fixed address or at a
+fixed place in an object (149 fixed addresses and about 70 object offsets), each matched to what its index comes from. A
+table reached through a pointer computed earlier would not show, which is why every added card also goes through the real
+game before a release ([the real-game checks](development.md#the-real-game-checks)).
+
+### Tables by card row (#151, #152)
+
+The game had 4,834 rows; the added cards passed 8,192 in v0.1.64 (21 of them; 638 in v0.1.71). Five places count cards
+by row without checking it. `tools/mod/card-rows.h` gives each room for every 16-bit row, all sites or none:
+
+| Table | Where | Past its end | Now |
+| --- | --- | --- | --- |
+| A deck's copies, a word per row | `0x415310`, in its own stack frame (`[esp+edi*2+0x54]`); it reads a deck into the lists of Edit Deck, Load Deck and Select Deck | the callers' stack: saved registers, a Flash movie's address, a return address. This is the crash in the reports | in the DLL |
+| Borrowed cards, a word per row | the previews' object (`0x4018` bytes, five `new`s), from `+0x16`: `0x445E70`, `0x446185` | the next heap block | the object made larger |
+| Borrowed cards, a word per row | the trunk (`KabanSelect`), from `+0x57A`: `0x463270`, `0x463545`, `0x46493E` | the tag bytes after it | in the DLL |
+| New cards, a byte per row | the trunk, from `+0x657E`: `0x465210`, `0x464CA1`, `0x465191` | the object's end | in the DLL |
+| Tags, a byte per row | the trunk, from `+0x457E` | the "new" bytes after it | their place: `0x4000` rows |
+
+Only some cards crashed, and always the same ones: row 8892 (Plate Salvage) and 8291 (Frightfur Repair) of twenty tried,
+because it depends on what the callers keep that far above the table. The first crash address is no guide either: it was
+in the Flash player (`0x5CB1B6`, `0x60CDE3`), which only met the damage later.
+
+### Where a game that dies was (`tools/mod/crash-log.h`)
+
+The DLL logs one line, `[YO3 MOD] crash: REASON; game calls, nearest first: 0x…`, before the game ends: an exception, a
+C++ exception nobody caught, or MSVCR90's invalid parameter. The addresses are the preferred base's, as here and in Ghidra.
+They are the words on the stack that follow a call in the game's code, so a few can be left over from earlier calls. A
+line is a crash only if the game ended after it.
+
 ## Crash history (and the rule each one taught)
 
 | Symptom                                                                                           | Cause                                                                                                                                                                                                                                                                                                                 | Rule                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Breakpoint `0x80000003` or exit code 3 in Edit Deck, Load Deck or Select Deck (#151, #152), under Wine a null read in the Flash player (`0x5CB1B6` reading `0x68`, `0x60CDE3`) | A deck with an added card past row 8,191: `0x415310` counts copies by row on its own stack, in a table of `0x2000` ([tables by card row](#tables-by-card-row-151-152)) | Data that grows meets the game's fixed tables: look the bound up before adding, and test the last row in the real game |
+| Wine's `0x52C71A` signing in, a deck file cut short | The game reads the player's `decks/*.y3d` without checking their length | The launcher moves a deck file it can't read to `damaged-decks` before the game starts (`decks::set_aside_damaged`) |
 | Null read at `0x535210` when a connection drops (the host stopped or crashed, the network went)    | Every failed receive logs through the error logger at `0x82D214`, which this build never creates (only `0x5339A0` makes it, and nothing runs that) | The connection DLL fills the null global with a do-nothing logger (`tools/mod/netlog.h`); the client then shows its own disconnect dialogs and returns to the title screen (live, 2026-11-13) |
 | Null read at `0x535210` during automatic login                                                    | Local gate closed immediately after `0x21FE`; its EOF raced the redirect handler and the receive thread dereferenced the null error logger at `0x82D214`                                                                                                                                                              | Keep the redirect connection open until its client closes it; launcher shutdown must also release accepted sockets                                                                                                             |
 | Crash at `0x46C750` after selecting a player                                                      | `avatar1` sent as text, so the array came back empty                                                                                                                                                                                                                                                                  | Blobs are binary (vtype 8)                                                                                                                                                                                                     |

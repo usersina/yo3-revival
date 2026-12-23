@@ -2,7 +2,7 @@
 #define YO3_CARD_TAGS_H
 /* Card tags in Edit Deck (crates/yo3-server/src/card_tags.rs; docs/client-internals.md, "Edit Deck's Tags").
  *
- * The game keeps one mark byte per card row in its trunk (KabanSelect+0x457E, 0x2000 bytes), 0 to 4 for its own Tag A-D,
+ * The game keeps one mark byte per card row in its trunk (KabanSelect+0x457E, 0x2000 bytes, 0x4000 with card-rows.h), 0 to 4 for its own Tag A-D,
  * loads it from the PC (0x465210, stdcall(object)) and sets it from a row's right-click (MarkSet, 0x465040, an FxDelegate
  * callback). With the server's tags the byte holds several: bit 7 says it is ours, then Tag A-D (1, 2, 4, 8), Destiny
  * (16), Ace (32) and Trump (64).
@@ -36,7 +36,7 @@
 #include "flash-movies.h"
 #include "card-tag-words.h"
 
-#define CARD_TAGS_ROWS 0x2000
+#define CARD_TAGS_ROWS 0x4000 /* card-rows.h makes the room: the trunk's bytes from +0x457E to +0x857D */
 #define CARD_TAGS_OURS 0x80
 static int card_tags_ready;                  /* the server's tags are in the byte array */
 static int card_tags_disabled;               /* Filter by Tag couldn't be patched: the game's own tags only */
