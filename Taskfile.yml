@@ -44,6 +44,9 @@ tasks:
   check:mod:
     desc: "Local only: the connection DLL's Wine tests (private :78; YO3_WINEPREFIX=fresh private prefix, YO3_GAME_DIR for direct start)"
     cmds: [python3 tools/check.py mod]
+  check:game:
+    desc: "Before a release: the connection DLL's tests and every added card through the real game, recorded for CI (YO3_INSTANCE=b)"
+    cmds: [python3 tools/release/game-check.py run]
   check:cards:
     desc: The duel check's 240 self-played duels, then which card effects they exercised (tools/engine/coverage.py)
     cmds:

@@ -66,6 +66,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: The real-game checks passed on these cards, characters and connection DLL
+        # They need the game, so they ran on a development machine; this only reads their record (docs/development.md).
+        run: python3 tools/release/game-check.py verify
       - name: Rust (with the Windows target) and mingw-w64, which links it
         run: |
           # rustup from rustup.rs writes ~/.cargo/env; the distribution's rustup package (the runner since 2026-12-20) puts it on PATH
