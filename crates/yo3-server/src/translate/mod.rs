@@ -13,7 +13,7 @@ use yo3_proto::{Message, Value};
 
 use crate::card_options::CARD_OPTION_LABELS;
 use crate::duel::{CLIENT, CPU, CardCommand, ClientRequest, TEXT_IDS, TEXT_SLOTS, command, command_data, text_message};
-use crate::ocg::message::{Announce, AnnounceCard, Ask, Attack, Battle, Chaining, Coded, Confirm, Counter, DeckTop, Event, Field, FieldDisabled, Link, Loc, Move, Shuffle, ShuffleSet, Swap, SwapGraveDeck, SelectCard, SelectChain, SelectOption, SelectPlace, SelectPosition, SelectSum, SelectUnselectCard, TurnCount};
+use crate::ocg::message::{Announce, AnnounceCard, Ask, Attack, Battle, Chaining, Coded, Confirm, Counter, DeckTop, Event, Field, FieldDisabled, Link, Loc, Move, PublicCard, Shuffle, ShuffleSet, Swap, SwapGraveDeck, SelectCard, SelectChain, SelectOption, SelectPlace, SelectPosition, SelectSum, SelectUnselectCard, TurnCount};
 use crate::ocg::{Response, battle, hint, hintmsg, idle, loc, msg, pos, reason, resp};
 use crate::wire::{Cmd, INFINITY_FROM, OPEN, LP_BEYOND, LP_SHOWN_MAX, shown_lp, Place, SURRENDERED, SURRENDER_TURN, Target, cmd, dialog, entry, flag, list, menu, mode, move_place, result, table_place, text, zone};
 
@@ -614,6 +614,10 @@ pub struct Translator {
     seen_hand: Vec<u32>,
     /// The opponent's hand cards a pick holds face up (HandOpen), {player, uid}: turned back ahead of the answer.
     opened_hand: Vec<(u32, u32)>,
+    /// The places of the cards an effect keeps revealed (The Eye of Truth, Mind Scan), from the last field report, and
+    /// the cards of the other side the client was shown for it, by uid (see `sync_public`).
+    public: Vec<PublicCard>,
+    revealed: Vec<Revealed>,
     /// The Field Spells the client has a field picture for (`GameData::field_pictures`, and the added Field Spells, whose
     /// picture the launcher puts in its folder: EDOPro's, else a clear one): another one changes the field to the plain
     /// board rather than white. Empty: every Field Spell's id is sent.
@@ -898,6 +902,8 @@ impl Translator {
             hidden,
             seen_hand: vec![],
             opened_hand: vec![],
+            public: vec![],
+            revealed: vec![],
             field_pictures: Default::default(),
             lang: 1,
             card_names: Default::default(),

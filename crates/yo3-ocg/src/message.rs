@@ -629,6 +629,18 @@ pub struct Field {
     /// the cards on the field, in the Graveyards and banished, those not 0 (the native engine's; the old sidecar sent none).
     #[serde(default)]
     pub turn_counts: Vec<TurnCount>,
+    /// The cards an effect keeps revealed (The Eye of Truth's hand, Mind Scan's hand and Set cards): in a hand or face
+    /// down on the field (the native engine's; the old sidecar sent none).
+    #[serde(default)]
+    pub public: Vec<PublicCard>,
+}
+
+/// A card an effect keeps revealed in the field report.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct PublicCard {
+    pub controller: u64,
+    pub location: u64,
+    pub sequence: u64,
 }
 
 /// A card's turn count in the field report.

@@ -315,6 +315,7 @@ impl Translator {
             }
         }
         out.extend(self.sync_relations());
+        self.sync_public(&mut out);
         with_card_ids(&self.cards, &mut out);
         self.note_deck_tops(&out);
         out
@@ -1776,6 +1777,7 @@ impl Translator {
                 (r.to.sequence < 5).then(|| (self.side(r.from.controller) | source << 8, self.side(r.to.controller) | (r.to.sequence as u32) << 8, r.kind as u32))
             })
             .collect();
+        self.public.clone_from(&f.public);
         let mut out = self.sync_turn_counts(&f.turn_counts);
         self.field_types = f.monsters.iter().filter(|s| s.sequence < 5).filter_map(|s| Some(((self.side(s.controller), s.sequence as u32), s.kind?))).collect();
         for s in &f.monsters {
@@ -1799,6 +1801,101 @@ impl Translator {
             }
         }
         out
+    }
+
+    /// Whether the client is being shown this card of the other side by an effect that keeps it revealed.
+    pub(super) fn is_revealed(&self, uid: u32) -> bool {
+        self.revealed.iter().any(|r| r.uid == uid)
+    }
+
+    /// The other side's cards an effect keeps revealed (the field report's `public`: The Eye of Truth, Mind Scan, #150),
+    /// as they lie once `out`, this step's commands, is done. Each has its table entry with its row, so the card panel
+    /// and the lists name it: a Set card stays a card back, looked at by hovering over it (the connection DLL,
+    /// `tools/mod/seen-cards.h`: the game previews no face-down card of the other side). A hand card is also held
+    /// face up (HandOpen 0x14), the whole hand at once when all of it is revealed (per card, live, the last of five
+    /// stayed a card back). A card the effect lets go of loses its row and turns back. The step's own entries for a
+    /// revealed card (its hand moved up, an attack on it) carry its row too.
+    fn sync_public(&mut self, out: &mut Vec<Message>) {
+        let mut now: Vec<Revealed> = vec![];
+        for c in &self.public {
+            let at = Loc { controller: c.controller, location: c.location, sequence: c.sequence, ..Default::default() };
+            let Some(place) = self.engine_place(&at).filter(|p| p.player != CLIENT || self.hidden[p.player as usize]) else { continue };
+            let index = if place.zone == zone::HAND { place.index } else { 0 };
+            let Some(card) = self.sides[place.player as usize].zones.get(&place.zone).and_then(|z| z.get(index)) else { continue };
+            // Turned up since the report: the client has it.
+            if place.zone != zone::HAND && self.positions.get(&(place.player, place.zone)).is_none_or(|&(face_up, _)| face_up) {
+                continue;
+            }
+            now.push(Revealed { uid: card.uid, row: card.row, level: self.cards.get(&card.row).map_or(0, |s| s.level), player: place.player, zone: place.zone, index });
+        }
+        if now.is_empty() && self.revealed.is_empty() {
+            return;
+        }
+        let mut rebuilt = [false; 2];
+        for m in out.iter_mut() {
+            let int = |k: &str| m.get(k).and_then(Value::as_u32).unwrap_or(0);
+            match int("id") {
+                cmd::HAND_SHUFFLE => rebuilt[(int("param1") & 1) as usize] = true,
+                cmd::CARD if int("param2") == 0 => {
+                    let uid = int("param1");
+                    if let Some(r) = now.iter().find(|r| r.uid == uid)
+                        && let Some((_, v)) = m.fields.iter_mut().find(|(k, _)| k == "param2")
+                    {
+                        *v = Value::U32(r.row as u32);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let before = std::mem::take(&mut self.revealed);
+        // Let go of, and still where the client can't see it: its row goes, and in the hand it turns back.
+        for old in before.iter().filter(|old| !now.iter().any(|r| r.uid == old.uid)) {
+            let side = &self.sides[old.player as usize].zones;
+            let hidden = |p: u32, z: u32| z == zone::HAND || self.positions.get(&(p, z)).is_some_and(|&(face_up, _)| !face_up);
+            let lies = side.iter().filter(|&(&z, _)| z == zone::HAND || z <= zone::FIELD_SPELL).find_map(|(&z, cards)| Some((z, cards.iter().position(|c| c.uid == old.uid)?)));
+            let Some((z, index)) = lies.filter(|&(z, _)| hidden(old.player, z)) else { continue };
+            // A translator that shows everything (a duel log's) keeps the rows.
+            let shows_all = !self.hidden[old.player as usize];
+            if !shows_all {
+                out.push(Cmd::Card { uid: old.uid, open: false, row: 0, place: table_place(old.player, z, index) }.message());
+            }
+            if z == zone::HAND {
+                out.push(command(cmd::HAND_OPEN, [old.player, 0, old.uid, 0]));
+            } else if z < 5 && !shows_all {
+                out.extend(self.record(old.player, z, 0, [0; 5]));
+                self.records.remove(&(old.player, z));
+            }
+        }
+        // A hand card's level in the card panel, cleared once it isn't shown in the hand.
+        let in_hand = |r: &&Revealed| r.zone == zone::HAND && r.level > 0;
+        let still = |old: &&Revealed| now.iter().any(|r| r.uid == old.uid && r.zone == zone::HAND);
+        out.extend(before.iter().filter(in_hand).filter(|old| !still(old)).map(|r| command(cmd::HAND_LEVEL, [r.uid, NO_LEVEL, 0, 0])));
+        for p in 0..2u32 {
+            // New ones, or newly in the hand (a Set card returned to it), and all of a hand the client rebuilt.
+            let fresh: Vec<&Revealed> = now
+                .iter()
+                .filter(|r| r.player == p)
+                .filter(|r| r.zone == zone::HAND && rebuilt[p as usize] || !before.iter().any(|b| b.uid == r.uid && b.zone == r.zone && b.player == p))
+                .collect();
+            out.extend(fresh.iter().map(|r| Cmd::Card { uid: r.uid, open: false, row: r.row as u32, place: table_place(p, r.zone, r.index) }.message()));
+            out.extend(fresh.iter().copied().filter(in_hand).map(|r| command(cmd::HAND_LEVEL, [r.uid, r.level, 0, 0])));
+            // A Set monster's record, which the card panel reads its Level, ATK and DEF from.
+            let set: Vec<(u32, u16)> = fresh.iter().filter(|r| r.zone < 5).map(|r| (r.zone, r.row)).collect();
+            let opened: Vec<u32> = fresh.iter().filter(|r| r.zone == zone::HAND).map(|r| r.uid).collect();
+            for (zone, row) in set {
+                out.extend(self.monster_record(p, zone, row));
+            }
+            if opened.is_empty() {
+                continue;
+            }
+            let hand = self.sides[p as usize].zones.get(&zone::HAND).map_or(0, Vec::len);
+            if now.iter().filter(|r| r.player == p && r.zone == zone::HAND).count() == hand {
+                out.push(command(cmd::HAND_OPEN, [p, 1, 0, 0]));
+            } else {
+                out.extend(opened.iter().map(|&uid| command(cmd::HAND_OPEN, [p, 1, uid, 0])));
+            }
+        }
+        self.revealed = now;
     }
 
     /// The cards' turn counts (the field report's `turn_counts`) as Konami's server showed them (`cmd::TURN_COUNT`). On

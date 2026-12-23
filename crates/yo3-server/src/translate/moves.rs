@@ -24,6 +24,18 @@ pub(super) const SUMMON_SPECIAL: u32 = 5;
 pub(super) const SUMMON_EXTRA: u32 = 6;
 pub(super) const SUMMON_SYNCHRO: u32 = 8;
 
+/// A card of the other side an effect keeps revealed, as the client was shown it (`Translator::sync_public`).
+#[derive(Clone, Debug)]
+pub(super) struct Revealed {
+    pub(super) uid: u32,
+    pub(super) row: u16,
+    /// CARD_Prop's Level (0 for a Spell or Trap).
+    pub(super) level: u32,
+    pub(super) player: u32,
+    pub(super) zone: u32,
+    pub(super) index: usize,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Family {
     Tribute,

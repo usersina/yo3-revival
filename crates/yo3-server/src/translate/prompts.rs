@@ -822,7 +822,7 @@ impl Translator {
         let row = self.row_of(loc);
         let Some(place) = self.engine_place(loc) else { return row as u32 };
         let seen = place.zone == zone::HAND
-            && self.sides[place.player as usize].zones.get(&zone::HAND).and_then(|h| h.get(place.index)).is_some_and(|c| self.seen_hand.contains(&c.uid));
+            && self.sides[place.player as usize].zones.get(&zone::HAND).and_then(|h| h.get(place.index)).is_some_and(|c| self.seen_hand.contains(&c.uid) || self.is_revealed(c.uid));
         if seen { row as u32 } else { self.shown_row(&place, row) }
     }
 

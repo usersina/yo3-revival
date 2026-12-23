@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Fixed: cards that keep the opponent's hand revealed showed nothing** (#150). With The Eye of Truth, Mind Scan or a
+  card like them, the opponent's hand stays face up for as long as the effect lasts, and pointing at a card reads it.
+  With Mind Scan you can also point at the opponent's Set cards to see what they are.
+
 ## v0.1.72 (2026-12-23)
 
 - **Fixed: the game closed by itself in Edit Deck, Load Deck or when picking a deck for a duel** (#151, #152). The game had

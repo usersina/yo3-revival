@@ -322,7 +322,7 @@ impl Translator {
         for card in cards {
             let Some(place) = self.engine_place(card).filter(|p| p.zone == zone::HAND && p.player != CLIENT) else { continue };
             let Some(c) = self.sides[place.player as usize].zones.get(&zone::HAND).and_then(|h| h.get(place.index)).copied() else { continue };
-            if !self.seen_hand.contains(&c.uid) || self.opened_hand.contains(&(place.player, c.uid)) {
+            if !self.seen_hand.contains(&c.uid) || self.opened_hand.contains(&(place.player, c.uid)) || self.is_revealed(c.uid) {
                 continue;
             }
             out.push(Cmd::Card { uid: c.uid, open: false, row: c.row as u32, place: table_place(place.player, zone::HAND, place.index) }.message());

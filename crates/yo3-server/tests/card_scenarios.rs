@@ -1059,3 +1059,60 @@ fn card_advance_looks_at_five_without_asking_how_many() {
     assert_eq!(lines, ["Drag the cards into order: card 1 goes on top of the Deck."], "{window:?}");
     clean(&s);
 }
+
+/// The Eye of Truth (6330's text: "your opponent must keep their hand revealed") shows the opponent's hand for as long
+/// as it stands (#150: nothing was shown): the cards there as it is activated, those drawn later, none once it is gone.
+/// Its own player's hand stays hidden from the opponent.
+#[test]
+fn the_eye_of_truth_keeps_the_opponents_hand_face_up() {
+    let Some(dir) = engine_dir() else { return };
+    let [eye, typhoon] = ["The Eye of Truth", "Mystical Space Typhoon"].map(card);
+    let field = yo3_server::engine::Spawn::parse_list(&format!("0:szone-set:{eye},1:szone-set:{typhoon}")).expect("the field");
+    let decks = [(&[WARWOLF; 40][..], &[][..]), (&[SPIRIT_REAPER; 40][..], &[][..])];
+    let mut s = Scenario::start_field(&dir, 7, 8000, decks, &field).expect("the duel starts");
+    assert_eq!(s.seen_cards(0), (vec![], vec![]), "nothing before it is activated");
+    s.run(&[Activate(eye)]).unwrap();
+    let held = s.count(1, "hand", SPIRIT_REAPER);
+    assert!(held >= 5);
+    assert_eq!(s.seen_cards(0), (vec![SPIRIT_REAPER; held], vec![]), "the hand face up: {}", s.context());
+    assert_eq!(s.seen_cards(1), (vec![], vec![]), "its player's hand stays hidden");
+    // The opponent's turn: the card drawn is revealed too, and the hand goes on being so as one is Set from it.
+    s.run_both([&[EndTurn], &[SetMonster(SPIRIT_REAPER)]]).unwrap();
+    let held = s.count(1, "hand", SPIRIT_REAPER);
+    assert_eq!(s.seen_cards(0), (vec![SPIRIT_REAPER; held], vec![]), "after a draw and a Set: {}", s.context());
+    // Destroyed: the hand turns back.
+    s.prefer(&[(0, eye)]);
+    s.run_both([&[], &[Activate(typhoon)]]).unwrap();
+    assert_eq!(s.count(0, "grave", eye), 1, "{}", s.context());
+    assert_eq!(s.seen_cards(0), (vec![], vec![]), "hidden again: {}", s.context());
+    clean(&s);
+}
+
+/// Mind Scan: "While you have a "Toon" card in your field or GY, your opponent must keep their hand revealed, also you
+/// can look at their Set cards at any time." (#150) The Set cards stay face down and have their names.
+#[test]
+fn mind_scan_shows_the_opponents_hand_and_set_cards_with_a_toon_card() {
+    let Some(dir) = engine_dir() else { return };
+    let [scan, world, toon] = ["Mind Scan", "Toon World", "Toon Table of Contents"].map(card);
+    let start = |hand: &str| {
+        let list = format!("0:szone-set:{scan},{hand}1:szone-set:{MIRROR_FORCE},1:mzone-set:{ZUBABA_KNIGHT}");
+        let field = yo3_server::engine::Spawn::parse_list(&list).expect("the field");
+        let decks = [(&[WARWOLF; 40][..], &[][..]), (&[SPIRIT_REAPER; 40][..], &[][..])];
+        Scenario::start_field(&dir, 7, 8000, decks, &field).expect("the duel starts")
+    };
+    // Without a Toon card it shows nothing.
+    let mut s = start("");
+    s.run(&[Activate(scan)]).unwrap();
+    assert_eq!(s.seen_cards(0), (vec![], vec![]), "no Toon card: {}", s.context());
+    clean(&s);
+    let mut s = start(&format!("0:grave:{toon},0:hand:{world},"));
+    s.run(&[Activate(scan)]).unwrap();
+    let held = s.count(1, "hand", SPIRIT_REAPER);
+    let (hand, mut set) = s.seen_cards(0);
+    set.sort_unstable();
+    let mut want = vec![MIRROR_FORCE, ZUBABA_KNIGHT];
+    want.sort_unstable();
+    assert_eq!((hand, set), (vec![SPIRIT_REAPER; held], want), "{}", s.context());
+    assert_eq!(s.seen_cards(1), (vec![], vec![]));
+    clean(&s);
+}

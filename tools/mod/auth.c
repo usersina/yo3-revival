@@ -236,6 +236,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "card-tags.h"
 #include "card-places.h"
 #include "usable-lights.h"
+#include "seen-cards.h"
 #include "npc-duel-log.h"
 #include "rental-return.h"
 #include "web-links.h"
@@ -320,6 +321,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     language_install(); /* a language the game has no files for plays in English (#108); never a reason to refuse */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
     if (!usable_lights_install()) starter_log("[YO3 MOD] usable cards: the field code is not the expected one; piles light up only while a card is picked\r\n");
+    if (!seen_cards_install()) starter_log("[YO3 MOD] seen cards: the card panel code is not the expected one; a Set card an effect shows stays a card back there\r\n");
     if (!chain_field_install()) starter_log("[YO3 MOD] chain on the field: the mouse code is not the expected one; the pointer moves to the first card\r\n");
     card_places_install(); /* the card list's cards labelled by where they are; after card_tags_install */
     card_text_more = card_tags_text;   /* the card text's line of the card's tags (card-profile.h's wrap) */

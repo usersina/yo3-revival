@@ -423,6 +423,12 @@ impl Scenario {
         self.views[seat].1.turn_counts()
     }
 
+    /// The other side's cards seat `seat`'s client can see: held face up in the hand, and Set on the field with a name
+    /// (Konami ids).
+    pub fn seen_cards(&self, seat: usize) -> (Vec<u16>, Vec<u16>) {
+        self.views[seat].1.seen_cards()
+    }
+
     /// The table place of the card each off-field count popped up on, on seat `seat`'s client.
     pub fn popups(&self, seat: usize) -> &[u32] {
         self.views[seat].1.popups()

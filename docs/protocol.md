@@ -1917,7 +1917,8 @@ observer it reports missing acknowledgements. No credential or account identifie
 `0x14` HandOpen {player, open flag, uid or 0 for the whole hand} (`0x4FF1E7`: effect mode `0xD` closes, `0xC` opens, the
 card's face bit set to the flag) holds a hand open: a pick from the opponent's hand the player was shown (see **Click
 picks** below). The face comes from the card's table entry, so each card gets its entry with its row first; per card,
-the last of a five-card hand stayed a card back live, so a fully shown hand is opened with uid 0. Temporary Set-card and Deck-top reveals,
+the last of a five-card hand stayed a card back live, so a fully shown hand is opened with uid 0. It also holds
+open a hand an effect keeps revealed: see **Cards kept revealed** below. Temporary Set-card and Deck-top reveals,
 including CardLockon `0x19`, are implemented: see **Reveals** below. RunDetail `0x3B` is not sent (it has no case in
 DuelScene `0x514290`).
 
@@ -2425,6 +2426,19 @@ Ancient Telescope turned two of Yami Bakura's cards over on his pile in turn; Co
 tops. More than five Deck cards confirmed at once is a whole Deck (Nobleman of Crossout's, #94: turned over one at a time
 it took minutes): nothing is turned over, and the opponent's goes to the chat window as one line, "Your opponent's Deck
 (N cards): 3 Giant Orc, ...", by the cards' English names (**shape**: how the original showed it is unknown). Extra Deck reveals (CONFIRM_EXTRATOP 42) are not sent: no card of the client's makes them.
+
+**Cards kept revealed** (#150: The Eye of Truth, Mind Scan, Respect Play). No engine message says a lasting effect
+(`EFFECT_PUBLIC`) reveals a card, so the engine's field report lists them after each step (`public`, `src/query.cpp`
+`YO3_DuelPublic`): cards in a hand, and face-down cards on the field (Mind Scan). For the other side's cards the server
+(`sync_public`) sends each one's table entry with its row; a hand card also gets its level (1018) and HandOpen `0x14`,
+one for the whole hand when all of it is revealed, again after a HandShuffle; a Set monster gets its record. A card let
+go of gets its entry without a row, and HandOpen with flag 0. A Set card stays a card back: the panel previews a
+face-down card only on the player's own side (`0x50B9C0` → `0x4FB7B0`), so the connection DLL answers that one call with
+yes when the card's entry has a row (`tools/mod/seen-cards.h`). Status: **confirmed** live (2026-12-23, headless client,
+Mind Scan against Seto Kaiba): his hand face up with names, Levels and stats, through his draw, search, Sets and attack;
+Mirror Force and a Set Zubaba Knight named on hover; card backs again once Mind Scan was destroyed. The Eye of Truth
+shows the hand the same way. Contract test `a_hand_an_effect_keeps_revealed_is_held_face_up_and_a_set_card_is_named`;
+the duel check compares both with the engine after every step.
 
 **The card info panel** (`0x453740`) reads a field monster from its record (above), but a monster in a hand or a
 Graveyard from two maps the server fills. In the hand (case `0xB`) its level is the uid's entry in the `+0xD8` map

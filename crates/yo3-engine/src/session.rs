@@ -556,13 +556,17 @@ impl Session {
         let turn_counts: Vec<Json> = self.duel.as_mut().ok_or("TypeError: no duel")?.turn_counts().into_iter()
             .map(|[c, l, s, count]| json!({ "controller": c, "location": l, "sequence": s, "count": count }))
             .collect();
-        let report = json!({ "monsters": monsters, "relations": relations, "turn_counts": turn_counts });
+        // The cards an effect keeps revealed (The Eye of Truth, Mind Scan), which no message reports either.
+        let public: Vec<Json> = self.duel.as_mut().ok_or("TypeError: no duel")?.public().into_iter()
+            .map(|[c, l, s]| json!({ "controller": c, "location": l, "sequence": s }))
+            .collect();
+        let report = json!({ "monsters": monsters, "relations": relations, "turn_counts": turn_counts, "public": public });
         if self.last_field.as_ref() == Some(&report) {
             return Ok(None);
         }
         self.last_field = Some(report.clone());
         Ok(Some(json!({ "type": "field", "monsters": report["monsters"], "relations": report["relations"],
-            "turn_counts": report["turn_counts"] })))
+            "turn_counts": report["turn_counts"], "public": report["public"] })))
     }
 
     /// The bot's answer to the pending prompt (`{"op":"think","style":{…}}`, see bot::Style and its brain), for the
@@ -669,6 +673,7 @@ impl Session {
         // The core's LP is signed; a lethal attack may leave it negative before WIN.
         let players = decode::field(&mut Reader::new(&field)).map_err(|e| e.to_string())?.remove("players").unwrap_or_default();
         let lps: Vec<i32> = (0..2).map(|t| players[t]["lp"].as_u64().unwrap_or(0) as u32 as i32).collect();
+        let public = self.duel.as_mut().ok_or("TypeError: no duel")?.public();
         let mut teams = vec![];
         for t in 0..2u8 {
             let mut at = |location| -> Result<Vec<Json>, String> {
@@ -682,9 +687,17 @@ impl Session {
                 })).collect())
             };
             let list = |v: Vec<Json>| -> Vec<Json> { v.into_iter().filter(|c| !c.is_null()).collect() };
-            let hand = list(at(LOCATION_HAND)?);
-            let mzone = at(LOCATION_MZONE)?;
-            let szone = at(LOCATION_SZONE)?;
+            let mut hand = list(at(LOCATION_HAND)?);
+            let mut mzone = at(LOCATION_MZONE)?;
+            let mut szone = at(LOCATION_SZONE)?;
+            // The cards an effect keeps revealed, for the duel check.
+            for (cards, location) in [(&mut hand, LOCATION_HAND), (&mut mzone, LOCATION_MZONE), (&mut szone, LOCATION_SZONE)] {
+                for &[_, _, sequence] in public.iter().filter(|p| p[0] == t && u32::from(p[1]) == location) {
+                    if let Some(card) = cards.get_mut(sequence as usize).filter(|c| !c.is_null()) {
+                        card["public"] = json!(true);
+                    }
+                }
+            }
             let grave = list(at(LOCATION_GRAVE)?);
             let removed = list(at(LOCATION_REMOVED)?);
             let extra = list(at(LOCATION_EXTRA)?);

@@ -84,6 +84,7 @@ unsafe extern "C" {
     fn YO3_DuelQueryField(duel: *mut c_void, length: *mut u32) -> *mut c_void;
     fn YO3_DuelRelations(duel: *mut c_void, length: *mut u32) -> *mut c_void;
     fn YO3_DuelTurnCounts(duel: *mut c_void, length: *mut u32) -> *mut c_void;
+    fn YO3_DuelPublic(duel: *mut c_void, length: *mut u32) -> *mut c_void;
 }
 
 /// A build without the core (`no_core`, see build.rs): the program says so instead of linking.
@@ -105,6 +106,7 @@ mod missing {
     pub unsafe fn YO3_DuelQueryField(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
     pub unsafe fn YO3_DuelRelations(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
     pub unsafe fn YO3_DuelTurnCounts(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
+    pub unsafe fn YO3_DuelPublic(_: *mut c_void, length: *mut u32) -> *mut c_void { unsafe { *length = 0 }; std::ptr::null_mut() }
 }
 #[cfg(no_core)]
 use missing::*;
@@ -320,6 +322,14 @@ impl Duel {
         let mut length = 0;
         let buffer = unsafe { YO3_DuelTurnCounts(self.handle, &mut length) };
         copy(buffer, length).as_chunks::<4>().0.to_vec()
+    }
+
+    /// The cards an effect keeps revealed (The Eye of Truth, Mind Scan; src/query.cpp `YO3_DuelPublic`): three bytes
+    /// each, {controller, location, sequence}, cards in a hand or face down on the field.
+    pub fn public(&mut self) -> Vec<[u8; 3]> {
+        let mut length = 0;
+        let buffer = unsafe { YO3_DuelPublic(self.handle, &mut length) };
+        copy(buffer, length).as_chunks::<3>().0.to_vec()
     }
 }
 

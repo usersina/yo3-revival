@@ -76,6 +76,11 @@ pub struct ClientModel {
     /// Each card's row as far as known (any 1000 with a row, or [`know`](Self::know)), and its table place.
     rows: HashMap<u32, u16>,
     table: HashMap<u32, u32>,
+    /// The row each card's last table entry carried (0: the client can't name the card), and the hand cards held face up.
+    entry_rows: HashMap<u32, u32>,
+    opened: HashSet<u32>,
+    /// The cards (Konami ids) the engine showed from a hand this turn (MSG_CONFIRM_CARDS): a pick from it holds them open.
+    confirmed: HashSet<u16>,
     hands: [Vec<u32>; 2],
     /// Field slots by player and zone 0-10: the card object there (uid).
     slots: [[Option<u32>; 11]; 2],
@@ -126,6 +131,14 @@ impl ClientModel {
         &self.turn_counts
     }
 
+    /// The opponent's cards in the hand (held face up) and Set on the field that the client can name, by Konami id.
+    pub fn seen_cards(&self) -> (Vec<u16>, Vec<u16>) {
+        let name = |uid: &u32| self.entry_rows.get(uid).filter(|&&row| row != 0).and_then(|&row| self.cards.get(&(row as u16))).map(|c| c.cid);
+        let hand = self.hands[1].iter().filter(|uid| self.opened.contains(uid)).filter_map(name).collect();
+        let set = self.slots[1].iter().flatten().filter(|uid| !self.off_field.contains(uid) && self.places.get(uid).is_some_and(|p| !p.face_up)).filter_map(name).collect();
+        (hand, set)
+    }
+
     /// The table place (`player | zone << 8 | index << 16`) of the card each off-field count popped up on.
     pub fn popups(&self) -> &[u32] {
         &self.popups
@@ -142,6 +155,9 @@ impl ClientModel {
             cards,
             rows: HashMap::new(),
             table: HashMap::new(),
+            entry_rows: HashMap::new(),
+            opened: HashSet::new(),
+            confirmed: HashSet::new(),
             hands: Default::default(),
             slots: Default::default(),
             places: HashMap::new(),
@@ -203,7 +219,11 @@ impl ClientModel {
                 tracing::warn!("[YO3 GAP] engine event {kind}: known unsupported presentation/interaction; state agreement does not validate it");
             }
             match Event::lenient(m) {
+                Ok(Some(Event::ConfirmCards(c))) => {
+                    self.confirmed.extend(c.cards.iter().filter(|c| c.location == crate::ocg::loc::HAND).filter_map(|c| c.cid).map(|c| c as u16));
+                }
                 Ok(Some(Event::NewTurn(t))) => {
+                    self.confirmed.clear();
                     let player = if t.player == 0 { self.first } else { 1 - self.first };
                     self.engine_turn = (player, self.engine_turn.1 + 1);
                 }
@@ -298,6 +318,7 @@ impl ClientModel {
                         so the client frames it as the wrong player's", place & 1));
                 }
                 self.table.insert(uid, place);
+                self.entry_rows.insert(uid, row);
                 self.last_entry = place;
                 self.note(format!("1000 {{uid {uid}, row {row}, place {place:#x}}}"));
             }
@@ -372,6 +393,13 @@ impl ClientModel {
                 if z == crate::wire::OFF_FIELD as usize { self.popups.push(self.last_entry); }
                 self.turn_counts.push((p1, p2));
             },
+            cmd::HAND_OPEN => {
+                self.note(format!("0x14 {{{p1}, {p2}, {p3}}}"));
+                let cards = if p3 == 0 { self.hands[(p1 & 1) as usize].clone() } else { vec![p3] };
+                for uid in cards {
+                    if p2 != 0 { self.opened.insert(uid); } else { self.opened.remove(&uid); }
+                }
+            }
             cmd::HAND_SHUFFLE => {
                 self.note(format!("0x12 {{{p1}}}"));
                 self.hand_shuffle((p1 & 1) as usize);
@@ -461,6 +489,7 @@ impl ClientModel {
             self.slots[to.side()][to.zone as usize] = Some(uid);
         }
         if from.zone == zone::HAND {
+            self.opened.remove(&uid);
             let hand = &mut self.hands[from.side()];
             match hand.get(from.index).copied() {
                 None => {
@@ -518,6 +547,10 @@ impl ClientModel {
                     return;
                 }
             }
+        }
+        // Rebuilt from the card table: whether an open card stays so isn't known, so it is to be opened again.
+        for uid in &rebuilt {
+            self.opened.remove(uid);
         }
         self.hands[player] = rebuilt;
     }
@@ -602,6 +635,21 @@ impl ClientModel {
             let entries = self.at_table(table_place(p as u32, zone::HAND, i));
             if entries != [uid] {
                 out.push(format!("player {p}'s hand index {i}: the client holds {}, its table has {entries:?} there", self.describe(uid)));
+            }
+        }
+        // The other side's hand cards an effect keeps revealed (#150): named and held face up, and no others but
+        // those a pick holds open after the engine showed them (Confiscation).
+        if p == 1 {
+            for (engine, &uid) in hand.iter().zip(mine) {
+                let public = engine["public"] == true;
+                let open = self.opened.contains(&uid);
+                if public && !open || !public && open && !self.confirmed.contains(&cid_of(engine)) {
+                    out.push(format!("the opponent's hand card {} is {} in the engine, {} on the client", self.describe(uid),
+                        if public { "revealed" } else { "hidden" }, if open { "face up" } else { "face down" }));
+                }
+                if public && self.entry_rows.get(&uid).is_none_or(|&row| row == 0) {
+                    out.push(format!("the opponent's revealed hand card {} has no row in the client's table", self.describe(uid)));
+                }
             }
         }
         // The field: each slot as the engine has it, with its face (and a monster's position).

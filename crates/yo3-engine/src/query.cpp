@@ -139,3 +139,26 @@ extern "C" void* YO3_DuelTurnCounts(OCG_Duel ocg_duel, uint32_t* length) {
 	*length = static_cast<uint32_t>(turn_counts.size());
 	return turn_counts.empty() ? nullptr : turn_counts.data();
 }
+
+// The cards an effect keeps revealed (EFFECT_PUBLIC: The Eye of Truth, Mind Scan, Respect Play), which no message
+// reports: 3 bytes each, {controller, location, sequence}, for the cards in the hands and the face-down cards on the
+// field (Mind Scan lets its player look at Set cards). The core's own query flag (QUERY_IS_PUBLIC) also counts a card
+// a chain names, so the effect is asked for here. Checking it can call Lua, so it runs with the queue set aside.
+namespace {
+std::vector<uint8_t> public_cards;
+}
+
+extern "C" void* YO3_DuelPublic(OCG_Duel ocg_duel, uint32_t* length) {
+	auto* pduel = static_cast<duel*>(ocg_duel);
+	return aside(ocg_duel, [&]() -> void* {
+		public_cards.clear();
+		for(auto& p : pduel->game_field->player)
+			for(auto* zone : { &p.list_hand, &p.list_mzone, &p.list_szone })
+				for(auto* c : *zone)
+					if(c && (c->current.location == LOCATION_HAND || c->is_position(POS_FACEDOWN)) && c->is_affected_by_effect(EFFECT_PUBLIC))
+						public_cards.insert(public_cards.end(), { c->current.controler, static_cast<uint8_t>(c->current.location),
+							static_cast<uint8_t>(c->current.sequence) });
+		*length = static_cast<uint32_t>(public_cards.size());
+		return public_cards.empty() ? nullptr : public_cards.data();
+	});
+}

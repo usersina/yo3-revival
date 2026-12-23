@@ -4768,6 +4768,32 @@ fn a_choice_from_the_opponents_hand_is_made_on_the_hand() {
 }
 
 #[test]
+fn a_hand_an_effect_keeps_revealed_is_held_face_up_and_a_set_card_is_named() {
+    // The Eye of Truth and Mind Scan (#150): the engine's field report lists the cards kept revealed (`public`). The
+    // opponent's hand gets its table entries with rows and one HandOpen for the whole of it (0x4FF1E7: uid 0), a Set
+    // monster its entry and its record (the card panel 0x453740 reads the Level and stats there; it previews the card
+    // when its entry has a row, tools/mod/seen-cards.h). Let go: rows back to 0, the hand cards turned down.
+    let stats = |r: u16| CardStats { cid: 4000 + r, atk: 10 * r as u32, def: 1000, level: 4, attribute: 2, race: 12 };
+    let cids = (100..110).chain(200..210).map(|r| (r, stats(r))).collect::<HashMap<_, _>>();
+    let (client, cpu): (Vec<u16>, Vec<u16>) = ((100..110).collect(), (200..210).collect());
+    let (mut t, _) = Translator::against_player_in_order(0, [&client, &cpu], cids);
+    t.events(&[json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4200 }, { "cid": 4201 }, { "cid": 4202 }] })]);
+    t.events(&[json!({ "type": 50, "cid": 4202, "from": loc(1, 2, 2, 10), "to": loc(1, 4, 1, 8) })]);
+    let report = |public: serde_json::Value| json!({ "type": "field", "monsters": [], "public": public });
+    let at = |c: u32, l: u32, s: u32| json!({ "controller": c, "location": l, "sequence": s });
+    let shown: Vec<_> = t.events(&[report(json!([at(0, 2, 0), at(1, 2, 0), at(1, 2, 1), at(1, 4, 1)]))]).iter().map(cmd).collect();
+    let rows = |out: &[(u32, [u32; 4])]| out.iter().filter(|(id, _)| *id == 1000).map(|(_, p)| p[1]).collect::<Vec<_>>();
+    assert_eq!(rows(&shown), [200, 201, 202], "{shown:?}");
+    assert_eq!(shown.iter().filter(|(id, _)| *id == 0x14).collect::<Vec<_>>(), [&(0x14, [1, 1, 0, 0])]);
+    assert_eq!(shown.iter().filter(|(id, _)| *id == 1018).count(), 2, "the hand monsters' Levels: {shown:?}");
+    assert!(shown.iter().any(|(id, _)| *id == 1001), "the Set monster's record: {shown:?}");
+    assert!(t.events(&[]).is_empty(), "said once");
+    let hidden: Vec<_> = t.events(&[report(json!([]))]).iter().map(cmd).collect();
+    assert_eq!(rows(&hidden), [0, 0, 0], "{hidden:?}");
+    assert_eq!(hidden.iter().filter(|(id, p)| *id == 0x14 && p[1] == 0).count(), 2, "{hidden:?}");
+}
+
+#[test]
 fn a_random_pick_runs_along_the_hand_and_stops_on_its_card() {
     // Delinquent Duo (2026-12-12, live): the opponent's randomly picked card went to the Graveyard with nothing to show
     // which. MSG_RANDOM_SELECTED of a hand card is the roulette marker 0x5F6 {player, index, rounds} (the connection
