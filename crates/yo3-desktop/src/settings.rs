@@ -1216,6 +1216,8 @@ impl State {
                     Some(toggler(ctx.settings.direct_start).on_toggle_maybe((!playing && self.busy.is_none()).then_some(Message::Direct)).style(yo3_skin::switch).size(22).into()), direct_below),
                 yo3_skin::setting("Desktop shortcut", if self.shortcut { "On your desktop. Make it again if it stops working." } else { "A shortcut to YO3 Revival on your desktop." },
                     Some(pill(if self.shortcut { "Make again" } else { "Add" }, self.busy.is_none().then_some(Message::Shortcut), Kind::Secondary, 120, 32)), None),
+                yo3_skin::setting("Destiny Draw animation", "The screen darkens and your card rises. From the next PLAY.",
+                    Some(toggler(ctx.settings.destiny_movie).on_toggle_maybe(self.busy.is_none().then_some(|on| Message::Change(Change::DestinyMovie(on)))).style(yo3_skin::switch).size(22).into()), None),
             ]),
             self.card_pictures_view(ctx, playing),
         ].spacing(18).into()

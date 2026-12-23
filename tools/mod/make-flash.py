@@ -31,6 +31,8 @@ flash-movies.h:
   name-search  the duel's card name search (The True Name): the list follows the text as it is typed, a Fuzzy switch
                left of the reset button, and the cards' ATK/DEF in a font the window has (tools/mod/card-places.h),
                carried by the DLL
+  destiny-draw Destiny Draw's moment: the duel fades to black and the card comes up in a gold glow, turns over and goes
+               to its hand (tools/mod/destiny-draw.h), carried by the DLL
 
 Usage:
   make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -61,7 +63,8 @@ MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", No
           ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf"),
           ("card-places", "yo3_card_places_swf"), ("chain-banner", "yo3_chain_banner_swf"),
           ("card-order", "yo3_card_order_swf"),
-          ("controller-pad", "yo3_controller_pad_swf"), ("name-search", "yo3_name_search_swf")]
+          ("controller-pad", "yo3_controller_pad_swf"), ("name-search", "yo3_name_search_swf"),
+          ("destiny-draw", "yo3_destiny_draw_swf")]
 
 
 def tag(code, body):

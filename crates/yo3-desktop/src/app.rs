@@ -379,7 +379,7 @@ impl App {
                 let settings = &self.ctx.settings;
                 // What explains a problem, nothing personal: no account, key, address or path.
                 let summary = serde_json::json!({ "resolution": settings.resolution, "direct_start": settings.direct_start, "banlist": settings.banlist,
-                    "problem_reports": settings.problem_reports, "card_pictures": settings.card_pictures, "auto_updates": settings.auto_updates,
+                    "problem_reports": settings.problem_reports, "card_pictures": settings.card_pictures, "destiny_movie": settings.destiny_movie, "auto_updates": settings.auto_updates,
                     "game": settings.game_fingerprint, "wine_prefix_set": !settings.wine_prefix.is_empty(), "detailed_logs": !settings.log_level.is_empty() });
                 let play = self.home.multi.session().map_or_else(|| "singleplayer".to_owned(), |(server, _)| server.name.clone());
                 let recordings = self.home.multi.session().is_none().then(|| backend.data_dir(settings));

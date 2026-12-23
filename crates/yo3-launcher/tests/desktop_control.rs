@@ -98,7 +98,7 @@ async fn resolution_reaches_the_game_only_when_asked() {
         let key = std::fs::read_to_string(dir.join("test-auth/client.key")).unwrap();
         let server = yo3_server::start(cfg).await.unwrap();
         let bin = dir.join("fake-bin"); std::fs::create_dir_all(&bin).unwrap();
-        let wine = "#!/bin/sh\nprintf '%s' \"${YO3_RESOLUTION-unset}\" >\"$YO3_TEST_RESOLUTION\"\nprintf 'YO3_MOD_READY\\r\\n'\nread -r resume\nexit 0\n";
+        let wine = "#!/bin/sh\nprintf '%s' \"${YO3_RESOLUTION-unset}\" >\"$YO3_TEST_RESOLUTION\"\nprintf '%s' \"${YO3_DESTINY_MOVIE-unset}\" >\"$YO3_TEST_RESOLUTION.destiny\"\nprintf 'YO3_MOD_READY\\r\\n'\nread -r resume\nexit 0\n";
         for (name, script) in [("winepath", "#!/bin/sh\nprintf '%s\\n' \"$2\"\n"), ("wine", wine)] {
             let file = bin.join(name); std::fs::write(&file, script).unwrap(); std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
@@ -110,16 +110,19 @@ async fn resolution_reaches_the_game_only_when_asked() {
         let profile = dir.join("client.json");
         std::fs::write(&profile, serde_json::json!({"server":server.auth.to_string(),"server_name":"localhost","certificate":certificate,"key":key}).to_string()).unwrap();
         let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_yo3-launcher"));
-        command.env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())).env_remove("YO3_RESOLUTION")
+        command.env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())).env_remove("YO3_RESOLUTION").env_remove("YO3_DESTINY_MOVIE")
             .env("YO3_TEST_RESOLUTION", dir.join("resolution"))
             .arg("--profile").arg(&profile).arg("--game-dir").arg(&dir)
             .arg("--injector").arg(dir.join("injector.exe")).arg("--dll").arg(dir.join("auth.dll")).arg("--control-stdin");
         if let Some(value) = argument { command.arg("--resolution").arg(value); }
+        // Destiny Draw's animation, off only when asked.
+        if case == "auto" { command.arg("--no-destiny-movie"); }
         let mut child = command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true).spawn().unwrap();
         let _control = child.stdin.take().unwrap();
         let output = tokio::time::timeout(std::time::Duration::from_secs(5), child.wait_with_output()).await.unwrap().unwrap();
         assert!(output.status.success(), "{case}: {}", String::from_utf8_lossy(&output.stderr));
         let seen = std::fs::read_to_string(dir.join("resolution")).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("resolution.destiny")).unwrap(), if case == "auto" { "off" } else { "unset" });
         assert_eq!(seen, if expected.is_empty() { "unset" } else { expected }, "{case}");
         let _ = std::fs::remove_dir_all(&dir);
     }

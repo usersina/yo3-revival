@@ -32,6 +32,8 @@ struct Args {
     #[arg(long)] trace_dll: Option<PathBuf>,
     /// Draw the game larger, sharp and in 4:3: WIDTHxHEIGHT for a window, auto for the largest the screen holds, or off
     #[arg(long)] resolution: Option<yo3_launcher::resolution::Resolution>,
+    /// Play Destiny Draw's card as a plain draw, without its animation (docs/playing.md)
+    #[arg(long)] no_destiny_movie: bool,
     /// The anime artwork folder (#60): the connection DLL shows `card/<Konami id>.png` for a card the host's card profile
     /// shows as its anime version; thumbnails are made from the faces that lack one. Created if missing.
     #[arg(long, value_name = "DIR")] anime_art: Option<PathBuf>,
@@ -192,6 +194,7 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
         cmd
     };
     if let Some(resolution) = args.resolution { cmd.env(yo3_launcher::resolution::ENV, resolution.to_string()); }
+    if args.no_destiny_movie { cmd.env("YO3_DESTINY_MOVIE", "off"); }
     // The anime artwork folder (#60): created, its thumbnails made, and told to the DLL. A folder that can't be made leaves the
     // game with its own artwork.
     if let Some(dir) = &args.anime_art

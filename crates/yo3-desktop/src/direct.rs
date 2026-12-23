@@ -382,6 +382,8 @@ impl Backend {
         };
         // The screen size the game opened directly is drawn at (#16): the loader reads it before the game makes its window.
         if let (Some(body), Some(size)) = (body.as_object_mut(), direct_resolution(settings)) { body.insert("resolution".into(), size.into()); }
+        // Destiny Draw's animation turned off: the loader tells the connection DLL.
+        if let (Some(body), false) = (body.as_object_mut(), settings.destiny_movie) { body.insert("destiny_movie".into(), "off".into()); }
         // The anime artwork folder (#60) for the helper, which prepares it and gives it to the game when it asks (#133).
         if let (Some(named), Some(body)) = (self.direct_art(settings), body.as_object_mut()) { body.insert("anime_art".into(), named.into()); }
         private_write(&file, body.to_string().as_bytes(), true)?;
@@ -579,6 +581,11 @@ mod tests {
         for (saved, expected) in [("1440x1080", Some("1440x1080")), ("auto", Some("auto")), ("off", None), ("", None), ("banana", None)] {
             backend.direct_profile(&Settings { resolution: saved.into(), ..Settings::default() }, Target::SignedIn(server.clone())).unwrap();
             assert_eq!(read(&backend)["resolution"].as_str(), expected, "{saved:?}");
+        }
+        // Destiny Draw's animation, on unless turned off: the profile speaks only of "off".
+        for (on, expected) in [(true, None), (false, Some("off"))] {
+            backend.direct_profile(&Settings { destiny_movie: on, ..Settings::default() }, Target::SignedIn(server.clone())).unwrap();
+            assert_eq!(read(&backend)["destiny_movie"].as_str(), expected);
         }
         drop(backend); std::fs::remove_dir_all(root).unwrap();
     }

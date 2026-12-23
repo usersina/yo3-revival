@@ -343,6 +343,9 @@ the same way as the card switches. It takes effect at your next duel, with no re
 server: once per duel, when you are in danger at your Draw Phase, the game asks whether to draw one of the cards you tagged
 Destiny ([when, and how to tag them](playing.md#destiny-draw)). A server you join never shows this switch: its host decides.
 
+Its moment on screen is a setting of this PC, Settings → Game → **Destiny Draw animation** (on by default, from the next PLAY,
+also for a game opened directly): off, the card comes as a plain draw, on every server you play on.
+
 ### Debug duels
 
 Settings → Singleplayer → **Debug duels** (**Since v0.1.30 (2026-12-01)**, off by default) is your own server's `debug-duels`

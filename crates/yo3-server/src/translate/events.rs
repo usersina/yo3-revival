@@ -34,6 +34,13 @@ impl Translator {
                 Event::Field(f) => out.extend(self.field(&f)),
                 Event::Draw(d) => {
                     let p = self.side(d.player);
+                    if std::mem::take(&mut self.destiny[p as usize]) {
+                        let cid = d.drawn.first().and_then(|c| c.cid).unwrap_or(0) as u16;
+                        let row = self.sides[p as usize].zones.get(&zone::DECK)
+                            .and_then(|deck| deck.iter().find(|c| self.cards.get(&c.row).is_some_and(|s| s.cid == cid))).map_or(0, |c| c.row);
+                        let row = self.shown_row(&Place { player: p, zone: zone::DECK, index: 0, face_up: false, defense: false }, row);
+                        out.push(command(super::DESTINY, [p, row, 0, 0]));
+                    }
                     for drawn in &d.drawn {
                         out.extend(self.draw(p, drawn.cid.unwrap_or(0) as u16));
                     }
@@ -83,6 +90,10 @@ impl Translator {
                 Event::Hint(h) if h.hint_type == hint::SELECTMSG && self.side(h.player) == CLIENT => {
                     self.hint = h.hint;
                     self.hint_note = h.hint_text.filter(|t| !t.is_empty()).map(|t| (self.hint, t));
+                }
+                Event::Hint(h) if h.hint_type == hint::DESTINY => {
+                    let p = self.side(h.player);
+                    self.destiny[p as usize] = true;
                 }
                 Event::Hint(_) => {}
                 // Also a Set Spell/Trap turning face-up as it is activated.

@@ -8,7 +8,7 @@ pub enum Coverage { State, Interaction, Presentation, Unsupported, Unknown }
 pub fn native(id: u32) -> Coverage {
     if id == super::native::CHECKPOINT || id == crate::clock::SETTLE || id == crate::translate::TAG_FACE || id == crate::translate::PAUSE
         || id == crate::translate::TAG_SLIDE || id == crate::translate::THINKING || id == crate::translate::ROULETTE
-        || id == crate::translate::BIG_NUMBER
+        || id == crate::translate::BIG_NUMBER || id == crate::translate::DESTINY
     {
         return Coverage::Presentation;
     }

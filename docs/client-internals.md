@@ -1452,6 +1452,16 @@ server counts 7,500 LP beside it (protocol). Live under Wine, 2026-11-25, anime 
 Warwolf showed a red "-∞" beside it while the CPU's 8000 counted down to 0; Mystik Wok on Geh showed a cyan "∞" while
 the counter counted up from 8000, then the disc ∞; the game's digits hidden both times.
 
+### Destiny Draw's moment
+
+`tools/mod/destiny-draw.h` (#71): on the server's marker 0x5F8 the DLL makes `_root.yo3Destiny` (depth 16500) in the duel's cockpit
+movie (`duel_cockpit.swf`, the one covering the whole screen; the tag slide found it) and loads `flash/destiny-draw` into it, carried by
+the DLL as the card tags' movies are. The card's face and back are the game's own pictures (`../card/<Konami id>_<artwork>.png`,
+`../card/0000.png`). Each frame the DLL reads `_root.yo3DestinyOver` and holds the duel's command queue until it is 1, 4.5 seconds at
+most, so a movie that fails never stops a duel. The movie moves its clock by at most 100 ms a frame, so a slow first frame doesn't
+swallow the card's rise. `YO3_DESTINY_MOVIE=off` (Desktop's switch; the loader sets it from `profiles/direct.json` for a game opened
+directly) leaves the marker alone. Live, both sides ended by themselves after 2.1 s.
+
 ### Types the game never had
 
 Illusion, Creator God and Wyrm (2026-12-07), and Yokai (unreleased) share the same extension hooks (`tools/mod/new-types.h`, rules in `new-types-logic.h`, tested by

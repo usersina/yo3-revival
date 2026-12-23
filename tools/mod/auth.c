@@ -235,6 +235,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "tag-hall.h"
 #include "card-tags.h"
 #include "card-places.h"
+#include "destiny-draw.h"
 #include "usable-lights.h"
 #include "seen-cards.h"
 #include "npc-duel-log.h"

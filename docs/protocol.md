@@ -2290,6 +2290,12 @@ passes it to the game, which ignores it. Contract tests: `translate_contract.rs`
 `lp_beyond_99999_stays_infinite_until_it_falls_below` and `an_lp_change_beyond_99999_reaches_the_client_as_99999`.
 **Confirmed** live under Wine (2026-12-18: "150k" LP, Mystik Wok's "100k" gain, "250k").
 
+Destiny Draw's draw (#71) is told to the DLL by our marker **0x5F8** {side, row} (`translate::DESTINY`), sent right before the
+draw: `skills.lua` puts the card on top of the Deck and gives the engine's hint of our own type 0xD0 (`hint::DESTINY`), which
+names no card. `row` is the card's CARD_Prop row only for the player who draws it; the opponent's client gets 0. The DLL plays its
+movie and holds the duel's commands meanwhile ([client internals](client-internals.md#destiny-draws-moment)). Contract test
+`translate_contract.rs` `destiny_draws_card_is_shown_to_its_player_and_a_back_to_the_other`.
+
 A change itself is sent as at most ±99999 (`translate_contract.rs` `an_lp_change_beyond_99999_reaches_the_client_as_99999`):
 a larger one froze the duel (live, 2026-11-24: Mystik Wok's +9,999,999 froze an NPC duel for over three minutes). The
 LP counter runs at most 240 frames, so it was not the count but the shown change's damage display (`showDamage`) that

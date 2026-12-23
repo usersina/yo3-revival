@@ -29,6 +29,7 @@ end
 -- this turn, at random (the duel's own random number, so copies and recordings replay it). Declined, it is offered again at
 -- a later draw while unused. The question says why it comes: the engine's own strings (cards.rs `skill_string`), worded by
 -- the server through the connection DLL.
+YO3Skill.HINT_DESTINY=0xD0
 YO3Skill.DESTINY_LOW=0x7FF00000<<20
 YO3Skill.DESTINY_LETHAL=(0x7FF00000<<20)|1
 YO3Skill.DESTINY_OUTMATCHED=(0x7FF00000<<20)|5
@@ -127,6 +128,8 @@ function YO3Skill.DestinyDraw(p,codes)
 		-- The Deck was looked through: shuffled (the client plays it), then the card goes on top.
 		Duel.ShuffleDeck(p)
 		Duel.MoveToDeckTop(tc)
+		-- The server shows the draw that follows as Destiny Draw's (yo3-ocg hint::DESTINY). No card in it: both sides get it.
+		Duel.Hint(YO3Skill.HINT_DESTINY,p,0)
 	end)
 	Duel.RegisterEffect(e,p)
 end

@@ -19,6 +19,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   each: the **Random Rare Pack** (five cards, all Rare or better), **Dragon's Hoard** (Dragons of every era) and **New
   Horizons** (cards from ZEXAL, ARC-V and VRAINS, while the server has Future Boosters on). Each shows its odds in the
   shop, and `pack` and `where` in the chat know them. Hosts: `special-packs` turns them off, `special-pack-cost` sets the price.
+- **Destiny Draw has its moment.** The duel darkens, your card rises in a gold glow and turns over, then goes to your hand. Your
+  opponent sees only its back. A click skips it, and Settings → Game → Destiny Draw animation turns it off.
 
 ## v0.1.73 (2026-12-23)
 

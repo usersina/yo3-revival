@@ -4794,6 +4794,24 @@ fn a_hand_an_effect_keeps_revealed_is_held_face_up_and_a_set_card_is_named() {
 }
 
 #[test]
+fn destiny_draws_card_is_shown_to_its_player_and_a_back_to_the_other() {
+    // Destiny Draw (#71): the engine's own hint 0xD0 (skills.lua) comes before the draw. Each client gets the marker 0x5F8
+    // {side, row} (the connection DLL's movie, tools/mod/destiny-draw.h), then the draw as ever; the row only on the
+    // screen of the player who draws. The next draw is an ordinary one.
+    let batch = [json!({ "type": 2, "hint_type": 0xD0, "player": 1, "hint": 0 }), json!({ "type": 90, "player": 1, "drawn": [{ "cid": 4201 }] })];
+    let markers = |t: &mut Translator| t.events(&batch).iter().map(cmd).filter(|(id, _)| *id == 0x5F8).collect::<Vec<_>>();
+    let cards: HashMap<u16, CardStats> = (200..210).map(|r| (r, CardStats { cid: 4000 + r, atk: 0, def: 0, level: 4, attribute: 2, race: 12 })).collect();
+    let deck: Vec<u16> = (200..210).collect();
+    // The engine's player 1 is this client (`first` 1), then the opponent (`first` 0).
+    let (mut mine, _) = Translator::against_player(1, [&deck, &deck], cards.clone());
+    assert_eq!(markers(&mut mine), [(0x5F8, [0, 201, 0, 0])]);
+    let (mut theirs, _) = Translator::against_player(0, [&deck, &deck], cards.clone());
+    assert_eq!(markers(&mut theirs), [(0x5F8, [1, 0, 0, 0])]);
+    let after = mine.events(&batch[1..]);
+    assert!(after.iter().map(cmd).all(|(id, _)| id != 0x5F8), "{after:?}");
+}
+
+#[test]
 fn a_random_pick_runs_along_the_hand_and_stops_on_its_card() {
     // Delinquent Duo (2026-12-12, live): the opponent's randomly picked card went to the Graveyard with nothing to show
     // which. MSG_RANDOM_SELECTED of a hand card is the roulette marker 0x5F6 {player, index, rounds} (the connection

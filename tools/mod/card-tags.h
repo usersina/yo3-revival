@@ -545,6 +545,14 @@ static void card_tags_table_seen(const uint32_t *rows, unsigned n) {
     if (card_tags_ready) card_tags_changed();
 }
 
+/* The row's picture as the game's files name it (`data/card/<cid>_<art>.png`): the Konami id (bits 0-13 of the first
+ * word) and the artwork (bits 27-29 of the second). 0 for a row the table hasn't. */
+static int card_tags_row_picture(unsigned row, unsigned *cid, unsigned *art) {
+    if (!card_tags_table || row >= card_tags_table_rows) return 0;
+    *cid = card_tags_table[row * 2] & 0x3fff; *art = card_tags_table[row * 2 + 1] >> 27 & 7;
+    return *cid != 0;
+}
+
 /* Never a reason to refuse the game: without these the trunk keeps the game's own tags. */
 static void card_tags_install(void) {
     static const BYTE load[] = { 0x55, 0x8b,0xec, 0x83,0xe4,0xf8 };

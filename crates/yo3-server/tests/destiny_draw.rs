@@ -82,6 +82,10 @@ fn at_1000_lp_a_destiny_card_is_drawn_at_random_once_per_duel() {
     // The Deck was looked through, so it is shuffled before the card goes on top (MSG_SHUFFLE_DECK 32: the client plays it).
     let shuffles = s.messages().iter().filter(|m| m["type"] == 32 && m["player"] == 0).count();
     assert_eq!(shuffles, 1, "the Deck's shuffle: {}", s.context());
+    // The engine's own hint 0xD0 comes right before that draw: the screens' Destiny Draw movie (translate::DESTINY).
+    let hints: Vec<_> = s.messages().iter().filter(|m| m["type"] == 2 && m["hint_type"] == 0xD0).cloned().collect();
+    assert_eq!(hints.len(), 1, "{}", s.context());
+    assert_eq!(hints[0]["hint"], 0, "it names no card: both players' sides get it");
     s.run(&[EndTurn]).unwrap();
     assert_eq!(reapers(&s), before + 1, "a Destiny card drawn: {}", s.context());
     for _ in 0..3 { s.run(&[EndTurn]).unwrap(); }

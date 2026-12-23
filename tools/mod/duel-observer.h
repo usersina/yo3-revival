@@ -41,6 +41,11 @@ void usable_lights_frame(void *scene); /* usable-lights.h: the lights of the pla
 int duel_numbers_command(unsigned id, const uint32_t *params);
 void duel_numbers_frame(void);
 static int hand_roulette_holding;
+/* Destiny Draw's marker 0x5F8 {side, row} and its frames (destiny-draw.h): the scene's command step waits for its movie. */
+#define YO3_DESTINY_COMMAND 0x5f8u
+void destiny_draw_command(const uint32_t *params, void *scene);
+int destiny_draw_frame(void *scene);
+static int destiny_draw_holding;
 static int duel_read(void *ctx,uint32_t at,void *out,size_t n) {
     (void)ctx; SIZE_T got=0;
     return ReadProcessMemory(GetCurrentProcess(),(const void *)(uintptr_t)at,out,n,&got) && got==n;
@@ -134,6 +139,7 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
     if(id==YO3_TAG_SLIDE_COMMAND) { tag_slide_command(params,scene); tag_slide_holding=1; return; }
     if(id==YO3_THINKING_COMMAND) { duel_thinking_command(params); return; }
     if(id==YO3_ROULETTE_MARKER) { hand_roulette_command(params,scene); hand_roulette_holding=1; return; }
+    if(id==YO3_DESTINY_COMMAND) { destiny_draw_command(params,scene); destiny_draw_holding=1; return; }
     if(duel_numbers_command(id,params)) return;
     if(id==YO3_PAUSE) {
         if(duel_pause.active) duel_request_send(YO3_CAUGHT_UP,"seq",duel_pause.seq);
@@ -150,9 +156,10 @@ static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_disp
 static void __attribute__((fastcall,force_align_arg_pointer)) duel_observer_update(void *scene,void *unused) {
     (void)unused;
     usable_lights_frame(scene); /* before the commands: the next question's lights may come among them */
-    if(!tag_slide_holding && !hand_roulette_holding) ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
+    if(!tag_slide_holding && !hand_roulette_holding && !destiny_draw_holding) ((void (__attribute__((thiscall)) *)(void *))game_address(0x515a30))(scene);
     tag_slide_holding=tag_slide_frame(scene);
     hand_roulette_holding=hand_roulette_frame(scene);
+    destiny_draw_holding=destiny_draw_frame(scene);
     duel_observer_poll(scene);
     duel_settle_poll(scene);
     duel_pause_poll(scene);

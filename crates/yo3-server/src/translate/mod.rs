@@ -334,6 +334,11 @@ pub const ROULETTE: u32 = 0x5F6;
 /// `amount` (0: back within 99,999, or ∞), sent after the commands that set it (the counter itself stops at 99,999).
 /// [`BIG_CHANGE`]: the next pop-up's change is `amount` in size (its sign the pop-up's: it shows ±99,999), sent before it.
 pub const BIG_NUMBER: u32 = 0x5F7;
+/// Destiny Draw's marker {side, row} (#71), an engine command no stock dispatcher handles: the draw that follows is Destiny
+/// Draw's; the connection DLL (`tools/mod/destiny-draw.h`) fades the duel to black and brings the card up in a gold glow
+/// (about two seconds, a click skips it), holding the duel's commands meanwhile. The row only when the client may see the
+/// card (its player's own draw), else 0: the opponent sees a card back.
+pub const DESTINY: u32 = 0x5F8;
 pub const BIG_LP: u32 = 0;
 pub const BIG_CHANGE: u32 = 1;
 /// Whether an LP or a change is beyond the client's five digits but finite: what [`BIG_NUMBER`] tells the DLL.
@@ -612,6 +617,8 @@ pub struct Translator {
     /// The opponent's hand cards the engine showed the client (MSG_CONFIRM_CARDS: Confiscation), by uid, until the
     /// turn ends: a card list shows their faces (`list_row`), as the player saw them.
     seen_hand: Vec<u32>,
+    /// By client side: its next draw is Destiny Draw's ([`DESTINY`]).
+    destiny: [bool; 2],
     /// The opponent's hand cards a pick holds face up (HandOpen), {player, uid}: turned back ahead of the answer.
     opened_hand: Vec<(u32, u32)>,
     /// The places of the cards an effect keeps revealed (The Eye of Truth, Mind Scan), from the last field report, and
@@ -901,6 +908,7 @@ impl Translator {
             result: None,
             hidden,
             seen_hand: vec![],
+            destiny: [false; 2],
             opened_hand: vec![],
             public: vec![],
             revealed: vec![],

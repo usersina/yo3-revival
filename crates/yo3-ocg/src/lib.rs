@@ -174,6 +174,8 @@ pub mod hint {
         SELECTMSG = 3,
         /// MSG_HINT's hint_type for the window the next chance comes in (its value: [`CHAIN_WINDOWS`]).
         EVENT = 1,
+        /// Ours (skills.lua `YO3Skill.HINT_DESTINY`): the player's next draw is Destiny Draw's (#71).
+        DESTINY = 0xD0,
     }
 }
 

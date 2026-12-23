@@ -214,7 +214,10 @@ static int WSAAPI boot_connect(SOCKET s,const struct sockaddr *a,int n) {
  * configuration the loader can't read: the game then runs at its own size. */
 static void direct_resolution(void) {
     LoaderConfig config = {0}; char json[8192], value[32];
-    if (loader_config(&config) || !read_json(config.profile, json, sizeof json) || !json_string(json, "resolution", value, sizeof value)) return;
+    if (loader_config(&config) || !read_json(config.profile, json, sizeof json)) return;
+    /* Destiny Draw's animation turned off in Desktop's Settings: for the connection DLL (destiny-draw.h). */
+    if (json_string(json, "destiny_movie", value, sizeof value) && !strcmp(value, "off")) SetEnvironmentVariableA("YO3_DESTINY_MOVIE", "off");
+    if (!json_string(json, "resolution", value, sizeof value)) return;
     yo3_game_image_base = (uintptr_t)GetModuleHandleW(NULL);
     const char *refused = resolution_install_from(value);
     if (refused) res_log("[YO3 LOADER] resolution %s not used: %s", value, refused);

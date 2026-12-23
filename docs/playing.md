@@ -346,6 +346,10 @@ Only face-up monsters count for the last two, so the offer never gives away what
 monster still to be summoned can beat you without a warning. Answer No and you are asked again at a later draw, until you use
 it. It isn't offered when all your Destiny cards have left your Deck.
 
+**On screen.** The duel darkens, the card rises in a gold glow and turns over for you, then goes to your hand: about two
+seconds, and a click skips it. Your opponent sees the same with only the card's back. *(Unreleased)* Desktop's Settings →
+Game → **Destiny Draw animation** turns it off on your own screen, from the next PLAY.
+
 **The True Name's echo.** With Destiny Draw on, The True Name gives you a clue before you name a card: the duel's chat
 window says which card is on top of your Deck as a riddle, each word's first letter and x for the rest, as in "My deck is
 echoing Oxxxxxx txx Txxxxxxxx". Only you see it, so knowing your Deck pays. The computer hears its own Deck plainly: an

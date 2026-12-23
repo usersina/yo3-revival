@@ -26,6 +26,8 @@ pub enum Change {
     ProblemReports(bool),
     /// Card pictures download by themselves (Settings → Game, setup's tick).
     CardPictures(bool),
+    /// Destiny Draw's moment on screen (Settings → Game).
+    DestinyMovie(bool),
     /// A new version downloads by itself (Settings → About).
     AutoUpdates(bool),
     /// The Custom card pool: the player's latest own mix (Settings → Singleplayer).
@@ -70,6 +72,7 @@ impl Change {
             Change::DetailedLogs(on) => settings.log_level = if *on { DETAILED.into() } else { String::new() },
             Change::ProblemReports(on) => settings.problem_reports = *on,
             Change::CardPictures(on) => settings.card_pictures = *on,
+            Change::DestinyMovie(on) => settings.destiny_movie = *on,
             Change::AutoUpdates(on) => settings.auto_updates = *on,
             Change::CustomCards(mix) => settings.custom_cards = Some(*mix),
             // Open to friends' port is your own server's (`listen_port`): one server, one port.
