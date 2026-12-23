@@ -1,0 +1,37 @@
+{
+ "name": "Bram Tidewell",
+ "base": "Rafael",
+ "prefix": "bt",
+ "skin": "d8a07c,ab7452",
+ "cut": [
+  "suit:700:.45:0:15:10:122",
+  "jack:900:1.35:0:61.4:108:146.8",
+  "boot:420:.95:0:22:0:44"
+ ],
+ "put": [
+  [
+   "outfit",
+   "bt_outfit",
+   "bodyBram",
+   "clothes"
+  ],
+  [
+   "accessory",
+   "bt_gear",
+   "accessoryBram",
+   "gear"
+  ],
+  [
+   "hair",
+   "bt_hair",
+   "hairBram",
+   "hair"
+  ],
+  [
+   "face",
+   "bt_face",
+   "fleshBram",
+   "face"
+  ]
+ ]
+}

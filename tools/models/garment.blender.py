@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 
 
 def cut(out, pieces):
-    doll = next(o for o in bpy.data.objects if o.type == 'MESH' and any(c.name == 'outfit' for c in o.users_collection)); names = [g.name for g in doll.vertex_groups]; result = {'bones': names}
+    doll = next(o for o in bpy.data.objects if o.type == 'MESH' and any(c.name == 'outfit' for c in o.users_collection)); names = [g.name for g in doll.vertex_groups]; rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); result = {'bones': names, 'rig': [b.name for b in rig.data.bones]}       # the cut's own columns; every bone a piece may use
     for spec in pieces:
         name, *n = spec.split(':'); count, off, x0, x1, z0, z1 = map(float, n); bm = bmesh.new(); bm.from_mesh(doll.data); bm.transform(doll.matrix_world)
         for v in bm.verts: v.select = False

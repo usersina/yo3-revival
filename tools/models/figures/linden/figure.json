@@ -1,0 +1,36 @@
+{
+ "name": "Linden Vesper",
+ "base": "Ishizu Ishtar",
+ "prefix": "lv",
+ "skin": "f6d3b4,d9a283",
+ "cut": [
+  "top:900:.55:0:64.2:106:146.8",
+  "boot:220:.5:0:22:0:20"
+ ],
+ "put": [
+  [
+   "outfit",
+   "lv_outfit",
+   "bodyLinden",
+   "clothes"
+  ],
+  [
+   "accessory",
+   "lv_hat",
+   "accessoryLinden",
+   "hat"
+  ],
+  [
+   "hair",
+   "lv_hair",
+   "hairLinden",
+   "hair"
+  ],
+  [
+   "face",
+   "lv_face",
+   "fleshLinden",
+   "face"
+  ]
+ ]
+}

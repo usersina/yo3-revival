@@ -1,0 +1,38 @@
+{
+ "name": "Odo Pell",
+ "base": "Rafael",
+ "prefix": "od",
+ "scale": 0.78,
+ "skin": "c98f66,9a6243",
+ "cut": [
+  "suit:700:.3:0:15:10:122",
+  "jack:900:1.5:0:59.4:108:146.8",
+  "boot:420:1.25:0:22:0:36"
+ ],
+ "put": [
+  [
+   "outfit",
+   "od_outfit",
+   "bodyOdo",
+   "clothes"
+  ],
+  [
+   "accessory",
+   "od_gear",
+   "accessoryOdo",
+   "gear"
+  ],
+  [
+   "hair",
+   "od_hair",
+   "hairOdo",
+   "hair"
+  ],
+  [
+   "face",
+   "od_face",
+   "fleshOdo",
+   "face"
+  ]
+ ]
+}

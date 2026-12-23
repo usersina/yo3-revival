@@ -1,4 +1,4 @@
-"""A character's eyeballs over all of the game's 53 animation sets, in three numbers per eye, against the game's own characters
+"""A character's eyeballs over all of the game's 53 animation sets, in three numbers per eye and one for the skin, against the game's own characters
 (docs/3d/checking.md, "The eyes in motion"). A still picture can't show what this finds: the face joints hold an eyeball somewhere
 else than where it was modelled, and a mirrored left eye worst of all.
 
@@ -10,6 +10,8 @@ FILE is a character file, or one of the game's characters from `task models:game
 - twins: how far the left eye's usual place (the median over the sets) is from the right eye's, mirrored
 - stray: the most either eye leaves its usual place
 - through: in how many sets the eyeball comes out in front of the skin, where nothing covers it
+- spikes: how much longer than at rest an edge of the face's skin gets in any set. A lid, brow or lip on a joint the body's
+  animations hold elsewhere (`mabuta_upper` on the women's bodies: 17 units off, in every set) is pulled out into a spike
 
 Exit status 1 when a number is over the limit (LIMITS, a little over the game's own). A painted face has no eyeballs: nothing to do.
 
@@ -32,7 +34,8 @@ JOINTS = {1: ('L_eye', 'L_pupil'), -1: ('R_eye', 'R_pupil')}      # by the sign 
 EYE = {j for js in JOINTS.values() for j in js}
 SIDE = {1: 'left', -1: 'right'}
 # Measured 2026-12-22: Yami Yugi's eyes stray 0.78 at most, Pegasus' 0.55, and neither shows through the skin in any set
-LIMITS = dict(twins=0.5, stray=0.9, through=0)
+# Spikes, measured 2026-12-23: Mai 2.22 (a blink), Pegasus 1.64, Dartz 1.77; lids on a joint held elsewhere 11.49
+LIMITS = dict(twins=0.5, stray=0.9, through=0, spikes=2.4)
 FRACTIONS = (.15, .3, .5, .7, .9)       # of each set's length
 INK = 90                                # skin darker than this is lash or lid wall: the eyeball may touch it
 
@@ -72,7 +75,7 @@ class Eyes:
                         if mine: self.balls.append((ob, s, mine))
                 else: skin += faces
             if skin: self.skins.append((ob, skin))
-        self.seen = []; self.start = {}
+        self.seen = []; self.start = {}; self.spike = (0.0, None, None); self.edges = {}
         self.ink = {ob.name: self.dark(ob) for ob, _ in self.skins}
         self.shots = [(label.split(' ', 1)[1], int(n * k)) for label, n in gameview.sets() for k in FRACTIONS]
 
@@ -107,6 +110,21 @@ class Eyes:
         out = [T @ v.co for v in me.vertices]; ev.to_mesh_clear()
         return out
 
+    def stretch(self, ob, faces, P, name, frame):
+        """Keep the face's most stretched edge: (how much longer than at rest, where). The neck bends: only the head's own points count."""
+        if ob.name not in self.edges:
+            names = {g.index: g.name for g in ob.vertex_groups}; neck = {v.index for v in ob.data.vertices if any(g.weight > .01 and names[g.group].startswith(('neck', 'upper')) and names[g.group] != 'neck_face' for g in v.groups)}
+            pairs = sorted({k for f in faces for k in ob.data.polygons[f].edge_keys if not neck & set(k)}); C = np.array([(ob.matrix_world @ v.co)[:] for v in ob.data.vertices])
+            E = np.array(pairs); self.edges[ob.name] = E, np.linalg.norm(C[E[:, 0]] - C[E[:, 1]], axis=1)
+        E, rest = self.edges[ob.name]; C = np.array([p[:] for p in P]); more = np.linalg.norm(C[E[:, 0]] - C[E[:, 1]], axis=1) - rest
+        if more.max() > self.spike[0]: self.spike = (float(more.max()), name, frame)
+
+    def skin(self):
+        """Only the skin's stretch, for a face whose eyeballs are fixed to the head."""
+        for name, frame in self.shots:
+            M = self.pose(name, frame)
+            for ob, faces in self.skins: self.stretch(ob, faces, self.points(ob, M), name, frame)
+
     def measure(self, shots=None):
         """(numbers per side, {(mesh, welded point): how deep it must go} for the points that come through, those shots)."""
         place = {s: [] for s in SIDE}; sets = {s: set() for s in SIDE}; need = {}; bad = []
@@ -117,6 +135,7 @@ class Eyes:
             for ob, faces in self.skins:
                 base = len(verts); verts += at[ob.name]
                 for f in faces: polys.append([base + v for v in ob.data.polygons[f].vertices]); ink.append(f in self.ink[ob.name])
+                self.stretch(ob, faces, at[ob.name], name, frame)
             tree = BVHTree.FromPolygons(verts, polys); mean = {s: [] for s in SIDE}
             for ob, s, faces in self.balls:
                 P = at[ob.name]
@@ -209,7 +228,7 @@ def twins(m):
     return float(np.linalg.norm(m[1]['usual'] * (-1, 1, 1) - m[-1]['usual'])) if len(m) == 2 else None
 
 
-def report(m, title):
+def report(m, title, spike=None):
     bad = 0; t = twins(m)
     def line(ok, text):
         print('EYES %s  %s' % ('PASS' if ok else 'FAIL', text)); return not ok
@@ -218,18 +237,21 @@ def report(m, title):
     for s, r in sorted(m.items()):
         bad += line(r['stray'] <= LIMITS['stray'], 'stray    the %s eye leaves its usual place by %.2f at most (limit %.1f)' % (SIDE[s], r['stray'], LIMITS['stray']))
         bad += line(r['through'] <= LIMITS['through'], 'through  the %s eyeball shows through the skin in %d sets (limit %d)' % (SIDE[s], r['through'], LIMITS['through']))
+    if spike: bad += line(spike[0] <= LIMITS['spikes'], "spikes   the face's skin stretches %.2f at most (limit %.1f), %s frame %s" % (spike[0], LIMITS['spikes'], spike[1], spike[2]))
     return bad
 
 
 def main():
     e = Eyes()
-    if not e.balls: print('EYES no eyeballs on the eye joints: a painted face, nothing to measure'); return 0
-    m, _, _ = e.measure(); bad = report(m, 'as it is'); out = opt('--fix')
+    if not e.balls:
+        if not e.skins: print('EYES no face to measure'); return 0
+        e.skin(); return 1 if report({}, 'no eyeballs on the eye joints: only the skin moves', e.spike) else 0
+    m, _, _ = e.measure(); bad = report(m, 'as it is', e.spike); out = opt('--fix')
     if out:
         if os.path.abspath(out) == bpy.data.filepath: print('EYES give --fix another file: the original stays'); return 2
         frame = bpy.context.scene.frame_current
-        m = e.repair()
-        bad = report(m, 'repaired: %s' % out)
+        e.spike = (0.0, None, None); m = e.repair()
+        bad = report(m, 'repaired: %s' % out, e.spike)
         bpy.context.scene.frame_set(frame); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), copy=True)
     if opt('--json'):
         with open(opt('--json'), 'w') as fh:

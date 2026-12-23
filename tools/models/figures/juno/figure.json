@@ -1,0 +1,37 @@
+{
+ "name": "Juno Halyard",
+ "base": "Ishizu Ishtar",
+ "prefix": "jh",
+ "skin": "d9a07a,ae7350",
+ "cut": [
+  "suit:800:.35:0:15:10:120.5",
+  "jack:900:1.15:0:63.6:117:146.8",
+  "boot:420:.85:0:22:0:44"
+ ],
+ "put": [
+  [
+   "outfit",
+   "jh_outfit",
+   "bodyJuno",
+   "clothes"
+  ],
+  [
+   "accessory",
+   "jh_gear",
+   "accessoryJuno",
+   "gear"
+  ],
+  [
+   "hair",
+   "jh_hair",
+   "hairJuno",
+   "hair"
+  ],
+  [
+   "face",
+   "jh_face",
+   "fleshJuno",
+   "face"
+  ]
+ ]
+}

@@ -27,6 +27,7 @@ PY = [
     'tools/models/test_blender_part.py',
     'tools/models/test_part_tools.py',
     'tools/models/test_seethrough.py',
+    'tools/models/test_figures.py',
     'tools/mod/test_fixture_layout.py',
     'tools/mod/test_winmm_exports.py',
     'tools/mod/test_infinity_pictures.py',
