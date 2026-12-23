@@ -13,8 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.72 (2026-12-23)
 
+- **Fixed: the game closed by itself in Edit Deck, Load Deck or when picking a deck for a duel** (#151, #152). The game had
+  room for 8,192 cards in its own tables and the newest cards went past that, so a deck with certain cards in it broke
+  the game. It has room for all of them now.
 - **Card switches**: Anime cards and More Cards become five switches in Settings → Singleplayer (and five settings for
   hosts). The cards the game never had come in four groups: **Legacy Boosters** and **Future Boosters** (printed cards,
   up to 5D's and from ZEXAL on) and **Legacy Episodes** and **Future Episodes** (cards only seen in the anime). **Anime
@@ -37,9 +40,6 @@ Older entries describe their release at the time. For current setup, use the [RE
   disk is sharp, and in motion his clothes hold: no leg through the coat, no gap at the shoulder, no pinched elbow. The card he
   draws sits between his fingers, and there is no gap between his hair and his face when he turns. His portrait and duel
   faces are close up and turned to you, like the game's own.
-- **Fixed: the game closed by itself in Edit Deck, Load Deck or when picking a deck for a duel** (#151, #152). The game had
-  room for 8,192 cards in its own tables and the newest cards went past that, so a deck with certain cards in it broke
-  the game. It has room for all of them now.
 - **Fixed**: with an Episodes group on and Anime Effects off, every duel's chat told you to restart the game although
   nothing had changed.
 - **A damaged deck file no longer stops the game from starting**: the launcher moves it to a `damaged-decks` folder beside
