@@ -71,6 +71,24 @@ painted costs both again.
 - **Small, reversible steps, with backups**: a copy of the file before each change; keep the old pieces in the file as backups
   (`dzbak …`) until the new ones are approved.
 
+## Before the next character
+
+What Dartz taught that saves the most time on the others (2026-12-23), in the order you meet it:
+
+1. **Fix the shared base first.** The 33 other characters stand on the same placeholder mannequin (`own:doll`). Make one starting file
+   from what works on Dartz (the hands, the joints, the sleeve's rings, the lining), try it on one very different character (a woman, a
+   child), then do the rest; otherwise the same faults are fixed 33 times. That file isn't made yet, and whether cards float off the
+   mannequin's hands as they did off Dartz's isn't checked.
+2. **Design for the three-quarter view.** The game's duel faces and most of its portraits are turned about a third to the side. From
+   there Dartz's missing nose, his eye set too far back and the hole in his hair showed; from the front they didn't. Look from 33
+   degrees, both sides, from the first rough shape.
+3. **Judge the face at the size it is played.** About 110 pixels wide in a duel: the eyes, the brows, the hair's outline and one shadow
+   carry the character, finer detail is lost. Look at the [duel faces](donors-and-figures.md#portraits-and-duel-faces) before
+   painting details.
+4. **Run the hardest poses on the rough model**, before any paint: [the list](checking.md#the-hardest-poses-first). A shape changed
+   after painting is painted twice.
+5. **Use the same duel for every live check**: [the recipe](checking.md#seeing-him-hurt).
+
 ## Glossary
 
 | Word | Meaning |

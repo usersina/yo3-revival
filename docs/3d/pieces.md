@@ -20,6 +20,23 @@ Every worked example is a Blender script in `tools/models/` that builds the piec
 The shared helper `blender_part.py` builds a mesh from game coordinates, weights chains and paints a picture. `build-parts.sh`
 (`task models:parts`) rebuilds the committed examples.
 
+## Clothes that hold in motion
+
+Learned rebuilding Dartz's clothes (2026-12-23). A coat that looks clean at rest fails in the cut-ins, always in one of these ways:
+
+- **The sleeve** narrows steadily from shoulder to cuff, with no waist at the elbow. One ring sits on the elbow (x 37.2) at half
+  `arm_01` and half `arm_02`; the ring before it (33.6) is all upper arm, the ring after it (39.7) all forearm. Check it with
+  [the sleeves in motion](checking.md#the-sleeves-in-motion).
+- **One piece runs well inside the next**: the sleeve 3 units into the cuff, and into the shoulder piece. Edges that only meet at rest
+  open in motion.
+- **A shoulder piece follows the sleeve under it**, not a rule: its rim's weights were solved over all the sets so that the arm neither
+  comes through nor leaves a gap.
+- **Cloth seen from behind needs its own faces, with their own points.** The game doesn't draw a face turned away, so a lining that
+  turns over in a raised arm is a hole. A reversed copy that shares its points is silently deleted by Blender.
+- **A cord or a chain** lying on the cloth takes its weights from the nearest point of that cloth, or it sinks in when he bends.
+- **Weld what touches** (same place, same weights) before the export: the wrist check reads an unwelded rim as open.
+- **Paint**: flat tones, fold wedges, ink on real edges only. An ink line across a joint folds into a knot when it bends.
+
 ## Motion of your own
 
 Any set's motion can be changed in Blender: an arm raised higher in a summon, a tilt of the head in the idle, the hips forward in an

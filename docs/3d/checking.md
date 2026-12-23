@@ -9,6 +9,7 @@ Each layer catches what the others can't. Run them in this order; don't call a l
 | [Check](#check) | broken rules: collections, names, weights, wrists, arm line, hands, the face's kind | the panel's Check; the export runs it |
 | [The part checks](#the-part-checks) | per exported piece: budgets, pictures, UVs, motion, the picker's frame | `task models:check -- PIECE.glb`; the export runs them |
 | [The eyes in motion](#the-eyes-in-motion) | an eyeball held off its place, wandering, or coming through the skin | `task models:eyes -- FILE.blend` |
+| [The sleeves in motion](#the-sleeves-in-motion) | a shoulder or elbow that collapses, a forearm that flares | `task models:sleeves -- FILE.blend` |
 | [Compare with game](#compare-with-game) | Blender showing something the game won't (a tool bug, a view leak) | `task models:match -- FILE.blend` |
 | [The see-through test](#the-see-through-test) | holes: the scene behind showing through the head or between pieces | `task models:seethrough` |
 | [Clipping](#clipping) | hands and forearms going into the head or torso in the game's motion | `tools/models/clipping.blender.py` |
@@ -40,7 +41,9 @@ What each complaint turned out to be:
 | A black slab beside the iris | The eye joints holding a mirrored left eye 1.3 units off | [Faces](faces.md#faces-that-move) |
 | White on the cheek beside the eye | The eyeball's outer edge through the skin, in motion only | [below](#the-eyes-in-motion) |
 | Skin-coloured blocks inside the eye | A ring of the eyeball mapped to the forehead, hidden on the game's own | [Faces](faces.md#how-the-games-faces-are-built) |
-| A twisted sleeve | The elbow's weights blended over too long a stretch | [The character file](character-file.md) |
+| A twisted sleeve | The elbow's weights blended over too long a stretch | [The sleeves in motion](#the-sleeves-in-motion) |
+| A sleeve that flares below the elbow | The sleeve thinner at the elbow than on both sides of it | [The sleeves in motion](#the-sleeves-in-motion) |
+| A dark gap in a sleeve or a cuff | Cloth that ends just short of the next piece, or whose turned-over side the game doesn't draw | [Clothes](pieces.md#clothes-that-hold-in-motion) |
 | A card drifting from the hand | A hand modelled sagging at the wrist | [The character file](character-file.md) |
 | A hole in the hair | Background between a front lock and the forehead | [Heads and hair](heads-and-hair.md) |
 
@@ -50,6 +53,24 @@ The character file's rules (`tools/models/charspec.py`, run by `charfile.blender
 `blender --background FILE.blend --python tools/models/charfile.blender.py`. It reads the design whatever view the file is in
 (before 2026-11-30, a Check in the Picker view measured the rig at the game's height and failed the sleeves). Fix every FAIL; read
 every WARN. A file whose `yo3_width` isn't 1.0 always warns ([why](limitations.md#quirks-to-know)).
+
+## The hardest poses first
+
+A few poses show most of the faults. Render them on the rough, unpainted model and again after each change of shape or weights:
+
+| Set and frame | What it strains |
+| --- | --- |
+| `attack_20d`, frame 22 | the arm straight up: the right shoulder at its narrowest, on Pegasus too |
+| `summon_20c`, frame 12 | turned away with an arm back: the left shoulder at its narrowest on Pegasus, the hair beside the face |
+| `damage_02b`, frame 64 | bent over when hurt: Dartz's left shoulder at its narrowest |
+| `h_invoke_10c`, frame 56 | an arm held out with a card: the elbow, the open cuff, the card in the hand |
+| `turncall_01_b`, frame 10 | the arms hanging, far from the T-pose: Dartz's first shoulders collapsed here |
+
+```bash
+task models:match -- FILE.blend --shots attack_20d@22,summon_20c@12,damage_02b@64,h_invoke_10c@56,turncall_01_b@10
+```
+
+They come first, not instead: the checks over all 53 sets still decide.
 
 ## The part checks
 
@@ -85,6 +106,26 @@ task models:eyes -- FILE.blend --fix REPAIRED.blend     # a repaired copy, measu
 Run it as soon as a face is rigged, and always after mirroring one. `--fix` repairs the joints' offset, the stray and the points
 coming through; look at the eyes close up afterwards. It works on the game's own files too (`task models:game`). A painted face has
 nothing to measure.
+
+## The sleeves in motion
+
+```bash
+task models:sleeves -- FILE.blend       # about 15 seconds; exit 1 on a FAIL
+```
+
+`tools/models/sleeves.blender.py` cuts each arm across at the same places in all 53 sets, six frames each, and says how much of its
+thickness at rest the narrowest cut keeps (left, right):
+
+| Place | Limit | Pegasus | Yami Yugi | Dartz before | Dartz now |
+| --- | --- | --- | --- | --- | --- |
+| `shoulder`: just past the joint | 75% | 80, 80 | 95, 96 | **69, 69** | 86, 81 |
+| `upper`: along the upper arm | 90% | 97, 94 | 99, 99 | 96, 95 | 97, 95 |
+| `elbow`: right after the joint | 75% | 100, 99 | 85, 76 | 99, 98 | 97, 97 |
+| `forearm` | 84% | 98, 99 | 98, 85 | 98, 98 | 100, 100 |
+| `waist`: thinner at the elbow, at rest, than on both sides | 6% | none, 2 | none | **8, 9** | none |
+
+The joint itself isn't judged: the game's own pinch there to a third. What reads as warped is a sleeve still pinched after the joint, or
+one that is thin at the elbow and thick on both sides, which looks like a flare once the arm bends. Works on the game's own files too.
 
 ## Compare with game
 
@@ -169,6 +210,24 @@ Rebuild, then a dev server and the headless client ([the designer's tools](../cu
 env -u YO3_VERSION cargo build --release -p yo3-server -p yo3-launcher -p yo3-engine && env -u YO3_VERSION tools/mod/build.sh
 task dev:server
 ```
+
+### Seeing him hurt
+
+The hurt scene depends on how much he loses and how often he has lost it ([the moments](pieces.md#bones-and-animation-of-your-own)):
+under 1,000 only his line shows; 2,000 or more plays `damage_01` the first time, then every 4th; damage to 0 always plays. So record
+**the first big hit**. On Dartz (2026-12-23) a direct attack for 3,000 played it and the second one didn't; four burn spells of 500
+to 1,000 played none, though by that rule the first 1,000 should have (not explained). The portrait beside the LP stayed neutral.
+
+```bash
+task dev:server -- -- --duel-lp 8000 --duel-time 0,0 --duel-check \
+  --duel-field 0:mzone:4007,0:mzone:4007,0:mzone:4007,0:mzone:5594
+```
+
+Three Blue-Eyes White Dragons and Spell Canceller on your side: without the last, his Dark Hole or Raigeki clears them. Then:
+
+1. Wait until the cards are dealt (a click before that is lost). If you go first, end the turn: no attack is allowed on turn 1.
+2. Attack his monster with Spell Canceller, which also draws out a trap, then with a dragon if the monster still stands.
+3. Start recording, attack directly with a dragon and answer **Yes** to "Attack your opponent directly?".
 
 ## The tools' own tests
 

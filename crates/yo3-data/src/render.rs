@@ -342,6 +342,8 @@ pub struct View {
     pub set: Option<usize>,
     pub centre: [f32; 2],
     pub height: f32,
+    /// How far the figure is turned about its own middle, in degrees: towards the picture's left above 0, from the front at 0.
+    pub turn: f32,
     pub width_px: usize,
     pub height_px: usize,
 }
@@ -378,7 +380,11 @@ type Projection<'a> = &'a dyn Fn([f32; 3]) -> (f32, f32, f32, f32);
 fn layers(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View) -> Layers {
     let (w, h) = (view.width_px, view.height_px);
     let scale = h as f32 / view.height;
-    let project = |p: [f32; 3]| ((p[0] - view.centre[0]) * scale + w as f32 / 2.0, (view.centre[1] - p[1]) * scale + h as f32 / 2.0, p[2], 1.0);
+    let (sin, cos) = view.turn.to_radians().sin_cos();
+    let project = |p: [f32; 3]| {
+        let (x, z) = (p[0] * cos + p[2] * sin, p[2] * cos - p[0] * sin);
+        ((x - view.centre[0]) * scale + w as f32 / 2.0, (view.centre[1] - p[1]) * scale + h as f32 / 2.0, z, 1.0)
+    };
     layers_with(model, textures, view.set, None, (w, h), (false, false, 1.0), &project)
 }
 
@@ -567,7 +573,7 @@ fn outline_mask(l: &Layers, w: usize, h: usize, radius: usize) -> Vec<bool> {
 /// from its position, 0-1 each way; the figure's edge pixels blend into it), with `view.outline` pixels of dark line
 /// along the silhouette and where parts overlap.
 pub fn smooth(model: &Model, textures: &dyn Fn(&str) -> Option<Vec<u8>>, view: &View, factor: usize, background: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> {
-    let big = View { outline: 0.0, set: view.set, centre: view.centre, height: view.height, width_px: view.width_px * factor, height_px: view.height_px * factor };
+    let big = View { outline: 0.0, set: view.set, centre: view.centre, height: view.height, turn: view.turn, width_px: view.width_px * factor, height_px: view.height_px * factor };
     let layers = layers(model, textures, &big);
     downsample(layers, (big.width_px, big.height_px), view.outline, (view.width_px, view.height_px), factor, background)
 }

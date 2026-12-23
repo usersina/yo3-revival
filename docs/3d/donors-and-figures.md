@@ -80,6 +80,7 @@ check the list before modelling something the game has.
 | `skin=0\|1\|2` | Skin tone: default, pale, tan |
 | `eyes=me0300` | The eyes' texture |
 | `faces=pose` | An own face's duel faces pose its joints even where it has expression textures |
+| `portrait=close` | [Portrait and duel faces](#portraits-and-duel-faces) framed as the game's own |
 | `motion=a\|b\|bake\|none` | Cape, skirt, collar and hair motion: the game's keys plus the baked swing where the game has none (`a`, the default), the baked swing everywhere (`bake`), or none |
 | `set=dartz` | A whole character set of player items ([below](#player-items-and-character-sets)) |
 
@@ -131,8 +132,26 @@ textures, or has its joints posed ([faces](faces.md#expressions)).
 
 | File | Size | What |
 | --- | --- | --- |
-| `npcsel0NN.png` | 512×512, transparent | The picker's portrait: a bust in the lower two thirds, cut at the chest |
+| `npcsel0NN.png` | 512×512, transparent | Kaiba Corporation's portrait: a bust, cut at the chest. The screen's script can load it, but the 3D model stands there; not seen shown live (2026-12-23) |
 | `np0NNf0.png` to `f4.png` | 128×128 | The duel faces: 0 neutral, 1 confident smile, 2 angry, 3 shocked or hurt, 4 eyes closed (smug or laughing). Same tight head-and-shoulders framing in all five, on a gradient |
+
+**Put `portrait=close` in the figure line** for a finished character: it frames the rendered pictures as the game frames its own
+(twelve of its faces and eight of its portraits read against a ruler, 2026-12-23; asked for by the owner; Dartz has it, the other custom
+characters not yet):
+
+| | The game's own | Without it | `portrait=close` (Dartz) |
+| --- | --- | --- | --- |
+| Angle | three quarters to the picture's left, towards the player (Jack's and Kaiba's portraits nearly front) | from the front | turned 33 degrees the same way |
+| Duel face: height of the eyes, of 128 px | 52 to 66 | 62 | 62 |
+| Duel face: height of the chin | 95 to 115 | 86 | 107 |
+| Duel face: the hair | cut off at the top | all of it, with room round it | cut off at the top |
+| Duel face: background | wine red to orange | dusk blue | wine red to orange |
+| Portrait: rows drawn, of 512 | 47 to 431, cut flat at the chest or waist | 84 to the bottom | 47 to 431 |
+| Portrait: height of the eyes | 128 to 238 | 192 | 175 |
+
+The numbers are `CLOSE_FACE` and `CLOSE_PORTRAIT` in `crates/yo3-data/src/figure.rs`; the window is one for all, set on Dartz's head.
+**Not done yet:** a child, a very tall character or big hair needs the window to follow the head's own place and size; build that before
+the second character uses it.
 
 Run `cargo run -p yo3-data --example figure_portraits` to render the current ones for comparison. Details:
 [Art](../custom-npcs.md#art).

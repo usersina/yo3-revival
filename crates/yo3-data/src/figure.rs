@@ -101,6 +101,9 @@ pub struct Figure {
     /// `faces=pose`: an own face's duel faces pose its face joints even where the part brings expression textures
     /// ([`own_expression`]).
     pub pose_faces: bool,
+    /// `portrait=close`: the portrait and the duel faces are framed as the game's own characters' are ([`CLOSE_FACE`],
+    /// [`CLOSE_PORTRAIT`]) instead of from the front and further off.
+    pub close: bool,
     /// `hands=own`: the figure's parts bring their own hands (a whole body such as the doll), so the donor's janken hands go:
     /// its fist, open hand and scissors (`opt11_goo_LShape`...), which the animations switch between, sit at the donor's
     /// wrists and would float beside or sink into a body of other proportions. The cards in hand stay.
@@ -135,7 +138,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
     let (mut parts, mut motion, mut scale, mut width, mut skin, mut eyes, mut disk) = (vec![], Some('a'), 1.0f32, 1.0f32, None, None, None);
     let mut swing = crate::bake::Swing::Fill;
     let mut head = 1.0f32;
-    let mut pose_faces = false;
+    let (mut pose_faces, mut close) = (false, false);
     let mut own_hands = false;
     let mut hands = None;
     for item in list.split(',') {
@@ -151,6 +154,11 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         if let Some(v) = item.strip_prefix("faces=") {
             if v != "pose" { return Err(format!("faces={v:?} (pose)")) }
             pose_faces = true;
+            continue;
+        }
+        if let Some(v) = item.strip_prefix("portrait=") {
+            if v != "close" { return Err(format!("portrait={v:?} (close)")) }
+            close = true;
             continue;
         }
         if let Some(v) = item.strip_prefix("skin=") {
@@ -203,7 +211,7 @@ pub fn parse_figure(figure: &str) -> Result<Figure, String> {
         parts.push(Part { model: model.into(), texture: texture.map(Into::into), tint });
     }
     if parts.is_empty() { return Err("a figure with no parts".into()) }
-    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width, pose_faces, own_hands, hands })
+    Ok(Figure { parts, skin, eyes, motion, swing, disk, head, scale, width, pose_faces, close, own_hands, hands })
 }
 
 fn frame_names(frame: &Frame, out: &mut HashSet<Name>) {
@@ -1033,15 +1041,25 @@ fn eye_texture(read: &impl Fn(&str) -> Option<Vec<u8>>, face: &str) -> Option<St
     })
 }
 
-/// How [`render_with`] frames a picture: the window `(centre y, height)`, its size in px, the supersampling and the outline width.
-struct Shot { window: (f32, f32), size: usize, factor: usize, outline: f32 }
+/// How [`render_with`] frames a picture: the window `(centre x, centre y, height)`, how far the figure is turned (degrees, to the
+/// picture's left), its size in px, the supersampling, the outline width and the rows drawn (the others stay empty).
+struct Shot { window: (f32, f32, f32), turn: f32, size: usize, factor: usize, outline: f32, rows: std::ops::Range<usize> }
 
-/// Renders `figure` in the picker's standing pose: a square picture `size` px wide of the window `(centre y, height)` in the
+/// The game's own duel faces (`data/face/np###f0.png`, twelve read against a ruler 2026-12-23): the character three quarters to the
+/// picture's left, towards the player, filling it; the eyes about 60 of 128 px down (52 to 66), the chin at 95 to 115, the
+/// top of the hair cut off. As a window on the figure, and the turn.
+const CLOSE_FACE: ((f32, f32, f32), f32) = ((-3.4, 155.2, 26.5), 33.0);
+/// The game's own Kaiba Corporation portraits (`npcsel###.png`, eight of those that are not "coming soon"): mostly turned the
+/// same way, the eyes 128 to 238 of 512 px down; nothing above row 47 or from row 432 down ([`CLOSE_ROWS`]).
+const CLOSE_PORTRAIT: ((f32, f32, f32), f32) = ((4.0, 146.0, 62.0), 33.0);
+const CLOSE_ROWS: std::ops::Range<usize> = 47..432;
+
+/// Renders `figure` in the picker's standing pose: a square picture `size` px wide of the shot's window in the
 /// donor's units (scaled with the figure's height), at `factor` times supersampling, the mouth and brows posed for expression
 /// `look` (see [`express`]) when `pose` says so or the figure wears a woman's part: a woman's game face has one mouth, an own face
 /// without a texture for the expression has its face joints posed; a man's game face is swapped for another instead.
 fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure, shot: Shot, look: usize, pose: bool, background: &dyn Fn(f32, f32) -> [u8; 4]) -> Result<Vec<u8>, String> {
-    let Shot { window, size, factor, outline } = shot;
+    let Shot { window, turn, size, factor, outline, rows } = shot;
     let (built, textures) = compose(donor, read, figure)?;
     let mut model = Model::parse(&built)?;
     neutral_pose(&mut model, read, figure);
@@ -1049,11 +1067,15 @@ fn render_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &F
     if pose || figure.parts.iter().any(|p| p.model.starts_with('f')) { express(&mut model, look, own) }
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
     let s = figure.scale;
-    let view = crate::render::View { outline, set: Some(46), centre: [0.0, window.0 * s], height: window.1 * s, width_px: size, height_px: size };
-    Ok(crate::render::png(size, size, &crate::render::smooth(&model, &tex, &view, factor, background)))
+    let view = crate::render::View { outline, set: Some(46), centre: [window.0 * s, window.1 * s], height: window.2 * s, turn, width_px: size, height_px: size };
+    let mut px = crate::render::smooth(&model, &tex, &view, factor, background);
+    for y in (0..size).filter(|y| !rows.contains(y)) { px[y * size * 4..(y + 1) * size * 4].fill(0) }
+    Ok(crate::render::png(size, size, &px))
 }
 
 fn dusk(_: f32, y: f32) -> [u8; 4] { [(70.0 + 60.0 * y) as u8, (60.0 + 30.0 * y) as u8, (110.0 - 30.0 * y) as u8, 255] }
+/// The background of the game's own duel faces: wine red at the top to orange at the bottom.
+fn ember(_: f32, y: f32) -> [u8; 4] { [(135.0 + 59.0 * y) as u8, (42.0 + 33.0 * y) as u8, (64.0 - 42.0 * y) as u8, 255] }
 
 /// One of a figure's five duel faces (`k` 0 neutral, 1 happy, 2 angry, 3 hurt, 4 eyes shut): a square `size` px wide, on a
 /// dusk gradient, head and shoulders. [`portraits`] makes them at 128.
@@ -1081,7 +1103,9 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
         }
         None => (figure.clone(), false),
     };
-    render_with(donor, read, &f, Shot { window: (155.0, 48.0), size, factor: if size > 200 { 2 } else { 3 }, outline: if size > 200 { 2.0 } else { 1.0 } }, k, pose, &dusk)
+    let (window, turn) = if figure.close { CLOSE_FACE } else { ((0.0, 155.0, 48.0), 0.0) };
+    let shot = Shot { window, turn, size, factor: if size > 200 { 2 } else { 3 }, outline: if size > 200 { 2.0 } else { 1.0 }, rows: 0..size };
+    render_with(donor, read, &f, shot, k, pose, if figure.close { &ember } else { &dusk })
 }
 
 /// A figure's Kaiba Corporation portrait (512x512, on transparency, head and chest) and its five duel faces (128x128 on
@@ -1089,7 +1113,8 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
 /// and clothes are the figure's, whatever its height: the window is its own height's.
 pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
     // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
-    let portrait = render_with(donor, read, figure, Shot { window: (146.0, 76.0), size: 512, factor: 2, outline: 2.4 }, 0, false, &|_, _| [0, 0, 0, 0])?;
+    let ((window, turn), rows) = if figure.close { (CLOSE_PORTRAIT, CLOSE_ROWS) } else { (((0.0, 146.0, 76.0), 0.0), 0..512) };
+    let portrait = render_with(donor, read, figure, Shot { window, turn, size: 512, factor: 2, outline: 2.4, rows }, 0, false, &|_, _| [0, 0, 0, 0])?;
     let faces = (0..5).map(|k| face_picture(donor, read, figure, k, 128)).collect::<Result<Vec<_>, _>>()?;
     Ok((portrait, faces))
 }

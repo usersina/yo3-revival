@@ -228,6 +228,9 @@ tasks:
   models:eyes:
     desc: "A character's eyeballs over the game's 53 animations against Pegasus and Yami Yugi: held in place, how far they stray, through the skin or not; --fix OUT.blend writes a repaired copy: task models:eyes -- FILE.blend (docs/3d/checking.md)"
     cmds: ['blender --background {{index (splitList " " .CLI_ARGS) 0}} --python tools/models/eyes.blender.py -- {{.CLI_ARGS}}']
+  models:sleeves:
+    desc: "How a character's arms keep their shape over the game's 53 animations against Pegasus and Yami Yugi: shoulder, elbow, forearm, no waist at the elbow: task models:sleeves -- FILE.blend (docs/3d/checking.md)"
+    cmds: ['blender --background {{index (splitList " " .CLI_ARGS) 0}} --python tools/models/sleeves.blender.py -- {{.CLI_ARGS}}']
   models:character:
     desc: "A whole character from its Blender file (the source of truth): check, export, check each piece, install, preview, the match with Blender; changes nothing in the design: task models:character -- FILE.blend [--dry-run] (docs/3d/README.md, The character file)"
     cmds: ['python3 tools/models/character.py {{.CLI_ARGS}}']

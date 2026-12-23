@@ -117,16 +117,30 @@ was redone against the anime's production line art (full figure and expression s
 - **Hands**: turned up at the wrist to lie as the game's do (fist 8.5 degrees, scissors 17.5, open 13), the straight fingers bent back
   down at the knuckles (12 and 28). Before, a held card floated 0.7 above the back of his fingers; now it lies under them, 0.13 away.
 - **Sleeves, measured against Pegasus**: the top of the upper arm had collapsed just past the shoulder piece (7.7 thick in motion where his
-  is 9.9), now 9.4; it stays tucked under the shoulder piece, or it breaks the blue trim when the arm drops. The elbow is his: one ring
-  at half and half, the rest rigid. No ink lines on the sleeve: with the elbow bent 90 degrees they met and looked like a wrung cloth.
+  is 9.9). Both the shoulder piece and the sleeve were made again since ([below](#the-clothes-made-again-clean-2026-12-23)). No ink lines on the sleeve: with the elbow bent 90 degrees they met and looked like a wrung cloth.
 - **Hair behind the front locks**: each front lock hung alone, so from the side the background showed between it and his face. Pegasus has an inner
   layer there. Dartz now has one too: 48 faces in the inner hair colour, from the back of each lock to the side of the head and up to the hairline.
 - **Nose**: the shadow on his left as it was, and a faint, narrow shade on the lit side, so it does not vanish when he turns. Dark lines down
   the bridge were tried and dropped by the owner.
 
-## Still open
+## The clothes, made again clean (2026-12-23)
 
-- A thigh still meets the front panel in the deepest lunge (`draw_00c`), for part of the move.
-- A thin dark line at the disk's bracelet, inside the left cuff.
+The shoulder pieces broke into spikes when an arm moved, knees came through the coat when he was hurt, and the paint of the duel disk and
+the clothes was blurred. The clothes are now built as separate clean pieces; the coat, torso and panel kept their shape.
+
+- **Shoulder pieces and sleeves**: new, twelve-sided, the sleeve set into the arm opening; the pieces' weights solved over all the sets.
+  The elbow is Pegasus's again: the first version had a waist there (12% thinner than the arm beside it) that the owner saw as warping.
+- **Cuffs** narrower, with the blue plate framed; the sleeves run on inside them, the left one under the disk's bracelet, which
+  removed the dark line there.
+- **Lining** below the arm has back faces of its own. See-through fell from 4.1 to 0.02 pixels in a thousand.
+- **Legs**: none through the coat, panel, sash or shirt in 2,403 poses.
+- **Cord** thicker, purple, weighted from the shirt under it. **Collar** with its two framed plates. **Boots** with straps and a sole.
+- **Duel disk** in flat tones with ink on its real edges; **temples** without ragged shading.
+- 3,060 points, about 5,200 triangles in one material (5,700 in two before). `dartz-before-clean-clothes.blend` is the file before;
+  the replaced meshes stay inside as `dzbak …`.
+- **Portrait and duel faces**: close and turned to the player as the game's own (`portrait=close`), where he stood small and front-on.
+- Seen in the real client 2026-12-23: the picker, the talk, the duel's opening, his portrait beside the LP, and the hurt scene of a
+  3,000 hit ([how](checking.md#seeing-him-hurt)).
+- Not his: the background standing empty for a moment before his first summon. Kaiba's does the same, while the game loads the card.
 
 The rest is in the [backlog](https://github.com/usersina/yo3-revival/issues/138) ("3D characters: the full rigging system").

@@ -45,11 +45,11 @@ fn main() {
         let model = Model::parse(&built).unwrap();
         let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone()).or_else(|| read(&format!("data/model/{f}")));
         let view = if let Some((x, y, h)) = window {
-            render::View { outline: 0.0, set, centre: [x, y], height: h, width_px: cw, height_px: ch }
+            render::View { outline: 0.0, set, centre: [x, y], height: h, turn: 0.0, width_px: cw, height_px: ch }
         } else if head {
-            render::View { outline: 0.0, set, centre: [0.0, if std::env::var_os("YO3_SHEET_BIG").is_some() { 160.0 } else { 152.0 }], height: if std::env::var_os("YO3_SHEET_BIG").is_some() { 34.0 } else { 56.0 }, width_px: cw, height_px: ch }
+            render::View { outline: 0.0, set, centre: [0.0, if std::env::var_os("YO3_SHEET_BIG").is_some() { 160.0 } else { 152.0 }], height: if std::env::var_os("YO3_SHEET_BIG").is_some() { 34.0 } else { 56.0 }, turn: 0.0, width_px: cw, height_px: ch }
         } else {
-            render::View { outline: 0.0, set, centre: [0.0, 88.0], height: 190.0, width_px: cw, height_px: ch }
+            render::View { outline: 0.0, set, centre: [0.0, 88.0], height: 190.0, turn: 0.0, width_px: cw, height_px: ch }
         };
         let img = render::front(&model, &tex, &view, |_, y| { let g = (50.0 + 40.0 * y) as u8; [g, g, g + 20, 255] });
         for y in 0..ch { sheet[((i / cols * ch + y) * sw + (i % cols) * cw) * 4..][..cw * 4].copy_from_slice(&img[y * cw * 4..][..cw * 4]) }

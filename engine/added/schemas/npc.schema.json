@@ -13,7 +13,7 @@
   "help": {"type": "string", "description": "The Kaiba Corporation screen's text about them."},
   "series": {"enum": [0, 1, 2], "description": "The tab: 0 Yu-Gi-Oh!, 1 GX, 2 5D's."},
   "body": {"type": "integer", "minimum": 0, "maximum": 24, "description": "The game NPC whose skeleton and animations it moves with."},
-  "figure": {"type": "string", "pattern": "^(mannequin|avatar:.+)$", "description": "What it wears on that skeleton: `mannequin`, or `avatar:` parts and options (`own:PART`, `set=NAME`, `disk=`, `hands=`, `scale=`, `width=`); docs/3d/game-model.md. `task models:install` changes it."},
+  "figure": {"type": "string", "pattern": "^(mannequin|avatar:.+)$", "description": "What it wears on that skeleton: `mannequin`, or `avatar:` parts and options (`own:PART`, `set=NAME`, `disk=`, `hands=`, `scale=`, `width=`, `portrait=close`); docs/3d/game-model.md. `task models:install` changes it."},
   "cutin_bg": {"type": "integer", "minimum": 1, "maximum": 10, "description": "The duel cut-in's background, data/gfx/cutin_bg_npc01.swf to 10; absent: the body's."},
   "ace": {"$ref": "#/$defs/card", "description": "Its ace monster, by card name: the client plays the ace's own summon and attack cut-ins (one of its decks must hold it)."},
   "trump": {"$ref": "#/$defs/card", "description": "Its trump card, by card name: the client plays its own activation cut-in (one of its decks must hold it)."},

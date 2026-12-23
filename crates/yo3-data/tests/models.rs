@@ -151,7 +151,7 @@ fn a_composed_figure_renders_a_front_view_with_its_head_above_its_shoulders() {
     let (built, textures) = figure::compose(&donor, &read, &figure::parse_figure("avatar:mh001+mh0100,mf001,mb001+mb0010").unwrap()).unwrap();
     let model = Model::parse(&built).unwrap();
     let tex = |f: &str| textures.iter().find(|(n, _)| n == f).map(|(_, b)| b.clone());
-    let view = render::View { outline: 0.0, set: Some(46), centre: [0.0, 88.0], height: 190.0, width_px: 90, height_px: 180 };
+    let view = render::View { outline: 0.0, set: Some(46), centre: [0.0, 88.0], height: 190.0, turn: 0.0, width_px: 90, height_px: 180 };
     let img = render::front(&model, &tex, &view, |_, _| [0, 0, 0, 0]);
     let covered = |row: usize| img[row * 90 * 4..][..90 * 4].chunks(4).filter(|p| p[3] != 0).count();
     assert!(covered(15) > 5, "a head near the top");
@@ -229,6 +229,39 @@ fn a_figures_portrait_and_duel_faces_are_rendered_from_it() {
         std::fs::write(dir.join("portrait.png"), &portrait).unwrap();
         for (k, p) in faces.iter().enumerate() { std::fs::write(dir.join(format!("face{k}.png")), p).unwrap() }
     }
+}
+
+/// `portrait=close` frames a character as the game frames its own (read off `np###f0.png` and `npcsel###.png` 2026-12-23): the head fills a
+/// duel face, on the game's wine red to orange, the hair cut off at the top; the portrait is empty above row 47 and from row 432 down.
+#[test]
+fn a_close_portrait_is_framed_as_the_games_own() {
+    use yo3_data::figure;
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let donor = read("data/model/np005.mdl").unwrap();
+    let decode = |png: &[u8]| {
+        let mut d = png::Decoder::new(png);
+        d.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+        let mut r = d.read_info().unwrap();
+        let mut px = vec![0; r.output_buffer_size()];
+        r.next_frame(&mut px).unwrap();
+        px
+    };
+    assert!(figure::parse_figure("avatar:mh081,portrait=far").is_err());
+    // How many pixels of a face are the figure: the ones that are not the background of an empty column's row.
+    let filled = |face: &[u8]| {
+        let near = |a: &[u8], b: [f32; 3]| (0..3).all(|c| (a[c] as f32 - b[c]).abs() < 6.0);
+        (0..128 * 128).filter(|i| { let y = (i / 128) as f32 / 128.0; !near(&face[i * 4..], [135.0 + 59.0 * y, 42.0 + 33.0 * y, 64.0 - 42.0 * y]) }).count() as f32 / 16384.0
+    };
+    let game_fill = filled(&decode(&read("data/face/np005f0.png").unwrap()));
+    let f = figure::parse_figure("avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,portrait=close").unwrap();
+    let (portrait, faces) = figure::portraits(&donor, &read, &f).unwrap();
+    let ours = filled(&decode(&faces[0]));
+    assert!((ours - game_fill).abs() < 0.15, "Dartz fills {ours:.2} of his face's picture, Pegasus {game_fill:.2}");
+    let px = decode(&portrait);
+    let row = |y: usize| px[y * 512 * 4..(y + 1) * 512 * 4].chunks(4).filter(|p| p[3] > 0).count();
+    assert!((0..47).chain(432..512).all(|y| row(y) == 0), "nothing outside the game's rows");
+    assert!(row(48) > 0 && row(431) > 200, "cut at the hair and at the chest: {} {}", row(48), row(431));
 }
 
 #[test]
