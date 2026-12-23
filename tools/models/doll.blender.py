@@ -31,6 +31,8 @@ The steps, as they were made with Blender's MCP and checked against the preview 
 7. Dressed, in the same paint, in the "Artwork not found" card's shirt: a blue T-shirt printed KAIBA KORPORATION /
    MISSING ART DEPARTMENT (tools/models/doll-shirt.py, run first: Pillow and the Noto Sans fonts), each texel's place on
    the body baked first (position and normal), the print laid on the chest's front.
+8. Its arms weighted by the profile Mai and Pegasus share, its hands bent up at the knuckles under the held card
+   (tools/models/doll-base.blender.py, which also brings an older file made from the doll up to date).
 """
 import os, sys, math
 import bpy
@@ -56,10 +58,11 @@ GESTURES = {'goo': ('opt11_goo_L', 'opt12_goo_R'), 'choki': ('opt13_choki_L', 'o
 FIST = {1: (40, 40, 30), 2: (70, 95, 70), 3: (70, 95, 70), 4: (70, 95, 70), 5: (70, 95, 70)}
 # The open hand as the game holds its own: straight, the fingers together and flat (MakeHuman's rest droops them about 30
 # degrees and spreads them, and a card the game places at its open hand's fingers floated above ours, live 2026-11-29).
-PAR = {1: (-18, 0, 0), 2: (-26, -12, -6), 3: (-26, -12, -6), 4: (-26, -12, -6), 5: (-26, -12, -6)}
-CURLS = {'goo': FIST, 'choki': {**FIST, 2: PAR[2], 3: PAR[3]}, 'par': PAR}  # checked in Blender: a closed fist, the thumb across
-# Each finger's first joint turned about its own Z (degrees): the fingers together (the open hand) or the scissors' V
-SPREAD = {'par': {2: -6, 3: -2, 4: 2, 5: 6}, 'choki': {2: 5, 3: -5}}
+PAR = {1: (0, 10, 5), 2: (-26, -12, -6), 3: (-26, -12, -6), 4: (-26, -12, -6), 5: (-26, -12, -6)}
+# the scissors hand holds the card: two fingers together, the thumb out beside them, as the game's (an open V let the card show between)
+CURLS = {'goo': FIST, 'choki': {**FIST, 1: (5, 15, 10), 2: PAR[2], 3: PAR[3]}, 'par': PAR}
+# Each finger's first joint turned about its own Z (degrees): the fingers lie together, as Mai's and Pegasus' do
+SPREAD = {'par': {2: -20, 3: -6, 4: 8, 5: 22}, 'choki': {2: -19, 3: 4}}
 CHEST_HALF, CHEST_Z = 11.0, (105.0, 146.0)  # the chest's middle (game units), weighted to the spine only
 # A mannequin's white-grey, painted as the game paints skin: two hard-edged tones and line work, with the default avatar's
 # contrast between them (mf0000.png's lit 248,202,167 against shade 195,150,117, about 1.27 in brightness). The client
@@ -74,7 +77,7 @@ ARM_FADE = (112.0, 136.0)  # and the height over which it does: a narrow band (1
                            # shoulder's top and a dent down the chest's side when the arm swung (live 2026-11-29)
 # The game's hands: the open hand 15.2 long, 9.7 across the fingers, 4.9 thick; about 300-450 triangles, plain shapes
 # that still read at a cut-in's size. MakeHuman's were 19.3 x 13.4 x 7.3 and 900 triangles of thin fingers.
-HAND_SCALE = (0.8, 0.74, 0.8)  # along the arm, across the fingers (depth), thickness (height)
+HAND_SCALE = (0.75, 0.86, 0.85)  # along the arm, across the fingers (depth), thickness (height)
 HAND_TRIANGLES = 420
 # The key light the paint is baked from: front, from the viewer's left and above, so the shade shows in the cut-ins
 # (under the jaw, down the neck, the arms' undersides), as the default avatar's does; no fill (it flattened the paint).
@@ -638,6 +641,13 @@ def make_hands(body, copies, rig):
     return made
 
 
+def as_the_game():
+    """doll-base.blender.py: what every character started from the doll keeps."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('doll_base', os.path.join(ROOT, 'tools', 'models', 'doll-base.blender.py'))
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module); return module
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     import subprocess
@@ -656,6 +666,9 @@ def main():
     skin(human, rig)
     paint(human)
     hands = make_hands(human, copies, rig)
+    base = as_the_game()                # the arms weighted and the hands bent as the game's own (after the paint: it moves nothing the picture shows)
+    base.arms(human)
+    for h in hands: base.bend(h)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'doll.blend'))
     select_only(human)
     for h in hands:

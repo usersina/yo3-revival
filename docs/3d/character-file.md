@@ -77,7 +77,7 @@ stretched into a tube and the cuff twisted with every gesture.
 | Region (the left side; the right mirrors it on `R_`) | Joints |
 | --- | --- |
 | Chest's middle (\|x\| under 11) | `upper_01`, `upper_02` only: never an arm or shoulder joint |
-| Shoulder, from the neck out to about 18 units | blends `upper_02` → `L_shoulder` + `L_shoulder_exp` → `L_arm_01` (at 10 units mostly `L_shoulder`, at 13 mostly `L_shoulder_exp`, from 19 on `L_arm_01`). Under the arm the chest's side stays on `upper_02` |
+| Shoulder, from the neck out to about 18 units | blends `upper_02` → `L_shoulder` → `L_arm_01`, as Mai's and Pegasus' do: half `upper_02` at 8 units, nearly all `L_shoulder` at 12.5, half `L_arm_01` at 15.5, all of it from 18.5. Under the arm the chest's side stays on `upper_02` to 12.5 (the tables: `tools/models/doll-base.blender.py`) |
 | Upper arm, to the elbow (37.5) | `L_arm_01`, then one ring at half `L_arm_01` and half `L_arm_02` at the elbow, as the game's Pegasus. Keep ink lines off the inside of the elbow: they meet when it bends |
 | Forearm and cuff, to the wrist | `L_arm_02` alone. **Nothing on `L_hand`** |
 | Above the shoulders (collar, neck) | `neck`, `neck_face`. **No `neck` or head weight past 16 units out** |
@@ -92,14 +92,16 @@ In the `hands` collection, six meshes named exactly as the game names them:
 | Mesh | Shape | Side |
 | --- | --- | --- |
 | `opt11_goo_L`, `opt12_goo_R` | fist | left, right |
-| `opt13_choki_L`, `opt14_choki_R` | scissors (two fingers in a V) | left, right |
-| `opt15_par_L`, `opt16_par_R` | open hand: straight, fingers together and flat | left, right |
+| `opt13_choki_L`, `opt14_choki_R` | scissors: two fingers **together**, the thumb out beside them | left, right |
+| `opt15_par_L`, `opt16_par_R` | open hand: straight, fingers together and flat, the thumb a little out | left, right |
 
 - Model each over the game's own (`REF_opt11_goo_L`…), at the wrist. Same place, same size (about 15 long and 10 across), same
   pose: the cards are placed for those shapes.
 - **The scissors hand holds the cards**: a drawn or played card lies under its two straight fingers, on the palm's side. Check it with
   `REF_opt01_tefuda_omote` shown: the card touches the fingers from below and nothing cuts it. A hand that sags at the wrist leaves
   the card floating over the back of the fingers (Dartz's did, by about 3 units at the fingertips).
+- **The mannequin's hands already do all this** (2026-12-23): start from them and only paint. A file begun before then: replace its six
+  hands with the mannequin's, or run `tools/models/doll-base.blender.py`, which bends the old ones under the card and weights its arms.
 - Each is rigid: one vertex group, `L_hand` (or `R_hand`), weight 1 everywhere.
 - Paint them in the face's skin, with the face's two tones (the face must match them, not the other way round:
   [painting](painting.md#skin)). About 300 to 450 triangles each.
