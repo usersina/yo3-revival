@@ -321,6 +321,9 @@ time to be running at the start (a Championship the server missed by more than a
   Draw Phase: against the computer and between players, not in events or the Ultimate Match. One setting since the release
   after v0.1.63: `destiny-draw-players` is gone, and a server that had it on starts with `destiny-draw` on.
   [Playing](playing.md#destiny-draw).
+- **Presents.** Players can send each other cards and BP ([playing](playing.md)), up to 20 cards and 2,000 BP a day
+  each, and not between linked accounts. Every present is in `yo3 audit` as `player-present`, with both players' counts before and
+  after. `yo3 set presents off` turns them off.
 - **Debug duels.** `yo3 set debug-duels on` (a [live setting](guide.md#live-settings), off by default, at the next
   duel) lets admins (the Admin role, or a key account on Desktop's own server) type `!dev` commands in NPC duels: any card
   anywhere, summons, LP, draws, the board as a `--duel-field` line. Such a duel counts for nothing unless

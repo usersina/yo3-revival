@@ -2879,7 +2879,7 @@ Stop finding missing fields one crash at a time.
       `server.db` (once `data/rentals.json`). Live: Yugi lent two cards to Kaiba, both trunks changed, a restart kept it and the term's end
       gave the cards back with both online. Not seen live: a Deck rental (three lists); the client has no early return
 - [x] Presents between players: not possible, the client has no way to send one. PresentWindow only asks for the next
-      present (`0x2775`); no screen builds a send request (docs/protocol.md, "No presents between players"). Cards
+      present (`0x2775`); no screen builds a send request (docs/protocol.md, "Presents between players"). Cards
       move between players by trade and rental, both done
 - **Exit:** create a player, open packs, build a deck, restart the server, everything is still there
 

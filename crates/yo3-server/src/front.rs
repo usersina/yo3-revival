@@ -1023,6 +1023,8 @@ fn next_duel_id(last: u32, track: Option<u32>) -> u32 {
 #[derive(Default)]
 pub struct Hub {
     next_id: u64,
+    /// The present screen's answered sends (#136).
+    present_receipts: presents::Receipts,
     online: HashMap<u64, Online>,
     /// The last join_id (0x1785) and duel_id (0x17AD) handed out.
     last_join: u32,

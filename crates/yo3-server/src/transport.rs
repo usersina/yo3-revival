@@ -358,6 +358,15 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                             tls.write_all(body.as_bytes()).await?;
                             return tls.shutdown().await;
                         }
+                        // The present screen (#136, front/presents.rs): the player's cards, and a present checked or sent.
+                        if let Some(route) = path.strip_prefix(PRESENT_PATH) {
+                            let (route, query) = route.split_once('?').unwrap_or((route, ""));
+                            let (status, body) = present_route(&world, &hub, &accounts, identity.user_id, route, query);
+                            let head = format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                            tls.write_all(head.as_bytes()).await?;
+                            tls.write_all(body.as_bytes()).await?;
+                            return tls.shutdown().await;
+                        }
                         // The Tag Duel Hall (#97, tag.rs): its roster and this account's saved choice, and saving a new one.
                         if let Some(route) = path.strip_prefix(TAG_PATH) {
                             let (route, query) = route.split_once('?').unwrap_or((route, ""));
@@ -536,6 +545,17 @@ pub const CARD_PROFILE_PATH: &str = "/web/card-profile";
 pub const TAG_PATH: &str = "/web/tag/";
 /// Card tags for Edit Deck (`card_tags.rs`).
 pub const CARD_TAGS_PATH: &str = "/web/card-tags";
+
+/// The present screen's routes (#136, `front/presents.rs`): `cards` and `send`.
+pub const PRESENT_PATH: &str = "/web/present/";
+
+/// The present screen's requests, for the account's player in the game.
+fn present_route(world: &World, hub: &std::sync::Mutex<crate::front::Hub>, accounts: &std::sync::Mutex<crate::accounts::Directory>,
+                 user: u32, route: &str, query: &str) -> (&'static str, String) {
+    let players: Vec<u32> = accounts.locked().account_of(user).map(|a| a.players.iter().map(|p| p.player_id).collect()).unwrap_or_default();
+    let Some(id) = hub.locked().online_player(&players) else { return ("409 Conflict", String::new()) };
+    crate::front::presents::answer(world, hub, accounts, id, route, query)
+}
 
 /// `/web/card-tags` (the player's tags), `/web/card-tags/set?row=R&mask=M` and `/web/card-tags/more` (the More cards'
 /// rows): an HTTP status and the body.

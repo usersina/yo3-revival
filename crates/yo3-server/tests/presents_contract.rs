@@ -191,3 +191,46 @@ fn a_present_is_saved_whole_with_its_mail_and_audit_or_not_at_all() {
     assert_eq!(audit.iter().filter(|r| r.op == "player-present").count(), 1);
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+/// The present screen (tools/mod/present-send.h) asks through the relay.
+fn asked(p: &Pair, route: &str, query: &str) -> String {
+    let (status, body) = presents::answer(&p.world, &p.server.hub, &p.dir, p.a_id, route, query);
+    assert_eq!(status, "200 OK", "{route}?{query}");
+    body
+}
+
+#[test]
+fn the_screen_lists_the_players_cards_a_page_at_a_time() {
+    let p = pair(true);
+    let all = asked(&p, "cards", "p=0&q=");
+    let lines: Vec<&str> = all.lines().collect();
+    assert_eq!(lines[0], format!("me|{START_BP}|20|2000"));
+    assert!(lines[1].starts_with("page|0|1|"), "{all}");
+    assert!(lines.contains(&"card|10|1010|1|3|3|Kuriboh"), "{all}");
+    let found = asked(&p, "cards", "p=9&q=utopia");
+    assert_eq!(found.lines().skip(1).collect::<Vec<_>>(), ["page|0|1|1", "card|11|1011|1|1|1|Number 39: Utopia"], "a page past the end is the last");
+    p.dir.lock().unwrap().update_player(p.a_id, |a| for r in 1..=40 { a.cards.insert(r, 1); }).unwrap();
+    let last = asked(&p, "cards", "p=2&q=");
+    assert_eq!((last.lines().nth(1), last.lines().filter(|l| l.starts_with("card|")).count()), (Some("page|2|3|40"), 10), "{last}");
+}
+
+#[test]
+fn the_screens_present_is_asked_about_then_sent_once_however_often_it_asks() {
+    let mut p = pair(true);
+    p.b.as_mut().unwrap().pushed();
+    let goods = format!("id=77&to={}&c=10:2&bp=300&m=for%20you%21", p.b_name);
+    let ask = asked(&p, "send", &format!("check=1&{goods}"));
+    assert_eq!(ask, format!("?Give 2 × Kuriboh and 300 BP to {}? A present can't be taken back.", p.b_name));
+    assert_eq!(cards(&p, p.b_id, 10), 0, "nothing moves before the yes");
+    let sent = asked(&p, "send", &format!("check=0&{goods}"));
+    assert_eq!(sent, format!("=Sent to {}: 2 × Kuriboh and 300 BP.", p.b_name));
+    assert_eq!(asked(&p, "send", &format!("check=0&{goods}")), sent, "an answer that got lost is given again");
+    assert_eq!((cards(&p, p.a_id, 10), cards(&p, p.b_id, 10), bp(&p, p.b_id)), (1, 2, START_BP + 300), "and nothing moves twice");
+    assert!(ids(&p.b.as_mut().unwrap().pushed()).contains(&0x2774));
+    let refused = asked(&p, "send", &format!("check=0&id=78&to={}&c=10:9&bp=0&m=", p.b_name));
+    assert!(refused.starts_with("!You don't have those cards"), "{refused}");
+    assert_eq!(asked(&p, "send", "check=1&id=79&to=Nobody&c=&bp=5&m="), "!There is no player of that name.");
+    for bad in ["check=0&id=1&to=X&c=10&bp=0", "check=0&to=X&c=&bp=1"] {
+        assert_eq!(presents::answer(&p.world, &p.server.hub, &p.dir, p.a_id, "send", bad).0, "400 Bad Request", "{bad}");
+    }
+}

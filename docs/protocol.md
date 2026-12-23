@@ -897,12 +897,25 @@ and a chat line, and the cards are not included. 66 recipes: the 25 selectable N
 decks every player has. The other 57 `deck_type` 3 recipes belong to NPC ids 0-52 and 195-197 that the client's roster
 doesn't list: nobody to beat for them (open).
 
-**No presents between players.** PresentWindow (`PresentWindow.cpp`, `0x476240`-`0x4784F0`) only ever builds `0x2775`
-(`0x4F3A00`, "give me the next present"): it receives presents and sends none. No other screen has a send-present
-request: the client's text table has no "send present" string (the "gift" lines are NPC speech), and the player menus
-offer only D-Mail (no attachment), friend request, trade (cards) and rental. So presents come from the server alone
-(bought packs, decks, protectors and avatar items, and anything a prize would be); cards move between players only
-through trade and rental. Nothing to answer.
+**Presents between players (#136).** The client itself has none: PresentWindow (`PresentWindow.cpp`, `0x476240`-`0x4784F0`)
+only ever builds `0x2775` (`0x4F3A00`, "give me the next present"), its text table has no "send present" string (the
+"gift" lines are NPC speech), and the player menus offer only D-Mail (no attachment), friend request, trade (cards) and
+rental. So the sending is ours and the receiving is the game's. Two ways in, one rule set (`front/presents.rs`): the
+chat's `gift` command, and a screen the connection DLL adds to Player Information
+([client internals](client-internals.md#send-a-present)), which asks the server through the launcher's relay:
+
+- `GET /web/present/cards?p=PAGE&q=SEARCH`: `me|BP|cards left today|BP left today`, `page|PAGE|PAGES|CARDS`, then up to 15
+  `card|row|Konami id|artwork|owned|free|name` lines (free: owned less the copies lent out).
+- `GET /web/present/send?check=1&id=N&to=NAME&c=ROW:COPIES,…&bp=N&m=MESSAGE`: what would happen. The body starts with `!`
+  (why not) or `?` (the question to confirm). With `check=0` the present is sent: `=` and what went, or `!`. A send with an
+  `id` already answered gets the same answer and moves nothing (the last 256 are kept, in memory).
+
+Both players, the D-Mail and the audit row (`player-present`) are saved in one step or not at all. The receiver then gets
+`0x2581` (mail, from the sender), `0x2774` (their present window opens at their next return to the map, or sign-in), the
+trunk (9000), their BP and a chat line; BP alone opens no window. Refused: linked accounts (while `linked-accounts` is
+`fair`), a receiver who ignores the sender, restricted accounts, a message from a muted player, lent or borrowed cards,
+cards of a switched-off group, a full mailbox, and more than 20 cards or 2,000 BP an account a day (JST). **Status: ours**
+(limits: [guesses](guesses.md)). Contract tests: `presents_contract.rs`.
 
 **Bought packs arrive as presents.** After `0x1C24` the client asks for the next present (`0x2775`) until there is
 none (`0x2778`), then reloads the shelves (`0x1B67`…). PresentWindow (`0x476DE0`, cases `0x2777`/`0x2779`) reads

@@ -234,6 +234,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "npc-chat.h"
 #include "tag-hall.h"
 #include "card-tags.h"
+#include "present-send.h"
 #include "card-places.h"
 #include "destiny-draw.h"
 #include "usable-lights.h"
@@ -320,6 +321,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     web_links_install(); /* the old website links to the host's pages; a game without ShellExecuteA has none */
     duel_numbers_install(); /* an infinite ATK shows as "\u221e"; before the UI probe, which watches the Flash calls through it */
     language_install(); /* a language the game has no files for plays in English (#108); never a reason to refuse */
+    present_install(); /* Send a Present in Player Information (#136); after tag_hall_install (the invoke chain) */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
     if (!usable_lights_install()) starter_log("[YO3 MOD] usable cards: the field code is not the expected one; piles light up only while a card is picked\r\n");
     if (!seen_cards_install()) starter_log("[YO3 MOD] seen cards: the card panel code is not the expected one; a Set card an effect shows stays a card back there\r\n");

@@ -433,7 +433,7 @@ impl FrontSession {
         if let Err(why) = checked { return vec![why] }
         let mut lines = vec![format!("A present for {}: {}.", offer.to.1, offer.words(&world))];
         if !offer.message.is_empty() { lines.push(format!("Message: \"{}\"", offer.message)) }
-        let short = self.decks_short_after(&offer.cards);
+        let short = super::presents::decks_short(&world, &self.saved_self(), &offer.cards);
         if !short.is_empty() { lines.push(format!("Your deck {} uses it and would be a card short.", short.join(", "))) }
         lines.push("Type gift yes within a minute to send it (it can't be taken back), or gift no.".into());
         self.gift = Some((std::time::Instant::now(), offer));
@@ -488,16 +488,6 @@ impl FrontSession {
         }
         if left > 0 { return Err(format!("You have {} × {name} to give.", copies - left)) }
         Ok((cards, bp))
-    }
-
-    /// The player's saved decks that use more copies of `cards` than they would have left without them.
-    pub(super) fn decks_short_after(&self, cards: &[(u16, u32)]) -> Vec<String> {
-        let me = self.saved_self();
-        let owned = crate::trade::collection(&self.world, &me);
-        me.uploaded.iter().filter(|deck| cards.iter().any(|&(row, n)| {
-            let used = deck.cards().filter(|r| *r == row).count() as u32;
-            used > 0 && used > owned.get(&row).copied().unwrap_or(0).saturating_sub(n)
-        })).map(|deck| deck.name.clone()).collect()
     }
 
     /// The player as saved now: a present or a trade changes the saved copy, not this session's.

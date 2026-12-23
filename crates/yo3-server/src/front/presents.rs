@@ -2,7 +2,7 @@
 //! receives presents (its PresentWindow, `0x2775`), so the server moves the goods in one committed step: both players,
 //! the D-Mail and the audit row together, or nothing. What the receiver sees is the game's own: the present window, the
 //! bell's mail, their cards and BP. The chat's `gift` command and the present screen both come here.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::accounts::Directory;
 use super::{Hub, World, chat_note, commands::SERVER};
@@ -16,6 +16,11 @@ pub const BP_A_DAY: u32 = 2000;
 const COPIES_MAX: u32 = 255;
 /// The longest message, in characters.
 pub const MESSAGE_MAX: usize = 120;
+
+/// Cards on one page of the present screen (`tools/mod/flash/present-send`).
+pub const PAGE: usize = 15;
+/// Answers to the screen's sends kept for a repeated request.
+const RECEIPTS: usize = 256;
 
 /// What an account gave on the last day it gave anything.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -70,6 +75,94 @@ pub fn card_name(world: &World, row: u16) -> String {
 /// A message as it is kept: one line of printable characters, at most [`MESSAGE_MAX`].
 pub fn clean(message: &str) -> String {
     message.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(MESSAGE_MAX).collect()
+}
+
+/// The names of `player`'s saved decks that use more copies of `cards` than they would have left without them.
+pub fn decks_short(world: &World, player: &super::Player, cards: &[(u16, u32)]) -> Vec<String> {
+    let owned = crate::trade::collection(world, player);
+    player.uploaded.iter().filter(|deck| cards.iter().any(|&(row, n)| {
+        let used = deck.cards().filter(|r| *r == row).count() as u32;
+        used > 0 && used > owned.get(&row).copied().unwrap_or(0).saturating_sub(n)
+    })).map(|deck| deck.name.clone()).collect()
+}
+
+/// The present screen's sends that were answered: a request asked twice (its answer got lost) gets the first answer
+/// again and moves nothing.
+#[derive(Debug, Default)]
+pub struct Receipts(VecDeque<(u32, u32, String)>);
+
+impl Receipts {
+    fn of(&self, player: u32, id: u32) -> Option<String> { self.0.iter().find(|(p, i, _)| (*p, *i) == (player, id)).map(|(_, _, a)| a.clone()) }
+    fn keep(&mut self, player: u32, id: u32, answer: &str) {
+        self.0.push_back((player, id, answer.into()));
+        if self.0.len() > RECEIPTS { self.0.pop_front(); }
+    }
+}
+
+/// The present screen's requests from the connection DLL (`/web/present/...`, tools/mod/present-send.h) for player `me`:
+/// `cards?p=PAGE&q=SEARCH` (the collection, a page at a time) and `send?check=0|1&id=N&to=NAME&c=ROW:COPIES,...&bp=N&m=TEXT`
+/// (`check=1` asks what would happen, `0` sends). A body starting with `!` says why not, `?` asks for the confirmation
+/// and `=` says it was sent.
+pub fn answer(world: &World, hub: &std::sync::Mutex<Hub>, accounts: &std::sync::Mutex<Directory>, me: u32, route: &str, query: &str) -> (&'static str, String) {
+    let fields = crate::panel::form(query);
+    let field = |name: &str| fields.get(name).map_or("", String::as_str);
+    match route {
+        "cards" => {
+            let lent = hub.locked().rentals.lent_by(me);
+            let d = accounts.locked();
+            let Some(player) = d.player(me) else { return ("409 Conflict", String::new()) };
+            let given = d.given_by(me).on(today());
+            let wanted = field("q").trim().to_lowercase();
+            let mut cards: Vec<(String, u16, u32)> = crate::trade::collection(world, player).into_iter()
+                .filter(|&(row, n)| n > 0 && world.cards.contains_key(&row) && crate::deckcheck::out_of_play(world, row).is_none())
+                .map(|(row, n)| (card_name(world, row), row, n))
+                .filter(|(name, _, _)| wanted.is_empty() || crate::sources::matches(&name.to_lowercase(), &wanted)).collect();
+            cards.sort_by_key(|c| (c.0.to_lowercase(), c.1));
+            let pages = cards.len().div_ceil(PAGE).max(1);
+            let page = field("p").parse::<usize>().unwrap_or(0).min(pages - 1);
+            let mut out = format!("me|{}|{}|{}\npage|{page}|{pages}|{}\n", d.player_bp(me).unwrap_or(0),
+                CARDS_A_DAY.saturating_sub(given.cards), BP_A_DAY.saturating_sub(given.bp), cards.len());
+            for (name, row, n) in cards.iter().skip(page * PAGE).take(PAGE) {
+                let art = world.card_arts.get(row).copied().unwrap_or(1).max(1);
+                let free = n.saturating_sub(lent.iter().filter(|r| *r == row).count() as u32);
+                out += &format!("card|{row}|{}|{art}|{n}|{free}|{name}\n", world.cards[row].cid);
+            }
+            ("200 OK", out)
+        }
+        "send" => {
+            let mut goods: BTreeMap<u16, u32> = BTreeMap::new();
+            for part in field("c").split(',').filter(|p| !p.is_empty()) {
+                let Some((row, n)) = part.split_once(':').and_then(|(r, n)| Some((r.parse::<u16>().ok()?, n.parse::<u32>().ok()?))) else {
+                    return ("400 Bad Request", String::new())
+                };
+                let copies = goods.entry(row).or_default();
+                *copies = copies.saturating_add(n);
+            }
+            let (Ok(id), Ok(bp)) = (field("id").parse::<u32>(), field("bp").parse::<u32>()) else { return ("400 Bad Request", String::new()) };
+            let named = accounts.locked().player_named(field("to")).map(|(id, _, name)| (id, name));
+            let Some(to) = named else { return ("200 OK", "!There is no player of that name.".into()) };
+            let offer = Offer { to, cards: goods.into_iter().collect(), bp, message: clean(field("m")) };
+            if field("check") == "1" {
+                let hub = hub.locked();
+                let d = accounts.locked();
+                if let Err(why) = hub.check_present(world, &d, me, &offer) { return ("200 OK", format!("!{why}")) }
+                let short = d.player(me).map(|p| decks_short(world, p, &offer.cards)).unwrap_or_default();
+                let note = if short.is_empty() { String::new() } else { format!(" Your deck {} would be a card short.", short.join(", ")) };
+                return ("200 OK", format!("?Give {} to {}?{note} A present can't be taken back.", offer.words(world), offer.to.1))
+            }
+            let mut hub = hub.locked();
+            if let Some(before) = hub.present_receipts.of(me, id) { return ("200 OK", before) }
+            match hub.send_present(world, me, &offer) {
+                Ok(_) => {
+                    let sent = format!("=Sent to {}: {}.", offer.to.1, offer.words(world));
+                    hub.present_receipts.keep(me, id, &sent);
+                    ("200 OK", sent)
+                }
+                Err(why) => ("200 OK", format!("!{why}")),
+            }
+        }
+        _ => ("404 Not Found", String::new()),
+    }
 }
 
 impl Hub {
@@ -138,7 +231,7 @@ impl Hub {
         let after = serde_json::json!({ "from": count(&next, from), "to": count(&next, to) });
         let words = offer.words(world);
         let said = if offer.message.is_empty() { String::new() } else { format!("\n\n\"{}\"", offer.message) };
-        let body = format!("{sender} sent you a present: {words}.{said}\n\nIt is yours already. Send one back: whisper gift to Server.");
+        let body = format!("{sender} sent you a present: {words}.{said}\n\nIt is yours already. To send one back, click their name, then Send a Present (or whisper gift to Server).");
         let mail = self.bp_mail().prepare_from((from, &sender), (to, &offer.to.1), "A present for you", body)?;
         if let Some(dir) = self.records_file.as_deref().and_then(std::path::Path::parent).map(std::path::Path::to_path_buf) {
             let row = AuditRow { at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true), actor: format!("player:{sender}"), origin: "game".into(),

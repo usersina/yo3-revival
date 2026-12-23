@@ -149,7 +149,7 @@ impl Request {
 }
 
 /// A form or query string's fields (`application/x-www-form-urlencoded`).
-fn form(text: &str) -> HashMap<String, String> {
+pub(crate) fn form(text: &str) -> HashMap<String, String> {
     text.split('&').filter(|p| !p.is_empty()).map(|p| {
         let (k, v) = p.split_once('=').unwrap_or((p, ""));
         (decode(k), decode(v))

@@ -1462,6 +1462,17 @@ most, so a movie that fails never stops a duel. The movie moves its clock by at 
 swallow the card's rise. `YO3_DESTINY_MOVIE=off` (Desktop's switch; the loader sets it from `profiles/direct.json` for a game opened
 directly) leaves the marker alone. Live, both sides ended by themselves after 2.1 s.
 
+### Send a Present
+
+`tools/mod/present-send.h` (#136): when the game shows Player Information (FxDelegate's `showWindow` in `main_playerinfo.swf`) the DLL
+loads `flash/present-send` into that movie as `_root.yo3Present`. The window's class (`PlayerInfoWindow`) has eight buttons and fills
+them from `requestButtonList` (`0x4B7DF0`, 16 flags from `0x4B6510`); the movie takes the first one left hidden, out of the window's
+button group (whose click sends the button's number to `decide`, `0x4B9D00`), in the one layout that offers trades (type 0) and not
+for an ignored player. Its screen hides the window and lives in the same movie, so the game still has its one window open, and closing
+it presses the window's OK. PlayerInfoWindow's Accept (vtable slot `0x7A96A0`, `0x4B6FB0`) is wrapped to register its two calls,
+`YO3PresentCards` and `YO3PresentSend`. Two things about text: a field finds only the fonts of the movie its clip was made in, so the
+screen's clip is made by `_root` (which imports `$DefaultFont`), and a field typed into drops its format, given back at each change.
+
 ### Types the game never had
 
 Illusion, Creator God and Wyrm (2026-12-07), and Yokai (unreleased) share the same extension hooks (`tools/mod/new-types.h`, rules in `new-types-logic.h`, tested by
