@@ -95,28 +95,26 @@ fn base(path: &str) -> String { "../".repeat(path.matches('/').count()) }
 /// The pack list (#73): each pack on sale, linked to its cards.
 fn pack_index(site: &Site) -> String {
     if site.packs.is_empty() { return "<p>This server has no booster packs on sale.</p>".into() }
-    let rows: String = site.packs.iter().map(|p| format!("<li><a href=\"packs/{}\">{}</a> ({} cards)</li>", p.id, escape(&p.name),
-        p.tiers.iter().map(Vec::len).sum::<usize>())).collect();
+    let row = |p: &PackList| format!("<li><a href=\"packs/{}\">{}</a> ({} cards{})</li>", p.id, escape(&p.name),
+        p.tiers.iter().map(Vec::len).sum::<usize>(), p.special.map(|s| format!(", {} BP", s.cost)).unwrap_or_default());
+    let rows: String = site.packs.iter().filter(|p| p.special.is_none()).map(row).collect();
+    let special: String = site.packs.iter().filter(|p| p.special.is_some()).map(row).collect();
+    let special = if special.is_empty() { special } else { format!("<h2>Special Packs</h2><p>At Blister's, Purchase Special Packs.</p><ul>{special}</ul>") };
     format!("<p>The booster packs in the shop (the map's top-left tile &rarr; Purchase Pack), {} BP each. Open one to see \
         every card it can give. In the game's chat, <code>!pack NAME</code> lists a pack's cards and <code>!where CARD</code> \
-        names the packs a card is in.</p><ul>{rows}</ul>", site.pack_cost)
+        names the packs a card is in.</p>{special}<h2>Booster packs</h2><ul>{rows}</ul>", site.pack_cost)
 }
 
 /// One pack's cards by rarity, with the odds `shop::open` deals them at.
 fn pack_page(site: &Site, pack: &PackList) -> String {
-    let chances = crate::shop::fifth_card_chances(pack.tiers.len());
-    let tiers: String = pack.tiers.iter().enumerate().map(|(i, cards)| {
-        let odds = match i {
-            0 if pack.tiers.len() == 1 => "all five cards of a pack".to_string(),
-            0 => "four cards of every pack".to_string(),
-            _ => format!("the fifth card {}% of the time", chances.get(i - 1).copied().unwrap_or(0)),
-        };
+    let tiers: String = pack.tiers.iter().enumerate().filter(|(_, cards)| pack.special.is_none() || !cards.is_empty()).map(|(i, cards)| {
+        let odds = pack.odds(i);
         let names: String = cards.iter().map(|n| format!("<li>{}</li>", escape(n))).collect();
         format!("<h2>{} <small>({} cards: {odds})</small></h2><ul class=\"cards\">{names}</ul>", crate::shop::rarity(i, pack.tiers.len()), cards.len())
     }).collect();
     let about = if pack.about.is_empty() { String::new() } else { format!("<p>{}</p>", escape(&pack.about)) };
     format!("<p><a href=\"../packs\">All packs</a></p>{about}<p>A pack of five cards costs {} BP. Rarely a card comes in another \
-        of its artworks. The rarity names are this server's reading of the game's pack files.</p>{tiers}", site.pack_cost)
+        of its artworks. The rarity names are this server's reading of the game's pack files.</p>{tiers}", pack.price(site.pack_cost))
 }
 
 /// The page for `path` (the old site's path, after `/web`, with its query): its HTML. Every path has one: an old page the
@@ -194,7 +192,7 @@ mod tests {
     use crate::ranking::Row;
 
     fn packs() -> Vec<PackList> {
-        vec![PackList { id: 7, name: "Legend of <Blue> Eyes".into(), about: "Season 1 & more.".into(), tiers: vec![vec!["Kuriboh".into(), "Mystical Elf".into()], vec!["Dark Magician".into()], vec!["Blue-Eyes White Dragon".into()]] }]
+        vec![PackList { special: None, id: 7, name: "Legend of <Blue> Eyes".into(), about: "Season 1 & more.".into(), tiers: vec![vec!["Kuriboh".into(), "Mystical Elf".into()], vec!["Dark Magician".into()], vec!["Blue-Eyes White Dragon".into()]] }]
     }
 
     fn site(ranking: Option<&Ranking>) -> Site<'_> { Site { name: "Duel Arena", ranking, packs: &[], pack_cost: 100 } }

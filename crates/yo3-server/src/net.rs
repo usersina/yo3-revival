@@ -375,8 +375,9 @@ async fn legacy_http(
             _ => None,
         };
         let settings = api.settings.now();
-        let packs = api.world.as_ref().map_or(&[][..], |w| &w.pack_lists[..]);
-        let site = crate::web::Site { name: &settings.server_name, ranking: ranking.as_ref(), packs, pack_cost: settings.shop.pack_cost };
+        // Only the Packs pages list cards.
+        let packs = api.world.as_ref().filter(|_| old.contains("packs")).map(|w| crate::shop::lists_now(w)).unwrap_or_default();
+        let site = crate::web::Site { name: &settings.server_name, ranking: ranking.as_ref(), packs: &packs, pack_cost: settings.shop.pack_cost };
         (StatusCode::OK, crate::web::page(&old, &site).into_bytes())
     }
     else { (StatusCode::NOT_FOUND, vec![]) };

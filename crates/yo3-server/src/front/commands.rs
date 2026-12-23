@@ -74,8 +74,8 @@ pub fn pack_command(query: &str, packs: &[crate::shop::PackList], cost: u32) -> 
     match found[..] {
         [] => vec![format!("No pack is named like \"{shown}\". Type pack alone for the list.")],
         [pack] => {
-            let mut lines = vec![format!("{} ({cost} BP for 5 cards):", pack.name)];
-            for (i, cards) in pack.tiers.iter().enumerate().rev() {
+            let mut lines = vec![format!("{} ({} BP for 5 cards):", pack.name, pack.price(cost))];
+            for (i, cards) in pack.tiers.iter().enumerate().rev().filter(|(_, cards)| pack.special.is_none() || !cards.is_empty()) {
                 let rarity = crate::shop::rarity(i, pack.tiers.len());
                 if cards.len() > TIER_MAX { lines.push(format!("{rarity}: {} cards (see the Packs page)", cards.len())) }
                 else { lines.extend(wrap(&format!("{rarity}: "), cards, ", ")) }
@@ -99,8 +99,11 @@ impl FrontSession {
         Some(match word.as_str() {
             "banlist" => self.banlist_command(&rest),
             "draw" | "draw5" => self.draw_command(&rest, word == "draw5"),
-            "where" => crate::sources::answer(&rest, &self.world.card_names, &self.world.card_sources),
-            "pack" | "packs" => pack_command(&rest, &self.world.pack_lists, self.world.settings.now().shop.pack_cost),
+            "where" => {
+                let sources: Vec<_> = self.world.card_sources.iter().cloned().chain(crate::shop::special_sources(&self.world)).collect();
+                crate::sources::answer(&rest, &self.world.card_names, &sources)
+            },
+            "pack" | "packs" => pack_command(&rest, &crate::shop::lists_now(&self.world), self.world.settings.now().shop.pack_cost),
             "report" => self.report_command(&rest),
             "bug" => self.bug_command(&rest),
             "recipes" => self.recipes_command(&rest),

@@ -107,6 +107,50 @@ pub struct PackList {
     pub name: String,
     pub about: String,
     pub tiers: Vec<Vec<String>>,
+    /// A Special Pack (#137): its own price and odds, its five tiers there even when empty.
+    pub special: Option<Special>,
+}
+
+/// How a listed Special Pack deals its cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Special {
+    pub cost: u32,
+    pub all_rare: bool,
+}
+
+impl PackList {
+    /// BP it costs, `pack_cost` for a booster pack.
+    pub fn price(&self, pack_cost: u32) -> u32 { self.special.map_or(pack_cost, |s| s.cost) }
+
+    /// How often a tier's cards come, in words.
+    pub fn odds(&self, tier: usize) -> String {
+        match self.special {
+            Some(s) if tier == 0 => if s.all_rare { "never" } else { "four cards of every pack" }.into(),
+            Some(s) => format!("{} {}% of the time", if s.all_rare { "each card" } else { "the fifth card" },
+                yo3_data::added::SPECIAL_ODDS.get(tier - 1).copied().unwrap_or(0)),
+            None if tier == 0 && self.tiers.len() == 1 => "all five cards of a pack".into(),
+            None if tier == 0 => "four cards of every pack".into(),
+            None => format!("the fifth card {}% of the time", fifth_card_chances(self.tiers.len()).get(tier - 1).copied().unwrap_or(0)),
+        }
+    }
+}
+
+/// The booster packs' lists and those of the Special Packs on sale now, with their cards in play (the Packs pages and
+/// the `pack` command).
+pub fn lists_now(world: &crate::front::World) -> Vec<PackList> {
+    let now = world.settings.now();
+    let name_of = |row: u16| world.cards.get(&row).and_then(|c| world.card_names.get(&c.cid)).cloned();
+    let special = special_packs(world).into_iter().map(|p| PackList { special: Some(Special { cost: now.shop.special_pack_cost, all_rare: p.all_rare }),
+        ..PackList::new(p.id, p.name.clone(), p.about.clone(), &p.in_play(world, &now.cards), name_of) });
+    special.chain(world.pack_lists.iter().cloned()).collect()
+}
+
+/// Where the Special Packs on sale now give their cards, for `where`.
+pub fn special_sources(world: &crate::front::World) -> Vec<crate::sources::CardSource> {
+    let switches = world.settings.now().cards;
+    special_packs(world).into_iter().map(|p| crate::sources::CardSource { kind: crate::sources::Kind::Pack,
+        name: format!("the {} (Blister's Special Packs)", p.name),
+        cards: p.in_play(world, &switches).iter().flatten().filter_map(|r| world.cards.get(r).map(|c| c.cid)).collect() }).collect()
 }
 
 impl PackList {
@@ -118,7 +162,7 @@ impl PackList {
             names.dedup();
             names
         }).collect();
-        PackList { id, name, about, tiers }
+        PackList { id, name, about, tiers, special: None }
     }
 }
 
@@ -181,10 +225,99 @@ pub fn on_sale(world: &crate::front::World, pack: &ShopPack, switches: &yo3_data
     pack.tiers.iter().flatten().any(|r| !out.contains(r))
 }
 
+/// A Special Pack of ours on Blister's Purchase Special Packs (#137): `yo3_data::added::SPECIAL_PACKS`' entry with its
+/// cards by rarity, Common to Secret Rare, some tiers empty.
+#[derive(Clone, Debug)]
+pub struct SpecialPack {
+    pub id: u32,
+    pub name: String,
+    pub about: String,
+    pub name_text: u32,
+    pub desc_text: u32,
+    pub image: String,
+    /// Every card is Rare or better (else the first four are Commons).
+    pub all_rare: bool,
+    pub tiers: [Vec<u16>; 5],
+}
+
+/// A Special Pack's price by default (`special-pack-cost`): twice a booster pack's.
+pub const SPECIAL_PACK_COST: u32 = 200;
+/// The end of sale a Special Pack names, far away: the client reads one (`0x485A00`) and we rotate none yet.
+const SPECIAL_END: &str = "2037-12-31 23:59:59";
+
+impl SpecialPack {
+    /// Its tiers with only the cards in play now: the added cards of the groups that are off left out.
+    pub fn in_play(&self, world: &crate::front::World, switches: &yo3_data::added::Switches) -> [Vec<u16>; 5] {
+        self.tiers.clone().map(|tier| tier.into_iter().filter(|r| world.added.card(*r).is_none_or(|c| c.in_play(switches))).collect())
+    }
+
+    /// Whether those tiers fill a pack: a rarer card, and Commons for a pack that deals them.
+    pub fn sellable(&self, tiers: &[Vec<u16>; 5]) -> bool {
+        tiers[1..].iter().any(|t| !t.is_empty()) && (self.all_rare || !tiers[0].is_empty())
+    }
+}
+
+/// The Special Packs on sale now: none while the host has them off, nor one with no cards in play.
+pub fn special_packs(world: &crate::front::World) -> Vec<&SpecialPack> {
+    let now = world.settings.now();
+    if !now.shop.special_packs { return vec![] }
+    world.special_packs.iter().filter(|p| p.sellable(&p.in_play(world, &now.cards))).collect()
+}
+
+/// A rarer card's tier (1 Rare to 4 Secret Rare) at `yo3_data::added::SPECIAL_ODDS`: a tier with no cards gives its
+/// share to the next one down that has some, else to the next one up.
+fn special_tier(tiers: &[Vec<u16>; 5], rng: &mut u64) -> Option<usize> {
+    let mut roll = (crate::duel::next(rng) % 100) as u32;
+    let mut at = 1;
+    for (i, share) in yo3_data::added::SPECIAL_ODDS.into_iter().enumerate() {
+        at = i + 1;
+        if roll < share { break }
+        roll -= share;
+    }
+    (1..=at).rev().chain(at + 1..5).find(|&t| !tiers[t].is_empty())
+}
+
+/// The five cards of a Special Pack: four Commons and a rarer card, or five rarer cards. None comes twice while its tier
+/// has others left.
+pub fn open_special(tiers: &[Vec<u16>; 5], all_rare: bool, arts: &Arts, rng: &mut u64) -> Vec<u16> {
+    let mut rows: Vec<u16> = vec![];
+    for i in 0..=COMMONS {
+        let Some(tier) = (if all_rare || i == COMMONS { special_tier(tiers, rng) } else { Some(0) }) else { break };
+        let fresh: Vec<u16> = tiers[tier].iter().copied().filter(|r| !rows.contains(r)).collect();
+        let from = if fresh.is_empty() { &tiers[tier] } else { &fresh };
+        if from.is_empty() { break }
+        rows.push(from[(crate::duel::next(rng) % from.len() as u64) as usize]);
+    }
+    rows.into_iter().map(|row| arts.pull(row, rng)).collect()
+}
+
+/// A Special Pack on Blister's list (a 0x1C2E item, read by 0x4861E0): the item itself carries the name, description and
+/// picture. `item_type` 0 goes straight to the purchase (7 opens the bonus chooser first), `number` 0 takes `name_id` as
+/// it is (above 0 it fills a "%d" in the name and shows the numbered anniversary picture).
+pub fn special_item(pack: &SpecialPack, cost: u32) -> Message {
+    Message::record()
+        .with("item_type", Value::U32(0))
+        .with("item_id", Value::U32(pack.id))
+        .with("item_cost", Value::U32(cost))
+        .with("item_max", Value::U32(PACK_MAX))
+        .with("sale_id", Value::U32(pack.id))
+        .with("sale", Value::U32(0))
+        .with("item_trade", Value::U32(0))
+        .with("modified", Value::text(ITEM_DATE))
+        .with("rel_time", Value::text(ITEM_DATE))
+        .with("item_img", Value::text(&pack.image))
+        .with("end_time", Value::text(SPECIAL_END))
+        .with("name_id", Value::U32(pack.name_text))
+        .with("number", Value::U32(0))
+        .with("discription_id", Value::U32(pack.desc_text))
+}
+
 /// What a sale id sells.
 pub enum Goods<'a> {
     /// A pack, with the rows it no longer deals now (its cards out of play).
     Pack(&'a ShopPack, Vec<u16>),
+    /// A Special Pack, with its cards in play now.
+    Special(&'a SpecialPack, [Vec<u16>; 5]),
     Deck(&'a ShopDeck),
     /// A protector or an avatar item (with its name text), by pbin id.
     Protector(u16),
@@ -196,6 +329,9 @@ impl<'a> Goods<'a> {
         if let Some(pack) = world.packs.iter().find(|p| p.id == sale_id) {
             let now = world.settings.now();
             return on_sale(world, pack, &now.cards).then_some(Goods::Pack(pack, out_of_play(world, pack, &now.cards)));
+        }
+        if let Some(pack) = special_packs(world).into_iter().find(|p| p.id == sale_id) {
+            return Some(Goods::Special(pack, pack.in_play(world, &world.settings.now().cards)));
         }
         let item = sale_id.checked_sub(ITEM_SALE).and_then(|id| u16::try_from(id).ok());
         if let Some(id) = item {
@@ -211,6 +347,7 @@ impl<'a> Goods<'a> {
     pub fn price(&self, shop: &crate::settings::Shop) -> (u32, u32) {
         match self {
             Goods::Pack(pack, _) => (pack_price(pack, shop), PACK_MAX),
+            Goods::Special(..) => (shop.special_pack_cost, PACK_MAX),
             Goods::Deck(_) => (shop.deck_cost, DECK_MAX),
             Goods::Protector(_) => (PROTECTOR_COST, 1),
             Goods::AvatarItem(..) => (AVATAR_ITEM_COST, 1),
@@ -235,6 +372,7 @@ impl<'a> Goods<'a> {
                     .filter(|t| !t.is_empty()).collect();
                 Present::Pack { id: pack.id, cards: open(&tiers, arts, rng) }
             }
+            Goods::Special(pack, tiers) => Present::Pack { id: pack.id, cards: open_special(tiers, pack.all_rare, arts, rng) },
             Goods::Deck(deck) => Present::Deck { id: deck.deck.id, cards: deck.deck.cards().collect() },
             Goods::Protector(id) => Present::Protector(*id),
             Goods::AvatarItem(id, name) => Present::AvatarItem(*id, *name),

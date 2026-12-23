@@ -717,6 +717,8 @@ pub struct World {
     pub rooms: Vec<Room>,
     /// The booster packs and structure decks on the shop's shelves (from the client's pack and recipe files).
     pub packs: Vec<crate::shop::ShopPack>,
+    /// Blister's Special Packs (#137), whether on sale or not (`shop::special_packs`).
+    pub special_packs: Vec<crate::shop::SpecialPack>,
     /// The same packs' cards by name, for players (`web.rs`'s pack pages and the `pack` chat command, #73).
     pub pack_lists: Vec<crate::shop::PackList>,
     pub structure_decks: Vec<crate::shop::ShopDeck>,
@@ -973,6 +975,7 @@ impl World {
                 Room::new(4, "Duel Recruiting"),
             ],
             packs: vec![],
+            special_packs: vec![],
             pack_lists: vec![],
             structure_decks: vec![],
             recipe_decks: vec![],
@@ -4074,7 +4077,10 @@ impl FrontSession {
             }
             0x1B6A => self.exchange(msg),
             0x1B6B => self.world.protectors.iter().map(|&id| crate::shop::shelf_protector(id)).fold(Message::reply(0x1C32), Message::item),
-            0x1B6D => Message::reply(0x1C2E),
+            0x1B6D => {
+                let cost = self.world.settings.now().shop.special_pack_cost;
+                crate::shop::special_packs(&self.world).into_iter().map(|p| crate::shop::special_item(p, cost)).fold(Message::reply(0x1C2E), Message::item)
+            }
             // perk_num is compared with 500 to show _root.expack_del; meaning unknown.
             0x1B72 => Message::reply(0x1C36).with("perk_num", Value::U32(0)),
             0x2C40 => self.rental_terms(),

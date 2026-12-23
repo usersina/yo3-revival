@@ -1245,8 +1245,8 @@ pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
 /// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts, 12 the packs of
-/// printed cards ([`PRINTED_PACKS`]) with their texts.
-const FILES_FORMAT: &str = "files 12 ";
+/// printed cards ([`PRINTED_PACKS`]) with their texts, 13 the Special Packs ([`SPECIAL_PACKS`]) with theirs.
+const FILES_FORMAT: &str = "files 13 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -1331,6 +1331,70 @@ pub fn added_packs(added: &Added) -> Vec<(u32, &'static str, &'static str, Vec<V
         .filter(|(.., tiers)| !tiers.is_empty()).collect()
 }
 
+/// Which cards a Special Pack can give, among the packs' and the printed added cards ([`special_pack_tiers`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpecialPool {
+    /// Every card, Commons left out: all five cards are Rare or better.
+    Rares,
+    /// The Dragons, of every era.
+    Dragons,
+    /// The printed cards of the later series ([`Group::FutureBoosters`]).
+    Later,
+}
+
+/// A Special Pack of ours (Blister's Purchase Special Packs, #137): its cards follow a rule, so new batches join it by
+/// themselves. Its pack file is only for the present window, which reads the name and description from it.
+pub struct SpecialPack {
+    pub id: u32,
+    pub name_text: u32,
+    pub desc_text: u32,
+    pub name: &'static str,
+    /// What is in it and its odds, which the shop shows ([`SPECIAL_ODDS`]).
+    pub description: &'static str,
+    /// One of the game's own pack pictures no pack uses (`data/img/pack/`).
+    pub image: &'static str,
+    pub pool: SpecialPool,
+}
+
+/// The chances in percent of a Special Pack's rarer card: Rare, Super Rare, Ultra Rare, Secret Rare.
+pub const SPECIAL_ODDS: [u32; 4] = [75, 18, 6, 1];
+
+pub const SPECIAL_PACKS: [SpecialPack; 3] = [
+    SpecialPack { id: 307, name_text: 23212, desc_text: 23213, name: "Random Rare Pack", image: "EX_03_001.png",
+        description: "Five cards, all Rare or better, from every card in play. Each is a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%.",
+        pool: SpecialPool::Rares },
+    SpecialPack { id: 308, name_text: 23214, desc_text: 23215, name: "Dragon's Hoard", image: "PTM-1-A01.png",
+        description: "Dragons of every era: four Commons and a rarer one, a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%.",
+        pool: SpecialPool::Dragons },
+    SpecialPack { id: 309, name_text: 23216, desc_text: 23217, name: "New Horizons", image: "PST-1-A10.png",
+        description: "Printed cards from ZEXAL, ARC-V and VRAINS: four Commons and a rarer one, a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%.",
+        pool: SpecialPool::Later },
+];
+
+/// The client's Dragon Type.
+const DRAGON: u32 = 1;
+
+/// A Special Pack's cards by rarity: always five tiers, Common to Secret Rare, some of them empty. `packed` are the rows
+/// the game's booster packs give; the printed added cards (no Tokens, Boss Duel or anime-only cards, which only the Anime
+/// Collection gives) join them, whether in play or not: the shop leaves out the others when it deals.
+pub fn special_pack_tiers<'a>(cards: impl Iterator<Item = &'a crate::Card>, packed: &std::collections::HashSet<u16>, added: &Added, pool: SpecialPool) -> [Vec<u16>; 5] {
+    let ours: HashMap<u16, &AddedCard> = added.cards.iter().map(|c| (c.row, c)).collect();
+    let mut tiers: [Vec<u16>; 5] = Default::default();
+    for card in cards {
+        let own = ours.get(&card.row);
+        let eligible = match own { Some(c) => !c.anime_only && !c.token && !c.boss, None => packed.contains(&card.row) };
+        // The rarity bits (0x418890): 0 Common, 4 Rare, 3 Super, 2 Ultra, the others the top tiers and promotional cards.
+        let tier = match (card.words[1] >> 24) & 7 { 0 => 0, 4 => 1, 3 => 2, 2 => 3, _ => 4 };
+        let wanted = match pool {
+            SpecialPool::Rares => tier > 0,
+            SpecialPool::Dragons => card.race == DRAGON,
+            SpecialPool::Later => own.is_some_and(|c| c.group() == Group::FutureBoosters),
+        };
+        if eligible && wanted { tiers[tier].push(card.row) }
+    }
+    tiers
+}
+
 /// A pack's file (`data/pack/<id>.y3a`): pack 1's record with its own id, texts, picture and cards.
 fn pack_file(template: &[u8], id: u32, texts: (u32, u32), image: &str, tiers: &[Vec<u16>]) -> Result<(String, Vec<u8>), String> {
     let mut pack = yo3_proto::decode_file(template).map_err(|e| format!("data/pack/1.y3a: {e}"))?;
@@ -1347,17 +1411,17 @@ fn pack_file(template: &[u8], id: u32, texts: (u32, u32), image: &str, tiers: &[
 }
 
 /// The packs' files (`data/pack/300.y3a` the Anime Collection when the server has anime-only cards, then each printed pack
-/// with cards). Their names and descriptions are in [`text_files`]; the pictures are the launcher's.
+/// with cards, and the Special Packs, whose file holds no card: only their present's name comes from it). Their names and
+/// descriptions are in [`text_files`]; the pictures are the launcher's, the Special Packs' the game's.
 pub fn pack_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Result<Vec<(String, Vec<u8>)>, String> {
     let packs = added_packs(added);
-    if packs.is_empty() {
-        return Ok(vec![]);
-    }
-    let template = read("data/pack/1.y3a").ok_or("the game has no data/pack/1.y3a")?;
+    let Some(template) = read("data/pack/1.y3a") else {
+        return if packs.is_empty() { Ok(vec![]) } else { Err("the game has no data/pack/1.y3a".into()) };
+    };
     packs.iter().map(|(id, image, _, tiers)| {
         let texts = PRINTED_PACKS.iter().find(|p| p.id == *id).map_or((ANIME_PACK_NAME, ANIME_PACK_DESC), |p| (p.name_text, p.desc_text));
         pack_file(&template, *id, texts, image, tiers)
-    }).collect()
+    }).chain(SPECIAL_PACKS.iter().map(|p| pack_file(&template, p.id, (p.name_text, p.desc_text), p.image, &[]))).collect()
 }
 
 /// DUEL OPTIONS' Activation Message descriptions (UI texts: Auto Cancel, Semi Auto Cancel, Manual), which gain a
@@ -1406,6 +1470,7 @@ pub fn text_files(read: &impl Fn(&str) -> Option<Vec<u8>>, added: &Added) -> Res
     for pack in PRINTED_PACKS.iter().filter(|p| !printed_pack_tiers(added, p).is_empty()) {
         texts.extend([(pack.name_text, pack.name.to_string()), (pack.desc_text, pack.description.to_string())]);
     }
+    texts.extend(SPECIAL_PACKS.iter().flat_map(|p| [(p.name_text, p.name.to_string()), (p.desc_text, p.description.to_string())]));
     for npc in &added.npcs {
         texts.extend(npc.texts());
     }

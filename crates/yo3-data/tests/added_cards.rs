@@ -132,7 +132,7 @@ fn the_anime_collection_pack_holds_the_anime_only_cards_and_names_itself_in_ever
         let texts = yo3_data::parse_texts(table);
         assert_eq!(texts.get(&23120).map(String::as_str), Some("Anime Collection"), "{name}");
         let before = yo3_data::parse_texts(&ypk.read(name).unwrap().unwrap());
-        assert_eq!(texts.len(), before.len() + 2, "{name}: the game's texts all kept");
+        assert_eq!(texts.len(), before.len() + 2 + 2 * yo3_data::added::SPECIAL_PACKS.len(), "{name}: the game's texts all kept");
         assert_eq!(texts.get(&23000), before.get(&23000), "{name}: pack 1's name unchanged");
     }
 }
@@ -164,6 +164,31 @@ fn a_printed_pack_holds_its_batches_cards_and_names_itself_in_every_language() {
         assert_eq!(texts.get(&23122).map(String::as_str), Some("Fusion Dimension"), "{name}");
         assert!(texts.get(&23123).is_some_and(|d| d.contains("Frightfurs")), "{name}");
     }
+}
+
+/// The Special Packs (#137): their texts free in the game's tables, their pictures the game's, and their file named as the
+/// present window reads it, without cards.
+#[test]
+fn the_special_packs_have_free_texts_and_pictures_the_game_ships() {
+    let Some(ypk) = game() else { return };
+    let read = |n: &str| ypk.read(n).ok().flatten();
+    let files = yo3_data::added::pack_files(&read, &yo3_data::added::Added::default()).unwrap();
+    let game = yo3_data::parse_texts(&read("data/text/txttbl_E.bin").unwrap());
+    let mut texts = std::collections::HashSet::new();
+    for pack in &yo3_data::added::SPECIAL_PACKS {
+        assert!(!yo3_data::added::PRINTED_PACKS.iter().any(|p| p.id == pack.id), "{}: a printed pack's id", pack.name);
+        for id in [pack.name_text, pack.desc_text] {
+            assert!(yo3_data::added::PRINTED_PACK_TEXTS.iter().any(|r| r.contains(&id)) && texts.insert(id) && !game.contains_key(&id), "text {id}");
+            assert!(!yo3_data::added::PRINTED_PACKS.iter().any(|p| p.name_text == id || p.desc_text == id), "text {id} is a printed pack's");
+        }
+        for share in yo3_data::added::SPECIAL_ODDS { assert!(pack.description.contains(&format!("{share}%")), "{}: {share}% told", pack.name) }
+        assert!(read(&format!("data/img/pack/{}", pack.image)).is_some(), "{}: {}", pack.name, pack.image);
+        let file = files.iter().find(|(n, _)| *n == format!("data/pack/{}.y3a", pack.id)).expect("the pack file");
+        let record = yo3_proto::decode_file(&file.1).unwrap();
+        assert_eq!(record.get("name_id").and_then(yo3_proto::Value::as_str), Some(pack.name_text.to_string()));
+        assert_eq!(record.get("pack").and_then(yo3_proto::Value::as_bytes), Some(&[][..]));
+    }
+    assert_eq!(yo3_data::added::SPECIAL_ODDS.iter().sum::<u32>(), 100);
 }
 
 #[test]

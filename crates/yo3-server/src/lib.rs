@@ -538,6 +538,15 @@ pub fn add_custom_npcs(world: &mut World, data: &yo3_data::GameData) {
     }
 }
 
+/// Blister's Special Packs with their cards (#137), from the game's packs and the added cards.
+pub fn special_packs(data: &yo3_data::GameData, added: &yo3_data::added::Added) -> Vec<shop::SpecialPack> {
+    use yo3_data::added::{SPECIAL_PACKS, SpecialPool, special_pack_tiers};
+    let packed = data.packs.iter().filter(|p| p.kind == 1).flat_map(|p| p.cards.iter().copied()).collect();
+    SPECIAL_PACKS.iter().map(|p| shop::SpecialPack { id: p.id, name: p.name.into(), about: p.description.into(), name_text: p.name_text,
+        desc_text: p.desc_text, image: p.image.into(), all_rare: p.pool == SpecialPool::Rares,
+        tiers: special_pack_tiers(data.cards.iter(), &packed, added, p.pool) }).collect()
+}
+
 /// The packs of added cards for `/where`: the Anime Collection (`shop::ANIME_PACK`, the anime-only cards, sold while an
 /// Episodes group is on) and each pack of printed cards (`yo3_data::added::PRINTED_PACKS`, while a Boosters group is).
 fn added_pack_sources(data: &yo3_data::GameData, added: &yo3_data::added::Added) -> Vec<sources::CardSource> {
@@ -762,6 +771,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 .chain(yo3_data::added::added_packs(&added).into_iter().map(|(id, _, released, tiers)| shop::ShopPack { id,
                     released: released.into(), modified: released.into(), tiers }))
                 .collect(),
+            special_packs: special_packs(&data, &added),
             pack_lists: pack_lists(&data),
             // Structure decks: the deck_type 1 presets with their own art (SD001-SD005; the others are starters).
             structure_decks: data.decks.iter().filter(|d| shelf_deck(d)).map(|d| shop_deck(&data, d)).collect(),

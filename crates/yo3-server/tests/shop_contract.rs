@@ -795,3 +795,114 @@ fn with_more_cards_off_the_printed_packs_leave_the_shelf_and_the_anime_collectio
         assert!(rows(&p).iter().all(|&r| r == 45), "no card built on More cards: {:?}", rows(&p));
     }
 }
+
+/// A Special Pack (#137) with cards in each tier given.
+fn special(id: u32, all_rare: bool, tiers: [Vec<u16>; 5]) -> shop::SpecialPack {
+    shop::SpecialPack { id, name: format!("Special {id}"), about: String::new(), name_text: 23212, desc_text: 23213, image: "EX_03_001.png".into(), all_rare, tiers }
+}
+
+#[test]
+fn special_packs_are_listed_with_what_the_client_reads_and_sold_as_presents() {
+    // 0x4861E0 reads each 0x1C2E item: item_type 0 or 7 (others are skipped), the texts and picture of the item itself
+    // (no pack file), end_time as a date (0x485A00) and number (above 0 it formats the name). An empty list keeps
+    // Purchase Special Packs disabled.
+    let world = World { special_packs: vec![special(307, true, [vec![], vec![20, 21, 22, 23, 24], vec![], vec![30], vec![]]),
+        special(308, false, [vec![10, 11, 12, 13], vec![20], vec![], vec![], vec![]]), special(309, false, Default::default())],
+        card_rows: 50, ..World::new((1..=20).collect()) };
+    let settings = world.settings.clone();
+    let server = Server::with_world(world);
+    let mut c = server.join_with_bp(1001, "Yugi", 1000);
+    let list = one(c.send(req(0x1B6D)));
+    assert_eq!(list.request(), Some(0x1C2E));
+    let ids: Vec<_> = list.items.iter().filter_map(|i| i.get("sale_id").and_then(Value::as_u32)).collect();
+    assert_eq!(ids, [307, 308], "a pack with no cards is not on sale");
+    let int = |k: &str| list.items[0].get(k).and_then(Value::as_u32);
+    assert_eq!((int("item_type"), int("item_cost"), int("item_max"), int("number")), (Some(0), Some(200), Some(10), Some(0)));
+    assert_eq!((int("name_id"), int("discription_id")), (Some(23212), Some(23213)));
+    for k in ["item_img", "end_time", "modified", "rel_time"] { assert!(list.items[0].get(k).and_then(Value::as_str).is_some_and(|t| !t.is_empty()), "{k}") }
+    // The purchase as the client sends it for a Special Pack, `ex_pack` -1 without a bonus chooser.
+    let buy = |id, n| req_with(0x1B68, &[("sale_id", Value::U32(id)), ("item_num", Value::U32(n)), ("end_time", Value::text("2037-12-31 23:59:59")), ("ex_pack", Value::U32(u32::MAX))]);
+    assert_eq!(one(c.send(buy(308, 2))).get("dpoint"), Some(&Value::U32(600)));
+    for _ in 0..2 {
+        let p = one(c.send(req(0x2775)));
+        assert_eq!(p.get("pack_id").and_then(Value::as_u32), Some(308));
+        let mut cards = rows(&p);
+        cards.sort_unstable();
+        assert_eq!(cards, [10, 11, 12, 13, 20], "four different Commons and the one rarer card");
+    }
+    assert_eq!(one(c.send(buy(309, 1))).request(), Some(0x1C25), "nothing in it");
+    assert_eq!(one(c.send(buy(307, 4))).request(), Some(0x1C25), "800 BP of 600");
+    settings.set("special-pack-cost", "50").unwrap();
+    assert_eq!(one(c.send(buy(307, 1))).get("dpoint"), Some(&Value::U32(550)));
+    settings.set("special-packs", "off").unwrap();
+    assert!(one(c.send(req(0x1B6D))).items.is_empty());
+    assert_eq!(one(c.send(buy(307, 1))).request(), Some(0x1C25), "off: not sold");
+}
+
+#[test]
+fn a_special_pack_deals_at_its_odds_and_an_empty_tiers_share_goes_down() {
+    let arts = shop::Arts { alts: Default::default(), odds: 0 };
+    let full = [(0..50).collect(), (100..150).collect(), (200..250).collect(), (300..350).collect(), (400..450).collect()];
+    let mut rng = 7;
+    let mut count = [0u32; 5];
+    for _ in 0..20_000 {
+        let cards = shop::open_special(&full, true, &arts, &mut rng);
+        let distinct: std::collections::HashSet<_> = cards.iter().collect();
+        assert_eq!((cards.len(), distinct.len()), (5, 5));
+        for c in cards { count[c as usize / 100] += 1 }
+    }
+    assert_eq!(count[0], 0, "a Random Rare Pack has no Commons");
+    for (n, share) in count[1..].iter().zip(yo3_data::added::SPECIAL_ODDS) {
+        let seen = f64::from(*n) / 1000.0;
+        assert!((seen - f64::from(share)).abs() < 0.6, "{seen}% for {share}%");
+    }
+    // No Super or Secret Rares: the Super's 18% are Rares, the Secret's 1% Ultras.
+    let some = [vec![1, 2, 3, 4], vec![100], vec![], vec![300], vec![]];
+    let mut ultra = 0;
+    for _ in 0..20_000 {
+        let cards = shop::open_special(&some, false, &arts, &mut rng);
+        assert!(cards[..4].iter().all(|c| *c < 100) && cards[4] >= 100, "{cards:?}");
+        ultra += u32::from(cards[4] == 300);
+    }
+    assert!((1200..1600).contains(&ultra), "{ultra} of 20000 for 7%");
+}
+
+#[test]
+fn a_special_pack_deals_only_cards_in_play() {
+    use yo3_data::added::{Added, AddedCard, Group};
+    let card = |row: u16| AddedCard { row, cid: 1000 + row, passcode: row as u32, name: format!("Card {row}"), desc: String::new(), a: 0, b: 0, genre: 0,
+        anime_only: false, token: false, boss: false, needs_more: false, note: String::new(), group: Some(Group::FutureBoosters), needs: vec![], stand_ins: vec![] };
+    let added = Added { first_row: 40, cards: vec![card(40), card(41)], ..Default::default() };
+    let world = World { special_packs: vec![special(307, true, [vec![], vec![20, 40], vec![], vec![], vec![]]), special(309, false, [vec![40], vec![41], vec![], vec![], vec![]])],
+        card_rows: 50, added: std::sync::Arc::new(added), ..World::new((1..=20).collect()) };
+    let settings = world.settings.clone();
+    let server = Server::with_world(world);
+    let mut c = server.join_with_bp(1001, "Yugi", 10_000);
+    let ids = |c: &mut common::Client| one(c.send(req(0x1B6D))).items.iter().filter_map(|i| i.get("sale_id").and_then(Value::as_u32)).collect::<Vec<_>>();
+    settings.set("future-boosters", "off").unwrap();
+    assert_eq!(ids(&mut c), [307], "the later series' pack leaves with its group");
+    let buy = req_with(0x1B68, &[("sale_id", Value::U32(307)), ("item_num", Value::U32(1))]);
+    for _ in 0..5 {
+        assert_eq!(one(c.send(buy.clone())).request(), Some(0x1C24));
+        assert_eq!(rows(&one(c.send(req(0x2775)))), [20; 5], "never the card out of play");
+    }
+    settings.set("future-boosters", "on").unwrap();
+    assert_eq!(ids(&mut c), [307, 309]);
+}
+
+/// Against the real game (skips without it): each Special Pack has Commons and every rarer tier the odds name but
+/// perhaps the Secret Rares, no anime-only card, and the right cards.
+#[test]
+fn the_special_packs_hold_the_right_cards() {
+    let game_dir = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
+    if !game_dir.join("package/data002.ypk").is_file() { eprintln!("the game is missing; skipping"); return }
+    let data = yo3_data::GameData::load(&game_dir).expect("the client's data loads");
+    let packs = yo3_server::special_packs(&data, &Default::default());
+    let [rares, dragons, later] = &packs[..] else { panic!("{} packs", packs.len()) };
+    assert!(rares.all_rare && rares.tiers[0].is_empty() && rares.tiers[1..].iter().all(|t| t.len() > 50));
+    assert!(dragons.tiers.iter().all(|t| !t.is_empty()));
+    let name = |r: &u16| data.cards.by_row(*r).unwrap().name.clone();
+    assert!(dragons.tiers[4].iter().any(|r| name(r) == "Blue-Eyes White Dragon"));
+    assert!(!dragons.tiers.iter().flatten().any(|r| name(r) == "Dark Magician"));
+    assert!(later.tiers.iter().all(Vec::is_empty), "no added cards here, so none of the later series'");
+}

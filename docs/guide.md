@@ -127,6 +127,7 @@ while the server runs or stopped, and each applies at its own moment:
 | `pack-cost`, `deck-cost` | 100, 500 | At the game's next request | BP a booster pack and a structure deck cost in Blister's shop |
 | `anime-cards`, `more-cards` | | | The settings before the card groups, still accepted: `anime-cards on\|off` sets both Episodes groups and `anime-effects`, `more-cards on\|off` both Boosters groups; a saved value moves over at the server's next start |
 | `anime-pack-cost` | 300 | At the game's next request | BP the Anime Collection pack costs (the anime-only cards; on sale while an Episodes group is on) |
+| `special-packs`, `special-pack-cost` | on, 200 | At the game's next request | Whether Blister sells the Special Packs (Purchase Special Packs), and the BP each costs |
 | `trade-cards` | 10 | At the game's next request | Cards of their own a player gives for one card in Blister's Trade Card |
 | `rental-cards`, `rental-bp`, `rental-days` | 5, 100, 7 | At the game's next request | The shop Rental's offer: how many cards, for how many BP, for how many days |
 | `player-banlists` | 3 | At the next import | Banlists each account may keep on the server, imported from EDOPro `lflist.conf` files in Desktop (#77); 0 turns players' own banlists off |

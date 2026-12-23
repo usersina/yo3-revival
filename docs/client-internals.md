@@ -1549,7 +1549,7 @@ gaps every language leaves include 16194-19999, 28210-30999, 31040-32999, 34017-
 | Ids | What | Where |
 | --- | --- | --- |
 | 23120-23121 | The Anime Collection's name and description | `ANIME_PACK_NAME` |
-| 23122-23129, 23208-23299 | Printed packs' names and descriptions: four, then 46 more | `PRINTED_PACK_TEXTS` |
+| 23122-23129, 23208-23299 | Our packs' names and descriptions: printed packs (23122-23129, 23208-23211), Special Packs (23212-23217), 23218 on free | `PRINTED_PACK_TEXTS`, `SPECIAL_PACKS` |
 | 23130-23199 | Custom banlists' names, one each, at most 70 served | `BANLIST_NAME_TEXT`, `MAX_BANLISTS` |
 | 24202-24399 | Official decks' names and descriptions (`24200 + 2 × slot`, slots 1-99) | `OFFICIAL_DECK_TEXTS` |
 | 26700-26999 | New avatar items' names | `AVATAR_TEXTS` |
