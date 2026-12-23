@@ -296,6 +296,8 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
         _ => Some(initializing!(key.sign_in(&endpoint)).context("Authentication failed; game was not resumed. Check the profile and that the server is running, or export logs for help")?),
     };
     if let Some(session) = session { log.secret(&hex(&session)); proxy.activate(session); }
+    // Held until this helper ends: another server's Play leaves this game's card files alone.
+    let mut _cards = None;
     // The added cards (#75): the game's card files with them, before the game loads its cards. A server that adds cards the
     // game can't be given must not reach the game at all: it would get rows it doesn't have.
     if session.is_some() {
@@ -306,7 +308,10 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
                     &yo3_launcher::added::base_for(profile.parent().unwrap_or(std::path::Path::new("."))), game, &added,
                     args.anime_art.as_deref().or(args.game_dir.as_deref().map(|g| g.join(yo3_launcher::art::FOLDER)).as_deref())));
                 let folder = match prepared {
-                    Ok(done) => done.folder.inspect(|f| log.line(&format!("Added cards: {} card(s), files {} ({} written now)", added.cards.len(), f.display(), done.written))),
+                    Ok(done) => {
+                        _cards = done.hold;
+                        done.folder.inspect(|f| log.line(&format!("Added cards: {} card(s), files {} ({} written now)", added.cards.len(), f.display(), done.written)))
+                    }
                     Err(error) => None.inspect(|_: &PathBuf| log.error(&format!("Added cards: the game's card files could not be extended: {error:#}"))),
                 };
                 let named: anyhow::Result<Option<String>> = match folder.as_deref() {

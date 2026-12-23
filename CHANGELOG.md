@@ -18,6 +18,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Fixed: cards that keep the opponent's hand revealed showed nothing** (#150). With The Eye of Truth, Mind Scan or a
   card like them, the opponent's hand stays face up for as long as the effect lasts, and pointing at a card reads it.
   With Mind Scan you can also point at the opponent's Set cards to see what they are.
+- **Fixed: a second game could take away the first one's new cards.** Starting another game on a server with other cards
+  removed the files of the game already running. Each game now keeps its own until you close it.
+- **Damaged card files are repaired.** When a file of the new cards is missing or incomplete (an antivirus removed it, for
+  example), the launcher makes them again at the next start. The first Play after this update prepares them once more.
 
 ## v0.1.72 (2026-12-23)
 

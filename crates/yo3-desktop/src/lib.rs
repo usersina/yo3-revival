@@ -868,11 +868,11 @@ impl Backend {
     }
     fn added_cards_marker(&self) -> PathBuf { self.root.join("profiles/added-cards-prepared.txt") }
     /// Whether your own server's added cards need their game files built before Play: once after each update (or a new
-    /// game folder), and again when their folder has gone (another server's Play replaced it).
+    /// game folder), and again when their folder has gone (another server's Play replaced it) or a file in it is damaged.
     pub fn added_cards_needed(&self, settings: &Settings) -> bool {
         let Ok(marker) = std::fs::read_to_string(self.added_cards_marker()) else { return true };
         let Some((key, folder)) = marker.split_once("\nfolder ") else { return true };
-        format!("{key}\n") != self.added_cards_key(settings) || !Path::new(folder.trim_end()).join("complete").is_file()
+        format!("{key}\n") != self.added_cards_key(settings) || !yo3_launcher::added::intact(Path::new(folder.trim_end()))
     }
     /// Builds the game's card files for the added cards your own server would hand the helper (the server's own list, from
     /// its data folder, without starting it), where the helper looks for them: the first Play after an update then finds
@@ -1227,10 +1227,12 @@ mod tests {
         let root=std::env::temp_dir().join(format!("yo3-added-needed-{}",std::process::id()));let _=std::fs::remove_dir_all(&root);
         let backend=Backend::new(root.clone()).unwrap();let settings=Settings{game_dir:"C:/Games/YO3".into(),..Settings::default()};
         assert!(backend.added_cards_needed(&settings),"never prepared");
-        let folder=root.join("profiles/added-cards/abc");std::fs::create_dir_all(&folder).unwrap();std::fs::write(folder.join("complete"),"1 file(s)").unwrap();
+        let folder=root.join("profiles/added-cards/abc");std::fs::create_dir_all(&folder).unwrap();std::fs::write(folder.join("CARD_Prop.bin"),"cards").unwrap();std::fs::write(folder.join("complete"),"5 CARD_Prop.bin\n").unwrap();
         std::fs::write(backend.added_cards_marker(),format!("{}folder {}\n",backend.added_cards_key(&settings),folder.display())).unwrap();
         assert!(!backend.added_cards_needed(&settings),"prepared for this version and game");
         assert!(backend.added_cards_needed(&Settings{game_dir:"D:/Other".into(),..Settings::default()}),"another game folder");
+        std::fs::remove_file(folder.join("CARD_Prop.bin")).unwrap();
+        assert!(backend.added_cards_needed(&settings),"a file of theirs went (an antivirus)");
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(backend.added_cards_needed(&settings),"their folder went (another server's Play replaced it)");
         drop(backend);std::fs::remove_dir_all(root).unwrap();

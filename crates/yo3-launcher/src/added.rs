@@ -5,8 +5,12 @@
 //!
 //! The DLL learns the folder from a small file named before the game starts ([`ENV`]): the launcher writes the folder
 //! into it once it has signed in (the game is still suspended then), or leaves it empty when the server adds nothing.
-//! Each list's files are kept in `<base>/<hash>/` and reused by the next start; older lists' folders are removed.
+//! Each list's files are kept in `<base>/<list>-<game archive>/` and reused by the next start. Several games can run at once, on
+//! servers with different lists: each game's helper holds its folder ([`Hold`]) until the game ends, and only folders no
+//! game holds are removed. A folder is reused only when every file written into it is still there at its full size
+//! ([`intact`]); otherwise it is made again.
 use std::path::{Path, PathBuf};
+use anyhow::Context;
 
 /// The variable naming the pointer file for the DLL (a Windows path).
 pub const ENV: &str = "YO3_ADDED_CARDS";
@@ -30,20 +34,22 @@ pub async fn fetch(port: u16, cookie: &str) -> anyhow::Result<yo3_data::added::A
 /// What a game opened directly is given (#133), prepared as Play prepares it before the game starts: the anime artwork
 /// folder (`art`, Desktop's), and once signed in (`signed_in`) the server's added cards built from the game in
 /// `game_dir` into `base`. A server whose added cards can't be read or built gets a problem the DLL shows, since the game
-/// would otherwise play with blank cards. The answer the DLL asks for (`Proxy::content`).
-pub async fn for_direct_start(proxy: &crate::Proxy, base: &Path, game_dir: &Path, art: Option<&Path>, signed_in: bool) -> crate::Content {
+/// would otherwise play with blank cards. The answer the DLL asks for (`Proxy::content`), and the hold on the cards' folder,
+/// kept until the game ends.
+pub async fn for_direct_start(proxy: &crate::Proxy, base: &Path, game_dir: &Path, art: Option<&Path>, signed_in: bool) -> (crate::Content, Option<Hold>) {
     let say = |line: &str| yo3_tunnel::diagnostics::event(line);
     let native = |path: &Path| crate::runtime::native_path(path).map(|p| p.display().to_string()).ok();
-    let mut content = crate::Content::default();
+    let (mut content, mut hold) = (crate::Content::default(), None);
     if let Some(dir) = art && crate::art::ready(dir, Some(game_dir), &say, &say) { content.art = native(dir) }
-    if !signed_in { return content }
+    if !signed_in { return (content, None) }
     const PLAY: &str = "Close the game and press PLAY in YO3 Revival, or export logs for help.";
     match fetch(proxy.ports.http, &crate::hex(&proxy.cookie)).await {
         Ok(added) if added.is_empty() => {}
         Ok(added) => {
             let pictures = art.map(Path::to_path_buf).unwrap_or_else(|| game_dir.join(crate::art::FOLDER));
             match prepare(base, game_dir, &added, Some(&pictures)) {
-                Ok(Prepared { folder: Some(folder), written }) => {
+                Ok(Prepared { folder: Some(folder), written, hold: held }) => {
+                    hold = held;
                     say(&format!("Added cards: {} card(s), files {} ({written} written now)", added.cards.len(), folder.display()));
                     content.added = native(&folder);
                 }
@@ -59,7 +65,7 @@ pub async fn for_direct_start(proxy: &crate::Proxy, base: &Path, game_dir: &Path
             content.problem = Some(format!("The server's added cards could not be read ({error:#}), so some cards would show blank. {PLAY}"));
         }
     }
-    content
+    (content, hold)
 }
 
 /// Where the extended files go for the launcher whose profile is in `profile_dir`.
@@ -68,16 +74,89 @@ pub fn base_for(profile_dir: &Path) -> PathBuf {
 }
 
 /// What [`prepare`] did.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub struct Prepared {
-    /// The folder of files the DLL serves (`<base>/<hash>`), none when nothing is added.
+    /// The folder of files the DLL serves (`<base>/<list>-<game archive>`), none when nothing is added.
     pub folder: Option<PathBuf>,
     /// Files written now (0 when the folder was there from an earlier start).
     pub written: usize,
+    /// Keeps the folder from being removed or replaced by another start: whoever runs the game keeps it until the game ends.
+    pub hold: Option<Hold>,
 }
 
-/// Builds `added`'s card files from the game in `game_dir` into `base/<hash>/` (kept when complete already) and removes
-/// other lists' folders. Nothing to do when nothing is added.
+/// A folder in use: a shared lock on `<folder>.lock`, let go when dropped or when the process ends however it ends.
+/// (On Linux a helper under Wine and a native one don't see each other's locks.)
+#[derive(Debug)]
+pub struct Hold { _lock: std::fs::File }
+
+fn lock_file(folder: &Path) -> PathBuf {
+    folder.with_file_name(format!("{}.lock", folder.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+fn open_lock(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)
+}
+
+/// Holds `folder` (none on a disk without file locks: the game still plays, as before there were holds).
+fn hold(folder: &Path) -> Option<Hold> {
+    let lock = open_lock(&lock_file(folder)).ok()?;
+    lock.try_lock_shared().ok()?;
+    Some(Hold { _lock: lock })
+}
+
+/// Whether a running game holds `folder`.
+fn held(folder: &Path) -> bool {
+    std::fs::File::open(lock_file(folder)).is_ok_and(|lock| matches!(lock.try_lock(), Err(std::fs::TryLockError::WouldBlock)))
+}
+
+/// The list of the files a folder was made with, written last: `<size> <path>` a line.
+const COMPLETE: &str = "complete";
+
+/// The files `folder` was made with, when its list is there and readable.
+fn listed(folder: &Path) -> Option<Vec<(u64, String)>> {
+    let text = std::fs::read_to_string(folder.join(COMPLETE)).ok()?;
+    let files = text.lines().map(|line| line.split_once(' ').and_then(|(size, path)| Some((size.parse().ok()?, path.to_string())))).collect::<Option<Vec<_>>>()?;
+    (!files.is_empty()).then_some(files)
+}
+
+fn is_whole(folder: &Path, size: u64, path: &str) -> bool {
+    std::fs::metadata(folder.join(path)).is_ok_and(|m| m.is_file() && m.len() == size)
+}
+
+/// Whether every file `folder` was made with is there at its full size. The card pictures are not in the list: each
+/// start copies those again ([`prepare`]).
+pub fn intact(folder: &Path) -> bool {
+    listed(folder).is_some_and(|files| files.iter().all(|(size, path)| is_whole(folder, *size, path)))
+}
+
+/// Puts the finished `staging` in `folder`'s place. When a running game holds `folder`, only what is missing or cut short
+/// there is put back.
+fn publish(staging: &Path, folder: &Path) -> anyhow::Result<()> {
+    if !held(folder) {
+        if folder.exists() { std::fs::remove_dir_all(folder)? }
+        std::fs::rename(staging, folder)?;
+        return Ok(());
+    }
+    for (size, path) in listed(staging).unwrap_or_default() {
+        if is_whole(folder, size, &path) { continue }
+        let to = folder.join(&path);
+        if let Some(parent) = to.parent() { std::fs::create_dir_all(parent)? }
+        std::fs::rename(staging.join(&path), to)?;
+    }
+    std::fs::rename(staging.join(COMPLETE), folder.join(COMPLETE))?;
+    let _ = std::fs::remove_dir_all(staging);
+    Ok(())
+}
+
+/// The game archive the files are made from, for the folder's name: its size and time.
+fn archive_id(archive: &Path) -> std::io::Result<String> {
+    let meta = std::fs::metadata(archive)?;
+    let time = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_secs());
+    Ok(format!("{:x}-{time:x}", meta.len()))
+}
+
+/// Builds `added`'s card files from the game in `game_dir` into its folder in `base` (kept when [`intact`]) and removes
+/// the other lists' folders no running game holds. Nothing to do when nothing is added.
 pub fn prepare(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>) -> anyhow::Result<Prepared> {
     prepare_with(base, game_dir, added, pictures, None)
 }
@@ -92,21 +171,35 @@ pub fn npc_cache_for(base: &Path) -> PathBuf {
 pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added, pictures: Option<&Path>,
     progress: Option<std::sync::Arc<yo3_data::added::Progress>>) -> anyhow::Result<Prepared> {
     if added.is_empty() {
-        return Ok(Prepared { folder: None, written: 0 });
+        return Ok(Prepared { folder: None, written: 0, hold: None });
     }
-    let folder = base.join(added.hash());
-    let done = folder.join("complete");
-    if done.is_file() {
-        clean(base, &folder);
-        copy_pictures(&folder, added, pictures);
-        return Ok(Prepared { folder: Some(folder), written: 0 });
+    let archive = game_dir.join("package/data002.ypk");
+    let folder = base.join(format!("{}-{}", added.hash(), archive_id(&archive).with_context(|| archive.display().to_string())?));
+    std::fs::create_dir_all(base)?;
+    // One start at a time (Desktop and each game's helper prepare here): the next finds the folder made, or its own left alone.
+    let turn = open_lock(&base.join("prepare.lock"))?;
+    let _ = turn.lock();
+    let mut written = 0;
+    if !intact(&folder) {
+        let staging = base.join(format!("{}.part", folder.file_name().unwrap_or_default().to_string_lossy()));
+        written = build_into(&staging, base, &archive, added, progress)?;
+        publish(&staging, &folder)?;
     }
-    let ypk = yo3_data::Ypk::open(game_dir.join("package/data002.ypk"))?;
+    let hold = hold(&folder);
+    clean(base, &folder);
+    copy_pictures(&folder, added, pictures);
+    Ok(Prepared { folder: Some(folder), written, hold })
+}
+
+/// Makes `added`'s files from the game's `archive` in `staging`, with their list; how many.
+fn build_into(staging: &Path, base: &Path, archive: &Path, added: &yo3_data::added::Added,
+    progress: Option<std::sync::Arc<yo3_data::added::Progress>>) -> anyhow::Result<usize> {
+    let ypk = yo3_data::Ypk::open(archive)?;
     let build = yo3_data::added::Build { npc_cache: Some(npc_cache_for(base)), progress: progress.clone() };
     let files = yo3_data::added::extend_files_with(|name| ypk.read(name).ok().flatten(), added, &build).map_err(anyhow::Error::msg)?;
     if let Some(p) = &progress { p.files_total.store(files.len(), std::sync::atomic::Ordering::Relaxed) }
-    let staging = base.join(format!("{}.part", added.hash()));
-    let _ = std::fs::remove_dir_all(&staging);
+    let _ = std::fs::remove_dir_all(staging);
+    let mut list: std::collections::BTreeMap<String, usize> = Default::default();
     // Two thirds of the bytes are the same file again (NPCs borrowing one body share its textures): each content is written
     // once and its other names are hard links to it, which on Windows costs no data written and no antivirus scan.
     let mut written: std::collections::HashMap<u64, Vec<(usize, PathBuf)>> = std::collections::HashMap::new();
@@ -124,11 +217,15 @@ pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added
         };
         let at = match ["regulation", "pack", "recipe", "text", "model", "npc", "face", "avatar", "extra", "gfx"].into_iter().find(|kind| name.starts_with(&format!("data/{kind}/"))) {
             Some(kind) => staging.join(kind),
-            None => staging.clone(),
+            None => staging.to_path_buf(),
         };
         let at = if sub.is_empty() { at } else { at.join(sub) };
         std::fs::create_dir_all(&at)?;
         let to = at.join(leaf);
+        // A figure's parts can bring a picture of the same name twice (a duel disk's `0000.png`): the first is the one. Written
+        // over it, the second would change every file linked to it.
+        let std::collections::btree_map::Entry::Vacant(entry) = list.entry(relative(staging, &to)) else { continue };
+        entry.insert(bytes.len());
         let key = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h); h.finish() };
         let same = written.get(&key).and_then(|seen| seen.iter().find(|(j, _)| files[*j].1 == *bytes)).map(|(_, path)| path.clone());
         if !same.is_some_and(|from| std::fs::hard_link(from, &to).is_ok()) {
@@ -141,13 +238,16 @@ pub fn prepare_with(base: &Path, game_dir: &Path, added: &yo3_data::added::Added
     for (_, image, _, _) in yo3_data::added::added_packs(added) {
         std::fs::create_dir_all(staging.join("img/pack"))?;
         std::fs::write(staging.join("img/pack").join(image), pack_picture(image))?;
+        list.insert(format!("img/pack/{image}"), pack_picture(image).len());
     }
-    std::fs::write(staging.join("complete"), format!("{} file(s)\n", files.len()))?;
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::rename(&staging, &folder)?;
-    clean(base, &folder);
-    copy_pictures(&folder, added, pictures);
-    Ok(Prepared { folder: Some(folder), written: files.len() })
+    std::fs::write(staging.join(COMPLETE), list.iter().map(|(path, size)| format!("{size} {path}\n")).collect::<String>())?;
+    if let Some(p) = &progress { p.files.store(files.len(), std::sync::atomic::Ordering::Relaxed) }
+    Ok(list.len())
+}
+
+/// `path` inside `staging`, with `/` between folders.
+fn relative(staging: &Path, path: &Path) -> String {
+    path.strip_prefix(staging).unwrap_or(path).components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
 /// The Anime Collection pack's picture (the owner's art, 145x290).
@@ -293,12 +393,14 @@ fn write_mini(face: Option<&Path>, to: &Path) -> Result<(), String> {
     crate::art::write_png(to, crate::art::MINI, &crate::art::downscale(&rgba, (w, h), crate::art::MINI)).map_err(|e| e.to_string())
 }
 
-/// Removes every list's folder in `base` but `keep`.
+/// Removes every list's folder in `base` but `keep` and those a running game holds.
 fn clean(base: &Path, keep: &Path) {
     let Ok(entries) = std::fs::read_dir(base) else { return };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path != keep && path.is_dir() { let _ = std::fs::remove_dir_all(path); }
+        if path == keep || !path.is_dir() || held(&path) { continue }
+        let _ = std::fs::remove_dir_all(&path);
+        let _ = std::fs::remove_file(lock_file(&path));
     }
 }
 
@@ -426,12 +528,95 @@ mod tests {
     fn nothing_added_prepares_nothing_and_a_pointer_can_be_empty() {
         let dir = std::env::temp_dir().join(format!("yo3-added-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(prepare(&dir, Path::new("/nonexistent"), &Default::default(), None).unwrap(), Prepared { folder: None, written: 0 });
+        let done = prepare(&dir, Path::new("/nonexistent"), &Default::default(), None).unwrap();
+        assert!(done.folder.is_none() && done.written == 0 && done.hold.is_none());
         let pointer = pointer_for(&dir, "a1");
         point(&pointer, None).unwrap();
         assert_eq!(std::fs::read_to_string(&pointer).unwrap(), "");
         point(&pointer, Some(r"C:\x\added-cards\abc")).unwrap();
         assert_eq!(std::fs::read_to_string(&pointer).unwrap(), r"C:\x\added-cards\abc");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder as a build leaves it: `files` and their list.
+    fn made(folder: &Path, files: &[(&str, &str)]) {
+        for (path, text) in files {
+            std::fs::create_dir_all(folder.join(path).parent().unwrap()).unwrap();
+            std::fs::write(folder.join(path), text).unwrap();
+        }
+        std::fs::write(folder.join(COMPLETE), files.iter().map(|(p, t)| format!("{} {p}\n", t.len())).collect::<String>()).unwrap();
+    }
+
+    #[test]
+    fn a_folder_a_running_game_holds_is_kept_until_the_game_ends() {
+        let base = std::env::temp_dir().join(format!("yo3-added-held-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (first, second, old) = (base.join("first"), base.join("second"), base.join("old"));
+        for folder in [&first, &second, &old] { made(folder, &[("CARD_Prop.bin", "cards")]) }
+        let (one, two) = (hold(&first).unwrap(), hold(&first).unwrap());
+        clean(&base, &second);
+        assert!(first.is_dir() && second.is_dir(), "a second server's Play keeps the first game's cards");
+        assert!(!old.exists(), "a folder no game uses goes");
+        drop(one);
+        clean(&base, &second);
+        assert!(first.is_dir(), "two games of one server: the other still plays");
+        drop(two);
+        clean(&base, &second);
+        assert!(!first.exists() && !lock_file(&first).exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_folder_with_a_file_missing_or_cut_short_is_not_reused() {
+        let base = std::env::temp_dir().join(format!("yo3-added-intact-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (folder, staging) = (base.join("list"), base.join("list.part"));
+        let files = [("CARD_Prop.bin", "cards"), ("model/np025/a b.png", "picture")];
+        assert!(!intact(&folder), "nothing there");
+        made(&folder, &files);
+        assert!(intact(&folder));
+        std::fs::remove_file(folder.join("CARD_Prop.bin")).unwrap();
+        assert!(!intact(&folder), "a file gone (an antivirus)");
+        // Held by a running game: only what is missing comes back.
+        let held_by_game = hold(&folder).unwrap();
+        std::fs::write(folder.join("card.png"), "a picture copied since").unwrap();
+        made(&staging, &files);
+        publish(&staging, &folder).unwrap();
+        assert!(intact(&folder) && folder.join("card.png").is_file() && !staging.exists());
+        drop(held_by_game);
+        std::fs::write(folder.join("model/np025/a b.png"), "pic").unwrap();
+        assert!(!intact(&folder), "a file cut short");
+        made(&staging, &files);
+        publish(&staging, &folder).unwrap();
+        assert!(intact(&folder) && !staging.exists());
+        // The list of a launcher from before the check.
+        std::fs::write(folder.join(COMPLETE), "2 file(s)\n").unwrap();
+        assert!(!intact(&folder));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn two_servers_lists_live_side_by_side_and_a_damaged_one_is_made_again() {
+        // The same from the game's own files.
+        let game = std::env::var_os("YO3_GAME_DIR").map(PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
+        if !game.join("package/data002.ypk").is_file() { return }
+        let base = std::env::temp_dir().join(format!("yo3-added-two-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let mut fewer = quasar();
+        fewer.cards.truncate(50);
+        let first = prepare(&base, &game, &quasar(), None).unwrap();
+        let second = prepare(&base, &game, &fewer, None).unwrap();
+        let (a, b) = (first.folder.clone().unwrap(), second.folder.clone().unwrap());
+        // Each file as it was built: none changed by a later one written over a file it is linked to.
+        let bad = |f: &Path| listed(f).map(|l| l.into_iter().filter(|(n, p)| !is_whole(f, *n, p)).take(5).collect::<Vec<_>>());
+        assert_eq!((bad(&a), bad(&b)), (Some(vec![]), Some(vec![])), "both games have their cards");
+        assert!(a != b);
+        assert_eq!(prepare(&base, &game, &fewer, None).unwrap().written, 0, "an intact folder is reused");
+        std::fs::remove_file(b.join("CARD_Prop.bin")).unwrap();
+        assert!(prepare(&base, &game, &fewer, None).unwrap().written > 0 && intact(&b));
+        drop(first);
+        prepare(&base, &game, &fewer, None).unwrap();
+        assert!(!a.exists(), "the first game has ended");
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -845,8 +845,11 @@ decks against each other, to measure a banlist change instead of guessing it.
    duels and the rules engine all know the cards, and serves the list at `/web/added-cards`.
 2. **The launcher** fetches that list before the game is released, builds the game's card files with it from the
    player's own game (`yo3_data::added::extend_files`: every original row unchanged, the new rows after them, in every
-   language the game has; an added card's text is its English text in each), and keeps them in `added-cards/<hash>/`
-   beside its profile with the cards' pictures (or the stand-in). A later start with the same list reuses the folder.
+   language the game has; an added card's text is its English text in each), and keeps them in `added-cards/<list>-<game archive>/`
+   beside its profile with the cards' pictures (or the stand-in). A later start with the same list reuses the folder
+   while every file built into it is still there at its full size (`complete` lists them), and builds it again if not.
+   Each game's helper holds its folder (a lock on `<folder>.lock`) until the game ends: another server's Play, with
+   another list, removes only folders no game holds, so games on different servers each keep their cards.
    Nothing in the game folder is written. A game opened directly (`yo3.exe`, "Open the game without the launcher") has
    no launcher before it starts: the connection DLL asks the helper as the game opens its first card file and waits
    while it signs in and builds the same folder (#133; [protocol](protocol.md), "Content for a game opened directly").

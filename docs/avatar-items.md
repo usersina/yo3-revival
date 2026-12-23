@@ -115,7 +115,7 @@ opens under `/avatar/` once an item is in, which is what showed the missing-text
    - Disks: style 108 to 255 (either sex's catalogue row: the style is shared).
 2. `python3 tools/engine/added-cards.py` writes `engine/added-cards.json` (the server serves it to launchers; `--check`
    in CI).
-3. Restart the server; the launcher builds the files into its `added-cards/<hash>/avatar/` folder (hash includes the item
+3. Restart the server; the launcher builds the files into its `added-cards/<list>-<game archive>/avatar/` folder (the list's hash includes the item
    list), the DLL reads `avatar/items.txt` there.
 4. Check: Avatar Settings, the list of the category; `yo3-server` logs nothing, the session log has `avatar items:` lines.
 

@@ -116,11 +116,14 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
             None
         }
     };
+    // Held until this helper ends: another server's Play leaves this game's card files alone.
+    let mut _cards = None;
     // What Play prepares before the game starts (#133): the game asks for it as it opens its first card file, and waits.
     if let Some(game_dir) = request.game.parent() {
         let base = crate::added::base_for(profile.parent().unwrap_or(Path::new(".")));
-        let content = crate::added::for_direct_start(&proxy, &base, game_dir, anime_art.as_deref(), session.is_some()).await;
+        let (content, hold) = crate::added::for_direct_start(&proxy, &base, game_dir, anime_art.as_deref(), session.is_some()).await;
         if let Some(problem) = &content.problem { yo3_tunnel::diagnostics::event(&format!("The game is told: {problem}")) }
+        _cards = hold;
         proxy.content(content);
     } else { proxy.content(crate::Content::default()) }
     let sign_outs = proxy.sign_outs();
