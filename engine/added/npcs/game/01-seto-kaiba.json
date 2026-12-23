@@ -325,7 +325,55 @@
     "Blue-Eyes Ultimate Spirit Dragon",
     "Trishula, Dragon of the Ice barrier"
    ],
-   "anime_waiting": []
+   "anime_waiting": [],
+   "classic_deck": [
+    "Blue-Eyes White Dragon",
+    "Blue-Eyes White Dragon",
+    "Blue-Eyes White Dragon",
+    "The White Stone of Legend",
+    "Kaibaman",
+    "Kaibaman",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Cyber Dragon",
+    "Cyber Dragon",
+    "Cyber Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Caius the Shadow Monarch",
+    "Caius the Shadow Monarch",
+    "Kaiser Sea Horse",
+    "Kaiser Sea Horse",
+    "Sangan",
+    "Trade-In",
+    "Trade-In",
+    "Enemy Controller",
+    "Enemy Controller",
+    "Crush Card Virus",
+    "Pot of Greed",
+    "Raigeki",
+    "Dark Hole",
+    "Monster Reborn",
+    "Heavy Storm",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Mirror Force",
+    "Torrential Tribute",
+    "Solemn Judgment",
+    "Solemn Warning",
+    "Solemn Warning",
+    "Dimensional Prison",
+    "Dimensional Prison",
+    "Bottomless Trap Hole"
+   ],
+   "classic_extra": [
+    "Blue-Eyes Ultimate Dragon",
+    "Blue-Eyes Ultimate Dragon",
+    "Stardust Dragon",
+    "Scrap Dragon"
+   ]
   }
  ]
 }

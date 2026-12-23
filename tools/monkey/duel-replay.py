@@ -123,9 +123,11 @@ def run(calls, command, env=None):
 
 def replay_env(header, environ):
     """The engine's environment for a recording: its anime setting and house rules, from the header and its identity."""
-    env = {k: v for k, v in environ.items() if k not in ('YO3_ANIME', 'YO3_REVIVAL', 'YO3_DEFENSE_SUMMONS')}
+    env = {k: v for k, v in environ.items() if k not in ('YO3_ANIME', 'YO3_ANIME_EFFECTS', 'YO3_REVIVAL', 'YO3_DEFENSE_SUMMONS')}
     identity = header.get('identity') or {}
     if header.get('anime'): env['YO3_ANIME'] = '1'
+    # The anime data without the anime effects (an Episodes group on, anime-effects off): the engine said so.
+    if header.get('anime') and identity.get('anime_effects') is False: env['YO3_ANIME_EFFECTS'] = '0'
     if identity.get('revival_rule'): env['YO3_REVIVAL'] = identity['revival_rule']
     if identity.get('defense_summons'): env['YO3_DEFENSE_SUMMONS'] = '1'
     return env

@@ -294,7 +294,7 @@ time to be running at the start (a Championship the server missed by more than a
 - **Banlists.** `login-regulation` is the banlist everyone logs in with until they choose their own with `/p Server
   banlist NAME`: [Revival Season](banlist.md), the project's own, unless you set another (`yo3 set login-regulation "Season 16"`). Auto Duel only pairs players on the same list. An account's page shows its list, and any staff may set
   it (`yo3 set-banlist Someone unlimited`, or `default`); it applies at the player's next login.
-- **Anime card versions.** `yo3 set anime-cards on` (a [live setting](guide.md#live-settings), off by default, at the
+- **Anime card versions.** `yo3 set anime-effects on` (a [live setting](guide.md#live-settings), off by default, at the
   next duel) makes NPC and player duels play 421 cards by their anime effects, the others as the game has them, and the
   game show them as the anime cards (the [card profile](anime-cards.md#the-card-profile): the server's `/web/card-profile`, which
   each game fetches once at start, so **a change needs the players to restart their games** (Desktop offers RESTART THE GAME while a game runs the old cards, and until they do
@@ -303,14 +303,19 @@ time to be running at the start (a Championship the server missed by more than a
   file for a check). Artwork is not shipped or hosted: each player gets the pictures through Desktop (Settings → Game → Card pictures:
   downloaded from ProjectIgnis automatically or on their click, or from a zip; [how](anime-cards.md#artwork)). What changes for players: [playing](playing.md#anime-card-versions); the list of cards:
   [anime cards](anime-cards.md).
-- **More Cards.** `yo3 set more-cards off` (a [live setting](guide.md#live-settings), on by default) keeps the server to
-  the game's own cards: the printed cards the game never had ([the list](added-cards.md)) are Forbidden in every banlist
-  and refused at Select Deck with a chat line naming the card, and so are the anime cards built on them. Nothing is
-  deleted: players keep them in their trunks and decks, and turning it back on restores everything. NPC and official
-  decks play the game's own cards in their place (a few built mostly on them sit out), the packs of printed cards leave
-  the shop, and Revival Season goes back to its limits from before them. As with anime cards, players see the Forbidden
-  marks after restarting their games (Desktop offers RESTART THE GAME). Turning it off tells you how many players' saved
-  decks hold More cards ([how it works](added-cards.md#more-cards-the-setting)).
+- **The card groups.** The cards the game never had come in four groups, each a [live setting](guide.md#live-settings):
+  `legacy-boosters` and `future-boosters` (the printed ones, of the game's era and of later series),
+  `legacy-episodes` and `future-episodes` (the anime-only ones). A new server starts with all four off, the game as it
+  closed in 2011; a server from before the groups keeps its printed cards on. `yo3 set legacy-boosters on` adds the
+  game's era's printed cards, `future-boosters` those of later series. A group's cards off are Forbidden in every
+  banlist and refused at Select Deck with a chat line naming the card and its group, and so are the cards built on them.
+  Nothing is deleted: players keep them in their trunks and decks, and turning the group back on restores everything.
+  NPC and official decks play stand-ins (the game's own cards) in their place (a few built mostly on them sit out), a
+  pack of added cards deals only the cards in play, and with both Boosters groups off Revival Season goes back to its
+  limits from before them. As with the anime effects, players see the Forbidden marks after restarting their games
+  (Desktop offers RESTART THE GAME). Turning a group off tells you how many players' saved decks hold its cards
+  ([how it works](added-cards.md#the-card-switches)). `anime-cards` and `more-cards`, the settings before the groups,
+  still work.
 - **Destiny Draw.** `yo3 set destiny-draw on` (a [live setting](guide.md#live-settings), off by default, at the next
   duel) lets each player draw one of their cards tagged Destiny, at random, once per duel when they are in danger at their
   Draw Phase: against the computer and between players, not in events or the Ultimate Match. One setting since the release

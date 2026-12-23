@@ -12,45 +12,37 @@ pub enum Refusal {
     Sizes,
     NotOwned,
     Regulation,
-    /// An anime-only added card (its CARD_Prop row) while the `anime-cards` setting is off: refused whatever the banlist.
-    AnimeOnly(u16),
-    /// A More card (#146, its CARD_Prop row), or an anime-only card built on them, while the `more-cards` setting is off:
-    /// refused whatever the banlist.
-    More(u16),
+    /// An added card (its CARD_Prop row) out of play: its group, or a group it is built on, is off. Refused whatever the
+    /// banlist; the card stays the player's, and the deck duels again once the host turns the group on.
+    OutOfPlay(u16),
 }
 
-/// The first anime-only added card (#75) in `deck`, when the anime card versions are off: such a card has no version
-/// the engine plays then, so every duel with it is refused, whatever the banlist (docs/added-cards.md).
-pub fn anime_only_card(world: &World, deck: &Deck) -> Option<u16> {
-    if world.settings.now().anime_cards {
-        return None;
-    }
-    let anime_only = |row: &u16| world.added.cards.iter().any(|c| c.anime_only && c.row == *row);
-    deck.cards().find(|row| anime_only(row))
+/// The group that keeps the added card of `row` out of play now (its own, else the first it needs that is off), if any.
+pub fn out_of_play(world: &World, row: u16) -> Option<yo3_data::added::Group> {
+    let card = world.added.card(row).filter(|c| !c.token)?;
+    let now = world.settings.now();
+    std::iter::once(card.group()).chain(card.needs.iter().copied()).find(|g| !now.cards.on(*g))
 }
 
-/// The first More card (#146) in `deck`, when the server has More Cards off: refused whatever the banlist. The card
-/// stays the player's; turning the setting on again lets the deck duel.
-pub fn more_card(world: &World, deck: &Deck) -> Option<u16> {
-    if world.settings.now().more_cards {
-        return None;
-    }
-    deck.cards().find(|row| is_more(world, *row))
+/// The first card of `deck` out of play now ([`out_of_play`]).
+pub fn out_card(world: &World, deck: &Deck) -> Option<u16> {
+    deck.cards().find(|row| out_of_play(world, *row).is_some())
 }
 
-/// What an imported deck's answer adds while the server has More Cards off and the deck holds cards that leave then
-/// (#146): they come (they stay in decks), but Select Deck refuses the deck until they are out.
-pub fn more_import_note(world: &World, deck: &Deck) -> Option<String> {
-    if world.settings.now().more_cards {
-        return None;
-    }
-    let n = deck.cards().filter(|row| is_more(world, *row)).count();
-    (n > 0).then(|| format!("{n} of its cards {} More cards, which this server has off: it can't duel until they are taken out or the host turns More Cards on.",
-        if n == 1 { "is one of the" } else { "are" }))
+/// Why the card of `row` can't duel now, after its name: its group is off, or a group it is built on is.
+pub fn out_reason(world: &World, row: u16) -> Option<String> {
+    let off = out_of_play(world, row)?;
+    let own = world.added.card(row).is_some_and(|c| c.group() == off);
+    let what = if own { format!("is one of the {} cards", off.title()) } else { format!("is built on {} cards", off.title()) };
+    Some(format!("{what}: this server has {} off, so a deck with it can't duel. Take it out, or ask the host to turn {} on.", off.title(), off.title()))
 }
 
-fn is_more(world: &World, row: u16) -> bool {
-    world.added.cards.iter().any(|c| c.row == row && c.out_without_more())
+/// What an imported deck's answer adds while it holds cards out of play: they come (they stay in decks), but Select Deck
+/// refuses the deck until they are out.
+pub fn out_import_note(world: &World, deck: &Deck) -> Option<String> {
+    let n = deck.cards().filter(|row| out_of_play(world, *row).is_some()).count();
+    (n > 0).then(|| format!("{n} of its cards {} this server has off: it can't duel until they are taken out or the host turns them on.",
+        if n == 1 { "is one" } else { "are ones" }))
 }
 
 /// The main deck holds 40 to 60 cards, the extra and side decks under 16 (`0x51AC50`).
@@ -87,11 +79,8 @@ fn owns(world: &World, owned: &BTreeMap<u16, u32>, deck: &Deck) -> bool {
 /// with `owned` the player's collection (CARD_Prop row -> copies, borrowed cards included). Without the game's data
 /// (no regulations) every deck passes.
 pub fn check(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck: &Deck) -> Result<(), Refusal> {
-    if let Some(row) = anime_only_card(world, deck) {
-        return Err(Refusal::AnimeOnly(row));
-    }
-    if let Some(row) = more_card(world, deck) {
-        return Err(Refusal::More(row));
+    if let Some(row) = out_card(world, deck) {
+        return Err(Refusal::OutOfPlay(row));
     }
     let Some(rules) = pick(world, regulation) else { return Ok(()) };
     if !sizes_fit(deck) || !in_their_decks(world, deck) {
@@ -131,19 +120,10 @@ pub fn explain(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck:
         world.added.cards.iter().find(|c| c.row == *row).map(|c| c.name.clone()).or_else(|| cid(row).and_then(|c| world.card_names.get(&c).cloned()))
             .unwrap_or_else(|| format!("card {row}"))
     };
-    if !world.settings.now().anime_cards {
-        let mut seen = vec![];
-        for row in deck.cards().filter(|row| world.added.cards.iter().any(|c| c.anime_only && c.row == *row)) {
-            if !seen.contains(&row) { seen.push(row); out.push(format!("{} {}", name(&row), crate::front::ANIME_ONLY_OFF)) }
-        }
-    }
-    if !world.settings.now().more_cards {
-        let mut seen = vec![];
-        for row in deck.cards().filter(|row| is_more(world, *row)) {
-            let built_on = world.added.cards.iter().any(|c| c.row == row && c.needs_more);
-            let why = if built_on { crate::front::MORE_NEEDED } else { crate::front::MORE_OFF };
-            if !seen.contains(&row) { seen.push(row); out.push(format!("{} {why}", name(&row))) }
-        }
+    let mut seen = vec![];
+    for row in deck.cards() {
+        if seen.contains(&row) { continue }
+        if let Some(why) = out_reason(world, row) { seen.push(row); out.push(format!("{} {why}", name(&row))) }
     }
     let Some(rules) = pick(world, regulation) else { return cut(out) };
     if !(40..=60).contains(&deck.main.len()) { out.push(format!("The Main Deck has {} cards: it needs 40 to 60.", deck.main.len())) }

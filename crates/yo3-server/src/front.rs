@@ -641,14 +641,15 @@ pub struct World {
     pub npcs: Vec<u32>,
     /// Each NPC's deck (from its preset), by npc_id.
     pub npc_decks: HashMap<u32, Deck>,
-    /// A custom NPC's anime deck (`engine/added/npcs/`), played instead while the server has anime cards on.
+    /// An NPC's anime deck (`engine/added/npcs/`), played instead while NPCs play their anime decks
+    /// (`Switches::anime_decks`) and it can.
     pub npc_anime_decks: HashMap<u32, Deck>,
-    /// The decks NPC levels play while More Cards are off (#146), where they differ: printed and anime, with the More
-    /// cards replaced by game cards (a game NPC's retired level: its preset for both).
-    pub npc_native_decks: HashMap<u32, Deck>,
-    pub npc_native_anime_decks: HashMap<u32, Deck>,
-    /// The custom NPCs' levels that retire while More Cards are off (#146): not offered then.
-    pub npc_retired: std::collections::HashSet<u32>,
+    /// An NPC level's deck in the 2011 game, of the game's own cards only (`classic_deck`, `engine/added/npcs/`): what it
+    /// plays while both Boosters groups are off, and when its deck retires (`World::npc_deck`).
+    pub npc_classic_decks: HashMap<u32, Deck>,
+    /// The client's preset of a game NPC's level that plays a deck of ours (a Boss deck): what it plays when that deck
+    /// retires (`World::npc_deck`).
+    pub npc_presets: HashMap<u32, Deck>,
     /// The Kaiba Corporation tab of a custom NPC (0 Yu-Gi-Oh!, 1 GX, 2 5D's); the game's own follow their slot.
     pub npc_series: HashMap<u32, u32>,
     /// The Field Spells the client has a field picture for (`GameData::field_pictures` and the added Field Spells').
@@ -779,20 +780,9 @@ pub const LINKED_DUEL: &str = "This duel doesn't count: your accounts play from 
 /// What a linked pair is told when one asks the other to trade or rent (#64).
 pub const LINKED_TRADE: &str = "You can't trade or rent with an account that plays from the same PC or network.";
 
-/// What a player is told when their deck holds an anime-only card (#75) while the server's anime cards are off (after
-/// the card's name).
-pub const ANIME_ONLY_OFF: &str = "is an anime card: this server has anime cards off, so a deck with it can't duel. Take it out, or ask the host to turn anime cards on.";
-
-/// What a player is told when their deck holds a More card (#146) while the server has More Cards off (after the card's
-/// name).
-pub const MORE_OFF: &str = "is a More card: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
-
-/// What a player is told when they pick an NPC level whose deck is built on More cards while the server has More Cards
-/// off (#146: the level retires then), after the NPC's name.
-pub const NPC_RETIRED: &str = "plays a deck built on More cards at this level: this server has More Cards off, so pick another level or NPC, or ask the host to turn More Cards on.";
-
-/// The same for an anime-only card built on More cards (#146: its script names one, or its archetype has only More cards).
-pub const MORE_NEEDED: &str = "is an anime card built on More cards: this server has More Cards off, so a deck with it can't duel. Take it out, or ask the host to turn More Cards on.";
+/// What a player is told when they pick an NPC level whose deck needs cards the server has off (it retires then), after
+/// the NPC's name.
+pub const NPC_RETIRED: &str = "plays a deck at this level built on cards this server has off, so pick another level or NPC, or ask the host to turn those cards on.";
 
 pub fn chat_note(from: &str, text: &str) -> Message {
     let line = Message::record().with("from_id", Value::U32(0)).with("pname", Value::text(from))
@@ -810,7 +800,7 @@ pub const DUELS_UNAVAILABLE: (&str, &str) = (
 impl World {
     /// A banlist by id: the game's, the host's or a player's (#77).
     pub fn regulation(&self, id: u32) -> Option<yo3_data::Regulation> {
-        let more_off = (!self.settings.now().more_cards).then(|| self.regulations_without_more.get(&id)).flatten();
+        let more_off = self.settings.now().cards.no_boosters().then(|| self.regulations_without_more.get(&id)).flatten();
         more_off.or_else(|| self.regulations.get(&id)).cloned().or_else(|| crate::player_banlists::locked(&self.player_banlists).regulation(id))
     }
 
@@ -828,31 +818,47 @@ impl World {
         ids
     }
 
-    /// The added-cards file the launcher reads (anime cards and More Cards on or off), with the players' banlists after
-    /// the host's, each with its name's text id.
-    pub fn added_render(&self, anime: bool, more: bool) -> String {
+    /// The added-cards file the launcher reads (with the card switches `switches`), with the players' banlists after the
+    /// host's, each with its name's text id.
+    pub fn added_render(&self, switches: &yo3_data::added::Switches) -> String {
         let store = crate::player_banlists::locked(&self.player_banlists);
         if store.all().is_empty() {
-            return self.added.render_for(anime, more);
+            return self.added.render_for(switches);
         }
         let mut added = (*self.added).clone();
         let first = yo3_data::added::BANLIST_NAME_TEXT + added.banlists.len() as u32;
         let room = yo3_data::added::MAX_BANLISTS.saturating_sub(added.banlists.len());
         added.banlists.extend(store.all().iter().take(room).enumerate().map(|(i, l)| l.added(first + i as u32)));
-        added.render_for(anime, more)
+        added.render_for(switches)
     }
 
-    /// The deck NPC level `id` plays now: its anime deck while the server has anime cards on, else its deck; while More
-    /// Cards are off (#146) their versions without them where they differ, and none for a retired level (not offered then).
-    pub fn npc_deck(&self, id: u32) -> Option<&Deck> {
-        let now = self.settings.now();
-        let off = !now.more_cards;
-        if off && self.npc_retired.contains(&id) {
-            return None;
-        }
-        let native_anime = off.then(|| self.npc_native_anime_decks.get(&id)).flatten();
-        let anime = now.anime_cards.then(|| native_anime.or_else(|| self.npc_anime_decks.get(&id))).flatten();
-        anime.or_else(|| off.then(|| self.npc_native_decks.get(&id)).flatten()).or_else(|| self.npc_decks.get(&id))
+    /// The deck NPC level `id` plays now: its anime deck while NPCs play theirs (some anime card or effect on) and it can,
+    /// else its deck; the cards out of play, and the copies past Revival Season's limits (stricter with both Boosters
+    /// groups off), replaced by their stand-ins (`Added::resolve`). A deck too far out of play
+    /// retires: the level plays its 2011 deck (`npc_classic_decks`, which also comes first while both Boosters groups are
+    /// off), else a game NPC's plays the client's preset and a custom NPC's none (not offered then).
+    pub fn npc_deck(&self, id: u32) -> Option<Deck> {
+        self.npc_deck_for(id, &self.settings.now().cards)
+    }
+
+    /// [`npc_deck`](Self::npc_deck) with the card switches `switches`.
+    pub fn npc_deck_for(&self, id: u32, switches: &yo3_data::added::Switches) -> Option<Deck> {
+        use yo3_data::added::Resolved;
+        let now = |d: &Deck| match self.added.resolve(&d.main, &d.extra, switches) {
+            Resolved::AsIs => Some(d.clone()),
+            Resolved::Retired => None,
+            Resolved::Deck(main, extra) => Some(Deck { main, extra, ..d.clone() }),
+        };
+        let anime = switches.anime_decks().then(|| self.npc_anime_decks.get(&id).and_then(now)).flatten();
+        let classic = || self.npc_classic_decks.get(&id).and_then(now);
+        let own = || self.npc_decks.get(&id).and_then(now);
+        let printed = if switches.no_boosters() { classic().or_else(own) } else { own().or_else(classic) };
+        anime.or(printed).or_else(|| self.npc_presets.get(&id).map(|d| now(d).unwrap_or_else(|| d.clone())))
+    }
+
+    /// Whether NPC level `id` retires now: it has a deck, but none plays with the cards in play.
+    pub fn npc_retired(&self, id: u32) -> bool {
+        self.npc_decks.contains_key(&id) && self.npc_deck(id).is_none()
     }
 
     /// Whether NPC level `id` can be dueled now: it has a deck (a server without the client's NPC data knows none, and
@@ -873,7 +879,7 @@ impl World {
         let Some(recordings) = &self.recordings else { return };
         if self.settings.now().recording_days == 0 { return }
         let identity = engine.cached_identity();
-        match recordings.start_with(kind, seats, Some(teams), crate::recordings::Pools::new(engine.plays_anime(), self.settings.now().more_cards), identity) {
+        match recordings.start_with(kind, seats, Some(teams), crate::recordings::Pools::of(engine.plays_anime(), self.settings.now().cards), identity) {
             Ok(recorder) => engine.record_to(recorder),
             Err(e) => tracing::warn!("duel not recorded: {e}"),
         }
@@ -881,7 +887,7 @@ impl World {
 
     /// The card data duels, deck checks and deck placement use now: the game's own, or the selected profile's.
     pub fn card_view(&self) -> crate::profile::CardView {
-        match self.profiles.selected(self.settings.now().anime_cards) {
+        match self.profiles.selected(self.settings.now().cards.anime_effects) {
             Some(view) => (**view).clone(),
             None => crate::profile::CardView {
                 profile: Default::default(), cards: self.cards.clone(), card_kinds: self.card_kinds.clone(),
@@ -896,7 +902,7 @@ impl World {
     /// anime profile covers move, so a deck the client's own rules already refuse stays as it is.
     pub fn place_deck(&self, deck: &Deck) -> Deck {
         let Some(anime) = &self.profiles.anime else { return deck.clone() };
-        let live = self.profiles.selected(self.settings.now().anime_cards);
+        let live = self.profiles.selected(self.settings.now().cards.anime_effects);
         let want_extra = |row: &u16| live.map_or_else(|| self.extra_deck_rows.contains(row), |v| v.extra_deck_rows.contains(row));
         let mut placed = deck.clone();
         let want = |row: u16| anime.profile.targets.contains_key(&row).then(|| want_extra(&row));
@@ -922,9 +928,8 @@ impl World {
             npcs: vec![],
             npc_decks: HashMap::new(),
             npc_anime_decks: HashMap::new(),
-            npc_native_decks: HashMap::new(),
-            npc_native_anime_decks: HashMap::new(),
-            npc_retired: Default::default(),
+            npc_classic_decks: HashMap::new(),
+            npc_presets: HashMap::new(),
             npc_series: HashMap::new(),
             field_pictures: Default::default(),
             npc_styles: HashMap::new(),
@@ -985,7 +990,7 @@ impl World {
         // Our official decks (`engine/added/decks/`): every player holds them, on the Official tab of a launcher that wrote
         // their recipes (an older launcher's catalogue has no row there, which the tab skips).
         // With anime cards on, a deck with an anime list shows that list instead (the choice is made at sign-in).
-        let ours = yo3_data::added::official_decks_for(&self.added.official_decks, self.settings.now().anime_cards, self.settings.now().more_cards).map(yo3_data::added::OfficialDeck::item);
+        let ours = self.added.official_decks_for(&self.settings.now().cards).iter().map(yo3_data::added::OfficialDeck::item).collect::<Vec<_>>();
         self.free_items.iter().chain(&self.official_items).copied().chain(bought).chain(ours).collect()
     }
 }
@@ -3410,7 +3415,7 @@ impl FrontSession {
     /// (tests; the TLS front always has one) is never stale.
     fn stale_game(&self) -> bool {
         let Some(who) = self.identity else { return false };
-        if self.world.profiles.current_for(who, self.world.settings.now().anime_cards) { return false }
+        if self.world.profiles.current_for(who, self.world.settings.now().cards.anime_effects) { return false }
         tracing::info!("user {}'s game runs another card profile than the server's now; refused", who.user_id);
         let _ = self.outbox.send(chat_note("Server", crate::engine::STALE_GAME_NOTE));
         true
@@ -3594,7 +3599,7 @@ impl FrontSession {
             let unlimited = if regulation == UNLIMITED_REGULATION { " (any card, three copies each)" } else { "" };
             format!("Banlist: {name}{unlimited}")
         });
-        let anime = self.world.settings.now().anime_cards.then(|| "anime versions on".to_string());
+        let anime = self.world.settings.now().cards.anime_effects.then(|| "anime versions on".to_string());
         let parts: Vec<String> = banlist.into_iter().chain(anime).collect();
         (!parts.is_empty()).then(|| format!("{}.", parts.join(" · ")))
     }
@@ -4050,7 +4055,7 @@ impl FrontSession {
                 let shop = settings.shop;
                 // The packs of added cards first (the Anime Collection, then the printed ones): the shelf pages by ten,
                 // and the game's 75 packs would bury them on the last page.
-                let mut shelf: Vec<&crate::shop::ShopPack> = self.world.packs.iter().filter(|p| crate::shop::on_sale(p, settings.anime_cards, settings.more_cards)).collect();
+                let mut shelf: Vec<&crate::shop::ShopPack> = self.world.packs.iter().filter(|p| crate::shop::on_sale(&self.world, p, &settings.cards)).collect();
                 shelf.sort_by_key(|p| match p.id { crate::shop::ANIME_PACK => 0, id if crate::shop::added_pack(id) => 1, _ => 2 });
                 let packs = shelf.into_iter().map(|p| crate::shop::shelf_item(p, crate::shop::pack_price(p, &shop)));
                 let decks = self.world.structure_decks.iter().map(|d| crate::shop::shelf_deck(d, shop.deck_cost));
@@ -4221,8 +4226,8 @@ impl FrontSession {
                 {
                     let npc_id = rule.iter().find(|(k, _)| k == "cpu_id").and_then(|(_, v)| v.as_u32()).unwrap_or(0);
                     let has_deck = self.world.npc_offered(npc_id);
-                    if self.world.npcs.contains(&npc_id) && !has_deck && self.world.npc_retired.contains(&npc_id) {
-                        tracing::info!("player {player_id}: NPC {npc_id}'s level retires with More Cards off; refused");
+                    if self.world.npcs.contains(&npc_id) && !has_deck && self.world.npc_retired(npc_id) {
+                        tracing::info!("player {player_id}: NPC {npc_id}'s level retires with the cards in play now; refused");
                         let name = self.world.npc_names.get(&npc_id).map_or("This NPC", String::as_str);
                         let _ = self.outbox.send(chat_note("Server", &format!("{name} {}", NPC_RETIRED)));
                         return vec![Message::reply(0x22CB)];

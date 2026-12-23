@@ -1497,7 +1497,7 @@ Our pictures (`tools/mod/art/type-*.svg` for the panels and lists, `field-*.svg`
 64x64 and shown at 25%, written to `%TEMP%` as the ∞ pictures are. The Types never reach a Spell or Trap: their rows
 keep 23 and 24.
 
-In manga mode (the **Anime cards** setting), the engine adds Yokai to its declaration mask even when no Yokai script
+In manga mode (the anime data: an Episodes group or **Anime Effects** on), the engine adds Yokai to its declaration mask even when no Yokai script
 has loaded. Printed mode does not offer it. The same mask is used by the bot's replay copies.
 
 ## Data formats

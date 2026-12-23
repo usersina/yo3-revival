@@ -214,7 +214,7 @@ impl Scenario {
     /// `start_field` (`start_anime_field` with `anime`) playing by the `revival-rule` house rule `revival`.
     pub fn start_rule(dir: &Path, revival: Revival, anime: bool, seed: u64, lp: u32, decks: [(&[u16], &[u16]); 2],
         field: &[crate::engine::Spawn]) -> Result<Scenario, String> {
-        Scenario::start_with(dir, House { revival, defense_summons: false }, anime, seed, lp, decks, &[], field.to_vec(), &[])
+        Scenario::start_with(dir, House { revival, ..House::OFFICIAL }, anime, seed, lp, decks, &[], field.to_vec(), &[])
     }
 
     /// `start_rule` playing by the house rules `house` (the `face-up-defense-summons` setting beside the revival rule).

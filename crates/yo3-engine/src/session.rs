@@ -1204,6 +1204,11 @@ mod tests {
         // With the setting off the anime codes are unknown.
         let plain = Cards::open(&vendor).expect("the card data");
         assert!(plain.name(511009416).is_none() && plain.library.card(511009416).is_none());
+        // The anime data without the anime effects (an Episodes group on, `anime-effects` off): the anime cards are known,
+        // the game's card plays its own version.
+        let episodes = Cards::open_versions(&vendor, true, false).expect("the card data");
+        assert_eq!(Prints::default().resolve(&episodes, 7696, None), Some(60800381));
+        assert!(episodes.name(511009416).is_some() && episodes.anime_cards.is_empty());
     }
 
     /// A bot scenario: team 0 (a player who passes every turn and never attacks) goes first, team 1 is the bot with

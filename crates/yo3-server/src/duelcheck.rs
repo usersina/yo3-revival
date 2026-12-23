@@ -1255,7 +1255,7 @@ pub mod selfplay {
     /// [`play`] with the engine playing by the `revival-rule` house rule `revival`.
     pub fn play_revival(dir: &Path, seed: u64, decks: [(&[u16], &[u16]); 2], client_team: usize, hidden: bool,
         revival: crate::engine::Revival) -> Result<Played, String> {
-        play_house(dir, seed, decks, client_team, hidden, crate::engine::House { revival, defense_summons: false })
+        play_house(dir, seed, decks, client_team, hidden, crate::engine::House { revival, ..crate::engine::House::OFFICIAL })
     }
 
     /// [`play`] with the engine playing by the house rules `house`.

@@ -77,6 +77,9 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
     let mut cfg = yo3_server::Config::ephemeral(root.clone());
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
+    // The decks as written: printed cards on, as on a server from before the card groups (each switch combination:
+    // `with_every_switch_combination_every_deck_still_offered_is_in_play`).
+    world.settings.set("more-cards", "on").unwrap();
     let npcs = world.added.npcs.clone();
     assert!(!npcs.is_empty());
     let mut problems = vec![];
@@ -123,7 +126,7 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
                 let unknown: Vec<&String> = level.deck.iter().chain(&level.extra).filter(|n| !known.contains(n)).collect();
                 problems.push(format!("{} level {id}: printed card names the server doesn't know: {unknown:?}", npc.name));
             }
-            let deck = world.place_deck(world.npc_deck(id).unwrap());
+            let deck = world.place_deck(&world.npc_deck(id).unwrap());
             let mut owned = std::collections::BTreeMap::new();
             for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
             let regulation = yo3_server::front::UNLIMITED_REGULATION;
@@ -142,7 +145,7 @@ fn every_custom_npcs_decks_load_and_pass_the_deck_check_in_both_modes() {
             if anime.main.len() != level.anime_deck.len() || anime.extra.len() != level.anime_extra.len() {
                 problems.push(format!("{} level {id}: an anime card name the server doesn't know", npc.name));
             }
-            let deck = world.place_deck(world.npc_deck(id).unwrap());
+            let deck = world.place_deck(&world.npc_deck(id).unwrap());
             let mut owned = std::collections::BTreeMap::new();
             for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
             // NPCs aren't held to a banlist (only players are): any card, three copies each.
@@ -168,7 +171,7 @@ fn a_game_npc_plays_its_anime_deck_with_anime_cards_on_and_its_preset_otherwise(
     let mut added = yo3_data::added::Added::load(&engine).unwrap();
     let mut data = yo3_data::GameData::load(&game).unwrap();
     data.cards.add(&added).unwrap();
-    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![], without_more: Default::default() };
+    let level = |deck: Vec<&str>| yo3_data::added::GameNpcLevel { deck: vec![], extra: vec![], anime_deck: deck.into_iter().map(String::from).collect(), anime_extra: vec![], anime_waiting: vec![], classic_deck: vec![], classic_extra: vec![] };
     added.game_npcs = vec![yo3_data::added::GameNpc { slot: 0, name: "Yami Yugi".into(), ace: None, trump: None,
         levels: vec![level(vec!["Orichalcos Gigas"; 40]), level(vec![]), yo3_data::added::GameNpcLevel {
             deck: vec!["Blue-Eyes White Dragon".into(); 40], extra: vec!["Blue-Eyes Ultimate Dragon".into()], ..level(vec!["Dark Magician"; 40]) }] }];
@@ -256,6 +259,9 @@ fn every_npc_deck_respects_the_banlist_in_both_modes() {
     let mut cfg = yo3_server::Config::ephemeral(root.clone());
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
+    // The decks as written: printed cards on, as on a server from before the card groups (each switch combination:
+    // `with_every_switch_combination_every_deck_still_offered_is_in_play`).
+    world.settings.set("more-cards", "on").unwrap();
     let regulation = world.settings.now().login_regulation;
     let mut ids: Vec<u32> = world.npc_decks.keys().chain(world.npc_anime_decks.keys()).copied().collect();
     ids.sort_unstable();
@@ -265,7 +271,7 @@ fn every_npc_deck_respects_the_banlist_in_both_modes() {
         for anime in ["off", "on"] {
             world.settings.set("anime-cards", anime).unwrap();
             let Some(deck) = world.npc_deck(id) else { continue };
-            let deck = world.place_deck(deck);
+            let deck = world.place_deck(&deck);
             let mut owned = std::collections::BTreeMap::new();
             for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
             if yo3_server::deckcheck::check(&world, regulation, &owned, &deck).is_err() {
@@ -278,11 +284,12 @@ fn every_npc_deck_respects_the_banlist_in_both_modes() {
     assert!(problems.is_empty(), "{} decks break the banlist:\n{}", problems.len(), problems.join("\n"));
 }
 
-/// #146: with More Cards off, every NPC level still offered and every official deck still held plays no card that
-/// leaves then (a More card, or an anime card built on them), keeps its deck's size, and passes the deck check; the
-/// levels at least half More cards are retired (a custom NPC's refused, a game NPC's playing the client's preset).
+/// The card switches: with every combination of the four groups and the anime effects, every NPC level still offered
+/// and every official deck still held plays no card out of play, keeps its deck's size, and passes the deck check under the
+/// login banlist (Revival Season, stricter with both Boosters groups off); with every group on each plays as written; the
+/// levels too far out of play play their 2011 deck or the client's preset, so every level stays offered.
 #[test]
-fn with_more_cards_off_every_deck_still_offered_is_without_them() {
+fn with_every_switch_combination_every_deck_still_offered_is_in_play() {
     let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
     let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
     if !game.join("package/data002.ypk").is_file() || !engine.join("vendor/cardinfo.json").is_file() { return }
@@ -291,42 +298,71 @@ fn with_more_cards_off_every_deck_still_offered_is_without_them() {
     let mut cfg = yo3_server::Config::ephemeral(root.clone());
     cfg.game_dir = game;
     let world = yo3_server::game_world(&cfg).unwrap();
-    let leaving: std::collections::HashSet<u16> = world.added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.row).collect();
-    assert!(!leaving.is_empty());
-    world.settings.set("more-cards", "off").unwrap();
+    let regulation = world.settings.now().login_regulation;
     let mut problems = vec![];
-    let mut retired = 0;
-    for anime in ["off", "on"] {
-        world.settings.set("anime-cards", anime).unwrap();
+    let (mut retired, mut held) = (0, 0);
+    for switches in yo3_data::added::Switches::every() {
+        for g in yo3_data::added::Group::ALL {
+            world.settings.set(g.name(), if switches.on(g) { "on" } else { "off" }).unwrap();
+        }
+        world.settings.set("anime-effects", if switches.anime_effects { "on" } else { "off" }).unwrap();
+        assert_eq!(world.settings.now().cards, switches);
+        let out = |row: &u16| yo3_server::deckcheck::out_of_play(&world, *row).is_some();
         for &id in &world.npcs {
             let Some(deck) = world.npc_deck(id) else {
-                assert!(world.npc_retired.contains(&id), "level {id}: no deck but not retired");
+                assert!(world.npc_retired(id), "level {id}: no deck but not retired");
                 retired += 1;
                 continue;
             };
-            let deck = world.place_deck(deck);
-            if let Some(row) = deck.cards().find(|r| leaving.contains(r)) {
-                problems.push(format!("NPC level {id}, anime cards {anime}: plays row {row}, which leaves with More Cards off"));
+            let deck = world.place_deck(&deck);
+            if let Some(row) = deck.cards().find(out) {
+                problems.push(format!("NPC level {id}, {switches:?}: plays row {row}, which is out of play"));
             }
             if !(40..=60).contains(&deck.main.len()) {
-                problems.push(format!("NPC level {id}, anime cards {anime}: {} main deck cards", deck.main.len()));
+                problems.push(format!("NPC level {id}, {switches:?}: {} main deck cards", deck.main.len()));
             }
             let mut owned = std::collections::BTreeMap::new();
             for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
-            if let Err(refused) = yo3_server::deckcheck::check(&world, yo3_server::front::UNLIMITED_REGULATION, &owned, &deck) {
-                problems.push(format!("NPC level {id}, anime cards {anime}: {refused:?}"));
+            if let Err(refused) = yo3_server::deckcheck::check(&world, regulation, &owned, &deck) {
+                problems.push(format!("NPC level {id}, {switches:?}: {refused:?} {:?}", yo3_server::deckcheck::explain(&world, regulation, &owned, &deck)));
+            }
+            if switches == yo3_data::added::Switches::ALL {
+                let written = world.npc_anime_decks.get(&id).or(world.npc_decks.get(&id)).unwrap();
+                assert_eq!(deck, world.place_deck(written), "level {id}: every card in play, the deck as written");
             }
         }
-    }
-    assert!(retired > 0, "the custom levels built on More cards retire");
-    let served = yo3_data::added::Added::parse(&world.added.render_for(false, false)).unwrap();
-    for d in yo3_data::added::official_decks_for(&served.official_decks, false, false) {
-        if let Some(row) = d.main.iter().chain(&d.extra).find(|r| leaving.contains(r)) {
-            problems.push(format!("official deck {}: row {row} leaves with More Cards off", d.name));
+        let served = yo3_data::added::Added::parse(&world.added.render_for(&switches)).unwrap();
+        let decks = world.added.official_decks_for(&switches);
+        held += decks.len();
+        for d in &decks {
+            if let Some(row) = d.main.iter().chain(&d.extra).find(|r| out(r)) {
+                problems.push(format!("official deck {}, {switches:?}: row {row} is out of play", d.name));
+            }
+            if d.main.len() != 40 { problems.push(format!("official deck {}, {switches:?}: {} cards", d.name, d.main.len())) }
+            let deck = world.place_deck(&yo3_server::front::Deck { main: d.main.clone(), extra: d.extra.clone(), ..Default::default() });
+            let mut owned = std::collections::BTreeMap::new();
+            for row in deck.cards() { *owned.entry(row).or_insert(0) += 1 }
+            if yo3_server::deckcheck::check(&world, regulation, &owned, &deck).is_err() {
+                problems.push(format!("official deck {}, {switches:?}: {:?}", d.name, yo3_server::deckcheck::explain(&world, regulation, &owned, &deck)));
+            }
+            // The recipe the launcher writes holds the deck as it plays now.
+            let recipe = served.official_decks.iter().find(|s| s.slot == d.slot).expect("served");
+            if (&recipe.main, &recipe.extra) != (&d.main, &d.extra) { problems.push(format!("official deck {}, {switches:?}: its recipe differs", d.name)) }
         }
-        if d.main.len() != 40 { problems.push(format!("official deck {}: {} cards", d.name, d.main.len())) }
     }
-    assert!(served.official_decks.iter().any(|d| d.retired), "the decks built on More cards retire");
+    assert_eq!(retired, 0, "every level has a deck to play: its own, a 2011 one or the client's preset");
+    // The 2011 decks (`classic_deck`): the game's own cards only, whole, and what the 2011 game plays.
+    assert!(!world.npc_classic_decks.is_empty());
+    for npc in world.added.npcs.iter().map(|n| (n.ids(), n.levels.iter().map(|l| &l.classic_deck).collect::<Vec<_>>()))
+        .chain(world.added.game_npcs.iter().map(|n| (n.ids(), n.levels.iter().map(|l| &l.classic_deck).collect()))) {
+        for (id, written) in npc.0.into_iter().zip(npc.1).filter(|(_, d)| !d.is_empty()) {
+            let deck = &world.npc_classic_decks[&id];
+            assert_eq!(deck.main.len(), written.len(), "level {id}: every card is one of the game's");
+            assert!(deck.cards().all(|r| world.added.card(r).is_none()), "level {id}: the game's own cards only");
+            assert_eq!(world.npc_deck_for(id, &yo3_data::added::Switches::NONE).as_ref(), Some(deck), "level {id}: as written in the 2011 game");
+        }
+    }
+    assert!(held > 0);
     let _ = std::fs::remove_dir_all(root);
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    assert!(problems.is_empty(), "{}\n{}", problems.len(), problems.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
 }

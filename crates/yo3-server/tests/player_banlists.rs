@@ -54,7 +54,7 @@ fn a_players_banlist_is_one_of_the_servers_banlists_at_once() {
     let rule = w.regulation(21).expect("checked like the game's");
     assert_eq!((rule.limit(1001), rule.limit(1002), rule.limit(1003)), (0, 1, 3));
     // The launcher's file: after the host's lists, with its name's text id.
-    let added: serde_json::Value = serde_json::from_str(&w.added_render(false, true)).unwrap();
+    let added: serde_json::Value = serde_json::from_str(&w.added_render(&yo3_data::added::Switches::DEFAULT)).unwrap();
     assert_eq!(added["banlists"][0]["name"], "Goat Format");
     assert_eq!(added["banlists"][0]["name_id"], json!(yo3_data::added::BANLIST_NAME_TEXT));
     // Deleted: gone from all of them, its number never given again.

@@ -332,7 +332,54 @@
     "Ojama Knight",
     "Hundred Eyes Dragon"
    ],
-   "anime_waiting": []
+   "anime_waiting": [],
+   "classic_deck": [
+    "X-Head Cannon",
+    "X-Head Cannon",
+    "X-Head Cannon",
+    "Y-Dragon Head",
+    "Z-Metal Tank",
+    "Armed Dragon LV3",
+    "Armed Dragon LV3",
+    "Armed Dragon LV5",
+    "Armed Dragon LV5",
+    "Armed Dragon LV7",
+    "Cyber Dragon",
+    "Cyber Dragon",
+    "Cyber Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Thunder King Rai-Oh",
+    "Thunder King Rai-Oh",
+    "Raiza the Storm Monarch",
+    "Raiza the Storm Monarch",
+    "Sangan",
+    "Card Trooper",
+    "Pot of Greed",
+    "Raigeki",
+    "Dark Hole",
+    "Monster Reborn",
+    "Heavy Storm",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Mirror Force",
+    "Torrential Tribute",
+    "Solemn Judgment",
+    "Solemn Warning",
+    "Solemn Warning",
+    "Dimensional Prison",
+    "Dimensional Prison",
+    "Bottomless Trap Hole"
+   ],
+   "classic_extra": [
+    "XYZ-Dragon Cannon",
+    "XYZ-Dragon Cannon",
+    "VWXYZ-Dragon Catapult Cannon"
+   ]
   }
  ]
 }

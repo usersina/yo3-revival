@@ -104,15 +104,20 @@ impl Api {
                 format!("maintenance starts at {when}: the game counts down until then; then only admins and moderators stay")
             }
         };
-        // #146: turning More Cards off says how many players hold a deck it stops (their cards stay; Select Deck refuses it).
-        let message = match (&self.world, next.before.more_cards && !next.settings.more_cards) {
-            (Some(world), true) => format!("{message}. {}", more_decks_line(world, &accounts)),
+        // Turning a card group off says how many players hold a deck it stops (their cards stay; Select Deck refuses it).
+        let message = match (&self.world, next.before.cards != next.settings.cards) {
+            (Some(world), true) => match out_decks_line(world, &accounts, &next.before.cards, &next.settings.cards) {
+                Some(line) => format!("{message}. {line}"),
+                None => message,
+            },
             _ => message,
         };
         let result = SettingsResult { request_id:id.into(),message,maintenance_at:next.settings.maintenance_at.map(time) };
-        let values = |s: &settings::Settings| -> Value { edits.iter().map(|(name,_)| {
-            let name = settings::find(name).expect("validated").name; (name.to_string(),s.value(name).clone())
-        }).collect::<serde_json::Map<_,_>>().into() };
+        // An alias (`anime-cards`) is audited as the settings it stands for.
+        let values = |s: &settings::Settings| -> Value { edits.iter().flat_map(|(name,_)| match settings::alias(name) {
+            Some(names) => names.to_vec(),
+            None => vec![settings::find(name).expect("validated").name],
+        }).map(|name| (name.to_string(),s.value(name).clone())).collect::<serde_json::Map<_,_>>().into() };
         let row = AuditRow { at:time(crate::logins::now()),actor:identity.by,origin:origin.into(),op:operation.into(),target:target.into(),
             before:Some(values(&next.before)),after:Some(values(&next.settings)),detail:Some(json!({ "request_id":id })) };
         let receipt = Receipt { operation:operation.into(),input:hash,result:json!(result) };
@@ -134,9 +139,12 @@ impl Api {
 }
 
 /// How many players hold a saved deck (`uploaded`: what they used at Select Deck or saved in Edit Deck) with a card that
-/// leaves with More Cards off (#146), as the line the host reads after turning them off.
-pub fn more_decks_line(world: &crate::front::World, accounts: &crate::accounts::Directory) -> String {
-    let out: std::collections::HashSet<u16> = world.added.cards.iter().filter(|c| c.out_without_more()).map(|c| c.row).collect();
+/// leaves play going from the switches `before` to `after`, as the line the host reads after the change; none when no
+/// card leaves.
+pub fn out_decks_line(world: &crate::front::World, accounts: &crate::accounts::Directory, before: &yo3_data::added::Switches,
+                      after: &yo3_data::added::Switches) -> Option<String> {
+    let out: std::collections::HashSet<u16> = world.added.cards.iter().filter(|c| c.in_play(before) && !c.in_play(after)).map(|c| c.row).collect();
+    if out.is_empty() { return None }
     let (mut players, mut decks) = (0, 0);
     for (_, _, account) in accounts.entries() {
         for player in &account.players {
@@ -144,9 +152,9 @@ pub fn more_decks_line(world: &crate::front::World, accounts: &crate::accounts::
             if held > 0 { players += 1; decks += held; }
         }
     }
-    match players {
-        0 => "No player's saved deck holds a More card".into(),
-        _ => format!("{players} player{} {} {decks} saved deck{} with More cards: Select Deck refuses {} until the cards are taken out or More Cards are on again",
+    Some(match players {
+        0 => "No player's saved deck holds a card that leaves play".into(),
+        _ => format!("{players} player{} {} {decks} saved deck{} with cards that leave play: Select Deck refuses {} until the cards are taken out or turned on again",
             if players == 1 { "" } else { "s" }, if players == 1 { "has" } else { "have" }, if decks == 1 { "" } else { "s" }, if decks == 1 { "it" } else { "them" }),
-    }
+    })
 }

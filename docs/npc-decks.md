@@ -8,6 +8,7 @@ archetypes "in"). The characters themselves are in [Custom NPCs](custom-npcs.md)
 **Contents**
 
 - [The three levels](#the-three-levels)
+- [The 2011 decks](#the-2011-decks)
 - [Measuring difficulty](#measuring-difficulty)
 - [Building a Boss deck](#building-a-boss-deck)
 - [Anime decks](#anime-decks)
@@ -31,6 +32,47 @@ The game's own NPCs play the client's preset decks, which are also their first-w
 printed deck of ours instead (`deck` and `extra` in `engine/added/npcs/game/*.json`): the World plays it under the
 preset's deck id, so the recipe a win gives stays the client's preset. Custom NPCs name every deck already.
 
+## The 2011 decks
+
+A new server starts as the 2011 game, with none of the added cards. Every deck is still written for all of them and
+plays as written while they are in play; card by card, what is out of play gives way to its stand-in
+([the card switches](added-cards.md#the-card-switches)). A deck that is mostly added cards can't be saved that way, so its
+level carries a second deck, `classic_deck` and `classic_extra` in the NPC's file: the game's own cards only, legal under
+Revival Season's 2011 limits. It plays while both Boosters groups are off, and whenever the level's own deck retires.
+
+| NPC | Levels | The 2011 deck |
+| --- | --- | --- |
+| Zigfried von Schroeder | 1, 2, 3 | Light Fairies; Nordics with the Aesir; Agents and Master Hyperion with Valhalla |
+| Rex Goodwin, Greiger | 3 | Gravekeeper's with Necrovalley and two Earthbound Immortals each |
+| Aporia, Primo | 3 | Machina (Primo's with the Gadgets) and the three Meklord Emperors |
+| Antinomy | 1, 2, 3 | Genex; Karakuri; Karakuri with Machina Fortress |
+| Aigami (Diva) | 1, 2, 3 | Dark beatdown with Steelswarm; Steelswarm; Steelswarm Monarchs with Dark Armed Dragon |
+| Akiza Izinski | 3 | Plants and Black Rose Dragon |
+| Seto Kaiba, Joey Wheeler | 3 | Blue-Eyes with Crush Card Virus; Red-Eyes; both with strong Level 4 monsters |
+| Maximillion Pegasus | 3 | Toons with regular attackers beside them |
+| Yami Bakura | 3 | Dark Necrofear, Caius and Dark Armed Dragon |
+| Chazz Princeton | 3 | X-Head Cannon and Armed Dragons |
+| Hell Kaiser | 3 | Cyber Dragons, Power Bond and Machina Fortress |
+| Vellian Crowler | 3 | Ancient Gears with Geartown |
+| Weevil Underwood | 3 | Insects and Doom Dozer |
+| Paradox | 3 | Malefics and Beast King Barbaros with Malefic World |
+
+The Valkyries, T.G. and Cubic monsters are added cards, so those three characters play a theme of the era close to
+theirs, without their ace. Yami Yugi, Mai, Alexis and Jack play the client's own level 3 preset instead, Konami's deck of the time.
+
+Measured in the 2011 game (`YO3_BENCH_MODE=2011`, 8 duels against each of the four presets, 2026-12-22), levels 1, 2 and 3:
+Zigfried 0.75, 0.91, 0.94; Antinomy 0.80, 0.88, 0.98; Aigami 0.78, 0.84, 0.86; level 3 alone: Greiger 0.95, Akiza 0.94,
+Aporia 0.92, Primo 0.92, Rex Goodwin 0.80. Rex Goodwin's and Greiger's level 2 scored 0.55 each and were rebuilt with two
+Immortals and stronger Level 4 monsters: 0.78 and 0.83 (0.73 and 0.77 with the printed cards, 0.66 and 0.72 with the
+anime ones). Then every level 3 (4 duels against each preset): eight scored below 0.60 and got a 2011 deck, with Seto
+Kaiba (0.62, 1 of 4 against the starter deck). At 8 duels: Joey 0.97 (from 0.56), Weevil 0.97 (0.41), Yami Bakura 0.94
+(0.56), Seto Kaiba 0.92, Pegasus 0.92 (0.50), Chazz 0.92 (0.47), Crowler 0.91 (0.59), Hell Kaiser 0.84 (0.59), Paradox
+0.83 (0.50), each its character's hardest level. The lowest left are Yubel 0.62 and Luna, Odion and Roman Goodwin 0.66.
+
+Stand-ins for the other decks are in `engine/added/native.tsv`. Mark a row `checked` when you pick them by hand: a card
+that works without its archetype (removal, a battle Trap, a good Level 4) beats one that shares a name or Type and does
+nothing alone.
+
 ## Measuring difficulty
 
 `task check:difficulty` (`tests/npc_difficulty.rs`) plays every NPC level against a fixed gauntlet of the client's preset
@@ -38,7 +80,7 @@ decks, weak to strong: the starter deck (Equip to Beat Down), Dragon's Dominion,
 Rising. The NPC plays with its character's bot style, the gauntlet with the default style, half the duels each going
 first, under the duel check. The score is the NPC's share of wins (draws and stalls count half).
 `npc-difficulty.tsv` ranks the levels; `npc-difficulty-duels.tsv` has every duel. `YO3_NPC_ONLY=Name` measures one
-character, `YO3_BENCH_MODE=anime|both` the anime decks; the full run of both modes takes about three hours.
+character, `YO3_BENCH_MODE=anime|both` the anime decks, `2011` a new server's (no added card in play); the full run of both modes takes about three hours.
 
 The first numbers (2026-12-13, Seto Kaiba, 32 duels a level): level 1 0.77, level 2 0.75, his old level 3 0.78 (16
 duels), his Boss deck 0.94. The gauntlet is too weak to tell the strong decks apart: once a few Boss decks exist, the
@@ -62,11 +104,11 @@ and floodgates it does not have to time. Prefer an archetype's direct engine ove
 
 ## Anime decks
 
-With the server's `anime-cards` setting on, an NPC plays its level's anime deck. A Boss level's anime deck is its printed
+With an Episodes group or the server's `anime-effects` on, an NPC plays its level's anime deck, while every card of it is in play (an anime-only card of a group that is off: its printed deck). A Boss level's anime deck is its printed
 Boss deck with the anime-only versions swapped in where the character played them in the show (the same core and
 strength, the show's cards on top), not a separate deck. Official decks (Load Deck's Official tab) are printed only.
 
-The exception: a printed engine whose cards have anime versions that work differently. With anime cards on, every card
+The exception: a printed engine whose cards have anime versions that work differently. With `anime-effects` on, every card
 with an anime version plays it (ProjectIgnis' anime script, unchanged), so a printed combo can stop existing. The anime
 Earthbound Prisoners and Servants are such cards: anime Ground Keeper protects instead of summoning from the Deck, and
 anime Earthbound Prison gives no extra Normal Summon. The anime Immortals also destroy themselves without a Field Spell,

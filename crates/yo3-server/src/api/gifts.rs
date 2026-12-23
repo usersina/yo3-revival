@@ -80,13 +80,11 @@ impl Api {
         let message = match (&result.gift, op) {
             (GiftOutcome::Cards { row, added, total }, Op::GiveCards { player, .. }) => {
                 value["row"] = json!(row); value["count"] = json!(total);
-                // An anime-only card (#75) while anime cards are off: given, but no duel takes a deck with it until they're on.
-                let anime_off = self.world.as_ref().is_some_and(|w| !w.settings.now().anime_cards
-                    && w.added.cards.iter().any(|c| c.row == *row && c.anime_only));
-                let more_off = self.world.as_ref().is_some_and(|w| !w.settings.now().more_cards
-                    && w.added.cards.iter().any(|c| c.row == *row && c.out_without_more()));
-                let warning = if anime_off { ". It is an anime card: anime cards are off, so no duel takes a deck with it until a host turns them on" }
-                    else if more_off { ". It is a More card: More Cards are off, so no duel takes a deck with it until a host turns them on" } else { "" };
+                // A card out of play (its group off): given, but no duel takes a deck with it until the group is on.
+                let warning = match self.world.as_ref().and_then(|w| crate::deckcheck::out_of_play(w, *row)) {
+                    Some(group) => format!(". It needs {} cards, which are off, so no duel takes a deck with it until a host turns them on", group.title()),
+                    None => String::new(),
+                };
                 self.gifts().ok().and_then(|g| g.cards.iter().find(|c| c.row == *row).map(|c|
                     format!("gave {added} × {} (artwork {}, Konami id {}) to {player}: {total} beyond their starting cards now (shown at the next map visit){warning}", c.name, c.art, c.cid)))
             }

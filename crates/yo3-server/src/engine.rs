@@ -244,15 +244,18 @@ pub struct House {
     /// The `face-up-defense-summons` setting: a Normal Summon may be in face-up Defense Position (the anime's rule, the
     /// core's own duel mode flag), its player asked.
     pub defense_summons: bool,
+    /// With the anime data on, the game's cards keep their own effects (`anime-effects` off while an Episodes group is
+    /// on): the anime-only cards play, no anime version does.
+    pub game_versions: bool,
 }
 
 impl House {
     /// The official rules.
-    pub const OFFICIAL: House = House { revival: Revival::Official, defense_summons: false };
+    pub const OFFICIAL: House = House { revival: Revival::Official, defense_summons: false, game_versions: false };
 
     /// The house rules of the settings `now`.
     pub fn of(now: &crate::settings::Settings) -> House {
-        House { revival: now.revival_rule, defense_summons: now.defense_summons }
+        House { revival: now.revival_rule, defense_summons: now.defense_summons, game_versions: !now.cards.anime_effects }
     }
 }
 
@@ -283,7 +286,7 @@ impl Engine {
 
     /// `start_with`, playing by the `revival-rule` house rule `revival`.
     pub fn start_rules(dir: &Path, anime: bool, revival: Revival) -> io::Result<Engine> {
-        Engine::start_house(dir, anime, House { revival, defense_summons: false })
+        Engine::start_house(dir, anime, House { revival, ..House::OFFICIAL })
     }
 
     /// `start_with`, playing by the house rules `house`.
@@ -298,6 +301,7 @@ impl Engine {
         command.arg(dir);
         // Always set: a variable of the server's own environment must not turn the versions on by itself.
         if anime { command.env("YO3_ANIME", "1"); } else { command.env_remove("YO3_ANIME"); }
+        if anime && house.game_versions { command.env("YO3_ANIME_EFFECTS", "0"); } else { command.env_remove("YO3_ANIME_EFFECTS"); }
         command.env("YO3_REVIVAL", house.revival.name());
         if house.defense_summons { command.env("YO3_DEFENSE_SUMMONS", "1"); } else { command.env_remove("YO3_DEFENSE_SUMMONS"); }
         #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}

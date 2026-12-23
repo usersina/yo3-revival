@@ -533,41 +533,22 @@ class Pure(unittest.TestCase):
         self.assertEqual(added.mechanics(lua), [('Xyz', [2]), ('Pendulum', [4])])
         self.assertEqual(added.mechanics('e1:SetCode(EFFECT_CANNOT_BE_LINK_MATERIAL)\n'), [])
 
-if __name__ == '__main__':
-    unittest.main()
 
-
-class WithoutMore(unittest.TestCase):
-    """#146: each deck's More-off version (added-cards.py's More), hermetic: a table of stand-ins and limits made here."""
-
-    def more(self):
-        m = added.More.__new__(added.More)
-        m.leaving = {'More A', 'More B', 'More Fusion'}
-        m.stand_ins = {'More A': ['Native A', 'Native B'], 'More B': ['Native B'], 'More Fusion': ['Native Fusion']}
-        m.limit = {'Native A': 1}
-        return m
-
-    def test_a_deck_without_more_cards_is_left_alone(self):
-        self.assertIsNone(self.more().resolve(['Native A'] * 3, []))
-
-    def test_each_more_card_takes_its_best_stand_in_within_the_limits(self):
-        main = ['Filler'] * 37 + ['More A', 'More A', 'More B']
-        got = self.more().resolve(main, ['More Fusion'])
-        self.assertEqual(got[0][37:], ['Native A', 'Native B', 'Native B'], 'Native A is limited to one, Native B next')
-        self.assertEqual(got[1], ['Native Fusion'])
-        self.assertEqual(len(got[0]), 40)
-
-    def test_half_more_cards_or_no_stand_in_left_retires(self):
-        self.assertEqual(self.more().resolve(['Filler'] * 20 + ['More B'] * 20, []), 'retired')
-        self.assertEqual(self.more().resolve(['Filler'] * 36 + ['More B'] * 4, []), 'retired', 'Native B runs out at three')
+class BanlistLimits(unittest.TestCase):
+    """The limits and stand-ins the server keeps the NPC and official decks within (yo3-data's `Added::resolve`)."""
 
     @unittest.skipUnless(HAVE, 'needs the game and engine/fetch.sh')
-    def test_the_committed_file_carries_the_decks_without_more(self):
+    def test_the_limits_name_every_card_of_the_banlist_the_client_spells_its_own_way(self):
+        """"Elemental HERO Stratos" and "Meklord Emperor Wisel" are "Elemental Hero Stratos" and "...Wisel ∞" in the client."""
         with open(added.OUT, encoding='utf-8') as f:
             doc = json.load(f)
-        leaving = {c['name'] for c in doc['cards'] if not c.get('token') and (not c.get('anime_only') or c.get('needs_more'))}
-        levels = [l for n in doc.get('npcs', []) + doc.get('game_npcs', []) for l in n['levels']]
-        self.assertTrue(any(l.get('retired') for l in levels))
-        for level in levels:
-            for key in ('native_deck', 'native_extra', 'native_anime_deck', 'native_anime_extra'):
-                self.assertFalse(leaving & set(level.get(key, [])), key)
+        rows = added.client_card_names(added.client_rows())
+        at = lambda name: (doc['limits'].get(str(rows[name])), doc['native_limits'].get(str(rows[name])))
+        self.assertEqual(at('Elemental Hero Stratos'), (2, 1))
+        self.assertEqual(at('Meklord Emperor Wisel ∞'), (1, 1))
+        self.assertEqual(at('Toon Table of Contents'), (1, None), 'three without the added cards')
+        self.assertTrue(doc['native_stand_ins'][str(rows['Reinforcement of the Army'])])
+
+
+if __name__ == '__main__':
+    unittest.main()

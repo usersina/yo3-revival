@@ -68,6 +68,69 @@ fn svg_icon<'a>(which: Icon) -> Element<'a, Message> { yo3_skin::icon(which, 15.
 
 /// A row's line when its value (your own server's) can't be read.
 const UNREAD: &str = "Can't be read right now.";
+
+/// The card switches of Settings → Singleplayer, in order: their setting (`anime_cards::CARD_SWITCHES`), title and what
+/// they hold. The four groups are the added cards (docs/added-cards.md); the anime effects are the game's own cards.
+const CARD_SWITCHES: [(&str, &str, &str); 5] = [
+    ("legacy-boosters", "Legacy Boosters", "Printed cards the game never had, up to 5D's: in packs, decks and NPCs."),
+    ("future-boosters", "Future Boosters", "Printed cards of the later series, from ZEXAL on."),
+    ("legacy-episodes", "Legacy Episodes", "Cards only seen in the anime up to 5D's, the manga and Boss Duels."),
+    ("future-episodes", "Future Episodes", "Cards only seen in the anime from ZEXAL on."),
+    ("anime-effects", "Anime Effects", "The game's own cards play and look as they did in the anime."),
+];
+
+/// The card pool's presets: their pill's words and the switches they set.
+const PRESETS: [(&str, yo3_data::added::Switches); 4] = [
+    ("2011 game", yo3_data::added::Switches::NONE),
+    ("Printed cards", yo3_data::added::Switches::PRINTED),
+    ("Game's era", yo3_data::added::Switches { legacy_boosters: true, future_boosters: false, legacy_episodes: true, future_episodes: false, anime_effects: true }),
+    ("Everything", yo3_data::added::Switches::ALL),
+];
+
+/// The preset `cards` are, if any.
+fn preset_of(cards: yo3_data::added::Switches) -> Option<&'static str> {
+    PRESETS.iter().find(|(_, s)| *s == cards).map(|(n, _)| *n)
+}
+
+/// The Presets row's line: the preset in place, or Custom when the switches match none (`remembered`: a Custom mix to
+/// put back exists).
+fn preset_line(cards: Option<yo3_data::added::Switches>, remembered: bool) -> String {
+    match cards.map(preset_of) {
+        None => UNREAD.into(),
+        Some(Some(name)) if remembered => format!("{name} is in place. Custom puts your own mix back."),
+        Some(Some(name)) => format!("{name} is in place. Change any group below to make your own mix."),
+        Some(None) => "Custom: your own mix of the groups below.".into(),
+    }
+}
+
+/// Whether the card switch `name` is on in `cards`.
+fn switch_on(cards: yo3_data::added::Switches, name: &str) -> bool {
+    match yo3_data::added::Group::ALL.into_iter().find(|g| g.name() == name) {
+        Some(g) => cards.on(g),
+        None => cards.anime_effects,
+    }
+}
+
+/// `cards` with the card switch `name` set to `on`.
+fn with_switch(mut cards: yo3_data::added::Switches, name: &str, on: bool) -> yo3_data::added::Switches {
+    match yo3_data::added::Group::ALL.into_iter().find(|g| g.name() == name) {
+        Some(g) => cards.with(g, on),
+        None => { cards.anime_effects = on; cards }
+    }
+}
+
+/// What Settings says after the card switch `name` turned `on` or off, with the game open (`playing`) or not.
+fn switch_said(name: &str, on: bool, playing: bool) -> String {
+    let title = CARD_SWITCHES.iter().find(|(n, _, _)| *n == name).map_or(name, |(_, t, _)| t);
+    let effects = name == yo3_desktop::anime_cards::ANIME_EFFECTS;
+    match (on, playing) {
+        (true, true) => format!("{title} are on. The open game needs a restart to show them: use RESTART THE GAME."),
+        (true, false) => format!("{title} are on from the next game start."),
+        (false, true) => format!("{title} are off. The open game needs a restart to leave them out: use RESTART THE GAME."),
+        (false, false) if effects => format!("{title} are off from the next game start."),
+        (false, false) => format!("{title} are off from the next game start: their cards stay in your trunk, but a deck with one can't duel."),
+    }
+}
 /// What a player's own banlists are for (Settings → Singleplayer and Multiplayer's Decks dialog).
 pub(crate) const BANLISTS_TIP: &str = "Import an EDOPro banlist (lflist.conf). Pick it in the game's Edit Deck → Change Regulations \
     after its next start: it is then used for your duels against the computer and your rooms.";
@@ -131,14 +194,14 @@ pub enum Message {
     PicturesAdded(Result<Option<yo3_launcher::art::pack::Imported>, String>),
     SavePictures,
     PicturesSaved(Result<Option<yo3_launcher::art::pack::Exported>, String>),
-    /// The Anime cards switch (#60): the server's value, the player's click, and the server's answer.
-    AnimeRead(Result<bool, String>),
-    AnimeCards(bool),
-    AnimeSet(bool, Result<bool, String>),
-    /// The More Cards switch (#146): the server's value, the player's click, and the server's answer.
-    MoreRead(Result<bool, String>),
-    MoreCards(bool),
-    MoreSet(bool, Result<bool, String>),
+    /// The card switches (`CARD_SWITCHES`): the server's values, the player's click on one (its setting), and the server's
+    /// answer.
+    CardsRead(Result<yo3_data::added::Switches, String>),
+    CardSwitch(&'static str, bool),
+    CardSet(&'static str, bool, Result<bool, String>),
+    /// A card pool preset (`PRESETS`): the player's click, and the switches the server then has.
+    CardPreset(yo3_data::added::Switches),
+    CardsSet(yo3_data::added::Switches, Result<yo3_data::added::Switches, String>),
     /// The Destiny Draw switch (#71): the server's value, the player's click, and the server's answer.
     DestinyRead(Result<bool, String>),
     DestinyDraw(bool),
@@ -289,10 +352,8 @@ pub struct State {
     art_problem: Option<String>,
     /// Adding or saving a zip: the wait is shown on the pictures' own bar.
     art_busy: Option<&'static str>,
-    /// Your own server's anime-cards value, as the server says (`None` until read, or when it can't be).
-    anime: Option<bool>,
-    /// Your own server's more-cards value, as the server says (`None` until read, or when it can't be).
-    more: Option<bool>,
+    /// Your own server's card switches, as the server says (`None` until read, or when they can't be).
+    cards: Option<yo3_data::added::Switches>,
     /// Your own server's destiny-draw value, as the server says (`None` until read, or when it can't be).
     destiny: Option<bool>,
     /// Your own server's face-up-defense-summons value, the same way.
@@ -331,7 +392,7 @@ impl State {
     pub fn new(ctx: &Ctx, section: Section) -> Self {
         Self { section, note: None, leaving: None, busy: None, direct: Direct::Unknown, prefix: ctx.settings.wine_prefix.clone(), wine: ctx.settings.wine_binary.clone(),
             confirm_reset: false, confirm_game_reset: false, confirm_unlock: false, collection: None, decks: vec![], banlists: vec![], confirm_banlist: None, renaming: None, confirm_deck: None, show_decks: false, show_banlists: false, licences: false, update: None, shortcut: yo3_desktop::shortcut::exists(),
-            moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, anime: None, more: None, destiny: None, defense: None, debug: None, revival: None, dialog: None, offer_when_counted: false, minds: minds::State::default() }
+            moved: yo3_desktop::foreign::moved_aside(std::path::Path::new(&ctx.settings.game_dir)), pictures: None, getting: None, art_problem: None, art_busy: None, cards: None, destiny: None, defense: None, debug: None, revival: None, dialog: None, offer_when_counted: false, minds: minds::State::default() }
     }
 
     /// The pictures download in progress, taken out as Settings closes: the window keeps it (and its messages) until
@@ -348,7 +409,7 @@ impl State {
     fn confirming(&self) -> bool { self.confirm_reset || self.confirm_unlock || self.confirm_game_reset || self.confirm_banlist.is_some() || self.confirm_deck.is_some() }
 
     /// The first tasks: what direct start is like now, and how many anime pictures there are.
-    pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_anime(ctx), self.read_more(ctx), self.read_destiny(ctx), self.read_defense(ctx), self.read_debug(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx), self.minds.start(ctx).map(Message::Minds)]) }
+    pub fn start(&self, ctx: &Ctx) -> Task<Message> { Task::batch([self.check_direct(ctx), self.count_pictures(ctx), self.read_cards(ctx), self.read_destiny(ctx), self.read_defense(ctx), self.read_debug(ctx), self.read_revival(ctx), self.read_collection(ctx), self.read_decks(ctx), self.read_banlists(ctx), self.minds.start(ctx).map(Message::Minds)]) }
 
     /// Unlock all cards' count (your cards out of all) and its button: Unlock… until every card was unlocked once, then
     /// All cards unlocked (greyed out) until an update adds cards, which Unlock N new gives.
@@ -472,12 +533,6 @@ impl State {
         Task::perform(async move { tokio::task::spawn_blocking(move || backend.defense_summons(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::DefenseRead)
     }
 
-    fn read_more(&self, ctx: &Ctx) -> Task<Message> {
-        let Some(backend) = ctx.backend.clone() else { return Task::none() };
-        let settings = ctx.settings.clone();
-        Task::perform(async move { tokio::task::spawn_blocking(move || backend.more_cards(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::MoreRead)
-    }
-
     fn read_destiny(&self, ctx: &Ctx) -> Task<Message> {
         let Some(backend) = ctx.backend.clone() else { return Task::none() };
         let settings = ctx.settings.clone();
@@ -490,11 +545,37 @@ impl State {
         Task::perform(async move { tokio::task::spawn_blocking(move || backend.debug_duels(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::DebugRead)
     }
 
-    fn read_anime(&self, ctx: &Ctx) -> Task<Message> {
+    fn read_cards(&self, ctx: &Ctx) -> Task<Message> {
         let Some(backend) = ctx.backend.clone() else { return Task::none() };
         let settings = ctx.settings.clone();
-        Task::perform(async move { tokio::task::spawn_blocking(move || backend.anime_cards(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::AnimeRead)
+        Task::perform(async move { tokio::task::spawn_blocking(move || backend.card_switches(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::CardsRead)
     }
+
+    /// The switches now, when they match no preset, become the Custom mix (saved with the launcher's settings).
+    fn remember_mix(&self, ctx: &Ctx) -> Task<Message> {
+        match self.cards {
+            Some(now) if preset_of(now).is_none() && ctx.settings.custom_cards != Some(now) => Task::done(Message::Change(Change::CustomCards(now))),
+            _ => Task::none(),
+        }
+    }
+
+    /// After an anime switch turned on: its pictures. A download already running gets them; with Download automatically
+    /// on, it starts without asking; else a dialog offers them while some are missing (once counted).
+    fn offer_pictures(&mut self, ctx: &mut Ctx, playing: bool) -> Task<Message> {
+        if self.getting.is_some() { return Task::none() }
+        if ctx.settings.card_pictures && offer(self.pictures).is_some() {
+            return self.update(Message::GetPictures, ctx, playing);
+        }
+        match (offer(self.pictures), self.pictures) {
+            (Some(_), _) => self.dialog = Some(Dialog::Offer),
+            (None, None) => self.offer_when_counted = true,
+            (None, Some(_)) => {}
+        }
+        Task::none()
+    }
+
+    /// Some anime cards are in play on your own server (an Episodes group, or the anime effects): their pictures matter.
+    fn anime_shown(&self) -> bool { self.cards.is_some_and(|c| c.anime_decks()) }
 
     /// Opening the Game section (Card pictures) counts the pictures again, unless a download or zip job is changing them
     /// right now.
@@ -548,6 +629,8 @@ impl State {
                 return Task::perform(async move { store.run(move |db| db.change(&asked)).await.map(Box::new).map_err(|e| format!("{e:#}")) },
                     move |result| Message::Changed(change.clone(), result));
             }
+            // Remembering the Custom mix is quiet: the switch's own note stays.
+            Message::Changed(Change::CustomCards(_), Ok(settings)) => ctx.settings = *settings,
             Message::Changed(change, Ok(settings)) => {
                 ctx.settings = *settings;
                 self.note = None;
@@ -826,59 +909,45 @@ impl State {
             }
             Message::PicturesCounted(counts) => {
                 self.pictures = Some(counts);
-                if std::mem::take(&mut self.offer_when_counted) && offer(self.pictures).is_some() && self.anime == Some(true) { self.dialog = Some(Dialog::Offer) }
+                if std::mem::take(&mut self.offer_when_counted) && offer(self.pictures).is_some() && self.anime_shown() { self.dialog = Some(Dialog::Offer) }
             }
-            Message::AnimeRead(Ok(on)) => self.anime = Some(on),
-            Message::AnimeRead(Err(_)) => self.anime = None,
-            Message::AnimeCards(on) => {
+            Message::CardsRead(Ok(now)) => { self.cards = Some(now); return self.remember_mix(ctx) }
+            Message::CardsRead(Err(_)) => self.cards = None,
+            Message::CardSwitch(name, on) => {
                 let Some(backend) = ctx.backend.clone() else { return Task::none() };
                 let settings = ctx.settings.clone();
-                self.busy = Some(if on { "Turning anime cards on…" } else { "Turning anime cards off…" });
-                return job(move || backend.set_anime_cards(&settings, on), move |result| Message::AnimeSet(on, result));
+                self.busy = Some(if on { "Turning cards on…" } else { "Turning cards off…" });
+                return job(move || backend.set_card_switch(&settings, name, on), move |result| Message::CardSet(name, on, result));
             }
-            Message::AnimeSet(on, Ok(now)) => {
+            Message::CardSet(name, on, Ok(now)) => {
                 self.busy = None;
-                self.anime = Some(now);
+                let anime_before = self.anime_shown();
+                self.cards = Some(with_switch(self.cards.unwrap_or(yo3_data::added::Switches::DEFAULT), name, now));
                 if now != on { self.fail(ctx, "The server didn't take the change."); return Task::none() }
-                self.good(match (on, playing) {
-                    (true, true) => "Anime cards are on. The open game needs a restart to show them: use RESTART THE GAME.",
-                    (true, false) => "Anime cards are on. They show from the next game start.",
-                    (false, true) => "Anime cards are off. The open game needs a restart to show the game's own cards: use RESTART THE GAME.",
-                    (false, false) => "Anime cards are off from the next game start.",
-                });
-                // A download already running gets them; with Download automatically on, it starts without asking.
-                if on && self.getting.is_none() && ctx.settings.card_pictures && offer(self.pictures).is_some() {
-                    return self.update(Message::GetPictures, ctx, playing);
-                }
-                if on && self.getting.is_none() {
-                    match (offer(self.pictures), self.pictures) {
-                        (Some(_), _) => self.dialog = Some(Dialog::Offer),
-                        (None, None) => self.offer_when_counted = true,
-                        (None, Some(_)) => {}
-                    }
-                }
+                self.good(switch_said(name, on, playing));
+                let remember = self.remember_mix(ctx);
+                // Anime cards just came into play: their pictures (not again for a second anime switch).
+                if !anime_before && self.anime_shown() { return Task::batch([remember, self.offer_pictures(ctx, playing)]) }
+                return remember;
             }
-            Message::AnimeSet(_, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
-            Message::MoreRead(Ok(on)) => self.more = Some(on),
-            Message::MoreRead(Err(_)) => self.more = None,
-            Message::MoreCards(on) => {
+            Message::CardSet(_, _, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
+            Message::CardPreset(target) => {
                 let Some(backend) = ctx.backend.clone() else { return Task::none() };
                 let settings = ctx.settings.clone();
-                self.busy = Some(if on { "Turning More Cards on…" } else { "Turning More Cards off…" });
-                return job(move || backend.set_more_cards(&settings, on), move |result| Message::MoreSet(on, result));
+                self.busy = Some("Changing the card pool…");
+                return job(move || backend.set_card_switches(&settings, target), move |result| Message::CardsSet(target, result));
             }
-            Message::MoreSet(on, Ok(now)) => {
+            Message::CardsSet(target, Ok(now)) => {
                 self.busy = None;
-                self.more = Some(now);
-                if now != on { self.fail(ctx, "The server didn't take the change."); return Task::none() }
-                self.good(match (on, playing) {
-                    (true, true) => "More Cards are on. The open game needs a restart to let them duel: use RESTART THE GAME.",
-                    (true, false) => "More Cards are on from the next game start.",
-                    (false, true) => "More Cards are off. The open game needs a restart to show them Forbidden: use RESTART THE GAME.",
-                    (false, false) => "More Cards are off from the next game start: they stay in your trunk, but a deck with one can't duel.",
-                });
+                let anime_before = self.anime_shown();
+                self.cards = Some(now);
+                if now != target { self.fail(ctx, "The server didn't take the change."); return Task::none() }
+                let name = preset_of(target).unwrap_or("Your Custom mix");
+                self.good(if playing { format!("{name} is set. The open game needs a restart to show it: use RESTART THE GAME.") }
+                    else { format!("{name} is set from the next game start.") });
+                if !anime_before && self.anime_shown() { return self.offer_pictures(ctx, playing) }
             }
-            Message::MoreSet(_, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
+            Message::CardsSet(_, Err(error)) => { self.busy = None; self.fail(ctx, &error) }
             Message::DestinyRead(Ok(on)) => self.destiny = Some(on),
             Message::DestinyRead(Err(_)) => self.destiny = None,
             Message::DestinyDraw(on) => {
@@ -1167,30 +1236,51 @@ impl State {
         yo3_skin::dialog("Card pictures", None, close, 520.0, 250.0, body)
     }
 
-    /// The Anime cards switch of Settings → Singleplayer: your own server's value, which the server owns. Its pictures
-    /// sit right under it while it is on.
-    fn anime_cards_view(&self, playing: bool) -> Element<'_, Message> {
-        // A picture download (often the automatic one) never holds the switch.
-        let idle = self.busy.is_none();
-        let line = if self.anime.is_none() { UNREAD } else { "Some cards play and look as they did in the anime." };
-        let tip = if playing { "With the game open, changing it offers RESTART THE GAME. Their pictures are under Settings → Game → Card pictures." }
-            else { "From the next game start. Their pictures are under Settings → Game → Card pictures." };
-        let switch = toggler(self.anime == Some(true)).on_toggle_maybe((idle && self.anime.is_some()).then_some(Message::AnimeCards)).style(yo3_skin::switch).size(22);
-        // Their pictures are Settings → Game's Card pictures (with the added cards'): a short way there while some are missing.
-        let below: Option<Element<'_, Message>> = (self.anime == Some(true) && offer(self.pictures).is_some() && self.getting.is_none()).then(|| row![
-            text("Some anime cards have no picture yet.").size(13).color(color::INK_SOFT),
-            yo3_skin::link("Card pictures", Message::ShowPictures, false)].spacing(8).align_y(Center).into());
-        yo3_skin::setting_tip("Anime cards", tip, line, Some(switch.into()), below)
+    /// The switch of the card setting `name`, or none while the server's value is unknown.
+    fn card_toggle(&self, name: &'static str) -> Element<'_, Message> {
+        let on = self.cards.map(|c| switch_on(c, name));
+        toggler(on == Some(true)).on_toggle_maybe((self.busy.is_none() && on.is_some()).then_some(move |v| Message::CardSwitch(name, v)))
+            .style(yo3_skin::switch).size(22).into()
     }
 
-    /// The More Cards switch of Settings → Singleplayer (#146): your own server's value, which the server owns.
-    fn more_cards_view(&self, playing: bool) -> Element<'_, Message> {
-        let idle = self.busy.is_none();
-        let line = if self.more.is_none() { UNREAD } else { "Printed cards the game never had: in its packs, decks and NPCs." };
-        let tip = if playing { "Off, they stay in your trunk and decks but are Forbidden, and NPCs play the game's own cards in their place. With the game open, changing it offers RESTART THE GAME." }
-            else { "Off, they stay in your trunk and decks but are Forbidden, and NPCs play the game's own cards in their place. From the next game start." };
-        let switch = toggler(self.more == Some(true)).on_toggle_maybe((idle && self.more.is_some()).then_some(Message::MoreCards)).style(yo3_skin::switch).size(22);
-        yo3_skin::setting_tip("More Cards", tip, line, Some(switch.into()), None)
+    /// Settings → Singleplayer's Card pool: the presets, the four groups as a grid (Legacy and Future by Boosters and
+    /// Episodes), and the anime effects with the pictures' link while some are missing. Every value is your own
+    /// server's, which the server owns.
+    fn card_pool(&self, playing: bool, custom_mix: Option<yo3_data::added::Switches>) -> Vec<Element<'_, Message>> {
+        let when = if playing { "With the game open, a change offers RESTART THE GAME." } else { "A change shows from the next game start." };
+        let idle = self.busy.is_none() && self.cards.is_some();
+        // Exactly one is lit: the preset in place, else Custom. The one in place stays pressable, so it shows as chosen
+        // rather than greyed out (pressing it again changes nothing); Custom is greyed out until there is a mix to put back.
+        let custom_lit = self.cards.is_some_and(|c| preset_of(c).is_none());
+        let custom = if custom_lit { self.cards } else { custom_mix };
+        let presets = row(PRESETS.iter().map(|(label, target)| {
+            let kind = if self.cards == Some(*target) { Kind::Primary } else { Kind::Secondary };
+            pill(*label, idle.then_some(Message::CardPreset(*target)), kind, 116, 34)
+        }).chain(std::iter::once(pill("Custom", custom.filter(|_| idle).map(Message::CardPreset),
+            if custom_lit { Kind::Primary } else { Kind::Secondary }, 116, 34)))).spacing(8);
+        let line = preset_line(self.cards, custom.is_some());
+        let head = yo3_skin::setting_tip("Presets", format!("2011 game has only the game's own cards. Printed cards adds every printed card it never had. Game's era \
+            adds the cards of Duel Monsters, GX and 5D's, printed and anime, with the anime effects. Everything turns every card and effect \
+            on. Custom puts back your own latest mix. {when}"), line, None, Some(presets.into()));
+        let cell = |name: &'static str, words: &'static str| -> Element<'_, Message> {
+            row![self.card_toggle(name), text(words).size(13).color(color::INK_SOFT)].spacing(10).align_y(Center).width(Fill).into()
+        };
+        let heading = |words: &'static str, width: f32| text(words).size(14).font(BODY_BOLD).color(color::INK).width(width);
+        let column_head = |words: &'static str| text(words).size(14).font(BODY_BOLD).color(color::INK).width(Fill);
+        let grid = column![
+            row![Space::new().width(80), column_head("Boosters"), column_head("Episodes")].spacing(14),
+            row![heading("Legacy", 80.0), cell("legacy-boosters", "Printed, up to 5D's"), cell("legacy-episodes", "Anime up to 5D's, manga, Boss Duels")].spacing(14).align_y(Center),
+            row![heading("Future", 80.0), cell("future-boosters", "Printed, from ZEXAL on"), cell("future-episodes", "Anime from ZEXAL on")].spacing(14).align_y(Center),
+        ].spacing(10);
+        let groups = yo3_skin::setting_tip("Added cards", format!("The cards the game never had. Boosters are printed cards, Episodes the ones only seen in the \
+            anime. Off, a group's cards stay in your trunk and decks but are Forbidden, NPCs play other cards in their place, and its packs \
+            leave the shop. {when}"), "Legacy is the game's era, Future the series after it.", None, Some(grid.into()));
+        let pictures: Option<Element<'_, Message>> = (self.anime_shown() && offer(self.pictures).is_some() && self.getting.is_none()).then(|| row![
+            text("Some anime cards have no picture yet.").size(13).color(color::INK_SOFT),
+            yo3_skin::link("Card pictures", Message::ShowPictures, false)].spacing(8).align_y(Center).into());
+        let effects = yo3_skin::setting_tip("Anime Effects", format!("Off, the game's cards play as the game printed them. {when}"),
+            if self.cards.is_none() { UNREAD } else { CARD_SWITCHES[4].2 }, Some(self.card_toggle(yo3_desktop::anime_cards::ANIME_EFFECTS)), pictures);
+        vec![head, groups, effects]
     }
 
     /// The Destiny Draw switch of Settings → Singleplayer (#71): your own server's value, which the server owns.
@@ -1296,9 +1386,8 @@ impl State {
                 .width(230).padding([6, 10]).placeholder(yo3_desktop::DEFAULT_BANLIST).into()
         };
         column![
-            yo3_skin::setting_group("Cards", vec![
-                self.anime_cards_view(playing),
-                self.more_cards_view(playing),
+            yo3_skin::setting_group("Card pool", self.card_pool(playing, ctx.settings.custom_cards)),
+            yo3_skin::setting_group("House rules", vec![
                 self.destiny_draw_view(),
                 self.revival_view(),
                 self.defense_summons_view(),
@@ -1535,21 +1624,82 @@ mod tests {
     }
 
     #[test]
-    fn the_more_cards_switch_follows_the_servers_answer_and_an_open_game_needs_a_restart() {
+    fn the_card_switches_follow_the_servers_answer_and_an_open_game_needs_a_restart() {
+        use yo3_data::added::Switches;
+        let names: Vec<&str> = CARD_SWITCHES.iter().map(|(n, _, _)| *n).collect();
+        assert_eq!(names, yo3_desktop::anime_cards::CARD_SWITCHES, "the same settings, in the same order");
         let mut ctx = ctx();
         let mut state = State::new(&ctx, Section::Singleplayer);
-        assert_eq!(state.more, None, "unread until the server answers");
-        let _ = state.update(Message::MoreRead(Ok(true)), &mut ctx, false);
-        assert_eq!(state.more, Some(true));
-        let _ = state.update(Message::MoreSet(false, Ok(false)), &mut ctx, true);
-        assert_eq!(state.more, Some(false));
-        assert!(state.note.as_ref().is_some_and(|n| n.good && n.sentence.contains("RESTART")), "the banlists are written at PLAY");
-        let _ = state.update(Message::MoreSet(false, Ok(false)), &mut ctx, false);
+        assert_eq!(state.cards, None, "unread until the server answers");
+        let _ = state.update(Message::CardsRead(Ok(Switches::DEFAULT)), &mut ctx, false);
+        assert_eq!(state.cards, Some(Switches::DEFAULT));
+        let _ = state.update(Message::CardSet("future-boosters", false, Ok(false)), &mut ctx, true);
+        assert_eq!(state.cards.map(|c| c.future_boosters), Some(false));
+        assert!(state.note.as_ref().is_some_and(|n| n.good && n.sentence.starts_with("Future Boosters are off") && n.sentence.contains("RESTART")), "the banlists are written at PLAY");
+        let _ = state.update(Message::CardSet("future-boosters", false, Ok(false)), &mut ctx, false);
         assert!(state.note.as_ref().is_some_and(|n| n.good && n.sentence.contains("can't duel")), "off says what happens to decks");
-        let _ = state.update(Message::MoreSet(true, Ok(false)), &mut ctx, false);
+        let _ = state.update(Message::CardSet("anime-effects", false, Ok(false)), &mut ctx, false);
+        assert!(state.note.as_ref().is_some_and(|n| n.good && !n.sentence.contains("can't duel")), "the anime effects hold no card of their own");
+        let _ = state.update(Message::CardSet("legacy-boosters", true, Ok(false)), &mut ctx, false);
         assert!(state.note.as_ref().is_some_and(|n| !n.good), "a server that didn't take it is an error");
-        let _ = state.update(Message::MoreRead(Err("x".into())), &mut ctx, false);
-        assert_eq!(state.more, None);
+        assert!(!state.anime_shown());
+        let _ = state.update(Message::CardSet("future-episodes", true, Ok(true)), &mut ctx, false);
+        assert!(state.anime_shown(), "an Episodes group on shows anime cards");
+        let _ = state.update(Message::CardsRead(Err("x".into())), &mut ctx, false);
+        assert_eq!(state.cards, None);
+    }
+
+    #[test]
+    fn a_preset_sets_the_card_pool_and_turning_anime_cards_on_offers_their_pictures() {
+        use yo3_data::added::Switches;
+        let mut ctx = ctx();
+        let mut state = State::new(&ctx, Section::Singleplayer);
+        state.pictures = Some((10, 418));
+        let _ = state.update(Message::CardsRead(Ok(Switches::PRINTED)), &mut ctx, false);
+        let _ = state.update(Message::CardsSet(Switches::NONE, Ok(Switches::NONE)), &mut ctx, false);
+        assert_eq!(state.cards, Some(Switches::NONE));
+        assert!(state.note.as_ref().is_some_and(|n| n.good && n.sentence.starts_with("2011 game")), "named by its preset");
+        assert!(state.dialog.is_none(), "no anime card: no pictures offered");
+        let era = PRESETS[2].1;
+        let _ = state.update(Message::CardsSet(era, Ok(era)), &mut ctx, true);
+        assert!(state.note.as_ref().is_some_and(|n| n.sentence.starts_with("Game's era") && n.sentence.contains("RESTART")));
+        assert_eq!(state.dialog, Some(Dialog::Offer), "anime cards came in play: their pictures");
+        state.dialog = None;
+        let _ = state.update(Message::CardSet("future-episodes", true, Ok(true)), &mut ctx, false);
+        assert!(state.dialog.is_none(), "anime cards were in play already: no second offer");
+        let _ = state.update(Message::CardsSet(era, Ok(era)), &mut ctx, false);
+        let _ = state.update(Message::CardsSet(Switches::ALL, Ok(era)), &mut ctx, false);
+        assert!(state.note.as_ref().is_some_and(|n| !n.good) && state.cards == Some(era), "a server that didn't take it is an error");
+        assert_eq!(PRESETS.map(|(n, _)| n), ["2011 game", "Printed cards", "Game's era", "Everything"]);
+        let mut seen = std::collections::HashSet::new();
+        assert!(PRESETS.iter().all(|(_, s)| seen.insert(*s)), "each preset a different mix");
+    }
+
+    #[test]
+    fn custom_is_lit_for_any_other_mix_and_remembers_the_latest() {
+        use yo3_data::added::Switches;
+        let mut ctx = ctx();
+        assert_eq!(ctx.settings.custom_cards, None, "nothing to put back yet");
+        assert_eq!(preset_line(Some(Switches::PRINTED), false), "Printed cards is in place. Change any group below to make your own mix.");
+        assert_eq!(preset_line(Some(Switches::NONE), true), "2011 game is in place. Custom puts your own mix back.");
+        assert_eq!(preset_line(Some(Switches::PRINTED.with(yo3_data::added::Group::FutureEpisodes, true)), true), "Custom: your own mix of the groups below.");
+        assert_eq!(preset_line(None, false), UNREAD);
+        // A switch makes a mix that is no preset: it is remembered, quietly (the switch's note stays).
+        let mut state = State::new(&ctx, Section::Singleplayer);
+        let _ = state.update(Message::CardsRead(Ok(Switches::PRINTED)), &mut ctx, false);
+        let mix = Switches::PRINTED.with(yo3_data::added::Group::FutureEpisodes, true);
+        let _ = state.update(Message::CardSet("future-episodes", true, Ok(true)), &mut ctx, false);
+        assert_eq!(state.cards, Some(mix));
+        let mut remembered = ctx.settings.clone();
+        options::Change::CustomCards(mix).apply(&mut remembered).unwrap();
+        let _ = state.update(Message::Changed(Change::CustomCards(mix), Ok(Box::new(remembered))), &mut ctx, false);
+        assert_eq!(ctx.settings.custom_cards, Some(mix));
+        assert!(state.note.as_ref().is_some_and(|n| n.sentence.starts_with("Future Episodes are on")), "the switch's note stays");
+        // A preset keeps it; the remembered mix comes back as a preset does.
+        let _ = state.update(Message::CardsSet(Switches::NONE, Ok(Switches::NONE)), &mut ctx, false);
+        assert_eq!(ctx.settings.custom_cards, Some(mix));
+        let _ = state.update(Message::CardsSet(mix, Ok(mix)), &mut ctx, false);
+        assert!(state.note.as_ref().is_some_and(|n| n.sentence.starts_with("Your Custom mix")), "{:?}", state.note.as_ref().map(|n| &n.sentence));
     }
 
     #[test]
@@ -1650,27 +1800,27 @@ mod tests {
     fn the_anime_cards_switch_offers_the_download_only_when_pictures_are_missing() {
         assert_eq!((offer(None), offer(Some((418, 418))), offer(Some((167, 418))), offer(Some((0, 0)))), (None, None, Some(251), None));
         let mut ctx = ctx();
-        let turn_on = |state: &mut State, ctx: &mut Ctx| { let _ = state.update(Message::AnimeSet(true, Ok(true)), ctx, false); };
+        let turn_on = |state: &mut State, ctx: &mut Ctx| { let _ = state.update(Message::CardSet("anime-effects", true, Ok(true)), ctx, false); };
         // Missing pictures: the dialog opens, the switch is on, and Not now only closes it.
         let mut state = State::new(&ctx, Section::Singleplayer);
         state.pictures = Some((167, 418));
         turn_on(&mut state, &mut ctx);
-        assert_eq!((state.anime, state.dialog.clone()), (Some(true), Some(Dialog::Offer)));
+        assert_eq!((state.cards.map(|c| c.anime_effects), state.dialog.clone()), (Some(true), Some(Dialog::Offer)));
         assert!(state.has_dialog(), "Escape has a dialog to close before it leaves Settings");
         let _ = state.update(Message::PicturesDialogClose, &mut ctx, false);
         assert!(!state.has_dialog());
-        assert_eq!((state.anime, state.dialog.clone()), (Some(true), None), "Not now keeps the switch on");
+        assert_eq!((state.cards.map(|c| c.anime_effects), state.dialog.clone()), (Some(true), None), "Not now keeps the switch on");
         // Every picture there: no dialog.
         let mut full = State::new(&ctx, Section::Singleplayer);
         full.pictures = Some((418, 418));
         turn_on(&mut full, &mut ctx);
-        assert_eq!((full.anime, full.dialog.clone()), (Some(true), None));
+        assert_eq!((full.cards.map(|c| c.anime_effects), full.dialog.clone()), (Some(true), None));
         // A download under way, or Download automatically on: no question, the pictures come anyway.
         let mut running = State::new(&ctx, Section::Singleplayer);
         running.pictures = Some((167, 418));
         running.getting = Some((3, 418, Arc::new(AtomicBool::new(false))));
         turn_on(&mut running, &mut ctx);
-        assert_eq!((running.anime, running.dialog.clone()), (Some(true), None));
+        assert_eq!((running.cards.map(|c| c.anime_effects), running.dialog.clone()), (Some(true), None));
         ctx.settings.card_pictures = true;
         let mut quiet = State::new(&ctx, Section::Singleplayer);
         quiet.pictures = Some((167, 418));
@@ -1678,8 +1828,8 @@ mod tests {
         assert!(quiet.dialog.is_none() && quiet.getting.is_some(), "it starts the download instead of asking");
         ctx.settings.card_pictures = false;
         // Turning it off never opens one.
-        let _ = state.update(Message::AnimeSet(false, Ok(false)), &mut ctx, false);
-        assert_eq!((state.anime, state.dialog.clone()), (Some(false), None));
+        let _ = state.update(Message::CardSet("anime-effects", false, Ok(false)), &mut ctx, false);
+        assert_eq!((state.cards.map(|c| c.anime_effects), state.dialog.clone()), (Some(false), None));
         // Not counted yet: the dialog waits for the count, and only if some are missing.
         let mut early = State::new(&ctx, Section::Singleplayer);
         turn_on(&mut early, &mut ctx);
@@ -1693,8 +1843,8 @@ mod tests {
         // A server that kept the old value is an error, not a silent switch.
         let mut refused = State::new(&ctx, Section::Singleplayer);
         refused.pictures = Some((0, 418));
-        let _ = refused.update(Message::AnimeSet(true, Ok(false)), &mut ctx, false);
-        assert!(refused.dialog.is_none() && refused.anime == Some(false) && refused.note.as_ref().is_some_and(|n| !n.good));
+        let _ = refused.update(Message::CardSet("anime-effects", true, Ok(false)), &mut ctx, false);
+        assert!(refused.dialog.is_none() && refused.cards.map(|c| c.anime_effects) == Some(false) && refused.note.as_ref().is_some_and(|n| !n.good));
     }
 
     #[test]
@@ -1722,7 +1872,7 @@ mod tests {
         let mut ctx = ctx();
         let mut state = State::new(&ctx, Section::Singleplayer);
         state.pictures = Some((0, 418));
-        state.anime = Some(true);
+        state.cards = Some(yo3_data::added::Switches::ALL);
         state.dialog = Some(Dialog::Offer);
         // A download under way: closing the offer (or Escape) leaves it running, with no dialog of its own.
         let cancel = Arc::new(AtomicBool::new(false));
@@ -1745,7 +1895,7 @@ mod tests {
         assert!(again.note.as_ref().is_some_and(|n| n.good && n.sentence.starts_with("Got 2 pictures.")));
         // The words are plain, and the open game is told how to see the change.
         let mut open = State::new(&ctx, Section::Singleplayer);
-        let _ = open.update(Message::AnimeSet(true, Ok(true)), &mut ctx, true);
+        let _ = open.update(Message::CardSet("anime-effects", true, Ok(true)), &mut ctx, true);
         let note = open.note.unwrap();
         assert!(note.sentence.contains("RESTART THE GAME") && yo3_desktop::words::technical(&note.sentence).is_none());
     }

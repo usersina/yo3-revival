@@ -12,7 +12,7 @@ The first is **Shooting Quasar Dragon** (#75). This guide is for whoever adds th
 - [Its picture](#its-picture)
 - [Its anime version](#its-anime-version)
 - [Anime-only cards](#anime-only-cards)
-- [More cards: the setting](#more-cards-the-setting)
+- [The card switches](#the-card-switches)
 - [Infinite ATK and LP](#infinite-atk-and-lp)
 - [Give it to players](#give-it-to-players)
 - [Which cards to add](#which-cards-to-add)
@@ -289,11 +289,11 @@ one on the headless client, put a 512x512 PNG at `field/<id>.png` in your `YO3_A
 
 ## Its anime version
 
-With the `anime-cards` setting on, an added card can play as its anime version like any card of the game: add its row
+With `anime-effects` on, an added card can play as its anime version like any card of the game: add its row
 to `engine/anime/cards.tsv` (Konami id or stand-in id, name, passcode, anime passcode, `Anime`, a note), run
 `tools/engine/anime-map.py` and then `tools/engine/anime-pictures.py` (the picture list then asks for the anime picture,
 its official one standing in). Test it with `Scenario::start_anime` or `start_anime_field`, and live with
-`yo3-server set anime-cards on`. The [anime cards page](anime-cards.md) has the rules for anime versions.
+`yo3-server set anime-effects on`. The [anime cards page](anime-cards.md) has the rules for anime versions.
 
 An anime version the client can't show (its Token has a Type the client has no card of, it keeps cards as Xyz Materials)
 is kept out: the row's anime passcode stays empty and its status is `Kept`, and the card plays its printed effect with
@@ -304,7 +304,7 @@ version's Tokens out of the card's check, and `--add` keeps the row.
 
 A card never printed, one the anime showed (**Orichalcos Gigas**, the first, row 4835), can be added too. It has no
 Konami id and no official data: its data and script are ProjectIgnis' anime ones (the pinned unofficial database and
-`unofficial/`), and it plays only with the `anime-cards` setting on.
+`unofficial/`), and it plays only with its Episodes group on.
 
 - **Find it** by name or `anime:PASSCODE`: `tools/engine/added-cards.py --find "Orichalcos Gigas"`. It must be marked
   Anime in the unofficial database, or Video Game when the anime showed it too (Absurd Stealer: ProjectIgnis took its
@@ -411,53 +411,78 @@ Card of Adversity's script asks for a Special Summoned monster on the opponent's
 monster"), kept as it is. At ∞ (`tests/infinite_lp.rs`): Mirror Shade pays nothing, and Evil 1's "LP - 1" is ∞ again, so
 ∞ LP stay; Giant Sky Sword needs 1000 or less LP.
 
-## More cards: the setting
+## The card switches
 
-Every added card that is neither anime-only nor a Token is a **More** card (`AddedCard::more`, #146): a printed card the
-game never had. The host's `more-cards` setting, **on** by default, decides whether they are in play, the way
-`anime-cards` decides it for the anime-only ones.
+Each [group](#its-group-the-four-files) is a live setting of the host's, and the anime versions of the game's own cards
+a fifth:
 
-- **With it off** the server tells the launcher (`more_banned` in `/web/added-cards`), and the launcher writes them into
-  the Forbidden list of every banlist the game has, Unlimited too. A format banlist (unlisted cards allowed none) that
-  still names one by id, as banlist 4 names Masked Beast Des Gardius, has it struck from its lists. Edit Deck shows
-  them Forbidden after the next PLAY.
+| Setting | Default | What it puts in play |
+| --- | --- | --- |
+| `legacy-boosters` | off | The printed cards the game never had, for the game's era (DM, GX, 5D's) |
+| `future-boosters` | off | The printed cards of later series (ZEXAL, ARC-V, VRAINS) |
+| `legacy-episodes` | off | The anime-only cards of DM, GX and 5D's, the manga's and the Boss Duel cards |
+| `future-episodes` | off | The anime-only cards from ZEXAL on |
+| `anime-effects` | off | The game's own cards as the anime played and drew them ([anime versions](anime-cards.md)) |
+
+All five off is the game as it closed in 2011, and a new server starts so. A server from before the groups keeps the
+printed cards it played: at its first start with them, a data folder that had saved nothing about More Cards (it was on
+by default) gets both Boosters groups on, once (`store::keep_printed_cards`). `set anime-cards on|off` and `set more-cards on|off`, the two settings
+before the groups, still work: `anime-cards` sets both Episodes groups and `anime-effects`, `more-cards` both Boosters
+groups, and a server that had one saved moves it over at its next start. The printed added cards are still the **More**
+cards for players (the Edit Deck mark below).
+
+- **A card is in play** while its group is on and every group it **needs** is (`needs` in `added-cards.json`): a card
+  whose script names an added card of another group by passcode (D - Boost names D - Force, the alchemy cards name Chaos
+  Distill), or whose archetype has added cards only in another group. `tools/engine/added-cards.py` works them out.
+- **A card out of play** is Forbidden: the server lists the groups that are off (`off_groups` in `/web/added-cards`;
+  `anime_only_banned` and `more_banned` too, for launchers before the groups, when both groups of a kind are off), and
+  the launcher writes those cards into the Forbidden list of every banlist the game has, Unlimited too. A format banlist
+  (unlisted cards allowed none) that still names one by id has it struck from its lists. Edit Deck shows them Forbidden
+  after the next PLAY.
 - **Nothing is deleted.** They stay in trunks and decks, and a deck holding one is refused at Select Deck (Auto Duel,
-  NPC duels, hosted duels, events) whatever the banlist, with a chat line: "Card Advance is a More card: this server
-  has More Cards off, so a deck with it can't duel." `give-cards` gives one and says so. Turning the setting on again
-  restores everything.
-- **Anime cards built on More cards** go with them (`needs_more` in `added-cards.json`): an anime-only card whose script
-  names a More card by passcode (D - Boost names D - Force, the alchemy cards name Chaos Distill), or whose archetype
-  only More cards have. `tools/engine/added-cards.py` marks them (35 today); they play only with both `anime-cards` and
-  `more-cards` on, and Select Deck says "D - Boost is an anime card built on More cards".
-- **Revival Season** has rows that exist only because of the More cards. `engine/added/banlist.tsv`'s `without_more`
-  column gives their copies without them (the cards eased or freed for the older decks on 2026-12-17 go back, the ones
-  limited for their loops with new support go free), written into the list as `#more-off` lines that EDOPro skips. With
-  the setting off the server checks decks and serves the launcher that version ([the banlist](banlist.md#with-more-cards-off)).
-- **NPC and official decks** play a version without them. `engine/added/native.tsv` gives every card that leaves its
-  stand-ins, the game's own cards of the same frame (a Tuner for a Tuner, a Quick-Play Spell for a Quick-Play Spell),
-  best first: the same archetype, the same effect categories (destroy, draw, search, Special Summon…), Level, Attribute
-  and Type, the closest ATK, then the cards our decks play most. `tools/engine/native-standins.py` writes it; a row you
-  correct by hand and mark `checked` stays as it is when it runs again (`--check`: every card has a row, every
-  stand-in is a game card). `tools/engine/added-cards.py` then gives each deck its version (`native_deck`,
-  `native_anime_deck`, an official deck's `native_main`): each card that leaves takes its first stand-in that fits
-  Revival Season's limit without More cards, one already in the deck first.
-- **A deck at least half More cards retires** instead (`retired`; also one whose stand-ins run out): stand-ins would
-  make it another deck. A custom NPC's level isn't offered then, and picking it says so in the chat ("Zigfried plays a
-  deck built on More cards at this level…"); a game NPC's level plays the client's own preset deck; an official deck
-  leaves the Official tab. Today 10 custom levels, 8 game NPC levels and 11 of the 34 official decks retire; 98 levels
-  and 21 official decks play stand-ins. Adding cards (`task cards:add`) writes the new cards' rows and decks too.
-- **The shop**: Blister's packs of printed cards are all More cards, so they leave the shelf and aren't sold (the
-  client has no sold-out or greyed state for a pack, [protocol](protocol.md)); the Anime Collection stays with anime
-  cards on but deals none of the cards built on More cards. `where` names the condition. The game's own packs, Trade
-  Card pools and the shop's rentals hold none.
+  NPC duels, hosted duels, events) whatever the banlist, with a chat line naming the group: "Card Advance is one of the
+  Future Boosters cards: this server has Future Boosters off, so a deck with it can't duel.", or "D - Boost is built on
+  Legacy Boosters cards…". `give-cards` gives one and says so. Turning the group on again restores everything.
+- **Revival Season** has rows that exist only because of the printed added cards. `engine/added/banlist.tsv`'s
+  `without_more` column gives their copies without them, written into the list as `#more-off` lines that EDOPro skips.
+  With both Boosters groups off the server checks decks and serves the launcher that version
+  ([the banlist](banlist.md#with-more-cards-off)).
+- **NPC and official decks** play their cards out of play by **stand-ins**. `engine/added/native.tsv` gives every printed
+  added card (and every anime-only card built on one) its stand-ins, the game's own cards of the same frame (a Tuner for
+  a Tuner, a Quick-Play Spell for a Quick-Play Spell), best first: the same archetype, the same effect categories
+  (destroy, draw, search, Special Summon…), Level, Attribute and Type, the closest ATK, then the cards our decks play
+  most. `tools/engine/native-standins.py` writes it; a row you correct by hand and mark `checked` stays as it is when it
+  runs again (`--check`: every card has a row, every stand-in is a game card). `added-cards.json` carries each card's
+  `stand_ins` and Revival Season's limits, with the added cards (`limits`) and without (`native_limits`, while both
+  Boosters groups are off); the server resolves a deck when it is played (`Added::resolve`): each card out of play takes
+  its first stand-in in play that fits those limits, one already in the deck first. The deck's **own copies past the
+  limits** are replaced the same way, so every NPC and official deck keeps to Revival Season whatever the switches: with
+  both Boosters groups off a second Reinforcement of the Army becomes The Warrior Returning Alive. The game's own limited
+  cards have their rows in `native.tsv` for this (`native_stand_ins`); an Extra Deck copy with no stand-in is left out.
+  The decks are written for every card in play, and play as written then. An anime-only card has
+  no stand-in: an NPC's anime deck holding one out of play gives way to its printed deck.
+- **A deck at least half out of play retires** instead (also one whose stand-ins run out): stand-ins would make it
+  another deck. An NPC's level plays its **2011 deck** then, one of the game's own cards only (`classic_deck` in its file,
+  [NPC decks](npc-decks.md#the-2011-decks)), which also comes first while both Boosters groups are off. Without one, a
+  game NPC's level plays the client's own preset deck and a custom NPC's isn't offered (picking it says so in the chat;
+  no level of ours is left so); an official deck leaves the Official tab. With every combination of the switches, every deck still offered is in play and passes
+  the deck check under Revival Season (`tests/custom_npc.rs`).
+- **The shop**: a pack of added cards deals only its cards in play, and leaves the shelf when it has none (the client
+  has no sold-out or greyed state for a pack, [protocol](protocol.md)): Blister's printed packs need a Boosters group on,
+  the Anime Collection an Episodes group. `where` names the condition. The game's own packs, Trade Card pools and the
+  shop's rentals hold none.
 - **Destiny cards and titles** need nothing of their own: Destiny Draw draws from the duel's deck, which Select Deck
-  already refused, and a collection title counts the cards a player holds, which the setting doesn't take away.
-- **Desktop** shows the setting as Settings → Singleplayer → **More Cards**, under Anime cards ([launcher](launcher.md#more-cards)).
-- **Telling people.** Turning the setting off answers the host with how many players hold a saved deck with More cards
-  ("2 players have 3 saved decks with More cards: Select Deck refuses them…"). An EDOPro import with More cards brings
-  them in and says the deck can't duel while the setting is off.
-- **Recordings** note the pools a duel was played with (`"anime"` and `"more"` in the header); the recorded decks and
-  answers replay whatever the setting is later, and `tools/monkey/duel-replay.py` says "More Cards off" for such a duel.
+  already refused, and a collection title counts the cards a player holds, which the switches don't take away.
+- **The rules engine** loads the anime data while an Episodes group or `anime-effects` is on; with `anime-effects` off
+  the game's cards keep their own effects (`YO3_ANIME_EFFECTS=0`, in the engine's identity).
+- **Desktop** shows the five as Settings → Singleplayer → Cards ([launcher](launcher.md#card-switches)), the staff
+  dashboard as its Cards group.
+- **Telling people.** Turning a group off answers the host with how many players hold a saved deck with cards that
+  leave play ("2 players have 3 saved decks with cards that leave play: Select Deck refuses them…"). An EDOPro import
+  with cards out of play brings them in and says the deck can't duel until they are on.
+- **Recordings** note the switches a duel was played with (`"cards"` in the header, by setting; `"anime"` and `"more"`
+  as before); the recorded decks and answers replay whatever the switches are later, and `tools/monkey/duel-replay.py`
+  gives the engine the same anime effects.
 
 ### The "More" mark in Edit Deck
 
@@ -852,7 +877,7 @@ comes with the next Desktop release; until then it shows the stand-in.
 | `Konami id N is beyond the client's 14 bits` | A newer card's line without its stand-in: take the line `--find` prints |
 | `stand-in N is a card of the game` / `already a card's Konami id` | A stand-in must be an id no card has: take the one `--find` prints |
 | `N is no anime card (ot 4, no alias)` / `registers no effect (a placeholder)` | An anime-only card must be the unofficial database's anime card itself, with a working script |
-| A deck is refused with "… is an anime card: this server has anime cards off" | It holds an anime-only card: take it out, or turn `anime-cards` on |
+| A deck is refused with "… is one of the Legacy Episodes cards: this server has Legacy Episodes off" | It holds a card of a group that is off: take it out, or turn the group on (`legacy-episodes`) |
 | The card is missing from one of Edit Deck's Search Key filters | Its genre bits are learned from the EDOPro categories (below, [what a card needs](#what-a-card-needs)): about half of the game's marks have such a rule, the others (Recover cards from Graveyard, Hand destruction...) are never set for an added card |
 | `read first: Pendulum: ... lines N` (or Xyz, Link, the Extra Monster Zone) | Its script uses a mechanic the game never had: read the lines; drop the card, or add it with `--checked` when they are harmless |
 | `nothing added: ...` | `task cards:add` writes all the cards or none: drop the ones that can't go in, or read their notes and add `--checked` |

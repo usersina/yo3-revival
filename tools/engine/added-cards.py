@@ -34,9 +34,15 @@ empty for Common), `anime` (an anime-only card's passcode, below), its name (for
 An **anime-only** card (one never printed: Orichalcos Gigas) has no Konami id: its `anime` column names its passcode in
 the pinned unofficial database (marked Anime there, `ot` 4), it always has a stand-in, and it needs a working script in
 `unofficial/` (one that registers effects, not a placeholder). Its text starts with the `[Anime]` line. The list marks it
-`anime_only`: the server refuses every duel with it while the `anime-cards` setting is off, whatever the banlist, and the
-engine plays it only with the setting on. An anime-only card built on the printed cards the game never had (the More
-pool, #146) is also marked `needs_more`: it plays only with `more-cards` on too.
+`anime_only`. A card is in play while its group's switch is on (the server's settings of the same names): off, the server
+refuses every duel with it, whatever the banlist. A card built on another group's cards (its script names one of them, or
+it is of an archetype only that group's printed cards have) lists that group in `needs`: it plays only with both on (D -
+Boost, an anime card, names D - Force, a Legacy Booster).
+
+Each card that can leave play while an NPC's or official deck holds it has its `stand_ins` (engine/added/native.tsv, the
+game's cards best first, as rows), and `native_limits` gives the copies Revival Season allows without the cards the game
+never had (row -> copies, where not 3): the server swaps a deck's cards that are out of play for stand-ins within
+those limits, or retires the deck (crates/yo3-data added.rs `Added::resolve`).
 
 The client keeps a card's Konami id in 14 bits (16383 at most) and looks cards up from its lowest id (3900 in the game; an
 added card below it moves the lookup's start down, docs/client-internals.md). A newer card whose Konami id is beyond that
@@ -99,7 +105,6 @@ DECKS = os.path.join(ENGINE, 'added', 'decks')     # one file per official deck:
 DECK_FIELDS = {'$schema', 'name', 'description', 'deck', 'extra', 'anime_of'}
 NATIVE = os.path.join(ENGINE, 'added', 'native.tsv')  # the More cards' stand-ins: tools/engine/native-standins.py (#146)
 BANLIST = os.path.join(ENGINE, 'added', 'banlist.tsv')
-RETIRE_SHARE = 0.5  # a deck at least this much More cards retires while More Cards are off, rather than play stand-ins
 FORMAT = 'yo3-added-cards'
 STAT_MAX = 0x1FE * 10  # nine bits of tens; 0x1FF is the client's "?"
 FIRST_ROW = 4834
@@ -638,28 +643,36 @@ NO_STAND_IN = (f'no stand-in id is left outside the reserve: the client holds id
                'free ones are kept back (STAND_IN_RESERVE in tools/engine/added-cards.py)')
 
 
-def needs_more(cards, rows, ctx):
-    """The anime-only cards (Tokens aside) built on More cards (#146: the printed added ones), which play only with the
-    `more-cards` setting on as well: a card whose script names a More card by passcode (D - Boost names D - Force), or
-    one of an archetype only More cards have (no game card's setcode has its family)."""
-    more = {c['passcode'] for c in cards if not c.get('anime_only') and not c.get('token')}
+def needs(cards, rows, ctx):
+    """Each card's `needs` (index -> sorted groups), Tokens aside: the other groups it is built on. Its script names a card of
+    another group by passcode (D - Boost names D - Force), or it is of an archetype no game card has, whose printed added
+    cards are mostly another group's (its own group having the most leaves it none)."""
+    group_of = {c['passcode']: c['group'] for c in cards if not c.get('token')}
     setcode = {}
     for name in ('cards.cdb', 'cards-unofficial.cdb'):
         setcode.update(sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', name)).execute('select id, setcode from datas').fetchall())
     families = lambda code: {(setcode.get(code, 0) >> (16 * i)) & 0xFFF for i in range(4)} - {0}
     native = set().union(*(families(ctx['passcode'].get(a & 0x3FFF)) for a, _ in rows if ctx['passcode'].get(a & 0x3FFF)))
-    more_only = set().union(*(families(code) for code in more)) - native
-    out = []
+    printed = collections.defaultdict(collections.Counter)  # family -> group -> printed added cards
     for c in cards:
-        if not c.get('anime_only') or c.get('token'):
+        if not c.get('token') and not c.get('anime_only'):
+            for f in families(c['passcode']) - native:
+                printed[f][c['group']] += 1
+    out = {}
+    for i, c in enumerate(cards):
+        if c.get('token'):
             continue
+        want = set()
         path = script_path(c['passcode'])
-        named = set()
         if path:
             with open(path, encoding='utf-8', errors='replace') as f:
-                named = {int(n) for n in re.findall(r'\b(\d{5,9})\b', f.read())} & more
-        if named or families(c['passcode']) & more_only:
-            out.append(c)
+                want |= {group_of[int(n)] for n in re.findall(r'\b(\d{5,9})\b', f.read()) if int(n) in group_of and int(n) != c['passcode']}
+        for f in families(c['passcode']) - native:
+            if printed[f] and c['group'] not in printed[f]:
+                want.add(printed[f].most_common(1)[0][0])
+        want.discard(c['group'])
+        if want:
+            out[i] = sorted(want, key=GROUPS.index)
     return out
 
 
@@ -747,8 +760,8 @@ def build():
         out.append(card)
     if problems:
         raise SystemExit('engine/added (the group files):\n  ' + '\n  '.join(problems))
-    for card in needs_more(out, rows, ctx):
-        card['needs_more'] = True
+    for i, groups in needs(out, rows, ctx).items():
+        out[i]['needs'] = groups
     doc = {'format': FORMAT, 'version': 1, 'first_row': len(rows), 'cards': out}
     # The NPC files (engine/added/npcs/, one per NPC, tools/engine/npcs.py), checked against their schemas and carried as
     # they are: the characters the game never had, and what we add to the game's own (aces, anime decks).
@@ -768,7 +781,7 @@ def build():
         decks = official_decks(rows, out)
         if decks:
             doc['official_decks'] = decks
-    native_versions(doc, out, rows)
+    native_data(doc, out, rows)
     # Avatar items the game never had (engine/added/avatar-items.json, docs/avatar-items.md): the file's own items and the
     # items of its character sets, which are also carried as sets (an NPC's figure `avatar:set=NAME` wears them).
     if os.path.isfile(AVATAR_ITEMS):
@@ -781,80 +794,52 @@ def build():
     return doc
 
 
-class More:
-    """Each deck's version while the server has More Cards off (#146): the cards that leave then (the More cards and the
-    anime-only cards built on them) replaced by their stand-ins (engine/added/native.tsv, best first, one already in the
-    deck preferred), every copy within Revival Season's limit without them. A deck at least RETIRE_SHARE More cards, or
-    one a stand-in can't fill, retires instead: its NPC level isn't offered (a game NPC's plays the client's preset), an
-    official deck leaves the Official tab."""
-
-    def __init__(self, cards):
-        self.leaving = {c['name'] for c in cards if not c.get('token') and (not c.get('anime_only') or c.get('needs_more'))}
-        self.stand_ins = {}
-        if os.path.isfile(NATIVE):
-            with open(NATIVE, encoding='utf-8', newline='') as f:
-                self.stand_ins = {r['card']: [s for s in r['stand_ins'].split('; ') if s] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
-        self.limit = {}
-        with open(BANLIST, encoding='utf-8', newline='') as f:
-            for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
-                self.limit[r['name']] = int((r.get('without_more') or '').strip() or r['copies'])
-
-    def resolve(self, main, extra):
-        """None (no card leaves), 'retired', or the (main, extra) to play."""
-        names = list(main) + list(extra)
-        leave = sum(n in self.leaving for n in names)
-        if not leave:
-            return None
-        if leave >= RETIRE_SHARE * len(names):
-            return 'retired'
-        count = collections.Counter(n for n in names if n not in self.leaving)
-        lists = []
-        for part in (main, extra):
-            kept = []
-            for n in part:
-                if n not in self.leaving:
-                    kept.append(n)
-                    continue
-                fits = [s for s in self.stand_ins.get(n, []) if count[s] < self.limit.get(s, 3)]
-                if not fits:
-                    return 'retired'
-                pick = next((s for s in fits if count[s]), fits[0])
-                count[pick] += 1
-                kept.append(pick)
-            lists.append(kept)
-        return tuple(lists)
-
-
-def native_versions(doc, cards, rows):
-    """Writes each NPC level's More-off decks (`native_deck`/`native_extra`, `native_anime_deck`/`native_anime_extra`) or
-    `retired`, and each official deck's (`native_main`/`native_extra` as rows, or `retired`): see More."""
-    more = More(cards)
-    for npc in doc.get('npcs', []) + doc.get('game_npcs', []):
-        for level in npc['levels']:
-            for key, main, extra in (('native', 'deck', 'extra'), ('native_anime', 'anime_deck', 'anime_extra')):
-                got = more.resolve(level.get(main, []), level.get(extra, []))
-                if got == 'retired':
-                    level['retired'] = True
-                elif got:
-                    level[key + '_deck'] = got[0]
-                    if got[1]:
-                        level[key + '_extra'] = got[1]
-            if level.get('retired'):
-                for key in ('native_deck', 'native_extra', 'native_anime_deck', 'native_anime_extra'):
-                    level.pop(key, None)
-    if not doc.get('official_decks'):
-        return
+def native_data(doc, cards, rows):
+    """Each card's `stand_ins` (engine/added/native.tsv's names as CARD_Prop rows, the game's cards best first), the file's
+    `limits` (Revival Season's copies by row, where not 3) and `native_limits` (the same without the cards the game never
+    had), and `native_stand_ins`: the game's own limited cards' stand-ins, for the copies past those limits."""
     by_name = client_card_names(rows)
-    by_name.update({c['name']: c['row'] for c in cards})
-    name_of = {row: name for name, row in by_name.items()}
-    for deck in doc['official_decks']:
-        got = more.resolve([name_of[r] for r in deck['main']], [name_of[r] for r in deck.get('extra', [])])
-        if got == 'retired':
-            deck['retired'] = True
-        elif got:
-            deck['native_main'] = [by_name[n] for n in got[0]]
-            if got[1]:
-                deck['native_extra'] = [by_name[n] for n in got[1]]
+    if os.path.isfile(NATIVE):
+        with open(NATIVE, encoding='utf-8', newline='') as f:
+            stand_ins = {r['card']: [s for s in r['stand_ins'].split('; ') if s] for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE)}
+        for card in cards:
+            got = [by_name[n] for n in stand_ins.get(card['name'], []) if n in by_name]
+            if got and not card.get('token'):
+                card['stand_ins'] = got
+        added = {c['name'] for c in cards}
+        native = {str(by_name[card]): [by_name[n] for n in names if n in by_name] for card, names in stand_ins.items() if card in by_name and card not in added}
+        if native:
+            doc['native_stand_ins'] = dict(sorted(native.items(), key=lambda kv: int(kv[0])))
+    # By CARD_Prop row: the decks name a card by its lowest row, as the stand-ins do.
+    for key, limits in zip(('limits', 'native_limits'), banlist_limits(cards, rows, by_name)):
+        if limits:
+            doc[key] = {str(row): copies for row, copies in sorted(limits.items())}
+
+
+def banlist_limits(cards, rows, by_name):
+    """Revival Season as ({CARD_Prop row: copies}, the same without the cards the game never had), where not 3. A card the client
+    spells its own way ("Elemental Hero Stratos", "Meklord Emperor Wisel ∞") is found by its passcode."""
+    row_of = dict(by_name)
+    row_of.update({c['name']: c['row'] for c in cards})
+    db = sqlite3.connect(os.path.join(ENGINE, 'vendor', 'BabelCDB', 'cards.cdb'))
+    passcode = passcodes(dict(db.execute('select id, alias from datas')))
+    by_code = {}
+    for row in sorted(by_name.values()):
+        by_code.setdefault(passcode.get(rows[row][0] & 0x3FFF), row)
+    codes = dict(db.execute('select t.name, d.id from datas d join texts t on t.id = d.id where d.alias = 0 order by d.id desc'))
+    limits, without_more, unknown = {}, {}, []
+    with open(BANLIST, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
+            row = row_of.get(r['name'], by_code.get(codes.get(r['name'])))
+            if row is None:
+                unknown.append(r['name'])
+                continue
+            for into, copies in ((limits, r['copies']), (without_more, (r.get('without_more') or '').strip() or r['copies'])):
+                if copies.strip() != '3':
+                    into[row] = int(copies)
+    if unknown:
+        sys.exit('engine/added/banlist.tsv: no card of the game or added one is ' + ', '.join(unknown))
+    return limits, without_more
 
 
 def client_card_names(rows):

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The native stand-ins (#146): for each card that leaves play while the server has More Cards off (a printed card the
 game never had, or an anime-only card built on them), the game's own cards that take its place in the NPC and official
-decks then, best first: engine/added/native.tsv. tools/engine/added-cards.py builds each deck's More-off version from it.
+decks then, best first: engine/added/native.tsv. The game's own cards Revival Season limits, with or without the added cards, have a row too: what a
+deck plays for its copies past the limit. tools/engine/added-cards.py carries both to the server (`Added::resolve`).
 
     tools/engine/native-standins.py            write the table (rows marked `checked` are kept as they are)
     tools/engine/native-standins.py --check    fail if a card has no row, or a row names a card that isn't the game's
@@ -81,8 +82,13 @@ def load():
             native.setdefault(name, dict(data[code], name=name))
     with open(os.path.join(ENGINE, 'added-cards.json'), encoding='utf-8') as f:
         added = json.load(f)['cards']
-    out = [c for c in added if not c.get('token') and (not c.get('anime_only') or c.get('needs_more'))]
+    out = [c for c in added if not c.get('token') and (not c.get('anime_only') or any(g.endswith('-boosters') for g in c.get('needs', [])))]
     leaving = {c['name']: data[c['passcode']] for c in out if c['passcode'] in data}
+    # The game's own cards with fewer than three copies, with the added cards or without, under the client's spelling.
+    names = ac.client_card_names(rows)
+    name_of = {row: name for name, row in names.items()}
+    limited = [name_of[row] for row in {r for limits in ac.banlist_limits(added, rows, names) for r in limits} if row in name_of]
+    leaving.update({n: native[n] for n in limited if n in native})
     forbidden = set()
     with open(os.path.join(ENGINE, 'added', 'banlist.tsv'), encoding='utf-8', newline='') as f:
         for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
@@ -114,7 +120,8 @@ def build(native, leaving, forbidden, played, kept):
         if kept.get(name, {}).get('source') == 'checked':
             rows.append(kept[name])
             continue
-        same = [(score(card, n, played.get(n['name'], 0)), n['name']) for n in native.values() if kind(n['type']) == kind(card['type']) and n['name'] not in forbidden]
+        same = [(score(card, n, played.get(n['name'], 0)), n['name']) for n in native.values()
+                if kind(n['type']) == kind(card['type']) and n['name'] not in forbidden and n['name'] != name]
         ranked = [n for _, n in sorted(same)[:RANKS]]
         rows.append({'card': name, 'source': 'auto', 'stand_ins': SEP.join(ranked)})
     return rows
@@ -133,6 +140,9 @@ def main(argv=None):
     a = p.parse_args(argv)
     native, leaving, forbidden, played = load()
     kept = read()
+    # Formula Synchron, the game's only Synchro Tuner, has nothing of its kind: an extra copy is left out of the deck.
+    alone = {n for n in leaving if n in native and not any(kind(c['type']) == kind(leaving[n]['type']) and c['name'] not in forbidden | {n} for c in native.values())}
+    leaving = {n: c for n, c in leaving.items() if n not in alone}
     if a.check:
         bad = ['%s: no row' % n for n in sorted(leaving) if n not in kept]
         bad += ['%s: %s is no card of the game' % (r['card'], s) for r in kept.values() for s in r['stand_ins'].split(SEP) if s and s not in native]

@@ -34,6 +34,8 @@ fn offline_settings(data_dir: &std::path::Path, game_dir: &std::path::Path, banl
     let banlists = if !banlists { vec![] } else { yo3_data::GameData::load(game_dir).map(|data| {
         data.regulations.iter().map(|r| (r.id, data.text(r.name_id).unwrap_or_default().to_string())).collect()
     }).unwrap_or_default() };
+    // An existing database gets its upgrade steps first (a server from before the card groups keeps its printed cards).
+    if data_dir.join("server.db").is_file() { yo3_server::store::initialize(data_dir)?; }
     Ok(yo3_server::settings::Live::open(Some(&data_dir.join("settings.json")), banlists)?)
 }
 

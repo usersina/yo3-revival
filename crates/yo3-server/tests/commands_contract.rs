@@ -674,9 +674,9 @@ fn an_older_database_gets_the_recording_column() {
 /// passes (this test player doesn't own the card, so the deck still fails the ownership check, without that line).
 #[test]
 fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
-    use yo3_data::added::{Added, AddedCard};
+    use yo3_data::added::{Added, AddedCard, Group};
     let gigas = AddedCard { row: 21, cid: 1021, passcode: 170000171, name: "Orichalcos Gigas".into(), desc: "[Anime]\rtext".into(),
-        a: 1021, b: 1 << 3, genre: 0, anime_only: true, token: false, boss: false, needs_more: false, note: String::new() };
+        a: 1021, b: 1 << 3, genre: 0, anime_only: true, token: false, boss: false, needs_more: false, note: String::new(), group: Some(Group::LegacyEpisodes), needs: vec![], stand_ins: vec![] };
     let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![gigas], ..Default::default() }), ..world() });
     s.world.settings.set("login-regulation", "Unlimited").unwrap();
     let deck: Vec<u16> = (1..=20).chain(1..=19).chain([21]).collect();
@@ -687,7 +687,7 @@ fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
     assert_eq!(pick(&mut c, id, "Orichalcos", &deck), 0x22CB, "refused");
     let said = |c: &mut Client| c.pushed().iter().flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(|v| v.as_str())).collect::<Vec<_>>().join("\n");
     let line = said(&mut c);
-    assert!(line.contains("Orichalcos Gigas is an anime card") && line.contains("anime cards off"), "{line}");
+    assert!(line.contains("Orichalcos Gigas is one of the Legacy Episodes cards: this server has Legacy Episodes off"), "{line}");
     let starter: Vec<u16> = (1..=20).chain(1..=20).collect();
     assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CA, "a deck without it is fine");
     s.world.settings.set("anime-cards", "on").unwrap();
@@ -695,17 +695,20 @@ fn a_deck_with_an_anime_only_card_is_refused_while_anime_cards_are_off() {
     let id = npc_duel(&mut c);
     c.pushed();
     pick(&mut c, id, "Orichalcos", &deck);
-    assert!(!said(&mut c).contains("anime card"), "with anime cards on, the anime check passes");
+    assert!(!said(&mut c).contains("Legacy Episodes"), "with its group on, the check passes");
 }
 
 /// A More card (#146: a printed card the game never had, here Card Advance) while the server has More Cards off: Select
 /// Deck refuses the deck whatever the banlist, and the chat names the card and why. On, the default, the check passes.
 #[test]
 fn a_deck_with_a_more_card_is_refused_while_more_cards_are_off() {
-    use yo3_data::added::{Added, AddedCard};
+    use yo3_data::added::{Added, AddedCard, Group};
     let advance = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: "text".into(),
-        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new() };
+        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new(),
+        group: Some(Group::FutureBoosters), needs: vec![], stand_ins: vec![] };
     let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![advance], ..Default::default() }), ..world() });
+    // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+    s.world.settings.set("more-cards", "on").unwrap();
     s.world.settings.set("login-regulation", "Unlimited").unwrap();
     let deck: Vec<u16> = (1..=20).chain(1..=19).chain([21]).collect();
     let said = |c: &mut Client| c.pushed().iter().flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(|v| v.as_str())).collect::<Vec<_>>().join("\n");
@@ -714,34 +717,49 @@ fn a_deck_with_a_more_card_is_refused_while_more_cards_are_off() {
     let id = npc_duel(&mut c);
     c.pushed();
     pick(&mut c, id, "Advance", &deck);
-    assert!(!said(&mut c).contains("More card"), "More Cards are on by default");
-    s.world.settings.set("more-cards", "off").unwrap();
+    assert!(!said(&mut c).contains("Future Boosters"), "the Boosters groups are on by default");
+    s.world.settings.set("legacy-boosters", "off").unwrap();
+    let mut c = s.join_from(&d, addr(1));
+    let id = npc_duel(&mut c);
+    c.pushed();
+    pick(&mut c, id, "Advance", &deck);
+    assert!(!said(&mut c).contains("Future Boosters"), "another group off: it still plays");
+    s.world.settings.set("future-boosters", "off").unwrap();
     let mut c = s.join_from(&d, addr(1));
     let id = npc_duel(&mut c);
     c.pushed();
     assert_eq!(pick(&mut c, id, "Advance", &deck), 0x22CB, "refused");
     let line = said(&mut c);
-    assert!(line.contains("Card Advance is a More card: this server has More Cards off, so a deck with it can't duel."), "{line}");
+    assert!(line.contains("Card Advance is one of the Future Boosters cards: this server has Future Boosters off, so a deck with it can't duel."), "{line}");
     let starter: Vec<u16> = (1..=20).chain(1..=20).collect();
     assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CA, "a deck without it is fine");
 }
 
-/// An NPC level's deck while More Cards are off (#146): its version with stand-ins where it has one, the usual deck
-/// otherwise; a retired level (a deck at least half More cards) isn't offered, and picking it says why in the chat.
+/// An NPC level's deck while some of its cards are out of play: those cards replaced by their stand-ins (game cards, or
+/// added cards still in play) within the banlist's copies; a deck too far out of play (at least half its cards) retires:
+/// a custom NPC's level isn't offered, and picking it says why in the chat.
 #[test]
-fn with_more_cards_off_an_npc_plays_its_native_deck_and_a_retired_level_is_refused() {
-    let deck = |card: u16| Deck { id: 12400, name: String::new(), main: vec![card; 40], extra: vec![], side: vec![], protector: 0 };
-    let mut w = World { npcs: vec![124, 125, 126], ..world() };
-    for id in [124, 125, 126] { w.npc_decks.insert(id, deck(9)); }
-    w.npc_native_decks.insert(124, deck(8));
-    w.npc_retired.insert(125);
+fn an_npc_plays_its_cards_out_of_play_by_their_stand_ins_and_a_retired_level_is_refused() {
+    use yo3_data::added::{Added, AddedCard, Group};
+    let card = |row: u16, stand_ins: Vec<u16>| AddedCard { row, cid: 1000 + row, passcode: 4000 + row as u32, name: format!("Card {row}"),
+        desc: "text".into(), a: 1000 + row as u32, b: 1, genre: 0, anime_only: false, token: false, boss: false, needs_more: false,
+        note: String::new(), group: Some(Group::FutureBoosters), needs: vec![], stand_ins };
+    let deck = |main: Vec<u16>| Deck { id: 12400, name: String::new(), main, extra: vec![], side: vec![], protector: 0 };
+    let added = Added { first_row: 21, cards: vec![card(21, vec![8]), card(22, vec![])], ..Default::default() };
+    let mut w = World { npcs: vec![124, 125, 126], added: Arc::new(added), ..world() };
+    // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+    w.settings.set("more-cards", "on").unwrap();
+    let mixed: Vec<u16> = [21; 3].into_iter().chain([9; 37]).collect();
+    w.npc_decks.insert(124, deck(mixed.clone()));
+    w.npc_decks.insert(125, deck([22; 20].into_iter().chain([9; 20]).collect()));
+    w.npc_decks.insert(126, deck(vec![9; 40]));
     w.npc_names.insert(125, "Zigfried".into());
-    assert_eq!(w.npc_deck(124).unwrap().main[0], 9, "More Cards on: the usual deck");
+    assert_eq!(w.npc_deck(124).unwrap().main, mixed, "in play: the usual deck");
     assert!(w.npc_offered(125));
-    w.settings.set("more-cards", "off").unwrap();
-    assert_eq!(w.npc_deck(124).unwrap().main[0], 8, "its native deck");
-    assert_eq!(w.npc_deck(126).unwrap().main[0], 9, "no card of it leaves");
-    assert!(w.npc_deck(125).is_none() && !w.npc_offered(125), "retired");
+    w.settings.set("future-boosters", "off").unwrap();
+    assert_eq!(w.npc_deck(124).unwrap().main.iter().filter(|&&r| r == 8).count(), 3, "its stand-ins");
+    assert_eq!(w.npc_deck(126).unwrap().main, vec![9; 40], "no card of it leaves");
+    assert!(w.npc_deck(125).is_none() && !w.npc_offered(125) && w.npc_retired(125), "retired");
     let s = Server::with_world(w);
     s.world.settings.set("login-regulation", "Unlimited").unwrap();
     let said = |c: &mut Client| c.pushed().iter().flat_map(|m| m.items.iter()).filter_map(|i| i.get("chat_str").and_then(|v| v.as_str())).collect::<Vec<_>>().join("\n");
@@ -754,16 +772,17 @@ fn with_more_cards_off_an_npc_plays_its_native_deck_and_a_retired_level_is_refus
     let starter: Vec<u16> = (1..=20).chain(1..=20).collect();
     assert_eq!(pick(&mut c, id, "Starter", &starter), 0x22CB, "refused");
     let line = said(&mut c);
-    assert!(line.contains("Zigfried plays a deck built on More cards at this level"), "{line}");
+    assert!(line.contains("Zigfried plays a deck at this level built on cards this server has off"), "{line}");
 }
 
 /// An anime-only card built on More cards (#146, `needs_more`: D - Boost names D - Force) plays only with both settings
 /// on: with anime cards on and More Cards off, Select Deck refuses it and says what it is built on.
 #[test]
 fn an_anime_card_built_on_more_cards_needs_more_cards_on_too() {
-    use yo3_data::added::{Added, AddedCard};
+    use yo3_data::added::{Added, AddedCard, Group};
     let boost = AddedCard { row: 21, cid: 1021, passcode: 511000999, name: "D - Boost".into(), desc: "[Anime]\rtext".into(),
-        a: 1021, b: 13 << 3, genre: 0, anime_only: true, token: false, boss: false, needs_more: true, note: String::new() };
+        a: 1021, b: 13 << 3, genre: 0, anime_only: true, token: false, boss: false, needs_more: false, note: String::new(),
+        group: Some(Group::LegacyEpisodes), needs: vec![Group::LegacyBoosters], stand_ins: vec![] };
     let s = Server::with_world(World { added: Arc::new(Added { first_row: 21, cards: vec![boost], ..Default::default() }), ..world() });
     s.world.settings.set("login-regulation", "Unlimited").unwrap();
     s.world.settings.set("anime-cards", "on").unwrap();
@@ -776,13 +795,13 @@ fn an_anime_card_built_on_more_cards_needs_more_cards_on_too() {
     c.pushed();
     assert_eq!(pick(&mut c, id, "Boost", &deck), 0x22CB, "refused");
     let line = said(&mut c);
-    assert!(line.contains("D - Boost is an anime card built on More cards: this server has More Cards off"), "{line}");
+    assert!(line.contains("D - Boost is built on Legacy Boosters cards: this server has Legacy Boosters off"), "{line}");
     s.world.settings.set("more-cards", "on").unwrap();
     let mut c = s.join_from(&d, addr(1));
     let id = npc_duel(&mut c);
     c.pushed();
     pick(&mut c, id, "Boost", &deck);
-    assert!(!said(&mut c).contains("More card"), "both on: it plays");
+    assert!(!said(&mut c).contains("Legacy Boosters"), "both on: it plays");
 }
 
 /// Revival Season's rows for the More cards (#146): while More Cards are off the server checks decks against the list
@@ -792,6 +811,8 @@ fn with_more_cards_off_a_banlist_checks_its_without_more_copies() {
     let rule = |lists: [Vec<u16>; 4]| yo3_data::Regulation { id: 21, kind: 0, status: 0, name_id: 0, lists, default_limit: 3, record: Default::default() };
     let w = World { regulations: [(21, rule([vec![], vec![], vec![], vec![]]))].into(),
         regulations_without_more: [(21, rule([vec![], vec![], vec![7], vec![]]))].into(), ..world() };
+        // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+        w.settings.set("more-cards", "on").unwrap();
     assert_eq!(w.regulation(21).unwrap().limit(7), 3, "More Cards on");
     w.settings.set("more-cards", "off").unwrap();
     assert_eq!(w.regulation(21).unwrap().limit(7), 2, "off: the list without them");
@@ -844,14 +865,17 @@ fn hints_are_off_until_the_player_turns_them_on_and_the_account_keeps_it() {
 /// #146: an imported deck with More cards comes whole while More Cards are off, and its answer says it can't duel.
 #[test]
 fn an_import_with_more_cards_says_it_cant_duel_while_more_cards_are_off() {
-    use yo3_data::added::{Added, AddedCard};
+    use yo3_data::added::{Added, AddedCard, Group};
     let advance = AddedCard { row: 21, cid: 1021, passcode: 4295, name: "Card Advance".into(), desc: "text".into(),
-        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new() };
+        a: 1021, b: 13 << 3, genre: 0, anime_only: false, token: false, boss: false, needs_more: false, note: String::new(),
+        group: Some(Group::FutureBoosters), needs: vec![], stand_ins: vec![] };
     let w = World { added: Arc::new(Added { first_row: 21, cards: vec![advance], ..Default::default() }), ..world() };
+    // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+    w.settings.set("more-cards", "on").unwrap();
     let deck = |main: Vec<u16>| Deck { id: 1, name: "D".into(), main, extra: vec![], side: vec![], protector: 0 };
-    assert_eq!(yo3_server::deckcheck::more_import_note(&w, &deck(vec![21, 21, 1])), None, "on by default");
+    assert_eq!(yo3_server::deckcheck::out_import_note(&w, &deck(vec![21, 21, 1])), None, "on by default");
     w.settings.set("more-cards", "off").unwrap();
-    let note = yo3_server::deckcheck::more_import_note(&w, &deck(vec![21, 21, 1])).unwrap();
-    assert!(note.starts_with("2 of its cards are More cards, which this server has off"), "{note}");
-    assert_eq!(yo3_server::deckcheck::more_import_note(&w, &deck(vec![1; 40])), None);
+    let note = yo3_server::deckcheck::out_import_note(&w, &deck(vec![21, 21, 1])).unwrap();
+    assert!(note.starts_with("2 of its cards are ones this server has off"), "{note}");
+    assert_eq!(yo3_server::deckcheck::out_import_note(&w, &deck(vec![1; 40])), None);
 }

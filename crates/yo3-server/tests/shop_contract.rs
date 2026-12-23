@@ -743,6 +743,8 @@ fn a_printed_pack_is_sold_whatever_the_anime_setting_after_the_anime_collection(
     let world = World { packs: vec![pack(1, vec![vec![10, 11]]), pack(shop::ANIME_PACK, vec![vec![45, 46]]), pack(301, vec![vec![47, 48], vec![49]])],
         card_rows: 50, ..World::new((1..=20).collect()) };
     let settings = world.settings.clone();
+    // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+    settings.set("more-cards", "on").unwrap();
     let server = Server::with_world(world);
     let mut c = server.join_with_bp(1001, "Yugi", 1000);
     let shelf = |c: &mut common::Client| one(c.send(req(0x1B67)));
@@ -763,17 +765,21 @@ fn a_printed_pack_is_sold_whatever_the_anime_setting_after_the_anime_collection(
 
 #[test]
 fn with_more_cards_off_the_printed_packs_leave_the_shelf_and_the_anime_collection_drops_its_more_built_cards() {
-    // #146: a pack of printed cards the game never had is all More cards, so with `more-cards` off it is neither listed
-    // nor sold (the client has no sold-out state: 0x48C790 shows what the list holds). The Anime Collection stays (anime
-    // cards on) but no longer deals the anime cards built on More cards (`needs_more`, row 46 here).
-    use yo3_data::added::{Added, AddedCard};
-    let card = |row: u16, anime_only, needs_more| AddedCard { row, cid: 1000 + row, passcode: row as u32, name: format!("Card {row}"),
-        desc: String::new(), a: 1000 + row as u32, b: 13 << 3, genre: 0, anime_only, token: false, boss: false, needs_more, note: String::new() };
+    // A pack of printed cards the game never had is all Boosters cards, so with their groups off it is neither listed nor
+    // sold (the client has no sold-out state: 0x48C790 shows what the list holds). The Anime Collection stays (an Episodes
+    // group on) but no longer deals the anime cards built on Boosters cards (`needs`, row 46 here).
+    use yo3_data::added::{Added, AddedCard, Group};
+    let card = |row: u16, anime_only, needs_more: bool| AddedCard { row, cid: 1000 + row, passcode: row as u32, name: format!("Card {row}"),
+        desc: String::new(), a: 1000 + row as u32, b: 13 << 3, genre: 0, anime_only, token: false, boss: false, needs_more: false, note: String::new(),
+        group: Some(if anime_only { Group::LegacyEpisodes } else { Group::LegacyBoosters }),
+        needs: if needs_more { vec![Group::LegacyBoosters] } else { vec![] }, stand_ins: vec![] };
     let added = Added { first_row: 45, cards: vec![card(45, true, false), card(46, true, true), card(47, false, false), card(48, false, false), card(49, false, false)], ..Default::default() };
     let pack = |id, tiers: Vec<Vec<u16>>| ShopPack { id, released: String::new(), modified: String::new(), tiers };
     let world = World { packs: vec![pack(1, vec![vec![10, 11]]), pack(shop::ANIME_PACK, vec![vec![45, 46]]), pack(301, vec![vec![47, 48], vec![49]])],
         card_rows: 50, added: std::sync::Arc::new(added), ..World::new((1..=20).collect()) };
     let settings = world.settings.clone();
+    // A server from before the card groups: its printed cards on (a new one starts as the 2011 game).
+    settings.set("more-cards", "on").unwrap();
     let server = Server::with_world(world);
     let mut c = server.join_with_bp(1001, "Yugi", 10_000);
     let listed = |c: &mut common::Client| one(c.send(req(0x1B67))).items.iter().filter_map(|i| i.get("item_id").and_then(Value::as_u32)).collect::<Vec<_>>();

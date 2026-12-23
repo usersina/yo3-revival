@@ -195,7 +195,7 @@ ss -ltnp | rg ':7443 '                          # the server's pid, to stop it
 task dev:server                                   # or: -- --accounts 3 --port 17443 --http 18080 [-- --duel-lp 1000]
 task dev:server -- --from-db copy/server.db --profile-for SomePlayer   # another server's accounts, a key profile each
 eval "$(python3 tools/dev/scratch-server.py env --account 2)"   # in the client terminal; `task dev:server:stop` after
-python3 tools/dev/scratch-server.py admin set anime-cards on     # an admin command on the scratch server's data (never a hand-made --data-dir)
+python3 tools/dev/scratch-server.py admin set anime-effects on   # an admin command on the scratch server's data (never a hand-made --data-dir)
 python3 tools/dev/scratch-server.py dir                          # its folder alone, for scripts: "$(... dir)"/server.log
 # Do not edit yo3.ini: the connection DLL supplies the local endpoints.
 

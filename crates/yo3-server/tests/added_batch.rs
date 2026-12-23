@@ -373,7 +373,7 @@ fn a_normal_summon_may_be_in_face_up_defense_under_the_house_rule() {
     let asks = |p: &serde_json::Value| p["type"] == SELECT_POSITION && p["player"] == 0;
     let spawns = [Spawn { team: 0, place: Hand, cid: WARWOLF }, Spawn { team: 0, place: Hand, cid: KAIRYU_SHIN }];
     let decks: [(&[u16], &[u16]); 2] = [(&[KURIBOH; 40], &[]), (&[KURIBOH; 40], &[])];
-    let house = House { revival: Revival::Official, defense_summons: true };
+    let house = House { revival: Revival::Official, defense_summons: true, ..House::OFFICIAL };
 
     let mut s = Scenario::start_house(&dir, house, false, 7, 8000, decks, &spawns).unwrap();
     s.run_to(&[Summon(WARWOLF)], asks).unwrap();

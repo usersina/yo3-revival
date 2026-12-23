@@ -80,8 +80,8 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
                 world.settings.set("anime-cards", if anime { "on" } else { "off" }).unwrap();
                 world.settings.set("more-cards", if more { "on" } else { "off" }).unwrap();
                 // As the NPC duel's opening (duel.rs) places them; a level retired while More Cards are off has none.
-                let Some(deck) = world.npc_deck(id).map(|d| world.place_deck(d)) else { continue };
-                let rival_deck = world.place_deck(world.npc_deck(rival).unwrap());
+                let Some(deck) = world.npc_deck(id).map(|d| world.place_deck(&d)) else { continue };
+                let rival_deck = world.place_deck(&world.npc_deck(rival).unwrap());
                 // The deck's bosses: Level 7 or more, or an Extra Deck monster.
                 let mut bosses: Vec<u16> = deck.main.iter().filter(|r| world.cards.get(r).is_some_and(|c| c.level >= 7))
                     .chain(deck.extra.iter()).map(cid).collect();
@@ -112,8 +112,8 @@ fn every_custom_npcs_decks_play_self_played_duels_through_the_duel_check() {
                 if anime_level.anime_deck.is_empty() || !world.npc_anime_decks.contains_key(&id) {
                     continue;
                 }
-                let deck = world.place_deck(world.npc_deck(id).unwrap());
-                let rival_deck = world.place_deck(world.npc_deck(rival).unwrap());
+                let deck = world.place_deck(&world.npc_deck(id).unwrap());
+                let rival_deck = world.place_deck(&world.npc_deck(rival).unwrap());
                 let mut bosses: Vec<u16> = deck.main.iter().filter(|r| world.cards.get(r).is_some_and(|c| c.level >= 7))
                     .chain(deck.extra.iter()).map(cid).collect();
                 bosses.sort();

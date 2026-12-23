@@ -30,17 +30,28 @@ pub const FORMAT: &str = "yo3-duel-recording";
 /// How long after a duel `bug` still finds it.
 pub const BUG_WINDOW: Duration = Duration::from_secs(2 * 3600);
 
-/// The card pools a duel was played with (#146): the `anime-cards` and `more-cards` settings at its start. The recorded
-/// decks and answers replay whatever the settings are later (the engine reads only `anime`); `more` says what was
-/// allowed then.
+/// The cards a duel was played with: whether its engine had the anime data (`anime`), and the card switches at its start
+/// (the groups and the anime effects). The recorded decks and answers replay whatever the settings are later (the engine
+/// reads only `anime`, and its identity says whether the anime effects were on); the switches say what was allowed then.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pools {
     pub anime: bool,
-    pub more: bool,
+    pub cards: yo3_data::added::Switches,
 }
 
 impl Pools {
-    pub fn new(anime: bool, more: bool) -> Pools { Pools { anime, more } }
+    /// The pools of the two settings before the card groups: `anime-cards` and `more-cards`.
+    pub fn new(anime: bool, more: bool) -> Pools { Pools { anime, cards: yo3_data::added::Switches::of_pools(anime, more) } }
+
+    /// An engine that plays the anime data or not (`anime`), with the switches `cards`.
+    pub fn of(anime: bool, cards: yo3_data::added::Switches) -> Pools { Pools { anime, cards } }
+
+    /// The switches by their settings' names.
+    fn header(&self) -> Json {
+        let mut out: serde_json::Map<String, Json> = yo3_data::added::Group::ALL.iter().map(|g| (g.name().to_string(), json!(self.cards.on(*g)))).collect();
+        out.insert("anime-effects".into(), json!(self.cards.anime_effects));
+        Json::Object(out)
+    }
 }
 
 /// One side of a recorded duel: a player (their id) or the computer (no id).
@@ -100,7 +111,7 @@ impl Recordings {
         let players: Vec<Json> = seats.iter().map(|s| json!({ "player_id": s.player_id, "name": s.name })).collect();
         let header = json!({ "format": FORMAT, "version": 1, "id": id, "kind": kind, "started": chrono::Utc::now().to_rfc3339(),
             "server": env!("CARGO_PKG_VERSION"), "players": players, "teams": teams, "anime": pools.anime,
-            "more": pools.more, "identity": identity });
+            "more": !pools.cards.no_boosters(), "cards": pools.header(), "identity": identity });
         recorder.line(&header.to_string());
         let mut latest = self.latest.lock().unwrap_or_else(|e| e.into_inner());
         for (i, seat) in seats.iter().enumerate() {
@@ -337,6 +348,7 @@ mod tests {
         assert_eq!(read[0]["format"], FORMAT);
         assert_eq!((read[0]["kind"].as_str(), read[0]["anime"].as_bool(), read[0]["identity"]["core"].as_str()), (Some("npc"), Some(true), Some("abc")));
         assert_eq!(read[0]["more"].as_bool(), Some(false), "the pools it was played with (#146)");
+        assert_eq!((read[0]["cards"]["legacy-episodes"].as_bool(), read[0]["cards"]["future-boosters"].as_bool()), (Some(true), Some(false)), "the card switches");
         assert_eq!(read.len(), 3, "the header and two calls, the bot's thinking left out: {read:?}");
         assert_eq!((read[1]["call"].as_u64(), read[1]["request"]["seed"].as_u64()), (Some(1), Some(7)));
         assert_eq!((read[2]["call"].as_u64(), read[2]["answer"]["messages"][0]["type"].as_u64()), (Some(2), Some(40)));

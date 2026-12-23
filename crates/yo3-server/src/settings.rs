@@ -88,13 +88,24 @@ pub const REGISTRY: &[Setting] = &[
         kind: Kind::Number { min: 0, max: 3600 }, applies: Applies::NextDuel, default: || json!(crate::clock::DEFAULT_TURN) },
     Setting { name: "total-seconds", help: "Each player's total clock in duels between players, when the duel sets none (0: off)",
         kind: Kind::Number { min: 0, max: 36_000 }, applies: Applies::NextDuel, default: || json!(crate::clock::DEFAULT_TOTAL) },
-    Setting { name: "anime-cards", help: "Duels play the cards with a reviewed anime version by their anime effects (off: the game's own; the cards \
-        the client could not show right keep theirs: docs/playing.md). A game that started before a change cannot duel \
-        until it is restarted (Play again)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel,
+    // The card groups (docs/added-cards.md, engine/added/GROUP.tsv): off, a group's cards stay in trunks and decks but are
+    // Forbidden in every banlist, and Select Deck refuses a deck with one. All four and anime-effects off: the game of 2011.
+    Setting { name: "legacy-boosters", help: "Legacy Boosters: the printed cards the game never had for its own era (DM, GX, 5D's) are in play \
+        (off: Forbidden, kept in trunks and decks). Edit Deck shows the change after Play again", kind: Kind::Choice(&["off", "on"]),
+        applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "future-boosters", help: "Future Boosters: the printed cards of later series (ZEXAL, ARC-V, VRAINS) are in play \
+        (off: Forbidden, kept in trunks and decks). Edit Deck shows the change after Play again", kind: Kind::Choice(&["off", "on"]),
+        applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "legacy-episodes", help: "Legacy Episodes: the anime-only cards of DM, GX and 5D's (with the manga's and the Boss Duel \
+        cards) are in play (off: Forbidden, kept in trunks and decks). Edit Deck shows the change after Play again", kind: Kind::Choice(&["off", "on"]),
+        applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "future-episodes", help: "Future Episodes: the anime-only cards from ZEXAL on are in play (off: Forbidden, kept in \
+        trunks and decks). Edit Deck shows the change after Play again", kind: Kind::Choice(&["off", "on"]),
+        applies: Applies::NextDuel, default: || json!("off") },
+    Setting { name: "anime-effects", help: "Anime Effects: duels play the game's cards with a reviewed anime version by their anime effects \
+        (off: the game's own; the cards the client could not show right keep theirs: docs/playing.md). A game that started \
+        before a change cannot duel until it is restarted (Play again)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel,
         default: || json!("off") },
-    Setting { name: "more-cards", help: "The printed cards the game never had are in play (#146; off: they stay in trunks and decks but are \
-        Forbidden in every banlist, and Select Deck refuses a deck with one). Edit Deck shows the change after Play again", kind: Kind::Choice(&["off", "on"]),
-        applies: Applies::NextDuel, default: || json!("on") },
     Setting { name: "revival-rule", help: "How far revival reaches past \"must first be properly Summoned\" (Fusion, Synchro, Ritual \
         monsters...): official (the official ruling); ignoring-means-all (a card that Special Summons \"ignoring its Summoning \
         conditions\", such as Illusion Gate, ignores that too); graveyard-is-graveyard (any revival from the Graveyard or \
@@ -130,7 +141,7 @@ pub const REGISTRY: &[Setting] = &[
     Setting { name: "npc-llm-blend", help: "How much the language model's choice counts against the duel bot's (0-100): 100 plays the model's pick,         0 the bot's; between, the model's confidence decides", kind: Kind::Number { min: 0, max: 100 }, applies: Applies::NextDuel, default: || json!(100) },
     Setting { name: "pack-cost", help: "BP a booster pack costs in Blister's shop (the game shows it when you pick the pack)",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::PACK_COST) },
-    Setting { name: "anime-pack-cost", help: "BP the Anime Collection pack costs in Blister's shop (the anime-only cards; on sale while anime-cards is on)",
+    Setting { name: "anime-pack-cost", help: "BP the Anime Collection pack costs in Blister's shop (the anime-only cards; on sale while an Episodes group is on)",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::ANIME_PACK_COST) },
     Setting { name: "deck-cost", help: "BP a structure deck costs in Blister's shop",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::DECK_COST) },
@@ -206,6 +217,26 @@ pub fn find(name: &str) -> Option<&'static Setting> {
     REGISTRY.iter().find(|s| s.name.eq_ignore_ascii_case(name.trim()))
 }
 
+/// The settings before the card groups, each now several (`set anime-cards on` sets these): a server that had one keeps
+/// playing as it did (`Live::open` moves a saved value over).
+pub const ALIASES: &[(&str, &[&str])] = &[
+    ("anime-cards", &["legacy-episodes", "future-episodes", "anime-effects"]),
+    ("more-cards", &["legacy-boosters", "future-boosters"]),
+];
+
+/// The settings an alias stands for.
+pub fn alias(name: &str) -> Option<&'static [&'static str]> {
+    ALIASES.iter().find(|(a, _)| a.eq_ignore_ascii_case(name.trim())).map(|(_, names)| *names)
+}
+
+/// `edits` with each alias in place of the settings it stands for.
+fn expand(edits: &[(String, Option<String>)]) -> Vec<(String, Option<String>)> {
+    edits.iter().flat_map(|(name, input)| match alias(name) {
+        Some(names) => names.iter().map(|n| (n.to_string(), input.clone())).collect(),
+        None => vec![(name.clone(), input.clone())],
+    }).collect()
+}
+
 /// What the shop asks (#16): BP for a pack and a structure deck, the cards a Trade Card swap takes, and the Rental's
 /// offer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -273,10 +304,8 @@ pub struct Settings {
     /// The login banlist's id.
     pub login_regulation: u32,
     pub start_lp: u32,
-    /// Duels play the reviewed anime card versions (issue #60).
-    pub anime_cards: bool,
-    /// The printed cards the game never had are in play (#146: the More pool).
-    pub more_cards: bool,
+    /// Which cards are in play: the four groups of added cards and the anime effects (#60, #146).
+    pub cards: yo3_data::added::Switches,
     /// Destiny Draw, in NPC duels and between players (issue #71).
     pub destiny_draw: bool,
     /// Debug duels' `!dev` commands for admins (issue #104).
@@ -349,8 +378,11 @@ impl Settings {
             min_launcher: Some(text("min-launcher")).filter(|v| !v.is_empty()),
             login_regulation: regulation(&text("login-regulation"), banlists)?,
             start_lp: number("start-lp"),
-            anime_cards: text("anime-cards") == "on",
-            more_cards: text("more-cards") == "on",
+            cards: yo3_data::added::Switches {
+                legacy_boosters: text("legacy-boosters") == "on", future_boosters: text("future-boosters") == "on",
+                legacy_episodes: text("legacy-episodes") == "on", future_episodes: text("future-episodes") == "on",
+                anime_effects: text("anime-effects") == "on",
+            },
             destiny_draw: text("destiny-draw") == "on",
             debug_duels: text("debug-duels") == "on",
             debug_duels_count: text("debug-duels-count") == "on",
@@ -466,6 +498,13 @@ impl Live {
         let mut saved = saved.and_then(|s| s.as_object().cloned()).unwrap_or_default();
         // Until v0.1.63 Destiny Draw between players was a setting of its own: a host who had it on keeps Destiny Draw.
         if saved.remove("destiny-draw-players").is_some_and(|v| v == "on") { saved.insert("destiny-draw".into(), json!("on")); }
+        // Until the card groups `anime-cards` and `more-cards` were settings of their own: their value goes to each group
+        // they stood for that wasn't set itself (saved at the next change).
+        for (old, names) in ALIASES {
+            if let Some(value) = saved.remove(*old) {
+                for name in *names { saved.entry(name.to_string()).or_insert_with(|| value.clone()); }
+            }
+        }
         for (name, value) in saved {
             let Some(setting) = find(&name) else { tracing::warn!("setting {name} is not known: ignored"); continue };
             let input = match &value { Json::String(s) => s.clone(), other => other.to_string() };
@@ -483,6 +522,7 @@ impl Live {
 
     /// Sets `name` from a host's text, saves it, and swaps the new settings in; what to tell the host.
     pub fn set(&self, name: &str, input: &str) -> Result<String, String> {
+        if alias(name).is_some() { return self.change_alias(name, Some(input.to_string())) }
         let setting = find(name).ok_or_else(|| format!("no setting {name:?}; `settings` lists them"))?;
         let value = parse(setting, input, &self.banlists)?;
         self.change(setting, Some(value))
@@ -490,8 +530,18 @@ impl Live {
 
     /// Puts `name` back to its default.
     pub fn reset(&self, name: &str) -> Result<String, String> {
+        if alias(name).is_some() { return self.change_alias(name, None) }
         let setting = find(name).ok_or_else(|| format!("no setting {name:?}; `settings` lists them"))?;
         self.change(setting, None)
+    }
+
+    /// `set` or `reset` of an alias: each setting it stands for.
+    fn change_alias(&self, name: &str, input: Option<String>) -> Result<String, String> {
+        let next = self.prepare(&[(name.to_string(), input)])?;
+        let message = next.message(name);
+        next.persist().map_err(|e| format!("not saved: {e}"))?;
+        next.publish();
+        Ok(message)
     }
 
     fn change(&self, setting: &Setting, value: Option<Json>) -> Result<String, String> {
@@ -507,7 +557,7 @@ impl Live {
     pub(crate) fn prepare(&self, edits: &[(String, Option<String>)]) -> Result<Prepared<'_>, String> {
         let set = self.set.lock().unwrap_or_else(|e| e.into_inner());
         let before = self.now(); let mut next = set.clone();
-        for (name, input) in edits {
+        for (name, input) in &expand(edits) {
             let setting = find(name).ok_or_else(|| format!("no setting {name:?}; `settings` lists them"))?;
             match input {
                 Some(input) => { next.insert(setting.name.into(), parse(setting, input, &self.banlists)?); }
@@ -559,6 +609,10 @@ impl Prepared<'_> {
         Ok(())
     }
     pub fn message(&self, name: &str) -> String {
+        if let Some(names) = alias(name) {
+            let each: Vec<String> = names.iter().map(|n| format!("{n} {}", shown(self.settings.value(n)))).collect();
+            return format!("{} is now {} (applies at the next duel)", name.trim().to_lowercase(), each.join(", "));
+        }
         let setting = find(name).expect("prepared setting");
         format!("{} is now {} (applies {})", setting.name, shown(self.settings.value(setting.name)), setting.applies.describe())
     }
@@ -606,14 +660,38 @@ mod tests {
         assert_eq!((now.registration, now.login_regulation, now.start_lp), (Registration::Invite, crate::front::LOGIN_REGULATION, 8000));
         assert_eq!((now.turn_seconds, now.total_seconds), (crate::clock::DEFAULT_TURN, crate::clock::DEFAULT_TOTAL));
         assert_eq!(now.limits, Limits::default());
-        assert!(!now.anime_cards, "the anime card versions are off until a host turns them on");
-        assert!(now.more_cards, "the cards the game never had are in play until a host turns them off (#146)");
+        assert_eq!(now.cards, yo3_data::added::Switches::DEFAULT, "a new server: the 2011 game, until a host turns groups on");
         assert_eq!(now.revival_rule, crate::engine::Revival::GraveyardIsGraveyard, "any revival from the Graveyard until a host changes it");
         assert!(!now.defense_summons, "Normal Summons are in Attack Position until a host turns the anime's rule on");
         for s in REGISTRY {
             let input = match (s.default)() { Json::String(v) => v, other => other.to_string() };
             parse(s, &input, &banlists()).unwrap_or_else(|e| panic!("{}: {e}", s.name));
         }
+    }
+
+    #[test]
+    fn the_settings_before_the_card_groups_set_the_groups_they_stood_for() {
+        use yo3_data::added::Switches;
+        let live = Live::open(None, banlists()).unwrap();
+        assert_eq!(live.set("anime-cards", "on").unwrap(),
+            "anime-cards is now legacy-episodes on, future-episodes on, anime-effects on (applies at the next duel)");
+        assert_eq!(live.now().cards, Switches::of_pools(true, false), "the Boosters groups stay off, as on a new server");
+        live.set("more-cards", "ON").unwrap();
+        assert_eq!(live.now().cards, Switches::ALL);
+        live.reset("anime-cards").unwrap();
+        live.reset("more-cards").unwrap();
+        assert_eq!(live.now().cards, Switches::DEFAULT);
+        // A data folder that saved them: every group they stood for follows, unless set itself.
+        let dir = std::env::temp_dir().join(format!("yo3-settings-groups-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join("settings.json");
+        crate::store::write(&file, &json!({ "anime-cards": "on", "more-cards": "off", "future-boosters": "on" })).unwrap();
+        let live = Live::open(Some(&file), banlists()).unwrap();
+        assert_eq!(live.now().cards, Switches { future_boosters: true, ..Switches::of_pools(true, false) });
+        live.set("start-lp", "4000").unwrap();
+        let saved = crate::store::read(&file).unwrap().unwrap();
+        assert!(saved.get("anime-cards").is_none() && saved["legacy-episodes"] == "on" && saved["legacy-boosters"] == "off", "{saved}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -658,10 +736,10 @@ mod tests {
         assert!(live.now().defense_summons);
         live.reset("face-up-defense-summons").unwrap();
         assert!(!live.now().defense_summons);
-        assert_eq!(live.set("anime-cards", "ON").unwrap(), "anime-cards is now on (applies at the next duel)");
-        assert!(live.now().anime_cards);
-        live.reset("anime-cards").unwrap();
-        assert!(!live.now().anime_cards);
+        assert_eq!(live.set("future-episodes", "ON").unwrap(), "future-episodes is now on (applies at the next duel)");
+        assert!(live.now().cards.future_episodes && !live.now().cards.legacy_episodes);
+        live.reset("future-episodes").unwrap();
+        assert_eq!(live.now().cards, yo3_data::added::Switches::DEFAULT);
         assert!(!live.now().destiny_draw, "Destiny Draw is off until a host turns it on");
         live.set("destiny-draw", "on").unwrap();
         assert!(live.now().destiny_draw);

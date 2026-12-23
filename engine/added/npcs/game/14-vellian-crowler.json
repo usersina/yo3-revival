@@ -206,7 +206,52 @@
     "Ancient Gear Megaton Golem",
     "Ancient Gear Howitzer"
    ],
-   "anime_waiting": []
+   "anime_waiting": [],
+   "classic_deck": [
+    "Ancient Gear Golem",
+    "Ancient Gear Golem",
+    "Ancient Gear Gadjiltron Dragon",
+    "Ancient Gear Gadjiltron Dragon",
+    "Ancient Gear Gadjiltron Dragon",
+    "Ancient Gear Knight",
+    "Ancient Gear Knight",
+    "Ancient Gear Knight",
+    "Ancient Gear Beast",
+    "Ancient Gear Beast",
+    "Ancient Gear Engineer",
+    "Ancient Gear Engineer",
+    "Cyber Dragon",
+    "Cyber Dragon",
+    "Cyber Dragon",
+    "Machina Gearframe",
+    "Machina Gearframe",
+    "Card Trooper",
+    "Geartown",
+    "Geartown",
+    "Geartown",
+    "Terraforming",
+    "Terraforming",
+    "Ancient Gear Castle",
+    "Limiter Removal",
+    "Pot of Greed",
+    "Raigeki",
+    "Dark Hole",
+    "Monster Reborn",
+    "Heavy Storm",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Mirror Force",
+    "Torrential Tribute",
+    "Solemn Judgment",
+    "Solemn Warning",
+    "Solemn Warning",
+    "Dimensional Prison",
+    "Dimensional Prison",
+    "Bottomless Trap Hole"
+   ],
+   "classic_extra": [
+    "Chimeratech Fortress Dragon"
+   ]
   }
  ]
 }
