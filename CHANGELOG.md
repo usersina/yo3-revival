@@ -37,6 +37,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   disk is sharp, and in motion his clothes hold: no leg through the coat, no gap at the shoulder, no pinched elbow. The card he
   draws sits between his fingers, and there is no gap between his hair and his face when he turns. His portrait and duel
   faces are close up and turned to you, like the game's own.
+- **Fixed**: short opponents such as Noah, Weevil, Blair and Rex stood too low in the duel's close-ups, and when they took damage only the top of their
+  head was in the picture. The camera now comes down to them.
 - **Fixed**: the anime Score the Melodious Diva could stop a duel when a Spell such as Medicine Eater lay in your
   Graveyard.
 

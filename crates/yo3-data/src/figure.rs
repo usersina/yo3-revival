@@ -7,7 +7,7 @@
 //! file in `data/avatar/` without its extension and its texture another PNG there that replaces the one the part's
 //! material names (the client picks the colour variants itself; an NPC's model names its textures). `scale=0.9` makes
 //! the figure that much of the donor's height (about 172 units, feet at y 0) and `width=1.15` stretches it across and
-//! through its width (x and z) on top of that: a build ([`MAX_SCALE`]; above 1 the model's cameras are taken out as far, [`scale_cameras`]).
+//! through its width (x and z) on top of that: a build ([`MAX_SCALE`]; above 1 the model's cameras are taken out as far, [`scale_cameras`]; below, the cut-ins' come down, [`lower_cameras`]).
 
 use crate::mdl::{Animation, AnimationItem, Frame, FrameItem, Material, MaterialRef, MeshPart, Model, Name, Top};
 use std::collections::{HashMap, HashSet};
@@ -684,7 +684,9 @@ pub fn compose_with(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
     }
     // The picker's and the cut-ins' cameras are keys of the animation sets, placed for the donor's standard height: a
     // taller figure takes them out as far (about the feet), so its head stays in the frame as a standard one's does.
+    // A smaller one's cut-in cameras come down to it.
     if figure.scale > 1.0 { scale_cameras(&mut model, figure.scale) }
+    if figure.scale < 1.0 { lower_cameras(&mut model, figure.scale) }
     Ok((model.encode(), textures))
 }
 
@@ -808,6 +810,29 @@ pub fn scale_cameras(model: &mut Model, k: f32) {
                         let at = 2 + 4 * i;
                         let v = f32::from_le_bytes(key[at..at + 4].try_into().unwrap()) * k;
                         key[at..at + 4].copy_from_slice(&v.to_le_bytes());
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The cut-ins' cameras moved down for a figure `k` (below 1) times the standard height: each aims at the same place on the smaller body, from as
+/// far away. Left where they are they aim at an adult's chest, and in the damage sets only a child's hair was in the frame. The picker's and
+/// the talk's (`posture`) stay: there a smaller person stands lower beside the others.
+pub fn lower_cameras(model: &mut Model, k: f32) {
+    for item in &mut model.items {
+        let Top::Animation(a) = item else { continue };
+        if a.name.starts_with(b"posture") { continue }
+        for item in &mut a.items {
+            let AnimationItem::Camera(tracks) = item else { continue };
+            let axis = |key: &[u8], i: usize| f32::from_le_bytes(key[2 + 4 * i..6 + 4 * i].try_into().unwrap());
+            let Some(aim) = tracks.iter().find(|t| t.0 == 1).and_then(|t| t.1.first()).map(|key| [0, 1, 2].map(|i| axis(key, i))) else { continue };
+            for (_, keys) in tracks.iter_mut().filter(|t| t.0 <= 1) {
+                for key in keys.iter_mut() {
+                    for (i, aim) in aim.iter().enumerate() {
+                        let v = axis(key, i) + aim * (k - 1.0);
+                        key[2 + 4 * i..6 + 4 * i].copy_from_slice(&v.to_le_bytes());
                     }
                 }
             }
@@ -1054,6 +1079,29 @@ const CLOSE_FACE: ((f32, f32, f32), f32) = ((-3.4, 155.2, 26.5), 33.0);
 const CLOSE_PORTRAIT: ((f32, f32, f32), f32) = ((4.0, 146.0, 62.0), 33.0);
 const CLOSE_ROWS: std::ops::Range<usize> = 47..432;
 
+/// [`CLOSE_PORTRAIT`]'s window grown for a figure that reaches `top` (its own units): a tall hat fits under the first row drawn, and
+/// the picture still ends where the usual one does on the body. A head that nearly fits keeps the usual window: hair tips may be cut.
+fn close_portrait(top: f32) -> (f32, f32, f32) {
+    let (x, y, height) = CLOSE_PORTRAIT.0;
+    let above = 0.5 - CLOSE_ROWS.start as f32 / 512.0;
+    let below = CLOSE_ROWS.end as f32 / 512.0 - 0.5;
+    if top <= y + above * height + 3.0 { return CLOSE_PORTRAIT.0 }
+    let (bottom, top) = (y - below * height, top + 0.5);
+    let height = (top - bottom) / (above + below);
+    (x, bottom + below * height, height)
+}
+
+/// How high a figure's head, hair and hat reach in the portrait's pose (set 46: a man's file rests 10 units lower than he stands), before its own
+/// `scale` (as the portrait's window is); arms, disk and hands left out.
+fn top_of(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<f32, String> {
+    let model = Model::parse(&compose(donor, read, figure)?.0)?;
+    Ok(highest(&crate::render::positions(&model, Some(46)), figure.scale))
+}
+
+fn highest<N>(points: &[(N, Vec<[f32; 3]>)], scale: f32) -> f32 {
+    points.iter().flat_map(|(_, p)| p).map(|p| [p[0] / scale, p[1] / scale]).filter(|p| p[0].abs() < 15.0).map(|p| p[1]).fold(0.0, f32::max)
+}
+
 /// Renders `figure` in the picker's standing pose: a square picture `size` px wide of the shot's window in the
 /// donor's units (scaled with the figure's height), at `factor` times supersampling, the mouth and brows posed for expression
 /// `look` (see [`express`]) when `pose` says so or the figure wears a woman's part: a woman's game face has one mouth, an own face
@@ -1113,8 +1161,53 @@ pub fn face_picture(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figur
 /// and clothes are the figure's, whatever its height: the window is its own height's.
 pub fn portraits(donor: &[u8], read: &impl Fn(&str) -> Option<Vec<u8>>, figure: &Figure) -> Result<(Vec<u8>, Vec<Vec<u8>>), String> {
     // The window is the figure's, so a tall one and a short one fill the picture alike; y from the chest to above the head.
-    let ((window, turn), rows) = if figure.close { (CLOSE_PORTRAIT, CLOSE_ROWS) } else { (((0.0, 146.0, 76.0), 0.0), 0..512) };
+    let ((window, turn), rows) = if figure.close { ((close_portrait(top_of(donor, read, figure)?), CLOSE_PORTRAIT.1), CLOSE_ROWS) } else { (((0.0, 146.0, 76.0), 0.0), 0..512) };
     let portrait = render_with(donor, read, figure, Shot { window, turn, size: 512, factor: 2, outline: 2.4, rows }, 0, false, &|_, _| [0, 0, 0, 0])?;
     let faces = (0..5).map(|k| face_picture(donor, read, figure, k, 128)).collect::<Result<Vec<_>, _>>()?;
     Ok((portrait, faces))
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    #[test]
+    fn a_childs_cut_in_cameras_come_down_to_it_and_the_pickers_stays() {
+        let key = |v: [f32; 3]| [0u16.to_le_bytes().to_vec(), v.iter().flat_map(|x| x.to_le_bytes()).collect()].concat();
+        let set = |name: &str| Top::Animation(crate::mdl::Animation { name: name.as_bytes().to_vec(), items: vec![AnimationItem::Camera(vec![
+            (0, vec![key([58.0, 136.0, -185.0]), key([60.0, 130.0, -100.0])]), (1, vec![key([0.0, 130.0, -20.0]), key([0.0, 120.0, -20.0])]), (2, vec![key([0.7, 0.0, 0.0])])])] });
+        let mut m = Model { items: vec![set("damage_00b"), set("posture_00a")] };
+        let before = m.items[1].clone();
+        lower_cameras(&mut m, 0.8);
+        assert_eq!(m.items[1], before, "in the picker a child stands lower than the others");
+        let Top::Animation(a) = &m.items[0] else { panic!() };
+        let AnimationItem::Camera(t) = &a.items[0] else { panic!() };
+        let at = |t: &crate::mdl::Track, k: usize| [0, 1, 2].map(|i| f32::from_le_bytes(t.1[k][2 + 4 * i..6 + 4 * i].try_into().unwrap()));
+        // the aim is at the same place on a body 0.8 times as tall, and the camera moved with it: the same distance and direction
+        assert_eq!(at(&t[1], 0), [0.0, 104.0, -16.0]);
+        assert_eq!(at(&t[0], 0), [58.0, 110.0, -181.0]);
+        assert_eq!((at(&t[0], 1), at(&t[1], 1)), ([60.0, 104.0, -96.0], [0.0, 94.0, -16.0]), "a moving camera moves as it did");
+        assert_eq!(at(&t[2], 0)[0], 0.7, "the field of view stays");
+    }
+
+    #[test]
+    fn a_childs_hair_is_measured_before_the_figure_is_made_smaller() {
+        let child = [("hair", vec![[0.0, 0.78 * 180.0, 0.0], [0.78 * 40.0, 0.78 * 200.0, 0.0]])];
+        assert!((highest(&child, 0.78) - 180.0).abs() < 0.01, "a raised hand at 40 aside");
+        assert_ne!(close_portrait(highest(&child, 0.78)), CLOSE_PORTRAIT.0);
+    }
+
+    #[test]
+    fn the_close_portrait_grows_only_for_a_tall_hat() {
+        // Ordinary hair keeps the usual window; its tips may touch the edge.
+        assert_eq!(close_portrait(170.0), CLOSE_PORTRAIT.0);
+        assert_eq!(close_portrait(173.0), CLOSE_PORTRAIT.0);
+        let (_, y0, h0) = CLOSE_PORTRAIT.0;
+        let (_, y, h) = close_portrait(180.0);
+        let row = |at: f32| (0.5 - (at - y) / h) * 512.0;
+        assert!(row(180.0) >= CLOSE_ROWS.start as f32, "the hat's top is drawn: row {}", row(180.0));
+        // It ends at the same place on the body.
+        let end = |y: f32, h: f32| y - h * (CLOSE_ROWS.end as f32 / 512.0 - 0.5);
+        assert!((end(y, h) - end(y0, h0)).abs() < 0.01);
+    }
 }

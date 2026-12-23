@@ -102,7 +102,14 @@ def game_size(sc, on):
     s, w = sizing(sc)
     if rig: rig.scale = (w, w, s) if on else (1.0, 1.0, 1.0)
     k = s if on and s > 1.0 else 1.0
-    camera_space().scale = (k, k, k)
+    camera_space().scale = (k, k, k); camera_space().location = (0, 0, 0)
+
+def lower_camera(sc, label):
+    """A small figure's cut-in camera comes down to it, as the game's does (`figure::lower_cameras`): it aims at the same place on the body,
+    from as far away. The picker's stays."""
+    s, tgt = sizing(sc)[0], bpy.data.objects.get('REF_cutin_target')
+    if s >= 1.0 or tgt is None or label.split(' ', 1)[-1].startswith('posture'): return
+    sc.frame_set(0); camera_space().location = tgt.matrix_basis.translation * (s - 1.0)
 
 
 # --- the design, whatever the view shows
@@ -348,6 +355,7 @@ def view(sc, kind, set_name=None, frame=None):
     reference(False)
     f = 0 if kind == 'PICKER' or frame is None else (round(frame * (frames - 1)) if isinstance(frame, float) and frame < 1 else int(frame))
     f = max(0, min(f, frames - 1))
+    lower_camera(sc, label)
     cam = bpy.data.objects.get('REF_cutin_camera')
     if cam: sc.camera = cam
     sc.render.resolution_x, sc.render.resolution_y = 1024, 768

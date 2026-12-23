@@ -209,8 +209,11 @@ pub fn bind_position(m: &[f32; 16]) -> [f32; 3] {
 /// None, None)`, each weight's own inverse bind matrix, as the renderer draws a T-pose): where the game shows the mesh at rest.
 /// A mesh's stored positions are its bind pose only when its inverse bind matrices are its joints' rest; the game's own models
 /// do not all keep to that, so a tool that rebuilds them on the rest skeleton (Blender) takes these.
-pub fn bind_positions(model: &Model) -> Vec<(Vec<u8>, Vec<[f32; 3]>)> {
-    let world = joints(model, None, None);
+pub fn bind_positions(model: &Model) -> Vec<(Vec<u8>, Vec<[f32; 3]>)> { positions(model, None) }
+
+/// The same in the first frame of animation set `set` (None: the bind pose).
+pub fn positions(model: &Model, set: Option<usize>) -> Vec<(Vec<u8>, Vec<[f32; 3]>)> {
+    let world = joints(model, set, None);
     let mut out = vec![];
     fn walk(f: &Frame, world: &HashMap<Vec<u8>, M>, out: &mut Vec<(Vec<u8>, Vec<[f32; 3]>)>) {
         for item in &f.items {
