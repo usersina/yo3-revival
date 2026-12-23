@@ -18,8 +18,12 @@ Yu-Gi-Oh!, Yu-Gi-Oh! ONLINE 3, the game client, cards and artwork belong to thei
 Bring your own supported installation: Revival does not distribute the original game.
 
 The repository contains this project's code, documentation and screenshots. It does not include game archives,
-Konami data files, decompiled code or packet logs. Screenshots under `screenshots/` show the original game and our
+Konami data files, decompiled code or packet logs. The one exception is a folder of 3D character models reworked from the game's,
+for now Dartz's: [`crates/yo3-data/assets/konami-based`](../crates/yo3-data/assets/konami-based/README.md). Screenshots under `screenshots/` show the original game and our
 own Desktop app; they do not provide the underlying game assets. The server reads game data from your installation.
+
+Dartz's hair, clothes and disk are adapted from ["Dartz" by czeak6464](https://sketchfab.com/3d-models/dartz-393c67a4de29412ca9b094e97575ff52)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), reshaped, repainted and rigged for the game.
 
 Release bundles also carry other people's open-source work, including EDOPro's core (in `yo3-engine`, AGPL-3.0),
 Lua and ProjectIgnis' card scripts and database. Their notices are included in `THIRD-PARTY.md`, `licenses/` and `engine/THIRD-PARTY.md`
@@ -27,7 +31,7 @@ inside each bundle.
 
 ## License
 
-[MIT](../LICENSE) covers this project's own code and documentation. It does not cover Konami's game or its content,
+[MIT](../LICENSE) covers this project's own code and documentation. It does not cover Konami's game or its content, the models based on it,
 or replace the licenses of bundled third-party components. The rules engine program, `yo3-engine`
 (`crates/yo3-engine`), links EDOPro's core and is therefore distributed under the core's AGPL-3.0-or-later; the server
 only starts it as a separate program.

@@ -236,9 +236,9 @@ fn a_custom_npcs_drawing_is_kept_until_it_changes() {
     let kept = npc_files_with(&read, &added, &build).unwrap();
     assert_eq!(kept, drawn, "the kept files are the drawn ones");
     // Not drawn again: a kept drawing reads only its body (and the game's 25 portraits, as every build), none of its parts
-    // (drawing this one read 61 files, keeping it 26).
+    // (drawing Dartz read 61 files, the mannequin he falls back to without `assets/konami-based` 44, keeping either 26).
     let keeping = reads.load(Relaxed);
-    assert!(keeping + 20 < drawing, "not drawn again: {keeping} reads, drawing took {drawing}");
+    assert!(keeping + 10 < drawing, "not drawn again: {keeping} reads, drawing took {drawing}");
     added.npcs[0].name.push_str(" II");
     npc_files_with(&read, &added, &build).unwrap();
     let after = entries();

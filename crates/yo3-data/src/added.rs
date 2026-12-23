@@ -1812,7 +1812,7 @@ pub fn npc_files_with(read: &(impl Fn(&str) -> Option<Vec<u8>> + Sync), added: &
             mesh = crate::doll::mannequin(&mesh).map_err(|e| format!("{}'s mannequin: {e}", npc.name))?;
             out.push((format!("data/model/np{to:03}/{}", crate::doll::TEXTURE), crate::doll::shading_png()));
         } else if let Some(figure) = npc.figure.as_deref().filter(|f| f.starts_with(crate::figure::PREFIX)) {
-            let figure = expand_sets(figure, added).map_err(|e| format!("{}: {e}", npc.name))?;
+            let figure = crate::figure::or_mannequin(&expand_sets(figure, added).map_err(|e| format!("{}: {e}", npc.name))?);
             let parts = crate::figure::parse_figure(&figure).map_err(|e| format!("{}: {e}", npc.name))?;
             let (built, textures) = crate::figure::compose(&mesh, &with_items, &parts).map_err(|e| format!("{}'s figure: {e}", npc.name))?;
             pictures = Some(crate::figure::portraits(&mesh, &with_items, &parts).map_err(|e| format!("{}'s portrait: {e}", npc.name))?);

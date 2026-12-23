@@ -7,6 +7,40 @@ fn game() -> Option<Ypk> {
     Ypk::open(dir.join("package/data002.ypk")).ok()
 }
 
+/// Whether Dartz's models are here: `assets/konami-based/` may be deleted, and his own tests with it.
+fn dartz_is_here() -> bool {
+    yo3_data::figure::own_part_names().iter().any(|n| n == "dz_face")
+}
+
+/// Dartz's files are built from the shipped data whether his models are here or `assets/konami-based/` was deleted: his own, or the mannequin's.
+#[test]
+fn dartz_is_built_with_his_models_and_without_them() {
+    let Some(ypk) = game() else { return };
+    let read = |name: &str| ypk.read(name).ok().flatten();
+    let mut added = yo3_data::added::Added::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine")).unwrap();
+    added.npcs.retain(|n| n.name == "Dartz");
+    let files = yo3_data::added::npc_files(&read, &added).unwrap();
+    let has = |name: &str| files.iter().any(|(n, bytes)| n == name && !bytes.is_empty());
+    assert!(has("data/model/np025/np025.mdl") && has("data/npc/npcsel025.png") && (0..5).all(|k| has(&format!("data/face/np025f{k}.png"))));
+    assert_eq!(has("data/model/np025/dz_face.png"), dartz_is_here());
+    assert_eq!(has("data/model/np025/doll.png"), !dartz_is_here());
+}
+
+/// Every NPC's figure names parts we have, or none of ours is here and it falls back to the mannequin: a character whose folder was
+/// deleted, never one mistyped part.
+#[test]
+fn every_npcs_own_parts_are_here_or_it_stands_on_the_mannequin() {
+    let have = yo3_data::figure::own_part_names();
+    let added = yo3_data::added::Added::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine")).unwrap();
+    for npc in &added.npcs {
+        let Some(figure) = npc.figure.as_deref().filter(|f| f.starts_with("avatar:")) else { continue };
+        let worn = yo3_data::figure::or_mannequin(figure);
+        for name in worn.split(',').filter_map(|i| i.split_once("own:")).map(|(_, n)| n.split(['+', '~']).next().unwrap()) {
+            assert!(have.iter().any(|h| h == name), "{}: no part {name} in crates/yo3-data/assets", npc.name);
+        }
+    }
+}
+
 #[test]
 fn every_npc_body_and_avatar_part_reads_and_writes_back_the_same() {
     let Some(ypk) = game() else { return };
@@ -253,6 +287,7 @@ fn a_close_portrait_is_framed_as_the_games_own() {
         let near = |a: &[u8], b: [f32; 3]| (0..3).all(|c| (a[c] as f32 - b[c]).abs() < 6.0);
         (0..128 * 128).filter(|i| { let y = (i / 128) as f32 / 128.0; !near(&face[i * 4..], [135.0 + 59.0 * y, 42.0 + 33.0 * y, 64.0 - 42.0 * y]) }).count() as f32 / 16384.0
     };
+    if !dartz_is_here() { return }
     let game_fill = filled(&decode(&read("data/face/np005f0.png").unwrap()));
     let f = figure::parse_figure("avatar:own:dz_outfit,own:dz_face,own:dz_hair,own:dz_acc,disk=own:dz_disk,hands=own:dz_hands,portrait=close").unwrap();
     let (portrait, faces) = figure::portraits(&donor, &read, &f).unwrap();
@@ -414,8 +449,10 @@ fn an_own_cape_on_the_cape_joints_brings_them_to_the_donor_and_moves_with_the_av
 
 #[test]
 fn the_generated_table_of_own_parts_lists_every_file_in_the_assets_folder() {
-    let mut on_disk: Vec<String> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/parts")).unwrap()
-        .filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".mdl").map(String::from)).collect();
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let files = |dir: std::path::PathBuf| std::fs::read_dir(dir).into_iter().flatten().filter_map(|e| Some(e.ok()?.path()));
+    let mut on_disk: Vec<String> = files(assets.join("parts")).chain(files(assets.join("konami-based")).flat_map(files))
+        .filter_map(|p| p.file_name()?.to_str()?.strip_suffix(".mdl").map(String::from)).collect();
     on_disk.sort();
     assert!(on_disk.len() >= 2, "{on_disk:?}");
     assert_eq!(yo3_data::figure::own_part_names(), on_disk);
@@ -1001,6 +1038,7 @@ fn an_own_face_keeps_itself_in_the_five_duel_faces_with_its_own_textures() {
 #[test]
 fn an_own_faces_expressions_keep_the_mouth_a_mouth() {
     use yo3_data::figure;
+    if !dartz_is_here() { return }
     let Some(ypk) = game() else { return };
     let read = |name: &str| ypk.read(name).ok().flatten();
     let donor = read("data/model/np005.mdl").unwrap();

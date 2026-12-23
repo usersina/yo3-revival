@@ -89,12 +89,13 @@ def set_figure(text, npc_name, new):
 
 
 def write_part(mdl, textures, name, frame_name=None):
-    os.makedirs(mk.PARTS, exist_ok=True)
-    for f in os.listdir(mk.PARTS):                     # NAME.png and NAME_k.png of an earlier install go
-        if f == name + '.png' or re.fullmatch(re.escape(name) + r'_(\d+|smile|angry|shocked|closed)\.png', f): os.remove(os.path.join(mk.PARTS, f))
-    with open(os.path.join(mk.PARTS, name + '.mdl'), 'wb') as f: f.write(mdl)
+    folder = mk.part_dir(name)
+    os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):                     # NAME.png and NAME_k.png of an earlier install go
+        if f == name + '.png' or re.fullmatch(re.escape(name) + r'_(\d+|smile|angry|shocked|closed)\.png', f): os.remove(os.path.join(folder, f))
+    with open(os.path.join(folder, name + '.mdl'), 'wb') as f: f.write(mdl)
     for tf, png in textures:
-        with open(os.path.join(mk.PARTS, tf), 'wb') as f: f.write(png)
+        with open(os.path.join(folder, tf), 'wb') as f: f.write(png)
     return [name + '.mdl'] + [t for t, _ in textures]
 
 
@@ -179,7 +180,7 @@ def main(argv):
     if o['dry_run']:
         print('dry run: nothing written'); return 0
     wrote = write_part(mdl, textures, name)
-    print('wrote crates/yo3-data/assets/parts/: ' + ', '.join(wrote))
+    print('wrote %s/: ' % os.path.relpath(mk.part_dir(name), mk.ROOT) + ', '.join(wrote))
     if npc:
         if new != npc['figure']:
             with open(npc_file, encoding='utf-8') as f: text = f.read()

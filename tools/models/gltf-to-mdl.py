@@ -4,7 +4,7 @@
 
     python3 tools/models/gltf-to-mdl.py IN.glb [OUT_DIR] [--name NAME] [--rig RIG.glb | --no-rig-check] [--rename a=b,...] [--frame FRAME]
                                                                        [--expressions DIR]
-                                                                       writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png (OUT_DIR: crates/yo3-data/assets/parts)
+                                                                       writes OUT_DIR/NAME.mdl and OUT_DIR/NAME.png (OUT_DIR: where NAME is kept, else crates/yo3-data/assets/parts)
 
 What it reads: every skinned mesh node not named REF_* (positions, UV 0, joints and weights, triangle indices), the skin's
 joint names (the donor's: `neck_face`, `upper_02`, ...), and the base colour image of each material (a PNG, a power of
@@ -516,10 +516,13 @@ def main(argv):
     if not argv or argv[0] in ('-h', '--help'):
         print(__doc__); return 0 if argv else 2
     src = argv[0]
-    out = argv[1] if len(argv) > 1 and not argv[1].startswith('--') else os.path.join(HERE, '..', '..', 'crates', 'yo3-data', 'assets', 'parts')
     rename = dict(a.split('=', 1) for a in argv[argv.index('--rename') + 1].split(',')) if '--rename' in argv else None
     frame = argv[argv.index('--frame') + 1] if '--frame' in argv else None
     name = argv[argv.index('--name') + 1] if '--name' in argv else os.path.splitext(os.path.basename(src))[0].replace('-', '_')
+    if len(argv) > 1 and not argv[1].startswith('--'): out = argv[1]
+    else:
+        import modelkit
+        out = modelkit.part_dir(name)
     try:
         rig = find_rig(argv)
         beside = argv[argv.index('--expressions') + 1] if '--expressions' in argv else os.path.dirname(os.path.abspath(src))

@@ -8,6 +8,24 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(HERE, '..', 're'))
 
 PARTS = os.path.join(ROOT, 'crates', 'yo3-data', 'assets', 'parts')
+KONAMI_BASED = os.path.join(ROOT, 'crates', 'yo3-data', 'assets', 'konami-based')
+
+
+def part_dirs():
+    """Every folder of own parts: assets/parts, then each character's in assets/konami-based (a folder that may be deleted)."""
+    based = sorted(os.listdir(KONAMI_BASED)) if os.path.isdir(KONAMI_BASED) else []
+    return [PARTS] + [d for d in (os.path.join(KONAMI_BASED, c) for c in based) if os.path.isdir(d)]
+
+
+def part_dir(name):
+    """The folder part NAME is kept in: where it is, else where the other parts of its character are (dz_cape beside dz_hair), else assets/parts."""
+    dirs = part_dirs()
+    for d in dirs:
+        if os.path.exists(os.path.join(d, name + '.mdl')): return d
+    prefix = name.split('_')[0] + '_'
+    for d in dirs[1:]:
+        if any(f.startswith(prefix) and f.endswith('.mdl') for f in os.listdir(d)): return d
+    return PARTS
 NPCS = os.path.join(ROOT, 'engine', 'added', 'npcs')     # one file per NPC (tools/engine/npcs.py)
 ITEMS = os.path.join(ROOT, 'engine', 'added', 'avatar-items.json')
 ADDED = os.path.join(ROOT, 'engine', 'added-cards.json')
@@ -132,7 +150,7 @@ def game_part_kind(model):
 def own_part_kind(name):
     """The kind of one of our own parts (assets/parts/NAME.mdl) from the materials and weights its file carries."""
     import yo3mdl
-    path = os.path.join(PARTS, name + '.mdl')
+    path = os.path.join(part_dir(name), name + '.mdl')
     if not os.path.isfile(path): return None
     top = yo3mdl.parse(open(path, 'rb').read())
     mats = [v[0].decode() for t, v in top if t == 2]

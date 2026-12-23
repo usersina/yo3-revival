@@ -14,9 +14,8 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-PARTS = os.path.join(ROOT, 'crates', 'yo3-data', 'assets', 'parts')
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools', 're')]
-import charspec
+import charspec, modelkit
 
 
 def collection(name):
@@ -25,10 +24,11 @@ def collection(name):
     return col
 
 
-def import_part(name, into, rig, keep=lambda frame: True, recolour=None, parts=PARTS):
+def import_part(name, into, rig, keep=lambda frame: True, recolour=None, parts=None):
     """The meshes of our own part `name` whose janken frame `keep` accepts (None: not a hand), as objects in collection `into`
     on `rig`. `recolour(pixels)` (a numpy array of RGBA rows, 0-1) repaints each picture as it is loaded. Returns the objects."""
     import yo3mdl
+    parts = parts or modelkit.part_dir(name)
     model = yo3mdl.parse(open(os.path.join(parts, name + '.mdl'), 'rb').read())
     def picture(file):
         path = os.path.join(parts, file)

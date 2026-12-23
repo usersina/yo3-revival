@@ -7,6 +7,8 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 're'))
 import blender_part as bp
 import yo3mdl
 PARTS = os.path.join(HERE, '..', '..', 'crates', 'yo3-data', 'assets', 'parts')
+sys.path.insert(0, HERE)
+import modelkit
 
 class Weights(unittest.TestCase):
     CHAIN = [('a', 100.0), ('b', 80.0), ('c', 40.0)]
@@ -44,10 +46,12 @@ def skeleton(mdl):
 
 class Committed(unittest.TestCase):
     def test_every_part_has_its_skeleton_chain_to_the_root(self):
-        names = sorted(f[:-4] for f in os.listdir(PARTS) if f.endswith('.mdl'))
+        parts = sorted((f[:-4], d) for d in modelkit.part_dirs() for f in os.listdir(d) if f.endswith('.mdl'))
+        names = [n for n, _ in parts]
         self.assertIn('dartz_cape', names); self.assertIn('dartz_hair', names)
-        for n in names:
-            with open(os.path.join(PARTS, n + '.mdl'), 'rb') as f: data = f.read()
+        self.assertEqual(len(names), len(set(names)), 'a part is in two folders')
+        for n, folder in parts:
+            with open(os.path.join(folder, n + '.mdl'), 'rb') as f: data = f.read()
             self.assertEqual(yo3mdl.encode(yo3mdl.parse(data)), data, n)
             chain, weighted = skeleton(data)
             self.assertTrue(weighted, n)
@@ -56,7 +60,7 @@ class Committed(unittest.TestCase):
                 k, seen = j, 0
                 while chain[k] is not None: k = chain[k]; seen += 1; self.assertLess(seen, 40)
                 self.assertEqual(chain['sk'], 'body_sk'); self.assertEqual(k, 'body_sk', '%s: %s does not hang from the skeleton root' % (n, j))
-            self.assertTrue(os.path.exists(os.path.join(PARTS, n + '.png')), n)
+            self.assertTrue(os.path.exists(os.path.join(folder, n + '.png')), n)
     def test_the_cape_weights_the_cape_joints_and_the_hair_the_hair_ones(self):
         with open(os.path.join(PARTS, 'dartz_cape.mdl'), 'rb') as f: chain, weighted = skeleton(f.read())
         self.assertTrue({'mant_root', 'mantC_1', 'mantC_2', 'mantL_03', 'mantR_03'} <= weighted)

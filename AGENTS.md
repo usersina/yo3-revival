@@ -65,6 +65,11 @@ checks and releases). Keep the root README short; link to those guides for detai
    the game, with their SVG sources: the LP and damage pop-up "∞" the connection DLL draws (compiled into the DLL), and
    the Tag Duel Hall's team screen's (`tag-duel/`, the owner's design: compiled into the launcher, which writes them beside
    the screen for the DLL to serve), and the map's "coming soon" card (`coming-soon/`, the owner's picture, served the same way).
+   **The only exception for data made from Konami's is 3D character models** (the owner's decision, 2026-12-23): a finished character's model
+   reworked from the game's, such as Dartz, goes in `crates/yo3-data/assets/konami-based/CHARACTER/` and nowhere else, so it can be deleted
+   in one step if Konami complains. Nothing may depend on that folder: without it the build and tests pass and the character stands on the
+   mannequin. Never put a mesh or picture there as the game has it; add the character's row, and any credit its sources need, to the
+   folder's README. A model with nothing of the game's in it goes in `assets/parts/`.
 7. **Don't disturb a live setup.** The user may have a server on the default ports (7443, 8080; older setups may use
    5730/1213/1214) and a client queued on display `:77`. Never stop, restart or touch them, or their `data/`. For your own checks run a
    dev server on other ports and scratch dirs (see Commands) and the second client (`YO3_INSTANCE=b`, display `:78`).

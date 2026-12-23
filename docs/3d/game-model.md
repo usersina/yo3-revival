@@ -12,7 +12,7 @@ assembled from pieces on one of the game's bodies.
   its stance. Most men use body 5 (Pegasus's), most women body 3. [Which donor](donors-and-figures.md#which-donor).
 - The donor's own head and clothes are removed, and the character **wears parts**:
   - the game's avatar parts (hair `mh…`/`fh…`, faces `mf…`/`ff…`, clothes `mb…`/`fb…`, accessories, glasses, disks);
-  - **parts of ours**, made in Blender: `own:NAME`, installed in `crates/yo3-data/assets/parts`.
+  - **parts of ours**, made in Blender: `own:NAME`, installed in `crates/yo3-data/assets/parts` (reworked from the game's: `assets/konami-based/`).
 - Parts are **skinned to the donor's joints by name**, so they move with the animations. Hair, capes, skirts and collars have extra
   joint chains; their motion comes from the game's player animations (the *avatar master*), and a **baked follow-through** adds
   swing in every cut-in.

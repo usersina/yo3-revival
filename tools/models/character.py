@@ -13,7 +13,7 @@ Steps, none of which changes the design:
 2. **Export** each non-empty part collection (`face`, `hair`, `outfit`, `cape`, `accessory`, `disk`, `hands`) as it is to
    `logs/models/character/NPC/PREFIX_KIND.glb`; the face's expression pictures (images face_smile... in the file) beside it.
 3. **Check each part** (`part_check.py`): any FAIL stops before anything is installed.
-4. **Install** each as `own:PREFIX_KIND` (the accessory `PREFIX_acc`) into `crates/yo3-data/assets/parts` and the figure
+4. **Install** each as `own:PREFIX_KIND` (the accessory `PREFIX_acc`) into `crates/yo3-data/assets/parts` (a character kept in `assets/konami-based/` goes back there) and the figure
    (`install.py`); the hands are worn as `hands=own:PREFIX_hands`, and the scene's `yo3_scale` and `yo3_width` go into the figure.
 5. **Preview** (`preview.py`): the sheet and the draw, summon, attack and damage cut-ins as GIFs (`logs/models/preview/`).
 6. **Match** (`match.py`): the picker and four cut-ins rendered by Blender's game view and by the launcher's renderer, compared:
