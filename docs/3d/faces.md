@@ -131,6 +131,20 @@ have theirs from it. `Head(rows, eye, nose, ...)`: the outline at each height, t
   carry the brows and a bigger mouth; at 128 pixels a pose alone doesn't read.
 - **Leave the teeth out of the mouth behind the lips**: they show as white specks along a closed mouth.
 
+### How deep the eyeball sits
+
+`Head`'s `socket` is how far behind the skin the eyeball lies. The lid's wall fills that distance and is painted near-black, so from the front it is a
+fine line and from three quarters it is a slab as wide as the socket is deep. All four references had 0.9 at first: every check passed, the portraits
+looked right, and the far eye of a turned face was half black (seen on Odo at the end of `damage_01`, in the real game, 2026-12-23).
+
+| The eyes | `socket` | Why not less |
+| --- | --- | --- |
+| Still (`still=True`, np005) | 0.5 | nothing moves, so nothing can come through; 0.3 looked no better |
+| Moving (np003) | 0.7 | at 0.5 the turning eyeball came through the skin in one or two sets (`task models:eyes`, `through`) |
+
+These are the defaults now. To see what a dark area really is, paint the lid's cell of the face's picture red on a copy of the file and render the same frame:
+red where the black was means the wall, so the depth is wrong and not the paint.
+
 ## Eyes
 
 - **The opening's shape is the character's**: Dartz's is a slanted almond, flat underneath, rising to a sharp outer corner. The

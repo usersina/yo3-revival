@@ -26,8 +26,9 @@ class Head:
     CELLS = {'skin': (-13, 13, 143, 168), 'iris': (-1, 1, -1, 1), 'mouth': (-1, 1, -1, 1), 'lid': (0, 1, 0, 1)}
     ACROSS = (0, .5, 1.15, 2.1, 3.3, 4.6, 6.0, 7.4, 9.0, 11, 13.5, 17, 21, math.pi * R)
 
-    def __init__(self, rows, eye, nose=1.9, nose_z=(153.3, 154.1, 158.2), mouth=(1.05, 152.35), socket=.9, iris=(3.7, 157.5, 2.7), still=False):
-        self.rows, self.eye, self.nose, self.nose_z, self.mouth, self.socket, self.iris, self.still = rows, list(eye), nose, nose_z, mouth, socket, iris, still
+    def __init__(self, rows, eye, nose=1.9, nose_z=(153.3, 154.1, 158.2), mouth=(1.05, 152.35), socket=None, iris=(3.7, 157.5, 2.7), still=False):
+        self.rows, self.eye, self.nose, self.nose_z, self.mouth, self.iris, self.still = rows, list(eye), nose, nose_z, mouth, iris, still
+        self.socket = socket if socket is not None else .5 if still else .7       # how deep the eyeball sits: deeper shows the lid's wall as a slab from the side, shallower and an eye that turns comes through the skin
 
     def at(self, s, z, out=0):
         """The skin's point at a distance round the head and a height; `out` moves it off the skin."""

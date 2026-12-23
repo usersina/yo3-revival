@@ -66,10 +66,10 @@ def main(argv):
     opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d
     shots = opt('--shots', SHOTS); size = opt('--size', '480x360'); limit = float(opt('--max', 1.0))
     # 1. Blender
-    tmp = os.path.join(mk.WORK, 'match', '.blender')
+    tmp = os.path.join(mk.WORK, 'match', '.blender-%d' % os.getpid())       # its own: two characters can be compared at once
     if os.path.isdir(tmp): shutil.rmtree(tmp)
     code, out = run(['blender', '--background', blend, '--python', os.path.join(HERE, 'gameview.py'), '--', '--shots', tmp, '--list', shots, '--size', size])
-    if not os.path.isfile(os.path.join(tmp, 'shots.json')): print(out[-2500:], file=sys.stderr); return 1
+    if not os.path.isfile(os.path.join(tmp, 'shots.json')): print(out[-2500:], file=sys.stderr); shutil.rmtree(tmp, ignore_errors=True); return 1
     doc = json.load(open(os.path.join(tmp, 'shots.json')))
     who, _ = mk.npc(doc['npc'])
     work = os.path.join(mk.WORK, 'match', who['name'].replace(' ', '_'))
