@@ -154,6 +154,10 @@ impl Server {
 /// The servers to show: the player's own first by last use, then the official ones they haven't used.
 pub fn arrange(official: &[Listed], saved: &[Server]) -> Vec<Server> {
     let mut all: Vec<Server> = saved.to_vec();
+    // One added before names were cleaned (v0.1.73).
+    for own in all.iter_mut().filter(|s| !s.official) {
+        own.name = Some(yo3_tunnel::invite::clean_name(&own.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| own.server_name.clone());
+    }
     for listed in official {
         let server = Server::from_listed(listed);
         match all.iter_mut().find(|s| s.official && s.identities.iter().any(|i| listed.identities.contains(i))) {
@@ -171,7 +175,7 @@ fn host_of(address: &str) -> String {
 }
 
 /// A server an invite link names: `yo3revival://server?address=HOST:PORT&identity=HEX&name=NAME`
-/// (`yo3_tunnel::invite`). The link carries the identity, so no first-use question follows.
+/// (`yo3_tunnel::invite`). Its name is what the link says: the player is shown the address before it is added.
 pub fn invite_link(link: &str) -> anyhow::Result<Server> {
     let invite = yo3_tunnel::invite::Invite::parse(link)?;
     Ok(Server { name: invite.name, address: invite.address, server_name: invite.server_name, identities: vec![invite.identity], official: false,
@@ -269,7 +273,7 @@ pub async fn send_report(server: &Server, session: &yo3_tunnel::Token, body: &se
 pub async fn first_contact(address: &str) -> anyhow::Result<Server> {
     let (address, server_name) = crate::server_address(address)?;
     let seen = yo3_tunnel::discover(&address, &server_name).await.context("the server didn't answer")?;
-    let name = if seen.info.name.trim().is_empty() { server_name.clone() } else { seen.info.name.clone() };
+    let name = Some(yo3_tunnel::invite::clean_name(&seen.info.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| server_name.clone());
     Ok(Server { name, address, server_name, identities: vec![seen.identity], official: false, description: String::new(), saved_user: None, last_used: 0 })
 }
 

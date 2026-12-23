@@ -1,5 +1,5 @@
 //! The invite link a host shares (`yo3revival://server?address=HOST:PORT&identity=HEX&name=NAME[&code=CODE]`): where the
-//! server is and the identity to pin, so no first-use question follows, and optionally a single-use invite code for one
+//! server is and the identity to pin, and optionally a single-use invite code for one
 //! friend's sign-up. The server prints it (`yo3-server share`), Desktop's Host
 //! for friends shows it, and Desktop's Add a server and the Scripts helper's `--sign-in` read it.
 use anyhow::{Context, ensure};
@@ -40,6 +40,19 @@ pub fn address(input: &str) -> anyhow::Result<(String, String)> {
     Ok((format!("{host}:{port}"), host.to_string()))
 }
 
+/// The longest server name shown (the server's own `server-name` takes as many).
+pub const NAME_MAX: usize = 60;
+
+/// A server's name as its host or a link gives it, fit to show: one line of at most [`NAME_MAX`] characters, with nothing
+/// that hides or reorders text and no pictures (Desktop marks an official server with a star: a name can't bring its own).
+pub fn clean_name(name: &str) -> String {
+    let hides = |c: char| matches!(c as u32, 0xAD | 0x61C | 0x180E | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x206F | 0xFE00..=0xFE0F | 0xFEFF | 0xE0000..=0xE0FFF);
+    let picture = |c: char| matches!(c as u32, 0x2190..=0x2BFF | 0x1F000..=0x1FAFF);
+    let kept: String = name.chars().filter(|&c| !hides(c) && !picture(c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let line = kept.split_whitespace().collect::<Vec<_>>().join(" ");
+    line.chars().take(NAME_MAX).collect::<String>().trim_end().to_owned()
+}
+
 /// Whether `identity` is a SHA-256 in hex.
 pub fn valid_identity(identity: &str) -> bool { identity.len() == 64 && identity.bytes().all(|b| b.is_ascii_hexdigit()) }
 
@@ -49,7 +62,7 @@ impl Invite {
         let identity = identity.trim().to_ascii_lowercase();
         ensure!(valid_identity(&identity), "A server's identity is a SHA-256 in hex (64 characters).");
         let (address, server_name) = self::address(address)?;
-        let name = if name.trim().is_empty() { server_name.clone() } else { name.trim().to_string() };
+        let name = Some(clean_name(name)).filter(|n| !n.is_empty()).unwrap_or_else(|| server_name.clone());
         Ok(Self { address, server_name, identity, name, code: None })
     }
 
@@ -111,6 +124,17 @@ mod tests {
         assert_eq!(Invite::parse(&invite.link()).unwrap(), invite);
         let odd = Invite::parse(&format!("yo3revival://server?address=play.example&identity={}&code=%3Cscript%3E", "a".repeat(64))).unwrap();
         assert_eq!(odd.code, None, "only a code's letters, digits and dashes");
+    }
+
+    /// #112: a link's name is whatever its maker wrote.
+    #[test]
+    fn a_links_name_is_one_short_line_without_a_star_of_its_own() {
+        let named = |name: &str| Invite::new("play.example", &"a".repeat(64), name).unwrap().name;
+        assert_eq!(named("\u{2605} YO3 Revival"), "YO3 Revival", "the official servers' star");
+        assert_eq!(named("Kaiba\u{202E}\n Land\u{200B}\t!"), "Kaiba Land !");
+        assert_eq!(named("\u{2B50}\u{FE0F}"), "play.example", "nothing left: the address");
+        assert_eq!(named(&"x".repeat(500)).len(), NAME_MAX);
+        assert_eq!(named("Château d'Éric – 決闘者 №1"), "Château d'Éric – 決闘者 №1");
     }
 
     #[test]

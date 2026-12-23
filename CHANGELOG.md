@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.73 (2026-12-23)
 
 - **Fixed: cards that keep the opponent's hand revealed showed nothing** (#150). With The Eye of Truth, Mind Scan or a
   card like them, the opponent's hand stays face up for as long as the effect lasts, and pointing at a card reads it.
@@ -22,6 +22,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   removed the files of the game already running. Each game now keeps its own until you close it.
 - **Damaged card files are repaired.** When a file of the new cards is missing or incomplete (an antivirus removed it, for
   example), the launcher makes them again at the next start. The first Play after this update prepares them once more.
+- **An invite link asks before it adds a server.** A link can carry any name, so the launcher now shows the server's name
+  and address first. Servers that aren't official show their address above the sign-in, and can't copy the official ★.
+- **Fixed:** an invite link with a long server name could lose its invite code when pasted.
 
 ## v0.1.72 (2026-12-23)
 

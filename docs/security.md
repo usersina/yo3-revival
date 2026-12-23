@@ -76,11 +76,12 @@ fixes of the patch check, the request pace and the outbox were checked on the pr
 | Low | A chat line kept the `chat_type` the client sent, which picks the tab and the name's colour on the receiving side: a whisper could arrive in another tab, and a line sent to a player's id took any type, 0 included (the red name NPC and moderator notes use). | The pushed type is the route's: a whisper 0, a room line 1 or 2, team 3, partner 4; anything else is refused. | `chat_contract.rs` `a_lines_chat_type_is_its_routes_never_one_the_client_picked` |
 | Low | Ignore lists didn't stop invitations: an ignored player could keep inviting (friend, trade, rental, team). | Refused with the busy player's 106; nothing reaches the player who ignores them. | `friends_contract.rs` `a_player_who_ignores_you_gets_no_invitation_from_you` |
 | Info | The launcher's HTTP role allowed paths by prefix, so `/web/../api/…` passed the allowlist. The local server routes by prefix too, so it reached nothing. | `..` and `\` are refused. | `transport.rs` `launchers_reach_the_games_files_logs_and_web_pages_only` |
+| Low–medium | A pasted invite link added its server and chose it at once, under any name, "★ YO3 Revival" included; the next sign-in sent the password there. | Desktop shows the name and address and asks first; a name is one line of 60 characters with no pictures or hidden characters, so no star of its own; the address of a server not on the signed list stays in sight above the password. The Scripts helper prints the address before asking for a password. | `multi.rs` `an_invite_link_for_one_friend_opens_the_sign_up_with_its_code`, `a_link_to_a_known_server_chooses_it_and_changes_no_official_one`; `invite.rs` `a_links_name_is_one_short_line_without_a_star_of_its_own` |
 
 ## Open: needs the owner
 
 Tracked on GitHub in [#112](https://github.com/usersina/yo3-revival/issues/112), ordered by severity, each with its
-proposal: the update signing key, the launch cookie in a browser's command line, invite links, BP farming, the sign-in
+proposal: the update signing key, the launch cookie in a browser's command line, BP farming, the sign-in
 backoff, open registration's cap, connections per account, and smaller protocol and local-attacker points. An item
 moves to [Fixed](#fixed) or [Known and accepted](#known-and-accepted) here when it is settled.
 

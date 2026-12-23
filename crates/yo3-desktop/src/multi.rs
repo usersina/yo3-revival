@@ -18,8 +18,9 @@ pub enum Form {
     Recover,
     /// Another server, by address or invite link.
     Add,
-    /// A server met for the first time: its identity, to trust or not.
-    Trust(Box<Server>),
+    /// A server met for the first time, by its address or an invite link: where and what it is, to add or not, and the
+    /// link's invite code.
+    Trust(Box<Server>, Option<String>),
     /// A recovery code to save, shown once.
     Code(String),
     /// Another game signed in to a different account on this server (#64).
@@ -438,7 +439,9 @@ impl State {
             }
             Message::Select(choice) => return self.select(choice.key),
             Message::Edit(field, value) => {
-                let value = value.chars().filter(|c| !c.is_control()).take(200).collect();
+                // An invite link with a long name (each letter up to 9 characters of it) is far longer than the rest.
+                let most = if field == Field::Address { 2000 } else { 200 };
+                let value = value.chars().filter(|c| !c.is_control()).take(most).collect();
                 match field { Field::User => self.user = value, Field::Password => self.password = value, Field::Again => self.again = value,
                     Field::Invite => self.invite = value, Field::Code => self.code = value, Field::Other => self.other_user = value, Field::Address => { self.address = value; return self.look_up() } }
             }
@@ -728,18 +731,16 @@ impl State {
             Message::Add => {
                 self.problem = None;
                 match std::mem::take(&mut self.found) {
-                    // An invite link carries the identity: no first-use question. One made for a friend carries their
-                    // invite code too: straight to making the account, the code filled in.
-                    Found::Link(server, code) => {
-                        let task = self.add(ctx, *server);
-                        if let Some(code) = code { self.invite = code; self.form = Form::Register }
-                        return task;
-                    }
-                    Found::Server(server) => { self.show_identity = false; self.form = Form::Trust(server) }
+                    // In the list already: nothing to ask.
+                    Found::Link(server, code) if self.knows(&server) => return self.add(ctx, *server, code),
+                    Found::Server(server) if self.knows(&server) => return self.add(ctx, *server, None),
+                    // Anyone can write a link, with any name in it (#112): the player sees where it leads first.
+                    Found::Link(server, code) => { self.show_identity = false; self.form = Form::Trust(server, code) }
+                    Found::Server(server) => { self.show_identity = false; self.form = Form::Trust(server, None) }
                     other => self.found = other,
                 }
             }
-            Message::Trust => if let Form::Trust(server) = std::mem::take(&mut self.form) { return self.add(ctx, *server) },
+            Message::Trust => if let Form::Trust(server, code) = std::mem::take(&mut self.form) { return self.add(ctx, *server, code) },
             Message::Remove => {
                 self.menu = false;
                 let Some(server) = self.selected().cloned() else { return Task::none() };
@@ -951,13 +952,32 @@ impl State {
         Task::perform(async { tokio::time::sleep(LOOK_AFTER).await }, move |()| Message::CheckAddress(check))
     }
 
-    fn add(&mut self, ctx: &Ctx, server: Server) -> Task<Message> {
-        if !self.servers.iter().any(|s| s.key() == server.key()) { self.servers.insert(0, server.clone()) }
+    /// Whether a server with `server`'s identity is in the list.
+    fn knows(&self, server: &Server) -> bool { self.servers.iter().any(|s| s.identities.iter().any(|i| i == server.key())) }
+
+    /// Adds `server` and chooses it; one in the list already is only chosen, at its new address if the player added it
+    /// (its identity is checked there as before; an official server's address comes from the signed list alone). An
+    /// invite `code` opens making the account with it filled in.
+    fn add(&mut self, ctx: &Ctx, server: Server, code: Option<String>) -> Task<Message> {
         self.address.clear();
         self.found = Found::Nothing;
         self.form = Form::SignIn;
-        let key = server.key().to_string();
-        Task::batch([self.save(ctx, server), self.select(key)])
+        let known = self.servers.iter_mut().find(|s| s.identities.iter().any(|i| i == server.key()));
+        let (key, save) = match known {
+            Some(known) if known.official || known.address == server.address => (known.key().to_string(), None),
+            Some(known) => {
+                (known.address, known.server_name) = (server.address, server.server_name);
+                (known.key().to_string(), Some(known.clone()))
+            }
+            None => {
+                self.servers.insert(0, server.clone());
+                (server.key().to_string(), Some(server))
+            }
+        };
+        let save = save.map_or(Task::none(), |server| self.save(ctx, server));
+        let select = self.select(key);
+        if let Some(code) = code { self.invite = code; self.form = Form::Register }
+        Task::batch([save, select])
     }
 
     /// Play's session check said no. An ended session, or a revoked saved sign-in, is forgotten (sign in again); a
@@ -1037,8 +1057,13 @@ impl State {
         let top = row![picker, tools].spacing(6).align_y(Center);
         // What went wrong and what was done are the screen's toasts (`take_problem`, `take_note`), never lines here.
         let body = match &self.selected {
-            Some(_) => column![top, self.form()].spacing(12),
-            None if matches!(self.form, Form::Add | Form::Trust(_)) => column![top, self.form()].spacing(12),
+            Some(_) => {
+                // Where a password typed here goes: a name is the host's own choice.
+                let own = self.selected().filter(|s| !s.official && matches!(self.form, Form::SignIn | Form::Register | Form::Recover));
+                let line = own.map(|s| text(format!("{}: not an official server", s.address)).size(13).color(color::INK_SOFT));
+                column![column![top].extend(line.map(Into::into)).spacing(4), self.form()].spacing(12)
+            }
+            None if matches!(self.form, Form::Add | Form::Trust(..)) => column![top, self.form()].spacing(12),
             // Nothing to sign in to yet: the way to add one.
             None => column![top].push(text("Add a server by its address, or with an invite link a host sent you.").size(14).color(color::INK),
                 ).push(pill("Add a server", Some(Message::Show(Form::Add)), Kind::Primary, 160, 34)).spacing(12),
@@ -1194,11 +1219,14 @@ impl State {
                     actions("Add", ready.then_some(Message::Add)),
                 ].spacing(10).into()
             }
-            Form::Trust(server) => {
+            Form::Trust(server, _) => {
                 let mut col = column![
-                    row![heading("First connection to this server"),
-                        yo3_skin::help_tip("YO3 Revival remembers this server and checks it is the same one each time. An invite link from the host does this for you.")].spacing(6).align_y(Center),
-                    text(format!("{} at {}", server.name, server.address)).size(14).font(BODY_BOLD).color(color::INK),
+                    row![heading("Add this server?"),
+                        yo3_skin::help_tip("YO3 Revival remembers this server and checks it is the same one each time.")].spacing(6).align_y(Center),
+                    text(server.name.clone()).size(16).font(BODY_BOLD).color(color::INK),
+                    text(format!("at {}", server.address)).size(14).color(color::INK),
+                    text("This is not an official server, and its name is its host's choice. Add it only if you know the host and the address is theirs. Use a password you use nowhere else.")
+                        .size(13).color(color::INK_SOFT),
                     yo3_skin::link(if self.show_identity { "Hide details" } else { "Details" }, Message::ShowIdentity, false),
                 ].spacing(8);
                 if self.show_identity {
@@ -1573,7 +1601,7 @@ mod tests {
         assert_eq!(state.form, Form::Add, "Add waits for the server to answer");
         let _ = state.update(Message::Checked(state.check, Ok(met.clone())), &ctx);
         let _ = state.update(Message::Add, &ctx);
-        assert_eq!(state.form, Form::Trust(Box::new(met.clone())));
+        assert_eq!(state.form, Form::Trust(Box::new(met.clone()), None));
         let _ = state.update(Message::Trust, &ctx);
         assert_eq!((state.servers.len(), state.selected.as_deref()), (2, Some(met.key())));
         let _ = state.update(Message::Remove, &ctx);
@@ -1601,7 +1629,7 @@ mod tests {
         assert_eq!(invite_ask(Some(&with("open"))), InviteAsk::Hidden);
     }
 
-    /// An invite link made for one friend adds its server and opens making the account, the invite code filled in.
+    /// An invite link made for one friend, once its server is trusted, opens making the account with the code filled in.
     #[test]
     fn an_invite_link_for_one_friend_opens_the_sign_up_with_its_code() {
         let ctx = ctx();
@@ -1611,7 +1639,45 @@ mod tests {
         let _ = state.update(Message::Edit(Field::Address, link), &ctx);
         assert!(matches!(&state.found, Found::Link(_, Some(code)) if code == "QUPM-Y9GG-BFAS-9WJ6"), "a link is read at once");
         let _ = state.update(Message::Add, &ctx);
+        // #112: anyone can write a link: nothing is added, chosen or filled in before the player agrees.
+        assert!(matches!(&state.form, Form::Trust(server, Some(_)) if server.name == "Friends"));
+        assert_eq!((state.servers.len(), state.invite.as_str()), (1, ""));
+        assert_ne!(state.selected.as_deref(), Some(server("Friends").key()));
+        let _ = state.update(Message::Trust, &ctx);
         assert_eq!((state.form.clone(), state.invite.as_str(), state.servers.len()), (Form::Register, "QUPM-Y9GG-BFAS-9WJ6", 2));
+    }
+
+    /// A link longer than the other fields allow keeps its invite code, which is its end.
+    #[test]
+    fn a_long_invite_link_is_read_whole() {
+        let ctx = ctx();
+        let mut state = tab(online(), None);
+        let link = mp::link_with_code(&Server { name: "決闘者の王国".repeat(5), ..server("Friends") }, "QUPM-Y9GG-BFAS-9WJ6");
+        assert!(link.len() > 400);
+        let _ = state.update(Message::Show(Form::Add), &ctx);
+        let _ = state.update(Message::Edit(Field::Address, link), &ctx);
+        assert!(matches!(&state.found, Found::Link(_, Some(code)) if code == "QUPM-Y9GG-BFAS-9WJ6"));
+    }
+
+    /// A link to a server in the list only chooses it: an official one keeps its own address and name, one the player
+    /// added moves to the link's address and keeps the rest.
+    #[test]
+    fn a_link_to_a_known_server_chooses_it_and_changes_no_official_one() {
+        let ctx = ctx();
+        let paste = |state: &mut State, server: &Server, address: &str| {
+            let link = mp::link_for(&Server { name: "Other".into(), address: address.into(), server_name: "elsewhere.example".into(), ..server.clone() });
+            let _ = state.update(Message::Show(Form::Add), &ctx);
+            let _ = state.update(Message::Edit(Field::Address, link), &ctx);
+            let _ = state.update(Message::Add, &ctx);
+        };
+        let mut state = tab(online(), None);
+        state.servers = vec![Server { official: true, ..server("Beta") }, Server { saved_user: Some("Yugi".into()), ..server("Friends") }];
+        let before = state.servers.clone();
+        paste(&mut state, &before[0], "elsewhere.example:7443");
+        assert_eq!((&state.servers, &state.form, state.selected.as_deref()), (&before, &Form::SignIn, Some(before[0].key())));
+        paste(&mut state, &before[1], "elsewhere.example:7443");
+        let moved = Server { address: "elsewhere.example:7443".into(), server_name: "elsewhere.example".into(), ..before[1].clone() };
+        assert_eq!((&state.servers[1], state.servers.len(), state.selected.as_deref()), (&moved, 2, Some(moved.key())));
     }
 
     /// Making an account says each rule as the player types, by the game's login screen's rules (the server checks them again).

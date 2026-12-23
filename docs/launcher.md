@@ -134,10 +134,12 @@ The **Multiplayer** tab signs in to servers with a User ID and password ([accoun
   open your own server to friends ([Host friends](#host-friends)).
 - **Add a server**: paste an invite link a host sent you (`yo3revival://server?…`), or type an address (`host` or
   `host:port`). The line under the box says what it found as you type: the link's server, or the name of the server
-  that answers at that address; **Add** works once something is found. An invite link carries the server's identity,
-  so it is added at once, and a link made for you carries your invite code too: making your account opens with it
-  filled in. An address shows the server's name first; **Details** shows its identity, to compare with one the host
-  gave you. YO3 Revival checks the identity on every connection after that. If it ever changes, the server's row says
+  that answers at that address; **Add** works once something is found. Then **Add this
+  server?** shows the server's name and address before anything is added: anyone can write a link with any name in it, so add
+  it only if you know the host and the address is theirs. **Details** shows its identity, to compare with one the host
+  gave you. A link made for you carries your invite code too: making your account opens with it filled in. Only the
+  servers on the project's signed list have the **★**; under any other, the address you are signing in to stays in sight
+  as "not an official server". A link to a server you already have only chooses it. YO3 Revival checks the identity on every connection after that. If it ever changes, the server's row says
   so and nothing connects: remove the server and add it again only if the host confirms the change.
 - **Create account** (under the sign-in, **New here?**): a User ID (3 to 16 letters or digits), a password of 8 to 16
   letters or digits that isn't the User ID, typed twice, and the server's invite code when it asks for one. A list

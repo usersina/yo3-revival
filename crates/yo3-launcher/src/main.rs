@@ -446,6 +446,8 @@ async fn sign_in(args: &Args) -> anyhow::Result<()> {
     let info = endpoint.info().await.with_context(|| format!("{} can't be reached at {}", invite.name, invite.address))?;
     info.ensure_compatible(yo3_tunnel::PROTOCOL_VERSION, yo3_tunnel::MOD_ABI)?;
     info.ensure_launcher(yo3_tunnel::BUILD_VERSION)?;
+    // A link's name is whatever its maker wrote (#112): the address says where the password goes.
+    eprintln!("{} at {}", invite.name, invite.address);
     let mut input = Input::new();
     let password = if args.recover.is_some() {
         let code = input.secret("Setup, recovery or reset code: ")?;
@@ -468,7 +470,7 @@ async fn sign_in(args: &Args) -> anyhow::Result<()> {
         println!("Account {user} made on {}.\nRecovery code: {recovery}\nKeep it somewhere safe: it resets the password when you forget it.", invite.name);
         password
     } else {
-        input.secret(&format!("Password for {user} on {}: ", invite.name))?
+        input.secret(&format!("Password for {user} on {} ({}): ", invite.name, invite.address))?
     };
     let kept = signin::sign_in(&endpoint, &invite, user, &password, &yo3_launcher::vault::SystemVault).await?;
     signin::write_profile(profile, &invite)?;
