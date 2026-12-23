@@ -133,9 +133,15 @@ impl Mailbox {
 
     /// A staged Host gift letter, never saved or notified before the enclosing commit.
     pub(crate) fn prepare_host(&self, player: (u32, &str), title: &str, body: String) -> Result<Self, String> {
+        self.prepare_from((0, "Host"), player, title, body)
+    }
+
+    /// A staged letter from `from` (0 "Host", or the player who sent a present), never saved or notified before the
+    /// enclosing commit.
+    pub(crate) fn prepare_from(&self, from: (u32, &str), player: (u32, &str), title: &str, body: String) -> Result<Self, String> {
         let mut next = self.clone();
         next.last_id = next.last_id.checked_add(1).ok_or("The mail number limit has been reached.")?;
-        let mail = Mail { id: next.last_id, from: (0, "Host".into()), to: (player.0, player.1.into()), title: title.into(), body,
+        let mail = Mail { id: next.last_id, from: (from.0, from.1.into()), to: (player.0, player.1.into()), title: title.into(), body,
             sent: (chrono::Utc::now() + chrono::Duration::hours(9)).format("%Y-%m-%d %H:%M:%S").to_string(), ..Mail::default() };
         next.waiting.entry(player.0).or_default().push(mail);
         Ok(next)

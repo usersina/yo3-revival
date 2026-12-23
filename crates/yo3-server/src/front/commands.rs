@@ -16,7 +16,7 @@ use crate::lock::Locked;
 pub const SERVER: &str = "Server";
 
 /// The commands, by the word that starts them.
-const COMMANDS: [&str; 19] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags", "hints"];
+const COMMANDS: [&str; 21] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags", "hints", "gift", "present"];
 
 /// The longest reason a command's help line and answers may run: the game's chat window wraps longer lines.
 const LINE: usize = 110;
@@ -114,6 +114,7 @@ impl FrontSession {
             "untag" => self.tag_command(&rest, false),
             "tags" => self.tags_command(),
             "hints" => self.hints_command(&rest),
+            "gift" | "present" => self.gift_command(&rest),
             _ => help(),
         })
     }
@@ -373,6 +374,138 @@ impl FrontSession {
         lines
     }
 
+    /// `gift PLAYER CARD [xN] [500bp] [: message]` (#136) puts a present together and says what it is; `gift yes` within a
+    /// minute sends it, as it can't be undone.
+    fn gift_command(&mut self, arg: &str) -> Vec<String> {
+        const WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+        let usage = || vec![
+            "Usage: gift PLAYER CARD [x2] [500bp] [: message], as in gift Yugi Kuriboh x2 : for your deck".to_string(),
+            format!("Up to {} cards and {} BP a day. A present can't be taken back.", super::presents::CARDS_A_DAY, super::presents::BP_A_DAY),
+        ];
+        let me = self.player().player_id;
+        let world = self.world.clone();
+        match arg.trim().to_ascii_lowercase().as_str() {
+            "" | "help" => return usage(),
+            "no" => return vec![if self.gift.take().is_some() { "Your present was not sent." } else { "No present is waiting to be sent." }.into()],
+            "yes" => {
+                let Some((_, offer)) = self.gift.take().filter(|(at, _)| at.elapsed() < WAIT) else {
+                    return vec!["No present is waiting to be sent (you have a minute to say yes). Type it again.".into()]
+                };
+                let sent = self.hub().send_present(&world, me, &offer);
+                return vec![match sent {
+                    Ok(left) if offer.bp > 0 => format!("Sent to {}: {}. You have {left} BP left.", offer.to.1, offer.words(&world)),
+                    Ok(_) => format!("Sent to {}: {}.", offer.to.1, offer.words(&world)),
+                    Err(why) => why,
+                }]
+            }
+            _ => {}
+        }
+        self.gift = None;
+        // The player's name in quotes, else the longest run of words that is a player's name.
+        let words: Vec<&str> = arg.split_whitespace().collect();
+        let (to, what) = match arg.trim().strip_prefix('"').and_then(|a| a.split_once('"')) {
+            Some((name, rest)) => (self.player_named(name), rest.trim().to_string()),
+            None => (1..=words.len()).rev().find_map(|n| self.player_named(&words[..n].join(" ")).map(|t| (Some(t), words[n..].join(" "))))
+                .unwrap_or((None, String::new())),
+        };
+        let Some(to) = to else {
+            let named = words[0].trim_matches('"').chars().take(40).collect::<String>();
+            return vec![format!("No player is named \"{named}\"."), usage().remove(0)]
+        };
+        if what.is_empty() { return usage() }
+        // The message starts at a colon, but a card's name can hold one ("Number 39: Utopia"): the longest line that
+        // names a present wins.
+        let cuts: Vec<usize> = what.char_indices().filter(|(_, c)| *c == ':').map(|(i, _)| i).collect();
+        let mut wrong = None;
+        let mut found = None;
+        for cut in std::iter::once(None).chain(cuts.into_iter().rev().map(Some)) {
+            let (goods, message) = match cut { Some(i) => (&what[..i], &what[i + 1..]), None => (what.as_str(), "") };
+            match self.parse_goods(goods) {
+                Ok((cards, bp)) => { found = Some(super::presents::Offer { to: to.clone(), cards, bp, message: super::presents::clean(message) }); break }
+                Err(why) => wrong = Some(why),
+            }
+        }
+        let Some(offer) = found else { return vec![wrong.unwrap_or_else(|| usage().remove(0))] };
+        let checked = {
+            let hub = self.hub();
+            match &self.directory { Some(d) => hub.check_present(&world, &d.locked(), me, &offer), None => Err("Presents need a saved account.".into()) }
+        };
+        if let Err(why) = checked { return vec![why] }
+        let mut lines = vec![format!("A present for {}: {}.", offer.to.1, offer.words(&world))];
+        if !offer.message.is_empty() { lines.push(format!("Message: \"{}\"", offer.message)) }
+        let short = self.decks_short_after(&offer.cards);
+        if !short.is_empty() { lines.push(format!("Your deck {} uses it and would be a card short.", short.join(", "))) }
+        lines.push("Type gift yes within a minute to send it (it can't be taken back), or gift no.".into());
+        self.gift = Some((std::time::Instant::now(), offer));
+        lines
+    }
+
+    /// A present's goods as typed: a card of the player's by name (part of it when only one fits), `x2` copies, `500bp`.
+    fn parse_goods(&self, text: &str) -> Result<(Vec<(u16, u32)>, u32), String> {
+        let text = text.trim();
+        let (mut bp, mut copies, mut name) = (0u32, None::<u32>, vec![]);
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let mut i = 0;
+        while i < words.len() {
+            let w = words[i].to_ascii_lowercase();
+            let next_bp = words.get(i + 1).is_some_and(|n| n.eq_ignore_ascii_case("bp"));
+            if let Some(n) = w.strip_suffix("bp").and_then(|n| n.replace(',', "").parse::<u32>().ok()) { bp = bp.saturating_add(n) }
+            else if let (true, Ok(n)) = (next_bp, w.replace(',', "").parse::<u32>()) { bp = bp.saturating_add(n); i += 1 }
+            // Copies come last, or first: a name can hold a number of its own.
+            else if let Some(n) = w.strip_prefix('x').or(w.strip_suffix('x')).and_then(|n| n.parse::<u32>().ok()).filter(|_| copies.is_none()) { copies = Some(n) }
+            else { name.push(words[i]) }
+            i += 1;
+        }
+        let wanted = name.join(" ").to_lowercase();
+        if wanted.is_empty() {
+            return if bp > 0 && copies.is_none() { Ok((vec![], bp)) } else { Err("Which card? Type its name, or an amount as in 500bp.".into()) }
+        }
+        let copies = copies.unwrap_or(1);
+        if copies == 0 { return Err("Give at least one copy.".into()) }
+        let (owned, names) = self.owned_named();
+        let mut matched: BTreeMap<String, Vec<u16>> = BTreeMap::new();
+        for (&row, n) in &names {
+            if owned.get(&row).is_some_and(|c| *c > 0) && crate::sources::matches(&n.to_lowercase(), &wanted) { matched.entry(n.clone()).or_default().push(row) }
+        }
+        if let Some((n, rows)) = matched.iter().find(|(n, _)| n.to_lowercase() == wanted) { matched = BTreeMap::from([(n.clone(), rows.clone())]) }
+        let shown: String = wanted.chars().take(40).collect();
+        let (name, mut rows) = match matched.len() {
+            0 => return Err(format!("You own no card named like \"{shown}\".")),
+            1 => matched.into_iter().next().unwrap(),
+            n => {
+                let first: Vec<String> = matched.into_keys().take(6).collect();
+                return Err(format!("{n} of your cards match \"{shown}\": {}{}. Be more specific.", first.join(", "), if n > 6 { ", ..." } else { "" }))
+            }
+        };
+        // The artwork they have the most of first; lent copies are not theirs to give now.
+        let lent = { self.hub().rentals.lent_by(self.player().player_id) };
+        let free = |row: u16| owned.get(&row).copied().unwrap_or(0).saturating_sub(lent.iter().filter(|r| **r == row).count() as u32);
+        rows.sort_by_key(|r| (std::cmp::Reverse(free(*r)), *r));
+        let (mut cards, mut left) = (vec![], copies);
+        for row in rows {
+            let n = free(row).min(left);
+            if n > 0 { cards.push((row, n)); left -= n; }
+        }
+        if left > 0 { return Err(format!("You have {} × {name} to give.", copies - left)) }
+        Ok((cards, bp))
+    }
+
+    /// The player's saved decks that use more copies of `cards` than they would have left without them.
+    pub(super) fn decks_short_after(&self, cards: &[(u16, u32)]) -> Vec<String> {
+        let me = self.saved_self();
+        let owned = crate::trade::collection(&self.world, &me);
+        me.uploaded.iter().filter(|deck| cards.iter().any(|&(row, n)| {
+            let used = deck.cards().filter(|r| *r == row).count() as u32;
+            used > 0 && used > owned.get(&row).copied().unwrap_or(0).saturating_sub(n)
+        })).map(|deck| deck.name.clone()).collect()
+    }
+
+    /// The player as saved now: a present or a trade changes the saved copy, not this session's.
+    fn saved_self(&self) -> super::Player {
+        let me = self.player();
+        self.directory.as_ref().and_then(|d| d.locked().player(me.player_id).cloned()).unwrap_or_else(|| me.clone())
+    }
+
     fn recipes_command(&mut self, arg: &str) -> Vec<String> {
         let world = self.world.clone();
         let cost = world.settings.now().shop.deck_cost;
@@ -573,6 +706,7 @@ fn help() -> Vec<String> {
         "deck [NAME]: why a deck can't duel (deck alone checks them all)".into(),
         "tag CARD destiny|ace|trump|a-d: tag your card (untag CARD [TAG] takes it off; tags lists your tags)".into(),
         "flag CODE: the country flag others see (flag BR for Brazil; flag auto for your game's language)".into(),
+        "gift PLAYER CARD [x2] [500bp] [: message]: send a present (it asks before it goes)".into(),
         "report PLAYER reason: tell the staff about a player".into(),
         "bug what happened: tell the staff a duel went wrong (your duel is sent with it)".into(),
     ]

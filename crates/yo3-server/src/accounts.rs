@@ -478,6 +478,7 @@ impl Directory {
             account.country = a["country"].as_str().unwrap_or_default().to_string();
             account.banlist = a["banlist"].as_u64().map(|n| n as u32);
             account.hints = a["hints"].as_bool().unwrap_or(false);
+            account.given_today = serde_json::from_value(a["given_today"].clone()).unwrap_or_default();
             for p in &mut account.players {
                 p.country.clone_from(&account.country);
             }
@@ -498,7 +499,7 @@ impl Directory {
     }
 
     fn account(user_id: u32, players: Vec<Player>) -> Account {
-        Account { user_id, name: format!("user{user_id}"), dpoint: START_BP, players, country: String::new(), banlist: None, hints: false }
+        Account { user_id, name: format!("user{user_id}"), dpoint: START_BP, players, country: String::new(), banlist: None, hints: false, given_today: Default::default() }
     }
 
     /// Tests only: the fixture account named by a made-up address (through a key made from it, so it survives a
@@ -852,6 +853,28 @@ impl Directory {
         Ok(next)
     }
 
+    /// What the account of a player gave as presents on the last day it gave any (`front::presents`).
+    pub fn given_by(&self, player_id: u32) -> crate::front::presents::Given {
+        self.accounts.iter().find(|e| e.account.players.iter().any(|p| p.player_id == player_id)).map(|e| e.account.given_today).unwrap_or_default()
+    }
+
+    /// A present between players of two accounts, on a copy (#136): the cards, the BP and the sender's count for `day`.
+    /// The caller checked the rules, and commits it together with the mail and the audit row.
+    pub(crate) fn prepare_present(&self, from: u32, to: u32, rows: &[u16], bp: u32, day: i32) -> Result<Self, String> {
+        let gone = "The player no longer exists.";
+        let of = |id: u32| move |a: &Account| a.players.iter().any(|p| p.player_id == id);
+        let mut next = self.clone();
+        crate::trade::give(next.player_mut(from).ok_or(gone)?, rows);
+        crate::trade::receive(next.player_mut(to).ok_or(gone)?, rows);
+        let sender = next.account_mut_where(of(from)).ok_or(gone)?;
+        sender.dpoint = sender.dpoint.checked_sub(bp).ok_or("You don't have that much BP.")?;
+        let given = sender.given_today.on(day);
+        sender.given_today = crate::front::presents::Given { day, cards: given.cards + rows.len() as u32, bp: given.bp + bp };
+        let receiver = next.account_mut_where(of(to)).ok_or(gone)?;
+        receiver.dpoint = receiver.dpoint.checked_add(bp).ok_or("They can't hold more BP.")?;
+        Ok(next)
+    }
+
     /// Pays `bp` into the account of a player; its new BP, if the player has an account and the payment was saved.
     pub fn reward(&mut self, player_id: u32, bp: u32) -> Option<u32> {
         self.pay(player_id, bp).inspect_err(|why| tracing::warn!("duel reward of {bp} BP to player {player_id} not paid: {why}")).ok().flatten()
@@ -1119,6 +1142,7 @@ impl Directory {
         if !a.country.is_empty() { account["country"] = json!(a.country); }
         if let Some(banlist) = a.banlist { account["banlist"] = json!(banlist); }
         if a.hints { account["hints"] = json!(true); }
+        if a.given_today != Default::default() { account["given_today"] = json!(a.given_today); }
         account
     }
 

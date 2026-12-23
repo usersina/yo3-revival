@@ -4,6 +4,7 @@
 //! `docs/protocol.md`. Keep it, this file and the contract tests in step.
 mod champ;
 mod commands;
+pub mod presents;
 use crate::lock::Locked;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -281,11 +282,13 @@ pub struct Account {
     pub banlist: Option<u32>,
     /// The account's `/hints` setting: the duel's click hints in the chat window. Off by default.
     pub hints: bool,
+    /// The presents the account gave on the last day it gave any (`presents`, #136): the daily limits count them.
+    pub given_today: presents::Given,
 }
 
 impl Account {
     pub fn test() -> Account {
-        Account { user_id: 1001, name: "test".into(), dpoint: 0, players: vec![Player::new(1001, "test")], country: String::new(), banlist: None, hints: false }
+        Account { user_id: 1001, name: "test".into(), dpoint: 0, players: vec![Player::new(1001, "test")], country: String::new(), banlist: None, hints: false, given_today: Default::default() }
     }
 }
 
@@ -3361,6 +3364,8 @@ pub struct FrontSession {
     presents: VecDeque<crate::shop::Present>,
     /// A purchase or exchange put cards in the collection that the client's trunk lacks: sent after its last present.
     trunk_due: bool,
+    /// The present the chat's `gift` command put together, waiting for `gift yes`, and when.
+    gift: Option<(std::time::Instant, presents::Offer)>,
     last_present: u32,
     rng: u64,
     /// The client's language, from its login (0x1F48 lang).
@@ -3396,6 +3401,7 @@ impl FrontSession {
             directory: None,
             presents: VecDeque::new(),
             trunk_due: false,
+            gift: None,
             last_present: 0,
             rng: seed | 1,
             lang: ENGLISH,

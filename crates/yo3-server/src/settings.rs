@@ -147,6 +147,8 @@ pub const REGISTRY: &[Setting] = &[
         kind: Kind::Choice(&["on", "off"]), applies: Applies::NextRequest, default: || json!("on") },
     Setting { name: "special-pack-cost", help: "BP a Special Pack costs in Blister's shop",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::SPECIAL_PACK_COST) },
+    Setting { name: "presents", help: "Players may send each other presents: up to 20 cards and 2,000 BP a day, not between linked accounts: on or off",
+        kind: Kind::Choice(&["on", "off"]), applies: Applies::NextRequest, default: || json!("on") },
     Setting { name: "deck-cost", help: "BP a structure deck costs in Blister's shop",
         kind: Kind::Number { min: 1, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::DECK_COST) },
     Setting { name: "trade-cards", help: "Cards of their own a player gives for one card in Blister's Trade Card",
@@ -352,6 +354,8 @@ pub struct Settings {
     /// Games one PC may run at once, and whether accounts seen together are treated as linked (#64).
     pub games_per_device: u32,
     pub linked_fair: bool,
+    /// Players may send each other presents (`presents`, #136).
+    pub presents: bool,
     /// The launcher refuses a game with other programs inside (#69).
     pub clean_game: bool,
     /// Players' launchers may send problem reports (`problems.rs`).
@@ -414,6 +418,7 @@ impl Settings {
             report_limit: number("report-limit"),
             player_banlists: number("player-banlists"),
             games_per_device: number("games-per-device"),
+            presents: text("presents") != "off",
             linked_fair: text("linked-accounts") != "off",
             clean_game: text("clean-game") == "on",
             problem_reports: text("problem-reports") != "off",
