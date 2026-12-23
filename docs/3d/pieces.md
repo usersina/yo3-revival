@@ -37,6 +37,26 @@ Learned rebuilding Dartz's clothes (2026-12-23). A coat that looks clean at rest
 - **Weld what touches** (same place, same weights) before the export: the wrist check reads an unwelded rim as open.
 - **Paint**: flat tones, fold wedges, ink on real edges only. An ink line across a joint folds into a knot when it bends.
 
+## Clothes from code
+
+`tools/models/garment.py` builds clothes as clean pieces, `garment.blender.py` moves them in and out of Blender, and `clothpaint.py`
+paints them (it needs pycairo).
+
+1. **Cut** what follows the body from the mannequin, so the piece starts with its weights:
+   `blender --background DOLL.blend --python tools/models/garment.blender.py -- --cut OUT.npz bodice:430:.45:0:14.2:103:146.6`
+   (name, triangles, how far out, then the planes in x and z). `x0 = 0` cuts one half, for use inside `mirrored()`.
+2. **Build** the rest with `Garment`: `grid` for skirts, belts, bands and drapes (rows of points, `closed=True` for a tube), `plate`
+   for flat ornaments, `cap` to close an end, `lined=` for cloth seen from both sides. `inside` turns every face outward.
+3. **Put** the pieces and their picture into a character's file with `--put`.
+4. **Look in flat colours first**, all round and in the game's poses, and paint only once the shape is agreed.
+
+What the first trial taught:
+
+- Long hanging pieces on the women's hair joints (`hair_L02`, `hair_Lrim`) are thrown about in the big moves. A piece that should
+  lie still takes the weights of the chest under it, blended into `neck_face` at the top.
+- Where a bare arm meets a sleeveless top, draw the arm in a little under the cloth, or it breaks through when the arm rises.
+- A hood needs its `inside` point to follow the head's height; one fixed point turns some of its faces the wrong way.
+
 ## Motion of your own
 
 Any set's motion can be changed in Blender: an arm raised higher in a summon, a tilt of the head in the idle, the hips forward in an
