@@ -43,6 +43,8 @@ COPY engine/anime/cards.tsv engine/anime/cards.tsv
 COPY tools/engine/engine-files.sh tools/engine/engine-scripts.py tools/engine/
 RUN tools/engine/engine-files.sh /out
 COPY LICENSE /out/LICENSE
+# The character models built into the server have a license of their own; their folder may be deleted (its README).
+RUN f=crates/yo3-data/assets/konami-based/LICENSE.md; if [ -f "$f" ]; then cp "$f" /out/LICENSE-characters.md; fi
 COPY tools/containers/server-rootfs.sh /tmp/server-rootfs.sh
 RUN sh /tmp/server-rootfs.sh /out /rootfs
 

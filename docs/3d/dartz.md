@@ -5,8 +5,8 @@
 Dartz (slot 25, body 5, prefix `dz`, `scale=1.0`, `width=1.0`) is the first character made end to end in his own file. This page
 is what was done, in order, with the numbers, so the next character can follow it or skip its dead ends.
 
-His shipped models are in [`crates/yo3-data/assets/konami-based/dartz`](../../crates/yo3-data/assets/konami-based/README.md), the folder that can be deleted: his face is
-Pegasus's, reworked. His hair, clothes and disk are adapted from czeak6464's CC BY 4.0 model, credited there and in [About](../about.md#game-ownership-and-credits).
+His shipped models are in `crates/yo3-data/assets/konami-based/dartz`, the folder that can be deleted: his face is
+Pegasus's, reworked. His hair, clothes, disk and jewellery are adapted from czeak6464's CC BY 4.0 model. They are licensed apart from the project (`LICENSE.md` there), with the credit also in [About](../about.md#game-ownership-and-credits).
 
 ## His files
 

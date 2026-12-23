@@ -29,6 +29,11 @@ while pending:
 if edition == "desktop":
     shutil.copytree(Path("crates/yo3-desktop/notices"), out / "licenses/desktop", dirs_exist_ok=True)
     shutil.copyfile(Path("crates/yo3-skin/assets/fonts/OFL.txt"), out / "licenses/desktop/Barlow-OFL.txt")
+# The character models built into yo3-data have a license of their own; their folder may have been deleted (its README).
+characters = Path("crates/yo3-data/assets/konami-based/LICENSE.md")
+if characters.is_file():
+    (out / "licenses/characters").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(characters, out / "licenses/characters/LICENSE.md")
 rows = []
 for package in sorted((packages[p] for p in used), key=lambda p: (p["name"], p["version"])):
     if package["source"] is None:  # This project's own license is already in the bundle.
@@ -52,6 +57,8 @@ for package in sorted((packages[p] for p in used), key=lambda p: (p["name"], p["
     "# Third-party notices\n\nThis project's code is MIT licensed (LICENSE). Rust dependency notices are collected below.\n"
     "The rules engine (yo3-engine, AGPL-3.0-or-later: EDOPro's core is built into it) and its data are described in "
     "[engine/THIRD-PARTY.md](engine/THIRD-PARTY.md). No game files are included.\n\n"
+    + ("The 3D character models in the programs, such as Dartz (adapted from czeak6464's model, CC BY 4.0; the face from the game's), "
+       "are not under the MIT license: [licenses/characters/LICENSE.md](licenses/characters/LICENSE.md).\n\n" if characters.is_file() else "")
     + ("The embedded Barlow and Barlow Condensed fonts (SIL OFL 1.1) and Iced's MIT notice are in "
        "[licenses/desktop/](licenses/desktop/). Sources: https://github.com/jpt/barlow , https://github.com/iced-rs/iced/tree/0.14.0 .\n\n"
        if edition == "desktop" else "") +

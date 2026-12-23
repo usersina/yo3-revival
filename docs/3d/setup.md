@@ -20,7 +20,7 @@
 | A character's file (default) | `logs/models/characters/NAME/NAME.blend` (`task models:new`) | No: it holds the game's skeleton and reference meshes made from your install. **Keep your own backups** |
 | A character's file kept elsewhere | Anywhere: every command takes its path (Dartz's lives in the owner's own folder, [Dartz](dartz.md#his-files)) | No |
 | Exported pieces | `logs/models/character/NPC/PREFIX_KIND.glb` | No |
-| Installed pieces | `crates/yo3-data/assets/parts/PREFIX_KIND.mdl` and `.png`; a character reworked from the game's: [`assets/konami-based/`](../../crates/yo3-data/assets/konami-based/README.md) | Yes: what the launcher ships |
+| Installed pieces | `crates/yo3-data/assets/parts/PREFIX_KIND.mdl` and `.png`; a character reworked from the game's: `assets/konami-based/` (its README has the rules) | Yes: what the launcher ships |
 | The figure line | `engine/added/npcs/` | Yes |
 | Previews, comparisons | `logs/models/preview/`, `logs/models/match/NPC/match.png` | No |
 | Scratch and study files | `logs/models/try/`, `logs/models/game/` | No |

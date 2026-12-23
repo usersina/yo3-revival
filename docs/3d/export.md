@@ -41,7 +41,7 @@ from it. The doll's part is made by `tools/models/doll.blender.py` and `doll-shi
 
 | Changed | By |
 | --- | --- |
-| `crates/yo3-data/assets/parts/PREFIX_*.mdl`, `.png` | step 4: the pieces the launcher ships. A character whose pieces are in [`assets/konami-based/NAME/`](../../crates/yo3-data/assets/konami-based/README.md) (reworked from the game's: Dartz) is written back there; for a new one, move its files there after the first install |
+| `crates/yo3-data/assets/parts/PREFIX_*.mdl`, `.png` | step 4: the pieces the launcher ships. A character whose pieces are in `assets/konami-based/NAME/` (reworked from the game's: Dartz; the folder's README has the rules) is written back there; for a new one, move its files there after the first install |
 | `engine/added/npcs/` | step 4: the character's figure line |
 | generated files `install.py` regenerates | step 4 |
 

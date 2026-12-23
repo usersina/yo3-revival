@@ -68,8 +68,8 @@ checks and releases). Keep the root README short; link to those guides for detai
    **The only exception for data made from Konami's is 3D character models** (the owner's decision, 2026-12-23): a finished character's model
    reworked from the game's, such as Dartz, goes in `crates/yo3-data/assets/konami-based/CHARACTER/` and nowhere else, so it can be deleted
    in one step if Konami complains. Nothing may depend on that folder: without it the build and tests pass and the character stands on the
-   mannequin. Never put a mesh or picture there as the game has it; add the character's row, and any credit its sources need, to the
-   folder's README. A model with nothing of the game's in it goes in `assets/parts/`.
+   mannequin. Never put a mesh or picture there as the game has it; add the character's row to the
+   folder's README and its license and credits to its LICENSE.md: the project's MIT license covers nothing in it. A model with nothing of the game's in it goes in `assets/parts/`.
 7. **Don't disturb a live setup.** The user may have a server on the default ports (7443, 8080; older setups may use
    5730/1213/1214) and a client queued on display `:77`. Never stop, restart or touch them, or their `data/`. For your own checks run a
    dev server on other ports and scratch dirs (see Commands) and the second client (`YO3_INSTANCE=b`, display `:78`).
