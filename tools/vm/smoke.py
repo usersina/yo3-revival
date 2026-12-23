@@ -165,6 +165,12 @@ def smoke(args):
            f'copy /y {z}\\yo3-smoke-play.bat {GUEST}\\play.bat >nul & echo unpacked', timeout=360)
         log_start = (server_dir / 'server.log').stat().st_size
         vm('run', args.vm, '--', f'start "" /min cmd /c {GUEST}\\play.bat & echo started')
+        # The card files are made on this first start, a minute or more on a busy PC: the card profile is asked for right
+        # after, as the game is let go.
+        started = time.monotonic()
+        if not wait_for(server_dir / 'server.log', log_start, 'fetched the card profile', 420):
+            print('the launcher has not finished preparing the card files after 420 s')
+        print(f'the game was let go after {time.monotonic() - started:.0f} s')
         time.sleep(60)  # a first start after a restart or a new Documents folder took over 40 s to its title
         shot('1-title')
         # The title's menu slides in after the click: a slow first start (a restart, a Korean game) took over 5 s.
