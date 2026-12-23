@@ -3,7 +3,7 @@
 which reads a deck as Edit Deck and Select Deck do (0x415310). The server's tests never run the game, so a card the game
 itself can't hold (#151, #152: rows past its fixed tables) shows only here. Run it before a release that adds cards.
 
-    tools/client/card-sweep.py [--from-row N] [--dir SCRATCH]      about 10 minutes for every card
+    tools/client/card-sweep.py [--from-row N] [--dir SCRATCH]      about 15 minutes for every card
 
 Needs YO3_INSTANCE (b, c...: a private display and prefix, never the default one), the release builds and the fetched
 engine data. Starts a scratch server of its own and stops it (or uses --dir's, with at least the accounts needed).

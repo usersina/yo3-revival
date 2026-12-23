@@ -20,8 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = ROOT / 'tools/release/game-check.json'
-# What the game loads from us: the DLL, the card and character data, and the code that writes them into its files.
-INPUTS = ['tools/mod', 'engine/added-cards.json', 'crates/yo3-data/src', 'tools/client/card-sweep.py']
+# What the game loads from us: the DLL, the card and character data, the models, and the code that writes them into its
+# files.
+INPUTS = ['tools/mod', 'engine/added-cards.json', 'crates/yo3-data/src', 'crates/yo3-data/assets', 'crates/yo3-data/build.rs',
+          'tools/client/card-sweep.py']
 
 
 def fingerprint(root=ROOT):
