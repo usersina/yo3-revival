@@ -378,3 +378,41 @@ fn nonsense_is_answered_with_nothing_worse_than_a_note() {
     }
     assert!(line_up(&mut c[0]).contains('0'));
 }
+
+#[test]
+fn the_lobby_of_a_duel_against_the_computers_waits_however_long_it_takes() {
+    let (server, mut c) = open_lobby(0);
+    for (seat, npc) in [(1, 120), (2, 123), (3, 126)] { ask(&mut c[0], &format!("npc|{seat}|{npc}")); }
+    ask(&mut c[0], "gone");
+    tick(&server, 7200);
+    tick(&server, 14400);
+    assert_eq!(line_up(&mut c[0]), "0 (Seto) (Joey) (Mokuba)");
+    // Back in it: from then on it is forgotten as any other.
+    tick(&server, 21600);
+    tick(&server, 28800);
+    assert_eq!(ask(&mut c[0], "hello").last().unwrap(), "none");
+}
+
+#[test]
+fn someone_taken_out_is_told_so_on_the_map() {
+    let (_server, mut c) = open_lobby(1);
+    ask(&mut c[0], "clear|2");
+    let told = texts(&c[1].pushed());
+    assert!(told.contains(&"none".to_string()), "{told:?}");
+    assert_eq!(told.last().unwrap(), "out|Duelist 0 took you out of the tag duel.");
+}
+
+/// The duel's flags (the cockpit's countryFlag, 0x501F40): a country's place in the client's table, a character's series.
+#[test]
+fn the_lobby_tells_each_duelists_flag() {
+    let mut world = World { npcs: vec![120], npc_names: [(120, "Seto Kaiba".to_string())].into(), ..World::new((1..=20).collect()) };
+    world.npc_decks = [(120, Deck { main: vec![1; 40], ..Deck::default() })].into();
+    world.countries = vec!["AL".into(), "FR".into(), "GB".into()];
+    world.npc_series = [(120, 2)].into();
+    let server = Server::with_world(world);
+    let mut c = server.join(1001, "Duelist 0"); // an English client's flag: GB
+    ask(&mut c, "new|1");
+    ask(&mut c, "npc|2|120");
+    let l = lobby(&mut c);
+    assert_eq!((l.seats[0].last().unwrap().as_str(), l.seats[2].last().unwrap().as_str()), ("3", "203"));
+}

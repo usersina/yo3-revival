@@ -9,7 +9,8 @@
 //! lobby when the player is in none.
 //!
 //! Told: `room` (the lobby as its person sees it, after every change), `none` (they are in no lobby), `invite`,
-//! `noinvite`, `list`, `note` (why something wasn't done). The seats are 0 and 1 (Blue), 2 and 3 (Red).
+//! `noinvite`, `list`, `note` (why something wasn't done), `out` (the host took them out: a dialog on the map). The
+//! seats are 0 and 1 (Blue), 2 and 3 (Red).
 use std::time::Instant;
 
 use yo3_proto::{Message, Value};
@@ -65,10 +66,10 @@ impl Room {
 
     /// The lobby as player `me` sees it:
     /// `room|ID|open, starting or duel|HOST'S SEAT|YOUR SEAT|OPEN TO ALL|BANLIST|BLUE LP|RED LP`, `status|CAN START|TEXT`,
-    /// then a line for each seat: `seat|N|LEADS|empty`, `...|invited|NAME`, `...|npc|ID|NAME` or
-    /// `...|person|NAME|LEVEL|ready, waiting or away|DECK|in, out or -` (whether they asked you to swap places, or you
-    /// them; an opponent's deck isn't named, only that there is one: "-").
-    fn told_to(&self, me: u32, level: impl Fn(u32) -> u32) -> String {
+    /// then a line for each seat: `seat|N|LEADS|empty`, `...|invited|NAME`, `...|npc|ID|NAME|FLAG` or
+    /// `...|person|NAME|LEVEL|ready, waiting or away|DECK|in, out or -|FLAG` (whether they asked you to swap places, or
+    /// you them; an opponent's deck isn't named, only that there is one: "-"; the flag's picture in the duel).
+    fn told_to(&self, me: u32, level: impl Fn(u32) -> u32, country: impl Fn(u32) -> u32, series: impl Fn(u32) -> u32) -> String {
         let phase = match self.phase { Phase::Open => "open", Phase::Starting(_) => "starting", Phase::Duel(_) => "duel" };
         let seat = |p: u32| self.seat_of(p).unwrap_or(0);
         let (can, status) = self.status();
@@ -80,9 +81,9 @@ impl Room {
                 (Some(m), ..) => {
                     let state = if m.ready.is_none() && m.away { "away" } else if m.is_ready() { "ready" } else { "waiting" };
                     let ask = if self.asks.contains(&(m.id, me)) { "in" } else if self.asks.contains(&(me, m.id)) { "out" } else { "-" };
-                    format!("person|{}|{}|{state}|{}|{ask}", clean(&m.name), level(m.id), if m.deck.is_empty() || s / 2 == seat(me) / 2 { clean(&m.deck) } else { "-".into() })
+                    format!("person|{}|{}|{state}|{}|{ask}|{}", clean(&m.name), level(m.id), if m.deck.is_empty() || s / 2 == seat(me) / 2 { clean(&m.deck) } else { "-".into() }, country(m.id))
                 }
-                (_, Some((id, name)), _) => format!("npc|{id}|{}", clean(name)),
+                (_, Some((id, name)), _) => format!("npc|{id}|{}|{}", clean(name), series(*id)),
                 (.., Some(i)) => format!("invited|{}", clean(&i.name)),
                 _ => "empty".into(),
             });
@@ -101,10 +102,15 @@ impl Hub {
         self.online.values().find(|o| o.player_id == player).map_or(1, |o| o.level)
     }
 
+    fn flag_of(&self, player: u32) -> u32 {
+        let record = self.online.values().find(|o| o.player_id == player).map(|o| &o.record);
+        record.and_then(|r| r.get("country")).and_then(Value::as_str).map_or(0, |code| self.flags.country(&code))
+    }
+
     /// The lobby as it is now, to everyone in it.
     pub(super) fn push_lobby(&self, at: usize) {
         let Some(room) = self.tag_rooms.all.get(at) else { return };
-        for m in room.members() { self.push(m.id, &told(room.told_to(m.id, |p| self.level_of(p)))); }
+        for m in room.members() { self.push(m.id, &told(room.told_to(m.id, |p| self.level_of(p), |p| self.flag_of(p), |npc| self.flags.npc(npc)))); }
     }
 
     /// A player is in no lobby any more.
@@ -169,6 +175,7 @@ impl Hub {
         for m in room.seats.iter_mut().flatten().filter(|m| m.seen.is_none()) { m.seen = now.checked_sub(AWAY); }
         let m = room.member(me)?;
         m.seen = Some(now);
+        m.playing = false;
         if std::mem::take(&mut m.away) { self.push_lobby(at); }
         Some(at)
     }
@@ -224,8 +231,9 @@ impl Hub {
             self.push_no_invite(i.player);
         } else if room.npcs[s].take().is_none() {
             let Some(id) = room.seats[s].as_ref().map(|m| m.id).filter(|id| *id != room.host) else { return };
+            let by = clean(room.host_name());
             self.tag_take_out(at, id, "was taken out by the host");
-            self.push(id, &note("The host took you out of the tag duel."));
+            self.push(id, &told(format!("out|{by} took you out of the tag duel.")));
             return;
         }
         self.tag_stop_start(at, None);
@@ -282,7 +290,7 @@ impl FrontSession {
             "gone" => {
                 let mut hub = self.hub();
                 let Some(at) = hub.tag_here(me, lp) else { return vec![] };
-                if let Some(m) = hub.tag_rooms.all[at].member(me) { (m.seen, m.away) = (Instant::now().checked_sub(AWAY), true); }
+                if let Some(m) = hub.tag_rooms.all[at].member(me) { (m.seen, m.away, m.playing) = (Instant::now().checked_sub(AWAY), true, true); }
                 hub.push_lobby(at);
                 return vec![]
             }

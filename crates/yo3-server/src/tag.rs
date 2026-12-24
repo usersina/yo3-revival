@@ -90,6 +90,40 @@ pub fn slot(id: u32) -> u32 {
     id.saturating_sub(FIRST_NPC) / 3
 }
 
+/// The tab of the character list an NPC id is under: 0 Yu-Gi-Oh!, 1 GX, 2 5D's.
+pub fn series(known: &std::collections::HashMap<u32, u32>, id: u32) -> u32 {
+    known.get(&id).copied().unwrap_or(match slot(id) {
+        0..=8 => 0,
+        9..=16 => 1,
+        _ => 2,
+    })
+}
+
+/// The pictures of the duel's flag (its cockpit's `countryFlag`, 0x501F40): a country by its place in the client's table,
+/// a character by their series.
+#[derive(Clone, Debug, Default)]
+pub struct Flags {
+    countries: Vec<String>,
+    series: std::collections::HashMap<u32, u32>,
+}
+
+impl Flags {
+    pub fn of(world: &World) -> Flags {
+        Flags { countries: world.countries.clone(), series: world.npc_series.clone() }
+    }
+    /// A country code's flag (0x51BC80: 1 is the table's first), 0 for one the client doesn't have.
+    pub fn country(&self, code: &str) -> u32 {
+        self.countries.iter().position(|c| c == code).map_or(0, |at| at as u32 + 1)
+    }
+    pub fn series(&self, npc: u32) -> u32 {
+        series(&self.series, npc)
+    }
+    /// A character's mark (0x501FD8: 0xC9 + `npc_type`).
+    pub fn npc(&self, npc: u32) -> u32 {
+        0xC9 + self.series(npc)
+    }
+}
+
 /// The roster for the Hall, one line per NPC id, ordered by slot then level: `id|slot|level|series|name|deck title`, then
 /// one `pair|leader slot|partner slot` line per anime pair whose characters this server has, then the account's saved
 /// choice (`choice|leader|leader partner|partner`) if any, the account's player in the game (`you|name`) if known, then
@@ -106,11 +140,7 @@ pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>, banlist:
     let mut out = String::new();
     for id in &ids {
         let Some(name) = world.npc_names.get(id) else { continue };
-        let series = world.npc_series.get(id).copied().unwrap_or(match slot(*id) {
-            0..=8 => 0,
-            9..=16 => 1,
-            _ => 2,
-        });
+        let series = series(&world.npc_series, *id);
         let title = world.npc_titles.get(id).map(String::as_str).unwrap_or("");
         out.push_str(&format!("{id}|{}|{}|{series}|{}|{}\n", slot(*id), (id - FIRST_NPC) % 3, clean(name), clean(title)));
     }

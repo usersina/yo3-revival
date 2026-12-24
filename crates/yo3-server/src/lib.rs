@@ -980,6 +980,7 @@ pub async fn start(cfg: Config) -> anyhow::Result<Running> {
     hub.set_titles(world.titles.clone());
     hub.set_prizes(world.prizes.clone());
     hub.set_settings(world.settings.clone());
+    hub.set_flags(tag::Flags::of(&world));
     let hub = Arc::new(Mutex::new(hub));
     // The certificate is checked while running too, not only at start (#25).
     let identity_task = {

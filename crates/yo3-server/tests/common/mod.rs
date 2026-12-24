@@ -46,7 +46,9 @@ impl Server {
     }
 
     pub fn with_world(world: World) -> Server {
-        Server { world: Arc::new(world), hub: Arc::new(Mutex::new(Hub::default())) }
+        let mut hub = Hub::default();
+        hub.set_flags(yo3_server::tag::Flags::of(&world));
+        Server { world: Arc::new(world), hub: Arc::new(Mutex::new(hub)) }
     }
 
     /// A client that logged in and selected `player_id`.

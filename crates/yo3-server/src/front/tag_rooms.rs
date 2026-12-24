@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use yo3_proto::{Message, Value};
 
-use super::{Hub, LINKED_DUEL, Match, Player, SINGLE_MODE, Waiting, World, chat_note, duel_over_with_log};
+use super::{Hub, LINKED_DUEL, Match, Player, SINGLE_MODE, Waiting, World, chat_note, duel_over_uncounted};
 use crate::lock::Locked;
 use crate::tag_table::{TagPlan, TagSeat};
 
@@ -40,6 +40,8 @@ pub(super) struct Member {
     /// The lobby screen's last word, and whether it is taken for closed.
     pub seen: Option<Instant>,
     pub away: bool,
+    /// Their game left the lobby for a duel against the computers (`gone`), until it is heard of again.
+    pub playing: bool,
     /// Their game takes the match of the start under way.
     pub arrived: bool,
 }
@@ -98,8 +100,7 @@ pub(super) struct Rooms {
 }
 
 const READY: &str = "Everyone, open Duel, choose Auto Duel and confirm: the tag duel starts once all of you wait there.";
-/// Said before the duel: its end would tell the result while the last moves still play, and the result screen adds a win
-/// or loss of its own ("+001").
+/// Said before the duel: its end would tell the result while the last moves still play.
 const COUNTS: &str = "A tag duel gives BP and doesn't change your record or ranking.";
 
 const HOST_ONLY: &str = "Only the one who made the tag duel picks its players (tagduel leave to make your own).";
@@ -292,7 +293,7 @@ impl Hub {
     /// A player as a room's member: ready already when they wait in Auto Duel, where nobody else may take them now.
     pub(super) fn tag_member(&mut self, id: u32, name: &str) -> Member {
         let waits = self.waiting.iter().position(|w| w.player_id == id && w.event.is_none());
-        Member { id, name: name.to_string(), ready: waits.map(|i| self.waiting.remove(i)), set: false, deck: String::new(), seen: None, away: false, arrived: false }
+        Member { id, name: name.to_string(), ready: waits.map(|i| self.waiting.remove(i)), set: false, deck: String::new(), seen: None, away: false, playing: false, arrived: false }
     }
 
     /// Someone is out of their room: a game still in Auto Duel waits for an ordinary duel from now on.
@@ -586,9 +587,10 @@ impl Hub {
         let record = |s: usize| match &plan.seats[s] {
             TagSeat::Player { id, .. } => self.online.values().find(|o| o.player_id == *id).map(|o| o.record.clone()).unwrap_or_else(Message::record),
             // A record with an `npc_id` is a character's to the client (0x51BF90: the NPC loader 0x51C4F0, which reads
-            // `npc_name`): its own portrait, faces and cut-ins rather than the plain avatar's.
+            // `npc_name`): its own portrait, faces and cut-ins rather than the plain avatar's, and by `npc_type` its series'
+            // mark for a flag (0x501FBC).
             TagSeat::Nobody => Message::record(),
-            TagSeat::Computer { npc, name } => Player::new(*npc, name).record().with("npc_id", Value::U32(*npc)).with("npc_name", Value::text(name)),
+            TagSeat::Computer { npc, name } => Player::new(*npc, name).record().with("npc_id", Value::U32(*npc)).with("npc_name", Value::text(name)).with("npc_type", Value::U32(self.flags.series(*npc))),
         };
         let pushes: Vec<(u32, Message)> = (0..4).filter_map(|s| plan.seats[s].player().map(|id| (id, s))).map(|(id, s)| {
             let data = rule.iter().fold(Message::record().with("name", Value::text("duelData")), |m, (k, v)| m.with(k, v.clone()));
@@ -629,7 +631,8 @@ impl Hub {
                 let here = m.ready.is_some() || m.seen.is_some_and(|t| now.saturating_duration_since(t) < AWAY);
                 if m.away == here { m.away = !here; changed.push(m.id); }
             }
-            if room.members().any(|m| !m.away) { room.used = room.used.max(now) }
+            // Nor is one forgotten whose person duels its computers, however long that takes.
+            if room.members().any(|m| !m.away || m.playing) { room.used = room.used.max(now) }
             if now.saturating_duration_since(room.used) >= FORGOTTEN {
                 let people: Vec<u32> = room.members().map(|m| m.id).collect();
                 for p in people { self.leave_tag_room(p); }
@@ -695,7 +698,7 @@ impl Hub {
         let rival = plan.seat_of(player).map(|s| &plan.seats[(1 - s / 2) * 2]);
         let rival = match rival { Some(TagSeat::Player { id, .. } | TagSeat::Computer { npc: id, .. }) => *id, _ => 0 };
         let record = self.records.get(&(player, rival)).copied().unwrap_or_default();
-        self.push(player, &duel_over_with_log(player, result, record, None));
+        self.push(player, &duel_over_uncounted(player, result, record));
         if linked {
             self.push(player, &chat_note(super::commands::SERVER, LINKED_DUEL));
         } else if counts {

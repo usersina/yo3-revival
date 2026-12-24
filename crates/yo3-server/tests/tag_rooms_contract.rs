@@ -185,6 +185,7 @@ fn two_people_choose_the_characters_they_play_against() {
     let push = c[0].pushed().into_iter().find(|m| m.request() == Some(0x1978)).expect("a match");
     let vs = push.items.iter().find(|i| i.get("name") == Some(&Value::text("vsPlayerData"))).unwrap();
     assert_eq!((vs.get("npc_id"), vs.get("npc_name")), (Some(&Value::U32(122)), Some(&Value::text("Seto Kaiba"))));
+    assert_eq!(vs.get("npc_type"), Some(&Value::U32(0)), "its series' mark (0x501FBC)");
     let (id, shown) = matched(&mut c[1]).unwrap();
     assert_eq!(shown, "Seto Kaiba");
     assert_eq!(seats(&server, id), [(Some(1001), "Duelist 0".into()), (Some(1002), "Duelist 1".into()), (None, "Seto Kaiba".into()), (None, "Joey Wheeler".into())]);

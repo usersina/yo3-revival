@@ -540,13 +540,22 @@ pub fn duel_over(player_id: u32, result: u32, record: [u32; 3]) -> Message {
     duel_over_with_log(player_id, result, record, None)
 }
 
+/// The same for a duel that changes no record (a tag duel's, #97): no `*_add`.
+pub fn duel_over_uncounted(player_id: u32, result: u32, record: [u32; 3]) -> Message {
+    duel_over_with(player_id, result, record, None, false)
+}
+
 /// The same with the duel's log: its `dlogURL` in the result item, which DuelResult (`0x512070`, once the `0x2009` is in
 /// slot 21) reads with `duel_result` and, when the text isn't empty, hands to the client's duel log downloader
 /// (`0x498700`) to keep under Duel Log > Latest Duel Logs.
 pub fn duel_over_with_log(player_id: u32, result: u32, record: [u32; 3], dlog_url: Option<&str>) -> Message {
+    duel_over_with(player_id, result, record, dlog_url, true)
+}
+
+fn duel_over_with(player_id: u32, result: u32, record: [u32; 3], dlog_url: Option<&str>, counted: bool) -> Message {
     let name = |n: &str| Message::record().with("name", Value::text(n));
     let counts = ["win", "lose", "draw"].iter().zip(record).enumerate().fold(name("resultData"), |m, (i, (k, n))| {
-        m.with(k, Value::U32(n)).with(&format!("{k}_add"), Value::U32((i as u32 + 1 == result) as u32))
+        m.with(k, Value::U32(n)).with(&format!("{k}_add"), Value::U32((counted && i as u32 + 1 == result) as u32))
     });
     let me = Message::record().with("player_id", Value::U32(player_id)).item(counts);
     let data = Message::duel_data()
@@ -1055,6 +1064,8 @@ pub struct Hub {
     crowned: std::collections::HashSet<u32>,
     /// The live settings, for the duel cap (#27); none in tests that don't set them (no cap).
     settings: Option<Arc<crate::settings::Live>>,
+    /// The flags a tag duel's lobby tells its games (#97).
+    flags: crate::tag::Flags,
     /// Players waiting for an automatic match, in order, and the matched duels.
     waiting: Vec<Waiting>,
     matches: HashMap<u32, Match>,
@@ -1229,6 +1240,10 @@ impl Hub {
     /// Whether a duel's table is made (a player's duel connection came).
     fn seated(&self, duel_id: &u32) -> bool {
         self.tables.contains_key(duel_id) || self.tag_tables.contains_key(duel_id)
+    }
+
+    pub fn set_flags(&mut self, flags: crate::tag::Flags) {
+        self.flags = flags;
     }
 
     pub fn set_settings(&mut self, settings: Arc<crate::settings::Live>) {
@@ -3534,11 +3549,7 @@ impl FrontSession {
     pub(crate) fn npc_roster(&self) -> Message {
         let own = self.personal_regulation();
         self.world.npcs.iter().fold(Message::reply(0x2711), |m, &id| {
-            let tab = self.world.npc_series.get(&id).copied().unwrap_or(match id.saturating_sub(120) / 3 {
-                0..=8 => 0,
-                9..=16 => 1,
-                _ => 2,
-            });
+            let tab = crate::tag::series(&self.world.npc_series, id);
             let mut item = Message::record().with("npc_type", Value::U32(tab)).with("npc_id", Value::U32(id)).with("need_ex", Value::U32(100 * (id % 3 + 1)));
             if let Some(&(ace, trump)) = self.world.npc_signatures.get(&id) {
                 if ace != 0 { item = item.with("ace_monster", Value::U32(ace)) }

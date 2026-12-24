@@ -203,6 +203,11 @@ fn the_result_screen_shows_the_record_against_this_opponent() {
     let int = |k| result.get(k).and_then(Value::as_u32);
     assert_eq!([int("win"), int("lose"), int("draw")], [Some(3), Some(2), Some(1)]);
     assert_eq!([int("win_add"), int("lose_add"), int("draw_add")], [Some(0), Some(1), Some(0)]);
+    // A tag duel changes no record, and its result screen says so (#97): "(+000)".
+    let push = yo3_server::front::duel_over_uncounted(1002, 1, [3, 2, 1]);
+    let players = push.items[0].items.iter().find(|i| i.get("name").and_then(Value::as_str).as_deref() == Some("players"));
+    let result = &players.expect("players").items[0].items[0];
+    assert_eq!(["win", "win_add", "lose_add", "draw_add"].map(|k| result.get(k).and_then(Value::as_u32)), [Some(3), Some(0), Some(0), Some(0)]);
 }
 
 #[test]
