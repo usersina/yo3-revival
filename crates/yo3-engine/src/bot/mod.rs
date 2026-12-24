@@ -182,7 +182,7 @@ const POSITION_FACEDOWN_DEFENSE: u32 = 0x8;
 #[derive(Clone, Default)]
 pub struct Setup {
     pub seed: [u64; 4],
-    pub lp: u32,
+    pub lp: [u32; 2],
     /// (team, location, passcode), in the order the cards were made.
     pub cards: Vec<(u8, u32, u32)>,
     /// Tag duels: the partners' cards (team, location, passcode), made after `cards` as each team's duelist 1.

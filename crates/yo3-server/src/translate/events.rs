@@ -53,7 +53,7 @@ impl Translator {
                     }
                     self.turn_player = self.side(t.player);
                     self.turns += 1;
-                    self.foe_full_at_turn = (0..2).any(|team| self.side(team as u64) != CLIENT && self.lp[team] >= self.start_lp);
+                    self.foe_full_at_turn = (0..2).any(|team| self.side(team as u64) != CLIENT && self.lp[team] >= self.start_lp[team]);
                     // The client starts on turn 1; 6 would count it again.
                     if self.turns > 1 {
                         out.push(command(cmd::TURN, [self.turn_player, 0, 0, 0]));
@@ -523,8 +523,13 @@ impl Translator {
 
     /// Tag duels: each client side's (leader's name, partner's name, partner's face) for the portrait and name bar.
     pub fn tag_faces(&mut self, faces: [(String, String, u32); 2]) {
-        let [a, b] = faces;
-        self.tag_faces = [Some(a), Some(b)];
+        self.tag_faces = faces.map(Some);
+    }
+
+    /// Tag duels: a client side of one duelist, who has no partner to show or to swap with.
+    pub fn plays_alone(&mut self, side: usize) {
+        self.tag_faces[side & 1] = None;
+        self.bench[side & 1] = None;
     }
 
     /// Tag duels: the partners' cards off the table, (uid, row), for the duel check's model of the hidden ones.

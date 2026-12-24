@@ -436,7 +436,10 @@ fn a_team_surrenders_together_and_someone_with_a_computer_alone() {
 }
 
 /// Four seeded decks of effect cards, everyone's choices the duel bot's, every view checked after each step.
-fn self_play(part: u64) {
+fn self_play(part: u64) { self_play_of(part, None) }
+
+/// [`self_play`] with nobody in seat `empty`: one duelist against two.
+fn self_play_of(part: u64, empty_seat: Option<usize>) {
     let Some(dir) = engine_dir() else { return };
     let per: u64 = std::env::var("YO3_CHECK_DUELS").ok().and_then(|n| n.parse().ok()).unwrap_or(2);
     let seeds = match std::env::var("YO3_CHECK_SEED").ok().and_then(|n| n.parse::<u64>().ok()) {
@@ -451,7 +454,11 @@ fn self_play(part: u64) {
         let (mut cards, tokens) = selfplay::plain_cards(&dir, &[of(0), of(1)]);
         cards.extend(selfplay::plain_cards(&dir, &[of(2), of(3)]).0);
         let world = World { cards, token_rows: tokens, engine_dir: Some(dir.clone()), duel_check: true, ..World::new((1..=20).collect()) };
-        let mut four = seated(world, decks.map(|(main, extra)| Deck { main, extra, ..Deck::default() }), seed * 2 + 1);
+        let decks = decks.map(|(main, extra)| Deck { main, extra, ..Deck::default() });
+        let mut plan = people(4);
+        if let Some(s) = empty_seat { plan.seats[s] = TagSeat::Nobody }
+        let mut four = empty(world, plan, seed * 2 + 1);
+        for (s, deck) in decks.into_iter().enumerate().filter(|(s, _)| Some(*s) != empty_seat) { sit(&mut four, s, deck); }
         janken(&mut four, 1 + (seed % 2) as u32);
         let mut seen = [0; 4];
         for step in 0..1500 {
@@ -462,7 +469,7 @@ fn self_play(part: u64) {
             };
             seen[seat] += 1;
             // Every third duel, one leaves in the middle and the computer goes on.
-            if seed % 3 == 2 && step == 60 { four.table.leave(3); continue }
+            if seed % 3 == 2 && step == 60 { four.table.leave(if empty_seat == Some(3) { 1 } else { 3 }); continue }
             four.table.play_for_them();
         }
         turns += seen.iter().filter(|&&n| n > 0).count();
@@ -539,4 +546,62 @@ fn a_computers_turn_costs_no_time_and_one_who_leaves_out_of_time_does_not_end_it
     assert_eq!(timers(four.all(2)).last().unwrap()[0], 0, "seat 2's own clocks");
     assert_eq!(timers(four.all(1)).last().unwrap()[0], 1, "the other side's for seat 1");
     assert!(four.table.problems.is_empty(), "{:?}", four.table.problems);
+}
+
+#[test]
+fn self_played_duels_of_one_against_two() {
+    self_play_of(3, Some(3));
+    self_play_of(4, Some(1));
+}
+
+/// Every line-up of one against two (`empty_seat` nobody's), people where `mask` says.
+#[test]
+fn one_against_two_plays_every_turn_of_its_team_with_twice_the_lp() {
+    for empty_seat in [1, 3] {
+        for mask in (1..16u8).filter(|m| m >> empty_seat & 1 == 0) {
+            for order in [0, 1] {
+                let Some(world) = world_with_computers() else { return };
+                let mut plan = line_up(mask);
+                plan.seats[empty_seat] = TagSeat::Nobody;
+                let mut four = empty(world, plan, 300 + u64::from(mask) + order * 50);
+                let what = format!("line-up {mask:04b} with nobody in {empty_seat}, {order}");
+                for s in people_of(mask) { sit(&mut four, s, plain_decks()[s].clone()); }
+                open_duel(&mut four, mask, u64::from(mask) * 2 + order);
+                for _ in 0..2000 {
+                    if four.table.is_over() { break }
+                    let seat = four.table.waiting().unwrap_or_else(|| panic!("{what}: nobody is asked"));
+                    assert!(mask >> seat & 1 == 1, "{what}: seat {seat} is waited for");
+                    four.table.play_for_them();
+                }
+                assert!(four.table.is_over(), "{what} never ends");
+                assert!(four.table.problems.is_empty(), "{what}: {:?}", four.table.problems);
+                for s in people_of(mask) {
+                    let seen = commands(four.all(s));
+                    // SET_LP {side, lp} at the start: side 0 the player's own.
+                    let lp: Vec<u32> = seen.iter().filter(|(id, _)| *id == yo3_server::wire::cmd::SET_LP).take(2).map(|(_, p)| p[1]).collect();
+                    let alone = s / 2 == empty_seat / 2;
+                    assert_eq!(lp, if alone { [8000, 4000] } else { [4000, 8000] }, "{what}, seat {s}");
+                    // The team of one never swaps (the DLL's slide marker names the side) and shows no partner.
+                    let side = u32::from(!alone);
+                    assert!(!seen.iter().any(|(id, p)| [0x5F2, 0x5F4].contains(id) && p[0] == side), "{what}, seat {s}");
+                    assert!(seen.iter().any(|(id, p)| *id == 0x5F2 && p[0] == 1 - side), "{what}, seat {s}: the pair's partner is shown");
+                    assert_eq!(ends(four.all(s)).len(), 1, "{what}, seat {s}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_duelist_alone_who_leaves_loses_at_once() {
+    let Some(world) = world_with_computers() else { return };
+    let mut plan = line_up(0b0111);
+    plan.seats[3] = TagSeat::Nobody;
+    let mut four = empty(world, plan, 9);
+    for s in 0..3 { sit(&mut four, s, plain_decks()[s].clone()); }
+    open_duel(&mut four, 0b0111, 4);
+    assert!(!four.table.is_over());
+    four.table.leave(2);
+    assert!(four.table.is_over());
+    assert_eq!((ends(four.all(0)), ends(four.all(1))), (vec![1], vec![1]));
 }

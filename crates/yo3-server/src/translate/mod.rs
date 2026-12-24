@@ -707,7 +707,7 @@ pub struct Translator {
     /// [`shown_lp`] of it, as its counter keeps at most 99,999. The client's lowest is its stats' `lowest_change` from
     /// `start_lp` (a comeback title), whatever changed it: damage, an effect that sets LP, ∞ settling.
     lp: [i64; 2],
-    start_lp: i64,
+    start_lp: [i64; 2],
     /// How many card names the CPU has declared: each try names the next card of the duel's (the core asks again
     /// when a name doesn't fit).
     declared: usize,
@@ -785,13 +785,17 @@ impl Translator {
 
     /// The duel's start with both players at `lp`: start, then set LP for each side (the client's player first).
     pub fn opening(&mut self, lp: u32) -> Vec<Message> {
-        self.lp = [lp as i64; 2];
-        self.start_lp = lp as i64;
-        let shown = shown_lp(lp as i64) as u32;
-        let mut out = vec![command(cmd::DUEL_START, [0; 4]), command(cmd::SET_LP, [CLIENT, shown, 0, 0]), command(cmd::SET_LP, [CPU, shown, 0, 0])];
-        if big(lp as i64) {
-            out.extend([CLIENT, CPU].map(|side| command(BIG_NUMBER, [side, BIG_LP, lp, 0])));
-        }
+        self.opening_each([lp; 2])
+    }
+
+    /// [`opening`](Translator::opening) with each side's own LP, the client's player's first (a tag duel of one against two).
+    pub fn opening_each(&mut self, lps: [u32; 2]) -> Vec<Message> {
+        self.start_lp = [0, 1].map(|team| i64::from(lps[self.side(team) as usize]));
+        self.lp = self.start_lp;
+        let mut out = vec![command(cmd::DUEL_START, [0; 4])];
+        let sides = [(CLIENT, lps[0]), (CPU, lps[1])];
+        out.extend(sides.map(|(side, lp)| command(cmd::SET_LP, [side, shown_lp(i64::from(lp)) as u32, 0, 0])));
+        out.extend(sides.into_iter().filter(|(_, lp)| big(i64::from(*lp))).map(|(side, lp)| command(BIG_NUMBER, [side, BIG_LP, lp, 0])));
         out
     }
 
@@ -869,7 +873,7 @@ impl Translator {
     fn set_lp(&mut self, team: usize, lp: i64) {
         self.lp[team] = lp;
         if self.side(team as u64) == CLIENT {
-            self.stats.lowest_change = self.stats.lowest_change.min(lp - self.start_lp);
+            self.stats.lowest_change = self.stats.lowest_change.min(lp - self.start_lp[team]);
         }
     }
 
@@ -975,7 +979,7 @@ impl Translator {
             stats: Default::default(),
             card_kinds: HashMap::new(),
             lp: [0; 2],
-            start_lp: 0,
+            start_lp: [0; 2],
             counters: HashMap::new(),
             declared: 0,
             pad: None,

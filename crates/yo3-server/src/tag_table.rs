@@ -5,6 +5,7 @@
 //!
 //! Seats: 0 and 1 are one team (its leader, its partner), 2 and 3 the other. The leaders play the janken; the leader of
 //! the team going first plays turn 1, the other leader turn 2, then the partners (as against the computer, `duel.rs`).
+//! A team may be one duelist, who then plays every turn of it with twice the LP (the owner's rule, 2026-12-24).
 //! A person who leaves is replaced by the computer until the end; a team with nobody left loses. No spectators, matches,
 //! Destiny Draw or replays yet.
 use std::sync::{Arc, Mutex};
@@ -29,19 +30,22 @@ use crate::wire::{cmd, result};
 pub enum TagSeat {
     Player { id: u32, name: String },
     Computer { npc: u32, name: String },
+    /// Nobody: the other of the team plays alone, every turn of it, with twice the LP.
+    Nobody,
 }
 
 impl TagSeat {
     pub fn player(&self) -> Option<u32> {
-        match self { TagSeat::Player { id, .. } => Some(*id), TagSeat::Computer { .. } => None }
+        match self { TagSeat::Player { id, .. } => Some(*id), _ => None }
     }
 
     pub fn name(&self) -> &str {
-        match self { TagSeat::Player { name, .. } | TagSeat::Computer { name, .. } => name }
+        match self { TagSeat::Player { name, .. } | TagSeat::Computer { name, .. } => name, TagSeat::Nobody => "" }
     }
 }
 
-/// The four seats of a tag duel: 0 and 1 a team, 2 and 3 the other, each team's leader first.
+/// The four seats of a tag duel: 0 and 1 a team, 2 and 3 the other, each team's leader first. A leader's seat always has
+/// a duelist; a partner's may be [`TagSeat::Nobody`]'s.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TagPlan {
     pub seats: [TagSeat; 4],
@@ -54,6 +58,16 @@ impl TagPlan {
 
     pub fn players(&self) -> Vec<u32> {
         self.seats.iter().filter_map(TagSeat::player).collect()
+    }
+
+    /// Whether a team is one duelist against two.
+    pub fn alone(&self, team: usize) -> bool {
+        self.seats[team * 2 + 1] == TagSeat::Nobody && self.seats[(1 - team) * 2 + 1] != TagSeat::Nobody
+    }
+
+    /// A team's LP at the start when each duel starts with `lp`: twice for one against two.
+    pub fn lp(&self, team: usize, lp: u32) -> u32 {
+        if self.alone(team) && i64::from(lp) < crate::wire::INFINITY_FROM { lp * 2 } else { lp }
     }
 
     /// A player's partner, when a person.
@@ -81,6 +95,8 @@ enum Who {
     Here,
     /// The computer, from the start or for someone who left.
     Computer,
+    /// The empty seat beside a duelist who plays alone.
+    Nobody,
 }
 
 struct Seat {
@@ -158,10 +174,11 @@ impl TagTable {
             let (who, deck) = match &plan.seats[i] {
                 TagSeat::Player { .. } => (Who::Awaited, Deck::default()),
                 TagSeat::Computer { npc, .. } => (Who::Computer, world.npc_deck(*npc).map(|d| world.place_deck(&d)).unwrap_or_default()),
+                TagSeat::Nobody => (Who::Nobody, Deck::default()),
             };
             let style = match &plan.seats[i] {
                 TagSeat::Computer { npc, .. } => plain_style(world.npc_styles.get(npc)),
-                TagSeat::Player { .. } => Json::Null,
+                _ => Json::Null,
             };
             Seat { who, deck, entry: DuelEntry::default(), outbox: None, brain: crate::mind::brain(&style), gives_up: false, view: None, check: None }
         });
@@ -330,14 +347,15 @@ impl TagTable {
     }
 
     /// The engine's duel: its team 0 is the team going first. EDOPro swaps its team 1 at that team's first turn, so the
-    /// team going second starts with its partner's cards in play and its leader plays turn 2.
+    /// team going second starts with its partner's cards in play and its leader plays turn 2. A duelist alone has no
+    /// partner's cards, so the engine never swaps their team.
     fn open(&mut self, first: usize) -> Out {
         let Some(dir) = self.world.engine_dir.clone() else {
             tracing::warn!("tag duel {}: no rules engine, so the duel ends as a draw", self.duel_id);
             return self.abandon();
         };
         self.first = first;
-        self.in_play = if first == 0 { [0, 1] } else { [1, 0] };
+        self.in_play = [0, 1].map(|t| usize::from(t != first && self.seats[t * 2 + 1].who != Who::Nobody));
         let settings = self.world.settings.now();
         let house = crate::engine::House::of(&settings);
         let mut engine = match Engine::start_house(&dir, settings.cards.anime_data(), house) {
@@ -363,12 +381,13 @@ impl TagTable {
         // Both leaders, then both partners, each pair in the engine's team order.
         let names = { let hub = self.hub.locked(); [first * 2, (1 - first) * 2, first * 2 + 1, (1 - first) * 2 + 1].map(|s| match &self.plan.seats[s] {
             TagSeat::Player { id, .. } => hub.recording_seat(*id),
-            TagSeat::Computer { name, .. } => crate::recordings::Seat { player_id: None, name: name.clone() },
+            seat => crate::recordings::Seat { player_id: None, name: seat.name().to_string() },
         }) };
         self.world.record_duel(&mut engine, "tag", &names, [0, 1]);
         let lp = self.world.test_lp.unwrap_or(settings.start_lp);
         let [a, b] = &playing;
-        let answer = engine.new_duel_with(crate::duel::next(&mut self.rng), lp, [(&a.0, &a.1), (&b.0, &b.1)], &self.world.card_names, &[]);
+        let lps = [first, 1 - first].map(|t| self.plan.lp(t, lp));
+        let answer = engine.new_duel_each(crate::duel::next(&mut self.rng), lps, [(&a.0, &a.1), (&b.0, &b.1)], &self.world.card_names, &[]);
         self.engine = Some(engine);
         // The turn clock is each turn's; a team's total is twice a duelist's, whose turns come half as often.
         let (turn, total) = self.world.test_times.unwrap_or((settings.turn_seconds, settings.total_seconds));
@@ -419,13 +438,16 @@ impl TagTable {
         let name = |seat: usize| self.plan.seats[seat].name().to_string();
         let face = |seat: usize| match self.plan.seats[seat] {
             // Also the seat of someone who left before the duel.
-            TagSeat::Player { .. } | TagSeat::Computer { npc: 0, .. } => PLAYER_FACE,
+            TagSeat::Player { .. } | TagSeat::Computer { npc: 0, .. } | TagSeat::Nobody => PLAYER_FACE,
             TagSeat::Computer { npc, .. } => 0x10000 | crate::tag::face(npc),
         };
         t.tag_faces([(name(s), name(s ^ 1), face(s ^ 1)), (name(theirs * 2), name(theirs * 2 + 1), face(theirs * 2 + 1))]);
+        for (side, seat) in [(CLIENT, s ^ 1), (CPU, theirs * 2 + 1)] {
+            if self.seats[seat].who == Who::Nobody { t.plays_alone(side as usize); }
+        }
         let mut out = vec![setup(order, d0, d1)];
         out.extend(table);
-        out.extend(t.opening(lp));
+        out.extend(t.opening_each([mine, theirs].map(|t| self.plan.lp(t, lp))));
         out.extend(piles());
         out.extend(t.tag_opening());
         self.seats[s].view = Some(t);
@@ -793,14 +815,14 @@ impl TagTable {
         let s = &mut self.seats[seat];
         (s.who, s.outbox, s.view, s.check) = (Who::Computer, None, None, None);
         if speaking { self.speakers[t] = None }
-        if [t * 2, t * 2 + 1].iter().all(|&s| self.seats[s].who == Who::Computer) {
+        if [t * 2, t * 2 + 1].iter().all(|&s| matches!(self.seats[s].who, Who::Computer | Who::Nobody)) {
             if self.ordered {
                 self.lose(t, DISCONNECTED);
             } else {
                 // Before the duel nothing is counted: everyone still here goes back to the map.
                 self.over = true;
                 let mut hub = self.hub.locked();
-                for id in (0..4).filter(|&s| self.seats[s].who != Who::Computer).filter_map(|s| self.plan.seats[s].player()) {
+                for id in (0..4).filter(|&s| !matches!(self.seats[s].who, Who::Computer | Who::Nobody)).filter_map(|s| self.plan.seats[s].player()) {
                     if self.began { hub.left_at_janken(id, id) } else { hub.cancel_for(id) }
                 }
                 hub.end_match(self.duel_id, None);

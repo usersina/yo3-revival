@@ -46,7 +46,7 @@ impl Play {
             return None;
         }
         let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
-        let mut duel = session.make_duel([1, 2, 3, 4], 8000, 0, session.log.clone()).unwrap();
+        let mut duel = session.make_duel([1, 2, 3, 4], [8000; 2], 0, session.log.clone()).unwrap();
         for team in 0..2 {
             for _ in 0..10 {
                 duel.new_card(team, 0, filler, team, LOCATION_DECK, 0, POSITION_FACEDOWN_DEFENSE);

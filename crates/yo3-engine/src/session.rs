@@ -114,7 +114,7 @@ impl Session {
         }
     }
 
-    fn make_duel(&self, seed: [u64; 4], lp: u32, draw: u32, log: Rc<RefCell<Log>>) -> Result<Duel, String> {
+    fn make_duel(&self, seed: [u64; 4], lp: [u32; 2], draw: u32, log: Rc<RefCell<Log>>) -> Result<Duel, String> {
         let host = DuelHost { library: self.cards.borrow().library.clone(), log };
         let mut duel = Duel::new(seed, crate::bot::duel_mode(), lp, draw, Box::new(host)).ok_or("Error: the core refused the duel")?;
         for name in ["constant.lua", "utility.lua"] {
@@ -185,7 +185,8 @@ impl Session {
 
     fn new_duel(&mut self, req: &Json) -> Result<(Vec<Json>, &'static str), String> {
         let seed = req["seed"].as_u64().or_else(|| req["seed"].as_f64().map(|f| f as u64)).unwrap_or(0);
-        let lp = req["lp"].as_u64().unwrap_or(8000) as u32;
+        // One LP for both teams, or a list with each team's (a tag duel of one against two).
+        let lp = [0, 1].map(|t| req["lp"].get(t).unwrap_or(&req["lp"]).as_u64().unwrap_or(8000) as u32);
         // A new duel replaces the old one.
         self.duel = None;
         let seeds = [seed | 1, seed ^ 0x9e3779b97f4a7c15, 2, 3];
@@ -719,7 +720,7 @@ impl Session {
     fn check_cards(&mut self, req: &Json) -> Result<Json, String> {
         let log: Rc<RefCell<Log>> = Default::default();
         log.borrow_mut().missing = Some(vec![]);
-        let mut scratch = self.make_duel([1, 2, 3, 4], 8000, 0, log.clone())?;
+        let mut scratch = self.make_duel([1, 2, 3, 4], [8000; 2], 0, log.clone())?;
         let mut out = vec![];
         for card in req["cards"].as_array().into_iter().flatten() {
             let cid = card["cid"].as_u64().unwrap_or(0) as u32;
@@ -930,7 +931,7 @@ mod tests {
         const CHOSEN_BY_THE_WORLD_CHALICE: u32 = 22916281; // a Level 3 Psychic Normal Monster
         const INSECT_QUEEN: u32 = 91512835; // its ATK is a Lua function's, called with (effect, card)
         let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
-        let mut duel = session.make_duel([1, 2, 3, 4], 8000, 0, session.log.clone()).unwrap();
+        let mut duel = session.make_duel([1, 2, 3, 4], [8000; 2], 0, session.log.clone()).unwrap();
         duel.new_card(0, 0, BRAIN_RESEARCH_LAB, 0, LOCATION_SZONE, 5, decode::POSITION_FACEUP_ATTACK);
         duel.new_card(1, 0, INSECT_QUEEN, 1, LOCATION_MZONE, 0, decode::POSITION_FACEUP_ATTACK);
         for _ in 0..2 {
@@ -986,7 +987,7 @@ mod tests {
         }
         const GIANT_ORC: u32 = 73698349;
         let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
-        let mut duel = session.make_duel([1, 2, 3, 4], 8000, 0, session.log.clone()).unwrap();
+        let mut duel = session.make_duel([1, 2, 3, 4], [8000; 2], 0, session.log.clone()).unwrap();
         for &(team, code, location, sequence, position) in cards {
             duel.new_card(team, 0, code, team, location, sequence, position);
         }
@@ -1023,8 +1024,8 @@ mod tests {
         const BLUE_EYES: u32 = 89631139;
         const DESC: u64 = (0x7FF0_0000u64 << 20) | 2;
         let mut session = Session::new(Cards::open(&vendor).expect("the card data"));
-        let mut duel = session.make_duel([1, 2, 3, 4], 8000, 5, session.log.clone()).unwrap();
-        let mut setup = Setup { seed: [1, 2, 3, 4], lp: 8000, cards: vec![], partners: vec![], skills: vec![(0, crate::bot::skill_call("dev", 0).unwrap())] };
+        let mut duel = session.make_duel([1, 2, 3, 4], [8000; 2], 5, session.log.clone()).unwrap();
+        let mut setup = Setup { seed: [1, 2, 3, 4], lp: [8000; 2], cards: vec![], partners: vec![], skills: vec![(0, crate::bot::skill_call("dev", 0).unwrap())] };
         for team in 0..2u8 {
             for _ in 0..10 {
                 duel.new_card(team, 0, GIANT_ORC, team, LOCATION_DECK, 0, POSITION_FACEDOWN_DEFENSE);

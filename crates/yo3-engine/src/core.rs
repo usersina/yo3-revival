@@ -218,15 +218,15 @@ pub enum Status {
 }
 
 impl Duel {
-    /// A duel with `flags` (the duel mode), both teams' LP and draws; None when the core refuses it.
-    pub fn new(seed: [u64; 4], flags: u64, lp: u32, start_draw: u32, host: Box<dyn Host>) -> Option<Duel> {
+    /// A duel with `flags` (the duel mode), each team's LP and both teams' draws; None when the core refuses it.
+    pub fn new(seed: [u64; 4], flags: u64, lp: [u32; 2], start_draw: u32, host: Box<dyn Host>) -> Option<Duel> {
         let callbacks = Box::into_raw(Box::new(Callbacks { host }));
-        let team = || Player { starting_lp: lp, starting_draw_count: start_draw, draw_count_per_turn: 1 };
+        let team = |lp: u32| Player { starting_lp: lp, starting_draw_count: start_draw, draw_count_per_turn: 1 };
         let options = DuelOptions {
             seed,
             flags,
-            team1: team(),
-            team2: team(),
+            team1: team(lp[0]),
+            team2: team(lp[1]),
             card_reader: read_card,
             payload1: callbacks as *mut c_void,
             script_reader: read_script,

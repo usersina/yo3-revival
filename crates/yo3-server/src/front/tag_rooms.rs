@@ -339,6 +339,7 @@ impl Hub {
                 TagSeat::Player { .. } => room.seats[s].as_ref().and_then(|m| m.ready.as_ref()).map(|w| w.record.clone()).unwrap_or_else(Message::record),
                 // A record with an `npc_id` is a character's to the client (0x51BF90: the NPC loader 0x51C4F0, which reads
                 // `npc_name`): its own portrait, faces and cut-ins rather than the plain avatar's.
+                TagSeat::Nobody => Message::record(),
                 TagSeat::Computer { npc, name } => Player::new(*npc, name).record().with("npc_id", Value::U32(*npc)).with("npc_name", Value::text(name)),
             };
             let pushes: Vec<(u32, Message)> = (0..4).filter_map(|s| plan.seats[s].player().map(|id| (id, s))).map(|(id, s)| {
@@ -402,7 +403,7 @@ impl Hub {
         let linked = plan.seats[..2].iter().filter_map(TagSeat::player)
             .any(|a| plan.seats[2..].iter().filter_map(TagSeat::player).any(|b| self.linked(a, b)));
         let rival = plan.seat_of(player).map(|s| &plan.seats[(1 - s / 2) * 2]);
-        let rival = match rival { Some(TagSeat::Player { id, .. } | TagSeat::Computer { npc: id, .. }) => *id, None => 0 };
+        let rival = match rival { Some(TagSeat::Player { id, .. } | TagSeat::Computer { npc: id, .. }) => *id, _ => 0 };
         let record = self.records.get(&(player, rival)).copied().unwrap_or_default();
         self.push(player, &duel_over_with_log(player, result, record, None));
         if linked {

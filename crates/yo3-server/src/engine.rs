@@ -416,6 +416,13 @@ impl Engine {
     /// `new_duel_named` with `skills`: (engine team, skill name) pairs, an NPC's hidden powers (see crate::npc).
     pub fn new_duel_with(&mut self, seed: u64, lp: u32, decks: [(&[u16], &[u16]); 2], names: &HashMap<u16, String>,
         skills: &[(u32, String)]) -> io::Result<Answer> {
+        self.new_duel_each(seed, [lp; 2], decks, names, skills)
+    }
+
+    /// `new_duel_with` with each team's own LP (a tag duel of one against two).
+    pub fn new_duel_each(&mut self, seed: u64, lps: [u32; 2], decks: [(&[u16], &[u16]); 2], names: &HashMap<u16, String>,
+        skills: &[(u32, String)]) -> io::Result<Answer> {
+        let lp = if lps[0] == lps[1] { json!(lps[0]) } else { json!(lps) };
         let used: std::collections::BTreeMap<String, &String> = decks
             .iter()
             .flat_map(|(main, extra)| main.iter().chain(extra.iter()))
