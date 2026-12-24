@@ -2703,7 +2703,11 @@ mod tests {
     /// Every picture of ours the connection DLL and the map's movie name is one the launcher writes.
     #[test]
     fn the_pictures_named_by_the_dll_are_shipped_issue_97() {
-        let sources = [include_str!("../../../tools/mod/tag-duel.h"), include_str!("../../../tools/mod/flash/tag-hall/frame_1/DoAction.as")];
+        // Read when it runs, not embedded: the server's image builds without the DLL's sources (deploy/Dockerfile.server).
+        let sources = ["tag-duel.h", "flash/tag-hall/frame_1/DoAction.as"].map(|file| {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/mod").join(file);
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        });
         let named: Vec<&str> = sources.iter().flat_map(|s| s.split("yo3_").skip(1)).filter_map(|s| s.split('"').next()?.strip_suffix(".png")).collect();
         assert!(named.len() >= 4, "{named:?}");
         for name in named {
