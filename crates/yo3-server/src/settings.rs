@@ -114,7 +114,7 @@ pub const REGISTRY: &[Setting] = &[
     Setting { name: "face-up-defense-summons", help: "A Normal Summon, Tribute Summons too, may put the monster in face-up Defense \
         Position, as in the anime: the game asks its position (off: face-up Attack Position only, the official rule; Set \
         stays face-down either way)", kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
-    Setting { name: "destiny-draw", help: "Duels against the computer and between players (not events or the Ultimate Match): once per \
+    Setting { name: "destiny-draw", help: "Duels against the computer and between players, tag duels too (not events or the Ultimate Match): once per \
         duel, at the start of your Draw Phase when you are in danger (1000 LP or less, you could lose next turn, or your opponent \
         has the upper hand), you may draw one of your Destiny cards (the Destiny tag) left in your Deck, at random (off: no)",
         kind: Kind::Choice(&["off", "on"]), applies: Applies::NextDuel, default: || json!("off") },
@@ -315,7 +315,7 @@ pub struct Settings {
     pub start_lp: u32,
     /// Which cards are in play: the four groups of added cards and the anime effects (#60, #146).
     pub cards: yo3_data::added::Switches,
-    /// Destiny Draw, in NPC duels and between players (issue #71).
+    /// Destiny Draw, in NPC duels, between players and in tag duels (issue #71).
     pub destiny_draw: bool,
     /// Debug duels' `!dev` commands for admins (issue #104).
     pub debug_duels: bool,

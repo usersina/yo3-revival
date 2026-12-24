@@ -942,6 +942,9 @@ impl DuelSession {
                 _ => None,
             };
         let second = if first == CLIENT { 1 } else { 0 };
+        // Destiny Draw is from the player's own Deck, which waits outside a tag duel's start when their team goes second.
+        let own_main = entry.deck.main.clone();
+        let own_waits = tag.is_some() && first != CLIENT;
         if let Some(t) = &mut tag {
             let deck = if second == 0 { &mut entry.deck } else { &mut npc };
             std::mem::swap(&mut deck.main, &mut t[second].0);
@@ -1028,8 +1031,8 @@ impl DuelSession {
         // Destiny Draw (#71): the host's option, for the player in a casual duel against the computer only (not an
         // Ultimate Match's computer match, not a duel with an event's id).
         let destiny = destiny_draw_applies(self.world.settings.now().destiny_draw, &entry);
-        let destiny_cards = if destiny { self.destiny_cards(&entry.deck.main) } else { Vec::new() };
-        if let Some(skill) = destiny_skill(&destiny_cards) {
+        let destiny_cards = if destiny { self.destiny_cards(&own_main) } else { Vec::new() };
+        if let Some(skill) = destiny_skill(&destiny_cards, own_waits) {
             skills.push((1 - npc_team, skill));
         }
         // The True Name's echo comes with Destiny Draw: the player's chat names their top card in a riddle, and the NPC,
@@ -1616,10 +1619,11 @@ pub fn destiny_draw_applies(on: bool, entry: &DuelEntry) -> bool {
 }
 
 /// The engine's Destiny Draw skill for a player whose Deck holds the Destiny cards `destiny` (Konami ids,
-/// `card_tags::destiny_cids`), against the computer or another player alike; none without any.
-pub fn destiny_skill(destiny: &[u16]) -> Option<String> {
+/// `card_tags::destiny_cids`), against the computer or another player alike; none without any. `waits`: a tag duelist whose
+/// cards are their team's partner's as the engine starts (`Engine::tag_partners`).
+pub fn destiny_skill(destiny: &[u16], waits: bool) -> Option<String> {
     let cids = destiny.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
-    (!destiny.is_empty()).then(|| format!("destiny_draw:{cids}"))
+    (!destiny.is_empty()).then(|| format!("destiny_draw{}:{cids}", if waits { "_partner" } else { "" }))
 }
 
 /// The engine's skill for The True Name's echo (Destiny Draw's): the player's card name declaration for The True Name
@@ -1649,8 +1653,9 @@ mod tests {
 
     #[test]
     fn destiny_draw_comes_only_from_destiny_cards_and_says_so_without_any() {
-        assert_eq!(destiny_skill(&[4041, 5526]).as_deref(), Some("destiny_draw:4041,5526"));
-        assert_eq!(destiny_skill(&[]), None);
+        assert_eq!(destiny_skill(&[4041, 5526], false).as_deref(), Some("destiny_draw:4041,5526"));
+        assert_eq!(destiny_skill(&[4041], true).as_deref(), Some("destiny_draw_partner:4041"), "a tag duelist whose cards wait");
+        assert_eq!(destiny_skill(&[], false), None);
         assert_eq!(destiny_note(&[4041]), crate::engine::DESTINY_NOTE);
         assert_eq!(destiny_note(&[]), crate::engine::DESTINY_NO_CARDS_NOTE);
     }

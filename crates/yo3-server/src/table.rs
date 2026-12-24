@@ -274,7 +274,7 @@ impl Table {
                 let tags = self.hub.locked().card_tags.of(self.seats[seat].player_id).unwrap_or_default();
                 let cards = crate::card_tags::destiny_cids(&tags, &self.seats[seat].entry.deck.main, |row| self.world.cards.get(&row).map(|c| c.cid));
                 destiny[seat] = Some(crate::duel::destiny_note(&cards));
-                if let Some(skill) = crate::duel::destiny_skill(&cards) { skills.push((team as u32, skill)); }
+                if let Some(skill) = crate::duel::destiny_skill(&cards, false) { skills.push((team as u32, skill)); }
                 // The True Name's echo comes with Destiny Draw: the chat names the top card in a riddle.
                 skills.push((team as u32, crate::duel::TRUE_NAME_ECHO.into()));
             }

@@ -1595,7 +1595,7 @@ pub mod selfplay {
             // The client's own side has Destiny Draw (#71), from its Deck's first cards: its question goes through the
             // translator's window, the drawn card moves to the Deck's top without a message.
             let destiny: Vec<u16> = [&m0, &m1][client_team].iter().take(5).copied().collect();
-            vec![(1 - client_team as u32, "heart_of_the_cards".into()), (client_team as u32, crate::duel::destiny_skill(&destiny).expect("a deck"))]
+            vec![(1 - client_team as u32, "heart_of_the_cards".into()), (client_team as u32, crate::duel::destiny_skill(&destiny, false).expect("a deck"))]
         } else if let Some(styles) = &data.bots {
             // The bots' skills, as the NPC duel gives the NPC its style's (duel.rs).
             (0..2u32).flat_map(|team| styles[team as usize]["skills"].as_array().into_iter().flatten()

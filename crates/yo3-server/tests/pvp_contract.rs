@@ -920,3 +920,40 @@ fn destiny_draw_between_players_is_off_by_default() {
     a.send(3, &[("phase", 5)]);
     assert!(!server_texts(&b.pushed()).iter().any(|t| t.contains("Destiny Draw")));
 }
+
+#[test]
+fn destiny_draw_in_a_tag_duel_against_computers_is_from_the_players_own_deck_issue_71() {
+    // One person with three computers: the player's own Destiny cards at the player's own turns, whoever goes first. The
+    // team that goes second starts with its partner's cards in play, whose Deck the skill read instead.
+    for (choice, turns) in [(1, 2), (2, 0)] {
+        let mut world = world(true);
+        if world.engine_dir.is_none() { return }
+        world.npc_decks.insert(124, Deck { main: vec![2; 40], ..Deck::default() });
+        world.test_tag = Some(vec![2]);
+        world.test_lp = Some(1000);
+        world.settings.set("destiny-draw", "on").unwrap();
+        let mut hub = Hub::default();
+        hub.enter_duel(1001, DuelEntry { deck: Deck { main: vec![1; 40], ..Deck::default() }, npc_id: Some(124), ..DuelEntry::default() });
+        hub.card_tags.write(1001, &std::collections::BTreeMap::from([(1, 16)])).unwrap();
+        let mut s = DuelSession::new(Arc::new(world), Arc::new(Mutex::new(hub)), 9);
+        let mut asked = false;
+        let mut send = |s: &mut DuelSession, name: u32, fields: &[(&str, u32)]| {
+            let m = Message::reply(0x200C).with("duelRequestName", Value::U32(name));
+            let mut out = s.handle(&Packet::Message(fields.iter().fold(m, |m, (k, v)| m.with(k, Value::U32(*v)))));
+            loop {
+                asked |= server_texts(&out).iter().any(|t| t.starts_with("Destiny Draw:"));
+                let Some(seq) = commands(&out).iter().find(|(id, _)| *id == 0x5F3).map(|(_, p)| p[0]) else { break };
+                let caught_up = Message::reply(0x200C).with("duelRequestName", Value::U32(0x7A18)).with("seq", Value::U32(seq));
+                out = s.handle(&Packet::Message(caught_up));
+            }
+        };
+        s.handle(&Packet::Message(Message::reply(0x200A).with("player_id", Value::U32(1001)).with("autoSet", Value::U32(1))));
+        send(&mut s, 0xD, &[("choice", choice)]);
+        // Going first, the player's next draw is on turn 5, after its partner's turn.
+        for _ in 0..turns {
+            send(&mut s, 2, &[("CommandID", 4), ("player", 0), ("position", 0xB), ("index", 0)]);
+            send(&mut s, 3, &[("phase", 5)]);
+        }
+        assert!(asked, "choice {choice}: the player is asked at their own draw");
+    }
+}

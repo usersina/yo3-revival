@@ -30,6 +30,7 @@ fn engine_dir() -> Option<PathBuf> {
 
 struct Four {
     table: TagTable,
+    hub: Arc<Mutex<Hub>>,
     inbox: Vec<UnboundedReceiver<Message>>,
     /// What the tests read already, by seat.
     log: [Vec<Message>; 4],
@@ -66,10 +67,11 @@ fn seated(world: World, decks: [Deck; 4], seed: u64) -> Four {
 
 fn empty(world: World, plan: TagPlan, seed: u64) -> Four {
     let quick = !world.npc_decks.is_empty();
-    let mut table = TagTable::new(Arc::new(world), Arc::new(Mutex::new(Hub::default())), DUEL, plan, seed);
+    let hub = Arc::new(Mutex::new(Hub::default()));
+    let mut table = TagTable::new(Arc::new(world), hub.clone(), DUEL, plan, seed);
     // The line-up tests are about the table, not the bot: its rules alone, without the look-ahead.
     if quick { table.play_style(&serde_json::json!({ "brain": "rules" })) }
-    Four { table, inbox: (0..4).map(|_| unbounded_channel().1).collect(), log: Default::default() }
+    Four { table, hub, inbox: (0..4).map(|_| unbounded_channel().1).collect(), log: Default::default() }
 }
 
 fn sit(four: &mut Four, seat: usize, deck: Deck) {
@@ -457,7 +459,15 @@ fn self_play_of(part: u64, empty_seat: Option<usize>) {
         let decks = decks.map(|(main, extra)| Deck { main, extra, ..Deck::default() });
         let mut plan = people(4);
         if let Some(s) = empty_seat { plan.seats[s] = TagSeat::Nobody }
+        // Every other duel with Destiny Draw, some of everyone's cards tagged and little LP.
+        let destiny = seed % 2 == 0;
+        let world = if destiny { World { test_lp: Some(2000), ..world } } else { world };
+        if destiny { world.settings.set("destiny-draw", "on").unwrap(); }
         let mut four = empty(world, plan, seed * 2 + 1);
+        for (s, deck) in decks.iter().enumerate().filter(|_| destiny) {
+            let tags = deck.main.iter().step_by(4).map(|&row| (row, 16)).collect();
+            four.hub.lock().unwrap().card_tags.write(1001 + s as u32, &tags).unwrap();
+        }
         for (s, deck) in decks.into_iter().enumerate().filter(|(s, _)| Some(*s) != empty_seat) { sit(&mut four, s, deck); }
         janken(&mut four, 1 + (seed % 2) as u32);
         let mut seen = [0; 4];
@@ -665,4 +675,72 @@ fn the_duelist_alone_who_leaves_loses_at_once() {
     four.table.leave(2);
     assert!(four.table.is_over());
     assert_eq!((ends(four.all(0)), ends(four.all(1))), (vec![1], vec![1]));
+}
+
+/// Destiny Draw's marker for the connection DLL (`translate::DESTINY`): (the seat's side, the card's row, 0 hidden).
+fn destiny_draws(messages: &[Message]) -> Vec<(u32, u32)> {
+    commands(messages).iter().filter(|(id, _)| *id == yo3_server::translate::DESTINY).map(|(_, p)| (p[0], p[1])).collect()
+}
+
+/// A duel of four at 1000 LP (in danger from the start) with weak monsters, seat `s`'s Deck being row `decks[s]` 40
+/// times over, `tagged` the seats who gave it the Destiny tag. Returns what each seat saw: its own Destiny Draw question
+/// (how often) and the draws shown to it.
+fn destiny(decks: [u16; 4], tagged: &[usize], order: u32, on: bool) -> Option<[(usize, Vec<(u32, u32)>); 4]> {
+    let weak = |name| CardStats { cid: yo3_server::duelcheck::scenario::card(name), atk: 300, def: 200, level: 1, attribute: 1, race: 1 };
+    let cards: HashMap<u16, CardStats> = [(1, weak("Skull Servant")), (2, weak("Petit Angel")), (3, weak("Dancing Elf")), (4, weak("Key Mace"))].into_iter().collect();
+    let world = World { cards, engine_dir: Some(engine_dir()?), duel_check: true, test_lp: Some(1000), ..World::new((1..=20).collect()) };
+    if on { world.settings.set("destiny-draw", "on").unwrap(); }
+    let mut four = empty(world, people(4), 41);
+    four.table.play_style(&serde_json::json!({ "brain": "rules" }));
+    for &s in tagged {
+        four.hub.lock().unwrap().card_tags.write(1001 + s as u32, &std::collections::BTreeMap::from([(decks[s], 16)])).unwrap();
+    }
+    for (s, row) in decks.into_iter().enumerate() { sit(&mut four, s, Deck { main: vec![row; 40], ..Deck::default() }); }
+    janken(&mut four, order);
+    // Twelve turns: three of each duelist's.
+    let mut turns = vec![];
+    while !four.table.is_over() && turns.len() <= 12 {
+        let playing = four.table.waiting().expect("somebody is asked");
+        if turns.last() != Some(&playing) { turns.push(playing) }
+        four.table.play_for_them();
+    }
+    assert!(four.table.problems.is_empty(), "{:?}", four.table.problems);
+    Some(std::array::from_fn(|s| {
+        let seen = four.all(s);
+        let asked = seen.iter().filter(|m| m.get("duelRequestName") == Some(&Value::U32(0x7A12)))
+            .filter_map(|m| m.get("text")?.as_str()).filter(|t| t.starts_with("Destiny Draw:")).count();
+        (asked, destiny_draws(seen))
+    }))
+}
+
+#[test]
+fn each_duelist_of_a_tag_duel_has_a_destiny_draw_of_their_own_issue_71() {
+    for order in [1, 2] {
+        let Some(seen) = destiny([1, 2, 3, 4], &[0, 1, 2, 3], order, true) else { return };
+        for (s, (asked, draws)) in seen.iter().enumerate() {
+            assert_eq!(*asked, 1, "order {order}: seat {s} is asked once, and nobody else's question reaches it: {seen:?}");
+            // Its own card, face up; the three others' draws as card backs, its partner's on its own side.
+            let mut draws = draws.clone();
+            draws.sort_unstable();
+            assert_eq!(draws, [(0, 0), (0, s as u32 + 1), (1, 0), (1, 0)], "order {order}, seat {s}");
+        }
+    }
+}
+
+#[test]
+fn a_partners_deck_never_gives_someone_elses_destiny_draw_issue_71() {
+    // Both of a team play the same card, and only one of them gave it the Destiny tag.
+    for order in [1, 2] {
+        for one in 0..4 {
+            let Some(seen) = destiny([1; 4], &[one], order, true) else { return };
+            let asked: Vec<usize> = seen.iter().map(|(n, _)| *n).collect();
+            assert_eq!(asked, std::array::from_fn::<usize, 4, _>(|s| usize::from(s == one)), "order {order}: only seat {one} is asked");
+        }
+    }
+}
+
+#[test]
+fn a_tag_duel_has_no_destiny_draw_with_the_setting_off() {
+    let Some(seen) = destiny([1; 4], &[0, 1, 2, 3], 1, false) else { return };
+    assert!(seen.iter().all(|(asked, draws)| *asked == 0 && draws.is_empty()), "{seen:?}");
 }

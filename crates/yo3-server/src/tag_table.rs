@@ -387,7 +387,23 @@ impl TagTable {
         let lp = self.world.test_lp.unwrap_or(settings.start_lp);
         let [a, b] = &playing;
         let lps = [first, 1 - first].map(|t| self.plan.lp(t, lp));
-        let answer = engine.new_duel_each(crate::duel::next(&mut self.rng), lps, [(&a.0, &a.1), (&b.0, &b.1)], &self.world.card_names, &[]);
+        // Destiny Draw (`destiny-draw`, #71): each person with Destiny cards in their Deck draws one of their own once, at one
+        // of their own turns. The True Name's echo comes with it, as in the other duels.
+        let mut skills: Vec<(u32, String)> = vec![];
+        let mut destiny: [Option<&'static str>; 4] = [None; 4];
+        if settings.destiny_draw {
+            for s in (0..4).filter(|&s| self.here(s)) {
+                let Some(id) = self.plan.seats[s].player() else { continue };
+                let engine_team = u32::from(team(s) != first);
+                let tags = self.hub.locked().card_tags.of(id).unwrap_or_default();
+                let cards = crate::card_tags::destiny_cids(&tags, &self.seats[s].deck.main, |row| self.world.cards.get(&row).map(|c| c.cid));
+                destiny[s] = Some(crate::duel::destiny_note(&cards));
+                let waits = self.in_play[team(s)] != s % 2;
+                if let Some(skill) = crate::duel::destiny_skill(&cards, waits) { skills.push((engine_team, skill)); }
+            }
+            skills.extend([0, 1].map(|t| (t, crate::duel::TRUE_NAME_ECHO.to_string())));
+        }
+        let answer = engine.new_duel_each(crate::duel::next(&mut self.rng), lps, [(&a.0, &a.1), (&b.0, &b.1)], &self.world.card_names, &skills);
         self.engine = Some(engine);
         // The turn clock is each turn's; a team's total is twice a duelist's, whose turns come half as often. No clock for
         // one person against computers, as in their duels at Kaiba Corporation: nobody waits.
@@ -397,6 +413,7 @@ impl TagTable {
         let mut out = Out::default();
         for (s, part) in out.iter_mut().enumerate() {
             if self.here(s) { *part = self.open_view(s, lp) }
+            if let (Some(note), Some(view)) = (destiny[s], self.seats[s].view.as_mut()) { view.note(note) }
         }
         add(&mut out, self.advance(answer));
         out

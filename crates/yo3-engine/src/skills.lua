@@ -88,23 +88,31 @@ function YO3Skill.Danger(p,started)
 	if foe>0 and foe>strongest(Duel.GetFieldGroup(p,LOCATION_MZONE,0)) then return YO3Skill.DESTINY_OUTMATCHED end
 end
 
-function YO3Skill.DestinyDraw(p,codes)
+-- In a tag duel it is one duelist's: `waits` for the one whose cards wait outside the duel as it starts (the bench), else
+-- the one whose cards are in play. Only at their own turns, from their own cards.
+function YO3Skill.DestinyDraw(p,codes,waits)
 	local used=false
 	local started=0
-	-- The player's own cards: in a tag duel the partner's Deck takes their place at the partner's turns.
-	local own
+	-- The cards in play as the duel starts: those of the duelist who doesn't wait. The team's other cards are the bench's.
+	local first
 	local s=Effect.GlobalEffect()
 	s:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	s:SetCode(EVENT_STARTUP)
 	s:SetOperation(function()
 		started=Duel.GetLP(p)
-		own=Duel.GetFieldGroup(p,0xff,0)
-		own:KeepAlive()
+		first=Duel.GetFieldGroup(p,0xff,0)
+		first:KeepAlive()
 	end)
 	Duel.RegisterEffect(s,p)
+	-- The core swaps a pair's cards as each of their turns starts, but for the duel's first turn (processor.cpp, Turn): the
+	-- bench plays the odd turns of the team going second and the even ones of the team going first.
+	local function plays()
+		if Duel.GetPlayersCount(p)<2 then return not waits end
+		return (Duel.GetTurnCount(p)%2==p)==(waits or false)
+	end
 	local function destined()
 		return Duel.GetMatchingGroup(function(c)
-			if own and not own:IsContains(c) then return false end
+			if first and first:IsContains(c)==(waits or false) then return false end
 			for _,code in ipairs(codes) do
 				if c:GetOriginalCode()==code or c:IsCode(code) then return true end
 			end
@@ -115,7 +123,7 @@ function YO3Skill.DestinyDraw(p,codes)
 	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	e:SetCode(EVENT_PREDRAW)
 	e:SetCondition(function()
-		return not used and Duel.IsTurnPlayer(p) and Duel.GetDrawCount(p)>0 and #destined()>0
+		return not used and Duel.IsTurnPlayer(p) and plays() and Duel.GetDrawCount(p)>0 and #destined()>0
 			and YO3Skill.Danger(p,started)~=nil
 	end)
 	e:SetOperation(function()
