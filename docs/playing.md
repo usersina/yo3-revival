@@ -605,6 +605,10 @@ lost). Each of their rarer cards is a Rare 75% of the time, a Super Rare 18%, an
 - **Dragon's Hoard:** four Commons and a rarer card, all Dragons, of every era.
 - **New Horizons:** four Commons and a rarer card from ZEXAL, ARC-V and VRAINS, while **Future Boosters** is on.
 
+Dragon's Hoard and New Horizons come with a **bonus booster pack**: after you pick one, the game asks which booster pack
+you want with it (one for each you buy). Any on the shelf but the Anime Collection, which costs more than they do; the shop
+refuses that one without taking BP and says why in the chat.
+
 The anime-only cards are in none of them. A host can turn the packs off, and the entry is then greyed out.
 
 **More decks:** the 22 theme decks (E-HERO EVOLUTION DECK, DRAGON'S DOMINION, STARDUST RISING, DRAGUNITY STORM and the
