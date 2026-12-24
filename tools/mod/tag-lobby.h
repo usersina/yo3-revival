@@ -41,9 +41,25 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_ask_call(BY
     const char *words=tag_arg_text(params,0);
     if(words && strlen(words)<400) tag_lobby_ask(words);
 }
+/* Where the pointer is, in the game's frame, for the lobby's hover (a movie under another gets no mouse moves while the
+ * pointer is on that one): -1 on the info window when it is open and on the chat, which lie over the lobby. */
+static int tag_info_open(void);
+static void *tag_info_movie, *tag_chat_movie;
+static void tag_lobby_pointer(void *movie) {
+    POINT p, origin={0,0}; HWND window=GetActiveWindow(); double top; int x, y, h=768;
+    if(!window || !GetCursorPos(&p) || !ClientToScreen(window,&origin)) return;
+    x=p.x-origin.x; y=p.y-origin.y;
+    res_game_point(window,&x,&y,&h);
+    if(tag_info_open() && x<250 && gfx_number(tag_info_movie,"_root.infwin._y",&top) && y>=top) x=-1;
+    if(tag_chat_movie && x>=250 && gfx_number(tag_chat_movie,"_root.win_mode",&top) && y>=(top>=2 ? 0 : top>=1 ? h-168 : h-56)) x=-1;
+    gfx_set(movie,"_root.yo3PointerX",gfx_num(x));
+    gfx_set(movie,"_root.yo3PointerY",gfx_num(y));
+}
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_news_call(BYTE *params) {
     void *movie=*(void **)(params+0x14);
     if(!movie) return;
+    tag_fold_late();
+    tag_lobby_pointer(movie);
     if(tag_lobby_browse) { tag_lobby_browse=0; gfx_invoke(movie,"_root.yo3Hall.yo3Browse",NULL,0); }
     for(unsigned k=0;k<TAG_NEWS_KINDS;++k) {
         if(!tag_news[k].fresh) continue;

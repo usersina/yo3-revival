@@ -335,7 +335,7 @@ function drawSeat(side, index) {
                 openDecks(side, index);
             }
         };
-        help(deck, seat.slot == YOU ? "Choose your deck" + (isHost() ? " and the banlist." : ".") : "Choose this computer's deck.");
+        help(deck, seat.slot == YOU ? "Choose your deck" + (isHost() ? " and the banlist." : ".") : "Choose this computer's level by its deck.");
     }
     drawActions(side, index, open);
 }
@@ -368,13 +368,43 @@ function drawActions(side, index, open) {
     faces[n] = who;
     var marks = a.createEmptyMovieClip("marks", 5);
     if (seat.slot >= 0) {
-        // The computer's level, 1 to 3, as stars.
-        for (var st = 0; st < 3; st++) {
-            icon(marks, "star", side == 0 ? px + F + 18 + st * 19 : px - 56 + st * 19, y + 32 * S + 14, 17, st <= seat.level ? 0xFFD24A : 0x3B4C66);
+        // The computer's level, 1 to 3, as stars; the host's change it: a star brings the character's deck of that level.
+        var c = chars[seat.slot];
+        var setsLevel = open && isHost() && picking == undefined;
+        var starX = side == 0 ? px + F + 19 : px - 63;
+        var starY = y + 32 * S + 15;
+        var stars = function (lit, bright) {
+            marks.clear();
+            for (var i = 0; i < 3; i++) {
+                icon(marks, "star", starX + i * 22, starY, 20, i <= lit ? (bright ? 0xFFF0A8 : 0xFFD24A) : 0x3B4C66);
+            }
+        };
+        stars(seat.level, false);
+        for (var st = 0; setsLevel && st < 3; st++) {
+            var star = a.createEmptyMovieClip("star" + st, 20 + st);
+            rect(star, starX + st * 22 - 11, starY - 14, 22, 28, 0, 0);
+            star.level = st;
+            star.onRollOver = function () {
+                GD.call("playSE", ["SE_FOCUS"]);
+                stars(this.level, true);
+                tip("Level " + (this.level + 1) + (this.level == seat.level ? " (now)" : ""), "Deck: " + c.titles[this.level], starX + this.level * 22, starY - 14, undefined,
+                    [starX - 12, starY - 16, starX + 56, starY + 16], this.onRollOut);
+            };
+            star.onRollOut = star.onDragOut = function () {
+                stars(seat.level, false);
+                untip();
+            };
+            star.onRelease = function () {
+                untip();
+                if (this.level != seat.level && c.ids[this.level] != undefined) {
+                    GD.call("playSE", ["SE_DECIDE"]);
+                    ask("npc|" + n + "|" + c.ids[this.level]);
+                }
+            };
         }
         chip(a, side, px, y, F, "robot", 0xDFF6FF, "Computer, level " + (seat.level + 1), "The computer plays " + seat.name + " here.");
     } else if (seat.lv != undefined) {
-        words("LV " + seat.lv, "#DCE8F4");
+        words("LV " + seat.lv + (room.host == n ? "  <font color=\"#FFD24A\">HOST</font>" : ""), "#DCE8F4");
         if (room.host == n) {
             chip(a, side, px, y, F, "crown", 0xFFD24A, "Host", (seat.slot == YOU ? "You lead" : seat.name + " leads") + " this lobby: seats, banlist and the start.");
         }
@@ -382,6 +412,8 @@ function drawActions(side, index, open) {
             icon(marks, "moon", px + F / 2, y + F / 2, 46 * S, 0xFFC874, 95);
         } else if (seat.state == "ready" && room.host != n) {
             band(a, px, y, F, 0x1F8A4C, "check", "READY");
+        } else if (room.host != n) {
+            band(a, px, y, F, 0x3A4A66, "clock", "NOT READY");
         }
     } else if (seat.slot == INVITED) {
         icon(marks, "mail", px + F / 2, y + F / 2, 50 * S, 0xFFE08A, 95);
@@ -399,7 +431,7 @@ function drawActions(side, index, open) {
         tools._visible = false;
         var x0 = side == 0 ? px : px + F - PLATE;
         tools.onEnterFrame = function () {
-            var over = screen._xmouse >= x0 && screen._xmouse <= x0 + PLATE && screen._ymouse >= y && screen._ymouse <= y + F + 76;
+            var over = pointed([x0, y, x0 + PLATE, y + F + 76]);
             if (screen.hover != undefined && screen.hover.split(".")[0] == String(n)) {
                 over = true;
             }
@@ -435,7 +467,7 @@ function drawActions(side, index, open) {
                 over = true;
                 GD.call("playSE", ["SE_FOCUS"]);
                 paint(true);
-                tip("Sit here", "You move to this seat" + (side != room.mine >> 1 ? ", on the " + (side == 0 ? "Blue" : "Red") + " team." : "."), px + F / 2, y);
+                tip("Sit here", "You move to this seat" + (side != room.mine >> 1 ? ", on the " + (side == 0 ? "Blue" : "Red") + " team." : "."), px + F / 2, y, undefined, [px, y, px + F, y + F], this.onRollOut);
             };
             free.onRollOut = free.onDragOut = function () {
                 over = false;
@@ -485,6 +517,13 @@ function drawActions(side, index, open) {
     }
 }
 var faces = [];
+// Whether the pointer is in a box. This movie's own mouse stands still while the pointer is on the game's windows over it,
+// so the DLL says where it is (yo3Pointer, with the lobby's news: -1 on those windows).
+function pointed(box) {
+    var x = _root.yo3PointerX != undefined ? _root.yo3PointerX : screen._xmouse;
+    var y = _root.yo3PointerX != undefined ? _root.yo3PointerY : screen._ymouse;
+    return x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+}
 function flashSeat(a, x, y, F) {
     var f = a.createEmptyMovieClip("flash", 30);
     rect(f, x, y, F, F, 0xFFFFFF, 100);
@@ -506,7 +545,7 @@ function chip(a, side, x, y, F, glyph, colour, title, text) {
     icon(c, glyph, 0, 0, 19, colour);
     c.useHandCursor = false;
     c.onRollOver = function () {
-        tip(title, text, this._x, this._y - r);
+        tip(title, text, this._x, this._y - r, undefined, [this._x - r, this._y - r, this._x + r, this._y + r]);
     };
     c.onRollOut = c.onDragOut = untip;
 }
@@ -521,8 +560,9 @@ function band(a, x, y, F, colour, glyph, text) {
     b.lineTo(x + F - 4, top + h);
     b.lineTo(x + 4, top + h);
     b.endFill();
-    icon(b, glyph, x + F / 2 - 32, top + h / 2, 15, 0xFFFFFF);
-    dialogText(b, "t", 1, x + F / 2 - 20, top + 1, 70, 20, 14, "#FFFFFF", "<b>" + text + "</b>");
+    var half = (text.length > 6 ? 48 : 32) * (H600 ? 0.85 : 1);
+    icon(b, glyph, x + F / 2 - half, top + h / 2, 15, 0xFFFFFF);
+    dialogText(b, "t", 1, x + F / 2 - half + (H600 ? 9 : 12), top + (H600 ? 3 : 1), 100, 20, H600 ? 11 : 14, "#FFFFFF", "<b>" + text + "</b>");
 }
 // A round chrome button with a glyph (`plus`: a small plus at its shoulder), its card, and for a move its preview.
 function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, act, warm, move) {
@@ -549,7 +589,7 @@ function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, a
             paint("hover");
         }
         // A move is shown on the portraits, so its card goes under the button.
-        tip(title, text, cx, cy - r - 4, move != undefined || cy < 200 ? 2 * r + 14 : undefined);
+        tip(title, text, cx, cy - r - 4, move != undefined || cy < 200 ? 2 * r + 14 : undefined, [cx - r - 6, cy - r - 6, cx + r + 6, cy + r + 6], b.onRollOut);
         if (move != undefined) {
             showMove(move);
         }
@@ -575,9 +615,16 @@ function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, a
 }
 // The card of what is pointed at: its name and a line about it, over x, y; `down` pixels under it when given, or when there
 // is no room above.
-function tip(title, text, x, y, down) {
+// `box` and `out`: what is pointed at, and its own leaving when the pointer went without the game telling.
+function tip(title, text, x, y, down, box, out) {
     untip();
     var t = screen.createEmptyMovieClip("tipCard", 95);
+    var shownAt = getTimer();
+    t.onEnterFrame = function () {
+        if (_root.yo3PointerX != undefined && getTimer() - shownAt > 400 && !pointed(box)) {
+            out == undefined ? untip() : out();
+        }
+    };
     dialogText(t, "title", 2, 12, 6, 300, 22, 15, "#FFFFFF", "<b>" + escapeHtml(title) + "</b>").wordWrap = false;
     var more = dialogText(t, "more", 3, 12, 26, 216, 60, 13, "#BFE3F7", escapeHtml(text));
     var w = Math.max(t.title.textWidth, more.textWidth) + 30;
@@ -675,6 +722,15 @@ function ask(words) {
 }
 function isHost() {
     return room != undefined && room.host == room.mine;
+}
+// Whether someone was invited and hasn't answered.
+function asked() {
+    for (var i = 0; i < 4; i++) {
+        if (seats[i >> 1][i & 1].slot == INVITED) {
+            return true;
+        }
+    }
+    return false;
 }
 function people() {
     var n = 0;
@@ -943,7 +999,10 @@ function pick(index) {
     if (slot == undefined) {
         return;
     }
-    ask("npc|" + (picking[0] * 2 + picking[1]) + "|" + chars[slot].ids[0]);
+    // Another character in a computer's place plays at the same level.
+    var was = seats[picking[0]][picking[1]];
+    var id = was.slot >= 0 ? chars[slot].ids[was.level] : undefined;
+    ask("npc|" + (picking[0] * 2 + picking[1]) + "|" + (id == undefined ? chars[slot].ids[0] : id));
     GD.call("playSE", ["SE_CURSOR"]);
     closePicker();
 }
@@ -1087,7 +1146,7 @@ function drawHint() {
         } else if (mine.state != "ready" && taken() > 2) {
             text = "Choose your deck, then press Ready.";
         }
-    } else if (room.phase == "open" && people() == 1 && taken() < 3) {
+    } else if (room.phase == "open" && people() == 1 && taken() < 3 && !asked()) {
         text = "Invite players from the player list (bottom left), or add a computer.";
     }
     hint.text = noteText != undefined ? noteText : text == undefined ? "" : text;
@@ -1128,16 +1187,16 @@ function drawLp(side) {
         dialogText(badge, "t", 1, -14, -11, 28, 22, 14, "#2A1C00", "<b>x2</b>", "center");
         badge.useHandCursor = false;
         badge.onRollOver = function () {
-            tip("One against two", "Playing alone, this team starts with twice the LP.", this._x, this._y - 14);
+            tip("One against two", "Playing alone, this team starts with twice the LP.", this._x, this._y - 14, undefined, [this._x - 15, this._y - 15, this._x + 15, this._y + 15]);
         };
         badge.onRollOut = badge.onDragOut = untip;
     }
 }
-// The lobby's terms under its name, as signs whose cards say them: the clock (none against the computer alone), the banlist
+// The lobby's terms under its name, as signs whose cards say them: the clock (none for one person against computers), the banlist
 // (the characters' decks are never checked) and who may join, the last two the host's to change.
 var rulesLook = undefined;
 function drawRules() {
-    var clock = !(people() == 1 && taken() == 4 || turnSeconds == 0);
+    var clock = !(people() == 1 && taken() > 2 || turnSeconds == 0);
     var list = banlistName(room.banlist);
     var look = [clock, list, room.open, isHost(), room.phase, room.lp].join("/");
     if (look == rulesLook) {
@@ -1154,6 +1213,8 @@ function drawRules() {
         roundButton(rules, "term" + i, 1 + i, CX + (i - 1) * 46, L.termY, 18, glyph, false, title, more, act, false, undefined);
     };
     term(0, "clock", clock ? turnSeconds + " seconds a turn" : "No time limit", clock ? "Every duelist has this long for each of their turns." : "Against the computer alone nobody is in a hurry.");
+    var line = caption(rules, "line", 9, L.termY + 20, 13, 0xDCE8F4, false, 1);
+    line.text = (clock ? turnSeconds + " s a turn" : "No time limit") + "  -  " + (list != "" ? list : "No banlist") + "  -  " + (room.open ? "Open" : "Invite only");
     term(1, "list", "Banlist: " + (list != "" ? list : "none"), "Every player's deck follows it." + (free ? " Click to choose another, above your deck." : ""), free ? function () {
         openDecks(room.mine >> 1, room.mine & 1);
     } : undefined);

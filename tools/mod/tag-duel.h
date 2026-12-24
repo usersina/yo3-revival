@@ -399,7 +399,6 @@ static void tag_cutin_install(void) {
 void npc_chat_partner_tab(void *scene); /* npc-chat.h: the partners' chat tab */
 void tag_duel_command(const uint32_t *params, void *scene) {
     char line[400], name[YO3_TEXT_UNITS*3];
-    npc_chat_partner_tab(scene);
     if(tag_partner_end_hook) tag_partner_end_hook();
     unsigned side=params[0]&1, face=params[1], slot=params[2], wait_slot=params[3]&0xffff, partner=params[3]>>16;
     if(tag_faces_scene!=scene) { memset(tag_saved,0,sizeof tag_saved); memset(tag_partner_face,0,sizeof tag_partner_face); tag_faces_scene=scene; }
@@ -421,6 +420,7 @@ void tag_duel_command(const uint32_t *params, void *scene) {
             tag_partner_faces[side][i]=t?t:tag_own_faces[side][i];
         }
     }
+    if(tag_partner_face[0]) npc_chat_partner_tab(scene); /* none for a lone duelist against two */
     /* A replay has no names (the server's texts aren't kept in its log) and no partner models from the setup: the names
      * are the game's own (the side's player block: +0x3C4 the name, +0x400 the NPC id or 0; a partner's from its UI text,
      * 21000 + 2 * slot, as the NPC loader 0x51C4F0 takes it). Its partners' models come from its NPC block, made with the

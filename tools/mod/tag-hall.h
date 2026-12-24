@@ -562,6 +562,18 @@ static void tag_info_fold(int fold) {
 /* YO3TagShown(shown): the lobby takes the whole screen: the info window and the chat fold to their own tabs as it opens
  * (the player may open them over it) and come back as they were when it closes. */
 static int tag_fold_info, tag_fold_chat;
+/* Back from a duel the map's own start opens the info window (its mode_set), before or after the lobby came up: folded again
+ * from the lobby's polls (tag-lobby.h) during the lobby's first moments, and once more a little later if it never was. */
+#define TAG_FOLD_KEEP_MS 3000
+#define TAG_FOLD_LATE_MS 6000
+static DWORD tag_shown_at;
+static int tag_shown, tag_fold_done;
+static void tag_fold_late(void) {
+    if(!tag_shown) return;
+    DWORD since=GetTickCount()-tag_shown_at;
+    if(since>TAG_FOLD_LATE_MS || (since>TAG_FOLD_KEEP_MS && tag_fold_done)) { tag_shown=0; return; }
+    if(tag_info_open()) { tag_fold_done=tag_fold_info=1; tag_info_fold(1); }
+}
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *params) {
     const GfxValue *args=*(const GfxValue **)(params+0x18);
     if(!args || *(unsigned *)(params+0x1c)<1) return;
@@ -569,10 +581,12 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *
     double mode=0;
     if(tag_chat_movie) gfx_number(tag_chat_movie,"_root.win_mode",&mode);
     if(shown) {
-        if(tag_info_open()) { tag_fold_info=1; tag_info_fold(1); }
+        tag_shown=1; tag_fold_done=0; tag_shown_at=GetTickCount();
+        tag_fold_late();
         if(mode>0) { tag_fold_chat=(int)mode; GfxValue to=gfx_num(0); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
         return;
     }
+    tag_shown=0;
     if(tag_fold_info) tag_info_fold(0);
     if(tag_fold_chat && mode==0 && tag_chat_movie) { GfxValue to=gfx_num(tag_fold_chat); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
     tag_fold_info=tag_fold_chat=0;
@@ -613,6 +627,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card_window(
     } else starter_log("[YO3 MOD] tag hall: no card window\r\n");
     if(tag_icon_movie) gfx_set(tag_icon_movie,"_root._visible",gfx_bool(!open));
     /* Folded while the lobby is up (YO3TagShown): the card window needs it open. */
+    tag_shown=0;
     if(tag_fold_info) tag_info_fold(!open);
 }
 
