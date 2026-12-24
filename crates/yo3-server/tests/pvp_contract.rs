@@ -253,8 +253,14 @@ fn second_wins(first: &mut Seat, second: &mut Seat) -> (Vec<Message>, Vec<Messag
     // The monster stands in zone 2, the first zone Konami's server filled (centre out).
     to_second.extend(second.send(2, &[("CommandID", 0), ("player", 0), ("position", 2), ("index", 0)]));
     // "Attack your opponent directly?" Yes.
-    to_second.extend(second.send(4, &[("DLGResult", 1)]));
-    to_first.extend(first.pushed());
+    let (end, seen) = (second.send(4, &[("DLGResult", 1)]), first.pushed());
+    // Nobody is asked after the last hit: the clocks stop on both screens (each client counts on by itself).
+    for out in [&end, &seen] {
+        let clocks = |m: &&Message| m.get("duelRequestName") == Some(&Value::U32(0x14)) && m.get("timerKind") == Some(&Value::U32(0));
+        assert_eq!(out.iter().rfind(clocks).and_then(|m| m.get("start")), Some(&Value::U32(0)), "the clocks stand at the duel's end");
+    }
+    to_second.extend(end);
+    to_first.extend(seen);
     (to_first, to_second)
 }
 

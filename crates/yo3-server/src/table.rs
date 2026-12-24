@@ -503,8 +503,15 @@ impl Table {
         }
         let results: Vec<Option<u32>> = self.translators.iter().map(Translator::result).collect();
         let ended = results.iter().all(Option::is_some);
-        if ended {
-            self.clocks = None;
+        if ended && let Some(mut c) = self.clocks.take() {
+            // Nobody is asked any more: the last one's clock stops on every screen (the client counts on by itself).
+            c.wait_on(None, now);
+            for (view, part) in out.iter_mut().enumerate() {
+                part.push(c.message(view, now));
+            }
+            for part in watched.iter_mut() {
+                part.push(c.message(0, now));
+            }
         }
         if let Some(c) = self.clocks.as_mut() {
             // The waited-on player's time counts once the client has played what it was just sent.

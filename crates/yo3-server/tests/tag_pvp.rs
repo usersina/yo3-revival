@@ -532,6 +532,30 @@ fn the_clocks_are_the_teams_and_running_out_loses_for_both_partners() {
     assert!(four.table.problems.is_empty(), "{:?}", four.table.problems);
 }
 
+/// The duel ending on a batch where nobody is asked any more: the clock of whoever was asked last stops on every screen
+/// (it counted on, with "Now Thinking", through a computer's winning turn: live, 2026-12-24).
+#[test]
+fn the_clocks_stop_when_the_duel_ends_issue_97() {
+    let Some(world) = plain_world(true) else { return };
+    let mut four = seated(World { test_times: Some((60, 100)), test_lp: Some(1000), ..world }, plain_decks(), 25);
+    four.table.play_style(&serde_json::json!({ "brain": "rules" }));
+    janken(&mut four, 1);
+    let mut last = [[9; 6]; 4];
+    for _ in 0..1000 {
+        if four.table.is_over() { break }
+        let seat = four.table.waiting().expect("someone is asked");
+        let now = Instant::now();
+        for s in 0..4 { four.sent(s); }
+        let seq = commands(four.all(seat)).iter().rfind(|(id, _)| *id == 0x5F1).map(|(_, p)| p[0]);
+        if let Some(seq) = seq { let out = four.table.settled(seat, seq, now); four.table.send(out); }
+        four.table.play_for_them();
+        for (s, last) in last.iter_mut().enumerate() { if let Some(t) = timers(&four.sent(s)).last() { *last = *t; } }
+    }
+    assert!(four.table.is_over());
+    for (s, t) in last.iter().enumerate() { assert_eq!(t[1], 0, "seat {s}'s clocks stand: {t:?}"); }
+    assert!(four.table.problems.is_empty(), "{:?}", four.table.problems);
+}
+
 #[test]
 fn a_computers_turn_costs_no_time_and_one_who_leaves_out_of_time_does_not_end_it() {
     let Some(world) = plain_world(true) else { return };

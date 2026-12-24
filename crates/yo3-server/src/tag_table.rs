@@ -555,6 +555,9 @@ impl TagTable {
         let results: [Option<u32>; 4] = std::array::from_fn(|s| self.seats[s].view.as_ref().and_then(Translator::result));
         let ended = (0..4).any(|s| results[s].is_some());
         if ended {
+            // Nobody is asked any more: the last one's clock stops on every screen (the client counts on by itself).
+            if let Some(c) = self.clocks.as_mut() { c.wait_on(None, now); }
+            self.show_clocks(&mut out, now);
             self.clocks = None;
         }
         if let Some(c) = self.clocks.as_mut() {
