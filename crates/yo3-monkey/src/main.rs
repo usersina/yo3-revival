@@ -111,6 +111,10 @@ enum Cmd {
         /// How many each group plays.
         #[arg(long, default_value_t = 3)]
         rounds: u64,
+        /// Play over a slow, unsteady connection: options for tools/dev/slow-link.py, such as "--delay 80 --stall 2"
+        /// ("" its defaults). Every proxy goes through that relay.
+        #[arg(long, allow_hyphen_values = true)]
+        slow_link: Option<String>,
     },
     /// Account requests (TLS operation 6): valid flows, mutated fields and garbage bodies, each from its own local
     /// address (127.2.x.y), then a check that the server lives and a game connection still works.
@@ -439,8 +443,21 @@ async fn main() -> anyhow::Result<()> {
             print_duel(&stats);
             finish(&env, base, &canary).await
         }
-        Cmd::Tag { seed, groups, rounds } => {
-            let auth = lock(&env.sup).auth;
+        Cmd::Tag { seed, groups, rounds, slow_link } => {
+            let mut auth = lock(&env.sup).auth;
+            // Ends with this command: `kill_on_drop`, and the exit below comes after it.
+            let relay = match &slow_link {
+                Some(options) => {
+                    let port = std::net::TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port();
+                    let child = tokio::process::Command::new("python3").arg("tools/dev/slow-link.py").args(["--to", &format!("127.0.0.1:{auth}"), "--listen", &port.to_string()])
+                        .args(options.split_whitespace()).kill_on_drop(true).spawn()?;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    println!("over a slow link: {options}");
+                    auth = port;
+                    Some(child)
+                }
+                None => None,
+            };
             let endpoint = yo3_tunnel::Endpoint::new(format!("127.0.0.1:{auth}"), "localhost".into(), &env.scratch.join("data/server.crt"))?;
             let players = Arc::new(players::sign_up(&a.server_bin, &env.scratch.join("data"), &endpoint, &a.host, groups * 4).await?);
             let stats = Arc::new(DuelStats::default());
@@ -466,6 +483,7 @@ async fn main() -> anyhow::Result<()> {
                 Err(e) => env.reporter.fail("tag duels left", &format!("the server's status: {e}"), &[], ""),
             }
             print_duel(&stats);
+            if let Some(mut relay) = relay { let _ = relay.kill().await; }
             finish(&env, base, &canary).await
         }
         Cmd::Accounts { seed, requests, par } => {
