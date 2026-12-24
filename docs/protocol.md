@@ -2520,7 +2520,7 @@ the server's own words in the table's style (**guess**: the original's wording i
 **Destiny Draw** (#71, the `destiny-draw` setting, **guess**: the original game had it nowhere). With the setting on, a player whose
 Deck holds Destiny cards (the Destiny tag, `card_tags::destiny_cids`, by Konami id) gets the engine's skill `destiny_draw:CID,…`
 (`duel.rs` `destiny_skill`; `skills.lua`, like the heroes' Heart of the Cards, `bot::give_skills`), in NPC duels (`destiny_draw_applies`)
-and between players (`table.rs`), not in an event's duel (`Hub::is_event_duel`) or the Ultimate Match's computer match. At
+between players (`table.rs`) and in tag duels (below), not in an event's duel (`Hub::is_event_duel`) or the Ultimate Match's computer match. At
 EVENT_PREDRAW of their turn, with a draw to make, the skill unused, a Destiny card of their own in the Deck and the player in
 danger (`YO3Skill.Danger`), the core asks MSG_SELECT_YESNO with a description of the engine's own (pseudo card code `0x7FF00000`),
 which the engine adds as `description_text`: string 1 when they could lose next turn (`YO3Skill.BattleThreat`: the best order of
@@ -2533,7 +2533,12 @@ duel's own, so the bot's copies and recordings replay it; `Duel.MoveToDeckTop` s
 skill is then used up. No: asked again at a later draw. The duel's chat gets a line at its start: `engine::DESTINY_NOTE`, or
 `DESTINY_NO_CARDS_NOTE` when the Deck has no Destiny card. The duel check's `YO3_CHECK_SKILLS=1` gives it to the client's side.
 Until v0.1.63 an NPC duel let the player pick any card and `destiny-draw-players` was a setting of its own (`Live::open` carries
-it over). Status: confirmed by `destiny_draw.rs` and `pvp_contract.rs`; live in an NPC duel.
+it over). In a tag duel each person has their own, once, at their own turns and from their own cards: the core swaps a pair's
+cards as each of their turns starts (`processor.cpp`, but for the duel's first turn), so the skill counts the team's turns
+(`Duel.GetTurnCount`) and knows a card's duelist by the cards in play as the duel starts. The one whose cards wait then
+(`Engine::tag_partners`: the partner of the team going first, the leader of the team going second) gets `destiny_draw_partner:CID,…`.
+The partner and both opponents see the card's back. Computers in a tag duel have none. Status: confirmed by `destiny_draw.rs`,
+`pvp_contract.rs` and `tag_pvp.rs`; live in an NPC duel and a tag duel of four people.
 
 **Numbers.** The number dialog (`0x4C6430`: max `param3 >> 24`, step and min 4 bits each, format 302 thousands / 303
 hundreds / else ones; `NumberSprite` to five figures) says "Declare monster level." (280) only after the Level hint

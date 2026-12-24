@@ -329,7 +329,7 @@ Once per duel, when you are in danger at the start of your Draw Phase, you may d
 the Deck's top card. Off by default: playing alone, turn on **Destiny Draw** in Desktop's Settings → Singleplayer → Cards (your
 own server's `destiny-draw` setting, no restart: it starts at your next duel); a host of a server sets `destiny-draw` to `on`
 ([the setting](guide.md#live-settings)). It works the same against the computer and between players, but never in events or
-the Ultimate Match.
+the Ultimate Match. In a tag duel each of you has your own, once: your own Destiny cards, at your own turns. *(With friends: unreleased)*
 
 **First, tag some cards Destiny**: Edit Deck's right-click Tag dialog, or `tag CARD destiny` in the chat. Which of them you draw
 is random. With none in your deck, the duel's chat window says at the start that it can't come.
@@ -347,7 +347,7 @@ monster still to be summoned can beat you without a warning. Answer No and you a
 it. It isn't offered when all your Destiny cards have left your Deck.
 
 **On screen.** The duel darkens, the card rises in a gold glow and turns over for you, then goes to your hand: about two
-seconds, and a click skips it. Your opponent sees the same with only the card's back. *(Unreleased)* Desktop's Settings →
+seconds, and a click skips it. Your opponent, and your partner in a tag duel, see the same with only the card's back. *(Unreleased)* Desktop's Settings →
 Game → **Destiny Draw animation** turns it off on your own screen, from the next PLAY.
 
 **The True Name's echo.** With Destiny Draw on, The True Name gives you a clue before you name a card: the duel's chat
@@ -416,7 +416,7 @@ the **Partner** tab reaches your partner only, the **Opponent** tab both opponen
 - The clocks are the team's; the total time is twice a normal duel's. If one of you runs out, the team loses.
 - Someone who signs out before the duel opens, or whose game never gets there, is replaced by the computer too.
 - It gives a duel's BP (not when accounts played from one place face each other) but no win or loss, title or ranking. It can't be
-  watched and leaves no replay. Destiny Draw is off in it.
+  watched and leaves no replay. [Destiny Draw](#destiny-draw) works in it when the server has it on.
 - Each game can draw only its own player and the leader of the other team: the other two show a silhouette and have
   no cut-ins.
 

@@ -36,6 +36,12 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **One against two.** Leave a seat empty and one duelist takes on a team, with twice the Life Points.
 - In a tag duel among people you see your own hand, never your partner's, and talk in the Partner and Opponents tabs. Someone who leaves is played
   by the computer. It gives BP and leaves your record and ranking as they are.
+- **Destiny Draw in tag duels with friends.** With the setting on, each of you has your own, once per duel: your own Destiny
+  cards, at your own turns. The three others see only the card's back.
+- **Fixed: Destiny Draw in a tag duel against computers** looked in your partner's Deck instead of yours when your team went
+  second.
+- **Fixed: a game opened directly just as your own server was stopping** could be refused at sign-in, although the server had
+  started again.
 - **Destiny Draw has its moment.** The duel darkens, your card rises in a gold glow and turns over, then goes to your hand. Your
   opponent sees only its back. A click skips it, and Settings → Game → Destiny Draw animation turns it off.
 
