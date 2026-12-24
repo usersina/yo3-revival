@@ -22,10 +22,14 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Send a Present.** Click a player's name, then **Send a Present** in their Player Information: pick cards of yours, add BP and
   a message, and confirm. They get a D-Mail and open it from the map. `gift` in the chat does the same, also for a friend who
   is away. Up to 20 cards and 2,000 BP a day, not between accounts played from one place. Hosts: `presents` turns them off.
-- **Tag duels with friends.** Two against two, all four of you people, or fewer with the computer in the empty seats. In the
-  chat, `!tagduel with NAME` asks a partner and `!tagduel against NAME` an opponent, a player or a character; once everyone has joined, all of you
-  open Duel and choose Auto Duel. You see your own hand, never your partner's, and talk in the Partner and Opponent
-  tabs. Someone who leaves is played by the computer. It gives BP and leaves your record and ranking as they are.
+- **Tag duels with friends, in a lobby of their own.** Open it from the map's Tag Duel hexagon or from Duel → Tag Duel, which
+  lists the open ones. Everyone sees the four seats: click an empty one to move there, or a player to ask them to swap.
+  The host adds computers, sets their level by clicking their stars, takes them out again, and invites players
+  with Invite to Tag Duel in their Player Information. When everyone is ready the duel starts, and you all come back to the
+  lobby after it. Two people, three or four can play. The chat's `!tagduel` does it too.
+- **One against two.** Leave a seat empty and one duelist takes on a team, with twice the Life Points.
+- In a tag duel among people you see your own hand, never your partner's, and talk in the Partner and Opponent tabs. Someone who leaves is played
+  by the computer. It gives BP and leaves your record and ranking as they are.
 - **Destiny Draw has its moment.** The duel darkens, your card rises in a gold glow and turns over, then goes to your hand. Your
   opponent sees only its back. A click skips it, and Settings → Game → Destiny Draw animation turns it off.
 

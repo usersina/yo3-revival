@@ -362,31 +362,44 @@ Aa lit, the name has to contain exactly what you typed (capitals aside).
 
 ## Tag Duels
 
-Team up with a computer partner against two computer opponents. On the map, click **Tag Duel**, the hexagon at the top
-right of the map.
+Two teams share a field and Life Points, and partners take turns with their own hand, Deck and Extra Deck. Any seat can be
+a person or a computer, and one duelist can take on two: whoever is alone starts with twice the Life Points.
 
-1. Click a box to choose who sits there: your partner (below you) and the 1st and 2nd opponent on the right. The list of
-   characters comes up; click one. Your own deck is chosen later, as in any duel.
-2. Click a computer's deck name to see its three decks with their cards (point at a card to read it on the left), pick one
-   and press OK.
-3. Press **Duel** once all three boxes are filled. You go to Kaiba Corporation, where both opponents stand together, then
-   choose your deck and play rock–paper–scissors.
+**Open the lobby** with the **Tag Duel** hexagon at the top right of the map, or with the menu bar's **Duel** button, then
+**Tag Duel**, which also lists the open tag duels you can join. The player list and the chat fold to their tabs while the
+lobby is open: click a tab's window button to open them over it.
 
-In the duel, each team plays with its first duelist's cards on its first turn; after that, at each of its turns the
-partner takes over with their own hand, Deck and Extra Deck, the field and Life Points shared, and the portrait and name
-change with them. Your team is remembered for next time. If the chat window covers the Duel button, fold it with its
-button at the bottom right.
+In the lobby everyone sees the four seats, Blue on the left and Red on the right, with who plays first in each team:
 
-### Tag duels with friends
+- **Change seats:** click an empty seat to move there. Point at a taken seat and its buttons come up: the arrows swap places, at once
+  with a computer, while a player is asked first and accepts or refuses.
+- **Add a computer** (the **HOST**, who opened the lobby): click the robot with the plus on an empty seat and choose a character. Point at
+  a computer's seat for the buttons that choose another character or remove it. A player can be taken out the same way.
+- **A computer's strength** (host): every character has three levels, each with its own deck. Click the stars beside them, or
+  their deck's name to see the three decks with their cards. A higher level's deck is stronger.
+- **Invite a player** (host): open the player list, click a name and choose **Invite to Tag Duel** in their Player Information. They get
+  a question wherever they are on the map, for two minutes; the duel waits for their answer. Without a lobby of your own this opens one.
+- **Open or by invitation** (host): click the lock or globe under the title. An open lobby is listed for everyone.
+- **Your deck and the banlist:** click your deck's name. The host's banlist, chosen there, counts for all.
 
-Two, three or four people can play one tag duel. You put it together in the chat:
+Everyone but the host presses **Ready**; the line above the button says who the duel waits for. The host then presses **Start Tag
+Duel**: with three or four seats taken, at least one on each side. Each duelist picks a deck and the first of each team plays
+rock–paper–scissors. Afterwards you are all back in the lobby for the next one. If the host leaves, another player leads it.
+
+Alone with three computers you play at Kaiba Corporation, where both opponents stand together. There is no time limit when you are
+the only person in the duel; with two or more, each team has a duel's usual time.
+
+### Tag duels from the chat
+
+The chat's commands make the same tag duels:
 
 1. One of you types `!tagduel with NAME` to ask a partner, and `!tagduel against NAME` for each opponent (up to two).
    NAME can also be a character: `!tagduel against Seto Kaiba 2` seats Kaiba with his level 2 deck.
 2. Whoever was asked types `!tagduel yes` (or `no`) within two minutes. Everyone sees the teams as they fill.
 3. With fewer than four people, the one who asked types `!tagduel start`: the computer takes the empty seats.
-4. All of you open **Duel**, choose **Auto Duel** and confirm. The duel starts a moment after the last one, and each
-   picks a deck. The first of each team plays rock–paper–scissors for both.
+4. All of you open **Duel**, choose **Auto Duel** and confirm. The duel starts a moment after the last one.
+
+### Playing with friends
 
 The turns go round the table: a duelist of one team, one of the other, then their partners. Only the one whose turn it is on your team
 plays and answers for the team. You see your own hand; your partner's is card backs, also to you, and so is their Deck.
@@ -438,7 +451,7 @@ Anything else, such as `!lol`, is ordinary chat.
 | `deck` or `deck NAME` | Why a deck can't duel: `deck` checks each of your decks against your banlist and the cards you hold (one line each), `deck NAME` lists every problem of one ("Pot of Greed is Forbidden in Season 16.", "Mirror Force: 2 copies, but Season 16 allows 1.", "The Main Deck has 38 cards: it needs 40 to 60.", "You hold 1 Blue-Eyes White Dragon but the deck has 3.", or for a format's list "Chiron the Mage isn't one of OCG 2004-03-01's cards."). Select Deck's "Invalid Deck" and "There are no valid Decks available." never say why; saving a deck that can't duel in Edit Deck also says it in the chat, and so does a deck the server refuses when a duel starts. |
 | `recipes` or `recipes NAME` | Lists the theme deck recipes the shop's shelf can't show, or buys one for the structure decks' price: the recipe on Load Deck's Official tab and its cards, as a present you open from the map. |
 | `gift PLAYER CARD [x2] [500bp] [: message]` | Sends a player cards of yours, BP or both, online or not: `gift Yugi Kuriboh x2 : for your deck`. It says what would go; `gift yes` within a minute sends it, `gift no` doesn't |
-| `tagduel with NAME`, `tagduel against NAME` | Asks a player to a [tag duel with friends](#tag-duels-with-friends), as your partner or your opponent. `tagduel yes` or `no` answers, `tagduel start` gives the empty seats to the computer, `tagduel leave` leaves it, and `tagduel` alone shows the teams and who isn't ready. `td` is short for it. |
+| `tagduel with NAME`, `tagduel against NAME` | Asks a player to a [tag duel with friends](#tag-duels-from-the-chat), as your partner or your opponent. `tagduel yes` or `no` answers, `tagduel start` gives the empty seats to the computer, `tagduel leave` leaves it, and `tagduel` alone shows the teams and who isn't ready. `td` is short for it. |
 | `flag` or `flag CODE` | Shows or chooses the country flag other players see next to your name, by its two-letter code: `flag BR` for Brazil, `flag US`, `flag FR`. The game has no setting for it, so it follows your game's language until you choose (Spanish gives Spain's flag). Other players see it at once; your own game shows it from your next login. `flag auto` goes back to your game's language. Only flags the game has can be chosen; your host can also set it. |
 | `tag CARD TAG`, `untag CARD [TAG]`, `tags` | Tags one of your cards: `destiny`, `ace`, `trump`, or Edit Deck's `a` to `d` (Tag A–D), several on one card: `tag dark magician ace`. **Ace** is one monster and **Trump** one card: tagging another moves it. `tag CARD` alone says which tags a card has, `untag CARD` takes them all off, `tags` lists every tagged card you own. The server keeps them, so they follow you to another PC; a card you give away loses its tags. In Edit Deck, right-click a card in the Trunk or your deck to tag it there instead: the game's Tag dialog opens with the card's tags ticked, and the card info panel lists a card's tags. In duels your **Ace** plays your character's ace moments (its own summon, its attack line, a surprise when it leaves the field) and your **Trump** its trump card moment, for you and for your opponent, from your next duel on. Your **Destiny** cards are what [Destiny Draw](#destiny-draw) draws, when the host has it on. |
 | `hints on` or `hints off` | The duel's chat says what to click ("Click the lit cards one at a time…", "Picked X from the Graveyard…") only when you turn hints on; they are off by default, and an option list's texts and a shown Deck always show. `hints` alone says which you have. The server keeps it for your account and it applies from your next duel. |

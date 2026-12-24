@@ -18,6 +18,7 @@ export, see [AGENTS.md](https://github.com/usersina/yo3-revival/blob/main/AGENTS
     - [Native duel observer](#native-duel-observer)
     - [A side's hand, open or closed](#a-sides-hand-open-or-closed)
     - [Tag duels: the Hall and Kaiba Corporation](#tag-duels-the-hall-and-kaiba-corporation)
+    - [The tag duel lobby](#the-tag-duel-lobby)
     - [The patcher](#the-patcher)
   - [The field tracer](#the-field-tracer)
   - [The UI probe](#the-ui-probe)
@@ -1053,6 +1054,25 @@ partner a step behind on the right at (16, 0, 35) (the leader's model stands at 
 janken but our model isn't: its node would stay in the 3D scene every duel cut-in draws. At the janken
 (`call("Janken.beginScene")`) the DLL takes it out as the game takes a model's node out when it changes character
 (`0x4E4640`: node `+0x40`, `+0x44`, then the model forgets it) and puts the leader's back at the origin.
+
+### The tag duel lobby
+
+What the lobby (`tools/mod/tag-lobby.h`, `tag-hall.h`, #97) uses of the client; read and checked live 2026-12-24.
+
+- **Taking a match without the Auto Duel window.** DuelMatchingAgent (registry key `0xFFFFD8F7`; `+0x2C` its step, `+0x60` the match
+  type, `+0x64` its result) is begun by `0x4A0B50` (ESI the agent, EBX the mode 2, one argument) as `decideAuto` (`0x49DF50`) does,
+  and put at once on its last wait, `0x4A2D30`, which takes the push `0x1978` whenever it comes. Its steps before that (deck check,
+  `0x1784`, `0x1798`) are the server's in the lobby. A start that is off ends it as its own failures do (`0x4A35F0`) without their
+  message; `0x4A0DB0` (EAX the agent) lights or greys the menu bar's Duel button.
+- **The Duel Menu's button.** DuelMenu's FxDelegateHandler is vtable `0x7A88CC`, slot 1 (`0x49D8F0`) its Accept, wrapped for
+  `YO3TagOpen` and `YO3TagMenu`; the button is a script the launcher adds to a copy of `duel_kind_menu.swf`.
+- **Folding the native windows.** The info window's movie folds with `_root.infwin.oc_btn.WinClose2()` and opens with `WinOpen2()`
+  (`_root.winopen` says which, `_root.infwin._y` its top). The chat's is `_root.ChatWindowMove(n)`, `_root.win_mode` 0 folded, 1 open, 2
+  tall. The map's own start after a duel opens the info window, before or after the lobby is up.
+- **Hover under another movie.** A movie gets no mouse moves while the pointer is on one above it, so a hover would stay lit: the DLL
+  hands the lobby the pointer's place in the game's frame.
+- **Player Information's window** names its player in `strPlayerName`; Invite to Tag Duel takes the first of its buttons (`btn0` to
+  `btn7`) the game leaves hidden, before Send a Present (`flash/present-send`).
 
 ### The tag swap's slide (#97, phase 2)
 
