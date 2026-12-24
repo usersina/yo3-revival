@@ -73,7 +73,10 @@ static void diag_language(void) {
 
 static void *(__fastcall *diag_movie_original)(void *loader, void *unused, const char *path, unsigned flags, void *third);
 static LONG diag_movies;
+/* Told each movie file the game is about to load, by who keeps a movie of it (tag-hall.h's icons). */
+static void (*diag_movie_loading)(const char *path);
 static void *__fastcall diag_movie(void *loader, void *unused, const char *path, unsigned flags, void *third) {
+    if (diag_movie_loading && path) diag_movie_loading(path);
     void *movie = diag_movie_original(loader, unused, path, flags, third);
     LONG n = InterlockedIncrement(&diag_movies);
     if (n <= 400 || !movie) mod_log("[YO3 MOD] flash: %s %s", path && *path ? path : "(no path)", movie ? "loaded" : "FAILED to load");

@@ -1037,7 +1037,11 @@ leaves the card showing unless they are put back. `0x452140` is the sleeve (setP
 
 **The Premium Duelist emblem** at the map's top left is `info_icon.swf` (its `mcdp` icon; a click calls `premHelp`),
 with the mail and trade notices. The game invokes `enableIcon(0, …)` on it at sign-in, which is how the DLL finds its
-movie.
+movie. Each frame it places its icons by `posx`/`posy`: the emblem's slot 0 at (16, 20), the waiting notices from (65, 20)
+on, 49 px apart, five to a row (the second row at y 67). The tag duel lobby's title plate starts there, so the DLL writes
+slots 1-10 to one row from x 380 while the lobby is up (`tag_notices_place`).
+Each map loads its own `info_icon.swf`, and after a duel the lobby opens before the game hands the new one an icon: the DLL
+forgets the old movie as the new file loads (2026-12-24: a crash writing to the freed one).
 
 **Kaiba Corporation's 3D model.** SelectNpcScene is registry key `0xFFFFD902` (-9982). Its constructor makes the model
 at `0x4BD22F`: `new effect::CutinForNPC` (0xF4 bytes, `0x6D67C4`), constructor `0x4E3B90` (stdcall

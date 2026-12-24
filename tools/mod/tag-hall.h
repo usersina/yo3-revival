@@ -44,8 +44,16 @@ static void *tag_info_movie;
 static void *tag_chat_movie;          /* the chat window's (chatwindow_00.swf) */
 /* The icons' movie (info_icon.swf: the Premium Duelist emblem and its frame over the map's top left corner, then the
  * mail and trade notices), which the game hands enableIcon at sign-in: hidden under the team screen's Select Deck,
- * whose title it would cover (the game's own Select Deck is a screen of its own, without it). */
+ * whose title it would cover (the game's own Select Deck is a screen of its own, without it). Each map has its own: the
+ * last one's is forgotten as the next map's loads, and that one is known once the game hands it an icon, which after a
+ * duel is later than the lobby opening again (live: a crash writing to the freed one). */
 static void *tag_icon_movie;
+static int tag_notices_lobby;
+static void tag_notices_place(int lobby);
+static void (*diag_movie_loading)(const char *path); /* diagnostics.h, included later */
+static void tag_icons_loading(const char *path) {
+    if(strstr(path,"info_icon.swf")) tag_icon_movie=NULL;
+}
 
 /* After an invoke (duel-numbers.h's hook): the map's sisetuStart loads the hall into the map, once per map movie. */
 static BYTE *tag_card_window(void);
@@ -421,7 +429,10 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
         if(movie==tag_cockpit_movie && (tag_fold_info || (tag_fold_chat && !tag_frame_600))) { tag_unfold(1); starter_log("[YO3 MOD] tag lobby: the duel is on: the info window and chat as before\r\n"); }
         if(movie==tag_cockpit_movie) duel_thinking_glow((unsigned)((const GfxValue *)args)[1].v.number);
     }
-    if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
+    if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon")) && tag_icon_movie!=movie) {
+        tag_icon_movie=movie;
+        if(tag_notices_lobby) tag_notices_place(1);
+    }
     if(method && !strcmp(method,"setSpeech") && tag_talk_partner) { tag_partner_model(tag_talk_partner); tag_talk_partner=0; }
     /* Kaiba Corporation's host greets: a pending tag duel skips him (kaiba-tag's yo3TagSkipHost). */
     if(method && !strcmp(method,"showAkutsu") && tag_pending_leader) gfx_invoke(movie,"_root.yo3TagSkipHost",NULL,0);
@@ -707,6 +718,21 @@ static int tag_fold_info, tag_fold_chat;
 #define TAG_FOLD_LATE_MS 6000
 static DWORD tag_shown_at;
 static int tag_shown, tag_fold_done;
+/* The waiting notices (mail, trade, events) stand in slots after the Premium Duelist emblem, the first five in its row
+ * (info_icon.swf's posx/posy, read each frame): the lobby's title plate and Back are there, so while it is up they
+ * stand in one row right of Back, up to the clock. Slot 0, the emblem's, stays. */
+static void tag_notices_place(int lobby) {
+    static const short x[]={65,114,163,212,16,65,114,163,212,261};
+    tag_notices_lobby=lobby;
+    if(!tag_icon_movie) return;
+    for(int i=0;i<10;++i) {
+        char path[24];
+        wsprintfA(path,"_root.posx.%d",i+1);
+        gfx_set(tag_icon_movie,path,gfx_num(lobby ? 380+49*i : x[i]));
+        wsprintfA(path,"_root.posy.%d",i+1);
+        gfx_set(tag_icon_movie,path,gfx_num(lobby || i<4 ? 20 : 67));
+    }
+}
 static void tag_fold_late(void) {
     if(!tag_shown) return;
     DWORD since=GetTickCount()-tag_shown_at;
@@ -720,6 +746,8 @@ static void tag_unfold(int duel) {
     int info=tag_fold_info, chat=duel && tag_frame_600 ? 0 : tag_fold_chat;
     double mode=0;
     tag_shown=0; tag_fold_info=0;
+    /* At a duel's start the map and its icons are gone. */
+    if(duel) { tag_icon_movie=NULL; tag_notices_lobby=0; } else tag_notices_place(0);
     if(!duel || !tag_frame_600) tag_fold_chat=0;
     if(info) tag_info_fold(0);
     if(chat && tag_chat_movie && gfx_number(tag_chat_movie,"_root.win_mode",&mode) && mode==0) {
@@ -737,6 +765,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *
         tag_frame_600=gfx_number(*(void **)(params+0x14),"_root.bg_menu._y",&menu) && menu==38;
         tag_shown=1; tag_fold_done=0; tag_shown_at=GetTickCount();
         tag_fold_late();
+        tag_notices_place(1);
         if(mode>0) { tag_fold_chat=(int)mode; GfxValue to=gfx_num(0); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
         return;
     }
@@ -876,6 +905,7 @@ static int tag_hall_install(void) {
     if(!VirtualProtect(slot,sizeof *slot,PAGE_READWRITE,&previous)) return 0;
     *slot=(DWORD)(uintptr_t)tag_hall_accept;
     VirtualProtect(slot,sizeof *slot,previous,&previous);
+    diag_movie_loading=tag_icons_loading;
     yo3_invoke_after=tag_hall_after_invoke;
     tag_partner_end_hook=tag_partner_end;
     tag_cutin_install();

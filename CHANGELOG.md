@@ -17,6 +17,9 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **The first Play on a new PC no longer prepares the new cards twice.** The launcher made the game's files for a server
   without Revival Season, so the first Play made them all again while you waited (about two minutes on a slow PC).
+- **PLAY always answers on Windows.** With the pointer left where it was while the game opened and closed over the launcher,
+  clicks did nothing until the mouse moved.
+- **The tag duel lobby's title stays clear.** New mail and other notices covered it; they now stand right of Back.
 
 ## v0.1.74 (2026-12-24)
 
