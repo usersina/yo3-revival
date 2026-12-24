@@ -532,7 +532,9 @@ its own (`llm_voice::NpcChat`) that the session lends the hub: a model call must
 tab otherwise (`tabNameArray[6]`). The Team slot can't serve: the game keeps bit 5 for the player's real team and clears
 it again (live: the bit was set, and no tab was drawn). The DLL opens it at the duel's first tag marker (`0x5F2`). Each
 scene update, it names the last tab "Partner" and sets its rollover help, because the movie renames its tabs at every
-redraw. The tab sends `{chat_str, chat_type: 5, to_id: 0}` (live). In an NPC duel the server echoes it with chat type 5
+redraw. The tab sends `{chat_str, chat_type: 5, to_id: 0}` (live), and only while the window's `+0x110` is 0 or more
+(`0x439F0D`): Auto Duel's `0x1785` sets it (`0x435B27`, its `event_id`), a duel started from the lobby has none, so the
+DLL sets 0 with the tab and -1 again at its end (Enter did nothing there, live 2026-12-24). In an NPC duel the server echoes it with chat type 5
 (`banter::PARTNER_CHAT`). It reaches the player's partner's chat (`npc_partner_chats`, `Hub::partner_said`, an
 `NpcChat::as_partner` whose model is told it is the player's partner), whose answers come back with chat type 5. On the
 NPC side, whoever plays now speaks: the leader's partner has its own lines (`Mind::tag_banter`, watching the same
@@ -3229,6 +3231,7 @@ of `|`-separated words, names cleaned of both separators. The room is the same a
 | Asked | Meaning |
 | --- | --- |
 | `hello`, `here` | the map is up; the lobby is open (every 5 s: 13 s without it is away) |
+| `gone` | one person's duel against three computers starts (the client's own): away at once. A lobby all of whose people are away isn't listed or joined |
 | `list`, `new\|OPEN`, `join\|ROOM`, `leave`, `answer\|yes` or `no` | the open tag duels; a lobby of one's own (`new\|0` with the hall's saved team); in, out; an invitation's answer |
 | `sit\|SEAT`, `swap\|yes` or `no` | take an empty or a computer's seat, or ask its person to swap (again: take it back); the answer |
 | `deck\|DECK`, `ready\|0` or `1\|DECK` | the deck chosen; ready with it (checked against the lobby's banlist) |

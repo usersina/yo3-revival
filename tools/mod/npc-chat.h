@@ -39,6 +39,10 @@ static void *npc_chat_window;   /* the window whose Opponent tab we opened, unti
 static void *npc_chat_scene;    /* the duel scene it was opened for */
 static DWORD npc_chat_seen;     /* when a duel scene last updated */
 #define YO3_CHAT_PARTNER_ID 0x10c
+/* The fifth slot's lines go only to an id of 0 or more here (0x439F0D). Auto Duel's join sets it (0x435B27: 0x1785's
+ * event_id); a tag duel started from the lobby has no such join, so Enter did nothing in the Partner tab (live 2026-12-24). */
+#define YO3_CHAT_EVENT_ID 0x110
+static int npc_chat_event_ours; /* that id was unset and is ours while the partners' tab is open */
 #define YO3_CHAT_COLOUR_AT 0x435dfdu
 
 /* The colour patch's stub: called with the colour in ebx, it keeps the replaced two instructions. */
@@ -82,6 +86,12 @@ static void *npc_chat_movie(void *window) {
     BYTE *view=holder?*(BYTE **)(holder+0x48):NULL;
     return view?*(void **)(view+4):NULL;
 }
+static void npc_chat_partners_close(void *window) {
+    npc_chat_partners=0;
+    npc_chat_tab(window,YO3_CHAT_TAB_PARTNERS,0);
+    if(npc_chat_event_ours) *(int *)((BYTE *)window+YO3_CHAT_EVENT_ID)=-1;
+    npc_chat_event_ours=0;
+}
 static void npc_chat_name_partners(void) {
     void *movie=npc_chat_movie(npc_chat_window);
     double tabs;
@@ -101,6 +111,8 @@ void npc_chat_partner_tab(void *scene) {
     if(npc_chat_partners || !npc_chat_window || scene!=npc_chat_scene || tag_replaying()) return;
     npc_chat_tab(npc_chat_window,YO3_CHAT_TAB_PARTNERS,1);
     npc_chat_partners=1;
+    int *event=(int *)((BYTE *)npc_chat_window+YO3_CHAT_EVENT_ID);
+    if(*event<0) { *event=0; npc_chat_event_ours=1; }
     starter_log("[YO3 MOD] npc chat: the partners' tab\r\n");
 }
 
@@ -133,8 +145,7 @@ void npc_chat_frame(void *scene) {
  * once no duel scene has updated for a while. A scene that only stalled opens it again at its next tag marker. */
 void npc_chat_event(void *window) {
     if(!npc_chat_partners || window!=npc_chat_window || !yo3_npc_chat_over(GetTickCount(),npc_chat_seen)) return;
-    npc_chat_partners=0;
-    npc_chat_tab(window,YO3_CHAT_TAB_PARTNERS,0);
+    npc_chat_partners_close(window);
     starter_log("[YO3 MOD] npc chat: the partners' tab closed\r\n");
 }
 
@@ -146,7 +157,6 @@ void npc_chat_reset(void *window) {
     npc_chat_scene=NULL;
     *(int *)((BYTE *)window+YO3_CHAT_PARTNER_ID)=-1;
     npc_chat_tab(window,YO3_CHAT_TAB_OPPONENT,0);
-    if(npc_chat_partners) npc_chat_tab(window,YO3_CHAT_TAB_PARTNERS,0);
-    npc_chat_partners=0;
+    if(npc_chat_partners) npc_chat_partners_close(window);
 }
 #endif
