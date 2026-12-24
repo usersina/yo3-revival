@@ -382,7 +382,7 @@ impl FrontSession {
         let team = match word.to_ascii_lowercase().as_str() {
             "yes" => return self.hub().tag_answer((me.0, &me.1), true),
             "no" => return self.hub().tag_answer((me.0, &me.1), false),
-            "start" => return self.hub().tag_fill(me.0),
+            "start" => { let world = self.world.clone(); return self.hub().tag_fill(&world, me.0) }
             "leave" => return vec![if self.hub().leave_tag_room(me.0) { "You left the tag duel." } else { "You are in no tag duel." }.into()],
             "with" => Some(0),
             "against" => Some(1),
@@ -733,7 +733,7 @@ impl FrontSession {
 
     /// The player named `name` (ignoring case): their id and their name as spelled. Among the saved players, else
     /// online ones.
-    fn player_named(&self, name: &str) -> Option<(u32, String)> {
+    pub(super) fn player_named(&self, name: &str) -> Option<(u32, String)> {
         let name = name.trim();
         if name.is_empty() { return None }
         if let Some(d) = &self.directory && let Some((id, _, spelled)) = d.locked().player_named(name) { return Some((id, spelled)) }

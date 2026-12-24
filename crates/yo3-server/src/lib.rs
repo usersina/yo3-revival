@@ -1017,7 +1017,7 @@ pub async fn start(cfg: Config) -> anyhow::Result<Running> {
                     hub.tick_matches(std::time::Instant::now());
                     hub.match_waiting();
                     hub.match_computers(&world);
-                    hub.start_tag_duels(&world, std::time::Instant::now());
+                    hub.start_tag_duels(std::time::Instant::now());
                     hub.tick_events(std::time::Instant::now());
                     hub.tick_official(chrono::Utc::now().timestamp());
                     hub.tick_championships(chrono::Utc::now().timestamp(), std::time::Instant::now());

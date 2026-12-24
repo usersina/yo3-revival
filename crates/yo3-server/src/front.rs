@@ -5,6 +5,7 @@
 mod champ;
 mod commands;
 pub mod presents;
+mod tag_lobby;
 mod tag_rooms;
 use crate::lock::Locked;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -31,6 +32,9 @@ pub const REVIVAL_BANLIST: u32 = 0x7A15;
 /// The game found no valid deck for a duel (Revival): `{regulation_id}` the banlist it checked against, sent by the
 /// connection DLL (tools/mod/banlist.h); the server explains in the chat.
 pub const REVIVAL_DECKCHECK: u32 = 0x7A16;
+/// The tag duel lobby (Revival, #97): `{tag}` lines of text between its screens (tools/mod/tag-lobby.h) and the server,
+/// both ways ([`tag_lobby`]).
+pub const REVIVAL_TAG: u32 = 0x7A19;
 /// `official_participate`'s code for a line that informs and lets the player in (the event's own banlist).
 const EVENT_BANLIST_NOTE: u32 = u32::MAX;
 pub const VERSION_VALID: u32 = 0x219F;
@@ -2660,6 +2664,7 @@ impl Hub {
         self.matches.remove(&duel_id);
         self.tables.remove(&duel_id);
         self.tag_tables.remove(&duel_id);
+        self.tag_lobby_again(duel_id);
         if !self.ended.contains(&duel_id) {
             self.ended.push_back(duel_id);
             if self.ended.len() > 4096 {
@@ -4168,6 +4173,7 @@ impl FrontSession {
             }
             // Edit Deck's Change Regulations confirmed (Revival, #77, the DLL's tools/mod/banlist.h): the account's own banlist
             // for its NPC duels. No reply; the chat says what changed.
+            REVIVAL_TAG => return self.tag_lobby(msg),
             REVIVAL_BANLIST => {
                 let id = msg.get("regulation_id").and_then(Value::as_u32).unwrap_or(0);
                 if !self.world.banlist_names().iter().any(|(known, _)| *known == id) || self.personal_regulation().unwrap_or(self.world.settings.now().login_regulation) == id {
@@ -4386,8 +4392,11 @@ impl FrontSession {
             // DuelMenu (0x49D310) opens with the number of players duelling, hosting a duel and waiting for an
             // automatic match (menu +0x58, +0x5C, +0x60).
             0x17FC => {
+                let me = self.player().player_id;
                 let hub = self.hub();
                 Message::reply(0x17FD)
+                    // The tag duels they could join, for the menu's Tag Duel button (the DLL's).
+                    .with("tag_open", Value::U32(hub.tag_open(me)))
                     .with("duel_playing", Value::U32(hub.matches.values().map(|m| m.players.len() as u32).sum()))
                     .with("duel_ready", Value::U32(hub.hosts.len() as u32))
                     .with("duel_auto", Value::U32(hub.waiting.len() as u32))

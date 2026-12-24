@@ -48,7 +48,7 @@ fn full_room() -> (Server, Vec<Client>) {
 fn start(server: &Server) { start_after(server, 3000) }
 
 fn start_after(server: &Server, ms: u64) {
-    server.hub.lock().unwrap().start_tag_duels(&server.world, Instant::now() + Duration::from_millis(ms))
+    server.hub.lock().unwrap().start_tag_duels(Instant::now() + Duration::from_millis(ms))
 }
 
 /// The match push: (duel id, the opponent shown).
@@ -105,8 +105,8 @@ fn cancelling_auto_duel_and_leaving_hold_the_duel() {
     start(&server);
     assert!(matched(&mut c[0]).is_none(), "a seat is empty");
     assert_eq!(say(&mut c[0], "tagduel leave"), ["You left the tag duel."]);
-    assert!(told(&mut c[1]).iter().any(|l| l == "Duelist 0's tag duel is off."));
-    assert_eq!(say(&mut c[1], "tagduel leave"), ["You are in no tag duel."]);
+    assert!(told(&mut c[1]).iter().any(|l| l.starts_with("Duelist 0 left. Duelist 1 leads the tag duel now.")));
+    assert_eq!(say(&mut c[1], "tagduel leave"), ["You left the tag duel."]);
     // The two still in Auto Duel wait there for an ordinary duel, and get one: before, they waited for nothing.
     server.hub.lock().unwrap().match_waiting();
     assert!(matched(&mut c[1]).is_some() && matched(&mut c[2]).is_some());

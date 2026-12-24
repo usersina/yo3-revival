@@ -243,6 +243,8 @@ where
             && !(who == "front" && id == 0x1F4F && m.get("duel_id").is_none())
             // An early rental return (issue #13) is answered by pushes.
             && !(who == "front" && id == crate::front::REVIVAL_RETURN)
+            // So are the tag duel lobby's words.
+            && !(who == "front" && id == crate::front::REVIVAL_TAG)
         {
             tracing::warn!("[{who}] UNHANDLED request {id:#x}");
         }
