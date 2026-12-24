@@ -138,7 +138,7 @@ def admin_command(argv):
     except Fail as error:
         print(f'scratch-server.py: {error}', file=sys.stderr)
         return 2
-    return subprocess.run([state['binary'], *argv, '--data-dir', str(directory / 'data')]).returncode
+    return subprocess.run([state['binary'], argv[0], '--data-dir', str(directory / 'data'), *argv[1:]]).returncode
 
 
 def exports(directory, profile):

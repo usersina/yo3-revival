@@ -81,7 +81,8 @@ class Checks(unittest.TestCase):
                 self.assertEqual(scratch.main(['dir', str(folder)]), 0)
             self.assertEqual(out.getvalue().strip(), str(folder))
             self.assertEqual(scratch.main(['admin', '--dir', str(folder), 'set', 'anime-cards', 'on']), 0)
-            self.assertEqual(Path(str(fake) + '.args').read_text(), f'set|anime-cards|on|--data-dir|{folder / "data"}')
+            self.assertEqual(Path(str(fake) + '.args').read_text(), f'set|--data-dir|{folder / "data"}|anime-cards|on',
+                             'before the words: `dev WHO COMMAND` takes all that follows as its command')
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(scratch.main(['admin', '--dir', str(folder)]), 2, 'no command')
                 self.assertEqual(scratch.main(['admin', '--dir', str(Path(d) / 'missing'), 'settings']), 2, 'no scratch server there')
