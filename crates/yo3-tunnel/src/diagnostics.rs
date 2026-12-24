@@ -337,6 +337,56 @@ pub fn prune(root: &Path, time: u64, max_bytes: u64, max_age: u64) -> io::Result
         } }
     Ok(())
 }
+
+/// A log line's severity, from its level word (`<time>  WARN message`, or Desktop's `<hh:mm:ss> WARN message`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level { Error, Warn, Info, Debug }
+pub fn level(line: &str) -> Option<Level> {
+    line.split_whitespace().take(4).find_map(|word| match word {
+        "ERROR" => Some(Level::Error), "WARN" => Some(Level::Warn), "INFO" => Some(Level::Info),
+        "DEBUG" | "TRACE" => Some(Level::Debug), _ => None,
+    })
+}
+
+/// Terminal colours by level: errors red and warnings yellow (the whole line, so they stand out), the level word of
+/// information green and of debugging lines blue.
+pub fn colorize(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 32);
+    for line in text.split_inclusive('\n') {
+        let (body, end) = line.strip_suffix('\n').map_or((line, ""), |b| (b, "\n"));
+        match level(body) {
+            Some(Level::Error) => out.push_str(&format!("\x1b[1;31m{body}\x1b[0m")),
+            Some(Level::Warn) => out.push_str(&format!("\x1b[33m{body}\x1b[0m")),
+            Some(found @ (Level::Info | Level::Debug)) => {
+                let word = if found == Level::Info { "INFO" } else if body.contains("DEBUG") { "DEBUG" } else { "TRACE" };
+                let code = if found == Level::Info { "32" } else { "34" };
+                out.push_str(&body.replacen(word, &format!("\x1b[{code}m{word}\x1b[0m"), 1));
+            }
+            None => out.push_str(body),
+        }
+        out.push_str(end);
+    }
+    out
+}
+
+/// Whether to colour console output: stdout is a terminal, `NO_COLOR` is unset, and (on Windows) the console accepts
+/// colour sequences, which it does once virtual-terminal processing is switched on here.
+pub fn console_color() -> bool {
+    use std::io::IsTerminal;
+    if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) || !std::io::stdout().is_terminal() { return false }
+    #[cfg(windows)] {
+        use windows_sys::Win32::System::Console::{ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, GetStdHandle, STD_OUTPUT_HANDLE, SetConsoleMode};
+        // SAFETY: plain console API calls on this process's own standard output handle.
+        unsafe {
+            let handle = GetStdHandle(STD_OUTPUT_HANDLE); let mut mode = 0;
+            if GetConsoleMode(handle, &mut mode) == 0 { return false }
+            return mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0 || SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
+        }
+    }
+    #[allow(unreachable_code, reason = "Windows returns from its own block above")]
+    true
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -426,53 +476,4 @@ mod tests {
         assert!(!p.join(format!("{id}.0000.log")).exists()); assert!(p.join("account.json").exists());
         let _ = std::fs::remove_dir_all(p);
     }
-}
-
-/// A log line's severity, from its level word (`<time>  WARN message`, or Desktop's `<hh:mm:ss> WARN message`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Level { Error, Warn, Info, Debug }
-pub fn level(line: &str) -> Option<Level> {
-    line.split_whitespace().take(4).find_map(|word| match word {
-        "ERROR" => Some(Level::Error), "WARN" => Some(Level::Warn), "INFO" => Some(Level::Info),
-        "DEBUG" | "TRACE" => Some(Level::Debug), _ => None,
-    })
-}
-
-/// Terminal colours by level: errors red and warnings yellow (the whole line, so they stand out), the level word of
-/// information green and of debugging lines blue.
-pub fn colorize(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 32);
-    for line in text.split_inclusive('\n') {
-        let (body, end) = line.strip_suffix('\n').map_or((line, ""), |b| (b, "\n"));
-        match level(body) {
-            Some(Level::Error) => out.push_str(&format!("\x1b[1;31m{body}\x1b[0m")),
-            Some(Level::Warn) => out.push_str(&format!("\x1b[33m{body}\x1b[0m")),
-            Some(found @ (Level::Info | Level::Debug)) => {
-                let word = if found == Level::Info { "INFO" } else if body.contains("DEBUG") { "DEBUG" } else { "TRACE" };
-                let code = if found == Level::Info { "32" } else { "34" };
-                out.push_str(&body.replacen(word, &format!("\x1b[{code}m{word}\x1b[0m"), 1));
-            }
-            None => out.push_str(body),
-        }
-        out.push_str(end);
-    }
-    out
-}
-
-/// Whether to colour console output: stdout is a terminal, `NO_COLOR` is unset, and (on Windows) the console accepts
-/// colour sequences, which it does once virtual-terminal processing is switched on here.
-pub fn console_color() -> bool {
-    use std::io::IsTerminal;
-    if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) || !std::io::stdout().is_terminal() { return false }
-    #[cfg(windows)] {
-        use windows_sys::Win32::System::Console::{ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, GetStdHandle, STD_OUTPUT_HANDLE, SetConsoleMode};
-        // SAFETY: plain console API calls on this process's own standard output handle.
-        unsafe {
-            let handle = GetStdHandle(STD_OUTPUT_HANDLE); let mut mode = 0;
-            if GetConsoleMode(handle, &mut mode) == 0 { return false }
-            return mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0 || SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
-        }
-    }
-    #[allow(unreachable_code, reason = "Windows returns from its own block above")]
-    true
 }
