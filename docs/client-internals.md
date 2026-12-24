@@ -16,6 +16,7 @@ export, see [AGENTS.md](https://github.com/usersina/yo3-revival/blob/main/AGENTS
     - [Editor saves reach the server](#editor-saves-reach-the-server)
     - [What else runs in the game (#68)](#what-else-runs-in-the-game-68)
     - [Native duel observer](#native-duel-observer)
+    - [A side's hand, open or closed](#a-sides-hand-open-or-closed)
     - [Tag duels: the Hall and Kaiba Corporation](#tag-duels-the-hall-and-kaiba-corporation)
     - [The patcher](#the-patcher)
   - [The field tracer](#the-field-tracer)
@@ -938,6 +939,16 @@ diagnostic ZIP scopes. Busy state waits at most 15 seconds; failures and superse
 The schema and comparison limits are in [the protocol](protocol.md#duel-connection). The reader fixture mutates
 visibility, LP, stats, counters, busy flags and invalid pointers, and asserts that its reads never change memory.
 
+### A side's hand, open or closed
+
+MainGamen (`*0x82D2BC`) `+0x830 + side * 0x2C` says whether the player sees that side's cards. The duel's setup sets it
+once (`0x515790`): 1 for the player's own side, 0 for the opponent's (both 0 when `+0x8B8` is 5, both 1 when it is 6). A hand card is textured by it
+(`0x4FB220`, mode 2: the back when the flag is 0 and the card isn't face up, bit `0x4000` of `+0x82`; else its face, white
+without a row), and `0x4FB7B0` (is this card seen), the moves (`0x4FF000`, `0x5000E0`) and the hover panel (`0x50B9C0`) read
+it too. The connection DLL changes side 0's in a tag duel among people, closed while the partner's cards are in play
+(`tag_hand_open`). The team's Set cards still read in the panel then: `seen-cards.h` shows any face-down card that has a row.
+Live 2026-12-24.
+
 ### Tag duels: the Hall and Kaiba Corporation
 
 What the Tag Duel Hall (#97) uses of the client, found 2026-11-30 to 2026-12-01; the requests and the server's side are in
@@ -1098,6 +1109,8 @@ the player's side that is also what keeps it safe: other code reads the player b
 `0x4F818D`) and the opponent's lines name it ("@@s"), and none of that sees the partner. The player's partner gets
 the NPC cut-in background (`cutin_bg_npc%02d`) and the frequency option stays `my_effect`. Any NPC id works, custom
 ones too. Checked live (2026-12-01): Joey's turns play his model, motions and lines, Mai's on the player's side hers.
+A partner without a model (a person) has no cut-in: the hook returns 0, `0x505EA0`'s own answer for one the frequency
+option skips (`0x50612D`).
 **An idle partner is put away.** The duel's cut-ins draw every model of DuelManager's scene whatever its state (the stock
 models hide themselves between cut-ins), so a partner made in the setup stood in its first posture (`+0x58(0x12)`) in
 every cut-in, stiff beside the performing model: Joey behind each of Kaiba's cut-ins and, in his own, a second Joey

@@ -3193,6 +3193,35 @@ name goes to the cockpit movie's `_root.playerName<side>` (a server text, `dialo
 portrait shows who waits (their face through `img://`). Status **confirmed** (live: the partner's portrait, name and
 cards at each swap; no page fault).
 
+**Tag duels among people** (`front/tag_rooms.rs`, `tag_table.rs`; all of it **ours**, live 2026-12-24 with four headless
+clients, and with two people and two computers). The client has no request for a duel of four, so the pieces it has are
+reused:
+
+- *The room* is the chat's `tagduel` command. Each of its people then waits in Auto Duel (`0x1798` → `0x1799`), and the
+  server sends each one `0x1978` with the same `duel_id`, the other team's leader as `vsPlayerData` and the host's
+  banlist as the rule's `regulation_id`. The push waits until everyone has been in Auto Duel for 2 s: a client that got it
+  170 ms after its `0x1799` hadn't made its waiting window (`0x4A1D10`) yet and stayed on "Waiting for opponent" (live).
+- *The table*: four `0x200A` connections, one rules engine. Each client is player 0 of its own view (`Translator::tag_player`),
+  its side's cards in play its own or its partner's. Every client's part goes out under the table's lock, so the four
+  see the same order. A character leading a team has an `npc_id` and `npc_name` in `vsPlayerData` (`0x51BF90` picks the NPC
+  loader `0x51C4F0` by it): its own portrait, faces and cut-ins instead of the plain avatar's (live). Prompts go only to the one whose cards are in play, and only their
+  answers count. The leaders play the janken; the partners' clients wait on its screen and get the whole of it (1500–1503)
+  once the order is chosen, as a spectator's does.
+- *A partner's cards*: their hand, Deck and Extra Deck get card table entries without a row, like an opponent's. The
+  client drew such a hand white, since a hand's face is its side's flag (MainGamen `+0x830 + side * 0x2C`,
+  [client internals](client-internals.md#a-sides-hand-open-or-closed)). So `0x5F2`'s face carries `0x20000` (that side's hand is closed), and
+  `0x5F4` a third value at phase 0 (1 the hand coming in is open, 2 closed, 0 as before).
+- *Portraits*: a client renders its own avatar and the matched opponent's only. Face slot `0xFFE`
+  (`tag_table::PLAYER_FACE`) is a person: our silhouette (`data/gfx/yo3_person-yours.png`, `-opponent`), and no cut-in.
+- *Leaving*: the duel connection closing hands that seat to the duel bot. A team with nobody left loses (reason 14).
+  Someone who never comes is replaced after `NO_SHOW` (90 s), or 10 s if they signed out; a game that arrives after that
+  gets its duel's end at once and goes back to the map. If all the people are gone before it begins, the duel is off.
+- *Surrender* (the Deck's menu, on one's own turn) waits for a partner who is still there to surrender too: the prompt
+  comes again and both are told in the chat.
+- *Clocks*: a team's, as a duelist's in a duel of two; a time-out (reason 11) loses for both partners.
+- *Chat*: type 5 (Partner tab) goes to the partner, type 4 (Opponent tab) to both opponents.
+- *The end*: `0x2009` as after a duel against the computer, so nothing is written to records; BP by `shop::duel_bp`.
+
 **The Tag Duel Hall's routes** go over the launcher's relay (TLS role Http, `/session/<cookie>/web/tag/...`,
 `transport.rs`), answered as plain lines (ActionScript 2 has no JSON; `|` and line ends are taken out of names).
 Status **confirmed** (unit tests in `tag.rs`; live).

@@ -377,6 +377,32 @@ partner takes over with their own hand, Deck and Extra Deck, the field and Life 
 change with them. Your team is remembered for next time. If the chat window covers the Duel button, fold it with its
 button at the bottom right.
 
+### Tag duels with friends
+
+Two, three or four people can play one tag duel. You put it together in the chat:
+
+1. One of you types `!tagduel with NAME` to ask a partner, and `!tagduel against NAME` for each opponent (up to two).
+   NAME can also be a character: `!tagduel against Seto Kaiba 2` seats Kaiba with his level 2 deck.
+2. Whoever was asked types `!tagduel yes` (or `no`) within two minutes. Everyone sees the teams as they fill.
+3. With fewer than four people, the one who asked types `!tagduel start`: the computer takes the empty seats.
+4. All of you open **Duel**, choose **Auto Duel** and confirm. The duel starts a moment after the last one, and each
+   picks a deck. The first of each team plays rock–paper–scissors for both.
+
+The turns go round the table: a duelist of one team, one of the other, then their partners. Only the one whose turn it is on your team
+plays and answers for the team. You see your own hand; your partner's is card backs, also to you, and so is their Deck.
+The field, Graveyard and Life Points are the team's, and you can point at your team's Set cards to read them. Chat in
+the **Partner** tab reaches your partner only, the **Opponent** tab both opponents.
+
+- Someone who leaves or loses their connection is played by the computer to the end. A team with nobody left loses.
+- To surrender, both partners have to: one clicks their Deck and chooses Surrender on their turn, and the other does the same
+  on theirs. With a computer partner, or one who left, yours alone is enough.
+- The clocks are the team's; the total time is twice a normal duel's. If one of you runs out, the team loses.
+- Someone who signs out before the duel opens, or whose game never gets there, is replaced by the computer too.
+- It gives a duel's BP (not when accounts played from one place face each other) but no win or loss, title or ranking, though the
+  game's result screen shows a "+001". It can't be watched and leaves no replay. Destiny Draw is off in it.
+- Each game can draw only its own player and the leader of the other team: the other two show a silhouette and have
+  no cut-ins.
+
 ## Chatting
 
 The chat window at the bottom has a tab per place your lines go:
@@ -412,6 +438,7 @@ Anything else, such as `!lol`, is ordinary chat.
 | `deck` or `deck NAME` | Why a deck can't duel: `deck` checks each of your decks against your banlist and the cards you hold (one line each), `deck NAME` lists every problem of one ("Pot of Greed is Forbidden in Season 16.", "Mirror Force: 2 copies, but Season 16 allows 1.", "The Main Deck has 38 cards: it needs 40 to 60.", "You hold 1 Blue-Eyes White Dragon but the deck has 3.", or for a format's list "Chiron the Mage isn't one of OCG 2004-03-01's cards."). Select Deck's "Invalid Deck" and "There are no valid Decks available." never say why; saving a deck that can't duel in Edit Deck also says it in the chat, and so does a deck the server refuses when a duel starts. |
 | `recipes` or `recipes NAME` | Lists the theme deck recipes the shop's shelf can't show, or buys one for the structure decks' price: the recipe on Load Deck's Official tab and its cards, as a present you open from the map. |
 | `gift PLAYER CARD [x2] [500bp] [: message]` | Sends a player cards of yours, BP or both, online or not: `gift Yugi Kuriboh x2 : for your deck`. It says what would go; `gift yes` within a minute sends it, `gift no` doesn't |
+| `tagduel with NAME`, `tagduel against NAME` | Asks a player to a [tag duel with friends](#tag-duels-with-friends), as your partner or your opponent. `tagduel yes` or `no` answers, `tagduel start` gives the empty seats to the computer, `tagduel leave` leaves it, and `tagduel` alone shows the teams and who isn't ready. `td` is short for it. |
 | `flag` or `flag CODE` | Shows or chooses the country flag other players see next to your name, by its two-letter code: `flag BR` for Brazil, `flag US`, `flag FR`. The game has no setting for it, so it follows your game's language until you choose (Spanish gives Spain's flag). Other players see it at once; your own game shows it from your next login. `flag auto` goes back to your game's language. Only flags the game has can be chosen; your host can also set it. |
 | `tag CARD TAG`, `untag CARD [TAG]`, `tags` | Tags one of your cards: `destiny`, `ace`, `trump`, or Edit Deck's `a` to `d` (Tag A–D), several on one card: `tag dark magician ace`. **Ace** is one monster and **Trump** one card: tagging another moves it. `tag CARD` alone says which tags a card has, `untag CARD` takes them all off, `tags` lists every tagged card you own. The server keeps them, so they follow you to another PC; a card you give away loses its tags. In Edit Deck, right-click a card in the Trunk or your deck to tag it there instead: the game's Tag dialog opens with the card's tags ticked, and the card info panel lists a card's tags. In duels your **Ace** plays your character's ace moments (its own summon, its attack line, a surprise when it leaves the field) and your **Trump** its trump card moment, for you and for your opponent, from your next duel on. Your **Destiny** cards are what [Destiny Draw](#destiny-draw) draws, when the host has it on. |
 | `hints on` or `hints off` | The duel's chat says what to click ("Click the lit cards one at a time…", "Picked X from the Graveyard…") only when you turn hints on; they are off by default, and an option list's texts and a shown Deck always show. `hints` alone says which you have. The server keeps it for your account and it applies from your next duel. |

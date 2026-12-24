@@ -22,6 +22,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Send a Present.** Click a player's name, then **Send a Present** in their Player Information: pick cards of yours, add BP and
   a message, and confirm. They get a D-Mail and open it from the map. `gift` in the chat does the same, also for a friend who
   is away. Up to 20 cards and 2,000 BP a day, not between accounts played from one place. Hosts: `presents` turns them off.
+- **Tag duels with friends.** Two against two, all four of you people, or fewer with the computer in the empty seats. In the
+  chat, `!tagduel with NAME` asks a partner and `!tagduel against NAME` an opponent, a player or a character; once everyone has joined, all of you
+  open Duel and choose Auto Duel. You see your own hand, never your partner's, and talk in the Partner and Opponent
+  tabs. Someone who leaves is played by the computer. It gives BP and leaves your record and ranking as they are.
 - **Destiny Draw has its moment.** The duel darkens, your card rises in a gold glow and turns over, then goes to your hand. Your
   opponent sees only its back. A click skips it, and Settings → Game → Destiny Draw animation turns it off.
 

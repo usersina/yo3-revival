@@ -22,7 +22,7 @@ Revival is a private server and launcher for the game Konami closed in 2012, and
 - **Cards printed since**, starting with Shooting Quasar Dragon, and **the anime's cards** with their anime effects.
 - **New opponents** at Kaiba Corporation: Dartz and 33 more characters from the anime and its films, each with their
   own decks.
-- **Tag duels** against the computer, **Destiny Draw**, a **Championship**, official events and more.
+- **Tag duels** with friends or against the computer, **Destiny Draw**, a **Championship**, official events and more.
 
 All of it inside the original client, which you install yourself.
 
@@ -64,8 +64,7 @@ Antivirus warning? [Check the download and what to allow](docs/antivirus.md). So
 
 The next release, **v0.2.0**, is planned in one issue:
 [the v0.2.0 plan](https://github.com/usersina/yo3-revival/issues/111): one place to manage your own server and hosted
-ones, and the end of the beta. Everything else planned (tag duels between players, card tags with your own ace monster
-and trump card, Riding Duels with Speed Counters, presents between players…) is in the [backlog](https://github.com/usersina/yo3-revival/issues/138). What works today, and how it was checked: [features](docs/features.md).
+ones, and the end of the beta. Everything else planned (Riding Duels with Speed Counters and more) is in the [backlog](https://github.com/usersina/yo3-revival/issues/138). What works today, and how it was checked: [features](docs/features.md).
 
 ## Support the project
 
