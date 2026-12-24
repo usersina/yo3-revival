@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.74 (2026-12-24)
 
 - **Blister sells Special Packs again.** Purchase Special Packs, greyed out until now, has three packs of our own at 200 BP
   each: the **Random Rare Pack** (five cards, all Rare or better), **Dragon's Hoard** (Dragons of every era) and **New
