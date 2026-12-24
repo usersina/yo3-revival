@@ -113,13 +113,39 @@ pub async fn ensure_server(endpoint: &Endpoint, start: &ServerStart, timeout: Du
     let deadline = tokio::time::Instant::now() + timeout;
     loop {
         if endpoint.info().await.is_ok() { return Ok(Some(Started(child, beat))) }
-        if let Some(status) = child.try_wait()? {
+        // A process that can't be looked at has not stopped: under Wine the Linux program is detached, and asking after it
+        // can say "Invalid handle" while the server starts. Its answer, or the deadline, decides.
+        if let Ok(Some(status)) = child.try_wait() {
             // Another start may have won the data lock meanwhile; then that one answers.
             if endpoint.info().await.is_ok() { return Ok(None) }
             anyhow::bail!("your server stopped during startup ({status}); its log is in the launcher's logs folder")
         }
         anyhow::ensure!(tokio::time::Instant::now() < deadline, "your server did not answer within {} seconds", timeout.as_secs());
         tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Your own server under a game that waits: the one reused at its start may have been counting down after the game before
+/// (its owner gone). It is started again when it stops, owned by this helper, and signed in to anew.
+pub struct Keeper { server: Option<Started>, signed_out: bool }
+
+impl Keeper {
+    /// `server`: held, as this helper started it.
+    pub fn new(server: Option<Started>) -> Keeper { Keeper { server, signed_out: false } }
+
+    /// None while the server runs with the sign-in it gave; else it is back, with a new session, or why not. The old
+    /// session is gone with the old server, so until a new one is had the next look tries again, even at a server that runs.
+    pub async fn check(&mut self, endpoint: &Endpoint, start: &ServerStart, credential: &Credential, vault: ReadVault<'_>) -> Option<Result<Token, String>> {
+        if !self.signed_out && endpoint.info().await.is_ok() { return None }
+        self.signed_out = true;
+        match ensure_server(endpoint, start, SERVER_START).await {
+            Ok(started) => if started.is_some() { self.server = started },
+            Err(error) => return Some(Err(format!("{error:#}"))),
+        }
+        Some(match sign_in(endpoint, credential, vault).await {
+            Ok(session) => { self.signed_out = false; Ok(session) }
+            Err(failure) => Err(failure.reason),
+        })
     }
 }
 

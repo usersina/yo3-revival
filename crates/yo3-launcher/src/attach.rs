@@ -129,8 +129,9 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
     let sign_outs = proxy.sign_outs();
     let mut typed = proxy.typed_logins().context("the login form's channel is gone")?;
     let mut session = session;
-    // Your own server can stop under a game that waits: the one reused here may have been counting down after the
-    // game before (its owner gone). Then it starts again, owned by this helper, with a new sign-in.
+    // Your own server can stop under a game that waits (direct::Keeper).
+    let mut keeper = direct::Keeper::new(server);
+    let mut told = String::new();
     let mut watch = tokio::time::interval(Duration::from_secs(5));
     watch.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let result = async {
@@ -138,14 +139,15 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_millis(250)) => {}
                 _ = watch.tick(), if start.is_some() && session.is_some() => {
-                    if endpoint.info().await.is_ok() { continue }
-                    let restarted = match direct::ensure_server(&endpoint, start.as_ref().unwrap(), direct::SERVER_START).await {
-                        Ok(started) => { if started.is_some() { server = started } direct::sign_in(&endpoint, &credential, &read).await.map_err(|f| f.reason) }
-                        Err(error) => Err(format!("{error:#}")),
-                    };
-                    match restarted {
-                        Ok(again) => { proxy.activate(again); session = Some(again); yo3_tunnel::diagnostics::event("Your server had stopped: started it again") }
-                        Err(reason) => yo3_tunnel::diagnostics::event(&format!("Your server had stopped and could not start again: {reason}")),
+                    match keeper.check(&endpoint, start.as_ref().unwrap(), &credential, &read).await {
+                        None => {}
+                        Some(Ok(again)) => { proxy.activate(again); session = Some(again); told.clear(); yo3_tunnel::diagnostics::event("Your server had stopped: started it again") }
+                        // Tried again at every look: said once per reason.
+                        Some(Err(reason)) if told != reason => {
+                            yo3_tunnel::diagnostics::event(&format!("Your server had stopped and is not back yet: {reason}"));
+                            told = reason;
+                        }
+                        Some(Err(_)) => {}
                     }
                 }
                 Some(login) = typed.recv() => {
@@ -173,7 +175,7 @@ pub async fn serve(request: Attachment, loaded: crate::Loaded, profile: &Path, p
         crate::problems::send_if_broken(&endpoint, &session, &log, failure.as_deref()).await;
     }
     if let Some(session) = session && credential.owns_session() { let _ = endpoint.logout(&session).await; }
-    drop(server);
+    drop(keeper);
     result
 }
 #[cfg(not(windows))]

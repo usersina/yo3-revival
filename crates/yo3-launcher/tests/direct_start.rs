@@ -291,3 +291,31 @@ fn a_singleplayer_profile_finds_its_key_in_the_credential_store() {
     assert!(matches!(yo3_launcher::Profile::read_with(&file, &MemoryVault::default()).unwrap().credential, Credential::Key(k) if k == "k"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Your own server can stop under a game that waits on its title screen. Once it is back, whoever started it and however
+/// long that took, the helper signs in again: the game's old session died with the old server.
+#[tokio::test]
+async fn a_server_that_comes_back_is_signed_in_to_again_even_after_a_failed_restart() {
+    yo3_server::logins::use_fast_hashing();
+    let dir = scratch("back");
+    let mut cfg = yo3_server::Config::ephemeral(dir.clone());
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    cfg.tls.port = port;
+    let endpoint = Endpoint::new(format!("127.0.0.1:{port}"), "localhost".into(), &cfg.tls.certificate).unwrap();
+    let cannot = direct::ServerStart { program: dir.join("no-such-server").display().to_string(), ..Default::default() };
+    let vault = MemoryVault::default();
+    let read = |a: &str| vault.get(a).unwrap();
+    let device = Credential::Device("server:test".into());
+    let mut keeper = direct::Keeper::new(None);
+    let error = keeper.check(&endpoint, &cannot, &device, &read).await.expect("the server is down").unwrap_err();
+    assert!(error.contains("could not start"), "{error}");
+    let _server = yo3_server::start(cfg).await.unwrap();
+    endpoint.account(&serde_json::json!({ "op": "register", "user": "direct", "password": "LongPassphrase1", "rules": true })).await.unwrap();
+    // Up, but this device has no sign-in yet: still not signed in, so the next look tries again.
+    assert!(keeper.check(&endpoint, &cannot, &device, &read).await.expect("back, not signed in").is_err());
+    let signed = endpoint.account(&serde_json::json!({ "op": "login", "user": "direct", "password": "LongPassphrase1", "stay": true, "device": "test" })).await.unwrap();
+    vault.set("server:test", signed["device_token"].as_str().unwrap()).unwrap();
+    keeper.check(&endpoint, &cannot, &device, &read).await.expect("signed in again").unwrap();
+    assert!(keeper.check(&endpoint, &cannot, &device, &read).await.is_none(), "nothing to do while it runs");
+    let _ = std::fs::remove_dir_all(dir);
+}
