@@ -78,6 +78,25 @@ static void tag_match_box(void) {
     gfx_set(movie,"dialog.message",gfx_text(text));
     starter_log("[YO3 MOD] tag lobby: the match's box names both teams\r\n");
 }
+/* The lobby's movie hears which of its people have faces: `_root.yo3Hall.yo3Faces(avatars)`, each avatar's hex and its
+ * textures' name but for side and expression, "HEX|game/tag...f" a line. */
+static void tag_lobby_faces(void *movie, int all) {
+    const char *room=tag_news[TAG_NEWS_ROOM].text;
+    tag_faces_next(room);
+    if(!all && !tag_faces_new) return;
+    tag_faces_new=0;
+    char text[4*(YO3_TAG_AVATAR*4+40)]=""; size_t n=0;
+    for(const char *line=strncmp(room,"room|",5)?NULL:strchr(room,'\n'); line; line=strchr(line,'\n')) {
+        ++line;
+        char hex[YO3_TAG_AVATAR*4+2], name[40]; unsigned short looks[YO3_TAG_AVATAR]; unsigned count, face;
+        if(strncmp(line,"seat|",5) || !yo3_tag_field(line,3,name,sizeof name) || strcmp(name,"person")
+            || !yo3_tag_field(line,10,hex,sizeof hex) || !(face=yo3_tag_avatar(hex,looks,&count))
+            || !tag_face_there(face)) continue;
+        n+=(size_t)snprintf(text+n,sizeof text-n,"%s|game/tag%08xf\n",hex,face);
+    }
+    GfxValue faces=gfx_text(text);
+    gfx_invoke(movie,"_root.yo3Hall.yo3Faces",&faces,1);
+}
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_news_call(BYTE *params) {
     void *movie=*(void **)(params+0x14);
     if(!movie) return;
@@ -87,6 +106,8 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_news_call(B
     tag_lobby_pointer(movie);
     if(tag_menu_up) { tag_menu_up=0; if(!tag_lobby_browse) gfx_invoke(movie,"_root.yo3Hall.yo3MenuUp",NULL,0); }
     if(tag_lobby_browse) { tag_lobby_browse=0; gfx_invoke(movie,"_root.yo3Hall.yo3Browse",NULL,0); }
+    /* Before the lobby itself, which is drawn as it comes. */
+    tag_lobby_faces(movie,tag_news[TAG_NEWS_ROOM].fresh);
     for(unsigned k=0;k<TAG_NEWS_KINDS;++k) {
         if(!tag_news[k].fresh) continue;
         tag_news[k].fresh=0;
@@ -161,6 +182,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_menu_accept(vo
     tag_hall_register(processor,"YO3TagOpen",(void *)tag_menu_open);
 }
 static void tag_menu_install(void) {
+    tag_faces_install();
     DWORD *slot=(DWORD *)game_address(0x7a88d0), previous;
     if(*slot!=(DWORD)(uintptr_t)game_address(0x49d8f0)) { starter_log("[YO3 MOD] tag lobby: unknown Duel Menu; no button\r\n"); return; }
     tag_menu_accept_original=(TagHallAccept)(uintptr_t)*slot;

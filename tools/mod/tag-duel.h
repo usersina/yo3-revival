@@ -26,8 +26,8 @@ static int tag_partner_talking;
 static void (*tag_partner_end_hook)(void);
 #define YO3_TAG_NPC 0x10000u
 /* The face slot of a partner who is a person (a tag duel among people, crates/yo3-server/src/tag_table.rs PLAYER_FACE):
- * this game renders only its own avatar and the matched opponent's, so theirs is our silhouette (art/tag-duel/person-*), and
- * they have no cut-in (the side's model is the leader's, who isn't playing). */
+ * the game renders only its own avatar and the matched opponent's: theirs we have it render from the lobby, tag-faces.h, or
+ * they are our silhouette (art/tag-duel/person-*), and they have no cut-in (the side's model is the leader's, who isn't playing). */
 #define YO3_TAG_PERSON 0xffeu
 #define YO3_TAG_SILENT (-1)
 #define YO3_TAG_PERSON_FACE(side) ((side)?"data/gfx/yo3_person-opponent.png":"data/gfx/yo3_person-yours.png")
@@ -51,6 +51,16 @@ static void *tag_texture(const char *path) {
     if(!manager) return NULL;
     return ((void *(__attribute__((thiscall)) *)(void *,const char *,int))(*(DWORD **)manager)[0x28/4])(manager,path,1);
 }
+
+#include "tag-faces.h"
+/* The picture of a side's person at `place` of tag_who, expression `n`: their rendered face, or our silhouette. */
+static const char *tag_person_face(int place, unsigned side, unsigned n, char *out, size_t size) {
+    const char *face=tag_who_known && place>=0 && tag_face_there(tag_who.face[place])?tag_face_name(tag_who.face[place],side,n,out,size):NULL;
+    if(!face) snprintf(out,size,"%s",YO3_TAG_PERSON_FACE(side));
+    return out;
+}
+/* The duel's partner of a side in tag_who: yours is the other of your team, theirs their leader's partner. */
+static int tag_partner_place(unsigned side) { return side?3:tag_who.you^1; }
 
 /* 0x4F81D0 with its registers: EBX the face object, EDI the side, EAX the side's current face. */
 void tag_redraw_thunk(void *faces, unsigned side, unsigned face);
@@ -423,6 +433,7 @@ static void tag_cutin_install(void) {
 }
 
 void npc_chat_partner_tab(void *scene); /* npc-chat.h: the partners' chat tab */
+void npc_chat_opponents(void *scene);   /* npc-chat.h: the Opponent tab for two */
 void tag_duel_command(const uint32_t *params, void *scene) {
     char line[400], name[YO3_TEXT_UNITS*3];
     if(tag_partner_end_hook) tag_partner_end_hook();
@@ -440,13 +451,14 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         for(int i=0;i<5;++i) {
             /* On the player's side the mirrored face (the launcher's `r` copy), looking right at the opponents. */
             char path[64]; snprintf(path,sizeof path,side?"data/face/np%03uf%d.png":"data/face/np%03uf%dr.png",TAG_SLOT(partner),i);
-            if(TAG_SLOT(partner)==YO3_TAG_PERSON) snprintf(path,sizeof path,"%s",YO3_TAG_PERSON_FACE(side));
+            if(TAG_SLOT(partner)==YO3_TAG_PERSON) tag_person_face(tag_partner_place(side),side,(unsigned)i,path,sizeof path);
             void *t=tag_texture(path);
             if(!t && !side) { snprintf(path,sizeof path,"data/face/np%03uf%d.png",TAG_SLOT(partner),i); t=tag_texture(path); }
             tag_partner_faces[side][i]=t?t:tag_own_faces[side][i];
         }
     }
     if(tag_partner_face[0]) npc_chat_partner_tab(scene); /* none for a lone duelist against two */
+    if(tag_partner_face[1]) npc_chat_opponents(scene);
     /* A replay has no names (the server's texts aren't kept in its log) and no partner models from the setup: the names
      * are the game's own (the side's player block: +0x3C4 the name, +0x400 the NPC id or 0; a partner's from its UI text,
      * 21000 + 2 * slot, as the NPC loader 0x51C4F0 takes it). Its partners' models come from its NPC block, made with the
@@ -491,8 +503,9 @@ void tag_duel_command(const uint32_t *params, void *scene) {
     if(replay ? name[0]!=0 : tag_name(wait_slot,name,sizeof name)) {
         /* Flash's img:// finds the game's textures by the names it loaded or registered them under: the partner's file,
          * an NPC leader's `data/game/face1<n>` (0x4F8080), the player's own `game/face0<n>` (0x4F7FC0). */
-        char url[64];
-        if(!partner_plays && TAG_SLOT(tag_partner_face[side])==YO3_TAG_PERSON) snprintf(url,sizeof url,"img://%s",YO3_TAG_PERSON_FACE(side));
+        char url[80], person[64];
+        if(!partner_plays && TAG_SLOT(tag_partner_face[side])==YO3_TAG_PERSON)
+            snprintf(url,sizeof url,"img://%s",tag_person_face(tag_partner_place(side),side,0,person,sizeof person));
         else if(!partner_plays) snprintf(url,sizeof url,side?"img://data/face/np%03uf0.png":"img://data/face/np%03uf0r.png",TAG_SLOT(tag_partner_face[side]));
         else if(npc_side) snprintf(url,sizeof url,"img://data/game/face10");
         else snprintf(url,sizeof url,"img://game/face%u0",side);

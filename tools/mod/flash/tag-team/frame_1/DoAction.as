@@ -153,10 +153,10 @@ var HEIGHT = H600 ? 600 : 768;
 // The layout: the title plate at the top left as on the game's screens, beside the map's emblem, then Back; the lobby's
 // terms at the top of the middle; each team's bar over its seats (portrait, name and deck plates: 204 px at 100%); the LP
 // and the swords in the middle; the status line and the main button between the lower seats, above the bottom bar (y 668;
-// in 600 pixels the folded chat's tabs, y 545). S: the portraits' scale.
+// in 600 pixels the folded chat's tabs, y 545, and the seats stand below the map's clock, whose disc ends at y 108). S: the portraits' scale.
 var S = H600 ? 0.8 : 1.12;
 var L = H600
-    ? {termY: 62, headerY: 62, seatY: [100, 312], hintY: 414, hintSize: 14, buttonY: 462, vsY: 262, vsScale: 80, digit: 0.75}
+    ? {termY: 62, headerY: 98, seatY: [136, 348], hintY: 414, hintSize: 14, buttonY: 462, vsY: 262, vsScale: 80, digit: 0.75}
     : {termY: 84, headerY: 84, seatY: [122, 388], hintY: 490, hintSize: 16, buttonY: 552, vsY: 330, vsScale: 100, digit: 1};
 // The game's own windows stay (its info window with the players, friends and news, and its chat): they fold to their tabs
 // while the lobby is up (the DLL: YO3TagShown), a click opens them over it. Players are invited there, in Player
@@ -212,15 +212,37 @@ function caption(parent, name, depth, y, size, color, italic, lines) {
     return t;
 }
 
+// The lobby's people whose faces are there: {avatar, file}, `file` + side (0 Blue) + expression a texture's name.
+var avatars = [];
+screen.yo3Faces = function (text) {
+    avatars = [];
+    var lines = text == undefined ? [] : text.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var f = lines[i].split("|");
+        if (f.length == 2) {
+            avatars.push({avatar: f[0], file: f[1]});
+        }
+    }
+    drawAll();
+};
+// The avatar's face as its side shows it, or undefined.
+function faceOf(avatar, side) {
+    for (var i = 0; i < avatars.length; i++) {
+        if (avatar != undefined && avatar != "" && avatars[i].avatar == avatar) {
+            return "img://" + avatars[i].file + side + "0";
+        }
+    }
+    return undefined;
+}
 // A seat's portrait: the one the duel shows for them (its cockpit's 128 square face): a character's
-// `data/face/np<slot>f0.png`; yours the owner's silhouette (your avatar's own face is a texture the duel renders at its
-// start, `game/face00`: absent on the map, and img:// of it breaks this movie), in a clip above the frame, masked to the
+// `data/face/np<slot>f0.png`; a person's their avatar's, once the game has rendered it (the DLL: tag-faces.h; img:// of a
+// texture that isn't there breaks this movie, so only when it says so), the owner's silhouette until then; in a clip above the frame, masked to the
 // frame's inside (the mask is on the clip, which loading leaves alone).
 function pad3(n) {
     return (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
 }
 // `mirror`: a Blue character looks right, at the Red team (the game's faces all look left), as it does in the duel.
-function portrait(name, depth, x, y, slot, mirror) {
+function portrait(name, depth, x, y, slot, mirror, avatar) {
     var face = stage.createEmptyMovieClip(name + "face", depth);
     face._x = x;
     face._y = y;
@@ -241,15 +263,15 @@ function portrait(name, depth, x, y, slot, mirror) {
     mask.lineTo(x + inset, y + FRAME * S - inset);
     mask.endFill();
     mask._visible = false;
-    if (slot == YOU || slot == PERSON) {
+    if ((slot == YOU || slot == PERSON) && avatar == undefined) {
         // The silhouette (110 px) centred in the frame.
         picture(face, "pic", 1, "you-silhouette", (FRAME - 110) / 2, (FRAME - 110) / 2);
-    } else if (slot >= 0) {
+    } else if (slot >= 0 || avatar != undefined) {
         var pic = face.createEmptyMovieClip("pic", 1);
         pic._x = 4;
         pic._y = 4;
         pic._xscale = pic._yscale = 100 * (FRAME - 8) / 128;
-        if (mirror) {
+        if (mirror && avatar == undefined) {
             pic._xscale = -pic._xscale;
             pic._x = FRAME - 4;
         }
@@ -259,7 +281,7 @@ function portrait(name, depth, x, y, slot, mirror) {
             mask._visible = true;
             target.setMask(mask);
         }});
-        loader.loadClip("../face/np" + pad3(slot) + "f0.png", pic);
+        loader.loadClip(avatar != undefined ? avatar : "../face/np" + pad3(slot) + "f0.png", pic);
     }
     return face;
 }
@@ -288,7 +310,7 @@ function drawSeat(side, index) {
     // The seat being picked for is bright while the picker is open; the others a little dimmed.
     var lit = picking == undefined || (picking[0] == side && picking[1] == index);
     // Drawn again only when something of it changed: a picture loaded anew flickers.
-    var look = [seat.line, seat.slot, youDeck, order.length, lit, isHost(), room.phase].join("/");
+    var look = [seat.line, seat.slot, youDeck, order.length, lit, isHost(), room.phase, faceOf(seat.avatar, side)].join("/");
     if (look == drawn[side * 2 + index]) {
         return;
     }
@@ -299,7 +321,7 @@ function drawSeat(side, index) {
     var fx = frameX(side);
     var open = room.phase == "open";
     var c = seat.slot >= 0 ? chars[seat.slot] : undefined;
-    var face = portrait(name, 1300 + side * 20 + index * 4, fx, y, seat.slot, side == 0);
+    var face = portrait(name, 1300 + side * 20 + index * 4, fx, y, seat.slot, side == 0, faceOf(seat.avatar, side));
     var frame = stage["playerFlame" + side].duplicateMovieClip(name + "frame", 1100 + side * 10 + index * 4);
     var plate = seatsLayer.attachMovie("PlayerName" + side, name + "name", 201 + side * 10 + index * 4);
     var deck = seatsLayer.attachMovie("DeckName" + side, name + "deck", 202 + side * 10 + index * 4);
@@ -719,6 +741,7 @@ function readRoom() {
             seat.state = f[6];
             seat.deck = f[7];
             seat.ask = f[8];
+            seat.avatar = f[10];
         }
         seats[n >> 1][n & 1] = seat;
     }
@@ -968,6 +991,7 @@ screen.onEnterFrame = function () {
             screen.yo3Room(PREVIEW_ROOMS[screen.lobby == undefined ? "filling" : screen.lobby]);
         } else {
             roomText = _root.yo3Room;
+            screen.yo3Faces(_root.yo3Faces);
         }
         GD.call("YO3TagRoster", []);
     }
@@ -1111,14 +1135,14 @@ function drawLp(side) {
     var t = dialogText(p, "t", 2, mid - 75, L.vsY + 24 * k, 150, 22, 14, twice ? "#FFD24A" : side == 0 ? "#8FE9F7" : "#F7A9BC", twice ? "<b>LP x2</b>" : "<b>LP</b>", "center");
     t.filters = [new flash.filters.GlowFilter(0x05080C, 1, 3, 3, 6, 2)];
 }
-// The lobby's terms: the clock (none for one person against computers), the banlist (the characters' decks are never
+// The lobby's terms: the clock (none for one person against computers: said when that is what would start now), the banlist (the characters' decks are never
 // checked) and who may join. The last two are buttons for the host.
 var rulesLook = undefined;
 function drawRules() {
     if (lpLayer == undefined) {
         return;
     }
-    var clock = (people() > 1 || asked()) && turnSeconds != 0;
+    var clock = (people() > 1 || room.phase == "open" && !room.can) && turnSeconds != 0;
     var list = banlistName(room.banlist);
     var look = [clock, list, room.open, isHost(), room.phase, room.lp].join("/");
     if (look == rulesLook) {
@@ -1574,6 +1598,10 @@ function openBanlists() {
             if (_global.gfx.io.GameDelegate.call != holderCall) {
                 gameCall = _global.gfx.io.GameDelegate.call;
                 _global.gfx.io.GameDelegate.call = holderCall;
+            }
+            if (H600 && regs.canbtn != undefined) {
+                // Its Cancel stands on the folded chat's tabs there.
+                regs.canbtn._y -= 10;
             }
             regs.OfsRegCount(banlists.length);
             // The one in force in sight.

@@ -244,6 +244,7 @@ static int tag_room_duel(void) {
     char phase[16];
     return yo3_tag_field(tag_news[TAG_NEWS_ROOM].text,2,phase,sizeof phase) && (!strcmp(phase,"duel") || !strcmp(phase,"starting"));
 }
+static int tag_faces_new=1;           /* faces came since the lobby was told (tag-lobby.h) */
 static int tag_janken_drawn;
 static void *tag_janken_movie;        /* the janken that is on: compared with, never called through */
 static void *tag_janken_waiting;      /* the janken whose waiting line is up */
@@ -272,7 +273,7 @@ static void tag_janken_strips(void *movie) {
         char path[64], url[80];
         unsigned id=tag_who.npc[other], slot=id>=120?(id-120)/3:0;
         /* Your partner on the left looks right, at the opponents (the launcher's mirrored `r` copy), as in the cockpit. */
-        snprintf(path,sizeof path,"%s",YO3_TAG_PERSON_FACE(side));
+        tag_person_face(other,(unsigned)side,0,path,sizeof path);
         if(id>=120) snprintf(path,sizeof path,side?"data/face/np%03uf0.png":"data/face/np%03uf0r.png",slot);
         if(id>=120 && !tag_texture(path) && !side) snprintf(path,sizeof path,"data/face/np%03uf0.png",slot);
         int loaded=tag_texture(path)!=NULL;
@@ -281,11 +282,14 @@ static void tag_janken_strips(void *movie) {
     }
 }
 /* The team's leader plays the janken for both: a partner's game gets it only when it is over, so theirs says what goes
- * on, with the clock that isn't theirs hidden. Its own turn (a leader who is gone: selectJanken) takes the line away. */
+ * on until then. The countdown is hidden but for a choice of its own (a leader who is gone). What the leaders played is
+ * shown as a choice too, at 0 seconds, but its result follows at once: only a choice still open after a moment has it. */
+static DWORD tag_janken_choosing;     /* when a choice opened on a waiting partner's screen, 0 none */
+static int tag_janken_watching;       /* this screen is such a partner's */
+static void tag_janken_clock(void *movie, int on) { gfx_set(movie,"_root.timeCounter._visible",gfx_bool(on)); }
 static void tag_janken_wait(void *movie, int on) {
     if(on==(tag_janken_waiting==movie)) return;
     tag_janken_waiting=on?movie:NULL;
-    gfx_set(movie,"_root.timeCounter._visible",gfx_bool(!on));
     if(on) {
         GfxValue field[6]={gfx_text("yo3Wait"),gfx_num(950),gfx_num(262),gfx_num(300),gfx_num(500),gfx_num(64)};
         gfx_invoke(movie,"_root.createTextField",field,6);
@@ -364,6 +368,9 @@ static int tag_deck_wanted;           /* 1 through Kaiba Corporation, 2 from the
 static DWORD tag_deck_since;
 static void *tag_deck_movie;
 static DWORD tag_deck_at;
+static int tag_fold_info, tag_fold_chat;
+static int tag_frame_600;
+static void tag_unfold(int duel);
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(tag_deck_movie && (int)(GetTickCount()-tag_deck_at)>=0) {
         void *holder=tag_deck_movie; tag_deck_movie=NULL;
@@ -372,8 +379,12 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
         starter_log("[YO3 MOD] tag hall: your deck confirmed\r\n");
     }
     tag_invite_elsewhere();
+    if(tag_faces_poll()) tag_faces_new=1;
     if(name && !strcmp(name,"respond") && tag_who_known) { tag_versus_names(movie); tag_result_names(movie); }
-    if(movie && movie==tag_janken_movie) tag_janken_strips(movie);
+    if(movie && movie==tag_janken_movie) {
+        tag_janken_strips(movie);
+        if(tag_janken_choosing && GetTickCount()-tag_janken_choosing>1200) { tag_janken_choosing=0; tag_janken_clock(movie,1); }
+    }
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
     if(method && !strcmp(method,"HolderUpDate") && tag_deck_wanted
@@ -384,17 +395,30 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     /* The janken, before the duel's intro cut-ins: the talk is over. */
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
     /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
-    if(method && !strcmp(method,"Janken.beginScene")) { tag_who_take(); if(tag_who_known) tag_janken_movie=movie; }
+    if(method && !strcmp(method,"Janken.beginScene")) { tag_who_take(); npc_chat_two=NULL; tag_janken_watching=0; tag_janken_choosing=0; if(tag_who_known) tag_janken_movie=movie; }
     if(method && !strcmp(method,"Janken.endScene")) tag_janken_movie=NULL;
     if(method && !strncmp(method,"Janken.",7) && tag_who_known) {
-        if(!strcmp(method,"Janken.beginScene") && tag_who.you==1 && !tag_who.npc[0]) tag_janken_wait(movie,1);
+        if(!strcmp(method,"Janken.beginScene") && tag_who.you==1 && !tag_who.npc[0]) { tag_janken_wait(movie,1); tag_janken_clock(movie,0); tag_janken_watching=1; }
         else if(strcmp(method,"Janken.beginScene") && strcmp(method,"Janken.showOpponent")) tag_janken_wait(movie,0);
+        if(tag_janken_watching) {
+            int choice=!strcmp(method,"Janken.selectJanken") || !strcmp(method,"Janken.selectFirst");
+            tag_janken_choosing=choice?GetTickCount()|1:0;
+            tag_janken_clock(movie,0);
+        }
     }
     if(method && !strcmp(method,"setResult") && tag_who_known) tag_result_names(movie);
     if(method && (!strcmp(method,"setCardText") || !strcmp(method,"mode_set"))) tag_info_movie=movie;
     if(method && (!strcmp(method,"cppbak") || !strcmp(method,"SetTabList"))) tag_chat_movie=movie;
+    /* The bubble from the first one who thinks: the partners' own marker comes later, and the game's "Now Thinking" flashed. */
+    if(method && !strcmp(method,"setThinkingPlayer") && tag_who_known) {
+        tag_cockpit_movie=movie;
+        gfx_set(movie,"_root.thinking0._visible",gfx_bool(0));
+        gfx_set(movie,"_root.thinking1._visible",gfx_bool(0));
+        tag_think(1,0);
+    }
     if(method && !strcmp(method,"setActivePlayer") && count>=2 && (((const GfxValue *)args)[1].type & 0x8f)==3) {
         tag_box_active(movie,(unsigned)((const GfxValue *)args)[1].v.number);
+        if(movie==tag_cockpit_movie && (tag_fold_info || (tag_fold_chat && !tag_frame_600))) { tag_unfold(1); starter_log("[YO3 MOD] tag lobby: the duel is on: the info window and chat as before\r\n"); }
         if(movie==tag_cockpit_movie) duel_thinking_glow((unsigned)((const GfxValue *)args)[1].v.number);
     }
     if(method && (!strcmp(method,"enableIcon") || !strcmp(method,"disableIcon"))) tag_icon_movie=movie;
@@ -689,22 +713,34 @@ static void tag_fold_late(void) {
     if(since>TAG_FOLD_LATE_MS || (since>TAG_FOLD_KEEP_MS && tag_fold_done)) { tag_shown=0; return; }
     if(tag_info_open()) { tag_fold_done=tag_fold_info=1; tag_info_fold(1); }
 }
+/* Both windows as they were before the lobby. At its close, or at the duel's start (tag_hall_after_invoke): the map goes
+ * for a duel without the lobby closing. In a 1024x600 frame the open chat covers the hand: it stays folded for the duel,
+ * and opens when the lobby closes after it. */
+static void tag_unfold(int duel) {
+    int info=tag_fold_info, chat=duel && tag_frame_600 ? 0 : tag_fold_chat;
+    double mode=0;
+    tag_shown=0; tag_fold_info=0;
+    if(!duel || !tag_frame_600) tag_fold_chat=0;
+    if(info) tag_info_fold(0);
+    if(chat && tag_chat_movie && gfx_number(tag_chat_movie,"_root.win_mode",&mode) && mode==0) {
+        GfxValue to=gfx_num(chat); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1);
+    }
+}
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *params) {
     const GfxValue *args=*(const GfxValue **)(params+0x18);
     if(!args || *(unsigned *)(params+0x1c)<1) return;
     int shown=(args[0].type & 0x8f)==2 ? args[0].v.flag : 0;
-    double mode=0;
+    double mode=0, menu=0;
     if(tag_chat_movie) gfx_number(tag_chat_movie,"_root.win_mode",&mode);
     if(shown) {
+        /* The map moves its menu to y 38 in a 1024x600 frame (main.swf's setH600). */
+        tag_frame_600=gfx_number(*(void **)(params+0x14),"_root.bg_menu._y",&menu) && menu==38;
         tag_shown=1; tag_fold_done=0; tag_shown_at=GetTickCount();
         tag_fold_late();
         if(mode>0) { tag_fold_chat=(int)mode; GfxValue to=gfx_num(0); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
         return;
     }
-    tag_shown=0;
-    if(tag_fold_info) tag_info_fold(0);
-    if(tag_fold_chat && mode==0 && tag_chat_movie) { GfxValue to=gfx_num(tag_fold_chat); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
-    tag_fold_info=tag_fold_chat=0;
+    tag_unfold(0);
 }
 
 /* YO3TagCardWindow(open): the team screen's Select Deck opened (true: the card window shows, in the game's Select Deck

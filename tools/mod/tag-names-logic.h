@@ -11,7 +11,24 @@ typedef struct {
     int flag[4];                /* the duel's flag picture, 0 unknown */
     unsigned npc[4];            /* a computer's character, 0 a person */
     int you;                    /* your place, 0 or 1 */
+    unsigned face[4];           /* a person's avatar as yo3_tag_avatar names it, 0 none told */
 } Yo3TagWho;
+
+/* `avatar1` as the lobby tells it, hex of big-endian u16s, into `out`; its name (never 0), or 0 when it isn't one. The
+ * game's reader (0x4DBDE0) takes 17 at least, 41 with the cut-in motions. */
+#define YO3_TAG_AVATAR 64
+static unsigned yo3_tag_avatar(const char *hex, unsigned short out[YO3_TAG_AVATAR], unsigned *count) {
+    size_t n=strspn(hex,"0123456789abcdef");
+    unsigned name=2166136261u;
+    *count=0;
+    if(hex[n] || n%4 || n<17*4 || n>YO3_TAG_AVATAR*4) return 0;
+    for(size_t i=0;i<n;i+=4) {
+        char four[5]={hex[i],hex[i+1],hex[i+2],hex[i+3],0};
+        out[(*count)++]=(unsigned short)strtoul(four,NULL,16);
+    }
+    for(size_t i=0;i<n;++i) name=(name^(unsigned char)hex[i])*16777619u;
+    return name?name:1;
+}
 
 /* Field `n` (from 0) of the line at `line`, copied to `out`. */
 static int yo3_tag_field(const char *line, unsigned n, char *out, size_t size) {
@@ -49,6 +66,8 @@ static int yo3_tag_who(const char *room, int lead, Yo3TagWho *who) {
         yo3_tag_field(line,npc?5:4,who->name[at],YO3_TAG_NAME);
         yo3_tag_field(line,npc?6:9,f,sizeof f);
         who->flag[at]=atoi(f);
+        char hex[YO3_TAG_AVATAR*4+2]; unsigned short looks[YO3_TAG_AVATAR]; unsigned count;
+        if(!npc && yo3_tag_field(line,10,hex,sizeof hex)) who->face[at]=yo3_tag_avatar(hex,looks,&count);
         if(seat==mine) who->you=at&1;
     }
     return who->name[0][0] && who->name[2][0];

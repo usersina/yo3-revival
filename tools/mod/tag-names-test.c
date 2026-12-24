@@ -20,6 +20,15 @@ int main(void) {
     assert(yo3_tag_who(lone,0,&who) && who.you==1 && !strcmp(who.name[0],"Seto Kaiba"));
     assert(!yo3_tag_who("none",0,&who));
     assert(!yo3_tag_who("room|7|open|0|0|0|20|8000|8000\nstatus|0|x\nseat|0|1|person|Sina|1|waiting|D|-|3\nseat|1|0|empty\nseat|2|1|empty\nseat|3|0|empty\n",0,&who));
+    /* A person's avatar, and its name: the same look is the same name. */
+    char hex[41*4+1]="", seats[700]; unsigned short looks[YO3_TAG_AVATAR]; unsigned count;
+    for(int i=0;i<41;++i) sprintf(hex+i*4,"%04x",i==11?0x00ff:i%3);
+    unsigned name=yo3_tag_avatar(hex,looks,&count);
+    assert(name && count==41 && looks[1]==1 && looks[11]==0xff);
+    assert(!yo3_tag_avatar("",looks,&count) && !yo3_tag_avatar("0001",looks,&count) && !yo3_tag_avatar(hex+1,looks,&count));
+    snprintf(seats,sizeof seats,"room|7|duel|0|1|0|20|8000|8000\nstatus|1|x\nseat|0|1|person|Sina|1|ready|D|-|3|%s\nseat|1|0|person|Tea|1|ready|D|-|3|\n"
+        "seat|2|1|npc|123|Joey|201\nseat|3|0|person|Mai|1|ready|D|-|3|%s\n",hex,hex);
+    assert(yo3_tag_who(seats,0,&who) && who.you==1 && who.face[0]==name && !who.face[1] && !who.face[2] && who.face[3]==name);
     char escaped[]="A &amp; B &lt;x&gt; & &amp;lt;";
     yo3_tag_plain(escaped);
     assert(!strcmp(escaped,"A & B <x> & &lt;"));

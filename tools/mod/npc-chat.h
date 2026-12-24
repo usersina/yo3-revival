@@ -102,6 +102,27 @@ static void npc_chat_name_partners(void) {
     gfx_set(movie,"_root.win.tab.tabHelpArray.6",gfx_text("Partner Tab. Talk with your tag duel partner."));
 }
 
+/* Against two duelists the Opponent tab is "Opponents". The movie's tabParamArray says which tab is which, by the mask's bit. */
+static void *npc_chat_two;      /* the duel scene with two opponents */
+static void npc_chat_name_opponents(void) {
+    void *window=npc_chat_window?npc_chat_window:npc_chat_find(), *movie=window?npc_chat_movie(window):NULL;
+    double tabs, kind;
+    if(!movie || !gfx_number(movie,"_root.tabLength",&tabs)) return;
+    for(int i=0;i<(int)tabs && i<7;++i) {
+        char path[64]; snprintf(path,sizeof path,"_root.tabParamArray.%d",i);
+        if(!gfx_number(movie,path,&kind) || (unsigned)kind!=YO3_CHAT_TAB_OPPONENT) continue;
+        snprintf(path,sizeof path,"_root.win.tab.tab_0%d.tabName.text",i);
+        gfx_set(movie,path,gfx_text("Opponents"));
+        gfx_set(movie,"_root.win.tab.tabHelpArray.2",gfx_text("Opponents Tab. Talk with both of your opponents."));
+        return;
+    }
+}
+void npc_chat_opponents(void *scene) {
+    if(npc_chat_two==scene || tag_replaying()) return;
+    npc_chat_two=scene;
+    starter_log("[YO3 MOD] npc chat: two opponents\r\n");
+}
+
 /* A tag duel's first tag marker (tag-duel.h): the partners' tab opens beside the Opponent tab. */
 void npc_chat_frame(void *scene);
 void npc_chat_partner_tab(void *scene) {
@@ -121,6 +142,7 @@ void npc_chat_frame(void *scene) {
     static unsigned frames;
     npc_chat_seen=GetTickCount();
     if(npc_chat_partners && npc_chat_window) npc_chat_name_partners();
+    if(npc_chat_two==scene) npc_chat_name_opponents();
     int fresh=scene!=npc_chat_scene;
     npc_chat_scene=scene;
     if(!yo3_npc_chat_check_due(fresh,&frames)) return;
@@ -152,6 +174,7 @@ void npc_chat_event(void *window) {
 /* The map's chat appears (ChatWindow's reset): the duel is over, its tab goes. */
 void npc_chat_reset(void *window) {
     npc_chat_colour_install();
+    npc_chat_two=NULL;
     if(!npc_chat_window || window!=npc_chat_window) return;
     npc_chat_window=NULL;
     npc_chat_scene=NULL;

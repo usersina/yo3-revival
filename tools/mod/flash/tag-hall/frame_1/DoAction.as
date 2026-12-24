@@ -508,6 +508,13 @@ function news(text) {
     }
 }
 hall.yo3News = news;
+// The faces the game rendered of the lobby's people, for the team screen (the DLL: tag-lobby.h).
+hall.yo3Faces = function (text) {
+    _root.yo3Faces = text;
+    if (_root.yo3TeamOpen == true) {
+        _root.yo3Team.yo3Faces(text);
+    }
+};
 hall.yo3Browse = function () {
     // The "coming soon" note makes way for it.
     closeSoon(false);
