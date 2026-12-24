@@ -1701,7 +1701,8 @@ most 15 s (**guess**; Konami's logs hold no timers message). Until then both cli
 0), and the clock pass sends them running once the allowance has passed. The server still calls a time-out 5 s after 0. Live (Auto Duel, Match Mode): Yugi's clock ran (TIME 169, 09:49)
 while Kaiba's stood at 180 and 10:00, each mirrored on the other client with "Now Thinking"; Kaiba, left idle, lost
 duel 1 by time out (his total down to 07:00), the match went on, and in duel 2 Yugi's screen read "YOU LOSE — Yugi
-has ran out of time." with its turn clock at 3 (hence the grace).
+has ran out of time." with its turn clock at 3 (hence the grace). When a duel ends the clocks are
+sent stopped once more: a client counts on by itself, through a computer's winning turn too (live, 2026-12-24).
 
 **An NPC deciding slowly shows it as a player does** (#122). The cockpit (`duel_cockpit.swf`) has two GameDelegate
 callbacks for whoever decides: `setActivePlayer(player)` plays the portrait's "active" glow on that side (the game
@@ -1715,7 +1716,9 @@ sends neither. The DLL (`tools/mod/duel-thinking.h`) calls `setThinkingPlayer(si
 the glow to that side meanwhile, and puts it back where the game last put it afterwards. Because the client plays a
 piece's commands after its animations, the on can land just before the off, so the fade stays at least 700 ms
 (**ours**). A new side's on clears the other side's first. In a tag duel the side is the team's, so a slow NPC on the
-opposing team shows on its portrait. **Status: confirmed** live (2026-12-11, `YO3_NPC_SLOW_MS=1200` on a scratch server:
+opposing team shows on its portrait: there the partner's head has the plate's place, so "Now Thinking" is hidden and a
+small three-dot bubble of ours (`flash/tag-think`, `tools/mod/tag-duel.h`) follows the same fade, on your side only while
+your partner plays. **Status: confirmed** live (2026-12-11, `YO3_NPC_SLOW_MS=1200` on a scratch server:
 the DLL logged "side 1 on/off" around each of Kaiba's decisions); contract test
 `an_npc_deciding_slowly_shows_now_thinking_on_its_side_and_stops_after_issue_122`.
 

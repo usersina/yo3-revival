@@ -1202,7 +1202,8 @@ the partner's face in the frame, when both names are of the lobby's teams (`tag-
 where the Label's sits (30,7, `$DefaultFont`). In the duel the cockpit's strips show the partners' faces only, each in a
 copy of its side's portrait box (`avater0/1`, sprite 118: a 128 px frame bitmap with the face 110 px inside, and the
 glow sprite 117 on its `active` frames), scaled to the 32 px face (`tag_box`); `setActivePlayer` plays each copy as its
-side's own box (`tag_box_active`, from the DLL's invoke hook). The top name plate names whoever plays the turn. `game/face00` is made by a renderer object's state machine during the duel's setup (`0x4DD640`, mode 3
+side's own box (`tag_box_active`, from the DLL's invoke hook). The strip is where `thinking0/1` ("Now Thinking", y 208 to 237) fades in,
+so `flash/tag-think`, a movie of ours in the cockpit, hides those clips and shows a three-dot bubble at their `_alpha`. The top name plate names whoever plays the turn. `game/face00` is made by a renderer object's state machine during the duel's setup (`0x4DD640`, mode 3
 `game/face`, mode 4 `game/facel`); the map has no such object, which is why the team screen can't show your face yet. After the duel the game reopens Kaiba Corporation with `showAfterDuel`, the
 leader's lines (`setSpeech`) at once, then the character list for a rematch (`showNpcSelect`). After a hall's tag duel
 the DLL makes the partner's model again at `showAfterDuel` and gives it its character once the model has loaded (one

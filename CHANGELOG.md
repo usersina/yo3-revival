@@ -31,6 +31,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **Tag duel screens in the game's own style.** The lobby, the list of open tag duels, invitations and the map's notes use the
   game's windows, buttons and lettering. The list shows each duel's duelists, turn time and banlist, and the host picks a
   banlist in Edit Deck's own Change Regulations window, with its cards.
+- **In a tag duel a small bubble shows who is thinking**, under their portrait beside the waiting partner's picture, instead of
+  "Now Thinking". Clocks also stop the moment a duel ends, in every duel between players.
 - **One against two.** Leave a seat empty and one duelist takes on a team, with twice the Life Points.
 - In a tag duel among people you see your own hand, never your partner's, and talk in the Partner and Opponent tabs. Someone who leaves is played
   by the computer. It gives BP and leaves your record and ranking as they are.

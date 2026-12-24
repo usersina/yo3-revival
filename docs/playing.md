@@ -97,7 +97,7 @@ Jaden and Yusei draw the card they need, and Maximillion Pegasus can see your ha
 a Millennium Eye of your own: Bakura's Accessories from the shop, worn as Facial Accessory 2 in Avatar Settings. If the
 host set NPCs to talk with a language model, the chat's first notes say so, and what you type in the Opponent tab is
 answered in character (and sent to the model, which the notes tell you); while the model decides a move, the NPC's side
-shows "Now Thinking". In a tag duel a **Partner** tab is just you and your partner, who answers the same way, and on the
+shows "Now Thinking" (a small bubble with three dots in a tag duel). In a tag duel a **Partner** tab is just you and your partner, who answers the same way, and on the
 other side the duelist playing now is the one who talks.
 
 Every duel, against an NPC or a player, is saved as a duel log: Main Menu → Duel Log → Latest Duel Logs, then click it
