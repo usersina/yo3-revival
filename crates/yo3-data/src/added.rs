@@ -1269,8 +1269,9 @@ pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
 /// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts, 12 the packs of
 /// printed cards ([`PRINTED_PACKS`]) with their texts, 13 the Special Packs ([`SPECIAL_PACKS`]) with theirs, 14
-/// the Duel Menu with Tag Duel and the tag duel lobby's pictures, 15 the kit of the game's own parts ([`KIT`]).
-const FILES_FORMAT: &str = "files 15 ";
+/// the Duel Menu with Tag Duel and the tag duel lobby's pictures, 15 the kit of the game's own parts ([`KIT`]),
+/// 16 the Special Packs' bonus in their descriptions.
+const FILES_FORMAT: &str = "files 16 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -1378,6 +1379,8 @@ pub struct SpecialPack {
     /// One of the game's own pack pictures no pack uses (`data/img/pack/`).
     pub image: &'static str,
     pub pool: SpecialPool,
+    /// Whether a booster pack of the player's choice comes with it (the game's own bonus chooser).
+    pub bonus: bool,
 }
 
 /// The chances in percent of a Special Pack's rarer card: Rare, Super Rare, Ultra Rare, Secret Rare.
@@ -1386,13 +1389,13 @@ pub const SPECIAL_ODDS: [u32; 4] = [75, 18, 6, 1];
 pub const SPECIAL_PACKS: [SpecialPack; 3] = [
     SpecialPack { id: 307, name_text: 23212, desc_text: 23213, name: "Random Rare Pack", image: "EX_03_001.png",
         description: "Five cards, all Rare or better, from every card in play. Each is a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%.",
-        pool: SpecialPool::Rares },
+        pool: SpecialPool::Rares, bonus: false },
     SpecialPack { id: 308, name_text: 23214, desc_text: 23215, name: "Dragon's Hoard", image: "PTM-1-A01.png",
-        description: "Dragons of every era: four Commons and a rarer one, a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%.",
-        pool: SpecialPool::Dragons },
+        description: "Dragons of every era: four Commons and a rarer one, a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%. With it comes a booster pack you choose (not the Anime Collection).",
+        pool: SpecialPool::Dragons, bonus: true },
     SpecialPack { id: 309, name_text: 23216, desc_text: 23217, name: "New Horizons", image: "PST-1-A10.png",
-        description: "Printed cards from ZEXAL, ARC-V and VRAINS: four Commons and a rarer one, a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%.",
-        pool: SpecialPool::Later },
+        description: "Printed cards from ZEXAL, ARC-V and VRAINS: four Commons and a rarer one, a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%. With it comes a booster pack you choose (not the Anime Collection).",
+        pool: SpecialPool::Later, bonus: true },
 ];
 
 /// The client's Dragon Type.

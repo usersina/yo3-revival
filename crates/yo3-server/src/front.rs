@@ -3815,7 +3815,9 @@ impl FrontSession {
     fn buy(&mut self, msg: &Message) -> Message {
         let int = |k| msg.get(k).and_then(Value::as_u32).unwrap_or(0);
         let (sale_id, count) = (int("sale_id"), int("item_num"));
-        match self.purchase(sale_id, count) {
+        // The booster pack picked in a Special Pack's bonus chooser, -1 or no field without one.
+        let bonus = msg.get("ex_pack").and_then(Value::as_u32).filter(|&id| id != u32::MAX);
+        match self.purchase(sale_id, count, bonus) {
             Ok(dpoint) => Message::reply(0x1C24).with("dpoint", Value::U32(dpoint)),
             Err(why) => {
                 // The client shows every refusal as "An error occurred." (text 10504): the host's log says which.
@@ -3827,7 +3829,7 @@ impl FrontSession {
     }
 
     /// A purchase's work for `buy`: the BP left, or why it was refused.
-    fn purchase(&mut self, sale_id: u32, count: u32) -> Result<u32, String> {
+    fn purchase(&mut self, sale_id: u32, count: u32, bonus: Option<u32>) -> Result<u32, String> {
         let world = self.world.clone();
         let goods = crate::shop::Goods::find(&world, sale_id).ok_or("not on sale")?;
         let (price, max) = goods.price(&world.settings.now().shop);
@@ -3841,7 +3843,18 @@ impl FrontSession {
         if item.is_some_and(|id| self.account.players[at].items.contains(&id)) {
             return Err("already owned".into());
         }
-        let bought: Vec<crate::shop::Present> = (0..count).map(|_| goods.take(&mut self.rng, &world.prizes.arts)).collect();
+        let bonus = match (&goods, bonus) {
+            (crate::shop::Goods::Special(pack, _), Some(id)) if pack.bonus => match crate::shop::bonus_pack(&world, id) {
+                Some(goods) => Some(goods),
+                None => {
+                    let _ = self.outbox.send(chat_note("Server", "That pack can't come as a bonus: choose any other booster pack. No BP was taken."));
+                    return Err(format!("pack {id} can't be a bonus"));
+                }
+            },
+            _ => None,
+        };
+        let bought: Vec<crate::shop::Present> = (0..count)
+            .flat_map(|_| std::iter::once(&goods).chain(&bonus).map(|g| g.take(&mut self.rng, &world.prizes.arts)).collect::<Vec<_>>()).collect();
         let add = |p: &mut Player| {
             if let Some(id) = item {
                 p.items.insert(id);

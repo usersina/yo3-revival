@@ -237,6 +237,8 @@ pub struct SpecialPack {
     pub image: String,
     /// Every card is Rare or better (else the first four are Commons).
     pub all_rare: bool,
+    /// A booster pack of the player's choice comes with it ([`bonus_pack`]).
+    pub bonus: bool,
     pub tiers: [Vec<u16>; 5],
 }
 
@@ -292,11 +294,11 @@ pub fn open_special(tiers: &[Vec<u16>; 5], all_rare: bool, arts: &Arts, rng: &mu
 }
 
 /// A Special Pack on Blister's list (a 0x1C2E item, read by 0x4861E0): the item itself carries the name, description and
-/// picture. `item_type` 0 goes straight to the purchase (7 opens the bonus chooser first), `number` 0 takes `name_id` as
+/// picture. `item_type` 0 goes straight to the purchase, 7 opens the bonus chooser first ([`bonus_pack`]); `number` 0 takes `name_id` as
 /// it is (above 0 it fills a "%d" in the name and shows the numbered anniversary picture).
 pub fn special_item(pack: &SpecialPack, cost: u32) -> Message {
     Message::record()
-        .with("item_type", Value::U32(0))
+        .with("item_type", Value::U32(if pack.bonus { 7 } else { 0 }))
         .with("item_id", Value::U32(pack.id))
         .with("item_cost", Value::U32(cost))
         .with("item_max", Value::U32(PACK_MAX))
@@ -310,6 +312,14 @@ pub fn special_item(pack: &SpecialPack, cost: u32) -> Message {
         .with("name_id", Value::U32(pack.name_text))
         .with("number", Value::U32(0))
         .with("discription_id", Value::U32(pack.desc_text))
+}
+
+/// The booster pack picked as a Special Pack's bonus: the client's chooser (`sppac_tokuten` in shop.swf) lists the whole
+/// Booster Packs shelf and sends the picked one's `sale_id` as `ex_pack` (0x490081). Any pack on sale but the Anime
+/// Collection, whose own price is above a Special Pack's.
+pub fn bonus_pack(world: &crate::front::World, sale_id: u32) -> Option<Goods<'_>> {
+    if sale_id == ANIME_PACK { return None }
+    Goods::find(world, sale_id).filter(|g| matches!(g, Goods::Pack(..)))
 }
 
 /// What a sale id sells.

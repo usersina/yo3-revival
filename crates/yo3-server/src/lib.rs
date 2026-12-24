@@ -554,7 +554,7 @@ pub fn special_packs(data: &yo3_data::GameData, added: &yo3_data::added::Added) 
     use yo3_data::added::{SPECIAL_PACKS, SpecialPool, special_pack_tiers};
     let packed = data.packs.iter().filter(|p| p.kind == 1).flat_map(|p| p.cards.iter().copied()).collect();
     SPECIAL_PACKS.iter().map(|p| shop::SpecialPack { id: p.id, name: p.name.into(), about: p.description.into(), name_text: p.name_text,
-        desc_text: p.desc_text, image: p.image.into(), all_rare: p.pool == SpecialPool::Rares,
+        desc_text: p.desc_text, image: p.image.into(), all_rare: p.pool == SpecialPool::Rares, bonus: p.bonus,
         tiers: special_pack_tiers(data.cards.iter(), &packed, added, p.pool) }).collect()
 }
 

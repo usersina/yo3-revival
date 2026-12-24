@@ -798,7 +798,7 @@ fn with_more_cards_off_the_printed_packs_leave_the_shelf_and_the_anime_collectio
 
 /// A Special Pack (#137) with cards in each tier given.
 fn special(id: u32, all_rare: bool, tiers: [Vec<u16>; 5]) -> shop::SpecialPack {
-    shop::SpecialPack { id, name: format!("Special {id}"), about: String::new(), name_text: 23212, desc_text: 23213, image: "EX_03_001.png".into(), all_rare, tiers }
+    shop::SpecialPack { id, name: format!("Special {id}"), about: String::new(), name_text: 23212, desc_text: 23213, image: "EX_03_001.png".into(), all_rare, bonus: false, tiers }
 }
 
 #[test]
@@ -890,6 +890,36 @@ fn a_special_pack_deals_only_cards_in_play() {
     assert_eq!(ids(&mut c), [307, 309]);
 }
 
+/// A Special Pack with a bonus (#137): `item_type` 7 opens the game's chooser over the Booster Packs shelf
+/// (`sppac_tokuten` in shop.swf), and the purchase carries the picked pack's `sale_id` as `ex_pack` (0x490081).
+#[test]
+fn a_special_pack_with_a_bonus_gives_the_booster_pack_picked_in_the_games_chooser() {
+    let pack = |id, card| ShopPack { id, released: String::new(), modified: String::new(), tiers: vec![vec![card; 5]] };
+    let bonus = shop::SpecialPack { bonus: true, ..special(308, false, [vec![10, 11, 12, 13], vec![20], vec![], vec![], vec![]]) };
+    let world = World { special_packs: vec![special(307, true, [vec![], vec![21], vec![], vec![], vec![]]), bonus],
+        packs: vec![pack(5, 30), pack(shop::ANIME_PACK, 31)], card_rows: 50, ..World::new((1..=20).collect()) };
+    let server = Server::with_world(world);
+    let mut c = server.join_with_bp(1001, "Yugi", 1000);
+    let list = one(c.send(req(0x1B6D)));
+    let types: Vec<_> = list.items.iter().map(|i| i.get("item_type").and_then(Value::as_u32)).collect();
+    assert_eq!(types, [Some(0), Some(7)]);
+    let buy = |id, n, ex: u32| req_with(0x1B68, &[("sale_id", Value::U32(id)), ("item_num", Value::U32(n)), ("end_time", Value::text("")), ("ex_pack", Value::U32(ex))]);
+    // Two of them: two bonus packs, each after its Special Pack, at the Special Packs' price alone.
+    assert_eq!(one(c.send(buy(308, 2, 5))).get("dpoint"), Some(&Value::U32(600)));
+    let ids: Vec<_> = (0..4).map(|_| one(c.send(req(0x2775))).get("pack_id").and_then(Value::as_u32)).collect();
+    assert_eq!(ids, [Some(308), Some(5), Some(308), Some(5)]);
+    // The Anime Collection costs more than the Special Pack itself, and a pack not on sale can't be had this way:
+    // refused, told why in the chat, and no BP taken.
+    for ex in [shop::ANIME_PACK, 9999, 307] {
+        let answers = c.send(buy(308, 1, ex));
+        assert!(answers.iter().any(|m| m.request() == Some(0x1C25)), "{ex}: {answers:?}");
+    }
+    // A pack without a bonus ignores the field.
+    assert_eq!(one(c.send(buy(307, 1, 5))).get("dpoint"), Some(&Value::U32(400)));
+    assert_eq!(one(c.send(req(0x2775))).get("pack_id").and_then(Value::as_u32), Some(307));
+    assert_eq!(c.send(req(0x2775))[0].request(), Some(0x2778), "no other present");
+}
+
 /// Against the real game (skips without it): each Special Pack has Commons and every rarer tier the odds name but
 /// perhaps the Secret Rares, no anime-only card, and the right cards.
 #[test]
@@ -899,6 +929,7 @@ fn the_special_packs_hold_the_right_cards() {
     let data = yo3_data::GameData::load(&game_dir).expect("the client's data loads");
     let packs = yo3_server::special_packs(&data, &Default::default());
     let [rares, dragons, later] = &packs[..] else { panic!("{} packs", packs.len()) };
+    assert_eq!([rares.bonus, dragons.bonus, later.bonus], [false, true, true]);
     assert!(rares.all_rare && rares.tiers[0].is_empty() && rares.tiers[1..].iter().all(|t| t.len() > 50));
     assert!(dragons.tiers.iter().all(|t| !t.is_empty()));
     let name = |r: &u16| data.cards.by_row(*r).unwrap().name.clone();

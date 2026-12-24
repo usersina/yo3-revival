@@ -582,7 +582,7 @@ impl FrontSession {
             [] => return list(format!("No deck recipe is named like \"{shown}\".")),
             many => return list(format!("{} recipes match \"{shown}\": be more specific.", many.len())),
         };
-        match self.purchase(crate::shop::DECK_SALE + deck.deck.id, 1) {
+        match self.purchase(crate::shop::DECK_SALE + deck.deck.id, 1, None) {
             Ok(left) => {
                 let me = self.player().player_id;
                 let players: Vec<u32> = self.account.players.iter().map(|p| p.player_id).collect();
