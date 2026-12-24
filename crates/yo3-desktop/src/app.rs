@@ -73,6 +73,8 @@ pub enum ReportMessage { Edit(iced::widget::text_editor::Action), Contact(String
 
 #[derive(Clone, Debug)]
 pub enum Message {
+    /// The pointer came back over the window (`pointer::say_again`).
+    #[cfg(windows)] PointerBack,
     Home(home::Message),
     Setup(setup::Message),
     Settings(settings::Message),
@@ -451,6 +453,7 @@ impl App {
             Message::DownloadTick => {}
             Message::Show => return window::latest().and_then(|id| Task::batch([window::minimize(id, false), window::gain_focus(id)])),
             Message::Drag => return window::latest().and_then(window::drag),
+            #[cfg(windows)] Message::PointerBack => yo3_desktop::pointer::say_again(),
             Message::Minimize => return window::latest().and_then(|id| window::minimize(id, true)),
             Message::CloseRequested => {
                 let friends = self.host.friends_online(&self.ctx.settings.player_name) > 0;
@@ -690,6 +693,8 @@ impl App {
             window::open_events().map(|_| Message::WindowOpened),
             keyboard::listen().map(Message::Key),
         ];
+        // The pointer is back over the window: Windows only (`pointer`), nothing to do elsewhere.
+        #[cfg(windows)] all.push(iced::event::listen_with(|event, _, _| matches!(event, iced::Event::Mouse(iced::mouse::Event::CursorEntered)).then_some(Message::PointerBack)));
         if self.setup.is_none() { all.push(self.home.subscription(self.settings.is_none() && self.dialog.is_none()).map(Message::Home)) }
         all.push(self.host.subscription().map(Message::Host));
         all.push(iced::time::every(std::time::Duration::from_secs(10 * 60)).map(|_| Message::UpdateTick));

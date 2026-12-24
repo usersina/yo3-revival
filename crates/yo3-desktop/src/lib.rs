@@ -35,6 +35,7 @@ pub mod anime_cards;
 pub mod npc_minds;
 pub mod news;
 pub mod notifications;
+pub mod pointer;
 mod game_data_platform;
 mod process;
 mod github_http;

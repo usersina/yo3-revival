@@ -71,7 +71,7 @@ fn linux_gpu() -> Option<String> {
 fn windows_memory_mb() -> Option<u64> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx,MEMORYSTATUSEX};
     let mut status:MEMORYSTATUSEX=unsafe{std::mem::zeroed()};status.dwLength=std::mem::size_of::<MEMORYSTATUSEX>() as u32;
-    (unsafe{GlobalMemoryStatusEx(&mut status)}!=0).then(||status.ullTotalPhys/(1024*1024))
+    (unsafe{GlobalMemoryStatusEx(&mut status)}!=0).then_some(status.ullTotalPhys/(1024*1024))
 }
 #[cfg(any(windows,test))]
 fn windows_description(product: Option<&str>, edition: Option<&str>, display: Option<&str>, build: Option<u32>, revision: Option<u32>) -> String {
