@@ -682,10 +682,13 @@ fn destiny_draws(messages: &[Message]) -> Vec<(u32, u32)> {
     commands(messages).iter().filter(|(id, _)| *id == yo3_server::translate::DESTINY).map(|(_, p)| (p[0], p[1])).collect()
 }
 
+/// What a seat saw of Destiny Draw: how often it was asked, and the draws shown to it ([`destiny_draws`]).
+type Seen = (usize, Vec<(u32, u32)>);
+
 /// A duel of four at 1000 LP (in danger from the start) with weak monsters, seat `s`'s Deck being row `decks[s]` 40
 /// times over, `tagged` the seats who gave it the Destiny tag. Returns what each seat saw: its own Destiny Draw question
 /// (how often) and the draws shown to it.
-fn destiny(decks: [u16; 4], tagged: &[usize], order: u32, on: bool) -> Option<[(usize, Vec<(u32, u32)>); 4]> {
+fn destiny(decks: [u16; 4], tagged: &[usize], order: u32, on: bool) -> Option<[Seen; 4]> {
     let weak = |name| CardStats { cid: yo3_server::duelcheck::scenario::card(name), atk: 300, def: 200, level: 1, attribute: 1, race: 1 };
     let cards: HashMap<u16, CardStats> = [(1, weak("Skull Servant")), (2, weak("Petit Angel")), (3, weak("Dancing Elf")), (4, weak("Key Mace"))].into_iter().collect();
     let world = World { cards, engine_dir: Some(engine_dir()?), duel_check: true, test_lp: Some(1000), ..World::new((1..=20).collect()) };
