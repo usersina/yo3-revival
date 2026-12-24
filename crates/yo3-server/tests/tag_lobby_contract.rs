@@ -429,3 +429,20 @@ fn the_lobby_tells_each_duelists_flag() {
     let l = lobby(&mut c);
     assert_eq!((l.seats[0][9].as_str(), l.seats[2][6].as_str()), ("3", "203"));
 }
+
+/// A tag duel made in the chat (`tagduel`) becomes a lobby once its screen is open: it named no banlist there, and its
+/// duel had the server's all the same.
+#[test]
+fn a_tag_duel_from_the_chat_names_its_banlist_in_the_lobby() {
+    let (server, mut c) = table();
+    server.hub.lock().unwrap().set_settings(server.world.settings.clone());
+    let say = |c: &mut Client, text: &str| c.send(req_with(0x2134, &[("chat_type", Value::U32(0)), ("to_name", Value::text("Server")), ("chat_str", Value::text(text))]));
+    ask(&mut c[1], "new|1");
+    let usual = lobby(&mut c[1]).room[6].clone();
+    assert_ne!(usual, "0");
+    say(&mut c[0], "tagduel against Seto Kaiba");
+    assert_eq!(lobby(&mut c[0]).room[6], usual);
+    // One chosen there stays when the screen opens again.
+    ask(&mut c[0], "banlist|3");
+    assert_eq!(lobby(&mut c[0]).room[6], "3");
+}

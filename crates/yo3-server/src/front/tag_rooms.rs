@@ -573,16 +573,22 @@ impl Hub {
         }
     }
 
+    /// The banlist of room `at`'s duel: the one chosen in its lobby, else the host's.
+    pub(super) fn tag_banlist(&self, at: usize) -> u32 {
+        let room = &self.tag_rooms.all[at];
+        let waits = room.members().find(|m| m.id == room.host).and_then(|m| m.ready.as_ref()).map_or(0, |w| w.regulation);
+        let login = self.settings.as_ref().map_or(0, |s| s.now().login_regulation);
+        [room.banlist, waits, login].into_iter().find(|&b| b != 0).unwrap_or(0)
+    }
+
     /// Room `at` becomes a duel: one match push each.
     fn launch_tag_duel(&mut self, at: usize) {
         self.last_duel += 1;
         let duel_id = self.last_duel;
         let room = &self.tag_rooms.all[at];
         let plan = room.plan();
-        // The host's banlist is the duel's (its rule's regulation_id, which every client's Select Deck reads).
-        let waits = room.members().find(|m| m.id == room.host).and_then(|m| m.ready.as_ref()).map_or(0, |w| w.regulation);
-        let login = self.settings.as_ref().map_or(0, |s| s.now().login_regulation);
-        let banlist = [room.banlist, waits, login].into_iter().find(|&b| b != 0).unwrap_or(0);
+        // Its rule's regulation_id, which every client's Select Deck reads.
+        let banlist = self.tag_banlist(at);
         let rule = vec![("match_type".to_string(), Value::U32(SINGLE_MODE)), ("regulation_id".to_string(), Value::U32(banlist))];
         let record = |s: usize| match &plan.seats[s] {
             TagSeat::Player { id, .. } => self.online.values().find(|o| o.player_id == *id).map(|o| o.record.clone()).unwrap_or_else(Message::record),

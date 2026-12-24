@@ -184,9 +184,12 @@ impl Hub {
     fn tag_here(&mut self, me: u32, lp: u32) -> Option<usize> {
         let at = self.tag_room(me)?;
         let now = Instant::now();
+        let banlist = self.tag_banlist(at);
         let room = &mut self.tag_rooms.all[at];
-        // A room of the chat's: from now on a lobby, whose others come to it as their screens open.
+        // A room of the chat's: from now on a lobby, whose others come to it as their screens open, and which names the
+        // banlist its duel will have.
         room.lobby = true;
+        room.banlist = banlist;
         room.lp = lp;
         for m in room.seats.iter_mut().flatten().filter(|m| m.seen.is_none()) { m.seen = now.checked_sub(AWAY); }
         let m = room.member(me)?;
