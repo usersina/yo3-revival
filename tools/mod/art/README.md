@@ -108,7 +108,7 @@ docs/client-internals.md, "Tag duels"); in the 1024×600 frame the title shows a
 | `vs` | 160 × 88 | the VS between the teams (the reference's; `?vs=font` in the preview draws the game font's instead) |
 
 The kit's rendering script and its editable-text SVGs stay with the owner's originals (`logs/artwork/`, not in git).
-`added.rs` `the_team_screens_pictures_are_rgba_at_their_sizes_issue_97` checks each picture's size and transparency.
+`added.rs` `the_team_screens_pictures_have_their_sizes_and_colours_issue_97` checks each picture's size and transparency.
 
 Artwork refinement v2 (2026-12-04): the title uses two slim accents per side, with no underline; the player silhouette
 has a smooth head and softer cyan rim. Their canvases are unchanged. The team's partner bracket is drawn in the
