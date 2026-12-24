@@ -1219,7 +1219,7 @@ pub const DECK_NAME_MAX: u16 = 32;
 
 /// The team screen's pictures (#97, the owner's design: tools/mod/art/tag-duel/, the project's own art), loaded by the
 /// screen beside it as `yo3_NAME.png` (the DLL serves `data/gfx/yo3_*.png` from the launcher's folder).
-pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 12] = [
+pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 14] = [
     ("tag-duel-logo", include_bytes!("../../../tools/mod/art/tag-duel/tag-duel-logo.png")),
     ("team-header-your", include_bytes!("../../../tools/mod/art/tag-duel/team-header-your.png")),
     ("team-header-opponents", include_bytes!("../../../tools/mod/art/tag-duel/team-header-opponents.png")),
@@ -1227,6 +1227,8 @@ pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 12] = [
     ("order-2nd-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-2nd-neutral.png")),
     ("you-tag", include_bytes!("../../../tools/mod/art/tag-duel/you-tag.png")),
     ("you-silhouette", include_bytes!("../../../tools/mod/art/tag-duel/you-silhouette.png")),
+    ("person-yours", include_bytes!("../../../tools/mod/art/tag-duel/person-yours.png")),
+    ("person-opponent", include_bytes!("../../../tools/mod/art/tag-duel/person-opponent.png")),
     ("start-tag-duel-normal", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-normal.png")),
     ("start-tag-duel-hover", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-hover.png")),
     ("start-tag-duel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-pressed.png")),

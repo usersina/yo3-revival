@@ -81,9 +81,11 @@ static void tag_slide_nodes(BYTE *manager, float dx) {
 }
 
 
-/* The marker 0x5F4 {side (the duel's: 0 this client's), phase}. */
+/* The marker 0x5F4 {side (the duel's: 0 this client's), phase, 1 the cards coming in are this player's to see | 2 they
+ * are not | 0 as the side is}. */
 void tag_slide_command(const uint32_t *params, void *scene) {
     unsigned local;
+    if(params[2]) tag_hand_open(params[0],params[2]==1);
     if(!tag_slide_local(&local)) return;
     if(scene!=tag_slide_scene) { tag_slide.used=0; tag_slide.phase=YO3_SLIDE_NONE; tag_slide_scene=scene; }
     yo3_slide_marker(&tag_slide,(params[0]&1u)^local,params[1],GetTickCount());

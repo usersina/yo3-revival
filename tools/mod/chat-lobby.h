@@ -28,6 +28,7 @@ static void chat_lobby_reply(void *message) {
 }
 
 void npc_chat_reset(void *window); /* npc-chat.h: an NPC duel's Opponent tab closes */
+void npc_chat_event(void *window); /* npc-chat.h: a tag duel's Partner tab closes */
 static void __attribute__((thiscall, force_align_arg_pointer)) chat_reset(void *window) {
     chat_reset_original(window);
     npc_chat_reset(window);
@@ -39,6 +40,7 @@ static void __attribute__((thiscall, force_align_arg_pointer)) chat_reset(void *
 
 static void __attribute__((thiscall, force_align_arg_pointer)) chat_event(void *window, void *event) {
     chat_event_original(window, event);
+    npc_chat_event(window);
     BYTE *w = window;
     Yo3ChatRoomState room = chat_room_state(w);
     const unsigned char *begin = *(const unsigned char **)(w + 0x13c), *end = *(const unsigned char **)(w + 0x140);

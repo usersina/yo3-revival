@@ -15,6 +15,10 @@ static int yo3_npc_chat_wanted(uint32_t npc, uint32_t kind, int replaying) {
     return !replaying && (npc != 0 || kind == YO3_CHAT_DUEL_KIND_PLAYERS);
 }
 
+/* No duel scene has updated for a while: the duel's own chat tabs are done with. */
+#define YO3_CHAT_OVER_MS 3000u
+static __attribute__((unused)) int yo3_npc_chat_over(uint32_t now, uint32_t seen) { return now - seen > YO3_CHAT_OVER_MS; }
+
 /* Look at the tab on a new scene's first update, then every YO3_CHAT_RECHECK_FRAMES updates: a scene seen again at the
  * same address (back-to-back duels) is still a new duel, and the game can close the tab under us. */
 static int yo3_npc_chat_check_due(int fresh, unsigned *frames) {

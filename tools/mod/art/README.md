@@ -103,6 +103,7 @@ docs/client-internals.md, "Tag duels"); in the 1024×600 frame the title shows a
 | `order-1st-neutral`, `order-2nd-neutral` | 72 × 28 | each seat's order badge just under its portrait frame's top edge, from inside its inner side towards the centre, tinted to the team in Flash (colours multiplied: cyan `#60DFF1`, pink `#F18CA6`) |
 | `you-tag` | 60 × 24 | inside your seat's top left corner |
 | `you-silhouette` | 110 × 110 | your seat's portrait, centred in the frame (the map has no face of yours) |
+| `person-yours`, `person-opponent` | 128 × 128 | in a tag duel among people, the portrait of a partner on either side (`you-silhouette` on the side's colour): each game draws only its own avatar and the opposing leader's |
 | `start-tag-duel-{normal,hover,pressed,disabled}` | 256 × 48 | the Start Tag Duel button's states (shown at 112%), one place and hit box; disabled until all three seats are chosen |
 | `vs` | 160 × 88 | the VS between the teams (the reference's; `?vs=font` in the preview draws the game font's instead) |
 

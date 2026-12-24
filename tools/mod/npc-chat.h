@@ -37,6 +37,7 @@
 static int npc_chat_partners;   /* the partners' tab is ours this duel */
 static void *npc_chat_window;   /* the window whose Opponent tab we opened, until the map's chat resets */
 static void *npc_chat_scene;    /* the duel scene it was opened for */
+static DWORD npc_chat_seen;     /* when a duel scene last updated */
 #define YO3_CHAT_PARTNER_ID 0x10c
 #define YO3_CHAT_COLOUR_AT 0x435dfdu
 
@@ -95,6 +96,8 @@ static void npc_chat_name_partners(void) {
 void npc_chat_frame(void *scene);
 void npc_chat_partner_tab(void *scene) {
     npc_chat_frame(scene); /* the marker may come in the scene's first update, before its frame hook */
+    /* A tag duel among people: the game opened the Opponent tab itself, so the window isn't known yet. */
+    if(!npc_chat_window && !tag_replaying() && (npc_chat_window=npc_chat_find())!=NULL) npc_chat_scene=scene;
     if(npc_chat_partners || !npc_chat_window || scene!=npc_chat_scene || tag_replaying()) return;
     npc_chat_tab(npc_chat_window,YO3_CHAT_TAB_PARTNERS,1);
     npc_chat_partners=1;
@@ -104,6 +107,7 @@ void npc_chat_partner_tab(void *scene) {
 /* Each duel scene update (duel-observer.h). */
 void npc_chat_frame(void *scene) {
     static unsigned frames;
+    npc_chat_seen=GetTickCount();
     if(npc_chat_partners && npc_chat_window) npc_chat_name_partners();
     int fresh=scene!=npc_chat_scene;
     npc_chat_scene=scene;
@@ -122,6 +126,16 @@ void npc_chat_frame(void *scene) {
     npc_chat_window=window;
     char line[96]; snprintf(line,sizeof line,"[YO3 MOD] chat: the Opponent tab (%s %lu)\r\n",npc?"NPC":"players",(unsigned long)npc);
     starter_log(line);
+}
+
+/* Each event of the chat window (chat-lobby.h). After a duel among people the game keeps the chat's room and closes its
+ * own Opponent tab without the reset below, so the partners' tab stayed on the map as "Event" (live 2026-12-24): it goes
+ * once no duel scene has updated for a while. A scene that only stalled opens it again at its next tag marker. */
+void npc_chat_event(void *window) {
+    if(!npc_chat_partners || window!=npc_chat_window || !yo3_npc_chat_over(GetTickCount(),npc_chat_seen)) return;
+    npc_chat_partners=0;
+    npc_chat_tab(window,YO3_CHAT_TAB_PARTNERS,0);
+    starter_log("[YO3 MOD] npc chat: the partners' tab closed\r\n");
 }
 
 /* The map's chat appears (ChatWindow's reset): the duel is over, its tab goes. */

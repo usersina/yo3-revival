@@ -19,6 +19,20 @@
 static int tag_partner_talking;
 static void (*tag_partner_end_hook)(void);
 #define YO3_TAG_NPC 0x10000u
+/* The face slot of a partner who is a person (a tag duel among people, crates/yo3-server/src/tag_table.rs PLAYER_FACE):
+ * this game renders only its own avatar and the matched opponent's, so theirs is our silhouette (art/tag-duel/person-*), and
+ * they have no cut-in (the side's model is the leader's, who isn't playing). */
+#define YO3_TAG_PERSON 0xffeu
+#define YO3_TAG_SILENT (-1)
+#define YO3_TAG_PERSON_FACE(side) ((side)?"data/gfx/yo3_person-opponent.png":"data/gfx/yo3_person-yours.png")
+/* {side 0}'s hand, Deck and Extra Deck are a partner's this player may not see. The game draws a hand card face up when
+ * its side is open (MainGamen +0x830 + side * 0x2C, set once by the duel's setup 0x515790: 1 the player's own, 0 the
+ * opponent's; read by 0x4FB220, 0x4FB7B0 and 0x4FF000), which gave a card without a row a white face. */
+#define YO3_TAG_HIDDEN 0x20000u
+static void tag_hand_open(unsigned side, int open) {
+    BYTE *main_gamen=*(BYTE **)game_address(0x82d2bc);
+    if(main_gamen) *(int *)(main_gamen+0x830+(side&1)*0x2c)=open;
+}
 static void *tag_own_faces[2][5];
 static int tag_saved[2];
 static void *tag_faces_scene;
@@ -309,6 +323,9 @@ static int __attribute__((stdcall,force_align_arg_pointer)) tag_cutin_hook(BYTE 
     int side=*(int *)(cutin+0x34)&1, situation=*(int *)(cutin+0x38);
     int id=tag_speaker_id[side];
     BYTE *blocks=*(BYTE **)(cutin+0x70), *partner=tag_duel_partner[side];
+    /* A partner without a model (a person, or a computer's seat in a tag duel among people): no cut-in, as when the
+     * frequency option skips one (0x505EA0 returns 0 at 0x50612D), rather than the leader speaking for them. */
+    if(id==YO3_TAG_SILENT || (id>=120 && !partner)) return 0;
     if(id<120 || !partner || !blocks || situation<0 || situation>=30) return tag_cutin_original(cutin);
     BYTE *block=blocks+side*0x408, *line=block+0x44+situation*0x1c, *name=block+0x3c4;
     BYTE **model=(BYTE **)(cutin+0x7c+side*4);
@@ -386,6 +403,7 @@ void tag_duel_command(const uint32_t *params, void *scene) {
     if(tag_partner_end_hook) tag_partner_end_hook();
     unsigned side=params[0]&1, face=params[1], slot=params[2], wait_slot=params[3]&0xffff, partner=params[3]>>16;
     if(tag_faces_scene!=scene) { memset(tag_saved,0,sizeof tag_saved); memset(tag_partner_face,0,sizeof tag_partner_face); tag_faces_scene=scene; }
+    if(face&YO3_TAG_HIDDEN) tag_hand_open(side,0);
     BYTE *cockpit=*(BYTE **)((BYTE *)scene+0x8c);
     BYTE *duel=cockpit?*(BYTE **)(cockpit+0x38):NULL;
     BYTE *faces=duel?*(BYTE **)(duel+0xb8):NULL;
@@ -397,6 +415,7 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         for(int i=0;i<5;++i) {
             /* On the player's side the mirrored face (the launcher's `r` copy), looking right at the opponents. */
             char path[64]; snprintf(path,sizeof path,side?"data/face/np%03uf%d.png":"data/face/np%03uf%dr.png",TAG_SLOT(partner),i);
+            if(TAG_SLOT(partner)==YO3_TAG_PERSON) snprintf(path,sizeof path,"%s",YO3_TAG_PERSON_FACE(side));
             void *t=tag_texture(path);
             if(!t && !side) { snprintf(path,sizeof path,"data/face/np%03uf%d.png",TAG_SLOT(partner),i); t=tag_texture(path); }
             tag_partner_faces[side][i]=t?t:tag_own_faces[side][i];
@@ -410,14 +429,16 @@ void tag_duel_command(const uint32_t *params, void *scene) {
     /* The duel's player blocks (0x46D820: the singleton *0x82D2BC, 0x408 bytes a side, as the faces' loader 0x4F8180 reads them). */
     BYTE *blocks=replay?*(BYTE **)game_address(0x82d2bc):NULL;
     BYTE *block=blocks?blocks+side*0x408:NULL;
-    int npc_side=block?*(int *)(block+0x400)!=0:side==1;
+    /* Live, the other side's NPC id is the same block's (MainGamen +0x808): none against a person. */
+    BYTE *main_gamen=*(BYTE **)game_address(0x82d2bc);
+    int npc_side=block?*(int *)(block+0x400)!=0:side==1 && main_gamen && *(int *)(main_gamen+0x808)!=0;
     char leader[YO3_TEXT_UNITS*3]="", partner_name[YO3_TEXT_UNITS*3]="";
     if(block) WideCharToMultiByte(CP_UTF8,0,tag_wstr(block+0x3c4),-1,leader,sizeof leader,NULL,NULL);
     if(replay && tag_partner_face[side])
         WideCharToMultiByte(CP_UTF8,0,tag_ui_text(21000+2*TAG_SLOT(tag_partner_face[side])),-1,partner_name,sizeof partner_name,NULL,NULL);
     int partner_plays=(face&YO3_TAG_NPC)!=0 && tag_partner_face[side];
     if(tag_partner_face[side]) {
-        tag_speaker_id[side]=partner_plays ? (int)(120+3*TAG_SLOT(tag_partner_face[side])+TAG_LEVEL(tag_partner_face[side])) : 0;
+        tag_speaker_id[side]=!partner_plays ? 0 : TAG_SLOT(tag_partner_face[side])==YO3_TAG_PERSON ? YO3_TAG_SILENT : (int)(120+3*TAG_SLOT(tag_partner_face[side])+TAG_LEVEL(tag_partner_face[side]));
         snprintf(line,sizeof line,"[YO3 MOD] tag: side %u cut-in the %s's (npc %d)\r\n",side,partner_plays?"partner":"leader",tag_speaker_id[side]);
         tag_log(line);
     }
@@ -438,7 +459,8 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         /* Flash's img:// finds the game's textures by the names it loaded or registered them under: the partner's file,
          * an NPC leader's `data/game/face1<n>` (0x4F8080), the player's own `game/face0<n>` (0x4F7FC0). */
         char url[64];
-        if(!partner_plays) snprintf(url,sizeof url,side?"img://data/face/np%03uf0.png":"img://data/face/np%03uf0r.png",TAG_SLOT(tag_partner_face[side]));
+        if(!partner_plays && TAG_SLOT(tag_partner_face[side])==YO3_TAG_PERSON) snprintf(url,sizeof url,"img://%s",YO3_TAG_PERSON_FACE(side));
+        else if(!partner_plays) snprintf(url,sizeof url,side?"img://data/face/np%03uf0.png":"img://data/face/np%03uf0r.png",TAG_SLOT(tag_partner_face[side]));
         else if(npc_side) snprintf(url,sizeof url,"img://data/game/face10");
         else snprintf(url,sizeof url,"img://game/face%u0",side);
         tag_strip(side,tag_partner_face[side]||partner_plays?url:NULL,name);

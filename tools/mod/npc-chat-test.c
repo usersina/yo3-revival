@@ -26,6 +26,8 @@ int main(void) {
     assert(yo3_npc_chat_colour(0, 5, 130) == 11);    /* an NPC partner */
     assert(yo3_npc_chat_colour(0, 5, 1002) == 0);    /* a player partner is not the opponent */
     assert(yo3_npc_chat_colour(0, 2, 1002) == 0);    /* a whisper */
+    assert(!yo3_npc_chat_over(5000, 4000) && yo3_npc_chat_over(8000, 4000));
+    assert(!yo3_npc_chat_over(100, 0xffffffffu));     /* the tick count wrapped */
     puts("npc chat logic ok");
     return 0;
 }
