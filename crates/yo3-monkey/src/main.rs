@@ -99,8 +99,8 @@ enum Cmd {
         #[arg(long, default_value_t = 10)]
         pairs: u64,
     },
-    /// Tag duels among people (#97): groups of four signed-in players, each through its own launcher proxy; invitations in
-    /// the chat, Auto Duel, a duel at random, and people who refuse, cancel or go at any moment. Anyone who stays must get
+    /// Tag duels among people (#97): groups of four signed-in players, each through its own launcher proxy; made in
+    /// the lobby (seats, swaps, computers at random) or with invitations in the chat and Auto Duel, a duel at random, and people who refuse, cancel or go at any moment. Anyone who stays must get
     /// a duel that opens or ends, and no table may be left at the end.
     Tag {
         #[arg(long, default_value_t = 1)]

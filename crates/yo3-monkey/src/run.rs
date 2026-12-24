@@ -752,6 +752,76 @@ async fn tag_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, se
     play_match(front, &ports, &corpus, &stats, (pid, join_id, duel_id), &mut rng, TAG_SECS.into()).await
 }
 
+/// What the tag duel lobby's screens ask (yo3-server's front/tag_lobby.rs).
+fn lobby_words(words: &str) -> Message {
+    req_with(0x7A19, &[]).with("tag", Value::text(words))
+}
+
+/// One person of a tag duel made in the lobby (`asks`: whom the host invites; none, a guest): seats, swaps, computers and
+/// invitations at random for a while, then everyone gets ready, the host fills the seats and starts, and the duel is played.
+async fn lobby_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, seed: u64, asks: Vec<String>) -> Stage {
+    let mut rng = Rng::new(seed);
+    let pid = ports.pids[0];
+    let Ok(mut front) = login_front(&ports, pid).await else { return Stage::Login };
+    let _ = front.send(&lobby_words("hello")).await;
+    let host = !asks.is_empty();
+    if host {
+        // Everyone is signed in by then.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        let _ = front.send(&lobby_words(if rng.chance(0.5) { "new|1" } else { "new|0" })).await;
+        for a in &asks { let _ = front.send(&lobby_words(&format!("invite|-|{a}"))).await; }
+    }
+    let began = Instant::now();
+    let (mut room, mut starting) = (String::new(), None::<Instant>);
+    while began.elapsed() < Duration::from_secs(60) {
+        if let Some(m) = front.recv(Duration::from_millis(rng.range(100, 700).into())).await {
+            if m.request() == Some(0x1978) {
+                stats.matched.fetch_add(1, Ordering::Relaxed);
+                let duel_id = m.items.iter().find_map(|i| i.get("duel_id").and_then(Value::as_u32)).unwrap_or(1);
+                return play_match(front, &ports, &corpus, &stats, (pid, 1, duel_id), &mut rng, TAG_SECS.into()).await
+            }
+            let Some(said) = (m.request() == Some(0x7A19)).then(|| m.get("tag").and_then(Value::as_str)).flatten() else { continue };
+            if said.starts_with("invite|") {
+                let _ = front.send(&lobby_words(if rng.chance(0.08) { "answer|no" } else { "answer|yes" })).await;
+            } else if said.starts_with("none") { room.clear() } else if said.starts_with("room|") { room = said }
+            let phase = room.split('|').nth(2).unwrap_or("");
+            if phase != "starting" { starting = None }
+            if phase == "starting" && starting.is_none() {
+                starting = Some(Instant::now());
+                // A few games never answer the start, or their players take it back.
+                if rng.chance(0.05) { continue }
+                if rng.chance(0.05) { let _ = front.send(&lobby_words("ready|0|Deck")).await; continue }
+                let _ = front.send(&req_with(0x1784, &[("event_id", 2)])).await;
+                let _ = front.send(&lobby_words("arrived")).await;
+            }
+            continue
+        }
+        // The server gives up on a start after fifteen seconds.
+        if starting.is_some_and(|at| at.elapsed() > Duration::from_secs(25)) { return Stage::Matched }
+        if starting.is_some() { continue }
+        let _ = front.send(&lobby_words("here")).await;
+        if room.is_empty() { if !host && began.elapsed() > Duration::from_secs(30) { return Stage::Queued } continue }
+        let seat = rng.range(0, 4);
+        let busy = began.elapsed() < Duration::from_secs(12);
+        let words = match rng.range(0, if host { 9 } else { 5 }) {
+            0 if busy => format!("sit|{seat}"),
+            1 if busy => format!("swap|{}", rng.pick(&["yes", "no"])),
+            2 if busy && rng.chance(0.1) => "leave".into(),
+            5 if busy => format!("clear|{seat}"),
+            6 if busy => format!("open|{}", rng.range(0, 2)),
+            7 if busy => format!("npc|{seat}|{}", rng.range(119, 140)),
+            _ if !host => "ready|1|Deck".into(),
+            // Fill an empty seat, or start: refused until all is ready.
+            _ => match room.lines().filter_map(|l| l.strip_prefix("seat|")).find(|l| l.ends_with("|empty")) {
+                Some(l) if rng.chance(0.7) => format!("npc|{}|{}", &l[..1], rng.range(120, 140)),
+                _ => "start|Deck".into(),
+            },
+        };
+        let _ = front.send(&lobby_words(&words)).await;
+    }
+    Stage::Queued
+}
+
 /// A tag duel of `group` (four signed-in players, by name): two to four of them take part, the computer has the rest. What
 /// went wrong: someone who stayed to the end without a duel that opened or ended.
 pub async fn tag_group(group: Vec<(Ports, String)>, corpus: &Arc<Corpus>, stats: &Arc<DuelStats>, seed: u64) -> (String, Option<String>) {
@@ -759,15 +829,17 @@ pub async fn tag_group(group: Vec<(Ports, String)>, corpus: &Arc<Corpus>, stats:
     let mut rng = Rng::new(seed);
     // Which of the three others come, and where.
     let line_up = *rng.pick(&[&["with", "against", "against"][..], &["with", "against", "against"], &["with", "against"], &["against", "against"], &["with"], &["against"]]);
-    let asks: Vec<String> = line_up.iter().zip(&group[1..]).map(|(word, (_, name))| format!("!tagduel {word} {name}")).collect();
+    let lobby = rng.chance(0.5);
+    let asks: Vec<String> = line_up.iter().zip(&group[1..]).map(|(word, (_, name))| if lobby { name.clone() } else { format!("!tagduel {word} {name}") }).collect();
     let people = asks.len() + 1;
     let clients: Vec<_> = group.into_iter().take(people).enumerate().map(|(i, (ports, _))| {
         let asks = if i == 0 { asks.clone() } else { vec![] };
-        tokio::spawn(tag_client(ports, corpus.clone(), stats.clone(), rng.next(), asks))
+        let (corpus, stats, seed) = (corpus.clone(), stats.clone(), rng.next());
+        tokio::spawn(async move { if lobby { lobby_client(ports, corpus, stats, seed, asks).await } else { tag_client(ports, corpus, stats, seed, asks).await } })
     }).collect();
     let mut stages = vec![];
     for c in clients { stages.push(c.await.unwrap_or(Stage::Login)); }
-    let line = format!("{line_up:?}: {stages:?}");
+    let line = format!("{} {line_up:?}: {stages:?}", if lobby { "lobby" } else { "chat" });
     let stuck = stages.iter().any(|s| matches!(s, Stage::Matched | Stage::Entered));
     let trouble = stuck.then(|| format!("seed {seed}, {line}: someone stayed {TAG_SECS} s and their duel neither opened nor ended"));
     (line, trouble)
