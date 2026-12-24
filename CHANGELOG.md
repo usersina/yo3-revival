@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **The first Play on a new PC no longer prepares the new cards twice.** The launcher made the game's files for a server
+  without Revival Season, so the first Play made them all again while you waited (about two minutes on a slow PC).
+
 ## v0.1.74 (2026-12-24)
 
 - **Blister sells Special Packs again.** Purchase Special Packs, greyed out until now, has three packs of our own at 200 BP

@@ -836,6 +836,17 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
 /// settings it would start with. Desktop builds the game's card files from it before Play (the first start after an update),
 /// so the helper finds them ready instead of building them while the game waits. `data_dir` None: a server not made yet.
 pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::path::Path>) -> anyhow::Result<String> {
+    // A server not made yet will have a data folder, and with it the built-in banlist: an empty one of its own stands in,
+    // or the list would differ from the server's and the helper would make every file again at the first Play.
+    let Some(data_dir) = data_dir else {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let empty = std::env::temp_dir().join(format!("yo3-new-server-{}-{n}", std::process::id()));
+        std::fs::create_dir(&empty)?;
+        let made = store::initialize(&empty).map_err(Into::into).and_then(|_| added_cards_offline(game_dir, Some(&empty)));
+        let _ = std::fs::remove_dir_all(&empty);
+        return made;
+    };
     // Only what the world reads: nothing here listens or writes.
     let cfg = Config {
         tls: auth::TlsConfig { port: 0, certificate: Default::default(), private_key: Default::default() },
@@ -845,11 +856,11 @@ pub fn added_cards_offline(game_dir: &std::path::Path, data_dir: Option<&std::pa
         game_dir: game_dir.to_path_buf(), allow_missing_game_data: false, log_dir: std::env::temp_dir(),
         packet_logging: false, packet_traces: false, diagnostic_id: None, players: vec![],
         duel_lp: None, duel_regulation: None, duel_deck: vec![], duel_extra: vec![], duel_tag: vec![], duel_field: None, duel_replay: None, duel_time: None,
-        data_dir: data_dir.map(std::path::Path::to_path_buf), idle_timeout: net::IDLE_TIMEOUT, engine_problem: None,
+        data_dir: Some(data_dir.to_path_buf()), idle_timeout: net::IDLE_TIMEOUT, engine_problem: None,
         duel_check: false, settings: vec![], identity_check: IDENTITY_CHECK, owned: false,
     };
     let world = world(&cfg, 0, 0)?;
-    let settings = settings::Live::open(data_dir.map(|d| d.join("settings.json")).as_deref(), world.banlists.clone())?;
+    let settings = settings::Live::open(Some(&data_dir.join("settings.json")), world.banlists.clone())?;
     let now = settings.now();
     Ok(world.added_render(&now.cards))
 }

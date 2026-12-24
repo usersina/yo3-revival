@@ -12,14 +12,16 @@ fn the_added_cards_built_offline_follow_the_servers_data_folder() {
     }
     let Some(engine) = yo3_server::engine::Engine::dir() else { eprintln!("no rules engine; skipping"); return };
     if !game.join("yo3.exe").is_file() || !engine.join("added-cards.json").is_file() { eprintln!("no game or added cards; skipping"); return }
-    let added = yo3_data::added::Added::load(&engine).unwrap();
     let fresh = yo3_server::added_cards_offline(&game, None).unwrap();
-    assert_eq!(fresh, added.render_for(&yo3_data::added::Switches::DEFAULT), "a server not made yet: anime cards off, no players' banlists");
     assert_eq!(serde_json::from_str::<Value>(&fresh).unwrap()["anime_only_banned"], true);
 
     let dir = std::env::temp_dir().join(format!("yo3-added-offline-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     yo3_server::store::initialize(&dir).unwrap();
+    // A new install (v0.1.74 on Windows): Desktop prepared a list without Revival Season, the server it then made handed one
+    // with it, and the helper made all the files again while the player waited.
+    assert!(serde_json::from_str::<Value>(&fresh).unwrap()["banlists"].as_array().unwrap().iter().any(|b| b["name"] == "Revival Season"), "the built-in banlist");
+    assert_eq!(fresh, yo3_server::added_cards_offline(&game, Some(&dir)).unwrap(), "a server not made yet and one just made hand out the same list");
     yo3_server::settings::Live::open(Some(&dir.join("settings.json")), vec![]).unwrap().set("anime-cards", "on").unwrap();
     // Blue-Eyes White Dragon's passcode, Forbidden.
     let request = json!({"op": "banlist_import", "name": "Goat", "conf": "!Goat\n89631139 0 --Blue-Eyes\n"});
