@@ -383,6 +383,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                                     ("200 OK", crate::tag::roster(&world, choice, you.as_deref(), banlist))
                                 }
                                 "cards" => ("200 OK", crate::tag::cards(&world, query)),
+                                "banlist" => crate::tag::banlist(&world, query).map_or(("404 Not Found", String::new()), |list| ("200 OK", list)),
                                 "decks" => match query.strip_prefix("c=").and_then(|c| c.parse::<u32>().ok()) {
                                     Some(slot) => ("200 OK", crate::tag::decks(&world, slot)),
                                     None => ("400 Bad Request", String::new()),

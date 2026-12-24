@@ -144,8 +144,10 @@ impl Hub {
     }
 
     /// The open tag duels, invitations first, then those with a place: `list`, then
-    /// `table|ROOM|HOST|PEOPLE|join, invited, duel or full|BANLIST|BLUE'S NAMES|RED'S NAMES`.
-    fn tag_list(&self, me: u32) -> String {
+    /// `table|ROOM|HOST|PEOPLE|join, invited, duel or full|BANLIST|BLUE'S NAMES|RED'S NAMES|A TURN'S SECONDS|
+    /// BANLIST'S NAME|SEAT 0|SEAT 1|SEAT 2|SEAT 3`, a seat `-` when empty, `pNAME` a person or `SLOT^NAME` a computer (its
+    /// face's number).
+    fn tag_list(&self, world: &World, me: u32) -> String {
         let state = |r: &Room| if r.invited.iter().any(|i| i.player == me) { (0, "invited") }
             else if r.phase != Phase::Open { (2, "duel") } else if self.may_join(r, me) { (1, "join") } else { (3, "full") };
         let mut rooms: Vec<&Room> = self.tag_rooms.all.iter().filter(|r| r.seat_of(me).is_none())
@@ -153,13 +155,21 @@ impl Hub {
             .filter(|r| !self.social.ignores(r.host, me) && !self.social.ignores(me, r.host)).collect();
         rooms.sort_by_key(|r| (state(r).0, r.id));
         let mut out = "list\n".to_string();
+        let names = world.banlist_names();
         for r in rooms.into_iter().take(LISTED) {
             let team = |t: usize| (t * 2..t * 2 + 2).filter_map(|s| match (&r.seats[s], &r.npcs[s]) {
                 (Some(m), _) => Some(clean(&m.name)),
                 (_, Some((_, npc))) => Some(format!("{} (computer)", clean(npc))),
                 _ => None,
             }).collect::<Vec<_>>().join(", ");
-            out.push_str(&format!("table|{}|{}|{}|{}|{}|{}|{}\n", r.id, clean(r.host_name()), r.members().count(), state(r).1, r.banlist, team(0), team(1)));
+            let seats: Vec<String> = (0..4).map(|s| match (&r.seats[s], &r.npcs[s]) {
+                (Some(m), _) => format!("p{}", clean(&m.name)),
+                (_, Some((id, npc))) => format!("{}^{}", crate::tag::slot(*id), clean(npc)),
+                _ => "-".into(),
+            }).collect();
+            let banlist = names.iter().find(|(id, _)| *id == r.banlist).map_or("", |(_, name)| name);
+            out.push_str(&format!("table|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\n", r.id, clean(r.host_name()), r.members().count(), state(r).1, r.banlist,
+                team(0), team(1), world.settings.now().turn_seconds, clean(banlist), seats.join("|")));
         }
         out
     }
@@ -294,7 +304,7 @@ impl FrontSession {
                 hub.push_lobby(at);
                 return vec![]
             }
-            "list" => return vec![told(self.hub().tag_list(me))],
+            "list" => return vec![told(self.hub().tag_list(&world, me))],
             "new" => {
                 self.tag_new(a == "1", a != "1");
                 return vec![]
@@ -303,13 +313,13 @@ impl FrontSession {
                 let id = a.parse().unwrap_or(0);
                 let mut hub = self.hub();
                 if hub.tag_taken(me) { return vec![note("Leave your own tag duel first.")] }
-                let Some(at) = hub.tag_rooms.all.iter().position(|r| r.id == id) else { return vec![note("That tag duel is off."), told(hub.tag_list(me))] };
+                let Some(at) = hub.tag_rooms.all.iter().position(|r| r.id == id) else { return vec![note("That tag duel is off."), told(hub.tag_list(&world, me))] };
                 if hub.tag_rooms.all[at].invited.iter().any(|i| i.player == me) {
                     hub.tag_answer((me, &name), true);
                 } else {
                     let room = &hub.tag_rooms.all[at];
                     let seat = room.place().filter(|_| room.phase == Phase::Open && hub.may_join(room, me));
-                    let Some(seat) = seat else { return vec![note("That tag duel is full, or isn't open to all."), told(hub.tag_list(me))] };
+                    let Some(seat) = seat else { return vec![note("That tag duel is full, or isn't open to all."), told(hub.tag_list(&world, me))] };
                     hub.tag_sit_new((me, &name), id, seat);
                 }
                 if let Some(at) = hub.tag_here(me, lp) { hub.push_lobby(at) }

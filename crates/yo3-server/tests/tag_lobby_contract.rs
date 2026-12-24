@@ -225,7 +225,7 @@ fn the_list_shows_open_lobbies_and_invitations_only() {
     let (_server, mut c) = open_lobby(1);
     let list = |c: &mut Client| ask(c, "list")[0].lines().skip(1).map(str::to_string).collect::<Vec<_>>();
     let id = lobby(&mut c[0]).id().to_string();
-    assert_eq!(list(&mut c[2]), [format!("table|{id}|Duelist 0|2|join|20|Duelist 0|Duelist 1")]);
+    assert_eq!(list(&mut c[2]), [format!("table|{id}|Duelist 0|2|join|20|Duelist 0|Duelist 1|180|Season 16|pDuelist 0|-|pDuelist 1|-")]);
     ask(&mut c[0], "open|0");
     assert!(list(&mut c[2]).is_empty());
     assert!(note(&ask(&mut c[2], &format!("join|{id}"))).contains("isn't open"));

@@ -130,8 +130,9 @@ impl Flags {
 /// every banlist the player may pick for duels against the computer (`banlist|id|name`, the game's, the host's and the
 /// players', as Edit Deck's Change Regulations lists them) and the account's own now (`mine|id`, `banlist` here: the
 /// login one when it has none), then each player's LP at the start of a duel against the computer (`lp|N`: the server's
-/// start-lp, or its testing `--duel-lp`) and a turn's seconds in a duel among people (`turn|N`, 0 without a clock). The team screen shows your banlist on your seat's Select Deck ("Unlimited" on the
-/// characters') and both in its rules line. Plain lines, as ActionScript 2 has no JSON; `|` and line ends are taken out of names.
+/// start-lp, or its testing `--duel-lp`) and a turn's seconds in a duel among people (`turn|N`, 0 without a clock). The team screen shows
+/// your banlist on your seat's Select Deck and both among its terms. Plain lines, as ActionScript 2 has no JSON; `|` and
+/// line ends are taken out of names.
 pub fn roster(world: &World, choice: Option<Choice>, you: Option<&str>, banlist: u32) -> String {
     let clean = |s: &str| s.replace(['|', '\n', '\r'], " ");
     let mut ids: Vec<u32> = world.npcs.clone();
@@ -224,6 +225,28 @@ pub fn cards(world: &World, query: &str) -> String {
     out
 }
 
+/// A banlist's cards for the team screen's Change Regulations (`/web/tag/banlist?b=BANLIST`, the game's deck_edit_reg.swf
+/// answered by the team screen): `default|COPIES` (of a card in no list), then a `COPIES|row|<cid>_<art>` line per listed
+/// card, the thumbnail as in [`decks`]; each list in card-row order, so the game's cards come before the added ones.
+pub fn banlist(world: &World, query: &str) -> Option<String> {
+    let regulation = world.regulation(query.strip_prefix("b=")?.parse().ok()?)?;
+    // A card with several artworks has a row each: its first.
+    let mut rows: HashMap<u16, u16> = HashMap::new();
+    for (row, card) in &world.cards {
+        rows.entry(card.cid).and_modify(|r| *r = (*r).min(*row)).or_insert(*row);
+    }
+    let mut out = format!("default|{}\n", regulation.default_limit);
+    for (copies, list) in regulation.lists.iter().enumerate() {
+        let mut listed: Vec<(u16, u16)> = list.iter().filter_map(|cid| Some((*rows.get(cid)?, *cid))).collect();
+        listed.sort_unstable();
+        listed.dedup();
+        for (row, cid) in listed {
+            out.push_str(&format!("{copies}|{row}|{cid}_{}\n", world.card_arts.get(&row).copied().unwrap_or(1).max(1)));
+        }
+    }
+    Some(out)
+}
+
 /// A choice from `/web/tag/choose?l=ID&o=ID&p=ID` (leader, its partner, the player's partner): None unless all three are
 /// NPC ids of this server.
 pub fn parse_choice(world: &World, query: &str) -> Option<Choice> {
@@ -257,6 +280,20 @@ mod tests {
         world.npc_decks.insert(125, deck(vec![2], vec![]));
         assert_eq!(decks(&world, 1), "deck|0|Blue-Eyes\nm|1|4007_1\nm|1|4007_1\nm|2|4041_2\nm|3|5000_1\ne|4|6000_1\ns|5|7000_1\n\
             count|4|2|1|0|1|0|1|0|1|1\ndeck|2|\nm|2|4041_2\ns|5|7000_1\ncount|1|0|1|0|0|0|0|0|0|1\n");
+    }
+
+    /// The team screen's Change Regulations: each list's cards by copies allowed, a card once, in row order.
+    #[test]
+    fn a_banlists_cards_are_listed_by_copies_allowed_issue_97() {
+        let mut world = World::new(vec![]);
+        for (row, cid, art) in [(9, 4007, 2), (2, 4007, 1), (3, 4041, 1), (4, 5000, 1)] {
+            world.cards.insert(row, crate::translate::CardStats { cid, atk: 0, def: 0, level: 0, attribute: 0, race: 0 });
+            world.card_arts.insert(row, art);
+        }
+        world.regulations.insert(20, yo3_data::Regulation { id: 20, kind: 0, status: 0, name_id: 0,
+            lists: [vec![4041, 4007], vec![9999], vec![5000], vec![]], default_limit: 3, record: yo3_proto::Message::record() });
+        assert_eq!(banlist(&world, "b=20").unwrap(), "default|3\n0|2|4007_1\n0|3|4041_1\n2|4|5000_1\n");
+        assert_eq!((banlist(&world, "b=21"), banlist(&world, "")), (None, None));
     }
 
     /// The player's own decks (#97): each known row's thumbnail and kind, unknown rows and words left out.
