@@ -1073,7 +1073,17 @@ What the lobby (`tools/mod/tag-lobby.h`, `tag-hall.h`, #97) uses of the client; 
   `YO3TagOpen` and `YO3TagMenu`; the button is a script the launcher adds to a copy of `duel_kind_menu.swf`.
 - **Folding the native windows.** The info window's movie folds with `_root.infwin.oc_btn.WinClose2()` and opens with `WinOpen2()`
   (`_root.winopen` says which, `_root.infwin._y` its top). The chat's is `_root.ChatWindowMove(n)`, `_root.win_mode` 0 folded, 1 open, 2
-  tall. The map's own start after a duel opens the info window, before or after the lobby is up.
+  tall. The map's own start after a duel opens the info window, before or after the lobby is up. A duel's start takes the map
+  away without the lobby closing, so the DLL opens both again at the cockpit's first `setActivePlayer`.
+- **A person's face.** `AvatarViewer` (0x6F8 bytes, constructor `0x4DC320(this, mode)`, vtable `0x7AF0AC`, state at `+0x130`: 2 done,
+  -1 failed; `+0x28` = 1 has the scene remove it) in mode 3 draws five 128x128 faces for each of two looks (vtable `+0x64`, two avatar
+  objects) into textures `game/face<side><n>`, side 1's first, then side 0's. `0x4DE86D` pushes that name: the DLL
+  (`tools/mod/tag-faces.h`) gives another person's faces names of their own, `game/tag<look>f<side><n>`. A movie that names a
+  texture not there yet crashes the game at `0x4EFB56`, so a face is used only once all ten are.
+- **The janken's countdown.** `Janken.selectJanken` and `selectFirst` are called in a replay of the janken too, at 0 seconds, with the
+  result right after; the DLL shows a waiting partner's countdown only for a choice still open after 1.2 s.
+- **The chat's tabs by name.** `_root.tabParamArray[i]` is tab `i`'s bit in ChatWindow's mask (2 the Opponent tab), its label
+  `_root.win.tab.tab_0<i>.tabName`: "Opponents" in a duel against two.
 - **Hover under another movie.** A movie gets no mouse moves while the pointer is on one above it, so a hover would stay lit: the DLL
   hands the lobby the pointer's place in the game's frame.
 - **Player Information's window** names its player in `strPlayerName`; Invite to Tag Duel takes the first of its buttons (`btn0` to
