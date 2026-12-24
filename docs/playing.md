@@ -366,22 +366,24 @@ Two teams share a field and Life Points, and partners take turns with their own 
 a person or a computer, and one duelist can take on two: whoever is alone starts with twice the Life Points.
 
 **Open the lobby** with the **Tag Duel** hexagon at the top right of the map, or with the menu bar's **Duel** button, then
-**Tag Duel**, which also lists the open tag duels you can join. The player list and the chat fold to their tabs while the
+**Tag Duel**, which also lists the open tag duels you can join, each with its duelists, turn time and banlist. The player list and the chat fold to their tabs while the
 lobby is open: click a tab's window button to open them over it.
 
 In the lobby everyone sees the four seats, Blue on the left and Red on the right, with who plays first in each team:
 
-- **Change seats:** click an empty seat to move there. Point at a taken seat and its buttons come up: the arrows swap places, at once
+- **Change seats:** click an empty seat to move there. The arrows beside a taken seat swap places, at once
   with a computer, while a player is asked first and accepts or refuses.
-- **Add a computer** (the **HOST**, who opened the lobby): click the robot with the plus on an empty seat and choose a character. Point at
-  a computer's seat for the buttons that choose another character or remove it. A player can be taken out the same way.
-- **A computer's strength** (host): every character has three levels, each with its own deck. Click the stars beside them, or
-  their deck's name to see the three decks with their cards. A higher level's deck is stronger.
+- **Add a computer** (the **HOST**, who opened the lobby): click the robot with the plus on an empty seat and choose a character. The buttons
+  beside a computer choose another character or remove it. A player can be taken out the same way.
+- **A computer's strength** (host): every character has three levels, each with its own deck. Point at the stars beside them
+  to read a level's deck, click to choose it, or click their deck's button to see the three decks with their cards. A higher level's deck is stronger.
 - **Invite a player** (host): open the player list, click a name and choose **Invite to Tag Duel** in their Player Information. They get
   a question on the map (in a shop or Edit Deck the chat opens with it, and the question waits for the map), for two minutes; the
   duel waits for their answer. Without a lobby of your own this opens one.
-- **Open or by invitation** (host): click the lock or globe under the title. An open lobby is listed for everyone.
-- **Your deck and the banlist:** click your deck's name. The host's banlist, chosen there, counts for all.
+- **Open or by invitation** (host): click the lock or globe at the top. An open lobby is listed for everyone.
+- **Your deck:** click the cards button beside you.
+- **The banlist** (host): click it at the top, or in your deck's window. Edit Deck's Change Regulations opens, with every banlist and
+  its cards; Confirm makes it count for all.
 
 Everyone but the host presses **Ready**; the line above the button says who the duel waits for. The host then presses **Start Tag
 Duel**: with three or four seats taken, at least one on each side. Each duelist picks a deck and the first of each team plays

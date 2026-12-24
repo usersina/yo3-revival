@@ -3251,7 +3251,7 @@ of `|`-separated words, names cleaned of both separators. The room is the same a
 | --- | --- |
 | `room\|ID\|open, starting or duel\|HOST'S SEAT\|YOURS\|OPEN\|BANLIST\|BLUE LP\|RED LP`, `status\|CAN START\|TEXT`, then per seat `seat\|N\|LEADS\|empty`, `…invited\|NAME`, `…npc\|ID\|NAME\|FLAG` or `…person\|NAME\|LEVEL\|ready, waiting or away\|DECK\|in, out or -\|FLAG` | the lobby as its person sees it, after every change; an opponent's deck is only "-"; the flag is the duel's picture number |
 | `none`, `invite\|ROOM\|HOST\|PARTNER`, `noinvite`, `note\|TEXT`, `out\|TEXT` | in no lobby; asked to one (away from the map the DLL opens a folded chat, where the server says it too; the dialog waits for the map); no longer; a line for the lobby (the chat, folded, gets it too); taken out by the host, a dialog on the map |
-| `list`, then `table\|ROOM\|HOST\|PEOPLE\|join, invited, duel or full\|BANLIST\|BLUE\|RED` | invitations first |
+| `list`, then `table\|ROOM\|HOST\|PEOPLE\|join, invited, duel or full\|BANLIST\|BLUE\|RED\|TURN SECONDS\|BANLIST'S NAME\|` and the four seats, `-` empty, `pNAME` a person, `SLOT^NAME` a computer (its face's number) | invitations first |
 
 - *A start* waits for an answer to every invitation, a duelist or computer on each side, three seats taken, nobody away and
   everyone ready. The phase is then `starting`; each lobby calls `YO3TagGo`, the DLL puts the game's DuelMatchingAgent on its last wait
@@ -3268,6 +3268,8 @@ Status **confirmed** (unit tests in `tag.rs`; live).
 | --- | --- |
 | `roster` | one line per NPC id, `id\|slot\|level\|series\|name\|deck title`; `pair\|leader slot\|partner slot` per anime tag team the server has (`ANIME_PAIRS`); `choice\|leader\|leader partner\|partner` when the account saved a team; `you\|NAME`, the account's player in the game (the hub's online players); `banlist\|id\|name` per banlist the player may pick for duels against the computer (`World::banlist_names`: the game's, the host's, the players'), then `mine\|id`, the account's own (#77; the login one when it has none), then `lp\|N`, each player's LP at the start of a duel against the computer (the live `start-lp`, or the testing `--duel-lp`, as `duel.rs` starts one), for the team screen's rules line |
 | `decks?c=SLOT` | per level `deck\|level\|title`, then `m\|row\|<cid>_<art>` (main), `e\|...` (extra), `s\|...` (side): the CARD_Prop row and the thumbnail name (`data/mini/<cid>_<art>.png`), then `count\|main\|normal\|effect\|ritual\|spell\|trap\|extra\|fusion\|synchro\|side` (Edit Deck's colours) |
+| `cards?r=ROW,...&b=ID` | per card row the player's own decks hold, `row\|<cid>_<art>\|kind\|copies` banlist `b` allows |
+| `banlist?b=ID` | a banlist's cards for the lobby's Change Regulations: `default\|COPIES` of a card in no list, then `COPIES\|row\|<cid>_<art>` per listed card, in card-row order; `404` for one the server doesn't have |
 | `choose?l=ID&o=ID&p=ID` | the leader, its partner and the player's partner (NPC ids: character and level), saved per account in `server.db` (domain `tag_teams.json`); `400` unless all three are this server's NPC ids |
 
 An NPC duel against the saved leader at its level is a tag duel with the saved partners (`duel.rs`).

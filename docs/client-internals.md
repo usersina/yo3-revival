@@ -1079,6 +1079,20 @@ What the lobby (`tools/mod/tag-lobby.h`, `tag-hall.h`, #97) uses of the client; 
 - **Player Information's window** names its player in `strPlayerName`; Invite to Tag Duel takes the first of its buttons (`btn0` to
   `btn7`) the game leaves hidden, before Send a Present (`flash/present-send`).
 
+- **Drawn with the game's own parts.** The kit (`tools/mod/flash_kit.py`, `flash/kit.swf`) holds no picture: `ImportAssets2` tags name
+  the bitmaps of the game's libraries (`dlg_lib.swf`, `lang_lib.swf`, `scroll_bar.swf`, `main_menubar.swf`) and shapes cut them into the
+  metal window, title bars, buttons and icon buttons. The launcher merges it into the lobby's movie (`swf::with_library`; an attached
+  symbol must be in the movie that attaches it) and serves it as `yo3_kit.swf`, in which the map's dialogs are made. `shared/dialog.as` and
+  `shared/icons.as` put the pieces together.
+- **The deck and banlist windows are the game's movies**, loaded into the lobby with `_lockroot` and answered by it: `GameDelegate.call` is
+  replaced while one is open. Change Regulations (`deck_edit_reg.swf`) asks `OfsRegCount`, `OfsRegFile(i, index)` → `(i, id, name,
+  selected)`, `OfsRegRead(id)` (a row pressed), `RegModeSet(0..3)` (a tab, by copies allowed), `CardScroll(top)`, `CardSelect(row, over)` and
+  `ExitRegDisp(confirmed)`; it is told `RegTypeSet(0 or 1)` (1 names what is allowed), `ScrollSet(max, min, pos)`, `CardDisp(pos, row, thumbnail,
+  count)` (15 a line, 6 lines on screen) and `CardHide(pos)`. Its own handlers: `0x480D10`, `0x481190`, `0x480050`, `0x4819F0`.
+- **A map tile pointed at when a dialog opens** never gets its roll-out, as the dialog sets the tiles' handlers aside: the dialog clears
+  the highlight (`map.gray`, `map.sw` back to frame 1).
+- **The side window and the chat lie over the map and all on it**: a map dialog stays right of x 248, and in the 1024×600 frame above y 432.
+
 ### The tag swap's slide (#97, phase 2)
 
 What the slide around a partner swap uses of the client, read 2026-12-11 and checked live (`tools/mod/tag-slide.h`,

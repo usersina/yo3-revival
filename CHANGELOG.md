@@ -28,6 +28,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   with Invite to Tag Duel in their Player Information. When everyone is ready the duel starts, and you all come back to the
   lobby after it. Two people, three or four can play. The chat's `!tagduel` does it too. The start, rock-paper-scissors, the intro
   and the result name both duelists of a team.
+- **Tag duel screens in the game's own style.** The lobby, the list of open tag duels, invitations and the map's notes use the
+  game's windows, buttons and lettering. The list shows each duel's duelists, turn time and banlist, and the host picks a
+  banlist in Edit Deck's own Change Regulations window, with its cards.
 - **One against two.** Leave a seat empty and one duelist takes on a team, with twice the Life Points.
 - In a tag duel among people you see your own hand, never your partner's, and talk in the Partner and Opponent tabs. Someone who leaves is played
   by the computer. It gives BP and leaves your record and ranking as they are.
