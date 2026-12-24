@@ -557,6 +557,29 @@ fn the_clocks_stop_when_the_duel_ends_issue_97() {
 }
 
 #[test]
+fn a_team_that_ends_its_turn_with_under_half_a_turn_left_gets_half_for_the_other_teams_turn() {
+    let Some(world) = plain_world(true) else { return };
+    let mut four = seated(World { test_times: Some((60, 1000)), ..world }, plain_decks(), 25);
+    four.table.play_style(&serde_json::json!({ "brain": "rules" }));
+    janken(&mut four, 1);
+    let mut last = [[0; 6]; 4];
+    for _ in 0..100 {
+        let seat = four.table.waiting().expect("someone is asked");
+        if seat >= 2 { break }
+        // Each of this turn's answers takes them all but its last seconds.
+        let seq = commands(four.all(seat)).iter().rfind(|(id, _)| *id == 0x5F1).map(|(_, p)| p[0]).expect("a batch's end");
+        let out = four.table.settled(seat, seq, Instant::now() - Duration::from_secs(55));
+        four.table.send(out);
+        for s in 0..4 { four.sent(s); }
+        four.table.play_for_them();
+        for (s, last) in last.iter_mut().enumerate() { if let Some(t) = timers(&four.sent(s)).last() { *last = *t; } }
+    }
+    assert!(four.table.waiting().is_some_and(|s| s >= 2), "the other team's turn");
+    // [2] is the side of whoever looks, [4] the other's.
+    for (s, t) in last.iter().enumerate() { assert_eq!([t[2], t[4]], if s < 2 { [30, 60] } else { [60, 30] }, "seat {s}: {t:?}"); }
+}
+
+#[test]
 fn a_computers_turn_costs_no_time_and_one_who_leaves_out_of_time_does_not_end_it() {
     let Some(world) = plain_world(true) else { return };
     let mut four = seated(World { test_times: Some((60, 100)), ..world }, plain_decks(), 23);
