@@ -169,14 +169,15 @@ function noteButton(note, name, d, x, y, ww, hh, label, main, web, size, help) {
     };
     return bt;
 }
-// A dialog's frame over a darkened screen, W by H, centred at 512, 290 (inside the 600-pixel frame too): its title strip,
+// A dialog's frame over a darkened screen, W by H, centred at 512, 290 (inside the 600-pixel frame too; `CY` another
+// height, for a tall one there: the open chat covers that frame from y 432): its title strip,
 // its close control (and Escape) calling `close`, which the caller has remove it. Gives the clip: its body's left, top (under the
 // strip), right and bottom in `x0`, `y0`, `x1`, `y1`; the caller's clips from depth 6.
 var RIM = 6;
 var STRIP_H = 30;
-function openDialog(parent, name, depth, title, W, H, close) {
+function openDialog(parent, name, depth, title, W, H, close, CY) {
     var X = 512 - W / 2;
-    var Y = 290 - H / 2;
+    var Y = (CY == undefined ? 290 : CY) - H / 2;
     var note = parent.createEmptyMovieClip(name, depth);
     note.close = close;
     // The darkened screen, which also takes the clicks around the dialog.

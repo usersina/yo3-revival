@@ -14,6 +14,11 @@
  * their face through Flash's img:// (the names the game loaded the textures under) and their name in a text field.
  * Evidence: docs/protocol.md, "Tag duels". */
 #define YO3_TAG 0x5f2u
+#include "tag-names-logic.h"
+/* Who plays in the tag duel being started or played, from the lobby's words as they were at its janken (tag-hall.h);
+ * known 0: another duel, a replay, or one started without the lobby. */
+static Yo3TagWho tag_who;
+static int tag_who_known;
 /* Whether Kaiba Corporation's two opponents are speaking (tag-hall.h places their models for that) rather than in the
  * duel's cut-ins: the janken (tag-hall.h), or else a tag duel's first 0x5F2, ends the talk. */
 static int tag_partner_talking;
@@ -137,8 +142,7 @@ static void tag_strip_in(void *movie, unsigned side, double x, double y, double 
     /* The name fits the plate: the size shrinks with its length (Arial's glyphs average about 0.55 of the size),
      * from 13 down to 9. */
     if(named) {
-        int units=MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1, size=(int)text_max;
-        while(size>9 && units*size*0.55>plate_w-10) --size;
+        int size=yo3_tag_name_size(MultiByteToWideChar(CP_UTF8,0,name,-1,NULL,0)-1,plate_w-10,(int)text_max);
         snprintf(html,sizeof html,"<p align=\"center\"><font face=\"$DefaultFont\" size=\"%d\" color=\"#FFFFFF\">%.900s</font></p>",size,name);
         gfx_set(movie,(snprintf(path,sizeof path,"%s.label.htmlText",clip),path),gfx_text(html));
     }
@@ -191,11 +195,11 @@ static void tag_box_active(void *movie, unsigned player) {
         gfx_invoke(movie,path,&label,1);
     }
 }
-/* The cockpit's strip: the waiting duelist's face in a copy of the side's portrait box, beside the side's 110x110
- * portrait (at its inner edge, under the portrait's bottom). No name: the name at the top of the cockpit
- * (playerName0/1) is whoever plays now. */
+/* The cockpit's strip: the waiting duelist's face in a copy of the side's portrait box, in the lower outer corner of the
+ * side's 110x110 portrait (at 206,94 and 910,94): under it is the game's "Now Thinking" (y 208 to 237). No name: the one
+ * at the top of the cockpit (playerName0/1) is whoever plays now. */
 static void tag_strip(unsigned side, const char *url, const char *name) {
-    const double x=side?987:202, y=212;
+    const double x=side?910+110-TAG_STRIP_FACE-3:206+3, y=94+110-TAG_STRIP_FACE-3;
     tag_strip_in(tag_cockpit_movie,side,x,y,TAG_STRIP_FACE,TAG_STRIP_FACE,url,name);
     tag_box(tag_cockpit_movie,side,x,y);
 }
@@ -453,6 +457,13 @@ void tag_duel_command(const uint32_t *params, void *scene) {
     if((replay ? name[0]!=0 : tag_name(slot,name,sizeof name)) && tag_cockpit_movie) {
         char path[32]; snprintf(path,sizeof path,"_root.playerName%u",side);
         gfx_set(tag_cockpit_movie,path,gfx_text(name));
+        /* The flag beside it is whoever plays' too: the game's setPlayerInfo gave it once, for the side's block (0x501F40). */
+        yo3_tag_plain(name);
+        int at=tag_who_known && !replay ? yo3_tag_place(&tag_who,(int)side,name) : -1;
+        if(at>=0 && tag_who.flag[at]) {
+            GfxValue flag=gfx_num(tag_who.flag[at]);
+            gfx_invoke(tag_cockpit_movie,side?"_root.cockpit1.countryFlag.setImage":"_root.cockpit0.countryFlag.setImage",&flag,1);
+        }
     }
     if(replay) snprintf(name,sizeof name,"%s",partner_plays?leader:partner_name);
     if(replay ? name[0]!=0 : tag_name(wait_slot,name,sizeof name)) {

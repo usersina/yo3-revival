@@ -31,7 +31,7 @@ var youName = "You";
 // (cursor_deck_name, the roster's `mydeck` line) until you pick another.
 var youDeck = "";
 // The banlists you may pick for duels against the computer ({id, name}, the roster's `banlist` lines) and yours now
-// (`mine`): your seat's Select Deck shows it and picks another; the characters' decks are never checked (Unlimited).
+// (`mine`): your seat's Select Deck shows it and picks another; the characters' decks are never checked.
 var banlists = [];
 var myBanlist = 0;
 var UNLIMITED = 3;
@@ -159,6 +159,10 @@ var L = H600
 // while the lobby is up (the DLL: YO3TagShown), a click opens them over it. Players are invited there, in Player
 // Information (flash/present-send).
 var CX = 512;
+// Where the cards of what is pointed at stand: beside a seat, clear of its plates and its three buttons, and under the
+// lobby's terms and their line.
+var TIP_X = H600 ? 278 : 300;
+var TERM_TIP_Y = L.termY + 43;
 // A seat's name plate's top, under its portrait frame (the deck plate 38 px lower, 32 high).
 function nameY(index) {
     return seatY(index) + FRAME * S + 6;
@@ -387,8 +391,8 @@ function drawActions(side, index, open) {
             star.onRollOver = function () {
                 GD.call("playSE", ["SE_FOCUS"]);
                 stars(this.level, true);
-                tip("Level " + (this.level + 1) + (this.level == seat.level ? " (now)" : ""), "Deck: " + c.titles[this.level], starX + this.level * 22, starY - 14, undefined,
-                    [starX - 12, starY - 16, starX + 56, starY + 16], this.onRollOut);
+                tip("Level " + (this.level + 1) + (this.level == seat.level ? " (now)" : ""), "Deck: " + c.titles[this.level], starX + this.level * 22, starY, undefined,
+                    [starX - 12, starY - 16, starX + 56, starY + 16], this.onRollOut, n);
             };
             star.onRollOut = star.onDragOut = function () {
                 stars(seat.level, false);
@@ -402,17 +406,21 @@ function drawActions(side, index, open) {
                 }
             };
         }
-        chip(a, side, px, y, F, "robot", 0xDFF6FF, "Computer, level " + (seat.level + 1), "The computer plays " + seat.name + " here.");
+        chip(a, n, px, y, F, "robot", 0xDFF6FF, "Computer, level " + (seat.level + 1), "The computer plays " + seat.name + " here.");
     } else if (seat.lv != undefined) {
         words("LV " + seat.lv + (room.host == n ? "  <font color=\"#FFD24A\">HOST</font>" : ""), "#DCE8F4");
         if (room.host == n) {
-            chip(a, side, px, y, F, "crown", 0xFFD24A, "Host", (seat.slot == YOU ? "You lead" : seat.name + " leads") + " this lobby: seats, banlist and the start.");
+            chip(a, n, px, y, F, "crown", 0xFFD24A, "Host", (seat.slot == YOU ? "You lead" : seat.name + " leads") + " this lobby: seats, banlist and the start.");
         }
         if (seat.state == "away") {
             icon(marks, "moon", px + F / 2, y + F / 2, 46 * S, 0xFFC874, 95);
+        } else if (seat.ask == "out") {
+            // Asked to swap places: until they answer.
+            icon(marks, "swap", px + F / 2, y + F / 2 - 8 * S, 50 * S, 0xFFE08A, 95);
+            band(a, px, y, F, 0x8A6A1C, "clock", "ASKED");
         } else if (seat.state == "ready" && room.host != n) {
             band(a, px, y, F, 0x1F8A4C, "check", "READY");
-        } else if (room.host != n) {
+        } else if (room.host != n && open) {
             band(a, px, y, F, 0x3A4A66, "clock", "NOT READY");
         }
     } else if (seat.slot == INVITED) {
@@ -441,7 +449,7 @@ function drawActions(side, index, open) {
     }
     var made = 0;
     var button = function (glyph, plus, title, text, act, warm, move) {
-        roundButton(tools, "button" + made, 10 + made, bx + way * made * (BTN * 2 + 5), by, BTN, glyph, plus, title, text, act, warm, move ? n : undefined);
+        roundButton(tools, "button" + made, 10 + made, bx + way * made * (BTN * 2 + 5), by, BTN, glyph, plus, title, text, act, warm, move ? n : undefined, n);
         made++;
     };
     if (seat.slot == EMPTY) {
@@ -467,7 +475,7 @@ function drawActions(side, index, open) {
                 over = true;
                 GD.call("playSE", ["SE_FOCUS"]);
                 paint(true);
-                tip("Sit here", "You move to this seat" + (side != room.mine >> 1 ? ", on the " + (side == 0 ? "Blue" : "Red") + " team." : "."), px + F / 2, y, undefined, [px, y, px + F, y + F], this.onRollOut);
+                tip("Sit here", "You move to this seat" + (side != room.mine >> 1 ? ", on the " + (side == 0 ? "Blue" : "Red") + " team." : "."), px + F / 2, y + F / 2, undefined, [px, y, px + F, y + F], this.onRollOut, n);
             };
             free.onRollOut = free.onDragOut = function () {
                 over = false;
@@ -536,8 +544,9 @@ function flashSeat(a, x, y, F) {
     };
 }
 // A round sign on the portrait's lower outer corner.
-function chip(a, side, x, y, F, glyph, colour, title, text) {
+function chip(a, n, x, y, F, glyph, colour, title, text) {
     var r = 15;
+    var side = n >> 1;
     var c = a.createEmptyMovieClip("chip", 7);
     c._x = side == 0 ? x + 12 : x + F - 12;
     c._y = y + F - 12;
@@ -545,7 +554,7 @@ function chip(a, side, x, y, F, glyph, colour, title, text) {
     icon(c, glyph, 0, 0, 19, colour);
     c.useHandCursor = false;
     c.onRollOver = function () {
-        tip(title, text, this._x, this._y - r, undefined, [this._x - r, this._y - r, this._x + r, this._y + r]);
+        tip(title, text, this._x, this._y, undefined, [this._x - r, this._y - r, this._x + r, this._y + r], undefined, n);
     };
     c.onRollOut = c.onDragOut = untip;
 }
@@ -564,8 +573,9 @@ function band(a, x, y, F, colour, glyph, text) {
     icon(b, glyph, x + F / 2 - half, top + h / 2, 15, 0xFFFFFF);
     dialogText(b, "t", 1, x + F / 2 - half + (H600 ? 9 : 12), top + (H600 ? 3 : 1), 100, 20, H600 ? 11 : 14, "#FFFFFF", "<b>" + text + "</b>");
 }
-// A round chrome button with a glyph (`plus`: a small plus at its shoulder), its card, and for a move its preview.
-function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, act, warm, move) {
+// A round chrome button with a glyph (`plus`: a small plus at its shoulder), its card (beside seat `n`; under the
+// lobby's terms without one), and for a move its preview.
+function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, act, warm, move, n) {
     var b = parent.createEmptyMovieClip(name, depth);
     b._x = cx;
     b._y = cy;
@@ -588,8 +598,7 @@ function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, a
             GD.call("playSE", ["SE_FOCUS"]);
             paint("hover");
         }
-        // A move is shown on the portraits, so its card goes under the button.
-        tip(title, text, cx, cy - r - 4, move != undefined || cy < 200 ? 2 * r + 14 : undefined, [cx - r - 6, cy - r - 6, cx + r + 6, cy + r + 6], b.onRollOut);
+        tip(title, text, cx, n == undefined ? TERM_TIP_Y : cy, 0, [cx - r - 6, cy - r - 6, cx + r + 6, cy + r + 6], b.onRollOut, n);
         if (move != undefined) {
             showMove(move);
         }
@@ -616,7 +625,9 @@ function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, a
 // The card of what is pointed at: its name and a line about it, over x, y; `down` pixels under it when given, or when there
 // is no room above.
 // `box` and `out`: what is pointed at, and its own leaving when the pointer went without the game telling.
-function tip(title, text, x, y, down, box, out) {
+// `n`: something of that seat: the card stands beside the seat, in the free middle, level with it, so it covers neither
+// the seat's own plates and signs nor its team's header, and keeps off the terms, the LP plates and the status line.
+function tip(title, text, x, y, down, box, out, n) {
     untip();
     var t = screen.createEmptyMovieClip("tipCard", 95);
     var shownAt = getTimer();
@@ -635,6 +646,13 @@ function tip(title, text, x, y, down, box, out) {
     if (under) {
         top = y + (down == undefined ? 50 : down);
     }
+    var beside = n != undefined;
+    var side = n >> 1;
+    if (beside) {
+        under = true;
+        left = side == 0 ? TIP_X : 1024 - TIP_X - w;
+        top = (n & 1) == 0 ? Math.max(TERM_TIP_Y, Math.min(y - h / 2, L.vsY - LP_H / 2 - 8 - h)) : Math.max(L.vsY + LP_H / 2 + 8, Math.min(y - h / 2, L.hintY - 4 - h));
+    }
     t._x = Math.round(left);
     t._y = Math.round(top);
     t.beginFill(0x000000, 40);
@@ -645,6 +663,17 @@ function tip(title, text, x, y, down, box, out) {
     rounded(t, 0, 0, w, h, 6);
     t.endFill();
     t.lineStyle();
+    if (beside) {
+        var ay = Math.max(12, Math.min(y - top, h - 12));
+        var edge = side == 0 ? 0 : w;
+        var way = side == 0 ? -7 : 7;
+        t.beginFill(GLOW, 100);
+        t.moveTo(edge, ay - 7);
+        t.lineTo(edge, ay + 7);
+        t.lineTo(edge + way, ay);
+        t.lineTo(edge, ay - 7);
+        t.endFill();
+    }
     if (!under) {
         var ax = Math.max(12, Math.min(x - left, w - 12));
         t.beginFill(GLOW, 100);
@@ -879,13 +908,18 @@ function question(title, text, more, yes, no, onYes, onNo) {
 function closeQuestion() {
     screen.askDialog.removeMovieClip();
 }
-// Why something wasn't done: in the status line's place for a while, and on the game's help line.
+// Why something wasn't done: in the status line's place for a while, or on the game's help line while the character list
+// or a deck screen covers it.
+var noteHelp = false;
 var noteText = undefined;
 var noteAt = 0;
 screen.yo3Note = function (text) {
     noteText = text;
     noteAt = getTimer();
-    GD.call("setHelpText", [text]);
+    if (picking != undefined || holder != undefined) {
+        noteHelp = true;
+        GD.call("setHelpText", [text]);
+    }
     drawHint();
 };
 // Out of the lobby (taken out, or it is gone): back to the map.
@@ -908,6 +942,25 @@ pickerMask.lineTo(712, (H600 ? 550 : 560));
 pickerMask.lineTo(326, (H600 ? 550 : 560));
 pickerMask.endFill();
 picker.setMask(pickerMask);
+// Its rows' help is the lobby's, not Kaiba Corporation's (which tells of a "regulation Duel" and a right click), and a way
+// out beside its heading; Escape and a click outside it close it too.
+var PICK_HELP = "Click a character: the computer plays them here.";
+picker.itemRollOver_npcList = function (event) {
+    GD.call("setHelpText", [PICK_HELP]);
+};
+noteButton(picker, "yo3Cancel", 9000, 296, 12, 92, 28, "Cancel", false, false, 13).onRelease = function () {
+    GD.call("playSE", ["SE_CANCEL"]);
+    closePicker();
+};
+var pickerKeys = {onKeyDown: function () {
+    if (Key.getCode() == Key.ESCAPE && picking != undefined) {
+        closePicker();
+    }
+}};
+Key.addListener(pickerKeys);
+screen.onUnload = function () {
+    Key.removeListener(pickerKeys);
+};
 // The list's heading (an unnamed text field: Kaiba Corporation's "Select an opponent.") says whose seat is being picked.
 function setHeading(text) {
     for (var k in picker) {
@@ -981,6 +1034,7 @@ function openPicker(side, index) {
 }
 function closePicker() {
     picking = undefined;
+    GD.call("setHelpText", [""]);
     drawAll();
     slide(HIDDEN_Y, function () {
         picker._visible = false;
@@ -1066,6 +1120,10 @@ function here() {
     }
     if (noteText != undefined && getTimer() - noteAt > 5000) {
         noteText = undefined;
+        if (noteHelp) {
+            noteHelp = false;
+            GD.call("setHelpText", [""]);
+        }
         drawHint();
     }
 }
@@ -1138,7 +1196,8 @@ deco.you._visible = false;
 var hint = caption(deco, "hint", 31, L.hintY, L.hintSize, 0xE6F0FA, true, 3);
 // The status line: what the start waits for (the server's words), or why something wasn't done.
 function drawHint() {
-    var text = room.status;
+    // The duel's first moments are its start for who sees this screen.
+    var text = going ? "The duel is starting..." : room.status;
     var mine = seats[room.mine >> 1][room.mine & 1];
     if (!isHost() && room.phase == "open") {
         if (room.can) {
@@ -1147,7 +1206,7 @@ function drawHint() {
             text = "Choose your deck, then press Ready.";
         }
     } else if (room.phase == "open" && people() == 1 && taken() < 3 && !asked()) {
-        text = "Invite players from the player list (bottom left), or add a computer.";
+        text = "Invite players from the player list (bottom left),\nor add a computer.";
     }
     hint.text = noteText != undefined ? noteText : text == undefined ? "" : text;
     hint.textColor = noteText != undefined ? 0xFFD24A : room.can ? 0x9CF5A6 : 0xE6F0FA;
@@ -1196,7 +1255,7 @@ function drawLp(side) {
 // (the characters' decks are never checked) and who may join, the last two the host's to change.
 var rulesLook = undefined;
 function drawRules() {
-    var clock = !(people() == 1 && taken() > 2 || turnSeconds == 0);
+    var clock = (people() > 1 || asked()) && turnSeconds != 0;
     var list = banlistName(room.banlist);
     var look = [clock, list, room.open, isHost(), room.phase, room.lp].join("/");
     if (look == rulesLook) {
@@ -1240,8 +1299,9 @@ var PREVIEW_OPEN = screen.open == "1";
 // Right of the map's emblem, which another of the game's movies draws over the top left corner.
 var back = screen.attachMovie("ExitButton", "back", 60, {_x: 76, _y: 6});
 back.addEventListener("click", function () {
-    if (people() > 1) {
-        question("Tag Duel", "Leave this lobby?", isHost() ? "The next player leads it." : "The others stay in it.", "Leave", "Stay", leave);
+    if (taken() > 1 || asked()) {
+        question("Tag Duel", "Leave this lobby?", people() < 2 ? (asked() ? "It closes, and the invitation is off." : "It closes, and its computers go with it.")
+            : isHost() ? "The next player leads it." : "The others stay in it.", "Leave", "Stay", leave);
         return;
     }
     GD.call("playSE", ["SE_CANCEL"]);
@@ -1334,15 +1394,14 @@ duel.onRelease = function () {
         return;
     }
     // Alone with three computers: Kaiba Corporation's duel, with its talk and no clock (tools/mod/tag-hall.h).
-    // The seats saved, then it opens with the leader picked. The names follow for the janken's strips (each partner under
-    // its leader's name). Your deck's name last: the game's Select Deck after the talk starts on it and confirms it.
+    // The seats saved, then it opens with the leader picked. Your deck's name last: the game's Select Deck after the talk
+    // starts on it and confirms it.
     started = true;
     ask("gone"); // nobody joins in the computers' places meanwhile
     var a = seats[1 - (room.mine >> 1)][0];
     var b = seats[1 - (room.mine >> 1)][1];
     var p = seats[room.mine >> 1][1 - (room.mine & 1)];
-    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series,
-        chars[a.slot].name, chars[b.slot].name, chars[p.slot].name, youDeck]);
+    GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series, youDeck]);
 };
 showButton();
 // The seats' words and buttons, above the versus screen and the design's pieces, under the picker.
@@ -1512,12 +1571,14 @@ function holdOpen() {
             holder[t].text = holderTitle;
         }
     }
-    // The header right of the title holds the banlist's box (530-777: yours, or Unlimited for a character) and the
+    // The header right of the title holds the banlist's box (530-777: the lobby's) and the
     // countdown's (778-1018).
     if (holder.mc_bg != undefined && holder.yo3Banlist == undefined) {
         holder.yo3Banlist = true;
         banlistBox();
+        cancelButton();
     }
+    fitDeckNames();
     // HolderUpDate's play() from another movie's call can leave it at its "load" frame: it goes on to the list.
     if (holder._currentframe == 3) {
         holder.play();
@@ -1537,9 +1598,43 @@ function holdOpen() {
         }
     }
 }
+// A deck's name on one line of its row, smaller when it is long (the row's field breaks it, and hides the rest).
+function fitDeckNames() {
+    for (var r = 0; r < 17; r++) {
+        var row = holder["dh0" + r];
+        for (var k in row) {
+            var t = row[k];
+            if (!(t instanceof TextField) || t.text == "") {
+                continue;
+            }
+            t.wordWrap = false;
+            var format = t.getTextFormat();
+            while (t.textWidth > t._width - 6 && format.size > 9) {
+                format.size--;
+                t.setTextFormat(format);
+            }
+        }
+    }
+}
+// Out without choosing: beside the OK, which moves over for it (the game's own has none, as its countdown picks).
+function cancelButton() {
+    var ok = holder.okbtn;
+    var gap = 62;
+    noteButton(holder, "yo3Cancel", 9005, ok._x + gap - 4, ok._y - 3, 116, 32, "Cancel", false, false, 14).onRelease = function () {
+        gameCall.apply(_global.gfx.io.GameDelegate, ["playSE", ["SE_CANCEL"]]);
+        closeDecks(-1);
+    };
+    for (var k in holder) {
+        var t = holder[k];
+        if (t instanceof TextField && t._y > ok._y && t._y < ok._y + 20 && t._x < 500) {
+            t._x -= gap;
+        }
+    }
+    ok._x -= gap;
+}
 // The banlist's box: its text (the holder's regName) names your banlist on your seat, which a click changes from a list
-// below it (YO3TagBanlist: your own for duels against the computer from now, as Edit Deck's Change Regulations), and
-// Unlimited on a character's, which can't be changed (their decks are never checked).
+// below it (YO3TagBanlist: your own for duels against the computer from now, as Edit Deck's Change Regulations). On a
+// character's it names the lobby's too, though their decks are never checked, as its help says.
 function banlistName(id) {
     for (var i = 0; i < banlists.length; i++) {
         if (banlists[i].id == id) {
@@ -1553,7 +1648,7 @@ var BANLIST_ROW = 24;
 var BANLIST_BAR = 16;
 function banlistBox() {
     var yours = holderSeat.slot == YOU;
-    holder.regName = banlistName(yours ? myBanlist : UNLIMITED);
+    holder.regName = banlistName(myBanlist);
     // The lobby's banlist is its host's to choose.
     if (!yours || banlists.length == 0 || !isHost()) {
         return;

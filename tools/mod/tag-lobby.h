@@ -11,12 +11,13 @@
  *    (0x1978) in whatever frame it comes: the deck check, 0x1784 and 0x1798 before it are the server's, done in the lobby.
  *    Then the server is told (`arrived`): it pushes the match once every game said so. */
 typedef void *(__attribute__((thiscall)) *TagRegistryGet)(void *,unsigned);
-static BYTE *tag_agent(void) {
+static BYTE *tag_registered(unsigned id) {
     BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
     if(!app) return NULL;
     void *registry=app+0x60;
-    return ((TagRegistryGet)(*(DWORD **)registry)[0x30/4])(registry,0xffffd8f7);
+    return ((TagRegistryGet)(*(DWORD **)registry)[0x30/4])(registry,id);
 }
+static BYTE *tag_agent(void) { return tag_registered(0xffffd8f7); }
 /* 0x4A0B50 (ESI the agent, EBX the mode, one argument, its own ret 4): begins the agent; and 0x4A0DB0 (EAX the agent,
  * one argument): the menu bar's Duel button lit (0) or not (1). */
 void tag_agent_begin_thunk(void *agent, unsigned mode);
@@ -29,6 +30,8 @@ __asm__(".text\n.globl _tag_agent_begin_thunk\n_tag_agent_begin_thunk:\n"
         " movl _yo3_game_image_base,%ecx\n addl $0xa0db0,%ecx\n call *%ecx\n popl %ebp\n popl %edi\n popl %esi\n popl %ebx\n ret\n");
 
 static int tag_lobby_browse;          /* the Duel Menu's Tag Duel was pressed: the map shows the open tag duels */
+static int tag_menu_up;               /* the Duel Menu's dialog is up: the map's list of open tag duels closes */
+static DWORD tag_menu_left;           /* when Tag Duel was pressed there: the menu still asks while it closes */
 
 static const char *tag_arg_text(BYTE *params, unsigned i) {
     const GfxValue *args=*(const GfxValue **)(params+0x18);
@@ -44,7 +47,6 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_ask_call(BY
 /* Where the pointer is, in the game's frame, for the lobby's hover (a movie under another gets no mouse moves while the
  * pointer is on that one): -1 on the info window when it is open and on the chat, which lie over the lobby. */
 static int tag_info_open(void);
-static void *tag_info_movie, *tag_chat_movie;
 static void tag_lobby_pointer(void *movie) {
     POINT p, origin={0,0}; HWND window=GetActiveWindow(); double top; int x, y, h=768;
     if(!window || !GetCursorPos(&p) || !ClientToScreen(window,&origin)) return;
@@ -55,11 +57,35 @@ static void tag_lobby_pointer(void *movie) {
     gfx_set(movie,"_root.yo3PointerX",gfx_num(x));
     gfx_set(movie,"_root.yo3PointerY",gfx_num(y));
 }
+/* The agent's last step (0x4A2FB0, +0x3C its state) puts up the match's box, dialog 0xFFFFD912, with the one opponent it
+ * knows and "Single Mode" (0x4A0C80; its text is dlg_message.swf's `dialog.message`, 0x4C32B0). A tag duel's names both
+ * teams instead, right after it opened: the map's movie, still there under it, asks for news all the time. */
+static BYTE *tag_box_named;
+static void tag_match_box(void) {
+    BYTE *agent=tag_agent();
+    if(!agent || *(DWORD *)(agent+0x2c)!=(DWORD)(uintptr_t)game_address(0x4a2fb0) || !*(DWORD *)(agent+0x3c)) { tag_box_named=NULL; return; }
+    if(tag_box_named==agent) return;
+    BYTE *box=tag_registered(0xffffd912), *view=box?*(BYTE **)(box+0x44):NULL, *holder=view?*(BYTE **)(view+0x48):NULL;
+    void *movie=holder?*(void **)(holder+4):NULL;
+    if(!movie) return;
+    tag_box_named=agent;
+    Yo3TagWho who;
+    if(!tag_room_duel() || !yo3_tag_who(tag_news[TAG_NEWS_ROOM].text,0,&who)) return;
+    char text[4*YO3_TAG_NAME+80], team[2][2*YO3_TAG_NAME+8];
+    for(int side=0;side<2;++side)
+        if(!yo3_tag_pair(&who,side,who.name[side*2],team[side],sizeof team[side])) snprintf(team[side],sizeof team[side],"%s",who.name[side*2]);
+    snprintf(text,sizeof text,"%s\nagainst\n%s\nThe tag duel is starting...",team[0],team[1]);
+    gfx_set(movie,"dialog.message",gfx_text(text));
+    starter_log("[YO3 MOD] tag lobby: the match's box names both teams\r\n");
+}
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_news_call(BYTE *params) {
     void *movie=*(void **)(params+0x14);
     if(!movie) return;
+    tag_map_asked=GetTickCount();
+    tag_match_box();
     tag_fold_late();
     tag_lobby_pointer(movie);
+    if(tag_menu_up) { tag_menu_up=0; if(!tag_lobby_browse) gfx_invoke(movie,"_root.yo3Hall.yo3MenuUp",NULL,0); }
     if(tag_lobby_browse) { tag_lobby_browse=0; gfx_invoke(movie,"_root.yo3Hall.yo3Browse",NULL,0); }
     for(unsigned k=0;k<TAG_NEWS_KINDS;++k) {
         if(!tag_news[k].fresh) continue;
@@ -119,10 +145,12 @@ static void tag_hall_register(void *processor,const char *name,void *callback);
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_menu_pressed(BYTE *params) {
     (void)params;
     tag_lobby_browse=1;
+    tag_menu_up=0; tag_menu_left=GetTickCount();
     starter_log("[YO3 MOD] tag lobby: chosen in the Duel Menu\r\n");
 }
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_menu_open(BYTE *params) {
     void *movie=*(void **)(params+0x14);
+    if(!tag_menu_left || GetTickCount()-tag_menu_left>2000) { tag_menu_left=0; tag_menu_up=1; }
     GfxValue n=gfx_num(tag_open_tables);
     if(movie) gfx_invoke(movie,"_root.yo3TagOpen",&n,1);
 }

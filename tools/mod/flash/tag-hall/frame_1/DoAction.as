@@ -460,6 +460,9 @@ var askedAt = undefined;
 var invite = undefined;
 var inviteShown = false;
 var newsTick = 0;
+// The help line's note, to be cleared after a while, and why the player is out of their lobby, for its dialog.
+var saidAt = undefined;
+var outText = undefined;
 var PREVIEW = hall.preview == "1";
 function ask(words) {
     GD.call("YO3TagAsk", [words]);
@@ -497,11 +500,14 @@ function news(text) {
         closeInvite();
     } else if (kind[0] == "list") {
         drawTables(text);
+    } else if (kind[0] == "out") {
+        outText = kind[1];
     } else if (kind[0] == "note") {
         if (team != undefined) {
             team.yo3Note(kind[1]);
         } else {
             GD.call("setHelpText", [kind[1]]);
+            saidAt = getTimer();
             _root.yo3Tables.note.htmlText = "<font face=\"$DefaultFont\" size=\"13\" color=\"#A02020\">" + escapeHtml(kind[1]) + "</font>";
         }
     }
@@ -509,6 +515,10 @@ function news(text) {
 hall.yo3News = news;
 hall.yo3Browse = function () {
     browseWanted = true;
+};
+// The Duel Menu opened (the DLL: tag-lobby.h): the list closes, rather than lie under a second dialog.
+hall.yo3MenuUp = function () {
+    closeTables(true);
 };
 function lobbyFrame() {
     if (_root.sisetuEnable == false) {
@@ -525,6 +535,13 @@ function lobbyFrame() {
     if (askedAt != undefined && getTimer() - askedAt > 5000) {
         askedAt = undefined;
         GD.call("setHelpText", ["The server didn't answer. Try again in a moment."]);
+    }
+    if (saidAt != undefined && getTimer() - saidAt > 6000) {
+        saidAt = undefined;
+        GD.call("setHelpText", [""]);
+    }
+    if (outText != undefined && usable()) {
+        showOut();
     }
     if (invite != undefined && !inviteShown && (usable() || _root.yo3TeamOpen == true && _root.yo3SoonOpen != true && map.enabled != false)) {
         showInvite();
@@ -549,13 +566,13 @@ function lobbyFrame() {
 }
 
 // The dialogs on the map close as the "coming soon" note does: its tiles' handlers put back.
-function mapDialog(name, title, W, H, close) {
+function mapDialog(name, title, W, H, close, CY) {
     closeSoon(false);
     _root.yo3SoonOpen = true;
     if (stashed == null) {
         stashTiles();
     }
-    return openDialog(_root, name, 9050, title, W, H, close);
+    return openDialog(_root, name, 9050, title, W, H, close, CY);
 }
 function closeMapDialog(name) {
     if (_root[name] == undefined) {
@@ -564,6 +581,20 @@ function closeMapDialog(name) {
     _root[name].removeMovieClip();
     restoreTiles();
     _root.yo3SoonOpen = false;
+}
+
+// Taken out of the lobby by its host: the screen closed under the player's hands, so a dialog says why.
+function showOut() {
+    var text = outText;
+    outText = undefined;
+    GD.call("playSE", ["SE_CANCEL"]);
+    var shut = function () {
+        GD.call("playSE", ["SE_CURSOR"]);
+        closeMapDialog("yo3Out");
+    };
+    var note = mapDialog("yo3Out", "Tag Duel", 420, 150, shut);
+    dialogText(note, "text", 7, note.x0, note.y0 + 4, note.x1 - note.x0, 44, 16, "#1B2130", escapeHtml(text), "center");
+    noteButton(note, "ok", 10, (note.x0 + note.x1) / 2 - 55, note.y1 - 34, 110, 34, "OK", true).onRelease = shut;
 }
 
 // An invitation: who asks, and on which side one would play.
@@ -595,15 +626,18 @@ function answerInvite(yes) {
 }
 
 // The open tag duels (the Duel Menu's Tag Duel): each with its teams, Join, and a new one of one's own, open to all.
-var TABLE_ROWS = 5;
-var TABLE_H = 50;
+// Each row says its host, then a line a team: two computers' names together don't fit half a line.
+var TABLE_ROWS = 4;
+var TABLE_H = 64;
 var tables = [];
 var tablesFirst = 0;
 var tablesAt = 0;
 function openTables() {
     tables = undefined;
     tablesFirst = 0;
-    var note = mapDialog("yo3Tables", "Tag Duel", 516, RIM + STRIP_H + 12 + TABLE_ROWS * TABLE_H + 12 + 34 + 14 + RIM, closeTables);
+    // In the 1024x600 frame (the map's setH600 moved it to y 38) its foot stays above the open chat (y 432).
+    var H = RIM + STRIP_H + 12 + TABLE_ROWS * TABLE_H + 12 + 34 + 14 + RIM;
+    var note = mapDialog("yo3Tables", "Tag Duel", 516, H, closeTables, map._y == 38 ? 426 - H / 2 : undefined);
     var ww = note.x1 - note.x0;
     rect(note.fr, note.x0, note.y0, ww, TABLE_ROWS * TABLE_H, 0xffffff, 55);
     noteButton(note, "make", 10, note.x1 - 170, note.y1 - 34, 170, 34, "New tag duel", true, false, 14, "Make a tag duel that anyone can join.").onRelease = function () {
@@ -688,12 +722,23 @@ function paintTables() {
         var side = function (names, colour) {
             return "<font color=\"" + colour + "\"><b>" + (names == "" ? "-" : escapeHtml(names)) + "</b></font>";
         };
-        dialogText(row, "teams", 2, 10, 25, ww - 130, 22, 12, "#4D5566", side(t.blue, "#0E6E8C") + "  vs  " + side(t.red, "#A8405E"));
+        fitLine(dialogText(row, "blue", 2, 10, 25, ww - 130, 20, 12, "#4D5566", side(t.blue, "#0E6E8C")), 12);
+        fitLine(dialogText(row, "red", 4, 10, 42, ww - 130, 20, 12, "#4D5566", "vs  " + side(t.red, "#A8405E")), 12);
         if (usableRow) {
-            noteButton(row, "join", 3, ww - 104, 9, 96, 32, "Join", true).onRelease = joinTable(t.id);
+            noteButton(row, "join", 3, ww - 104, 16, 96, 32, "Join", true).onRelease = joinTable(t.id);
         } else {
-            dialogText(row, "state", 3, ww - 112, 15, 104, 22, 13, "#7B848F", t.state == "duel" ? "Duelling" : "Full", "center");
+            dialogText(row, "state", 3, ww - 112, 22, 104, 22, 13, "#7B848F", t.state == "duel" ? "Duelling" : "Full", "center");
         }
+    }
+}
+// A text on one line, smaller until it fits its field (two computers with long names).
+function fitLine(t, size) {
+    t.wordWrap = false;
+    var format = new TextFormat();
+    while (t.textWidth > t._width - 6 && size > 8) {
+        size--;
+        format.size = size;
+        t.setTextFormat(format);
     }
 }
 function joinTable(id) {

@@ -5,14 +5,14 @@
  * thread and whatever screen is up, so what it told waits here until the map's movie asks for it (tag-lobby.h): the
  * newest of each kind, as each `room` or `list` is whole. Uses starter.h's helpers and banlist.h's request. */
 #define YO3_REVIVAL_TAG 0x7a19u
-enum { TAG_NEWS_ROOM, TAG_NEWS_INVITE, TAG_NEWS_LIST, TAG_NEWS_NOTE, TAG_NEWS_KINDS };
+enum { TAG_NEWS_ROOM, TAG_NEWS_INVITE, TAG_NEWS_LIST, TAG_NEWS_NOTE, TAG_NEWS_OUT, TAG_NEWS_KINDS };
 static struct { char text[32768]; int fresh; } tag_news[TAG_NEWS_KINDS];
 static unsigned tag_open_tables;      /* the Duel Menu's count (0x17FD tag_open) */
 
 /* The kind of what was told, by its first word; -1 for one this version doesn't know. */
 static int tag_news_kind(const char *text) {
     static const struct { const char *word; int kind; } words[]={{"room",TAG_NEWS_ROOM},{"none",TAG_NEWS_ROOM},{"invite",TAG_NEWS_INVITE},
-        {"noinvite",TAG_NEWS_INVITE},{"list",TAG_NEWS_LIST},{"note",TAG_NEWS_NOTE}};
+        {"noinvite",TAG_NEWS_INVITE},{"list",TAG_NEWS_LIST},{"note",TAG_NEWS_NOTE},{"out",TAG_NEWS_OUT}};
     size_t n=strcspn(text,"|\n");
     for(unsigned i=0;i<sizeof words/sizeof *words;++i) if(strlen(words[i].word)==n && !memcmp(words[i].word,text,n)) return words[i].kind;
     return -1;
