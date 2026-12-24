@@ -16,7 +16,7 @@ use crate::lock::Locked;
 pub const SERVER: &str = "Server";
 
 /// The commands, by the word that starts them.
-const COMMANDS: [&str; 21] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags", "hints", "gift", "present"];
+const COMMANDS: [&str; 23] = ["help", "banlist", "draw", "draw5", "where", "pack", "report", "bug", "recipes", "flag", "country", "deck", "decks", "h", "dev", "tag", "untag", "tags", "hints", "gift", "present", "tagduel", "td"];
 
 /// The longest reason a command's help line and answers may run: the game's chat window wraps longer lines.
 const LINE: usize = 110;
@@ -115,6 +115,7 @@ impl FrontSession {
             "tags" => self.tags_command(),
             "hints" => self.hints_command(&rest),
             "gift" | "present" => self.gift_command(&rest),
+            "tagduel" | "td" => self.tagduel_command(&rest),
             _ => help(),
         })
     }
@@ -372,6 +373,63 @@ impl FrontSession {
             lines.extend(wrap(&format!("{} ({}): ", t.name(), cards.len()), &cards, ", "));
         }
         lines
+    }
+
+    /// `tagduel` (#97): a tag duel among people, put together in the chat (`tag_rooms`).
+    fn tagduel_command(&mut self, arg: &str) -> Vec<String> {
+        let me = (self.player().player_id, self.player().name.clone());
+        let (word, rest) = arg.trim().split_once(char::is_whitespace).unwrap_or((arg.trim(), ""));
+        let team = match word.to_ascii_lowercase().as_str() {
+            "yes" => return self.hub().tag_answer((me.0, &me.1), true),
+            "no" => return self.hub().tag_answer((me.0, &me.1), false),
+            "start" => return self.hub().tag_fill(me.0),
+            "leave" => return vec![if self.hub().leave_tag_room(me.0) { "You left the tag duel." } else { "You are in no tag duel." }.into()],
+            "with" => Some(0),
+            "against" => Some(1),
+            _ => None,
+        };
+        let Some(team) = team.filter(|_| !rest.trim().is_empty()) else {
+            return self.hub().tag_room_line(me.0).unwrap_or_else(|| vec![
+                "tagduel with NAME: your partner; tagduel against NAME: an opponent (up to two). A player answers !tagduel yes.".into(),
+                "NAME can be a character too (tagduel against Kaiba 3). tagduel start gives empty seats to the computer.".into(),
+            ]);
+        };
+        let wanted = rest.trim().trim_matches('"');
+        // A player who is online first, then a character of the game's.
+        let player = self.player_named(wanted);
+        if let Some(to) = player.clone().filter(|(id, _)| self.hub().is_online(*id)) { return self.hub().tag_invite((me.0, &me.1), to, team) }
+        match (self.npc_named(wanted), player) {
+            (Ok(npc), _) => self.hub().tag_seat_npc((me.0, &me.1), npc, team),
+            (Err(_), Some(to)) => self.hub().tag_invite((me.0, &me.1), to, team),
+            (Err(several), None) if !several.is_empty() => vec![format!("Which one: {}?", several.join(", "))],
+            (Err(_), None) => vec![format!("No player or character is named \"{}\".", wanted.chars().take(40).collect::<String>())],
+        }
+    }
+
+    /// The character a player means by `name`, a part of the name being enough, with their level (1 to 3) after it if they
+    /// want one: its NPC id (the lowest level offered without one) and name. Several characters' names when it fits them all.
+    fn npc_named(&self, name: &str) -> Result<(u32, String), Vec<String>> {
+        let (name, level) = match name.rsplit_once(' ') {
+            Some((n, l)) if let Ok(l @ 1..=3) = l.trim().parse::<u32>() => (n.trim(), Some(l - 1)),
+            _ => (name, None),
+        };
+        let name = name.to_lowercase();
+        if name.is_empty() { return Err(vec![]) }
+        let world = &self.world;
+        let mut found: Vec<(u32, &String)> = world.npcs.iter().filter(|id| world.npc_deck(**id).is_some())
+            .filter_map(|id| Some((*id, world.npc_names.get(id)?))).filter(|(_, n)| n.to_lowercase().contains(&name)).collect();
+        found.sort_by_key(|(id, _)| *id);
+        if found.iter().any(|(_, n)| n.to_lowercase() == name) { found.retain(|(_, n)| n.to_lowercase() == name) }
+        let Some((first, spelled)) = found.first().map(|(id, n)| (*id, (*n).clone())) else { return Err(vec![]) };
+        let slot = crate::tag::slot(first);
+        if found.iter().any(|(id, _)| crate::tag::slot(*id) != slot) {
+            let mut names: Vec<String> = found.into_iter().map(|(_, n)| n.clone()).collect();
+            names.dedup();
+            names.truncate(5);
+            return Err(names);
+        }
+        let id = found.iter().map(|(id, _)| *id).find(|id| level.is_some_and(|l| id % 3 == l)).unwrap_or(first);
+        Ok((id, spelled))
     }
 
     /// `gift PLAYER CARD [xN] [500bp] [: message]` (#136) puts a present together and says what it is; `gift yes` within a
@@ -697,6 +755,7 @@ fn help() -> Vec<String> {
         "tag CARD destiny|ace|trump|a-d: tag your card (untag CARD [TAG] takes it off; tags lists your tags)".into(),
         "flag CODE: the country flag others see (flag BR for Brazil; flag auto for your game's language)".into(),
         "gift PLAYER CARD [x2] [500bp] [: message]: send a present (it asks before it goes)".into(),
+        "tagduel with NAME, tagduel against NAME: a tag duel among people (tagduel alone says how)".into(),
         "report PLAYER reason: tell the staff about a player".into(),
         "bug what happened: tell the staff a duel went wrong (your duel is sent with it)".into(),
     ]

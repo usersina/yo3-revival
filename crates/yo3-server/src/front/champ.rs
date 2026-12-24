@@ -322,7 +322,7 @@ impl Hub {
             };
             self.push(a, &push(&rb));
             self.push(b, &push(&ra));
-            self.matches.insert(duel_id, Match { players: [a, b], rule: rule.clone(), times, watchable: true, made: Instant::now(), event: None, cpu: false });
+            self.matches.insert(duel_id, Match { players: vec![a, b], tag: None, rule: rule.clone(), times, watchable: true, made: Instant::now(), event: None, cpu: false });
             duels.push((duel_id, [a, b]));
         }
         self.events[at].played = !duels.is_empty();

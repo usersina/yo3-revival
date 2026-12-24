@@ -60,6 +60,21 @@ pub fn tick_tables(hub: &Arc<Mutex<Hub>>, now: std::time::Instant) {
             Err(TryLockError::Poisoned(_)) => broken.push((id, table.clone())),
         }
     }
+    let tags: Vec<_> = hub.locked().tag_tables.iter().map(|(id, t)| (*id, t.clone())).collect();
+    for (id, table) in tags {
+        let fine = match table.try_lock() {
+            Ok(mut t) => catch_unwind(AssertUnwindSafe(|| t.tick(now))).is_ok(),
+            Err(TryLockError::WouldBlock) => true,
+            Err(TryLockError::Poisoned(_)) => false,
+        };
+        if !fine {
+            tracing::error!("tag duel {id}: its table panicked; the duel ends as a draw");
+            let mut t = table.locked();
+            let _ = catch_unwind(AssertUnwindSafe(|| t.abort()));
+            drop(t);
+            hub.locked().end_match(id, None);
+        }
+    }
     for (id, table) in broken {
         tracing::error!("duel {id}: its table panicked; the duel ends as a draw");
         let mut t = table.locked();
@@ -345,6 +360,8 @@ pub struct DuelSession {
     /// This connection's outbox, and in a duel against another player the shared table and this client's seat.
     outbox: Option<Outbox>,
     table: Option<(Arc<Mutex<Table>>, usize)>,
+    /// The same at a tag duel among people (#97).
+    tag_table: Option<(Arc<Mutex<crate::tag_table::TagTable>>, usize)>,
     /// Watching a duel between players: nothing it sends matters after 0x1838.
     watching: bool,
     /// The turn order was taken (against the CPU, once per duel): no second engine for a repeated 0xD or janken.
@@ -413,6 +430,9 @@ impl Drop for DuelSession {
         if let Some((table, seat)) = self.table.take() {
             table.locked().leave(seat);
         }
+        if let Some((table, seat)) = self.tag_table.take() {
+            table.locked().leave(seat);
+        }
     }
 }
 
@@ -437,6 +457,7 @@ impl DuelSession {
             rng: seed | 1,
             outbox: None,
             table: None,
+            tag_table: None,
             watching: false,
             ordered: false,
             peer: None,
@@ -540,6 +561,11 @@ impl DuelSession {
     fn sit(&mut self, duel_id: u32, entry: DuelEntry) -> Vec<Message> {
         let (Some(outbox), Some(player_id)) = (self.outbox.clone(), self.player_id) else { return vec![] };
         let seed = self.next();
+        // A tag duel among people (#97) has its own table.
+        let tag = self.hub.locked().tag_plan(duel_id);
+        if let Some(plan) = tag {
+            return self.sit_tag(duel_id, plan, entry, outbox, player_id, seed);
+        }
         let table = {
             let mut hub = self.hub.locked();
             // The match is over already (the other player left before this one connected): no table to make for a
@@ -564,6 +590,53 @@ impl DuelSession {
             self.hub.locked().dev_duels.insert(player_id, handle);
         }
         mine
+    }
+
+    /// Sits the player at their seat of a tag duel among people.
+    fn sit_tag(&mut self, duel_id: u32, plan: crate::tag_table::TagPlan, entry: DuelEntry, outbox: Outbox, player_id: u32, seed: u64) -> Vec<Message> {
+        let make = || Arc::new(Mutex::new(crate::tag_table::TagTable::new(self.world.clone(), self.hub.clone(), duel_id, plan, seed)));
+        // The seats' decks are made outside the hub's lock; two connections at once keep the first table made.
+        let known = self.hub.locked().tag_tables.get(&duel_id).cloned();
+        let table = known.or_else(|| {
+            let new = make();
+            let mut hub = self.hub.locked();
+            // The match may have ended meanwhile: a table made now would stay for good.
+            (!hub.ended(duel_id)).then(|| hub.tag_tables.entry(duel_id).or_insert(new).clone())
+        });
+        let sat = table.and_then(|table| {
+            let mut t = table.locked();
+            let (seat, out) = t.sit(player_id, entry, outbox)?;
+            t.send(out);
+            drop(t);
+            Some((table, seat))
+        });
+        if sat.is_none() {
+            // Too late (the computer plays the seat, or the duel is over): back to the map, as at a table for two.
+            self.hub.locked().cancel_for(player_id);
+            self.closed = true;
+            return vec![command(cmd::DUEL_END, [result::WON, 14, 0, 0])];
+        }
+        self.tag_table = sat;
+        vec![]
+    }
+
+    /// A message at a tag duel's table, which sends everyone's part itself.
+    fn at_tag_table(&mut self, msg: &Message) {
+        let Some((table, seat)) = self.tag_table.clone() else { return };
+        let mut t = table.locked();
+        let out = match ClientRequest::of(msg) {
+            Some(ClientRequest::Hand(hand)) => t.hand(seat, hand),
+            Some(ClientRequest::Order(order)) => t.choose(seat, order),
+            Some(ClientRequest::Swapped) => Default::default(),
+            Some(ClientRequest::Options { auto_place }) => {
+                t.auto_place(seat, auto_place);
+                Default::default()
+            }
+            Some(ClientRequest::Settled(seq)) => t.settled(seat, seq, Instant::now()),
+            Some(answer) => t.request(seat, answer),
+            None => Default::default(),
+        };
+        t.send(out);
     }
 
     /// A message at a table: routed to this client's seat, the other client's part sent on.
@@ -668,7 +741,7 @@ impl DuelSession {
             }
             (Some(ENTER), _) => {
                 // Once per duel connection (0x50F690): a second ENTER would sit the same player again.
-                if self.player_id.is_some() || self.table.is_some() {
+                if self.player_id.is_some() || self.table.is_some() || self.tag_table.is_some() {
                     tracing::warn!("a second duel entry on one duel connection (player {:?}); ignored", int("player_id"));
                     return vec![];
                 }
@@ -715,6 +788,10 @@ impl DuelSession {
                 vec![command(cmd::JANKEN_BEGIN, [0; 4])]
             }
             _ if self.table.is_some() => self.at_table(msg),
+            _ if self.tag_table.is_some() => {
+                self.at_tag_table(msg);
+                vec![]
+            }
             (Some(CLIENT_DUEL), _) => match ClientRequest::of(msg) {
                 Some(ClientRequest::Options { auto_place }) => {
                     if let Some(entry) = self.entry.as_mut() {

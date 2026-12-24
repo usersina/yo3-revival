@@ -5,6 +5,7 @@
 mod champ;
 mod commands;
 pub mod presents;
+mod tag_rooms;
 use crate::lock::Locked;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -499,7 +500,10 @@ impl Waiting {
 
 /// Two matched players (0x1978) and their duel's rule, by duel_id.
 struct Match {
-    players: [u32; 2],
+    /// The two players, or a tag duel's people (up to four).
+    players: Vec<u32>,
+    /// A tag duel's four seats (#97).
+    tag: Option<crate::tag_table::TagPlan>,
     rule: Vec<(String, Value)>,
     /// A hosted duel's time_turn and time_total.
     times: Option<(u32, u32)>,
@@ -1056,6 +1060,9 @@ pub struct Hub {
     hosts: HashMap<u32, Host>,
     /// The duel server's tables of the matched duels, by duel_id.
     pub(crate) tables: HashMap<u32, Arc<Mutex<crate::table::Table>>>,
+    /// The same of the tag duels between players (#97), and the rooms where they are put together.
+    pub(crate) tag_tables: HashMap<u32, Arc<Mutex<crate::tag_table::TagTable>>>,
+    tag_rooms: tag_rooms::Rooms,
     /// Debug duels (#104): the NPC duel each player plays with `!dev` commands on, by player_id.
     pub(crate) dev_duels: HashMap<u32, std::sync::Weak<Mutex<crate::duel::DuelSession>>>,
     /// The chat of each player's NPC duel whose NPC speaks with the language model (#124), by player_id: what the duel's
@@ -1215,6 +1222,11 @@ impl Hub {
     /// The duels matched now (started or not), by id.
     pub fn match_ids(&self) -> Vec<u32> { self.matches.keys().copied().collect() }
 
+    /// Whether a duel's table is made (a player's duel connection came).
+    fn seated(&self, duel_id: &u32) -> bool {
+        self.tables.contains_key(duel_id) || self.tag_tables.contains_key(duel_id)
+    }
+
     pub fn set_settings(&mut self, settings: Arc<crate::settings::Live>) {
         self.settings = Some(settings);
     }
@@ -1222,7 +1234,7 @@ impl Hub {
     /// Whether the duels running (an engine each) and the ones matched but not started yet reach `max-duels` (#27).
     pub fn duels_busy(&self) -> bool {
         let Some(settings) = &self.settings else { return false };
-        let pending = self.matches.iter().filter(|(d, m)| !m.cpu && !self.tables.contains_key(d)).count();
+        let pending = self.matches.iter().filter(|(d, m)| !m.cpu && !self.seated(d)).count();
         crate::engine::running() + pending >= settings.now().max_duels
     }
 
@@ -1269,7 +1281,7 @@ impl Hub {
             let data = rule.iter().fold(Message::record().with("name", Value::text("duelData")), |m, (k, v)| m.with(k, v.clone()));
             let vs = Player::new(npc, &name).record().with("name", Value::text("vsPlayerData"));
             let push = Message::reply(0x1978).item(vs).item(data.with("duel_id", Value::U32(duel_id)));
-            self.matches.insert(duel_id, Match { players: [me.player_id, npc], rule, times: None, watchable: false, made: std::time::Instant::now(), event: me.event, cpu: true });
+            self.matches.insert(duel_id, Match { players: vec![me.player_id, npc], tag: None, rule, times: None, watchable: false, made: std::time::Instant::now(), event: me.event, cpu: true });
             self.push(me.player_id, &push);
         }
     }
@@ -1284,7 +1296,7 @@ impl Hub {
     pub fn set_watchable(&mut self, duel_id: u32, players: [u32; 2], watchable: bool) {
         self.matches.entry(duel_id)
             .and_modify(|m| m.watchable = watchable)
-            .or_insert(Match { players, rule: vec![], times: None, watchable, made: std::time::Instant::now(), event: None, cpu: false });
+            .or_insert(Match { players: players.to_vec(), tag: None, rule: vec![], times: None, watchable, made: std::time::Instant::now(), event: None, cpu: false });
     }
 
     pub fn enter_duel(&mut self, player_id: u32, entry: DuelEntry) {
@@ -1298,7 +1310,9 @@ impl Hub {
             self.push(other, &Message::reply(0x1982).with("card_protector", Value::U32(entry.protector)));
         }
         self.sleeves.insert(player_id, entry.protector);
+        let tag = entry.duel_id;
         self.duel_entries.insert(player_id, entry);
+        if let Some(id) = tag { self.tag_sleeves(id); }
     }
 
     /// The card protector a player's latest duel was played with (0 the default), for replays and watchers (#100, #101).
@@ -1851,7 +1865,7 @@ impl Hub {
     /// Ends the matches nobody joined within [`NO_JOIN`] (no table: neither duel connection came), with no winner.
     pub fn tick_matches(&mut self, now: std::time::Instant) {
         let stale: Vec<u32> = self.matches.iter()
-            .filter(|(d, m)| !m.cpu && !self.tables.contains_key(d) && now.saturating_duration_since(m.made) >= NO_JOIN)
+            .filter(|(d, m)| !m.cpu && !self.seated(d) && now.saturating_duration_since(m.made) >= NO_JOIN)
             .map(|(d, _)| *d).collect();
         for d in stale {
             tracing::info!("duel {d}: neither player joined; the match ends");
@@ -1913,7 +1927,7 @@ impl Hub {
     pub fn partner_of(&self, player_id: u32) -> Option<u32> {
         self.trades.iter().find_map(|t| t.seat(player_id).map(|s| t.players[1 - s]))
             .or_else(|| self.rental_sessions.iter().find_map(|r| r.seat(player_id).map(|s| r.players[1 - s].0)))
-            .or_else(|| self.matches.values().filter(|m| !m.cpu)
+            .or_else(|| self.matches.values().filter(|m| !m.cpu && m.tag.is_none())
                 .filter_map(|m| m.players.iter().position(|&p| p == player_id).map(|s| (m.made, m.players[1 - s])))
                 .max_by_key(|(made, _)| *made).map(|(_, opponent)| opponent))
     }
@@ -2629,10 +2643,15 @@ impl Hub {
     /// never reaches the duel server, so the opponent is sent out too (`duel_cancelled`) and the match is over, won by
     /// the opponent (an event's round goes on). Nothing is counted in their records.
     pub fn refuse_deck(&mut self, duel_id: u32, player_id: u32) {
-        let Some(opponent) = self.matches.get(&duel_id).filter(|m| m.players.contains(&player_id))
-            .and_then(|m| m.players.into_iter().find(|&p| p != player_id)) else { return };
-        self.push(opponent, &duel_cancelled(opponent));
-        self.end_match(duel_id, Some(opponent));
+        let Some(m) = self.matches.get(&duel_id).filter(|m| m.players.contains(&player_id)) else { return };
+        let others: Vec<u32> = m.players.iter().copied().filter(|&p| p != player_id).collect();
+        for &p in &others { self.push(p, &duel_cancelled(p)); }
+        // A tag duel among people ends for all of them, and everyone hears whose deck it was.
+        if m.tag.is_some() {
+            let who = self.front_of(player_id).map_or_else(|| "A player".into(), |(name, _)| name);
+            for &p in &others { self.push(p, &chat_note("Server", &format!("The tag duel is off: {who}'s deck can't be used for it."))); }
+        }
+        self.end_match(duel_id, others.first().copied());
     }
 
     /// A duel between players is over (with its winner, if it had one): its match and table go, and an event's round
@@ -2640,6 +2659,7 @@ impl Hub {
     pub fn end_match(&mut self, duel_id: u32, winner: Option<u32>) {
         self.matches.remove(&duel_id);
         self.tables.remove(&duel_id);
+        self.tag_tables.remove(&duel_id);
         if !self.ended.contains(&duel_id) {
             self.ended.push_back(duel_id);
             if self.ended.len() > 4096 {
@@ -2693,7 +2713,7 @@ impl Hub {
 
     /// The two players of a match not yet over (tests).
     pub fn match_players(&self, duel_id: u32) -> Option<[u32; 2]> {
-        self.matches.get(&duel_id).map(|m| m.players)
+        self.matches.get(&duel_id).and_then(|m| m.players.clone().try_into().ok())
     }
 
     /// The duels of an event's round under way (tests).
@@ -2818,7 +2838,7 @@ impl Hub {
             };
             self.push(*a, &push(&rb));
             self.push(*b, &push(&ra));
-            self.matches.insert(duel_id, Match { players: [*a, *b], rule: rule.clone(), times, watchable: event.int("duel_watch") != 0, made: std::time::Instant::now(), event: None, cpu: false });
+            self.matches.insert(duel_id, Match { players: vec![*a, *b], tag: None, rule: rule.clone(), times, watchable: event.int("duel_watch") != 0, made: std::time::Instant::now(), event: None, cpu: false });
             round.push((duel_id, [*a, *b]));
         }
         self.events[at].round = round;
@@ -3057,16 +3077,19 @@ impl Hub {
                 self.tell_friends(o.player_id);
             }
             self.waiting.retain(|w| w.player_id != o.player_id);
+            self.leave_tag_room(o.player_id);
             self.hosts.retain(|_, h| h.player_id != o.player_id);
             // A match of theirs whose duel connection never opened (no table) would stay forever, both players shown
             // as duelling and an event's round stuck: it ends, won by the other player, who is sent out as at a
             // refused deck. (One with a table ends through its duel connection closing.)
+            // In a tag duel the computer takes their seat instead, while their team has somebody.
             if !self.is_online(o.player_id) {
+                self.leave_unseated_tag_duels(o.player_id);
                 let stuck: Vec<(u32, u32)> = self
                     .matches
                     .iter()
-                    .filter(|(d, m)| m.players.contains(&o.player_id) && !self.tables.contains_key(d))
-                    .filter_map(|(&d, m)| Some((d, m.players.into_iter().find(|&p| p != o.player_id)?)))
+                    .filter(|(d, m)| m.players.contains(&o.player_id) && !self.seated(d))
+                    .flat_map(|(&d, m)| m.players.iter().filter(|&&p| p != o.player_id).map(move |&p| (d, p)))
                     .collect();
                 for (duel_id, opponent) in stuck {
                     self.push(opponent, &duel_cancelled(opponent));
@@ -3231,7 +3254,7 @@ impl Hub {
             Message::reply(0x1978).item(vs.clone().with("name", Value::text("vsPlayerData"))).item(data.with("duel_id", Value::U32(duel_id)))
         };
         let pushes = [(other.player_id, push(&me.record)), (me.player_id, push(&other.record))];
-        self.matches.insert(duel_id, Match { players: [other.player_id, me.player_id], rule, times: None, watchable: true, made: std::time::Instant::now(), event: other.event, cpu: false });
+        self.matches.insert(duel_id, Match { players: vec![other.player_id, me.player_id], tag: None, rule, times: None, watchable: true, made: std::time::Instant::now(), event: other.event, cpu: false });
         (duel_id, pushes)
     }
 
@@ -4310,7 +4333,7 @@ impl FrontSession {
                         let npc_id = Some(m.players[1]);
                         hub.enter_duel(player_id, DuelEntry { deck, npc_id, cpu_match: Some(id), identity: self.identity, peer: self.peer, protector, hints: self.hints_on(), ..DuelEntry::default() });
                     } else if let Some(m) = hub.matches.get(&id).filter(|m| m.players.contains(&player_id)) {
-                        let opponent = m.players.into_iter().find(|&p| p != player_id);
+                        let opponent = m.players.iter().copied().find(|&p| p != player_id && m.tag.is_none());
                         let rule = |k: &str| m.rule.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.as_u32());
                         let lp = rule("lp_start").filter(|&lp| lp > 0);
                         let best_of = if rule("match_type") == Some(MATCH_MODE) { 3 } else { 1 };
@@ -4365,7 +4388,7 @@ impl FrontSession {
             0x17FC => {
                 let hub = self.hub();
                 Message::reply(0x17FD)
-                    .with("duel_playing", Value::U32(2 * hub.matches.len() as u32))
+                    .with("duel_playing", Value::U32(hub.matches.values().map(|m| m.players.len() as u32).sum()))
                     .with("duel_ready", Value::U32(hub.hosts.len() as u32))
                     .with("duel_auto", Value::U32(hub.waiting.len() as u32))
             }
@@ -4411,6 +4434,9 @@ impl FrontSession {
                     (event, match_type) = (Some(event_id), if kind.is_match() { MATCH_MODE } else { SINGLE_MODE });
                 }
                 let me = Waiting { player_id, match_type, regulation, record, event, since: std::time::Instant::now() };
+                // In a tag duel's room (#97), Auto Duel is how each of its people gets ready.
+                let me = if event.is_none() { self.hub().tag_ready(me) } else { Some(me) };
+                let Some(me) = me else { return vec![Message::reply(0x1799)] };
                 let matched = self.hub().wait_for_match(me);
                 if let Some((_, [(other, to_other), (_, to_me)])) = matched {
                     self.hub().push(other, &to_other);
@@ -4425,7 +4451,9 @@ impl FrontSession {
             // The wait cancelled (0x4A15D0).
             0x17A2 => {
                 let player_id = self.player().player_id;
-                self.hub().waiting.retain(|w| w.player_id != player_id);
+                let mut hub = self.hub();
+                hub.waiting.retain(|w| w.player_id != player_id);
+                hub.tag_unready(player_id);
                 Message::reply(0x17A3)
             }
             // Duel (step 0x4A1790): for an NPC duel the client then opens DuelManager. The item holds
@@ -4846,7 +4874,7 @@ impl FrontSession {
             let setting = |k| host.setting(k).and_then(Value::as_u32).unwrap_or(0);
             let times = Some((setting("time_turn"), setting("time_total")));
             let watchable = host.setting("watch").and_then(Value::as_u32).is_none_or(|w| w == 1);
-            hub.matches.insert(duel_id, Match { players: [player_id, challenger], rule, times, watchable, made: std::time::Instant::now(), event: None, cpu: false });
+            hub.matches.insert(duel_id, Match { players: vec![player_id, challenger], tag: None, rule, times, watchable, made: std::time::Instant::now(), event: None, cpu: false });
             let outboxes: Vec<(Outbox, Message)> = pushes
                 .into_iter()
                 .filter_map(|(to, m)| hub.online.values().find(|o| o.player_id == to).map(|o| (o.outbox.clone(), m)))
@@ -4903,7 +4931,7 @@ impl FrontSession {
         let chat_type = match (sent_type, to_id, whispered) {
             (_, _, true) => WHISPER_CHAT,
             (PARTNER_CHAT, _, false) | (TEAM_CHAT | ROOM_CHAT | ROOM_TRADE_CHAT, Some(_), false) => sent_type,
-            (TAG_CHAT, _, false) if self.hub().npc_dueling(self.player().player_id) => sent_type,
+            (TAG_CHAT, _, false) if { let (hub, me) = (self.hub(), self.player().player_id); hub.npc_dueling(me) || hub.tag_plan_of(me).is_some() } => sent_type,
             _ => return vec![Message::reply(0x2457)],
         };
         let player = self.player();
@@ -4914,8 +4942,18 @@ impl FrontSession {
             .with("chat_str", Value::text(&chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default())));
         let push = Message::reply(0x2455).item(line);
         let hub = self.hub();
+        let tag = hub.tag_plan_of(player.player_id).cloned();
         let delivered = match (chat_type, to_id, to_name) {
             (_, _, Some(name)) => hub.send_player(None, Some(&name), &push),
+            // A tag duel among people (#97): the Opponent tab's lines reach the other team, the Partner tab's the partner.
+            (PARTNER_CHAT, _, None) if let Some(plan) = &tag => {
+                for p in plan.opponents(player.player_id) { hub.push(p, &push); }
+                true
+            }
+            (TAG_CHAT, _, None) if let Some(plan) = &tag => {
+                if let Some(p) = plan.partner(player.player_id) { hub.push(p, &push); }
+                true
+            }
             (PARTNER_CHAT, _, None) => match hub.partner_of(player.player_id) {
                 Some(partner) => hub.send_player(Some(partner), None, &push),
                 // An NPC duel's Opponent tab (the connection DLL's, tools/mod/npc-chat.h): the NPC hears it when it
@@ -4944,10 +4982,10 @@ impl FrontSession {
             return vec![Message::reply(0x2457)];
         }
         // In an NPC duel the Opponent tab's line is the player's words to an NPC that speaks with the language model (#124).
-        if chat_type == PARTNER_CHAT && !whispered && hub.partner_of(player.player_id).is_none() {
+        if chat_type == PARTNER_CHAT && !whispered && tag.is_none() && hub.partner_of(player.player_id).is_none() {
             hub.npc_said(player.player_id, &chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default()));
         }
-        if chat_type == TAG_CHAT && !whispered {
+        if chat_type == TAG_CHAT && !whispered && tag.is_none() {
             hub.partner_said(player.player_id, &chat_line(&body.get("chat_str").and_then(Value::as_str).unwrap_or_default()));
         }
         vec![Message::reply(0x2456), push]

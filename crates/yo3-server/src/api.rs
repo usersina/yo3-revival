@@ -662,7 +662,7 @@ impl Api {
             }
             Op::Status => {
                 let (players, online, duels) = match &self.hub {
-                    Some(hub) => { let hub = hub.locked(); (json!(hub.manager_players()), hub.online(), hub.tables.len()) }
+                    Some(hub) => { let hub = hub.locked(); (json!(hub.manager_players()), hub.online(), hub.tables.len() + hub.tag_tables.len()) }
                     None => (json!([]), 0, 0),
                 };
                 let backup = self.data_dir.as_deref().and_then(last_backup);

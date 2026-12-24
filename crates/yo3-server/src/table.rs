@@ -19,10 +19,10 @@ use crate::wire::{cmd, result};
 /// The usual starting LP (the server's own unless --duel-lp changes it).
 const DEFAULT_LP: u32 = 8000;
 /// The duel-end reasons "has ran out of time" and "has disconnected" (text 1999 + 11, + 14).
-const TIME_OUT: u32 = 11;
-const DISCONNECTED: u32 = 14;
+pub(crate) const TIME_OUT: u32 = 11;
+pub(crate) const DISCONNECTED: u32 = 14;
 /// The most prompts the server answers by itself between two of a client's choices (a duel needs far fewer).
-const MAX_ANSWERS: u32 = 10_000;
+pub(crate) const MAX_ANSWERS: u32 = 10_000;
 
 struct Seat {
     player_id: u32,

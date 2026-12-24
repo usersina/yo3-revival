@@ -309,11 +309,14 @@ impl Side {
 /// slot + 1, the waiting name's text slot + 1 | (the partner's face number + 1) << 16}: the side's portrait and name bar
 /// show who plays, the strip under it who waits.
 pub const TAG_FACE: u32 = 0x5F2;
+/// In [`TAG_FACE`]'s face: that side's hand is a partner's the player may not see, so the DLL draws it as card backs.
+const TAG_HIDDEN: u32 = 0x20000;
 /// The pause marker {seq}, an engine command no stock dispatcher handles: the player's empty chance in the opponent's
 /// turn waits for it (`Translator::pacing`); the connection DLL (`tools/mod/duel-observer.h`) answers duelRequestName
 /// `REVIVAL_CAUGHT_UP {seq}` once the client has played the batch before it, can't tell, or after 5 s.
 pub const PAUSE: u32 = 0x5F3;
-/// Tag duels' slide marker {side, phase} (#97, phase 2), an engine command no stock dispatcher handles: around a
+/// Tag duels' slide marker {side, phase, hand} (#97, phase 2; `hand` at phase 0: 1 the hand coming in is the player's to
+/// see, 2 it is not, 0 as before), an engine command no stock dispatcher handles: around a
 /// partner swap, the connection DLL (`tools/mod/tag-slide.h`) slides that side's hand, Deck and Extra Deck off the
 /// screen (phase 0, before the leaving hand goes back onto its Deck) and the partner's in (phase 1, once their hand is
 /// drawn and their portrait shown), holding the duel's commands while each slide plays, as Tag Force swaps partners.
@@ -614,6 +617,11 @@ pub struct Translator {
     /// rows: the opponent's against a player or an NPC (`duel::npc_translator`), both for a spectator, none for a
     /// translator that shows everything (`new`: duel log replays, the duel check's view of what the client isn't told).
     hidden: [bool; 2],
+    /// By player, the same for that side's hand, Deck and Extra Deck alone: a tag duel between players hides the partner's
+    /// from the client while the partner plays, but not the team's Set cards (`tag_player`); else as `hidden`.
+    hidden_piles: [bool; 2],
+    /// A tag duel between players: the client's own side's piles are the partner's, and hidden, whenever the partner plays.
+    hides_partner: bool,
     /// The opponent's hand cards the engine showed the client (MSG_CONFIRM_CARDS: Confiscation), by uid, until the
     /// turn ends: a card list shows their faces (`list_row`), as the player saw them.
     seen_hand: Vec<u32>,
@@ -764,6 +772,17 @@ impl Translator {
         Translator::build(first, decks, cards, [false, true], false)
     }
 
+    /// A tag duel's duelist among other people (#97): the opponents' hidden cards hidden as [`against_player`]'s, and on
+    /// the client's own side the partner's hand, Deck and Extra Deck while the partner plays (`partner_starts`: now).
+    /// `decks` are the ones in play at the start; call [`partners`](Self::partners) with the others.
+    pub fn tag_player(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>, partner_starts: bool) -> (Translator, Vec<Message>) {
+        let (mut t, table) = Translator::build_piles(first, decks, cards, [false, true], [partner_starts, true], false);
+        t.hides_partner = true;
+        // On its own side the client is the leader: the portrait and name bar are its own while it plays.
+        t.partner_first[CLIENT as usize] = partner_starts;
+        (t, table)
+    }
+
     /// The duel's start with both players at `lp`: start, then set LP for each side (the client's player first).
     pub fn opening(&mut self, lp: u32) -> Vec<Message> {
         self.lp = [lp as i64; 2];
@@ -792,7 +811,7 @@ impl Translator {
                 let uid = next_uid(self.in_order, &mut next, p as u32);
                 let zone = self.sides[p].zone(zone::EXTRA);
                 zone.push(Card { uid, row });
-                let shown = if self.hidden[p] { 0 } else { row as u32 };
+                let shown = if self.hidden_piles[p] { 0 } else { row as u32 };
                 out.push(Cmd::Card { uid, open: false, row: shown, place: table_place(p as u32, zone::EXTRA, zone.len() - 1) }.message());
             }
         }
@@ -822,6 +841,12 @@ impl Translator {
     /// it off).
     pub fn allow_surrender(&mut self, on: bool) {
         self.surrender = on;
+    }
+
+    /// The confirmed surrender doesn't end the duel (a tag duel's partner plays on): the pending `prompt` again.
+    pub fn play_on(&mut self, prompt: &serde_json::Value) -> Vec<Message> {
+        self.conceded = false;
+        match self.prompt(prompt) { Prompt::Client(messages) => messages, Prompt::Answer(_) => vec![] }
     }
 
     /// The client's player confirmed Surrender: the duel is over for them (`concede` says what is sent).
@@ -859,6 +884,11 @@ impl Translator {
     }
 
     fn build(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>, hidden: [bool; 2], in_order: bool) -> (Translator, Vec<Message>) {
+        Translator::build_piles(first, decks, cards, hidden, hidden, in_order)
+    }
+
+    fn build_piles(first: u32, decks: [&[u16]; 2], cards: HashMap<u16, CardStats>, hidden: [bool; 2], hidden_piles: [bool; 2],
+        in_order: bool) -> (Translator, Vec<Message>) {
         let mut sides = [Side::default(), Side::default()];
         // Every zone usable, as Konami's openings say (1006 0x3FF03FF): the client's starting mask isn't known, and a
         // later disabled zone is drawn against it.
@@ -870,7 +900,7 @@ impl Translator {
             for (i, &row) in deck.iter().enumerate() {
                 let uid = if in_order { next_uid(true, &mut in_order_next, 0) } else { uid_for(&mut next, p as u32) };
                 sides[p].zone(zone::DECK).push(Card { uid, row });
-                let shown = if hidden[p] { 0 } else { row as u32 };
+                let shown = if hidden_piles[p] { 0 } else { row as u32 };
                 out.push(Cmd::Card { uid, open: false, row: shown, place: table_place(p as u32, zone::DECK, i) }.message());
             }
         }
@@ -907,6 +937,8 @@ impl Translator {
             list_order: vec![],
             result: None,
             hidden,
+            hidden_piles,
+            hides_partner: false,
             seen_hand: vec![],
             destiny: [false; 2],
             opened_hand: vec![],
@@ -1044,11 +1076,15 @@ impl Translator {
 
     /// The row the client gets for a card at a place: none for the opponent's hidden cards when hiding.
     fn shown_row(&self, place: &Place, row: u16) -> u32 {
-        let hidden = match place.zone {
-            zone::HAND | zone::DECK | zone::EXTRA => true,
-            zone => zone <= zone::FIELD_SPELL && !place.face_up,
-        };
-        if self.hidden[place.player as usize] && hidden { 0 } else { row as u32 }
+        let lies_open = place.zone > zone::FIELD_SPELL || place.face_up;
+        let piled = matches!(place.zone, zone::HAND | zone::DECK | zone::EXTRA);
+        if self.hides(place.player, place.zone) && (piled || !lies_open) { 0 } else { row as u32 }
+    }
+
+    /// Whether the client is told nothing of a side's cards at a zone (the ones that lie face down, for a field zone).
+    fn hides(&self, player: u32, zone: u32) -> bool {
+        let piled = matches!(zone, zone::HAND | zone::DECK | zone::EXTRA);
+        if piled { self.hidden_piles[player as usize] } else { self.hidden[player as usize] }
     }
 
     /// The card table entry that gives the client card `uid` with its card, when it holds that card without one (an

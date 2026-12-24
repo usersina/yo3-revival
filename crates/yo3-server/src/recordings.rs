@@ -116,7 +116,8 @@ impl Recordings {
         let mut latest = self.latest.lock().unwrap_or_else(|e| e.into_inner());
         for (i, seat) in seats.iter().enumerate() {
             let Some(player) = seat.player_id else { continue };
-            let opponent = seats.get(1 - i.min(1)).filter(|_| seats.len() == 2).cloned().unwrap_or(Seat { player_id: None, name: String::new() });
+            // A tag duel's four seats: both leaders, then both partners.
+            let opponent = seats.get(i ^ 1).cloned().unwrap_or(Seat { player_id: None, name: String::new() });
             latest.insert(player, Latest { id: id.clone(), opponent, started: Instant::now() });
         }
         Ok(recorder)

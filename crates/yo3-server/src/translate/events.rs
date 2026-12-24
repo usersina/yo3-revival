@@ -539,7 +539,11 @@ impl Translator {
 
     /// Whether engine team `team`'s partner plays now (its prompts are the partner's, not the client's).
     pub fn partner_playing(&self, team: u64) -> bool {
-        let side = self.side(team) as usize;
+        self.partner_playing_side(self.side(team) as usize)
+    }
+
+    /// The same for a client side.
+    fn partner_playing_side(&self, side: usize) -> bool {
         self.partner_turn[side] != self.partner_first[side]
     }
 
@@ -552,7 +556,13 @@ impl Translator {
         let Some((mut pool, mut extra_in)) = self.bench[side].take() else { return vec![] };
         let cid_of = |cards: &HashMap<u16, CardStats>, c: &Card| cards.get(&c.row).map(|s| s.cid).unwrap_or(0);
         // The leaving hand, Deck and Extra Deck slide off the screen first (the DLL holds what follows until they have).
-        let mut out = vec![command(TAG_SLIDE, [p, 0, 0, 0])];
+        // With a person as the partner, the DLL also opens or closes this side's hand to the player.
+        let open = match self.hides_partner && p == CLIENT {
+            true if self.partner_playing_side(side) => 1,
+            true => 2,
+            false => 0,
+        };
+        let mut out = vec![command(TAG_SLIDE, [p, 0, open, 0])];
         // The hand back onto the Deck, last card first.
         while let Some(&card) = self.sides[side].zone(zone::HAND).last() {
             let i = self.sides[side].zone(zone::HAND).len() - 1;
@@ -571,10 +581,14 @@ impl Translator {
                 hand.push(pool.remove(at));
             }
         }
+        self.partner_turn[side] = !self.partner_turn[side];
+        if self.hides_partner && p == CLIENT {
+            self.hidden_piles[side] = self.partner_playing_side(side);
+        }
         // The Deck with the hand on top, then drawn.
         let mut deck = hand.clone();
         deck.extend(pool);
-        let hidden = self.hidden[side];
+        let hidden = self.hidden_piles[side];
         for (i, c) in deck.iter().enumerate() {
             let shown = if hidden { 0 } else { c.row as u32 };
             out.push(Cmd::Card { uid: c.uid, open: false, row: shown, place: table_place(p, zone::DECK, i) }.message());
@@ -603,7 +617,6 @@ impl Translator {
         *self.sides[side].zone(zone::EXTRA) = ordered;
         with_card_ids(&self.cards, &mut out);
         self.bench[side] = Some((out_deck, out_extra));
-        self.partner_turn[side] = !self.partner_turn[side];
         out.extend(self.tag_face(side));
         // Then the partner's slide in.
         out.push(command(TAG_SLIDE, [p, 1, 0, 0]));
@@ -620,11 +633,12 @@ impl Translator {
     fn tag_face(&mut self, side: usize) -> Vec<Message> {
         let Some((leader, partner, face)) = self.tag_faces[side].clone() else { return vec![] };
         let mut out = vec![];
-        let partner_plays = self.partner_turn[side] != self.partner_first[side];
+        let partner_plays = self.partner_playing_side(side);
+        let hidden = if partner_plays && self.hides_partner && side == CLIENT as usize { TAG_HIDDEN } else { 0 };
         let ((name, shown), waiting) = if partner_plays { ((partner, face), leader) } else { ((leader, 0), partner) };
         let active = self.text(&mut out, &name) - TEXT_IDS + 1;
         let waits = self.text(&mut out, &waiting) - TEXT_IDS + 1;
-        out.push(command(TAG_FACE, [side as u32, shown, active, waits | ((face & 0xFFFF) + 1) << 16]));
+        out.push(command(TAG_FACE, [side as u32, shown | hidden, active, waits | ((face & 0xFFFF) + 1) << 16]));
         out
     }
 
@@ -1830,7 +1844,7 @@ impl Translator {
         let mut now: Vec<Revealed> = vec![];
         for c in &self.public {
             let at = Loc { controller: c.controller, location: c.location, sequence: c.sequence, ..Default::default() };
-            let Some(place) = self.engine_place(&at).filter(|p| p.player != CLIENT || self.hidden[p.player as usize]) else { continue };
+            let Some(place) = self.engine_place(&at).filter(|p| p.player != CLIENT || self.hides(p.player, p.zone)) else { continue };
             let index = if place.zone == zone::HAND { place.index } else { 0 };
             let Some(card) = self.sides[place.player as usize].zones.get(&place.zone).and_then(|z| z.get(index)) else { continue };
             // Turned up since the report: the client has it.
@@ -1866,7 +1880,7 @@ impl Translator {
             let lies = side.iter().filter(|&(&z, _)| z == zone::HAND || z <= zone::FIELD_SPELL).find_map(|(&z, cards)| Some((z, cards.iter().position(|c| c.uid == old.uid)?)));
             let Some((z, index)) = lies.filter(|&(z, _)| hidden(old.player, z)) else { continue };
             // A translator that shows everything (a duel log's) keeps the rows.
-            let shows_all = !self.hidden[old.player as usize];
+            let shows_all = !self.hides(old.player, z);
             if !shows_all {
                 out.push(Cmd::Card { uid: old.uid, open: false, row: 0, place: table_place(old.player, z, index) }.message());
             }
