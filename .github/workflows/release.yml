@@ -50,7 +50,9 @@ jobs:
     # One optimized build serves the bundles and every test, and the tests run once, against the engine the bundles ship
     # (until 2026-11-29: a debug test run of ~58 minutes on GitHub's 4-vCPU runners, then a second, debug run against the
     # shipped engine, ~22; the v0.1.28 run passed two hours in its debug tests: docs/development.md, "Release CI").
-    timeout-minutes: 90
+    # Raised from 90 on 2026-12-24: v0.1.74's run was cut off there with every test passed, on a busy PC (33 to 73 minutes
+    # for the releases before it, longer with each as the tests grow).
+    timeout-minutes: 150
     permissions:
       contents: write
     env:
