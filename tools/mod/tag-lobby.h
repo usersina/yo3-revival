@@ -1,0 +1,127 @@
+#ifndef YO3_TAG_LOBBY_H
+#define YO3_TAG_LOBBY_H
+/* The tag duel lobby (#97) on the client: what its movies (flash/tag-hall on the map, flash/tag-team the lobby itself,
+ * flash/duel-menu the Duel Menu's button) call, and the duel's start. Included by tag-hall.h, whose map callbacks it
+ * joins. The words themselves are the server's (tag-lobby-wire.h).
+ *
+ *  - YO3TagAsk(words) sends the server a line; YO3TagNews() hands the map's movie (`_root.yo3Hall.yo3News`) what came
+ *    since: only a movie that is up asks, so nothing is ever invoked on one the game has destroyed.
+ *  - The start needs no Auto Duel window. DuelMatchingAgent (0xFFFFD8F7) is begun in mode 2 as decideAuto begins it
+ *    (0x49DF50: +0x60 = 1, 0x4A0B50 with EBX 2) and put at once on its last wait, 0x4A2D30, which takes the match push
+ *    (0x1978) in whatever frame it comes: the deck check, 0x1784 and 0x1798 before it are the server's, done in the lobby.
+ *    Then the server is told (`arrived`): it pushes the match once every game said so. */
+typedef void *(__attribute__((thiscall)) *TagRegistryGet)(void *,unsigned);
+static BYTE *tag_agent(void) {
+    BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
+    if(!app) return NULL;
+    void *registry=app+0x60;
+    return ((TagRegistryGet)(*(DWORD **)registry)[0x30/4])(registry,0xffffd8f7);
+}
+/* 0x4A0B50 (ESI the agent, EBX the mode, one argument, its own ret 4): begins the agent; and 0x4A0DB0 (EAX the agent,
+ * one argument): the menu bar's Duel button lit (0) or not (1). */
+void tag_agent_begin_thunk(void *agent, unsigned mode);
+void tag_agent_bar_thunk(void *agent, unsigned off);
+__asm__(".text\n.globl _tag_agent_begin_thunk\n_tag_agent_begin_thunk:\n"
+        " pushl %ebx\n pushl %esi\n pushl %edi\n pushl %ebp\n movl 20(%esp),%esi\n movl 24(%esp),%ebx\n pushl $0\n"
+        " movl _yo3_game_image_base,%ecx\n addl $0xa0b50,%ecx\n call *%ecx\n popl %ebp\n popl %edi\n popl %esi\n popl %ebx\n ret\n"
+        ".globl _tag_agent_bar_thunk\n_tag_agent_bar_thunk:\n"
+        " pushl %ebx\n pushl %esi\n pushl %edi\n pushl %ebp\n movl 20(%esp),%eax\n pushl 24(%esp)\n"
+        " movl _yo3_game_image_base,%ecx\n addl $0xa0db0,%ecx\n call *%ecx\n popl %ebp\n popl %edi\n popl %esi\n popl %ebx\n ret\n");
+
+static int tag_lobby_browse;          /* the Duel Menu's Tag Duel was pressed: the map shows the open tag duels */
+
+static const char *tag_arg_text(BYTE *params, unsigned i) {
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    if(!args || *(unsigned *)(params+0x1c)<=i) return NULL;
+    unsigned type=args[i].type & 0x8f;
+    return type==4 || type==5 ? yo3_gfx_string((const Yo3Gfx *)&args[i]) : NULL;
+}
+
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_ask_call(BYTE *params) {
+    const char *words=tag_arg_text(params,0);
+    if(words && strlen(words)<400) tag_lobby_ask(words);
+}
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_news_call(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    if(!movie) return;
+    if(tag_lobby_browse) { tag_lobby_browse=0; gfx_invoke(movie,"_root.yo3Hall.yo3Browse",NULL,0); }
+    for(unsigned k=0;k<TAG_NEWS_KINDS;++k) {
+        if(!tag_news[k].fresh) continue;
+        tag_news[k].fresh=0;
+        GfxValue text=gfx_text(tag_news[k].text);
+        gfx_invoke(movie,"_root.yo3Hall.yo3News",&text,1);
+    }
+}
+
+/* Your deck, by its name in the game's own list, for the game's Select Deck to start on. 0 when it can't be told. */
+static int tag_choose_deck(const char *deck) {
+    void *deck_info=deck && *deck && strlen(deck)<65 ? game_deck_info() : NULL;
+    if(!deck_info) return 0;
+    void *map=game_get(deck_info,0x68);
+    GameString key,value; game_string(&key,"cursor_deck_name"); game_string(&value,deck);
+    ((void (__attribute__((thiscall)) *)(void *,GameString,GameString))(*(DWORD **)map)[0xc/4])(map,key,value);
+    void *config=*(void **)game_address(0x82ec10), *manager=*(void **)game_address(0x82d2c8);
+    if(config && manager) ((int (__attribute__((thiscall)) *)(void *,void *))game_address(0x52e200))(config,manager);
+    return 1;
+}
+
+/* YO3TagGo(deck): the host started the duel: this game takes the match, then tells the server. */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_go(BYTE *params) {
+    BYTE *agent=tag_agent();
+    DWORD wait=(DWORD)(uintptr_t)game_address(0x4a2d30);
+    if(!agent || (*(DWORD *)(agent+0x2c) && *(DWORD *)(agent+0x2c)!=wait)) { starter_log("[YO3 MOD] tag lobby: the game is busy with another duel\r\n"); return; }
+    if(!*(DWORD *)(agent+0x2c)) {
+        *(DWORD *)(agent+0x60)=1;
+        tag_agent_begin_thunk(agent,2);
+        *(DWORD *)(agent+0x2c)=wait;
+        *(DWORD *)(agent+0x3c)=0;
+    }
+    tag_deck_wanted=tag_choose_deck(tag_arg_text(params,0)) ? 2 : 0;
+    tag_deck_since=GetTickCount();
+    tag_lobby_ask("arrived");
+    starter_log("[YO3 MOD] tag lobby: this game takes the match\r\n");
+}
+/* YO3TagStop(): the start is off: the agent stops as its own failures end (0x4A35F0), without their message. */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_lobby_stop(BYTE *params) {
+    (void)params;
+    BYTE *agent=tag_agent();
+    if(tag_deck_wanted==2) tag_deck_wanted=0;
+    if(!agent || *(DWORD *)(agent+0x2c)!=(DWORD)(uintptr_t)game_address(0x4a2d30)) return;
+    *(DWORD *)(agent+0x64)=2;
+    *(DWORD *)(agent+0x2c)=0; *(DWORD *)(agent+0x3c)=0;
+    *(DWORD *)(agent+0x44)=0; *(DWORD *)(agent+0x48)=0; *(DWORD *)(agent+0x54)=0; *(DWORD *)(agent+0x58)=0;
+    *(int *)(agent+0x4c)=-1;
+    tag_agent_bar_thunk(agent,1);
+    starter_log("[YO3 MOD] tag lobby: the start is off\r\n");
+}
+
+/* The Duel Menu's Tag Duel button (flash/duel-menu, added to a copy of duel_kind_menu.swf by yo3_data::added): DuelMenu's
+ * Accept (its FxDelegateHandler vtable 0x7A88CC slot 1 -> 0x49D8F0, which registers decideAuto...) is wrapped for its
+ * two calls: YO3TagOpen() asks how many tag duels one could join (`_root.yo3TagOpen(n)`), YO3TagMenu() is the press. */
+static TagHallAccept tag_menu_accept_original;
+static void tag_hall_register(void *processor,const char *name,void *callback);
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_menu_pressed(BYTE *params) {
+    (void)params;
+    tag_lobby_browse=1;
+    starter_log("[YO3 MOD] tag lobby: chosen in the Duel Menu\r\n");
+}
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_menu_open(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    GfxValue n=gfx_num(tag_open_tables);
+    if(movie) gfx_invoke(movie,"_root.yo3TagOpen",&n,1);
+}
+static void __attribute__((thiscall,force_align_arg_pointer)) tag_menu_accept(void *handler,void *processor) {
+    tag_menu_accept_original(handler,processor);
+    if(!processor) return;
+    tag_hall_register(processor,"YO3TagMenu",(void *)tag_menu_pressed);
+    tag_hall_register(processor,"YO3TagOpen",(void *)tag_menu_open);
+}
+static void tag_menu_install(void) {
+    DWORD *slot=(DWORD *)game_address(0x7a88d0), previous;
+    if(*slot!=(DWORD)(uintptr_t)game_address(0x49d8f0)) { starter_log("[YO3 MOD] tag lobby: unknown Duel Menu; no button\r\n"); return; }
+    tag_menu_accept_original=(TagHallAccept)(uintptr_t)*slot;
+    if(!VirtualProtect(slot,sizeof *slot,PAGE_READWRITE,&previous)) return;
+    *slot=(DWORD)(uintptr_t)tag_menu_accept;
+    VirtualProtect(slot,sizeof *slot,previous,&previous);
+}
+#endif

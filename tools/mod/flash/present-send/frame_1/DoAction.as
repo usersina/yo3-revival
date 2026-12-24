@@ -131,6 +131,11 @@ screen.onEnterFrame = function()
       shown++;
       i++;
    }
+   if(shown > 0 && !w.mcStatusBlack._visible)
+   {
+      inviteButton(w, i);
+      i++;
+   }
    var b = w["btn" + i];
    if(shown == 0 || b == undefined || i == 8 || w.mcStatusBlack._visible)
    {
@@ -146,6 +151,28 @@ screen.onEnterFrame = function()
    b._visible = true;
    b.addEventListener("click", screen, "opened");
 };
+// Invite to Tag Duel (#97), the first button left: a free seat of the lobby one leads; in no lobby the
+// server makes a lobby for it (crates/yo3-server/src/front/tag_lobby.rs, `invite|-|NAME`).
+function inviteButton(w, i)
+{
+   var b = w["btn" + i];
+   if(b == undefined || i == 8)
+   {
+      return undefined;
+   }
+   w.buttonGroup.removeButton(b);
+   b.label = "Invite to Tag Duel";
+   b.helpText = "Ask this player to join your tag duel.";
+   b.data = 17;
+   b.disabled = false;
+   b._visible = true;
+   b.addEventListener("click", {invite:function()
+   {
+      GD.call("YO3TagAsk", ["invite|-|" + w.strPlayerName]);
+      GD.call("setHelpText", [""]);
+      w.click_btnOk();
+   }}, "invite");
+}
 screen.opened = function()
 {
    to = window.strPlayerName;

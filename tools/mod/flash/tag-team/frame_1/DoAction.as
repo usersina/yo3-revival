@@ -1,8 +1,11 @@
-// The Tag Duel Hall's team screen (#97, the owner's design: tools/mod/art/tag-duel/). This script is the whole timeline of a movie made on the
+// The tag duel lobby (#97, the owner's design: tools/mod/art/tag-duel/): the Tag Duel Hall's screen. This script is the whole timeline of a movie made on the
 // player's machine from the game's own kaiba_main.swf (yo3_data::swf::with_timeline): its definitions, exports and
 // classes stay, so Kaiba Corporation's character list is ours to place. The stage is the duel's versus screen
-// (duel_janken.swf, loaded beside it: its background, portrait frames and name and deck plates), your team on the left
-// in cyan, the opponents on the right in pink, as it sets the two duelists. The hall tile opens it (yo3_tag_team.swf).
+// (duel_janken.swf, loaded beside it: its background, portrait frames and name and deck plates), the Blue team on the
+// left in cyan, the Red team on the right in pink, the same for everyone in the lobby: the YOU tag moves, not the teams.
+// The map's movie (tag-hall) opens it (yo3_tag_team.swf) and passes on what the server tells (yo3Room,
+// yo3Note, yo3Closed: crates/yo3-server/src/front/tag_lobby.rs says the words); every action here is asked of the
+// server (ask), and the screen changes when it tells the room as it is then.
 //
 // The roster comes from the server through the connection DLL (YO3TagRoster: the lines of crates/yo3-server/src/tag.rs);
 // outside the game (tools/mod/preview-flash.sh) the preview's own lines below stand in.
@@ -17,7 +20,7 @@ var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|The Re
     + "180|20|0|2|Jack Atlas|King of Turbo Duels\n181|20|1|2|Jack Atlas|Red Dragon Archfiend\n182|20|2|2|Jack Atlas|Scarlight\n"
     + "150|10|0|1|Jaden Yuki|Elemental HERO\n151|10|1|1|Jaden Yuki|Neos\n152|10|2|1|Jaden Yuki|Evil HERO\n"
     + "pair|31|32\npair|3|2\nchoice|121|125|129\nyou|TestPlayer1\n"
-    + "banlist|3|Unlimited\nbanlist|4|Traditional\nbanlist|19|Season 15\nbanlist|20|Season 16\nmine|20\nlp|8000\n";
+    + "turn|180\nbanlist|3|Unlimited\nbanlist|4|Traditional\nbanlist|19|Season 15\nbanlist|20|Season 16\nmine|20\nlp|8000\n";
 
 // The roster: each character (slot) with its name, series and three decks (NPC ids and titles); the anime pairs.
 var chars = {};
@@ -27,7 +30,6 @@ var youName = "You";
 // Your deck: the name of one of your own decks (the game's deck store, through the DLL), the game's own last choice
 // (cursor_deck_name, the roster's `mydeck` line) until you pick another.
 var youDeck = "";
-var saved = undefined;
 // The banlists you may pick for duels against the computer ({id, name}, the roster's `banlist` lines) and yours now
 // (`mine`): your seat's Select Deck shows it and picks another; the characters' decks are never checked (Unlimited).
 var banlists = [];
@@ -35,6 +37,8 @@ var myBanlist = 0;
 var UNLIMITED = 3;
 // Each player's LP at the start (the roster's `lp`: the server's start-lp), for the rules line.
 var startLp = 8000;
+// A turn's seconds in a duel among people (`turn`).
+var turnSeconds = 0;
 function setRoster(text) {
     chars = {};
     order = [];
@@ -55,8 +59,10 @@ function setRoster(text) {
             myBanlist = Number(f[1]);
         } else if (f[0] == "lp") {
             startLp = Number(f[1]);
+        } else if (f[0] == "turn") {
+            turnSeconds = Number(f[1]);
         } else if (f[0] == "choice") {
-            saved = [Number(f[1]), Number(f[2]), Number(f[3])];
+            // The server puts the saved team in a new lobby itself.
         } else if (f.length >= 6) {
             var slot = Number(f[1]);
             if (chars[slot] == undefined) {
@@ -68,7 +74,7 @@ function setRoster(text) {
         }
     }
 }
-// A saved team (the roster's `choice` line: NPC ids) fills the seats.
+// The character and deck an NPC id is.
 function seatOf(id) {
     for (var i = 0; i < order.length; i++) {
         var c = chars[order[i]];
@@ -80,17 +86,9 @@ function seatOf(id) {
     }
     return {slot: EMPTY, level: 0};
 }
-function applySaved() {
-    if (saved != undefined) {
-        seats[1][0] = seatOf(saved[0]);
-        seats[1][1] = seatOf(saved[1]);
-        seats[0][1] = seatOf(saved[2]);
-    }
-}
 screen.yo3Roster = function (text) {
     setRoster(text);
-    applySaved();
-    drawAll();
+    readRoom();
 };
 
 // The map stays under the screen: a clear blocker takes the clicks that land on no part of it.
@@ -109,15 +107,24 @@ blocker.onRelease = function () {
 blocker.useHandCursor = false;
 _root.yo3TeamOpen = true;
 GD.call("YO3TagShown", [true]);
+// The DLL's answer to YO3TagDuel: a text says why not, none that Kaiba Corporation opens for the duel.
 screen.yo3Saved = function (text) {
     if (text != "") {
-        GD.call("setHelpText", [text]);
+        started = false;
+        screen.yo3Note(text);
         return;
+    }
+    closeScreen();
+};
+// This screen's end; the lobby itself stays (Back leaves it first).
+function closeScreen() {
+    if (holder != undefined) {
+        closeDecks(-1);
     }
     GD.call("YO3TagShown", [false]);
     _root.yo3TeamOpen = false;
     screen.unloadMovie();
-};
+}
 
 // The stage: the versus screen at its first frame, without its own timer, hands, frames and plates.
 var stage = screen.createEmptyMovieClip("stage", 1);
@@ -125,11 +132,14 @@ stage.loadMovie("duel_janken.swf");
 // Its own portrait frames (playerFlame0 cyan, playerFlame1 pink) are copied for the four seats, then hidden.
 var hide = ["timeCounter", "yourHand", "myHand", "playerFlame0", "playerFlame1", "playerName0", "playerName1", "deckName0", "deckName1"];
 
-// The seats: [side 0 yours | 1 theirs][0 | 1]. Yours: you (your deck: the game's Select Deck) and your partner. A seat
-// is a character (slot) and its deck (level), YOU, or EMPTY until chosen.
+// The seats: [side 0 Blue | 1 Red][0 | 1], the server's 0-3. `slot` is a character's, or YOU, a PERSON, INVITED (kept
+// for `name`, who was asked) or EMPTY.
 var YOU = -1;
 var EMPTY = -2;
-var seats = [[{slot: YOU, level: 0}, {slot: EMPTY, level: 0}], [{slot: EMPTY, level: 0}, {slot: EMPTY, level: 0}]];
+var PERSON = -3;
+var INVITED = -4;
+var seats = [[{slot: EMPTY}, {slot: EMPTY}], [{slot: EMPTY}, {slot: EMPTY}]];
+var room = undefined;
 var picking = undefined;
 var FRAME = 126;
 // The 1024x600 frame (Options -> Screen): the map's setH600 moved its menu to y 38 (main.swf), and this screen, loaded
@@ -141,10 +151,14 @@ var HEIGHT = H600 ? 600 : 768;
 // and timer disc, each team's header under the disc, the seats (portrait, name and deck plates: 204 px at 100%), the
 // hint and the Start Tag Duel button between the lower seats, above the bottom bar (y 668; in 600 pixels the folded
 // chat's tabs, y 545). S: the portraits' and their badges' scale.
-var S = H600 ? 0.8 : 1;
+var S = H600 ? 0.8 : 1.12;
 var L = H600
-    ? {logoY: 40, logoScale: 70, rulesY: 86, rulesSize: 13, headerY: 96, seatY: [136, 338], hintY: 466, hintSize: 14, buttonY: 492, buttonScale: 90, vsY: 327, vsScale: 80}
-    : {logoY: 64, logoScale: 100, rulesY: 125, rulesSize: 17, headerY: 96, seatY: [136, 382], hintY: 544, hintSize: 16, buttonY: 598, buttonScale: 112, vsY: 417, vsScale: 100};
+    ? {logoY: 40, logoScale: 70, termY: 110, headerY: 96, seatY: [136, 338], hintY: 446, hintSize: 14, buttonY: 484, buttonScale: 90, vsY: 290, vsScale: 80}
+    : {logoY: 58, logoScale: 100, termY: 150, headerY: 98, seatY: [140, 396], hintY: 494, hintSize: 16, buttonY: 552, buttonScale: 112, vsY: 350, vsScale: 112};
+// The game's own windows stay (its info window with the players, friends and news, and its chat): they fold to their tabs
+// while the lobby is up (the DLL: YO3TagShown), a click opens them over it. Players are invited there, in Player
+// Information (flash/present-send).
+var CX = 512;
 // A seat's name plate's top, under its portrait frame (the deck plate 38 px lower, 32 high).
 function nameY(index) {
     return seatY(index) + FRAME * S + 6;
@@ -179,7 +193,7 @@ function tint(clip, rgb) {
 }
 // A line of text of ours: the game's font, centred, light with a dark outline as the game's captions.
 function caption(parent, name, depth, y, size, color, italic, lines) {
-    parent.createTextField(name, depth, 280, y, 464, (size + 6) * (lines == undefined ? 1 : lines) + 4);
+    parent.createTextField(name, depth, CX - 220, y, 440, (size + 6) * (lines == undefined ? 1 : lines) + 4);
     var t = parent[name];
     t.embedFonts = true;
     t.selectable = false;
@@ -189,7 +203,7 @@ function caption(parent, name, depth, y, size, color, italic, lines) {
     f.color = color;
     f.align = "center";
     f.italic = italic == true;
-    t.multiline = lines > 1;
+    t.multiline = t.wordWrap = lines > 1;
     t.setNewTextFormat(f);
     t.filters = [new flash.filters.GlowFilter(0x05080C, 1, 3, 3, 6, 2)];
     return t;
@@ -202,7 +216,7 @@ function caption(parent, name, depth, y, size, color, italic, lines) {
 function pad3(n) {
     return (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
 }
-// `mirror`: your partner looks right, at the opponents (the game's faces all look left), as it does in the duel.
+// `mirror`: a Blue character looks right, at the Red team (the game's faces all look left), as it does in the duel.
 function portrait(name, depth, x, y, slot, mirror) {
     var face = stage.createEmptyMovieClip(name + "face", depth);
     face._x = x;
@@ -224,7 +238,7 @@ function portrait(name, depth, x, y, slot, mirror) {
     mask.lineTo(x + inset, y + FRAME * S - inset);
     mask.endFill();
     mask._visible = false;
-    if (slot == YOU) {
+    if (slot == YOU || slot == PERSON) {
         // The silhouette (110 px) centred in the frame.
         picture(face, "pic", 1, "you-silhouette", (FRAME - 110) / 2, (FRAME - 110) / 2);
     } else if (slot >= 0) {
@@ -268,11 +282,21 @@ function setPlate(plate, text) {
 
 function drawSeat(side, index) {
     var seat = seats[side][index];
+    // The seat being picked for is bright while the picker is open; the others a little dimmed.
+    var lit = picking == undefined || (picking[0] == side && picking[1] == index);
+    // Drawn again only when something of it changed: a picture loaded anew flickers.
+    var look = [seat.line, seat.slot, youDeck, order.length, lit, isHost(), room.phase].join("/");
+    if (look == drawn[side * 2 + index]) {
+        return;
+    }
+    drawn[side * 2 + index] = look;
     var name = "seat" + side + index;
     var x = seatX(side);
     var y = seatY(index);
     var fx = frameX(side);
-    var face = portrait(name, 1300 + side * 20 + index * 4, fx, y, seat.slot, side == 0 && index == 1);
+    var open = room.phase == "open";
+    var c = seat.slot >= 0 ? chars[seat.slot] : undefined;
+    var face = portrait(name, 1300 + side * 20 + index * 4, fx, y, seat.slot, side == 0);
     var frame = stage["playerFlame" + side].duplicateMovieClip(name + "frame", 1100 + side * 10 + index * 4);
     var plate = seatsLayer.attachMovie("PlayerName" + side, name + "name", 201 + side * 10 + index * 4);
     var deck = seatsLayer.attachMovie("DeckName" + side, name + "deck", 202 + side * 10 + index * 4);
@@ -284,42 +308,357 @@ function drawSeat(side, index) {
     plate._y = nameY(index);
     deck._x = x;
     deck._y = nameY(index) + 38;
-    var c = seat.slot >= 0 ? chars[seat.slot] : undefined;
-    var label = c ? c.name : (side == 1 ? "Choose opponent" : "Choose partner");
+    var label = c ? c.name : seat.name;
     var title = c ? c.titles[seat.level] : "";
     if (seat.slot == YOU) {
-        label = youName;
         title = youDeck != "" ? youDeck : "Choose your deck";
+    } else if (seat.slot == PERSON) {
+        title = seat.deck == "" ? "Choosing a deck..." : seat.deck == "-" ? "Deck chosen" : seat.deck;
+    } else if (seat.slot == INVITED) {
+        title = "Asked to join...";
+    } else if (seat.slot == EMPTY) {
+        label = "Empty seat";
     }
     setPlate(plate, label);
     setPlate(deck, title);
-    deck.onRelease = function () {
-        if (seat.slot < 0 && seat.slot != YOU) {
-            openPicker(side, index);
+    deck._visible = seat.slot != EMPTY;
+    frame._alpha = !lit ? 60 : seat.slot == EMPTY || seat.slot == INVITED || seat.state == "away" ? 55 : 100;
+    face._alpha = seat.slot == INVITED || seat.state == "away" ? 45 : 100;
+    plate._alpha = seat.slot == EMPTY ? 55 : 100;
+    var lead = seat.leads;
+    deco["badge" + side + index + "a"]._visible = lead && seat.slot != EMPTY;
+    deco["badge" + side + index + "b"]._visible = !lead && seat.slot != EMPTY;
+    // Your deck, or (the host) a computer's: the game's Select Deck.
+    if (open && (seat.slot == YOU || c && isHost())) {
+        deck.onRelease = function () {
+            if (picking == undefined && holder == undefined) {
+                openDecks(side, index);
+            }
+        };
+        help(deck, seat.slot == YOU ? "Choose your deck" + (isHost() ? " and the banlist." : ".") : "Choose this computer's deck.");
+    }
+    drawActions(side, index, open);
+}
+// What sits on a seat, by signs on its portrait (a robot for a computer, a crown for the host, a moon for someone away,
+// a green band once ready), and what one can do there: round chrome buttons beside it, each with a card that says it when
+// pointed at (tip). Pointing at a move shows it: who would sit where (showMove).
+var BTN = 18;
+function drawActions(side, index, open) {
+    var seat = seats[side][index];
+    var n = side * 2 + index;
+    var a = actions.createEmptyMovieClip("seat" + n, 1 + n);
+    var F = FRAME * S;
+    var px = frameX(side);
+    var y = seatY(index);
+    var color = side == 0 ? CYAN : PINK;
+    // The first button's middle, next to the portrait, and the way the others go: towards the centre.
+    var way = side == 0 ? 1 : -1;
+    var bx = (side == 0 ? px + F + 9 : px - 9) + way * BTN;
+    var by = y + F - BTN - 3;
+    var words = function (text, colour) {
+        var w = PLATE - F - 10;
+        var t = dialogText(a, "words", 1, side == 0 ? px + F + 9 : px - 9 - w, y + 32 * S + 5, w, 22, 15, colour, "<b>" + text + "</b>", side == 0 ? "left" : "right");
+        t.filters = [new flash.filters.GlowFilter(0x05080C, 1, 3, 3, 6, 2)];
+    };
+    // Each new face on a seat flashes in.
+    var who = [seat.slot, seat.slot < 0 ? seat.name : ""].join("/");
+    if (faces[n] != undefined && faces[n] != who) {
+        flashSeat(a, px, y, F);
+    }
+    faces[n] = who;
+    var marks = a.createEmptyMovieClip("marks", 5);
+    if (seat.slot >= 0) {
+        // The computer's level, 1 to 3, as stars.
+        for (var st = 0; st < 3; st++) {
+            icon(marks, "star", side == 0 ? px + F + 18 + st * 19 : px - 56 + st * 19, y + 32 * S + 14, 17, st <= seat.level ? 0xFFD24A : 0x3B4C66);
+        }
+        chip(a, side, px, y, F, "robot", 0xDFF6FF, "Computer, level " + (seat.level + 1), "The computer plays " + seat.name + " here.");
+    } else if (seat.lv != undefined) {
+        words("LV " + seat.lv, "#DCE8F4");
+        if (room.host == n) {
+            chip(a, side, px, y, F, "crown", 0xFFD24A, "Host", (seat.slot == YOU ? "You lead" : seat.name + " leads") + " this lobby: seats, banlist and the start.");
+        }
+        if (seat.state == "away") {
+            icon(marks, "moon", px + F / 2, y + F / 2, 46 * S, 0xFFC874, 95);
+        } else if (seat.state == "ready" && room.host != n) {
+            band(a, px, y, F, 0x1F8A4C, "check", "READY");
+        }
+    } else if (seat.slot == INVITED) {
+        icon(marks, "mail", px + F / 2, y + F / 2, 50 * S, 0xFFE08A, 95);
+    }
+    if (picking != undefined) {
+        return;
+    }
+    var sit = function () {
+        ask("sit|" + n);
+    };
+    // A taken seat's buttons come up while it is pointed at; an empty one's stay.
+    var tools = a.createEmptyMovieClip("tools", 9);
+    if (seat.slot != EMPTY) {
+        tools._alpha = 0;
+        tools._visible = false;
+        var x0 = side == 0 ? px : px + F - PLATE;
+        tools.onEnterFrame = function () {
+            var over = screen._xmouse >= x0 && screen._xmouse <= x0 + PLATE && screen._ymouse >= y && screen._ymouse <= y + F + 76;
+            if (screen.hover != undefined && screen.hover.split(".")[0] == String(n)) {
+                over = true;
+            }
+            this._alpha = Math.max(0, Math.min(100, this._alpha + (over ? 25 : -25)));
+            this._visible = this._alpha > 0;
+        };
+    }
+    var made = 0;
+    var button = function (glyph, plus, title, text, act, warm, move) {
+        roundButton(tools, "button" + made, 10 + made, bx + way * made * (BTN * 2 + 5), by, BTN, glyph, plus, title, text, act, warm, move ? n : undefined);
+        made++;
+    };
+    if (seat.slot == EMPTY) {
+        var free = a.createEmptyMovieClip("sit", 8);
+        // An empty seat breathes: it can be taken. Pointed at, you are seen there already.
+        var paint = function (over) {
+            free.clear();
+            rect(free, px + 5 * S, y + 5 * S, F - 10 * S, F - 10 * S, color, over ? 30 : 10);
+            icon(free, "person", px + F / 2, y + F / 2 + (over ? 0 : 10 * S), (over ? 84 : 60) * S, over ? 0xFFFFFF : color, over ? 90 : 28);
+            if (!over) {
+                icon(free, "sit", px + F / 2, y + 28 * S, 26 * S, 0xFFFFFF, 90);
+            }
+        };
+        if (open) {
+            paint(false);
+            var beat = 0;
+            free.onEnterFrame = function () {
+                beat += 0.1;
+                this._alpha = over ? 100 : 78 + 22 * Math.sin(beat);
+            };
+            var over = false;
+            free.onRollOver = function () {
+                over = true;
+                GD.call("playSE", ["SE_FOCUS"]);
+                paint(true);
+                tip("Sit here", "You move to this seat" + (side != room.mine >> 1 ? ", on the " + (side == 0 ? "Blue" : "Red") + " team." : "."), px + F / 2, y);
+            };
+            free.onRollOut = free.onDragOut = function () {
+                over = false;
+                paint(false);
+                untip();
+            };
+            free.onRelease = function () {
+                GD.call("playSE", ["SE_DECIDE"]);
+                untip();
+                sit();
+            };
+        }
+        if (open && isHost()) {
+            button("robot", true, "Add a computer", "Pick a character of the game to play here.", function () {
+                openPicker(side, index);
+            });
+        }
+        return;
+    }
+    if (!open) {
+        return;
+    }
+    if (seat.slot >= 0) {
+        button("swap", false, "Swap places", "You sit here; " + seat.name + " takes your seat, with its deck.", sit, false, true);
+        if (isHost()) {
+            button("change", false, "Another character", "Pick who the computer plays here.", function () {
+                openPicker(side, index);
+            });
+        }
+    } else if (seat.slot == PERSON && seat.state != "away") {
+        if (seat.ask == "out") {
+            button("undo", false, "Take it back", "You asked " + seat.name + " to swap places. Waiting for the answer...", sit);
+        } else {
+            button("swap", false, "Ask to swap", seat.name + " is asked first; then you change places.", sit, false, true);
+        }
+    }
+    if (isHost() && seat.slot != YOU) {
+        button("remove", false, seat.slot >= 0 ? "Remove the computer" : seat.slot == INVITED ? "Take the invitation back" : "Take out of the lobby", "The seat is empty again.", function () {
+            if (seat.slot == PERSON) {
+                question("Tag Duel", "Take <b>" + escapeHtml(seat.name) + "</b> out of the lobby?", "", "Take out", "Cancel", function () {
+                    ask("clear|" + n);
+                });
+            } else {
+                ask("clear|" + n);
+            }
+        }, true);
+    }
+}
+var faces = [];
+function flashSeat(a, x, y, F) {
+    var f = a.createEmptyMovieClip("flash", 30);
+    rect(f, x, y, F, F, 0xFFFFFF, 100);
+    f._alpha = 85;
+    f.onEnterFrame = function () {
+        this._alpha -= 6;
+        if (this._alpha <= 0) {
+            this.removeMovieClip();
+        }
+    };
+}
+// A round sign on the portrait's lower outer corner.
+function chip(a, side, x, y, F, glyph, colour, title, text) {
+    var r = 15;
+    var c = a.createEmptyMovieClip("chip", 7);
+    c._x = side == 0 ? x + 12 : x + F - 12;
+    c._y = y + F - 12;
+    chromeDisc(c, 0, 0, r, "normal", 0);
+    icon(c, glyph, 0, 0, 19, colour);
+    c.useHandCursor = false;
+    c.onRollOver = function () {
+        tip(title, text, this._x, this._y - r);
+    };
+    c.onRollOut = c.onDragOut = untip;
+}
+// A band across the portrait's foot, right of the sign's corner.
+function band(a, x, y, F, colour, glyph, text) {
+    var b = a.createEmptyMovieClip("band", 6);
+    var h = 22;
+    var top = y + F - h - 4;
+    vertical(b, x + 4, top, F - 8, h, [mix(colour, 0xFFFFFF, 0.35), colour, mix(colour, 0, 0.3)], [0, 0.5, 1]);
+    b.moveTo(x + 4, top);
+    b.lineTo(x + F - 4, top);
+    b.lineTo(x + F - 4, top + h);
+    b.lineTo(x + 4, top + h);
+    b.endFill();
+    icon(b, glyph, x + F / 2 - 32, top + h / 2, 15, 0xFFFFFF);
+    dialogText(b, "t", 1, x + F / 2 - 20, top + 1, 70, 20, 14, "#FFFFFF", "<b>" + text + "</b>");
+}
+// A round chrome button with a glyph (`plus`: a small plus at its shoulder), its card, and for a move its preview.
+function roundButton(parent, name, depth, cx, cy, r, glyph, plus, title, text, act, warm, move) {
+    var b = parent.createEmptyMovieClip(name, depth);
+    b._x = cx;
+    b._y = cy;
+    var paint = function (state) {
+        b.clear();
+        chromeDisc(b, 0, 0, r, state, GLOW, warm);
+        icon(b, glyph, plus ? -2 : 0, plus ? 1 : 0, r * (plus ? 1 : 1.12), 0xFFFFFF, state == "normal" ? 90 : 100);
+        if (plus) {
+            b.beginFill(0x2FA866, 100);
+            disc(b, r * 0.62, -r * 0.62, r * 0.42);
+            b.endFill();
+            icon(b, "plus", r * 0.62, -r * 0.62, r * 0.6, 0xFFFFFF);
+        }
+        b._xscale = b._yscale = state == "hover" ? 112 : 100;
+    };
+    paint("normal");
+    b.useHandCursor = act != undefined;
+    b.onRollOver = function () {
+        if (act != undefined) {
+            GD.call("playSE", ["SE_FOCUS"]);
+            paint("hover");
+        }
+        // A move is shown on the portraits, so its card goes under the button.
+        tip(title, text, cx, cy - r - 4, move != undefined || cy < 200 ? 2 * r + 14 : undefined);
+        if (move != undefined) {
+            showMove(move);
+        }
+    };
+    b.onRollOut = b.onDragOut = function () {
+        paint("normal");
+        untip();
+    };
+    b.onPress = function () {
+        paint(act != undefined ? "pressed" : "normal");
+    };
+    b.onRelease = function () {
+        if (act == undefined) {
             return;
         }
-        if ((seat.slot >= 0 || seat.slot == YOU) && picking == undefined && holder == undefined) {
-            openDecks(side, index);
-        }
+        GD.call("playSE", ["SE_CURSOR"]);
+        untip();
+        paint("normal");
+        act();
     };
-    face.onRelease = plate.onRelease = function () {
-        openPicker(side, index);
+    b.onUnload = untip;
+    return b;
+}
+// The card of what is pointed at: its name and a line about it, over x, y; `down` pixels under it when given, or when there
+// is no room above.
+function tip(title, text, x, y, down) {
+    untip();
+    var t = screen.createEmptyMovieClip("tipCard", 95);
+    dialogText(t, "title", 2, 12, 6, 300, 22, 15, "#FFFFFF", "<b>" + escapeHtml(title) + "</b>").wordWrap = false;
+    var more = dialogText(t, "more", 3, 12, 26, 216, 60, 13, "#BFE3F7", escapeHtml(text));
+    var w = Math.max(t.title.textWidth, more.textWidth) + 30;
+    var h = 26 + more.textHeight + 12;
+    var left = Math.max(8, Math.min(x - w / 2, 1016 - w));
+    var top = y - h - 10;
+    var under = down != undefined || top < 8;
+    if (under) {
+        top = y + (down == undefined ? 50 : down);
+    }
+    t._x = Math.round(left);
+    t._y = Math.round(top);
+    t.beginFill(0x000000, 40);
+    rounded(t, 2, 3, w, h, 6);
+    t.endFill();
+    t.lineStyle(1.5, GLOW, 100);
+    t.beginFill(0x071B33, 96);
+    rounded(t, 0, 0, w, h, 6);
+    t.endFill();
+    t.lineStyle();
+    if (!under) {
+        var ax = Math.max(12, Math.min(x - left, w - 12));
+        t.beginFill(GLOW, 100);
+        t.moveTo(ax - 7, h);
+        t.lineTo(ax + 7, h);
+        t.lineTo(ax, h + 7);
+        t.endFill();
+    }
+}
+function untip() {
+    screen.tipCard.removeMovieClip();
+    actions.move.removeMovieClip();
+}
+// Who would sit where: arrows over your seat and seat `n`, both lit.
+function showMove(n) {
+    var m = actions.createEmptyMovieClip("move", 50);
+    var both = [room.mine, n];
+    for (var i = 0; i < 2; i++) {
+        var side = both[i] >> 1;
+        var x = frameX(side);
+        var y = seatY(both[i] & 1);
+        var F = FRAME * S;
+        rect(m, x + 4 * S, y + 4 * S, F - 8 * S, F - 8 * S, 0x04101F, 55);
+        m.lineStyle(3, 0xFFFFFF, 90);
+        m.moveTo(x, y);
+        m.lineTo(x + F, y);
+        m.lineTo(x + F, y + F);
+        m.lineTo(x, y + F);
+        m.lineTo(x, y);
+        m.lineStyle();
+        icon(m, "swap", x + F / 2, y + F / 2, 58 * S, 0xFFFFFF, 95);
+    }
+    var beat = 0;
+    m.onEnterFrame = function () {
+        beat += 0.18;
+        this._alpha = 82 + 18 * Math.sin(beat);
     };
-    // The seat being picked for is bright while the picker is open; the others a little dimmed.
-    var lit = picking == undefined || (picking[0] == side && picking[1] == index);
-    frame._alpha = lit ? 100 : 60;
-    deco["badge" + side + index]._alpha = lit ? 100 : 60;
+}
+function help(clip, text) {
+    clip.onRollOver = function () {
+        GD.call("playSE", ["SE_FOCUS"]);
+        GD.call("setHelpText", [text]);
+    };
+    clip.onRollOut = clip.onDragOut = function () {
+        GD.call("setHelpText", [""]);
+    };
 }
 
 // The seats' layer: a clip of the loaded versus screen (its exports attach only inside it), made once it has loaded.
 var seatsLayer;
-function ready() {
-    return seats[1][0].slot >= 0 && seats[1][1].slot >= 0 && seats[0][1].slot >= 0;
-}
+var drawn = [];
 function drawAll() {
-    // Start Tag Duel only once both opponents and your partner are chosen.
+    if (room == undefined) {
+        return;
+    }
     showButton();
     drawRules();
+    drawHint();
+    deco.you._visible = true;
+    deco.you._x = frameX(room.mine >> 1) + 3 * S;
+    deco.you._y = seatY(room.mine & 1) + 1;
     if (seatsLayer == undefined) {
         return;
     }
@@ -329,6 +668,177 @@ function drawAll() {
         }
     }
 }
+
+// What the server tells: the lobby as it is (lines of `|`-separated words).
+function ask(words) {
+    GD.call("YO3TagAsk", [words]);
+}
+function isHost() {
+    return room != undefined && room.host == room.mine;
+}
+function people() {
+    var n = 0;
+    for (var i = 0; i < 4; i++) {
+        var slot = seats[i >> 1][i & 1].slot;
+        n += slot == YOU || slot == PERSON ? 1 : 0;
+    }
+    return n;
+}
+function taken() {
+    var n = 0;
+    for (var i = 0; i < 4; i++) {
+        var slot = seats[i >> 1][i & 1].slot;
+        n += slot == EMPTY || slot == INVITED ? 0 : 1;
+    }
+    return n;
+}
+var roomText = undefined;
+// The deck's name as told to the server, and whether this game was told to take the match.
+var toldDeck = undefined;
+var going = false;
+var started = false;
+screen.yo3Room = function (text) {
+    roomText = text;
+    readRoom();
+};
+function readRoom() {
+    // The roster first: it names the characters.
+    if (roomText == undefined || order.length == 0) {
+        return;
+    }
+    var lines = roomText.split("\n");
+    var f = lines[0].split("|");
+    var before = room;
+    room = {id: f[1], phase: f[2], host: Number(f[3]), mine: Number(f[4]), open: f[5] == "1", banlist: Number(f[6]), lp: [Number(f[7]), Number(f[8])]};
+    f = lines[1].split("|");
+    room.can = f[1] == "1";
+    room.status = f[2];
+    for (var i = 2; i < lines.length; i++) {
+        f = lines[i].split("|");
+        if (f[0] != "seat") {
+            continue;
+        }
+        var n = Number(f[1]);
+        var seat = {slot: EMPTY, level: 0, name: "", state: "", line: lines[i], leads: f[2] == "1"};
+        if (f[3] == "npc") {
+            var who = seatOf(Number(f[4]));
+            seat.slot = who.slot;
+            seat.level = who.level;
+            seat.name = f[5];
+        } else if (f[3] == "invited") {
+            seat.slot = INVITED;
+            seat.name = f[4];
+        } else if (f[3] == "person") {
+            seat.slot = n == room.mine ? YOU : PERSON;
+            seat.name = f[4];
+            seat.lv = f[5];
+            seat.state = f[6];
+            seat.deck = f[7];
+            seat.ask = f[8];
+        }
+        seats[n >> 1][n & 1] = seat;
+    }
+    myBanlist = room.banlist;
+    if (before.id != room.id) {
+        toldDeck = undefined;
+    }
+    tellDeck();
+    // What was open for a seat that isn't that any more, or for a lobby about to duel, closes.
+    var stays = room.phase == "open";
+    if (picking != undefined && (!stays || !isHost() || seats[picking[0]][picking[1]].slot < 0 && seats[picking[0]][picking[1]].slot != EMPTY)) {
+        closePicker();
+    }
+    if (holder != undefined && (!stays || holderSeat.slot >= 0 && (!isHost() || seats[holderAt[0]][holderAt[1]].slot != holderSeat.slot))) {
+        closeDecks(-1);
+    }
+    if (!stays) {
+        closeQuestion();
+    }
+    if (room.phase == "starting" && !going) {
+        // Every game takes the match, then says so (the DLL: YO3TagGo).
+        going = true;
+        GD.call("playSE", ["SE_DECIDE"]);
+        GD.call("YO3TagGo", [youDeck]);
+    } else if (room.phase == "open" && going) {
+        going = false;
+        GD.call("YO3TagStop", []);
+    }
+    askedToSwap();
+    drawAll();
+}
+function tellDeck() {
+    if (youDeck != toldDeck && room.phase == "open") {
+        toldDeck = youDeck;
+        ask("deck|" + youDeck);
+    }
+}
+// Someone asks to swap places: their question stays until it is answered or taken back.
+var asker = undefined;
+function askedToSwap() {
+    var from = undefined;
+    for (var i = 0; i < 4 && from == undefined; i++) {
+        if (seats[i >> 1][i & 1].ask == "in") {
+            from = i;
+        }
+    }
+    if (from == undefined) {
+        if (asker != undefined) {
+            asker = undefined;
+            closeQuestion();
+        }
+        return;
+    }
+    var name = seats[from >> 1][from & 1].name;
+    if (asker == name || holder != undefined) {
+        return;
+    }
+    asker = name;
+    GD.call("playSE", ["SE_DECIDE"]);
+    question("Swap places?", "<b>" + escapeHtml(name) + "</b> asks to swap places with you.", "You would play on the " + (from < 2 ? "Blue" : "Red") + " team.",
+        "Swap", "Stay here", function () {
+            asker = undefined;
+            ask("swap|yes");
+        }, function () {
+            asker = undefined;
+            ask("swap|no");
+        });
+}
+// A question in a dialog: one line, a quieter one, two buttons.
+function question(title, text, more, yes, no, onYes, onNo) {
+    closeQuestion();
+    var done = function (act) {
+        return function () {
+            closeQuestion();
+            GD.call("playSE", [act == onYes ? "SE_DECIDE" : "SE_CANCEL"]);
+            act();
+        };
+    };
+    var note = openDialog(screen, "askDialog", 90, title, 440, 176, done(onNo));
+    var ww = note.x1 - note.x0;
+    dialogText(note, "text", 7, note.x0, note.y0, ww, 26, 16, "#1B2130", text);
+    dialogText(note, "more", 8, note.x0, note.y0 + 28, ww, 24, 13, "#4D5566", more);
+    noteButton(note, "yes", 10, note.x1 - 120, note.y1 - 34, 120, 34, yes, true).onRelease = done(onYes);
+    noteButton(note, "no", 11, note.x1 - 120 - 8 - 120, note.y1 - 34, 120, 34, no, false).onRelease = done(onNo);
+}
+function closeQuestion() {
+    screen.askDialog.removeMovieClip();
+}
+// Why something wasn't done: in the status line's place for a while, and on the game's help line.
+var noteText = undefined;
+var noteAt = 0;
+screen.yo3Note = function (text) {
+    noteText = text;
+    noteAt = getTimer();
+    GD.call("setHelpText", [text]);
+    drawHint();
+};
+// Out of the lobby (taken out, or it is gone): back to the map.
+screen.yo3Closed = function () {
+    closeScreen();
+};
+
+#include "shared/dialog.as"
+#include "shared/icons.as"
 
 // The picker: Kaiba Corporation's list and tabs, fed with the roster instead of the game's calls.
 var picker = screen.attachMovie("RightMonitor", "picker", 50, {_x: 312, _y: 60});
@@ -351,7 +861,7 @@ function setHeading(text) {
         }
     }
 }
-var SEAT_NAMES = [["You", "Your partner"], ["1st opponent", "2nd opponent"]];
+var SEAT_NAMES = [["Blue team", "Blue team"], ["Red team", "Red team"]];
 function showSeries(series) {
     var args = [];
     picker.slots = [];
@@ -402,9 +912,6 @@ function slide(to, then) {
     };
 }
 function openPicker(side, index) {
-    if (seats[side][index].slot == YOU) {
-        return;
-    }
     picking = [side, index];
     GD.call("playSE", ["SE_FOCUS"]);
     var c = chars[seats[side][index].slot];
@@ -426,8 +933,8 @@ function closePicker() {
 }
 function showMiddle(shown) {
     vs._visible = shown;
-    deco.logo._visible = shown;
-    rules._visible = shown;
+    deco.logo._visible = rules._visible = shown;
+    deco.lp0._visible = deco.lp1._visible = shown;
     hint._visible = shown;
     duel._visible = shown;
 }
@@ -436,7 +943,7 @@ function pick(index) {
     if (slot == undefined) {
         return;
     }
-    seats[picking[0]][picking[1]] = {slot: slot, level: 0};
+    ask("npc|" + (picking[0] * 2 + picking[1]) + "|" + chars[slot].ids[0]);
     GD.call("playSE", ["SE_CURSOR"]);
     closePicker();
 }
@@ -445,21 +952,25 @@ var ticks = 0;
 screen.onEnterFrame = function () {
     ticks++;
     if (ticks == 2) {
-        setRoster(PREVIEW);
-        // The preview's own team (its `choice` line); in the game the server's roster says.
+        // The preview's own roster and lobby (?lobby=NAME); in the game the server's.
         if (screen.preview == "1") {
-            applySaved();
+            setRoster(PREVIEW);
+            youDeck = "My Dragon Deck";
+            screen.yo3Room(PREVIEW_ROOMS[screen.lobby == undefined ? "filling" : screen.lobby]);
         } else {
-            saved = undefined;
+            roomText = _root.yo3Room;
         }
         GD.call("YO3TagRoster", []);
     }
     if (ticks == 3 && PREVIEW_OPEN) {
-        openPicker(1, 0);
+        openPicker(1, 1);
+    }
+    if (ticks == 30 && screen.hover != undefined) {
+        // ?hover=SEAT.CLIP: that button pointed at.
+        var at = screen.hover.split(".");
+        (at[1] == "sit" ? actions["seat" + at[0]].sit : actions["seat" + at[0]].tools[at[1]]).onRollOver();
     }
     if (ticks == 10 && screen.decks == "1") {
-        seats[1][0] = {slot: 0, level: 1};
-        drawAll();
         openDecks(1, 0);
     }
     var loaded = stage._totalframes > 1 && stage.getBytesLoaded() >= stage.getBytesTotal();
@@ -484,9 +995,21 @@ screen.onEnterFrame = function () {
         };
     }
     if (ticks > 40 && seatsLayer != undefined) {
-        delete screen.onEnterFrame;
+        screen.onEnterFrame = here;
     }
 };
+// The server hears every few seconds that this screen is open: someone it doesn't hear is away.
+var hereAt = getTimer();
+function here() {
+    if (getTimer() - hereAt > 4000) {
+        hereAt = getTimer();
+        ask("here");
+    }
+    if (noteText != undefined && getTimer() - noteAt > 5000) {
+        noteText = undefined;
+        drawHint();
+    }
+}
 
 // VS between the teams while no picker is open: the game's font, large and slanted, V in your team's cyan and S in the
 // opponents' pink, a dark outline and a soft white glow (Flash's own filters), with ?vs=font; else, as the owner's
@@ -494,7 +1017,7 @@ screen.onEnterFrame = function () {
 var VS_ART = screen.vs != "font";
 var vs = screen.createEmptyMovieClip("vs", 40);
 if (VS_ART) {
-    picture(vs, "art", 1, "vs", 512 - 80 * L.vsScale / 100, L.vsY - 44 * L.vsScale / 100, L.vsScale);
+    picture(vs, "art", 1, "vs", CX - 80 * L.vsScale / 100, L.vsY - 44 * L.vsScale / 100, L.vsScale);
 } else {
     vs.createTextField("t", 1, 362, L.vsY - 57, 300, 110);
     vs.t.embedFonts = true;
@@ -508,10 +1031,11 @@ if (VS_ART) {
 // teams' headers, each seat's order badge (1st: the leader, who opens for the team; 2nd: the partner) on its frame's top
 // edge at the corner facing the centre, the YOU tag on your seat's top left corner, the partner links and the hint.
 var deco = screen.createEmptyMovieClip("deco", 30);
-picture(deco, "logo", 1, "tag-duel-logo", 512 - 210 * L.logoScale / 100, L.logoY, L.logoScale);
-var rules = caption(deco, "rules", 2, L.rulesY, L.rulesSize, 0xF2F8FF, false, 2);
-picture(deco, "header0", 3, "team-header-your", seatX(0) + 1, L.headerY);
-picture(deco, "header1", 4, "team-header-opponents", seatX(1) + 1, L.headerY);
+picture(deco, "logo", 1, "tag-duel-logo", CX - 210 * L.logoScale / 100, L.logoY, L.logoScale);
+// The lobby's terms under the title, bars of signs with their words (drawRules).
+var rules = deco.createEmptyMovieClip("rules", 2);
+picture(deco, "header0", 3, "team-header-blue", seatX(0) + 1, L.headerY);
+picture(deco, "header1", 4, "team-header-red", seatX(1) + 1, L.headerY);
 for (var side = 0; side < 2; side++) {
     var color = side == 0 ? CYAN : PINK;
     var fx = frameX(side);
@@ -520,8 +1044,10 @@ for (var side = 0; side < 2; side++) {
     var bx = side == 0 ? fx + (FRAME - 10) * S : fx - 62 * S;
     var by = 5 * S;
     for (var index = 0; index < 2; index++) {
-        tint(picture(deco, "badge" + side + index, 10 + side * 2 + index, index == 0 ? "order-1st-neutral" : "order-2nd-neutral",
-            bx, seatY(index) + by, 100 * S), color);
+        // Both badges of a seat: who leads changes with who sits where.
+        tint(picture(deco, "badge" + side + index + "a", 10 + side * 2 + index, "order-1st-neutral", bx, seatY(index) + by, 100 * S), color);
+        tint(picture(deco, "badge" + side + index + "b", 14 + side * 2 + index, "order-2nd-neutral", bx, seatY(index) + by, 100 * S), color);
+        deco["badge" + side + index + "a"]._visible = deco["badge" + side + index + "b"]._visible = false;
     }
     // One bracket, mirrored between teams: from under the 1st seat's deck plate (38 below the name plate, 32 high), at the
     // portrait's middle, to the top of the 2nd seat's badge, a square node at each attached end.
@@ -547,17 +1073,104 @@ for (var side = 0; side < 2; side++) {
         link.endFill();
     }
 }
-// The YOU tag inside your frame's top left corner.
-picture(deco, "you", 30, "you-tag", frameX(0) + 3 * S, seatY(0) + 1, 100 * S);
-var hint = caption(deco, "hint", 31, L.hintY, L.hintSize, 0xE6F0FA, true);
-hint.text = "Partners swap in on their team's turns.";
-// The rules line: no clock against the computer, your own banlist (the characters' decks are never checked) and the LP.
-function drawRules() {
-    var name = banlistName(myBanlist);
-    rules.text = "No time limit  ·  Your banlist: " + (name != "" ? name : "-") + "\n" + startLp + " LP";
-    // Every line centred (the new format applies to the first only once the text has a line break).
-    rules.setTextFormat(rules.getNewTextFormat());
+// The YOU tag inside your frame's top left corner, wherever you sit.
+picture(deco, "you", 30, "you-tag", 0, 0, 100 * S);
+deco.you._visible = false;
+var hint = caption(deco, "hint", 31, L.hintY, L.hintSize, 0xE6F0FA, true, 3);
+// The status line: what the start waits for (the server's words), or why something wasn't done.
+function drawHint() {
+    var text = room.status;
+    var mine = seats[room.mine >> 1][room.mine & 1];
+    if (!isHost() && room.phase == "open") {
+        if (room.can) {
+            text = "Waiting for " + seats[room.host >> 1][room.host & 1].name + " to start the duel.";
+        } else if (mine.state != "ready" && taken() > 2) {
+            text = "Choose your deck, then press Ready.";
+        }
+    } else if (room.phase == "open" && people() == 1 && taken() < 3) {
+        text = "Invite players from the player list (bottom left), or add a computer.";
+    }
+    hint.text = noteText != undefined ? noteText : text == undefined ? "" : text;
+    hint.textColor = noteText != undefined ? 0xFFD24A : room.can ? 0x9CF5A6 : 0xE6F0FA;
 }
+// Each team's LP beside the VS on a slanted plate of its colour; golden, with a "x2", when a team plays alone.
+var LP_W = H600 ? 112 : 118;
+var LP_H = H600 ? 32 : 40;
+function drawLp(side) {
+    var lp = room.lp[side];
+    var twice = lp > Math.min(room.lp[0], room.lp[1]);
+    var p = deco.createEmptyMovieClip("lp" + side, 33 + side);
+    p._visible = picking == undefined && holder == undefined;
+    var color = twice ? 0xFFD24A : side == 0 ? CYAN : PINK;
+    var gap = 88 * L.vsScale / 100 + 8;
+    var x = side == 0 ? CX - gap - LP_W : CX + gap;
+    var y = L.vsY - LP_H / 2;
+    var lean = side == 0 ? 10 : -10;
+    p.lineStyle(2, color, 100);
+    vertical(p, x, y, LP_W, LP_H, [0x1B3358, 0x0A1730], [0, 1]);
+    p.moveTo(x + lean, y);
+    p.lineTo(x + LP_W + lean, y);
+    p.lineTo(x + LP_W - lean, y + LP_H);
+    p.lineTo(x - lean, y + LP_H);
+    p.lineTo(x + lean, y);
+    p.endFill();
+    p.lineStyle();
+    var size = H600 ? 18 : 23;
+    var hex = "#" + color.toString(16);
+    dialogText(p, "t", 1, x, y + (LP_H - size - 8) / 2, LP_W, size + 10, size, "#FFFFFF", "<b><i>" + lp + "</i></b> <font size=\"" + Math.round(size * 0.6) + "\" color=\"" + hex + "\"><b>LP</b></font>", "center");
+    if (twice) {
+        var badge = p.createEmptyMovieClip("twice", 2);
+        badge._x = side == 0 ? x + 4 : x + LP_W - 4;
+        badge._y = y;
+        badge.beginFill(0xFFD24A, 100);
+        disc(badge, 0, 0, 14);
+        badge.endFill();
+        dialogText(badge, "t", 1, -14, -11, 28, 22, 14, "#2A1C00", "<b>x2</b>", "center");
+        badge.useHandCursor = false;
+        badge.onRollOver = function () {
+            tip("One against two", "Playing alone, this team starts with twice the LP.", this._x, this._y - 14);
+        };
+        badge.onRollOut = badge.onDragOut = untip;
+    }
+}
+// The lobby's terms under its name, as signs whose cards say them: the clock (none against the computer alone), the banlist
+// (the characters' decks are never checked) and who may join, the last two the host's to change.
+var rulesLook = undefined;
+function drawRules() {
+    var clock = !(people() == 1 && taken() == 4 || turnSeconds == 0);
+    var list = banlistName(room.banlist);
+    var look = [clock, list, room.open, isHost(), room.phase, room.lp].join("/");
+    if (look == rulesLook) {
+        return;
+    }
+    rulesLook = look;
+    drawLp(0);
+    drawLp(1);
+    for (var k in rules) {
+        rules[k].removeMovieClip();
+    }
+    var free = isHost() && room.phase == "open";
+    var term = function (i, glyph, title, more, act) {
+        roundButton(rules, "term" + i, 1 + i, CX + (i - 1) * 46, L.termY, 18, glyph, false, title, more, act, false, undefined);
+    };
+    term(0, "clock", clock ? turnSeconds + " seconds a turn" : "No time limit", clock ? "Every duelist has this long for each of their turns." : "Against the computer alone nobody is in a hurry.");
+    term(1, "list", "Banlist: " + (list != "" ? list : "none"), "Every player's deck follows it." + (free ? " Click to choose another, above your deck." : ""), free ? function () {
+        openDecks(room.mine >> 1, room.mine & 1);
+    } : undefined);
+    term(2, room.open ? "globe" : "lock", room.open ? "Open to everyone" : "Only by invitation",
+        (room.open ? "Others find this lobby under Duel, Tag Duel and can join." : "Invite players from the player list.") + (free ? " Click to change it." : ""), free ? function () {
+            ask("open|" + (room.open ? "0" : "1"));
+        } : undefined);
+}
+
+// The preview's lobbies.
+var PREVIEW_ROOMS = {
+    filling: "room|7|open|0|0|1|20|8000|8000\nstatus|0|Fill one more seat: a tag duel takes three or four.\nseat|0|1|person|Sina|12|waiting|My Dragon Deck|-\nseat|1|0|empty\nseat|2|1|person|Marik_99|9|ready|-|-\nseat|3|0|empty\n",
+    full: "room|7|open|0|0|0|20|8000|8000\nstatus|1|Ready to start.\nseat|0|1|person|Sina|12|waiting|My Dragon Deck|-\nseat|1|0|npc|121|Yami Yugi\nseat|2|1|person|Marik_99|9|ready|-|-\nseat|3|0|npc|125|Seto Kaiba\n",
+    lone: "room|7|open|0|0|1|20|16000|8000\nstatus|1|Ready: Blue duels alone, with 16000 LP.\nseat|0|1|person|Sina|12|waiting|My Dragon Deck|-\nseat|1|0|empty\nseat|2|1|person|Marik_99|9|ready|-|-\nseat|3|0|npc|125|Seto Kaiba\n",
+    guest: "room|7|open|0|2|1|20|8000|8000\nstatus|0|Waiting for Sina to press Ready.\nseat|0|1|person|Kuriboss|31|waiting|-|in\nseat|1|0|npc|121|Yami Yugi\nseat|2|1|person|Sina|12|waiting|My Dragon Deck|-\nseat|3|0|person|Tea|4|away||-\n",
+    invited: "room|7|open|0|0|0|20|8000|8000\nstatus|0|The Red team needs a duelist or a computer.\nseat|0|1|person|Sina|12|waiting|My Dragon Deck|-\nseat|1|0|invited|Kuriboss\nseat|2|1|empty\nseat|3|0|empty\n"
+};
 
 // The preview (tools/mod/preview-flash.sh) opens the picker when its page's address asks (?open=1, a flashvar).
 var PREVIEW_OPEN = screen.open == "1";
@@ -566,20 +1179,32 @@ var PREVIEW_OPEN = screen.open == "1";
 // Right of the map's emblem, which another of the game's movies draws over the top left corner.
 var back = screen.attachMovie("ExitButton", "back", 60, {_x: 76, _y: 6});
 back.addEventListener("click", function () {
+    if (people() > 1) {
+        question("Tag Duel", "Leave this lobby?", isHost() ? "The next player leads it." : "The others stay in it.", "Leave", "Stay", leave);
+        return;
+    }
     GD.call("playSE", ["SE_CANCEL"]);
-    GD.call("YO3TagShown", [false]);
-    _root.yo3TeamOpen = false;
-    screen.unloadMovie();
+    leave();
 });
-// Start Tag Duel (the owner's button: its four pictures in one place, the one for the state shown), disabled until both
-// opponents and your partner are chosen.
+function leave() {
+    if (going) {
+        GD.call("YO3TagStop", []);
+    }
+    ask("leave");
+    closeScreen();
+}
+// The main button (the owner's: a picture a state, in one place): the host's Start Tag Duel, disabled until the server
+// says the lobby can start; the others' Ready and Cancel Ready.
 var duel = screen.createEmptyMovieClip("duel", 61);
+var BUTTON_KINDS = ["start-tag-duel", "ready", "ready-cancel"];
 var BUTTON_STATES = ["normal", "hover", "pressed", "disabled"];
-duel._x = 512 - 128 * L.buttonScale / 100;
+duel._x = CX - 128 * L.buttonScale / 100;
 duel._y = L.buttonY;
 duel._xscale = duel._yscale = L.buttonScale;
-for (var b = 0; b < BUTTON_STATES.length; b++) {
-    picture(duel, BUTTON_STATES[b], b + 1, "start-tag-duel-" + BUTTON_STATES[b], 0, 0);
+for (var k = 0; k < BUTTON_KINDS.length; k++) {
+    for (var b = 0; b < BUTTON_STATES.length - (k > 0 ? 1 : 0); b++) {
+        picture(duel, "b" + k + b, 1 + k * 4 + b, BUTTON_KINDS[k] + "-" + BUTTON_STATES[b], 0, 0);
+    }
 }
 // Its hit box: the face inside the canvas's margin, the same in every state.
 duel.beginFill(0, 0);
@@ -588,16 +1213,25 @@ duel.lineTo(248, 4);
 duel.lineTo(248, 44);
 duel.lineTo(8, 44);
 duel.endFill();
+function usableButton() {
+    return room != undefined && room.phase == "open" && !started && (!isHost() || room.can);
+}
 function showButton() {
-    var state = !ready() ? "disabled" : duel.down ? "pressed" : duel.over ? "hover" : "normal";
-    for (var b = 0; b < BUTTON_STATES.length; b++) {
-        duel[BUTTON_STATES[b]]._visible = BUTTON_STATES[b] == state;
+    var able = usableButton();
+    var kind = isHost() ? 0 : seats[room.mine >> 1][room.mine & 1].state == "ready" ? 2 : 1;
+    // A guest's button has no disabled picture: the start's, which says what is happening.
+    var state = !able ? 3 : duel.down ? 2 : duel.over ? 1 : 0;
+    var shown = room == undefined ? "b03" : "b" + (able ? kind : 0) + state;
+    for (var k = 0; k < BUTTON_KINDS.length; k++) {
+        for (var b = 0; b < BUTTON_STATES.length; b++) {
+            duel["b" + k + b]._visible = "b" + k + b == shown;
+        }
     }
-    duel.useHandCursor = ready();
+    duel.useHandCursor = able;
 }
 duel.onRollOver = function () {
     this.over = true;
-    if (ready()) {
+    if (usableButton()) {
         GD.call("playSE", ["SE_FOCUS"]);
     }
     showButton();
@@ -619,22 +1253,38 @@ duel.onReleaseOutside = function () {
 duel.onRelease = function () {
     this.down = false;
     showButton();
-    var a = seats[1][0];
-    var b = seats[1][1];
-    var p = seats[0][1];
-    if (a.slot < 0 || b.slot < 0 || p.slot < 0) {
+    if (room == undefined || room.phase != "open" || started) {
+        return;
+    }
+    if (!isHost()) {
+        var wasReady = seats[room.mine >> 1][room.mine & 1].state == "ready";
+        GD.call("playSE", [wasReady ? "SE_CANCEL" : "SE_DECIDE"]);
+        ask("ready|" + (wasReady ? "0" : "1") + "|" + youDeck);
+        return;
+    }
+    if (!room.can) {
         GD.call("playSE", ["SE_CANCEL"]);
-        GD.call("setHelpText", ["Choose both opponents and your partner first."]);
+        screen.yo3Note(room.status);
         return;
     }
     GD.call("playSE", ["SE_DECIDE"]);
-    // The seats saved, then Kaiba Corporation opens with the leader picked (tools/mod/tag-hall.h).
-    // The names follow for the janken's strips (each partner under its leader's name).
-    // Your deck's name last: the game's Select Deck after the talk starts on it and confirms it (the DLL).
+    if (people() > 1 || taken() < 4) {
+        ask("start|" + youDeck);
+        return;
+    }
+    // Alone with three computers: Kaiba Corporation's duel, with its talk and no clock (tools/mod/tag-hall.h).
+    // The seats saved, then it opens with the leader picked. The names follow for the janken's strips (each partner under
+    // its leader's name). Your deck's name last: the game's Select Deck after the talk starts on it and confirms it.
+    started = true;
+    var a = seats[1 - (room.mine >> 1)][0];
+    var b = seats[1 - (room.mine >> 1)][1];
+    var p = seats[room.mine >> 1][1 - (room.mine & 1)];
     GD.call("YO3TagDuel", [chars[a.slot].ids[a.level], chars[b.slot].ids[b.level], chars[p.slot].ids[p.level], chars[a.slot].series,
         chars[a.slot].name, chars[b.slot].name, chars[p.slot].name, youDeck]);
 };
 showButton();
+// The seats' words and buttons, above the versus screen and the design's pieces, under the picker.
+var actions = screen.createEmptyMovieClip("actions", 35);
 
 // A computer seat's deck: the game's Select Deck (deck_holder_d.swf, as the game shows it before a duel), listing that
 // character's three decks with their cards. Its calls to the game (GameDelegate.call, a shared class's static function)
@@ -645,6 +1295,7 @@ var PREVIEW_DECKS = "deck|0|Dark Magic Attack\nm|1|4041_1\nm|1|4041_1\nm|2|4007_
     + "deck|2|The Pharaoh's Deck\nm|4|4096_1\ncount|1|0|0|0|1|0|0|0|0|0\n";
 var holder = undefined;
 var holderSeat = undefined;
+var holderAt = undefined;
 var holderDecks = [];
 var gameCall = undefined;
 function setDecks(text) {
@@ -747,6 +1398,7 @@ screen.yo3Decks = function (text) {
 var holderTitle = "";
 function openDecks(side, index) {
     holderSeat = seats[side][index];
+    holderAt = [side, index];
     holderTitle = holderSeat.slot == YOU ? youName + "'s Deck" : chars[holderSeat.slot].name + "'s Deck";
     // The game's card window shows the card under the pointer, as it does at the game's own Select Deck.
     GD.call("YO3TagCardWindow", [true]);
@@ -756,7 +1408,8 @@ function openDecks(side, index) {
     holder = screen.createEmptyMovieClip("holder", 70);
     // Its scripts say _root for their own timeline.
     holder._lockroot = true;
-    vs._visible = false;
+    showMiddle(false);
+    actions._visible = false;
     var waited = 0;
     var watcher = screen.createEmptyMovieClip("holderWatch", 71);
     watcher.onEnterFrame = function () {
@@ -839,7 +1492,8 @@ var BANLIST_BAR = 16;
 function banlistBox() {
     var yours = holderSeat.slot == YOU;
     holder.regName = banlistName(yours ? myBanlist : UNLIMITED);
-    if (!yours || banlists.length == 0) {
+    // The lobby's banlist is its host's to choose.
+    if (!yours || banlists.length == 0 || !isHost()) {
         return;
     }
     var hit = holder.createEmptyMovieClip("yo3BanlistHit", 9010);
@@ -852,7 +1506,7 @@ function banlistBox() {
     hit.endFill();
     hit.onRollOver = function () {
         this._parent.yo3BanlistHover._visible = true;
-        gameCall.apply(_global.gfx.io.GameDelegate, ["setHelpText", ["Your banlist for duels against the computer: click to choose another."]]);
+        gameCall.apply(_global.gfx.io.GameDelegate, ["setHelpText", ["The banlist of this tag duel: click to choose another."]]);
     };
     hit.onRollOut = hit.onReleaseOutside = function () {
         this._parent.yo3BanlistHover._visible = false;
@@ -1167,8 +1821,8 @@ function chooseBanlist(id) {
     }
     myBanlist = id;
     holder.regName = banlistName(id);
-    drawRules();
     gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagBanlist", [id]]);
+    gameCall.apply(_global.gfx.io.GameDelegate, ["YO3TagAsk", ["banlist|" + id]]);
     // Your decks' marks under it.
     if (PREVIEW_DECKS_ONLY) {
         return;
@@ -1193,16 +1847,19 @@ function closeDecks(sel) {
     if (holderSeat.slot == YOU) {
         if (sel >= 0 && sel < holderDecks.length) {
             youDeck = holderDecks[sel].title;
+            tellDeck();
         }
     } else if (sel >= 0 && sel < 3) {
-        holderSeat.level = sel;
+        ask("npc|" + (holderAt[0] * 2 + holderAt[1]) + "|" + chars[holderSeat.slot].ids[sel]);
     }
     screen.holderWatch.removeMovieClip();
     holder.unloadMovie();
     holder.removeMovieClip();
     holder = undefined;
     GD.call("YO3TagCardWindow", [false]);
-    vs._visible = true;
+    showMiddle(true);
+    actions._visible = true;
+    askedToSwap();
     drawAll();
 }
 // The preview has no server: its own decks stand in (?decks=1 opens the first opponent's at once).

@@ -86,10 +86,11 @@ __asm__(".text\n.globl _banlist_npc_stub\n_banlist_npc_stub:\n mov 0xc8(%edx),%e
  * {regulation_id}, which explains each deck in the chat. EDI the agent: +0x34 the front connection, +0x38 the item. */
 #define YO3_REVIVAL_DECKCHECK 0x7a16u
 static void *banlist_refusal_original __attribute__((used));
-static void banlist_request(unsigned id,const char *field,unsigned value) {
+/* A request of Revival's on the front connection with one field, a number or, with `text`, a text. */
+static int revival_request(unsigned id,const char *field,unsigned value,const char *text) {
     BYTE *front=(BYTE *)banlist_connection;
     void *sender=front?*(void **)(front+0x74):NULL;
-    if(!sender) return;
+    if(!sender) return 0;
     __attribute__((aligned(8))) BYTE request[0x80];
     memset(request,0,sizeof request);
     ((void *(__attribute__((stdcall)) *)(void *))game_address(0x40a190))(request);
@@ -98,11 +99,16 @@ static void banlist_request(unsigned id,const char *field,unsigned value) {
     ((void (__attribute__((thiscall)) *)(void *,unsigned))game_address(0x41bca0))(request,id);
     void *map=*(void **)(request+0x60);
     GameString key; game_string(&key,field);
-    ((void (__attribute__((thiscall)) *)(void *,GameString,unsigned))(*(DWORD **)map)[0x14/4])(map,key,value);
+    if(text) {
+        GameString words; game_string(&words,text);
+        ((void (__attribute__((thiscall)) *)(void *,GameString,GameString))(*(DWORD **)map)[0xc/4])(map,key,words);
+    } else ((void (__attribute__((thiscall)) *)(void *,GameString,unsigned))(*(DWORD **)map)[0x14/4])(map,key,value);
     ((void (__attribute__((thiscall)) *)(void *,void *))(*(DWORD **)sender)[0x50/4])(sender,request);
     *(DWORD *)request=(DWORD)(uintptr_t)game_address(0x7955f4);
     ((void (__attribute__((thiscall)) *)(void *))game_address(0x40a210))(request);
+    return 1;
 }
+static void banlist_request(unsigned id,const char *field,unsigned value) { revival_request(id,field,value,NULL); }
 static __attribute__((used)) void __attribute__((cdecl)) banlist_no_deck(BYTE *agent) {
     if(!agent) return;
     unsigned regulation=0;

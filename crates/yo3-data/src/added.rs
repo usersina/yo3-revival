@@ -793,7 +793,7 @@ impl Added {
 fn hash_of(json: &str, own_parts: Option<u64>) -> String {
     let parts = own_parts.map(|p| format!("{p:016x} ")).unwrap_or_default();
     // Our screens' scripts too (#97): a changed script is a new folder, so the launcher remakes the screens.
-    let screens = TAG_TEAM_SCRIPT.iter().chain(KAIBA_TAG_SCRIPT).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
+    let screens = TAG_TEAM_SCRIPT.iter().chain(KAIBA_TAG_SCRIPT).chain(DUEL_MENU_SCRIPT).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
     let text = format!("{FILES_FORMAT}{parts}{screens:016x} {json}");
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
     format!("{hash:016x}")
@@ -1193,11 +1193,15 @@ pub const TAG_TEAM_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/tag-
 /// Kaiba Corporation's start of the Hall's tag duel (#97): our script only, added after the game's own.
 pub const KAIBA_TAG_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/kaiba-tag.swf");
 
+/// The Duel Menu's Tag Duel button (#97): our script only, added after the game's own.
+pub const DUEL_MENU_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/duel-menu.swf");
+
 /// Revival's screens made from the game's own movies (crate::swf), served by the connection DLL: the Tag Duel Hall's
 /// team screen (`data/gfx/yo3_tag_team.swf`: Kaiba Corporation's movie with our script as its timeline) and Kaiba
 /// Corporation itself with the hall's start added (`data/gfx/yo3_kaiba_main.swf`, served for the game's
 /// `kaiba_main.swf`), and Edit Deck's Save dialog taking deck names of [`DECK_NAME_MAX`] characters
-/// (`data/gfx/yo3_deck_edit_regist.swf`, served for the game's `deck_edit_regist.swf`). Each needs the game's movie.
+/// (`data/gfx/yo3_deck_edit_regist.swf`, served for the game's `deck_edit_regist.swf`), and the Duel Menu with Tag Duel
+/// (`data/gfx/yo3_duel_kind_menu.swf`, served for `duel_kind_menu.swf`). Each needs the game's movie.
 pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut out = vec![];
     if let Some(kaiba) = read("data/gfx/kaiba_main.swf") {
@@ -1205,6 +1209,10 @@ pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(Stri
         let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
         out.extend([("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)]);
         out.extend(TAG_TEAM_PICTURES.iter().chain(&MAP_PICTURES).map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
+    }
+    if let Some(menu) = read("data/gfx/duel_kind_menu.swf") {
+        let tag = crate::swf::with_script(&menu, DUEL_MENU_SCRIPT).map_err(|e| format!("the Duel Menu's Tag Duel: {e}"))?;
+        out.push(("data/gfx/yo3_duel_kind_menu.swf".to_string(), tag));
     }
     if let Some(regist) = read("data/gfx/deck_edit_regist.swf") {
         let longer = crate::swf::with_text_limit(&regist, "_root.deck_name_s", DECK_NAME_MAX).map_err(|e| format!("Edit Deck's Save dialog: {e}"))?;
@@ -1219,10 +1227,10 @@ pub const DECK_NAME_MAX: u16 = 32;
 
 /// The team screen's pictures (#97, the owner's design: tools/mod/art/tag-duel/, the project's own art), loaded by the
 /// screen beside it as `yo3_NAME.png` (the DLL serves `data/gfx/yo3_*.png` from the launcher's folder).
-pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 14] = [
+pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 20] = [
     ("tag-duel-logo", include_bytes!("../../../tools/mod/art/tag-duel/tag-duel-logo.png")),
-    ("team-header-your", include_bytes!("../../../tools/mod/art/tag-duel/team-header-your.png")),
-    ("team-header-opponents", include_bytes!("../../../tools/mod/art/tag-duel/team-header-opponents.png")),
+    ("team-header-blue", include_bytes!("../../../tools/mod/art/tag-duel/team-header-blue.png")),
+    ("team-header-red", include_bytes!("../../../tools/mod/art/tag-duel/team-header-red.png")),
     ("order-1st-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-1st-neutral.png")),
     ("order-2nd-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-2nd-neutral.png")),
     ("you-tag", include_bytes!("../../../tools/mod/art/tag-duel/you-tag.png")),
@@ -1233,6 +1241,12 @@ pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 14] = [
     ("start-tag-duel-hover", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-hover.png")),
     ("start-tag-duel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-pressed.png")),
     ("start-tag-duel-disabled", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-disabled.png")),
+    ("ready-normal", include_bytes!("../../../tools/mod/art/tag-duel/ready-normal.png")),
+    ("ready-hover", include_bytes!("../../../tools/mod/art/tag-duel/ready-hover.png")),
+    ("ready-pressed", include_bytes!("../../../tools/mod/art/tag-duel/ready-pressed.png")),
+    ("ready-cancel-normal", include_bytes!("../../../tools/mod/art/tag-duel/ready-cancel-normal.png")),
+    ("ready-cancel-hover", include_bytes!("../../../tools/mod/art/tag-duel/ready-cancel-hover.png")),
+    ("ready-cancel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/ready-cancel-pressed.png")),
     ("vs", include_bytes!("../../../tools/mod/art/tag-duel/vs.png")),
 ];
 
@@ -1247,8 +1261,9 @@ pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
 /// Tag Duel Hall's team screen (#97), 6 the doll's portrait for the game's "coming soon" NPC portraits, 7 the mirrored
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
 /// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts, 12 the packs of
-/// printed cards ([`PRINTED_PACKS`]) with their texts, 13 the Special Packs ([`SPECIAL_PACKS`]) with theirs.
-const FILES_FORMAT: &str = "files 13 ";
+/// printed cards ([`PRINTED_PACKS`]) with their texts, 13 the Special Packs ([`SPECIAL_PACKS`]) with theirs, 14
+/// the Duel Menu with Tag Duel and the tag duel lobby's pictures.
+const FILES_FORMAT: &str = "files 14 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -2685,7 +2700,9 @@ mod tests {
         // The people's portraits (person-*) are opaque, as the game's own faces fill their frame.
         let expected: [_; TAG_TEAM_PICTURES.len()] = [
             (420, 70, Rgba), (248, 32, Rgba), (248, 32, Rgba), (72, 28, Rgba), (72, 28, Rgba), (60, 24, Rgba), (110, 110, Rgba),
-            (128, 128, Rgb), (128, 128, Rgb), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (160, 88, Rgba),
+            (128, 128, Rgb), (128, 128, Rgb), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba),
+            // Ready and Cancel Ready.
+            (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (160, 88, Rgba),
         ];
         for ((name, png), expected) in TAG_TEAM_PICTURES.iter().zip(expected) {
             let info = png::Decoder::new(*png).read_info().unwrap().info().clone();

@@ -41,6 +41,7 @@ static unsigned tag_pending_leader, tag_pending_series, tag_pending_partner, tag
 /* The info window's movie (infowin: the map's left panel, notices and card text), which the team screen hides as the
  * game's own screens do: the one the game hands setCardText. */
 static void *tag_info_movie;
+static void *tag_chat_movie;          /* the chat window's (chatwindow_00.swf) */
 /* The icons' movie (info_icon.swf: the Premium Duelist emblem and its frame over the map's top left corner, then the
  * mail and trade notices), which the game hands enableIcon at sign-in: hidden under the team screen's Select Deck,
  * whose title it would cover (the game's own Select Deck is a screen of its own, without it). */
@@ -267,7 +268,8 @@ static void tag_janken_strips(void *movie) {
 static int tag_after_duel, tag_reopen_hall;
 /* The deck chosen on the team screen: Select Deck's HolderUpDate starts its confirm (the movie's own OK, outproc(false),
  * which calls HolderOk), sent a moment later from the next invoke on the game thread, once its preview has loaded. */
-static int tag_deck_wanted;
+static int tag_deck_wanted;           /* 1 through Kaiba Corporation, 2 from the lobby (tag-lobby.h), started at: */
+static DWORD tag_deck_since;
 static void *tag_deck_movie;
 static DWORD tag_deck_at;
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
@@ -279,7 +281,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     }
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
-    if(method && !strcmp(method,"HolderUpDate") && tag_deck_wanted && tag_hall_partner_id[0]) {
+    if(method && !strcmp(method,"HolderUpDate") && tag_deck_wanted
+        && (tag_deck_wanted==1 ? tag_hall_partner_id[0]!=0 : GetTickCount()-tag_deck_since<60000)) {
         tag_deck_wanted=0; tag_deck_movie=movie; tag_deck_at=GetTickCount()+800;
     }
     if(method && !strcmp(method,"Janken.beginScene")) tag_deck_movie=NULL;
@@ -287,7 +290,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
     /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
     if(method && !strcmp(method,"Janken.beginJanken") && !tag_replaying()) tag_janken_strips(movie);
-    if(method && !strcmp(method,"setCardText")) tag_info_movie=movie;
+    if(method && (!strcmp(method,"setCardText") || !strcmp(method,"mode_set"))) tag_info_movie=movie;
+    if(method && (!strcmp(method,"cppbak") || !strcmp(method,"SetTabList"))) tag_chat_movie=movie;
     if(method && !strcmp(method,"setActivePlayer") && count>=2 && (((const GfxValue *)args)[1].type & 0x8f)==3) {
         tag_box_active(movie,(unsigned)((const GfxValue *)args)[1].v.number);
         if(movie==tag_cockpit_movie) duel_thinking_glow((unsigned)((const GfxValue *)args)[1].v.number);
@@ -545,6 +549,35 @@ static const char *const tag_card_layout[]={"_root.open_ypos","_root.close_ypos"
 static double tag_card_saved_layout[6];
 static int tag_card_saved_visible;
 
+/* The info window folded to its tabs or open, at once, by its own functions (its movie's WinClose2 and WinOpen2). */
+static int tag_info_open(void) {
+    GfxValue v;
+    int open=tag_info_movie && gfx_get(tag_info_movie,"_root.winopen",&v) && (v.type & 0x8f)==2 ? v.v.flag : 0;
+    if(tag_info_movie) gfx_release(&v);
+    return open;
+}
+static void tag_info_fold(int fold) {
+    if(tag_info_movie && tag_info_open()==fold) gfx_invoke(tag_info_movie,fold ? "_root.infwin.oc_btn.WinClose2" : "_root.infwin.oc_btn.WinOpen2",NULL,0);
+}
+/* YO3TagShown(shown): the lobby takes the whole screen: the info window and the chat fold to their own tabs as it opens
+ * (the player may open them over it) and come back as they were when it closes. */
+static int tag_fold_info, tag_fold_chat;
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *params) {
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    if(!args || *(unsigned *)(params+0x1c)<1) return;
+    int shown=(args[0].type & 0x8f)==2 ? args[0].v.flag : 0;
+    double mode=0;
+    if(tag_chat_movie) gfx_number(tag_chat_movie,"_root.win_mode",&mode);
+    if(shown) {
+        if(tag_info_open()) { tag_fold_info=1; tag_info_fold(1); }
+        if(mode>0) { tag_fold_chat=(int)mode; GfxValue to=gfx_num(0); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
+        return;
+    }
+    if(tag_fold_info) tag_info_fold(0);
+    if(tag_fold_chat && mode==0 && tag_chat_movie) { GfxValue to=gfx_num(tag_fold_chat); gfx_invoke(tag_chat_movie,"_root.ChatWindowMove",&to,1); }
+    tag_fold_info=tag_fold_chat=0;
+}
+
 /* YO3TagCardWindow(open): the team screen's Select Deck opened (true: the card window shows, in the game's Select Deck
  * layout) or closed (false: its layout as before, hidden again under the team screen). */
 static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card_window(BYTE *params) {
@@ -578,8 +611,9 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card_window(
             tag_card_saved_mode=-1;
         }
     } else starter_log("[YO3 MOD] tag hall: no card window\r\n");
-    if(tag_info_movie) gfx_set(tag_info_movie,"_root._visible",gfx_bool(open));
     if(tag_icon_movie) gfx_set(tag_icon_movie,"_root._visible",gfx_bool(!open));
+    /* Folded while the lobby is up (YO3TagShown): the card window needs it open. */
+    if(tag_fold_info) tag_info_fold(!open);
 }
 
 /* YO3TagCard(row): the game's card window (InfoWindow, scene 0xFFFFD8FB in the game's registry) shows that CARD_Prop row, as
@@ -592,6 +626,8 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_card(BYTE *p
     unsigned row=(unsigned)args[0].v.number;
     if(info && row>0 && row<0x4000) *(DWORD *)(info+0x44)=row;
 }
+
+#include "tag-lobby.h"
 
 /* YO3TagDuel(leader, its partner, your partner, series, and their three names for the janken): the seats saved on the server (/web/tag/choose), which makes the next
  * NPC duel against that leader a tag duel. */
@@ -621,15 +657,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
     /* Your deck (its 8th argument, a name from YO3TagMyDecks): the game's Select Deck starts on it and is confirmed for you. */
     const char *deck=count>=8?yo3_gfx_string((const Yo3Gfx *)&args[7]):NULL;
     tag_deck_wanted=0;
-    void *deck_info=deck && *deck && strlen(deck)<65 ? game_deck_info() : NULL;
-    if(deck_info) {
-        void *map=game_get(deck_info,0x68);
-        GameString key,value; game_string(&key,"cursor_deck_name"); game_string(&value,deck);
-        ((void (__attribute__((thiscall)) *)(void *,GameString,GameString))(*(DWORD **)map)[0xc/4])(map,key,value);
-        void *config=*(void **)game_address(0x82ec10), *manager=*(void **)game_address(0x82d2c8);
-        if(config && manager) ((int (__attribute__((thiscall)) *)(void *,void *))game_address(0x52e200))(config,manager);
-        tag_deck_wanted=1;
-    }
+    if(tag_choose_deck(deck)) tag_deck_wanted=1;
     gfx_invoke(movie,"_root.goCpuDuel",NULL,0);
 }
 
@@ -644,15 +672,6 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_banlist(BYTE
     if(id==yo3_personal_regulation) return;
     banlist_chosen(id);
     starter_log("[YO3 MOD] tag hall: banlist chosen\r\n");
-}
-
-/* YO3TagShown(shown): the team screen opened (true) or closed: the info window hides while it is open. */
-static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_shown(BYTE *params) {
-    const GfxValue *args=*(const GfxValue **)(params+0x18);
-    unsigned count=*(unsigned *)(params+0x1c);
-    if(!args || count<1 || !tag_info_movie) return;
-    int shown=(args[0].type & 0x8f)==2 ? args[0].v.flag : 0;
-    gfx_set(tag_info_movie,"_root._visible",gfx_bool(!shown));
 }
 
 /* Registers `callback` under `name` on FxDelegate's processor (a GString, released as rental-return.h does). */
@@ -677,6 +696,10 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_register(processor,"YO3TagCardWindow",(void *)tag_hall_card_window);
     tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);
     tag_hall_register(processor,"YO3TagBanlist",(void *)tag_hall_banlist);
+    tag_hall_register(processor,"YO3TagAsk",(void *)tag_lobby_ask_call);
+    tag_hall_register(processor,"YO3TagNews",(void *)tag_lobby_news_call);
+    tag_hall_register(processor,"YO3TagGo",(void *)tag_lobby_go);
+    tag_hall_register(processor,"YO3TagStop",(void *)tag_lobby_stop);
 }
 
 static int tag_hall_install(void) {
@@ -694,6 +717,7 @@ static int tag_hall_install(void) {
     yo3_invoke_after=tag_hall_after_invoke;
     tag_partner_end_hook=tag_partner_end;
     tag_cutin_install();
+    tag_menu_install();
     return 1;
 }
 #endif

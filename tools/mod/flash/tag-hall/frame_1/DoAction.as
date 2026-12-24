@@ -39,16 +39,6 @@ function box(x, y, ww, hh, angle) {
     return {matrixType: "box", x: x, y: y, w: ww, h: hh, r: angle};
 }
 
-function rect(mc, x, y, ww, hh, colour, alpha) {
-    mc.beginFill(colour, alpha);
-    mc.moveTo(x, y);
-    mc.lineTo(x + ww, y);
-    mc.lineTo(x + ww, y + hh);
-    mc.lineTo(x, y + hh);
-    mc.lineTo(x, y);
-    mc.endFill();
-}
-
 // The tile's clips: under bg_menu (depth 198 in main.swf's timeline, -16186), in its coordinates.
 var UNDER = map.getDepth();
 function underMap(name, d) {
@@ -268,11 +258,7 @@ function setOver(now) {
 hall.onEnterFrame = function () {
     var inside = frameMask.hitTest(_root._xmouse, _root._ymouse, true);
     restoreMap();
-    // Back from a tag duel: the hall opens again by itself once the map is usable (the DLL sets the flag).
-    if (_root.yo3HallReopen == true && usable()) {
-        _root.yo3HallReopen = false;
-        GD.call("YO3TagHall", []);
-    }
+    lobbyFrame();
     setOver(inside && usable());
     if (over) {
         nameBalloon();
@@ -290,10 +276,10 @@ listener.onMouseUp = function () {
         return;
     }
     GD.call("playSE", ["SE_CURSOR"]);
-    GD.call("YO3TagHall", []);
+    askLobby();
 };
 Mouse.addListener(listener);
-// The DLL's answer to YO3TagHall: the screen isn't built yet.
+// The DLL's answer to YO3TagHall.
 hall.yo3Opened = function (text) {
     GD.call("setHelpText", [text]);
     // The team screen: the game's Kaiba Corporation movie with our timeline, made by the launcher (yo3_data::swf), opened
@@ -368,6 +354,7 @@ soonWatch.onEnterFrame = function () {
     // Another screen took the map (the menu bar's buttons stay usable): the note goes with it.
     if (_root.yo3SoonOpen == true && map.enabled == false) {
         closeSoon(false);
+        closeInvite();
     }
 };
 
@@ -376,253 +363,29 @@ soonWatch.onEnterFrame = function () {
 // map's other tiles are off (their handlers set aside, as the game blanks a tile's while its screen opens) and put
 // back when it closes.
 var stashed = null;
-function textField(mc, name, d, x, y, ww, hh, html) {
-    mc.createTextField(name, d, x, y, ww, hh);
-    var t = mc[name];
-    t.embedFonts = true;
-    t.selectable = false;
-    t.multiline = true;
-    t.wordWrap = true;
-    t.html = true;
-    t.htmlText = html;
-    return t;
-}
-// The note is drawn as Desktop's dialogs are (docs/launcher-style.md, crates/yo3-skin): a silver chrome frame with four
-// bolts, a navy title strip with stripes, a cyan line and the close control, a light-grey body with dark text, and
-// chamfered buttons with a silver rim: navy for the main action (rightmost), light silver for the way out left of it.
-var NAVY_TOP = 0x4a63b5;
-var NAVY = 0x26306a;
-var NAVY_LOW = 0x1b2357;
-var NAVY_BASE = 0x2b3779;
-var CHROME_LIGHT = 0xf4f6f8;
-var CHROME = 0xaab3bd;
-var CHROME_DARK = 0x7b848f;
-var CHROME_EDGE = 0x4c545e;
-var PANEL_TOP = 0xf1f1f1;
-var PANEL = 0xd4d4d4;
-var PANEL_LOW = 0xbebebe;
-var ROW_ALT = 0xd9d9d9;
-var STRIP_TOP = 0x11507f;
-var STRIP = 0x063058;
-var STRIP_LOW = 0x021a33;
-var GLOW = 0x43b6ff;
-var INK = 0x1b2130;
-var INK_SOFT = 0x4d5566;
-var CLOSE = 0xc4383a;
-// `c` mixed toward `to` by `t` (0-1), as the kit's `mix`.
-function mix(c, to, t) {
-    var r = (c >> 16) & 255;
-    var g = (c >> 8) & 255;
-    var bl = c & 255;
-    r = Math.round(r + (((to >> 16) & 255) - r) * t);
-    g = Math.round(g + (((to >> 8) & 255) - g) * t);
-    bl = Math.round(bl + ((to & 255) - bl) * t);
-    return (r << 16) | (g << 8) | bl;
-}
-// A vertical gradient over x,y,ww,hh: colours at ratios 0-1.
-function vertical(mc, x, y, ww, hh, colours, at) {
-    var alphas = [];
-    var ratios = [];
-    for (var i = 0; i < colours.length; i++) {
-        alphas.push(100);
-        ratios.push(Math.round(at[i] * 255));
-    }
-    mc.beginGradientFill("linear", colours, alphas, ratios, box(x, y, ww, hh, Math.PI / 2));
-}
-// A rectangle with rounded corners (radius r), its path only.
-function rounded(mc, x, y, ww, hh, r) {
-    mc.moveTo(x + r, y);
-    mc.lineTo(x + ww - r, y);
-    mc.curveTo(x + ww, y, x + ww, y + r);
-    mc.lineTo(x + ww, y + hh - r);
-    mc.curveTo(x + ww, y + hh, x + ww - r, y + hh);
-    mc.lineTo(x + r, y + hh);
-    mc.curveTo(x, y + hh, x, y + hh - r);
-    mc.lineTo(x, y + r);
-    mc.curveTo(x, y, x + r, y);
-}
-// The kit's button outline: a rectangle with its corners cut by `cut`.
-function chamfer(mc, x, y, ww, hh, cut) {
-    mc.moveTo(x + cut, y);
-    mc.lineTo(x + ww - cut, y);
-    mc.lineTo(x + ww, y + cut);
-    mc.lineTo(x + ww, y + hh - cut);
-    mc.lineTo(x + ww - cut, y + hh);
-    mc.lineTo(x + cut, y + hh);
-    mc.lineTo(x, y + hh - cut);
-    mc.lineTo(x, y + cut);
-    mc.lineTo(x + cut, y);
-}
-// A button of the note, as the kit's pill: navy (main) or light silver (quiet), lighter with a cyan glow under the
-// pointer, darker while pressed; `web` adds the mark of a control that opens a web page (an arrow leaving a box).
-function noteButton(note, name, d, x, y, ww, hh, label, main, web) {
-    var bt = note.createEmptyMovieClip(name, d);
-    bt._x = x;
-    bt._y = y;
-    var ink = main ? 0xffffff : NAVY;
-    var faces = main ? [NAVY_TOP, NAVY, NAVY_LOW, NAVY_BASE] : [0xffffff, PANEL_TOP, ROW_ALT, PANEL_TOP];
-    bt.paint = function (state) {
-        this.clear();
-        var cut = (hh - 4) * 0.32;
-        if (state != "normal") {
-            this.lineStyle(3, GLOW, 55);
-            chamfer(this, 2, 2, ww - 4, hh - 4, cut);
-            this.lineStyle();
-        }
-        vertical(this, 2, 2, ww - 4, hh - 4, [CHROME_LIGHT, CHROME, CHROME_DARK, CHROME_LIGHT], [0, 0.45, 0.55, 1]);
-        chamfer(this, 2, 2, ww - 4, hh - 4, cut);
-        this.endFill();
-        var f = [];
-        for (var i = 0; i < 4; i++) {
-            f.push(state == "pressed" ? mix(faces[i], 0x000000, 0.22) : (state == "hover" ? mix(faces[i], 0xffffff, 0.14) : faces[i]));
-        }
-        var fc = cut * (hh - 8) / (hh - 4);
-        this.lineStyle(1, CHROME_EDGE, 80);
-        vertical(this, 4, 4, ww - 8, hh - 8, f, [0, 0.49, 0.51, 1]);
-        chamfer(this, 4, 4, ww - 8, hh - 8, fc);
-        this.endFill();
-        this.lineStyle();
-        var down = state == "pressed" ? 1 : 0;
-        this.label._y = (hh - 22) / 2 + down;
-        if (web) {
-            var sz = hh * 0.2;
-            var cx = this.markX;
-            var cy = hh / 2 + down;
-            this.lineStyle(1.6, ink, 100);
-            this.moveTo(cx - sz * 0.1, cy - sz);
-            this.lineTo(cx - sz, cy - sz);
-            this.lineTo(cx - sz, cy + sz);
-            this.lineTo(cx + sz, cy + sz);
-            this.lineTo(cx + sz, cy + sz * 0.1);
-            this.moveTo(cx + sz * 0.25, cy - sz);
-            this.lineTo(cx + sz, cy - sz);
-            this.lineTo(cx + sz, cy - sz * 0.25);
-            this.moveTo(cx + sz, cy - sz);
-            this.lineTo(cx, cy);
-            this.lineStyle();
-        }
-    };
-    var colour = main ? "#FFFFFF" : "#26306A";
-    var t = textField(bt, "label", 1, 0, (hh - 22) / 2, ww, 22,
-        "<p align=\"center\"><font face=\"$DefaultFont\" size=\"14\" color=\"" + colour + "\"><b>" + label + "</b></font></p>");
-    if (web) {
-        // The words and the mark centred together.
-        var words = t.textWidth;
-        var mark = hh * 0.4;
-        var gap = hh * 0.22;
-        t._x = (ww - (words + gap + mark)) / 2 - (ww - words) / 2;
-        bt.markX = (ww - (words + gap + mark)) / 2 + words + gap + mark / 2;
-    }
-    bt.paint("normal");
-    bt.onRollOver = function () {
-        GD.call("playSE", ["SE_FOCUS"]);
-        this.paint("hover");
-    };
-    bt.onRollOut = bt.onDragOut = function () {
-        this.paint("normal");
-    };
-    bt.onPress = function () {
-        this.paint("pressed");
-    };
-    return bt;
-}
+#include "shared/dialog.as"
 // The thanks on the help line after Donate (the DLL opens the project's donation page: YO3Donate, tag-hall.h).
 var THANKS = "Thank you! The donation page opens in your browser.";
-function openSoon(entry) {
-    closeSoon(false);
-    _root.yo3SoonOpen = true;
+function stashTiles() {
     stashed = [];
     for (var b = 0; b < 8; b++) {
         var btn = map["btn" + b];
         stashed[b] = {btn: btn, r: btn.onRelease, o: btn.onRollOver, u: btn.onRollOut, d: btn.onDragOut};
         btn.onRelease = btn.onRollOver = btn.onRollOut = btn.onDragOut = undefined;
     }
-    // Desktop's dialog width (470), centred on the 1024 frame and high enough for its 600-pixel layout.
-    var RIM = 6;
-    var STRIP_H = 30;
-    var W = 470;
-    var H = RIM + STRIP_H + 12 + 218 + 14 + RIM;
-    var X = 512 - W / 2;
-    var Y = 290 - H / 2;
-    var note = _root.createEmptyMovieClip("yo3Soon", 9050);
-    // The darkened screen, which also takes the clicks around the dialog.
-    var dim = note.createEmptyMovieClip("dim", 1);
-    rect(dim, -1024, -768, 3072, 2304, 0x000000, 45);
-    dim.onRelease = function () {};
-    dim.useHandCursor = false;
-    var fr = note.createEmptyMovieClip("frame", 2);
-    // Its shadow, the silver rim, the body, the title strip with its stripes and cyan line, the bolts.
-    fr.beginFill(0x000000, 45);
-    rounded(fr, X, Y + 3, W, H, 8);
-    fr.endFill();
-    fr.lineStyle(1, 0xffffff, 55);
-    vertical(fr, X, Y, W, H, [CHROME_LIGHT, CHROME, CHROME_DARK, CHROME, CHROME_EDGE], [0, 0.06, 0.5, 0.94, 1]);
-    rounded(fr, X, Y, W, H, 8);
-    fr.endFill();
-    fr.lineStyle();
-    var BX = X + RIM;
-    var BY = Y + RIM;
-    var BW = W - 2 * RIM;
-    var BH = H - 2 * RIM;
-    fr.lineStyle(1, CHROME_EDGE, 100);
-    vertical(fr, BX, BY, BW, BH, [PANEL_TOP, PANEL, PANEL_LOW], [0, 0.55, 1]);
-    rounded(fr, BX, BY, BW, BH, 3);
-    fr.endFill();
-    fr.lineStyle();
-    vertical(fr, BX, BY, BW, STRIP_H, [STRIP_TOP, STRIP, STRIP_LOW], [0, 0.5, 1]);
-    rounded(fr, BX, BY, BW, STRIP_H, 3);
-    fr.endFill();
-    for (var i = 0; i < 7; i++) {
-        var sx = BX + BW - 52 - i * 9;
-        fr.lineStyle(3, GLOW, 12 + 5 * i);
-        fr.moveTo(sx, BY + 5);
-        fr.lineTo(sx - 9, BY + STRIP_H - 5);
-    }
-    fr.lineStyle();
-    rect(fr, BX, BY + STRIP_H - 1.5, BW, 1.5, GLOW, 90);
-    var bolts = [[X + 16, Y + RIM / 2], [X + W - 16, Y + RIM / 2], [X + 16, Y + H - RIM / 2], [X + W - 16, Y + H - RIM / 2]];
-    for (var k = 0; k < 4; k++) {
-        fr.lineStyle(0.8, CHROME_EDGE, 90);
-        fr.beginGradientFill("radial", [0xffffff, CHROME_EDGE], [100, 100], [0, 255], box(bolts[k][0] - 2.3, bolts[k][1] - 2.3, 4.6, 4.6, 0));
-        fr.moveTo(bolts[k][0] + 2.3, bolts[k][1]);
-        fr.curveTo(bolts[k][0] + 2.3, bolts[k][1] + 2.3, bolts[k][0], bolts[k][1] + 2.3);
-        fr.curveTo(bolts[k][0] - 2.3, bolts[k][1] + 2.3, bolts[k][0] - 2.3, bolts[k][1]);
-        fr.curveTo(bolts[k][0] - 2.3, bolts[k][1] - 2.3, bolts[k][0], bolts[k][1] - 2.3);
-        fr.curveTo(bolts[k][0] + 2.3, bolts[k][1] - 2.3, bolts[k][0] + 2.3, bolts[k][1]);
-        fr.endFill();
-    }
-    fr.lineStyle();
-    // The title, in capitals as Desktop's frame titles, with a dark copy a pixel down for its shadow.
-    var TITLE = "<font face=\"$DefaultFont\" size=\"18\" color=\"#COLOUR\"><b><i>" + entry.name.toUpperCase() + "</i></b></font>";
-    textField(note, "shade", 3, BX + 14, BY + 4, BW - 60, 26, TITLE.split("#COLOUR").join("#000000"))._alpha = 60;
-    textField(note, "title", 4, BX + 13, BY + 3, BW - 60, 26, TITLE.split("#COLOUR").join("#FFFFFF"));
-    // The close control: a cross, red under the pointer.
-    var close = note.createEmptyMovieClip("close", 5);
-    close._x = BX + BW - 40;
-    close._y = BY + 2;
-    close.paint = function (over) {
-        this.clear();
-        rect(this, 0, 0, 34, 26, over ? CLOSE : 0x000000, over ? 100 : 0);
-        this.lineStyle(2, 0xffffff, over ? 100 : 85);
-        this.moveTo(12, 8);
-        this.lineTo(22, 18);
-        this.moveTo(22, 8);
-        this.lineTo(12, 18);
-        this.lineStyle();
-    };
-    close.paint(false);
-    close.onRollOver = function () {
-        this.paint(true);
-    };
-    close.onRollOut = close.onDragOut = function () {
-        this.paint(false);
-    };
-    close.onRelease = function () {
+}
+function openSoon(entry) {
+    closeSoon(false);
+    _root.yo3SoonOpen = true;
+    stashTiles();
+    // Desktop's dialog width (470).
+    var note = openDialog(_root, "yo3Soon", 9050, entry.name, 470, RIM + STRIP_H + 12 + 218 + 14 + RIM, function () {
         closeSoon(true);
-    };
+    });
+    var fr = note.fr;
     // The owner's "ARTWORK NOT FOUND" card (300 by 435, shown at half), with a thin rim.
-    var CX = BX + 14;
-    var CY = BY + STRIP_H + 12;
+    var CX = note.x0;
+    var CY = note.y0;
     fr.lineStyle(1, CHROME_EDGE, 100);
     fr.moveTo(CX - 1, CY - 1);
     fr.lineTo(CX + 151, CY - 1);
@@ -637,7 +400,7 @@ function openSoon(entry) {
     card._yscale = 50;
     card.createEmptyMovieClip("pic", 1).loadMovie("yo3_budget-went-to-blue-eyes.png");
     var TX = CX + 150 + 16;
-    var TW = BX + BW - 14 - TX;
+    var TW = note.x1 - TX;
     textField(note, "soon", 7, TX, CY - 4, TW, 26,
         "<font face=\"$DefaultFont\" size=\"18\" color=\"#1B2130\"><b>Coming soon (ish)</b></font>");
     textField(note, "body", 8, TX, CY + 26, TW, 60,
@@ -649,26 +412,17 @@ function openSoon(entry) {
     var FY = CY + 218 - BTN_H;
     var DW = 124;
     var LW = 118;
-    var donate = noteButton(note, "donate", 10, BX + BW - 14 - DW, FY, DW, BTN_H, "Donate", true, true);
+    var donate = noteButton(note, "donate", 10, note.x1 - DW, FY, DW, BTN_H, "Donate", true, true);
     donate.onRelease = function () {
         GD.call("playSE", ["SE_CURSOR"]);
         GD.call("YO3Donate", []);
         closeSoon(false);
         GD.call("setHelpText", [THANKS]);
     };
-    var later = noteButton(note, "later", 11, BX + BW - 14 - DW - 8 - LW, FY, LW, BTN_H, "Maybe later", false, false);
+    var later = noteButton(note, "later", 11, note.x1 - DW - 8 - LW, FY, LW, BTN_H, "Maybe later", false, false);
     later.onRelease = function () {
         closeSoon(true);
     };
-    var keys = {};
-    keys.onKeyDown = function () {
-        var code = Key.getCode();
-        if (code == Key.ESCAPE) {
-            closeSoon(true);
-        }
-    };
-    Key.addListener(keys);
-    note.keys = keys;
 }
 function closeSoon(sound) {
     var note = _root.yo3Soon;
@@ -678,8 +432,11 @@ function closeSoon(sound) {
     if (sound) {
         GD.call("playSE", ["SE_CURSOR"]);
     }
-    Key.removeListener(note.keys);
     note.removeMovieClip();
+    restoreTiles();
+    _root.yo3SoonOpen = false;
+}
+function restoreTiles() {
     for (var b = 0; stashed != null && b < 8; b++) {
         var s = stashed[b];
         s.btn.onRelease = s.r;
@@ -688,5 +445,260 @@ function closeSoon(sound) {
         s.btn.onDragOut = s.d;
     }
     stashed = null;
+}
+
+// The tag duel lobby (#97): this movie, there as long as the map is, hears what the server tells about it (the DLL's
+// YO3TagNews, asked ten times a second; crates/yo3-server/src/front/tag_lobby.rs says the words) and opens the lobby's
+// screen (tag-team) whenever the player is in one: from the hall's tile (a lobby of one's own), from the Duel Menu's Tag
+// Duel (the list below), an accepted invitation, or back on the map from a duel or another screen.
+var room = undefined;
+var lobbyWanted = false;
+var browseWanted = false;
+var heard = false;
+var helloAt = -99999;
+var askedAt = undefined;
+var invite = undefined;
+var inviteShown = false;
+var newsTick = 0;
+var PREVIEW = hall.preview == "1";
+function ask(words) {
+    GD.call("YO3TagAsk", [words]);
+}
+// A lobby of one's own, for a duel with the computer or friends one invites.
+function askLobby() {
+    ask("new|0");
+    askedAt = getTimer();
+}
+function news(text) {
+    var kind = text.split("\n")[0].split("|");
+    var team = _root.yo3TeamOpen == true ? _root.yo3Team : undefined;
+    heard = true;
+    if (kind[0] == "room") {
+        askedAt = undefined;
+        _root.yo3Room = text;
+        if (team != undefined) {
+            team.yo3Room(text);
+        } else if (kind[2] != "duel") {
+            // While its duel is played the map leaves it alone (someone back early may do as they like).
+            lobbyWanted = true;
+            closeTables(true);
+        }
+    } else if (kind[0] == "none") {
+        _root.yo3Room = undefined;
+        lobbyWanted = false;
+        if (team != undefined) {
+            team.yo3Closed();
+        }
+    } else if (kind[0] == "invite") {
+        invite = {room: kind[1], host: kind[2], partner: kind[3] == "1"};
+        closeInvite();
+    } else if (kind[0] == "noinvite") {
+        invite = undefined;
+        closeInvite();
+    } else if (kind[0] == "list") {
+        drawTables(text);
+    } else if (kind[0] == "note") {
+        if (team != undefined) {
+            team.yo3Note(kind[1]);
+        } else {
+            GD.call("setHelpText", [kind[1]]);
+            _root.yo3Tables.note.htmlText = "<font face=\"$DefaultFont\" size=\"13\" color=\"#A02020\">" + escapeHtml(kind[1]) + "</font>";
+        }
+    }
+}
+hall.yo3News = news;
+hall.yo3Browse = function () {
+    browseWanted = true;
+};
+function lobbyFrame() {
+    if (_root.sisetuEnable == false) {
+        return;
+    }
+    // Said until the server answers: the map may be up before the connection.
+    if (!heard && getTimer() - helloAt > 3000) {
+        helloAt = getTimer();
+        ask("hello");
+    }
+    if (++newsTick % 3 == 0) {
+        GD.call("YO3TagNews", []);
+    }
+    if (askedAt != undefined && getTimer() - askedAt > 5000) {
+        askedAt = undefined;
+        GD.call("setHelpText", ["The server didn't answer. Try again in a moment."]);
+    }
+    if (invite != undefined && !inviteShown && (usable() || _root.yo3TeamOpen == true && _root.yo3SoonOpen != true && map.enabled != false)) {
+        showInvite();
+    }
+    if (!usable()) {
+        return;
+    }
+    // Back from a duel with the computer: the DLL sets the flag.
+    if (_root.yo3HallReopen == true) {
+        _root.yo3HallReopen = false;
+        if (_root.yo3Room == undefined) {
+            askLobby();
+        }
+    }
+    if (lobbyWanted) {
+        lobbyWanted = browseWanted = false;
+        GD.call("YO3TagHall", []);
+    } else if (browseWanted) {
+        browseWanted = false;
+        openTables();
+    }
+}
+
+// The dialogs on the map close as the "coming soon" note does: its tiles' handlers put back.
+function mapDialog(name, title, W, H, close) {
+    closeSoon(false);
+    _root.yo3SoonOpen = true;
+    if (stashed == null) {
+        stashTiles();
+    }
+    return openDialog(_root, name, 9050, title, W, H, close);
+}
+function closeMapDialog(name) {
+    if (_root[name] == undefined) {
+        return;
+    }
+    _root[name].removeMovieClip();
+    restoreTiles();
     _root.yo3SoonOpen = false;
+}
+
+// An invitation: who asks, and on which side one would play.
+function showInvite() {
+    inviteShown = true;
+    GD.call("playSE", ["SE_DECIDE"]);
+    var note = mapDialog("yo3Invite", "Tag Duel", 420, 190, function () {
+        answerInvite(false);
+    });
+    var ww = note.x1 - note.x0;
+    dialogText(note, "text", 7, note.x0, note.y0, ww, 26, 17, "#1B2130", "<b>" + escapeHtml(invite.host) + "</b> asks you to a tag duel.");
+    dialogText(note, "side", 8, note.x0, note.y0 + 30, ww, 24, 14, "#4D5566", invite.partner ? "You would be their partner." : "You would play against them.");
+    noteButton(note, "yes", 10, note.x1 - 110, note.y1 - 34, 110, 34, "Join", true).onRelease = function () {
+        answerInvite(true);
+    };
+    noteButton(note, "no", 11, note.x1 - 110 - 8 - 110, note.y1 - 34, 110, 34, "Not now", false).onRelease = function () {
+        answerInvite(false);
+    };
+}
+function closeInvite() {
+    inviteShown = false;
+    closeMapDialog("yo3Invite");
+}
+function answerInvite(yes) {
+    GD.call("playSE", [yes ? "SE_DECIDE" : "SE_CANCEL"]);
+    ask(yes ? "answer|yes" : "answer|no");
+    invite = undefined;
+    closeInvite();
+}
+
+// The open tag duels (the Duel Menu's Tag Duel): each with its teams, Join, and a new one of one's own, open to all.
+var TABLE_ROWS = 5;
+var TABLE_H = 50;
+var tables = [];
+var tablesFirst = 0;
+var tablesAt = 0;
+function openTables() {
+    tables = undefined;
+    tablesFirst = 0;
+    var note = mapDialog("yo3Tables", "Tag Duel", 516, RIM + STRIP_H + 12 + TABLE_ROWS * TABLE_H + 12 + 34 + 14 + RIM, closeTables);
+    var ww = note.x1 - note.x0;
+    rect(note.fr, note.x0, note.y0, ww, TABLE_ROWS * TABLE_H, 0xffffff, 55);
+    noteButton(note, "make", 10, note.x1 - 170, note.y1 - 34, 170, 34, "New tag duel", true, false, 14, "Make a tag duel that anyone can join.").onRelease = function () {
+        GD.call("playSE", ["SE_DECIDE"]);
+        closeTables(true);
+        ask("new|1");
+        askedAt = getTimer();
+    };
+    noteButton(note, "shut", 11, note.x1 - 170 - 8 - 90, note.y1 - 34, 90, 34, "Close", false).onRelease = function () {
+        closeTables();
+    };
+    dialogText(note, "note", 12, note.x0, note.y1 - 32, ww - 280, 36, 13, "#4D5566", "");
+    dialogText(note, "empty", 13, note.x0, note.y0 + TABLE_ROWS * TABLE_H / 2 - 24, ww, 50, 15, "#4D5566", "Looking for open tag duels...", "center");
+    note.wheel = {onMouseWheel: function (delta) {
+        tablesFirst += delta > 0 ? -1 : 1;
+        paintTables();
+    }};
+    Mouse.addListener(note.wheel);
+    note.onEnterFrame = function () {
+        if (getTimer() - tablesAt > 3000) {
+            tablesAt = getTimer();
+            ask("list");
+        }
+        // Another screen took the map.
+        if (map.enabled == false) {
+            closeTables(true);
+        }
+    };
+    tablesAt = getTimer();
+    ask("list");
+    if (PREVIEW) {
+        drawTables("list\ntable|7|Kuriboss|1|invited|20|Kuriboss|\ntable|9|Marik_99|3|join|20|Marik_99, Odion|Ishizu\ntable|4|Tea|2|full|20|Tea, Yugi|Seto Kaiba (computer), Mokuba Kaiba (computer)\ntable|5|Joey_W|4|duel|3|Joey_W, Serenity|Tristan, Duke\n");
+    }
+}
+function closeTables(quiet) {
+    if (_root.yo3Tables == undefined) {
+        return;
+    }
+    if (quiet != true) {
+        GD.call("playSE", ["SE_CANCEL"]);
+    }
+    Mouse.removeListener(_root.yo3Tables.wheel);
+    closeMapDialog("yo3Tables");
+}
+function drawTables(text) {
+    if (_root.yo3Tables == undefined || text == tables.text) {
+        return;
+    }
+    tables = [];
+    tables.text = text;
+    var lines = text.split("\n");
+    for (var i = 1; i < lines.length; i++) {
+        var f = lines[i].split("|");
+        if (f[0] == "table") {
+            tables.push({id: f[1], host: f[2], people: Number(f[3]), state: f[4], blue: f[6], red: f[7]});
+        }
+    }
+    paintTables();
+}
+function paintTables() {
+    var note = _root.yo3Tables;
+    if (tables == undefined) {
+        return;
+    }
+    tablesFirst = Math.max(0, Math.min(tablesFirst, tables.length - TABLE_ROWS));
+    note.empty.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"15\" color=\"#4D5566\">" + (tables.length > 0 ? ""
+        : "No tag duel is open right now.\nMake a new one: others find it here and can join.") + "</font></p>";
+    for (var r = 0; r < TABLE_ROWS; r++) {
+        note["row" + r].removeMovieClip();
+        var t = tables[tablesFirst + r];
+        if (t == undefined) {
+            continue;
+        }
+        var row = note.createEmptyMovieClip("row" + r, 20 + r);
+        row._x = note.x0;
+        row._y = note.y0 + r * TABLE_H;
+        var ww = note.x1 - note.x0;
+        rect(row, 0, 1, ww, TABLE_H - 2, t.state == "invited" ? 0xffe9a8 : 0xe6e9ee, 100);
+        var usableRow = t.state == "join" || t.state == "invited";
+        var said = t.state == "invited" ? "  <font color=\"#8A5A00\">asks you to join</font>" : "";
+        dialogText(row, "host", 1, 10, 4, ww - 130, 24, 15, usableRow ? "#1B2130" : "#7B848F", "<b>" + escapeHtml(t.host) + "</b>" + said);
+        var side = function (names, colour) {
+            return "<font color=\"" + colour + "\"><b>" + (names == "" ? "-" : escapeHtml(names)) + "</b></font>";
+        };
+        dialogText(row, "teams", 2, 10, 25, ww - 130, 22, 12, "#4D5566", side(t.blue, "#0E6E8C") + "  vs  " + side(t.red, "#A8405E"));
+        if (usableRow) {
+            noteButton(row, "join", 3, ww - 104, 9, 96, 32, "Join", true).onRelease = joinTable(t.id);
+        } else {
+            dialogText(row, "state", 3, ww - 112, 15, 104, 22, 13, "#7B848F", t.state == "duel" ? "Duelling" : "Full", "center");
+        }
+    }
+}
+function joinTable(id) {
+    return function () {
+        GD.call("playSE", ["SE_DECIDE"]);
+        ask("join|" + id);
+    };
 }

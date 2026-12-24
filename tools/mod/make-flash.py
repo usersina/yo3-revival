@@ -60,7 +60,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FLASH = os.path.join(HERE, "flash")
 HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
-MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("type-list", "yo3_type_list_swf"),
+MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("duel-menu", None), ("type-list", "yo3_type_list_swf"),
           ("type-filter", "yo3_type_filter_swf"), ("card-tags", "yo3_card_tags_swf"), ("tag-filter", "yo3_tag_filter_swf"),
           ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf"),
           ("card-places", "yo3_card_places_swf"), ("chain-banner", "yo3_chain_banner_swf"),

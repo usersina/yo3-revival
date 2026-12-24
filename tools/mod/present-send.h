@@ -75,6 +75,8 @@ static void __attribute__((thiscall,force_align_arg_pointer)) present_accept(voi
     if(!processor) return;
     tag_hall_register(processor,"YO3PresentCards",(void *)present_cards);
     tag_hall_register(processor,"YO3PresentSend",(void *)present_send);
+    /* Invite to Tag Duel, the window's other button of ours: the lobby's words (tag-lobby.h). */
+    tag_hall_register(processor,"YO3TagAsk",(void *)tag_lobby_ask_call);
 }
 static void present_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(present_invoke_next) present_invoke_next(movie,name,args,count);

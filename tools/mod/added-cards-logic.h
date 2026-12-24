@@ -149,6 +149,9 @@ static __attribute__((unused)) int yo3_added_screen_path(const char *folder, con
     /* Kaiba Corporation itself: the launcher's copy with the hall's tag start added. */
     if (folder && folder[0] && path && !strcmp(path, "data/gfx/kaiba_main.swf"))
         return yo3_added_join(folder, "gfx", "yo3_kaiba_main.swf", out, size);
+    /* The Duel Menu with its Tag Duel button. */
+    if (folder && folder[0] && path && !strcmp(path, "data/gfx/duel_kind_menu.swf"))
+        return yo3_added_join(folder, "gfx", "yo3_duel_kind_menu.swf", out, size);
     if (folder && folder[0] && path && !strcmp(path, "data/gfx/deck_edit_regist.swf"))
         return yo3_added_join(folder, "gfx", "yo3_deck_edit_regist.swf", out, size);
     if (!folder || !folder[0] || !path || strncmp(path, "data/gfx/yo3_", 13)) return 0;
