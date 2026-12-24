@@ -389,8 +389,10 @@ impl TagTable {
         let lps = [first, 1 - first].map(|t| self.plan.lp(t, lp));
         let answer = engine.new_duel_each(crate::duel::next(&mut self.rng), lps, [(&a.0, &a.1), (&b.0, &b.1)], &self.world.card_names, &[]);
         self.engine = Some(engine);
-        // The turn clock is each turn's; a team's total is twice a duelist's, whose turns come half as often.
-        let (turn, total) = self.world.test_times.unwrap_or((settings.turn_seconds, settings.total_seconds));
+        // The turn clock is each turn's; a team's total is twice a duelist's, whose turns come half as often. No clock for
+        // one person against computers, as in their duels at Kaiba Corporation: nobody waits.
+        let (turn, total) = if self.plan.seats.iter().filter(|s| s.player().is_some()).count() < 2 { (0, 0) }
+            else { self.world.test_times.unwrap_or((settings.turn_seconds, settings.total_seconds)) };
         self.clocks = Clocks::new(turn, total * 2);
         let mut out = Out::default();
         for (s, part) in out.iter_mut().enumerate() {

@@ -190,6 +190,20 @@ fn an_invited_players_seat_is_kept_for_them_and_their_game_shows_the_invitation(
 }
 
 #[test]
+fn a_start_waits_for_an_invitations_answer() {
+    let (_server, mut c) = open_lobby(1);
+    ask(&mut c[0], "npc|1|120");
+    ask(&mut c[1], "ready|1|Deck");
+    assert!(lobby(&mut c[0]).can, "one against two");
+    ask(&mut c[0], "invite|-|Duelist 2");
+    assert!(!lobby(&mut c[0]).can);
+    assert!(note(&ask(&mut c[0], "start|Deck")).contains("Waiting for Duelist 2 to answer"));
+    ask(&mut c[2], "answer|no");
+    assert_eq!(note(&texts(&c[0].pushed())), "Duelist 2 doesn't join your tag duel.", "said in the lobby: the chat is folded");
+    assert!(lobby(&mut c[0]).can, "declined: the seat is free again");
+}
+
+#[test]
 fn player_information_invites_to_a_free_seat_or_a_new_lobby() {
     let (_server, mut c) = open_lobby(1);
     ask(&mut c[0], "invite|-|Duelist 2");

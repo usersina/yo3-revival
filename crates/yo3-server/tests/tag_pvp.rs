@@ -549,6 +549,20 @@ fn a_computers_turn_costs_no_time_and_one_who_leaves_out_of_time_does_not_end_it
 }
 
 #[test]
+fn one_person_against_computers_has_no_clock() {
+    for (mask, clocked) in [(0b0001u8, false), (0b0101, true)] {
+        let Some(world) = world_with_computers() else { return };
+        let mut plan = line_up(mask);
+        plan.seats[1] = TagSeat::Nobody;
+        let mut four = empty(World { test_times: Some((60, 100)), ..world }, plan, 12);
+        for s in people_of(mask) { sit(&mut four, s, plain_decks()[s].clone()); }
+        open_duel(&mut four, mask, 2);
+        let limits = timers(four.all(0)).iter().any(|t| t[2..].iter().any(|&n| n > 0));
+        assert_eq!(limits, clocked, "line-up {mask:04b}: {:?}", timers(four.all(0)));
+    }
+}
+
+#[test]
 fn self_played_duels_of_one_against_two() {
     self_play_of(3, Some(3));
     self_play_of(4, Some(1));

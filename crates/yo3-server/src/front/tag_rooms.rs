@@ -250,7 +250,13 @@ impl Hub {
     }
 
     pub(super) fn tell_room(&self, at: usize, line: &str) {
-        for m in self.tag_rooms.all[at].members() { self.tell(m.id, line); }
+        for m in self.tag_rooms.all[at].members() { self.tell_member(at, m.id, line); }
+    }
+
+    /// A line for one of a tag duel's people: in the chat, and on the lobby's own line, which hides the chat at first.
+    pub(super) fn tell_member(&self, at: usize, player: u32, line: &str) {
+        self.tell(player, line);
+        if self.tag_rooms.all[at].lobby { self.push(player, &super::tag_lobby::note(line)); }
     }
 
     /// The teams as they are now, to everyone: in the chat, with what to do once they are full, and on the lobby screens.
@@ -364,7 +370,7 @@ impl Hub {
             room.invited = open;
             let host = room.host;
             for i in &late {
-                self.tell(host, &format!("{} didn't answer your tag duel in time.", i.name));
+                self.tell_member(at, host, &format!("{} didn't answer your tag duel in time.", i.name));
                 self.push_no_invite(i.player);
             }
             if !late.is_empty() {
@@ -384,7 +390,7 @@ impl Hub {
         let invite = self.tag_rooms.all[at].invited.remove(i);
         self.push_no_invite(me);
         if !yes {
-            self.tell(self.tag_rooms.all[at].host, &format!("{name} doesn't join your tag duel."));
+            self.tell_member(at, self.tag_rooms.all[at].host, &format!("{name} doesn't join your tag duel."));
             self.push_lobby(at);
             self.tag_close_deserted(at);
             return vec!["You don't join the tag duel.".into()]
@@ -460,7 +466,7 @@ impl Hub {
             let room = &mut self.tag_rooms.all[at];
             let i = room.invited.iter().position(|i| i.player == me).unwrap_or_default();
             let (host, name) = (room.host, room.invited.remove(i).name);
-            self.tell(host, &format!("{name} signed out before answering your tag duel."));
+            self.tell_member(at, host, &format!("{name} signed out before answering your tag duel."));
             self.push_lobby(at);
             self.tag_close_deserted(at);
         }

@@ -29,7 +29,7 @@ fn told(text: String) -> Message {
     Message::reply(REVIVAL_TAG).with("tag", Value::text(&text))
 }
 
-fn note(line: &str) -> Message {
+pub(super) fn note(line: &str) -> Message {
     told(format!("note|{}", line.replace('|', " ")))
 }
 
@@ -41,6 +41,9 @@ impl Room {
             Phase::Duel(_) => return (false, "The duel is being played.".into()),
             Phase::Open => {}
         }
+        // An invited seat is someone's: a start would leave them out.
+        let invited: Vec<&str> = self.invited.iter().map(|i| i.name.as_str()).collect();
+        if !invited.is_empty() { return (false, format!("Waiting for {} to answer the invitation.", and(&invited))) }
         if let Some(t) = [0, 1].into_iter().find(|&t| self.empty(t * 2) && self.empty(t * 2 + 1)) {
             return (false, format!("The {} team needs a duelist or a computer.", TEAMS[t]))
         }
@@ -57,7 +60,7 @@ impl Room {
     }
 
     pub(super) fn team_lp(&self, team: usize) -> u32 {
-        if self.lone() == Some(team) { self.plan().lp(team, self.lp) } else { self.lp }
+        if self.invited.is_empty() && self.lone() == Some(team) { self.plan().lp(team, self.lp) } else { self.lp }
     }
 
     /// The lobby as player `me` sees it:
