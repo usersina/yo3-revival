@@ -2,8 +2,12 @@
 """The slow relay: every byte arrives, in order, and late."""
 import asyncio
 import importlib.util
+import json
 from pathlib import Path
 import random
+import subprocess
+import sys
+import tempfile
 import time
 import unittest
 
@@ -13,6 +17,14 @@ spec.loader.exec_module(slow)
 
 
 class SlowLink(unittest.TestCase):
+    def test_a_profile_for_a_server_elsewhere_points_at_the_relay_on_this_pc(self):
+        with tempfile.TemporaryDirectory() as d:
+            profile = Path(d) / 'client.json'
+            profile.write_text(json.dumps({'server': '192.168.122.1:1214', 'server_name': '192.168.122.1'}))
+            out = subprocess.run([sys.executable, str(Path(__file__).with_name('slow-link.py')), '--profile', str(profile), '--port', '17501'],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), {'server': '127.0.0.1:17501', 'server_name': '192.168.122.1'})
+
     def test_a_chunk_is_never_due_before_the_one_ahead_of_it(self):
         link = slow.Link(50, 80, 20, 0, random.Random(3))
         due = [link.due(i * 0.001, 10) for i in range(500)]

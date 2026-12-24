@@ -107,7 +107,8 @@ def main():
     if options.profile:
         with open(options.profile) as f:
             profile = json.load(f)
-        profile['server'] = f"{profile['server'].rsplit(':', 1)[0]}:{options.port}"
+        # The relay listens on loopback only, whatever address the profile's server has: server_name still names it.
+        profile['server'] = f'127.0.0.1:{options.port}'
         json.dump(profile, sys.stdout, indent=2)
         return
     if not options.listen:
