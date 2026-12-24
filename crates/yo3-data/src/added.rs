@@ -2680,11 +2680,16 @@ mod tests {
 
     /// The team screen's pictures (#97) are transparent PNGs at the frame's 1x, the sizes the screen lays them out by.
     #[test]
-    fn the_team_screens_pictures_are_rgba_at_their_sizes_issue_97() {
-        let sizes = [(420, 70), (248, 32), (248, 32), (72, 28), (72, 28), (60, 24), (110, 110), (256, 48), (256, 48), (256, 48), (256, 48), (160, 88)];
-        for ((name, png), size) in TAG_TEAM_PICTURES.iter().zip(sizes) {
+    fn the_team_screens_pictures_have_their_sizes_and_colours_issue_97() {
+        use png::ColorType::{Rgb, Rgba};
+        // The people's portraits (person-*) are opaque, as the game's own faces fill their frame.
+        let expected: [_; TAG_TEAM_PICTURES.len()] = [
+            (420, 70, Rgba), (248, 32, Rgba), (248, 32, Rgba), (72, 28, Rgba), (72, 28, Rgba), (60, 24, Rgba), (110, 110, Rgba),
+            (128, 128, Rgb), (128, 128, Rgb), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (160, 88, Rgba),
+        ];
+        for ((name, png), expected) in TAG_TEAM_PICTURES.iter().zip(expected) {
             let info = png::Decoder::new(*png).read_info().unwrap().info().clone();
-            assert_eq!((info.width, info.height, info.color_type), (size.0, size.1, png::ColorType::Rgba), "{name}");
+            assert_eq!((info.width, info.height, info.color_type), expected, "{name}");
         }
     }
 }

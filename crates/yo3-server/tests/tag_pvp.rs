@@ -504,7 +504,7 @@ fn the_clocks_are_the_teams_and_running_out_loses_for_both_partners() {
     let now = Instant::now();
     assert!((1..4).all(|s| four.table.settled(s, seq, now).iter().all(Vec::is_empty)), "a partner can't start or restart them");
     let out = four.table.settled(0, seq, now);
-    for s in 0..4 { assert_eq!(timers(&out[s])[0][..2], [s as u32 / 2, 1], "seat {s}'s clocks run"); }
+    for (s, part) in out.iter().enumerate() { assert_eq!(timers(part)[0][..2], [s as u32 / 2, 1], "seat {s}'s clocks run"); }
     four.table.send(out);
     // Turns go round: each starts with a full turn clock for its team.
     for seat in [2, 1, 3, 0] {
