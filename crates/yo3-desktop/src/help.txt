@@ -16,6 +16,7 @@ An archive of the game is listed on a game-preservation site; it isn't ours, and
 PLAY starts your own server, then the game. The line above the button says what is happening.
 Your server stops a short while after the game closes, so a quick relaunch is fast.
 Cards you earn in Singleplayer stay on this computer. Settings, Singleplayer has the Card pool (presets such as 2011 game and Game's era, and the switches Legacy Boosters, Future Boosters, Legacy Episodes, Future Episodes, Anime Effects), the House rules (Destiny Draw, the Revival rule, Face-up Defense summons, the banlist), backups and a reset.
+Besides the booster packs, Blister sells Special Packs (Purchase Special Packs) with their odds shown. Two of them come with a booster pack you choose.
 If your data can't be opened, the notice offers a backup from an earlier start.
 
 # multiplayer | Multiplayer and accounts
@@ -24,6 +25,8 @@ The list under the form ticks each rule green as you type.
 Save your recovery code when you make an account (Copy, or Save as a text file): it is the only way back in if you forget your password.
 Stay signed in keeps a sign-in token in your system's password store, never your password.
 The ⋯ beside the server list adds a server (by its address, or an invite link a host sent you), or removes one. To host, open your own server to friends (Singleplayer).
+In the game, click a player's name, then Send a Present in their Player Information, to give them cards of yours or BP. They get a D-Mail and open it from the map. A present can't be taken back.
+Tag Duel on the map, or in the Duel menu, opens a lobby for duels of two teams, with friends or NPCs in the four seats.
 Settings, Accounts signs you out, signs you out everywhere, or changes your password.
 Signed in, Decks… imports an EDOPro deck (.ydk) into your decks on that server, or exports one of them. Play as another account starts a second game signed in to a different account, for example to duel a friend on the same PC. The list Games running shows each game with a Close. Duels between accounts that play from the same PC or network pay no BP and count no record.
 
