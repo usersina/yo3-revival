@@ -26,7 +26,8 @@ Older entries describe their release at the time. For current setup, use the [RE
   lists the open ones. Everyone sees the four seats: click an empty one to move there, or a player to ask them to swap.
   The host adds computers, sets their level by clicking their stars, takes them out again, and invites players
   with Invite to Tag Duel in their Player Information. When everyone is ready the duel starts, and you all come back to the
-  lobby after it. Two people, three or four can play. The chat's `!tagduel` does it too.
+  lobby after it. Two people, three or four can play. The chat's `!tagduel` does it too. The start, rock-paper-scissors, the intro
+  and the result name both duelists of a team.
 - **One against two.** Leave a seat empty and one duelist takes on a team, with twice the Life Points.
 - In a tag duel among people you see your own hand, never your partner's, and talk in the Partner and Opponent tabs. Someone who leaves is played
   by the computer. It gives BP and leaves your record and ranking as they are.

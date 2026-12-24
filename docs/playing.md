@@ -378,7 +378,8 @@ In the lobby everyone sees the four seats, Blue on the left and Red on the right
 - **A computer's strength** (host): every character has three levels, each with its own deck. Click the stars beside them, or
   their deck's name to see the three decks with their cards. A higher level's deck is stronger.
 - **Invite a player** (host): open the player list, click a name and choose **Invite to Tag Duel** in their Player Information. They get
-  a question wherever they are on the map, for two minutes; the duel waits for their answer. Without a lobby of your own this opens one.
+  a question on the map (in a shop or Edit Deck the chat opens with it, and the question waits for the map), for two minutes; the
+  duel waits for their answer. Without a lobby of your own this opens one.
 - **Open or by invitation** (host): click the lock or globe under the title. An open lobby is listed for everyone.
 - **Your deck and the banlist:** click your deck's name. The host's banlist, chosen there, counts for all.
 
@@ -411,8 +412,8 @@ the **Partner** tab reaches your partner only, the **Opponent** tab both opponen
   on theirs. With a computer partner, or one who left, yours alone is enough.
 - The clocks are the team's; the total time is twice a normal duel's. If one of you runs out, the team loses.
 - Someone who signs out before the duel opens, or whose game never gets there, is replaced by the computer too.
-- It gives a duel's BP (not when accounts played from one place face each other) but no win or loss, title or ranking, though the
-  game's result screen shows a "+001". It can't be watched and leaves no replay. Destiny Draw is off in it.
+- It gives a duel's BP (not when accounts played from one place face each other) but no win or loss, title or ranking. It can't be
+  watched and leaves no replay. Destiny Draw is off in it.
 - Each game can draw only its own player and the leader of the other team: the other two show a silhouette and have
   no cut-ins.
 

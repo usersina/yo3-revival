@@ -1064,6 +1064,11 @@ What the lobby (`tools/mod/tag-lobby.h`, `tag-hall.h`, #97) uses of the client; 
   and put at once on its last wait, `0x4A2D30`, which takes the push `0x1978` whenever it comes. Its steps before that (deck check,
   `0x1784`, `0x1798`) are the server's in the lobby. A start that is off ends it as its own failures do (`0x4A35F0`) without their
   message; `0x4A0DB0` (EAX the agent) lights or greys the menu bar's Duel button.
+- **The match's box.** The agent's last step, `0x4A2FB0` (`+0x3C` its state), puts up dialog `0xFFFFD912` with the opponent's name
+  and "Single Mode" (`0x4A0C80`; `dlg_message.swf`, its text `dialog.message` set by `0x4C32B0`): the DLL writes both teams there.
+- **Names on the janken, intro and result.** `_root.playerName0`/`1` (a field's `.text` in `duel_janken.swf`, placeholders until a
+  moment after `Janken.beginScene`; a variable in `duel_versus.swf`) and `_root.mcResult0`/`1.mcBody.tfName` (`duel_result.swf`,
+  after its `respond`).
 - **The Duel Menu's button.** DuelMenu's FxDelegateHandler is vtable `0x7A88CC`, slot 1 (`0x49D8F0`) its Accept, wrapped for
   `YO3TagOpen` and `YO3TagMenu`; the button is a script the launcher adds to a copy of `duel_kind_menu.swf`.
 - **Folding the native windows.** The info window's movie folds with `_root.infwin.oc_btn.WinClose2()` and opens with `WinOpen2()`
@@ -1157,8 +1162,8 @@ and its OK is the movie's `outproc(false)`, which calls `HolderOk` (that writes 
 shapes (its depths 3 and 18): the banlist's (holder x 530-777: a forbidden sign, then the text field bound to
 `_root.regName` at 569,9) and the countdown's (778-1018: sprite 97, the counter `tcnt` and bar `tbar`, from
 `_root.lastTime`, 30 s; at 0 it calls `outproc(true)`, picking the deck). The team screen keeps `lastTime` full and
-replaces the sprite's `onEnterFrame` with one that shows 0 over a full bar: no time limit. `regName` names your banlist on your seat (the roster's `mine`), the game's Unlimited
-(regulation 3) on a character's. Your seat's box opens a list of the roster's banlists drawn by the team screen (12
+replaces the sprite's `onEnterFrame` with one that shows 0 over a full bar: no time limit. `regName` names the lobby's banlist (the roster's
+`mine` until its first `room`). Your seat's box opens a list of the roster's banlists drawn by the team screen (12
 rows, the wheel scrolls): the game's own picker (Create Duel's `openRegSelect`, `0x49F770`) is an event on
 duel_kind_menu's screen queue (`+0x84`) answered by `setRegulationName`, not something another movie can open. A
 card's mark is the `kin` its `Prev*DeckGet` answer gives (sprite 22 plays `kinsi1`-`kinsi3` or `nasi`).
@@ -1175,10 +1180,10 @@ NPC block carries. The setup no longer makes the Hall's team's models in a repla
 **Portraits.** A duel loads the player's faces from the textures `game/face<side><n>` (the avatar rendered at the duel's
 start), else `data/face/av%03d%1d.png` (`0x4F7FC0`), an NPC's from `data/face/np%03df%d.png`. The map has no
 `game/face00`, and `img://` of it in a movie of ours broke the movie; the team screen shows the generic `av0000.png` for
-the player. The janken (`duel_janken.swf`) has no partners: at `Janken.beginJanken` the DLL copies each leader's frame
-(`playerFlame0/1`, 126 px, the face inset 8 px) and name plate (`playerName0/1`, a `gfx.controls.Label` 250×34) under
-the leader's plate, both at 60% and laid out as the leader's (`tag_janken_partner`), the partner's face in the frame, when the janken's
-`playerName1` is the team's leader (the names come with `YO3TagDuel`). The copied Label draws no text it is given
+the player. The janken (`duel_janken.swf`) has no partners: once its names are up the DLL copies each leader's frame
+(`playerFlame0/1`, 126 px, the face inset 8 px) and name plate (`playerName0/1`, a `gfx.controls.Label` 250×34) beside
+the leader's, both at 60% and laid out as the leader's (`tag_janken_partner`: yours above, where a 1024×600 frame has room, theirs under),
+the partner's face in the frame, when both names are of the lobby's teams (`tag-names-logic.h`). The copied Label draws no text it is given
 (neither `text` set nor its `__set__text` called), so its `textField` is hidden and the name is a text field of ours
 where the Label's sits (30,7, `$DefaultFont`). In the duel the cockpit's strips show the partners' faces only, each in a
 copy of its side's portrait box (`avater0/1`, sprite 118: a 128 px frame bitmap with the face 110 px inside, and the

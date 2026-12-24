@@ -3222,7 +3222,16 @@ reused:
   comes again and both are told in the chat.
 - *Clocks*: a team's, as a duelist's in a duel of two; a time-out (reason 11) loses for both partners.
 - *Chat*: type 5 (Partner tab) goes to the partner, type 4 (Opponent tab) to both opponents.
-- *The end*: `0x2009` as after a duel against the computer, so nothing is written to records; BP by `shop::duel_bp`.
+- *The end*: `0x2009` with every `*_add` at 0 (`front::duel_over_uncounted`), as nothing is written to records; BP by `shop::duel_bp`.
+- *Screens that know one opponent*: the match's box, the janken, the intro and the result name one duelist a side. The DLL
+  (`tag-hall.h`, `tag-names-logic.h`) names both, from the lobby's last `room`: "A & B" in the box, the intro
+  (`duel_versus.swf`) and the result (`duel_result.swf`), the other's portrait and name beside each leader's in the janken,
+  where a partner's game says that their leader plays it for both. It changes a screen only while both names on it are this
+  duel's. A duel alone against computers counts in the record against their leader, as any at Kaiba Corporation: its result keeps `+001`.
+- *The flag* beside a cockpit's name is a picture by number (`setPlayerInfo`, `0x501F40`): a country's place in the client's
+  table from 1 (`0x51BC80`), or `0xC9` + `npc_type` (`0x501FD8`: the series' mark) for a record with an `npc_id`, so a
+  computer leading a team has its `npc_type` in `vsPlayerData` (`0x501FBC`); without it Kaiba had a player's flag. At a swap
+  the DLL sets it for whoever plays now (`countryFlag.setImage`), from the lobby's seats.
 
 **The tag duel lobby** (`front/tag_lobby.rs`, `tools/mod/tag-lobby.h`, `flash/tag-hall` and `flash/tag-team`; **ours**, live
 2026-12-24 with four headless clients at both frame sizes). Message `REVIVAL_TAG` `0x7A19`, both ways, with one text field `tag`: lines
@@ -3231,7 +3240,7 @@ of `|`-separated words, names cleaned of both separators. The room is the same a
 | Asked | Meaning |
 | --- | --- |
 | `hello`, `here` | the map is up; the lobby is open (every 5 s: 13 s without it is away) |
-| `gone` | one person's duel against three computers starts (the client's own): away at once. A lobby all of whose people are away isn't listed or joined |
+| `gone` | one person's duel against three computers starts (the client's own): away at once, but the lobby waits for them however long it takes. A lobby all of whose people are away isn't listed or joined |
 | `list`, `new\|OPEN`, `join\|ROOM`, `leave`, `answer\|yes` or `no` | the open tag duels; a lobby of one's own (`new\|0` with the hall's saved team); in, out; an invitation's answer |
 | `sit\|SEAT`, `swap\|yes` or `no` | take an empty or a computer's seat, or ask its person to swap (again: take it back); the answer |
 | `deck\|DECK`, `ready\|0` or `1\|DECK` | the deck chosen; ready with it (checked against the lobby's banlist) |
@@ -3240,8 +3249,8 @@ of `|`-separated words, names cleaned of both separators. The room is the same a
 
 | Told | Meaning |
 | --- | --- |
-| `room\|ID\|open, starting or duel\|HOST'S SEAT\|YOURS\|OPEN\|BANLIST\|BLUE LP\|RED LP`, `status\|CAN START\|TEXT`, then per seat `seat\|N\|LEADS\|empty`, `…invited\|NAME`, `…npc\|ID\|NAME` or `…person\|NAME\|LEVEL\|ready, waiting or away\|DECK\|in, out or -` | the lobby as its person sees it, after every change; an opponent's deck is only "-" |
-| `none`, `invite\|ROOM\|HOST\|PARTNER`, `noinvite`, `note\|TEXT` | in no lobby; asked to one; no longer; a line for the lobby (the chat, folded, gets it too) |
+| `room\|ID\|open, starting or duel\|HOST'S SEAT\|YOURS\|OPEN\|BANLIST\|BLUE LP\|RED LP`, `status\|CAN START\|TEXT`, then per seat `seat\|N\|LEADS\|empty`, `…invited\|NAME`, `…npc\|ID\|NAME\|FLAG` or `…person\|NAME\|LEVEL\|ready, waiting or away\|DECK\|in, out or -\|FLAG` | the lobby as its person sees it, after every change; an opponent's deck is only "-"; the flag is the duel's picture number |
+| `none`, `invite\|ROOM\|HOST\|PARTNER`, `noinvite`, `note\|TEXT`, `out\|TEXT` | in no lobby; asked to one (away from the map the DLL opens a folded chat, where the server says it too; the dialog waits for the map); no longer; a line for the lobby (the chat, folded, gets it too); taken out by the host, a dialog on the map |
 | `list`, then `table\|ROOM\|HOST\|PEOPLE\|join, invited, duel or full\|BANLIST\|BLUE\|RED` | invitations first |
 
 - *A start* waits for an answer to every invitation, a duelist or computer on each side, three seats taken, nobody away and
@@ -3282,7 +3291,7 @@ handler's vtable slot `0x7A7068`, `0x46F320`, wrapped), so the map's movies and 
 | `YO3TagRoster()` | `roster` → `_root.yo3Team.yo3Roster(text)` |
 | `YO3TagDecks(slot)` | `decks?c=slot` → `_root.yo3Team.yo3Decks(text)` |
 | `YO3TagMyDecks(banlist)` | your own decks, read from the game's deck store ([client internals](client-internals.md#tag-duels-the-hall-and-kaiba-corporation)): their rows' pictures, kinds and the copies that banlist allows from `cards?r=ROW,…&b=BANLIST` (`row\|<cid>_<art>\|kind\|limit` lines, limit 0-3, 3 for a banlist the server doesn't know; at most 400 rows, `tag.rs` `cards`), then `_root.yo3Team.yo3Decks(text)` in the format of `decks` with the limit as a fourth field (the holder's `kinsi`: 0 forbidden, 1 limited, 2 semi-limited, 3 none marked). The roster gets a `mydeck\|NAME` line, the deck the game's Select Deck starts on (`deckInfo`'s `cursor_deck_name`) |
-| `YO3TagDuel(leader, leader partner, partner, series, their three names, your deck)` | `choose`, then `_root.yo3Team.yo3Saved("")` (or the error text) and the map's own `goCpuDuel`; the names are kept for the janken's strips. Your deck becomes `cursor_deck_name` (saved as Select Deck's OK saves it, `0x52E200`), and Kaiba Corporation's Select Deck, which starts on it, is confirmed for you: 0.8 s after its `HolderUpDate`, the movie's own `outproc(false)` (its OK) |
+| `YO3TagDuel(leader, leader partner, partner, series, your deck)` | `choose`, then `_root.yo3Team.yo3Saved("")` (or the error text) and the map's own `goCpuDuel`. Your deck becomes `cursor_deck_name` (saved as Select Deck's OK saves it, `0x52E200`), and Kaiba Corporation's Select Deck, which starts on it, is confirmed for you: 0.8 s after its `HolderUpDate`, the movie's own `outproc(false)` (its OK) |
 | `YO3TagBanlist(id)` | the banlist picked on your seat's Select Deck: `banlist_chosen` (`banlist.h`), as Edit Deck's Change Regulations confirmed, so it is the player's own for duels against the computer (the NPC duel's start takes it) and goes to the server as `REVIVAL_BANLIST` `{regulation_id}`, which saves it, pushes it back with the NPC roster and says so in the chat |
 | `YO3TagShown(shown)` | the info window and the chat fold to their tabs as the lobby opens (the player may open them over it) and come back as they were when it closes; after a duel, when the map opens the info window again, it is folded again for the first moments |
 | `YO3TagAsk(words)`, `YO3TagNews()` | the lobby's words to the server; what came since, from the map's movie ten times a second (`_root.yo3Hall.yo3News(text)`), with the pointer's place for the lobby's hover (`_root.yo3PointerX`, `yo3PointerY`; -1 over the info window or the chat) |
