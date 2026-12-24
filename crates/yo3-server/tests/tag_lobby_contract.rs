@@ -236,6 +236,23 @@ fn the_list_shows_open_lobbies_and_invitations_only() {
     assert_eq!(menu.get("tag_open"), Some(&Value::U32(1)));
 }
 
+/// Live 2026-12-24: two strangers joined while the host duelled the computers, took their seats and led the lobby.
+#[test]
+fn nobody_joins_a_lobby_whose_people_are_all_elsewhere() {
+    let (_server, mut c) = open_lobby(0);
+    for (seat, npc) in [(1, 120), (2, 123), (3, 126)] { ask(&mut c[0], &format!("npc|{seat}|{npc}")); }
+    let l = lobby(&mut c[0]);
+    let (id, line_up) = (l.id().to_string(), l.line_up());
+    ask(&mut c[0], "gone");
+    assert_eq!(ask(&mut c[2], "list")[0].lines().count(), 1);
+    assert_eq!(one(c[2].send(req_with(0x17FC, &[]))).get("tag_open"), Some(&Value::U32(0)));
+    assert!(note(&ask(&mut c[2], &format!("join|{id}"))).contains("full, or isn't open"));
+    // Back in the lobby, it is as it was, and open again.
+    let l = lobby(&mut c[0]);
+    assert_eq!((l.host(), l.line_up()), (0, line_up));
+    assert_eq!(ask(&mut c[2], "list")[0].lines().count(), 2);
+}
+
 #[test]
 fn a_start_waits_for_everyones_game_and_makes_one_duel_and_the_lobby_stays() {
     let (server, mut c) = open_lobby(2);

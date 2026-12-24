@@ -124,10 +124,11 @@ impl Hub {
         self.push(player, &told("noinvite".into()));
     }
 
-    /// Whether `me` could join a room: open to all or invited, with a place left, its host on neither's ignore list.
+    /// Whether `me` could join a room: open to all or invited, with a place left, its host on neither's ignore list. Not
+    /// one nobody is in now: its one person duels the computers, whom someone new would replace, or is in another screen.
     fn may_join(&self, room: &Room, me: u32) -> bool {
         let invited = room.invited.iter().any(|i| i.player == me);
-        (room.open || invited) && (invited || room.place().is_some())
+        (room.open && !room.empty_lobby() || invited) && (invited || room.place().is_some())
             && !self.social.ignores(room.host, me) && !self.social.ignores(me, room.host)
     }
 
@@ -142,7 +143,7 @@ impl Hub {
         let state = |r: &Room| if r.invited.iter().any(|i| i.player == me) { (0, "invited") }
             else if r.phase != Phase::Open { (2, "duel") } else if self.may_join(r, me) { (1, "join") } else { (3, "full") };
         let mut rooms: Vec<&Room> = self.tag_rooms.all.iter().filter(|r| r.seat_of(me).is_none())
-            .filter(|r| r.open || r.invited.iter().any(|i| i.player == me))
+            .filter(|r| r.open && (r.phase != Phase::Open || !r.empty_lobby()) || r.invited.iter().any(|i| i.player == me))
             .filter(|r| !self.social.ignores(r.host, me) && !self.social.ignores(me, r.host)).collect();
         rooms.sort_by_key(|r| (state(r).0, r.id));
         let mut out = "list\n".to_string();
@@ -275,6 +276,14 @@ impl FrontSession {
             "here" => {
                 let mut hub = self.hub();
                 if hub.tag_here(me, lp).is_none() { hub.push_no_lobby(me) }
+                return vec![]
+            }
+            // Their game leaves the lobby's screen for a duel of its own, against the computers.
+            "gone" => {
+                let mut hub = self.hub();
+                let Some(at) = hub.tag_here(me, lp) else { return vec![] };
+                if let Some(m) = hub.tag_rooms.all[at].member(me) { (m.seen, m.away) = (Instant::now().checked_sub(AWAY), true); }
+                hub.push_lobby(at);
                 return vec![]
             }
             "list" => return vec![told(self.hub().tag_list(me))],

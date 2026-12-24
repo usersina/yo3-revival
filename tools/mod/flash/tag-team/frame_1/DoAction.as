@@ -1337,6 +1337,7 @@ duel.onRelease = function () {
     // The seats saved, then it opens with the leader picked. The names follow for the janken's strips (each partner under
     // its leader's name). Your deck's name last: the game's Select Deck after the talk starts on it and confirms it.
     started = true;
+    ask("gone"); // nobody joins in the computers' places meanwhile
     var a = seats[1 - (room.mine >> 1)][0];
     var b = seats[1 - (room.mine >> 1)][1];
     var p = seats[room.mine >> 1][1 - (room.mine & 1)];

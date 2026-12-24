@@ -172,6 +172,11 @@ impl Room {
         self.members().next().is_none() || !self.lobby && !self.shared() && self.invited.is_empty() && self.npcs.iter().all(Option::is_none)
     }
 
+    /// Nobody has the lobby's screen now.
+    pub fn empty_lobby(&self) -> bool {
+        self.lobby && self.members().all(|m| m.away)
+    }
+
     pub fn taken(&self) -> usize {
         (0..4).filter(|&s| !self.empty(s)).count()
     }
