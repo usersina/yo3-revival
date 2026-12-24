@@ -93,20 +93,22 @@ the repository's MIT license. Transparent RGBA PNGs at **1x** for the 1024×768 
 lettering outlined: no fonts needed). The screen (`tools/mod/flash/tag-team`) loads them as `yo3_NAME.png`: the launcher
 writes them beside it (`yo3_data::added::TAG_TEAM_PICTURES`, so a change here needs a new Desktop release) and the DLL
 serves `data/gfx/yo3_*.png` from its folder. Placed as the owner's reference mockup (positions in
-docs/client-internals.md, "Tag duels"); in the 1024×600 frame the title shows at 70%, the portraits, badges and VS at
-80%, the button at 90%.
+docs/client-internals.md, "Tag duels"); in the 1024×600 frame they show smaller.
 
 | Picture | Canvas | Where |
 | --- | --- | --- |
-| `tag-duel-logo` | 420 × 70 | the title, centred at the top |
-| `team-header-blue`, `team-header-red` | 248 × 32 | above each team's column in the lobby (made from the owner's Your Team and Opponents headers, whose lettering doesn't fit people on both sides) |
+| `plate-blue`, `plate-red` | 250 × 34 | above each team's column in the lobby |
+| `plate-{start,ready,cancel}-{normal,hover,pressed,disabled}` | 340 × 62 | the main button: Start Tag Duel for the host, Ready and Cancel Ready for the others |
 | `order-1st-neutral`, `order-2nd-neutral` | 72 × 28 | each seat's order badge just under its portrait frame's top edge, from inside its inner side towards the centre, tinted to the team in Flash (colours multiplied: cyan `#60DFF1`, pink `#F18CA6`) |
 | `you-tag` | 60 × 24 | inside your seat's top left corner |
-| `you-silhouette` | 110 × 110 | your seat's portrait, centred in the frame (the map has no face of yours) |
+| `you-silhouette` | 110 × 110 | a person's portrait, in the lobby and the list of open tag duels (the map has no face of anyone) |
 | `person-yours`, `person-opponent` | 128 × 128 | in a tag duel among people, the portrait of a partner on either side (`you-silhouette` on the side's colour): each game draws only its own avatar and the opposing leader's |
-| `start-tag-duel-{normal,hover,pressed,disabled}` | 256 × 48 | the Start Tag Duel button's states (shown at 112%), one place and hit box; disabled until the duel can start |
-| `ready-{normal,hover,pressed}`, `ready-cancel-{normal,hover,pressed}` | 256 × 48 | the same button for everyone but the host: Ready, and Cancel Ready once ready (made from the Start button) |
 | `vs` | 160 × 88 | the VS between the teams (the reference's; `?vs=font` in the preview draws the game font's instead) |
+
+The plates come from `make-plates.py` (fontTools and Liberation Sans for the outlined lettering, `rsvg-convert` for the PNGs), in the
+metal and blue of the game's own buttons. The owner's earlier title, headers, Start and Ready buttons
+(`tag-duel-logo`, `team-header-*`, `start-tag-duel-*`, `ready-*`) stay here but no longer ship: the
+lobby's title and signs are the game's own parts (docs/client-internals.md, "The tag duel lobby").
 
 The kit's rendering script and its editable-text SVGs stay with the owner's originals (`logs/artwork/`, not in git).
 `added.rs` `the_team_screens_pictures_have_their_sizes_and_colours_issue_97` checks each picture's size and transparency.

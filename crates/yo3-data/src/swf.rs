@@ -126,6 +126,27 @@ pub fn with_script(game: &[u8], ours: &[u8]) -> Result<Vec<u8>, String> {
     Ok(write(&movie))
 }
 
+/// The movie `movie` with the definitions of `library` too (its imports, shapes, sprites and exports; tools/mod/flash/kit.swf),
+/// before its first frame's end, so its scripts can attach them. Their ids must be free in `movie`: the kit's start at 20000.
+pub fn with_library(movie: &[u8], library: &[u8]) -> Result<Vec<u8>, String> {
+    let mut movie = parse(movie)?;
+    let defined = |tags: &[Tag]| -> std::collections::HashSet<u16> {
+        tags.iter().filter(|t| DEFINITIONS.contains(&t.code) && t.body.len() >= 2).map(|t| u16::from_le_bytes([t.body[0], t.body[1]])).collect()
+    };
+    let parts: Vec<Tag> = parse(library)?.tags.into_iter().filter(|t| !TIMELINE.contains(&t.code) && t.code != FILE_ATTRIBUTES).collect();
+    if let Some(id) = defined(&movie.tags).intersection(&defined(&parts)).next() {
+        return Err(format!("both movies define the character {id}"));
+    }
+    let at = movie.tags.iter().position(|t| [SHOW_FRAME, DO_ACTION].contains(&t.code)).ok_or("the movie has no frame")?;
+    movie.tags.splice(at..at, parts);
+    Ok(write(&movie))
+}
+
+/// FileAttributes, one per movie; and the definitions whose body starts with their character's id: shapes (2, 22, 32, 83),
+/// bitmaps (6, 20, 21, 35, 36), buttons (7, 34), fonts (10, 48, 75), texts (11, 33, 37), sounds (14) and sprites (39).
+const FILE_ATTRIBUTES: u16 = 69;
+const DEFINITIONS: &[u16] = &[2, 22, 32, 83, 6, 20, 21, 35, 36, 7, 34, 10, 48, 75, 11, 33, 37, 14, 39];
+
 /// DefineEditText, a text field's definition.
 const DEFINE_EDIT_TEXT: u16 = 37;
 
@@ -218,6 +239,17 @@ mod tests {
         assert_eq!(made.tags[1].body[13..15], [32, 0]);
         assert_eq!(made.tags[0].body, field("_root.other"), "another field stays");
         assert!(with_text_limit(&game, "_root.nope", 32).is_err());
+    }
+
+    #[test]
+    fn a_librarys_definitions_join_a_movie() {
+        let game = movie(&[(69, &[0, 0, 0, 0]), (39, &[1, 0]), (12, &[5]), (1, &[]), (0, &[])], 1);
+        let kit = movie(&[(69, &[0, 0, 0, 0]), (71, b"dlg_lib.swf\0"), (2, &[0x20, 0x4E, 7]), (56, &[2]), (1, &[]), (0, &[])], 1);
+        let made = parse(&with_library(&game, &kit).unwrap()).unwrap();
+        let codes: Vec<u16> = made.tags.iter().map(|t| t.code).collect();
+        assert_eq!(codes, [69, 39, 71, 2, 56, 12, 1, 0]);
+        let clash = movie(&[(2, &[1, 0, 9]), (1, &[]), (0, &[])], 1);
+        assert!(with_library(&game, &clash).is_err(), "an id both define");
     }
 
     #[test]

@@ -512,6 +512,21 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_decks(BYTE *
     gfx_invoke(movie,"_root.yo3Team.yo3Decks",&text,1);
 }
 
+/* YO3TagBanlistCards(banlist): that banlist's cards for the team screen's Change Regulations (tag.rs `banlist`), as
+ * yo3BanlistCards(text), empty when the server doesn't have it. */
+static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_banlist_cards(BYTE *params) {
+    void *movie=*(void **)(params+0x14);
+    const GfxValue *args=*(const GfxValue **)(params+0x18);
+    unsigned count=*(unsigned *)(params+0x1c);
+    if(!movie || !args || count<1 || (args[0].type & 0x8f)!=3) return;
+    static char body[0x40000];
+    char route[48];
+    snprintf(route,sizeof route,"banlist?b=%u",(unsigned)args[0].v.number);
+    if(tag_hall_get(route,body,sizeof body)<0) { starter_log("[YO3 MOD] tag hall: no banlist cards\r\n"); body[0]=0; }
+    GfxValue text=gfx_text(body);
+    gfx_invoke(movie,"_root.yo3Team.yo3BanlistCards",&text,1);
+}
+
 /* The game's deck store (FileManager *0x82D2C8, filled at player selection by 0x52F240 from players/<pname>/decks): a
  * std::map<std::string, YO3Deck *> whose head is at +0x1000f0 (nodes: left +0, parent +4, right +8, value +0x28, isnil
  * +0x2D; the walk is the game's own increment 0x533730). Each deck's rows: main +0x6c, side +0x84, extra +0x9c, each a
@@ -802,6 +817,7 @@ static void __attribute__((thiscall,force_align_arg_pointer)) tag_hall_accept(vo
     tag_hall_register(processor,"YO3TagDuel",(void *)tag_hall_duel);
     tag_hall_register(processor,"YO3TagDecks",(void *)tag_hall_decks);
     tag_hall_register(processor,"YO3TagMyDecks",(void *)tag_hall_my_decks);
+    tag_hall_register(processor,"YO3TagBanlistCards",(void *)tag_hall_banlist_cards);
     tag_hall_register(processor,"YO3TagCard",(void *)tag_hall_card);
     tag_hall_register(processor,"YO3TagCardWindow",(void *)tag_hall_card_window);
     tag_hall_register(processor,"YO3TagShown",(void *)tag_hall_shown);

@@ -1190,6 +1190,9 @@ pub fn placeholder_portraits(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Vec<(St
 /// The Tag Duel Hall's team screen's script (#97): our compiled ActionScript only (tools/mod/make-flash.py).
 pub const TAG_TEAM_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/tag-team.swf");
 
+/// The game's own windows and buttons in pieces (tools/mod/flash_kit.py): names of the game's bitmaps only, no picture.
+pub const KIT: &[u8] = include_bytes!("../../../tools/mod/flash/kit.swf");
+
 /// Kaiba Corporation's start of the Hall's tag duel (#97): our script only, added after the game's own.
 pub const KAIBA_TAG_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/kaiba-tag.swf");
 
@@ -1205,8 +1208,10 @@ pub const DUEL_MENU_SCRIPT: &[u8] = include_bytes!("../../../tools/mod/flash/due
 pub fn screen_files(read: &impl Fn(&str) -> Option<Vec<u8>>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut out = vec![];
     if let Some(kaiba) = read("data/gfx/kaiba_main.swf") {
-        let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
+        let team = crate::swf::with_timeline(&kaiba, TAG_TEAM_SCRIPT).and_then(|team| crate::swf::with_library(&team, KIT)).map_err(|e| format!("the Tag Duel Hall's screen: {e}"))?;
         let start = crate::swf::with_script(&kaiba, KAIBA_TAG_SCRIPT).map_err(|e| format!("Kaiba Corporation's tag start: {e}"))?;
+        // The map's dialogs (tag-hall) load the kit itself: a movie of the DLL's can't import the game's libraries.
+        out.push(("data/gfx/yo3_kit.swf".to_string(), KIT.to_vec()));
         out.extend([("data/gfx/yo3_tag_team.swf".to_string(), team), ("data/gfx/yo3_kaiba_main.swf".to_string(), start)]);
         out.extend(TAG_TEAM_PICTURES.iter().chain(&MAP_PICTURES).map(|(name, png)| (format!("data/gfx/yo3_{name}.png"), png.to_vec())));
     }
@@ -1227,27 +1232,29 @@ pub const DECK_NAME_MAX: u16 = 32;
 
 /// The team screen's pictures (#97, the owner's design: tools/mod/art/tag-duel/, the project's own art), loaded by the
 /// screen beside it as `yo3_NAME.png` (the DLL serves `data/gfx/yo3_*.png` from the launcher's folder).
-pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 20] = [
-    ("tag-duel-logo", include_bytes!("../../../tools/mod/art/tag-duel/tag-duel-logo.png")),
-    ("team-header-blue", include_bytes!("../../../tools/mod/art/tag-duel/team-header-blue.png")),
-    ("team-header-red", include_bytes!("../../../tools/mod/art/tag-duel/team-header-red.png")),
+pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 21] = [
     ("order-1st-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-1st-neutral.png")),
     ("order-2nd-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-2nd-neutral.png")),
     ("you-tag", include_bytes!("../../../tools/mod/art/tag-duel/you-tag.png")),
     ("you-silhouette", include_bytes!("../../../tools/mod/art/tag-duel/you-silhouette.png")),
+    ("vs", include_bytes!("../../../tools/mod/art/tag-duel/vs.png")),
+    // The duel's portraits of partners who are people (the connection DLL, tag-duel.h).
     ("person-yours", include_bytes!("../../../tools/mod/art/tag-duel/person-yours.png")),
     ("person-opponent", include_bytes!("../../../tools/mod/art/tag-duel/person-opponent.png")),
-    ("start-tag-duel-normal", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-normal.png")),
-    ("start-tag-duel-hover", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-hover.png")),
-    ("start-tag-duel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-pressed.png")),
-    ("start-tag-duel-disabled", include_bytes!("../../../tools/mod/art/tag-duel/start-tag-duel-disabled.png")),
-    ("ready-normal", include_bytes!("../../../tools/mod/art/tag-duel/ready-normal.png")),
-    ("ready-hover", include_bytes!("../../../tools/mod/art/tag-duel/ready-hover.png")),
-    ("ready-pressed", include_bytes!("../../../tools/mod/art/tag-duel/ready-pressed.png")),
-    ("ready-cancel-normal", include_bytes!("../../../tools/mod/art/tag-duel/ready-cancel-normal.png")),
-    ("ready-cancel-hover", include_bytes!("../../../tools/mod/art/tag-duel/ready-cancel-hover.png")),
-    ("ready-cancel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/ready-cancel-pressed.png")),
-    ("vs", include_bytes!("../../../tools/mod/art/tag-duel/vs.png")),
+    ("plate-blue", include_bytes!("../../../tools/mod/art/tag-duel/plate-blue.png")),
+    ("plate-red", include_bytes!("../../../tools/mod/art/tag-duel/plate-red.png")),
+    ("plate-start-normal", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-normal.png")),
+    ("plate-start-hover", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-hover.png")),
+    ("plate-start-pressed", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-pressed.png")),
+    ("plate-start-disabled", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-disabled.png")),
+    ("plate-ready-normal", include_bytes!("../../../tools/mod/art/tag-duel/plate-ready-normal.png")),
+    ("plate-ready-hover", include_bytes!("../../../tools/mod/art/tag-duel/plate-ready-hover.png")),
+    ("plate-ready-pressed", include_bytes!("../../../tools/mod/art/tag-duel/plate-ready-pressed.png")),
+    ("plate-ready-disabled", include_bytes!("../../../tools/mod/art/tag-duel/plate-ready-disabled.png")),
+    ("plate-cancel-normal", include_bytes!("../../../tools/mod/art/tag-duel/plate-cancel-normal.png")),
+    ("plate-cancel-hover", include_bytes!("../../../tools/mod/art/tag-duel/plate-cancel-hover.png")),
+    ("plate-cancel-pressed", include_bytes!("../../../tools/mod/art/tag-duel/plate-cancel-pressed.png")),
+    ("plate-cancel-disabled", include_bytes!("../../../tools/mod/art/tag-duel/plate-cancel-disabled.png")),
 ];
 
 /// The map's pictures (tools/mod/art/coming-soon/, the owner's art): the Arcade's and Team Meeting Place's "coming soon"
@@ -1262,8 +1269,8 @@ pub const MAP_PICTURES: [(&str, &[u8]); 1] = [
 /// duel faces, 8 the Activation Message descriptions' paragraph about the chain stop's three clicks, 9 the team screen's
 /// pictures, 10 the map's "coming soon" picture, 11 the official decks' recipes, catalogue rows and texts, 12 the packs of
 /// printed cards ([`PRINTED_PACKS`]) with their texts, 13 the Special Packs ([`SPECIAL_PACKS`]) with theirs, 14
-/// the Duel Menu with Tag Duel and the tag duel lobby's pictures.
-const FILES_FORMAT: &str = "files 14 ";
+/// the Duel Menu with Tag Duel and the tag duel lobby's pictures, 15 the kit of the game's own parts ([`KIT`]).
+const FILES_FORMAT: &str = "files 15 ";
 
 /// The Anime Collection pack (pack id [`ANIME_PACK`]): Blister's sells it while the server has anime cards on.
 pub const ANIME_PACK: u32 = 300;
@@ -2693,17 +2700,26 @@ mod tests {
         assert_eq!((info.width, info.height), (300, 435));
     }
 
+    /// Every picture of ours the connection DLL and the map's movie name is one the launcher writes.
+    #[test]
+    fn the_pictures_named_by_the_dll_are_shipped_issue_97() {
+        let sources = [include_str!("../../../tools/mod/tag-duel.h"), include_str!("../../../tools/mod/flash/tag-hall/frame_1/DoAction.as")];
+        let named: Vec<&str> = sources.iter().flat_map(|s| s.split("yo3_").skip(1)).filter_map(|s| s.split('"').next()?.strip_suffix(".png")).collect();
+        assert!(named.len() >= 4, "{named:?}");
+        for name in named {
+            assert!(TAG_TEAM_PICTURES.iter().chain(&MAP_PICTURES).any(|(shipped, _)| *shipped == name), "yo3_{name}.png isn't written beside the game");
+        }
+    }
+
     /// The team screen's pictures (#97) are transparent PNGs at the frame's 1x, the sizes the screen lays them out by.
     #[test]
     fn the_team_screens_pictures_have_their_sizes_and_colours_issue_97() {
+        // The order ribbons, YOU, the silhouette, VS, the people's portraits (opaque, as the game's own faces fill their
+        // frame), then the drawn plates: a header a team and the main button's twelve.
         use png::ColorType::{Rgb, Rgba};
-        // The people's portraits (person-*) are opaque, as the game's own faces fill their frame.
-        let expected: [_; TAG_TEAM_PICTURES.len()] = [
-            (420, 70, Rgba), (248, 32, Rgba), (248, 32, Rgba), (72, 28, Rgba), (72, 28, Rgba), (60, 24, Rgba), (110, 110, Rgba),
-            (128, 128, Rgb), (128, 128, Rgb), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba),
-            // Ready and Cancel Ready.
-            (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (256, 48, Rgba), (160, 88, Rgba),
-        ];
+        let mut expected = vec![(72, 28, Rgba), (72, 28, Rgba), (60, 24, Rgba), (110, 110, Rgba), (160, 88, Rgba),
+            (128, 128, Rgb), (128, 128, Rgb), (250, 34, Rgba), (250, 34, Rgba)];
+        expected.resize(TAG_TEAM_PICTURES.len(), (340, 62, Rgba));
         for ((name, png), expected) in TAG_TEAM_PICTURES.iter().zip(expected) {
             let info = png::Decoder::new(*png).read_info().unwrap().info().clone();
             assert_eq!((info.width, info.height, info.color_type), expected, "{name}");

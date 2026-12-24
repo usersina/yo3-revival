@@ -1,7 +1,9 @@
 // Our icons (#97), drawn as vectors on a 24 by 24 grid so that they are there at once, at any size and in any colour:
-// `icon(clip, name, cx, cy, size, colour)`. A glyph is a list of parts: "f" a filled path (parts of one fill cut holes out
-// of each other), "s" a line of the width after it. A path is a flat list: "M"/"L" x y, "Q" cx cy x y, "O" cx cy r (a
-// circle), "A" cx cy r from to (an arc in degrees, clockwise from the right).
+// `icon(clip, name, cx, cy, size, colour)`; `sign(...)` the same with the dark edge the game's own signs have (its menu
+// bar's, its Back arrow), and iconButton one on the menu bar's metal button (the kit's icon1-3). A glyph is a list of
+// parts: "f" a filled path (parts of one fill cut holes out of each other), "s" a line of the width after it. A path is
+// a flat list: "M"/"L" x y, "Q" cx cy x y, "O" cx cy r (a circle), "A" cx cy r from to (an arc in degrees, clockwise
+// from the right).
 var ICONS = {
     robot: [["f", "M", 4, 10, "Q", 4, 8, 6, 8, "L", 18, 8, "Q", 20, 8, 20, 10, "L", 20, 18, "Q", 20, 20, 18, 20, "L", 6, 20, "Q", 4, 20, 4, 18, "L", 4, 10,
         "O", 8.8, 12.6, 1.8, "O", 15.2, 12.6, 1.8, "M", 8.5, 16.2, "L", 15.5, 16.2, "L", 15.5, 17.7, "L", 8.5, 17.7, "L", 8.5, 16.2],
@@ -22,6 +24,7 @@ var ICONS = {
     moon: [["f", "M", 15, 2.6, "Q", 4, 3.4, 3.6, 12.6, "Q", 4.4, 21.6, 13.4, 21.6, "Q", 19, 21.4, 21.4, 16, "Q", 10.6, 17.6, 10.4, 9.6, "Q", 10.6, 5.4, 15, 2.6]],
     mail: [["s", 2, "M", 2.6, 5.4, "L", 21.4, 5.4, "L", 21.4, 18.6, "L", 2.6, 18.6, "L", 2.6, 5.4, "L", 12, 13, "L", 21.4, 5.4]],
     sit: [["s", 3, "M", 5, 4, "L", 12, 10.4, "L", 19, 4, "M", 5, 12, "L", 12, 18.4, "L", 19, 12]],
+    cards: [["s", 1.8, "M", 7, 6, "L", 3, 7.2, "L", 7, 20.6, "L", 9, 20], ["f", "M", 9, 3, "L", 21, 3, "L", 21, 20, "L", 9, 20, "L", 9, 3, "O", 15, 11.5, 3.4]],
     star: [["f", "M", 12, 2, "L", 14.9, 8.8, "L", 22.2, 9.4, "L", 16.6, 14.2, "L", 18.4, 21.4, "L", 12, 17.4, "L", 5.6, 21.4, "L", 7.4, 14.2, "L", 1.8, 9.4, "L", 9.1, 8.8, "L", 12, 2]]
 };
 function iconArc(clip, X, Y, k, cx, cy, r, from, to, move) {
@@ -40,7 +43,7 @@ function iconArc(clip, X, Y, k, cx, cy, r, from, to, move) {
         clip.curveTo(X + (cx + out * Math.cos(mid)) * k, Y + (cy + out * Math.sin(mid)) * k, X + (cx + r * Math.cos(at)) * k, Y + (cy + r * Math.sin(at)) * k);
     }
 }
-function icon(clip, name, cx, cy, size, colour, alpha) {
+function icon(clip, name, cx, cy, size, colour, alpha, edge) {
     var k = size / 24;
     var X = cx - size / 2;
     var Y = cy - size / 2;
@@ -51,9 +54,12 @@ function icon(clip, name, cx, cy, size, colour, alpha) {
         var i = 1;
         clip.lineStyle();
         if (a[0] == "f") {
+            if (edge > 0) {
+                clip.lineStyle(edge * 2, colour, alpha);
+            }
             clip.beginFill(colour, alpha);
         } else {
-            clip.lineStyle(a[1] * k, colour, alpha);
+            clip.lineStyle(a[1] * k + (edge > 0 ? edge * 2 : 0), colour, alpha);
             i = 2;
         }
         while (i < a.length) {
@@ -85,26 +91,58 @@ function icon(clip, name, cx, cy, size, colour, alpha) {
 function disc(clip, cx, cy, r) {
     iconArc(clip, 0, 0, 1, cx, cy, r, 0, 360, true);
 }
-// The game's chrome as a round button of radius r at cx, cy: a silver rim, a navy face lighter at the top; `state` normal,
-// hover (lit, a glow around it) or pressed; `warm` a red face for what takes something away (only when pointed at).
-function chromeDisc(clip, cx, cy, r, state, glow, warm) {
-    if (state != "normal") {
-        clip.beginFill(warm ? CLOSE : glow, 35);
-        disc(clip, cx, cy, r + 4);
-        clip.endFill();
+var SIGN = 0xF2F6FC;
+var SIGN_EDGE = 0x0B1022;
+function sign(clip, name, cx, cy, size, colour) {
+    icon(clip, name, cx, cy, size, SIGN_EDGE, 100, 1.4);
+    icon(clip, name, cx, cy, size, colour);
+}
+// A sign on the menu bar's metal button, its top left at x, y: 40 by 32, or `ww` wide with a few words after the sign.
+// `plus`: a small plus at the sign's shoulder. What it does is said on the game's help line, as for the game's own.
+function iconButton(parent, name, d, x, y, glyph, act, help, plus, label, ww) {
+    var bt = parent.createEmptyMovieClip(name, d);
+    bt._x = x;
+    bt._y = y;
+    ww = ww == undefined ? 40 : ww;
+    if (ww > 40) {
+        bar(bt, "icon", 1, 0, 0, ww, 20, 20);
+    } else {
+        piece(bt, "icon1", 2, 0, 0);
+        piece(bt, "icon3", 3, 20, 0);
     }
-    clip.beginFill(0x05080C, 70);
-    disc(clip, cx, cy + 1.5, r + 1);
-    clip.endFill();
-    vertical(clip, cx - r, cy - r, r * 2, r * 2, [CHROME_LIGHT, CHROME, CHROME_DARK, CHROME_LIGHT], [0, 0.45, 0.55, 1]);
-    disc(clip, cx, cy, r);
-    clip.endFill();
-    var f = warm && state != "normal" ? [0xe0585a, CLOSE, 0x8f2022, 0xb0302f] : state == "hover" ? [0x6f8fe0, 0x3a56a8, 0x26408a, 0x4a6ad0] : state == "pressed" ? [0x1b2357, 0x1b2357, 0x26306a, 0x2b3779]
-        : [NAVY_TOP, NAVY, NAVY_LOW, NAVY_BASE];
-    var q = r - 2.6;
-    clip.lineStyle(1, CHROME_EDGE, 90);
-    vertical(clip, cx - q, cy - q, q * 2, q * 2, f, [0, 0.49, 0.51, 1]);
-    disc(clip, cx, cy, q);
-    clip.endFill();
-    clip.lineStyle();
+    var mark = bt.createEmptyMovieClip("mark", 9);
+    var paint = function (f) {
+        for (var i = 1; i <= 3; i++) {
+            bt["p" + i].gotoAndStop(f);
+        }
+        mark.clear();
+        sign(mark, glyph, plus ? 18 : 20, plus ? 17 : 16, 19, f == 2 ? 0xFFFFFF : SIGN);
+        if (plus) {
+            sign(mark, "plus", 30, 10, 10, f == 2 ? 0xFFFFFF : 0x8CFF9A);
+        }
+    };
+    if (label != undefined) {
+        var t = dialogText(bt, "label", 10, 34, 5, ww - 44, 24, 14, "#FFFFFF", label);
+        t.filters = [new flash.filters.GlowFilter(SIGN_EDGE, 1, 3, 3, 6, 2)];
+        fitLine(t, 14);
+    }
+    paint(1);
+    bt.onRollOver = function () {
+        GD.call("playSE", ["SE_FOCUS"]);
+        GD.call("setHelpText", [help]);
+        paint(2);
+    };
+    bt.onRollOut = bt.onDragOut = bt.onReleaseOutside = function () {
+        GD.call("setHelpText", [""]);
+        paint(1);
+    };
+    bt.onPress = function () {
+        paint(3);
+    };
+    bt.onRelease = function () {
+        paint(1);
+        GD.call("setHelpText", [""]);
+        act();
+    };
+    return bt;
 }

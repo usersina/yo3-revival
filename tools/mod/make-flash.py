@@ -33,6 +33,8 @@ flash-movies.h:
                carried by the DLL
   present-send Send a Present (#136): a button in the Player Information window and the present's screen over it
                (tools/mod/present-send.h), carried by the DLL
+  kit          the game's own windows and buttons in pieces for our dialogs and the lobby (flash_kit.py makes it, no
+               script): yo3-data serves it and puts it into the lobby's movie
   destiny-draw Destiny Draw's moment: the duel fades to black and the card comes up in a gold glow, turns over and goes
                to its hand (tools/mod/destiny-draw.h), carried by the DLL
 
@@ -56,11 +58,14 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import flash_kit  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLASH = os.path.join(HERE, "flash")
 HEADER = os.path.join(HERE, "flash-movies.h")
 # (folder and SWF name in flash/, the C name of its bytes)
-MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("duel-menu", None), ("type-list", "yo3_type_list_swf"),
+MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", None), ("duel-menu", None), ("kit", None), ("type-list", "yo3_type_list_swf"),
           ("type-filter", "yo3_type_filter_swf"), ("card-tags", "yo3_card_tags_swf"), ("tag-filter", "yo3_tag_filter_swf"),
           ("deck-tags", "yo3_deck_tags_swf"), ("info-tags", "yo3_info_tags_swf"),
           ("card-places", "yo3_card_places_swf"), ("chain-banner", "yo3_chain_banner_swf"),
@@ -108,6 +113,10 @@ def expand(text, root=FLASH, seen=()):
 
 
 def compile_movie(name):
+    if name == "kit":
+        with open(os.path.join(FLASH, "kit.swf"), "wb") as f:
+            f.write(flash_kit.movie())
+        return
     ffdec = shutil.which("ffdec")
     if not ffdec:
         sys.exit("make-flash.py: ffdec (JPEXS Free Flash Decompiler) is needed to compile; --check needs none")

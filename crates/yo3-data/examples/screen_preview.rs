@@ -30,6 +30,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             archives.push(yo3_data::Ypk::open(&path)?);
         }
     }
+    // The game plays with the later language archive (lang001: more titles and buttons than the startup's lang000).
+    archives.sort_by_key(|a| std::cmp::Reverse(a.entries().len()));
     let read_any = |name: &str| archives.iter().find_map(|a| a.read(name).ok().flatten());
     let mut extra: Vec<String> = archives.iter().flat_map(|a| a.entries().iter().map(|e| e.name.clone()))
         .filter(|n| (n.starts_with("data/gfx/") && n.ends_with(".swf")) || n.starts_with("data/mini/")).collect();
