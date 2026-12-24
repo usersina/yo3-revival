@@ -67,9 +67,11 @@ impl Room {
     /// The lobby as player `me` sees it:
     /// `room|ID|open, starting or duel|HOST'S SEAT|YOUR SEAT|OPEN TO ALL|BANLIST|BLUE LP|RED LP`, `status|CAN START|TEXT`,
     /// then a line for each seat: `seat|N|LEADS|empty`, `...|invited|NAME`, `...|npc|ID|NAME|FLAG` or
-    /// `...|person|NAME|LEVEL|ready, waiting or away|DECK|in, out or -|FLAG` (whether they asked you to swap places, or
-    /// you them; an opponent's deck isn't named, only that there is one: "-"; the flag's picture in the duel).
-    fn told_to(&self, me: u32, level: impl Fn(u32) -> u32, country: impl Fn(u32) -> u32, series: impl Fn(u32) -> u32) -> String {
+    /// `...|person|NAME|LEVEL|ready, waiting or away|DECK|in, out or -|FLAG|AVATAR` (whether they asked you to swap places, or
+    /// you them; an opponent's deck isn't named, only that there is one: "-"; the flag's picture in the duel; `avatar1`'s
+    /// bytes in hex, from which the connection DLL has the game render their faces, tag-faces.h).
+    fn told_to(&self, me: u32, level: impl Fn(u32) -> u32, country: impl Fn(u32) -> u32, series: impl Fn(u32) -> u32,
+               avatar: impl Fn(u32) -> String) -> String {
         let phase = match self.phase { Phase::Open => "open", Phase::Starting(_) => "starting", Phase::Duel(_) => "duel" };
         let seat = |p: u32| self.seat_of(p).unwrap_or(0);
         let (can, status) = self.status();
@@ -81,7 +83,8 @@ impl Room {
                 (Some(m), ..) => {
                     let state = if m.ready.is_none() && m.away { "away" } else if m.is_ready() { "ready" } else { "waiting" };
                     let ask = if self.asks.contains(&(m.id, me)) { "in" } else if self.asks.contains(&(me, m.id)) { "out" } else { "-" };
-                    format!("person|{}|{}|{state}|{}|{ask}|{}", clean(&m.name), level(m.id), if m.deck.is_empty() || s / 2 == seat(me) / 2 { clean(&m.deck) } else { "-".into() }, country(m.id))
+                    let deck = if m.deck.is_empty() || s / 2 == seat(me) / 2 { clean(&m.deck) } else { "-".into() };
+                    format!("person|{}|{}|{state}|{deck}|{ask}|{}|{}", clean(&m.name), level(m.id), country(m.id), avatar(m.id))
                 }
                 (_, Some((id, name)), _) => format!("npc|{id}|{}|{}", clean(name), series(*id)),
                 (.., Some(i)) => format!("invited|{}", clean(&i.name)),
@@ -110,7 +113,10 @@ impl Hub {
     /// The lobby as it is now, to everyone in it.
     pub(super) fn push_lobby(&self, at: usize) {
         let Some(room) = self.tag_rooms.all.get(at) else { return };
-        for m in room.members() { self.push(m.id, &told(room.told_to(m.id, |p| self.level_of(p), |p| self.flag_of(p), |npc| self.flags.npc(npc)))); }
+        let avatar = |p: u32| self.avatar_of(p).unwrap_or_default().iter().map(|b| format!("{b:02x}")).collect::<String>();
+        for m in room.members() {
+            self.push(m.id, &told(room.told_to(m.id, |p| self.level_of(p), |p| self.flag_of(p), |npc| self.flags.npc(npc), avatar)));
+        }
     }
 
     /// A player is in no lobby any more.

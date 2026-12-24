@@ -106,6 +106,19 @@ fn people_join_the_emptier_team_and_the_status_says_what_the_start_waits_for() {
     assert_eq!(lobby(&mut c[0]).status, "Waiting for Duelist 3, Duelist 1 and Duelist 2 to press Ready.");
 }
 
+/// The connection DLL has the game render each person's faces from it (tools/mod/tag-faces.h).
+#[test]
+fn each_person_comes_with_their_avatar() {
+    let (server, mut c) = open_lobby(1);
+    let want = [1001, 1002].map(|id| server.hub.lock().unwrap().avatar_of(id).expect("an avatar"));
+    let l = lobby(&mut c[1]);
+    for (seat, avatar) in [(0, &want[0]), (2, &want[1])] {
+        let hex: String = avatar.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(l.seats[seat][10], hex);
+        assert!(avatar.len() >= 82, "all 41 slots: {}", avatar.len());
+    }
+}
+
 #[test]
 fn a_seat_is_taken_by_clicking_it_and_the_computer_there_changes_places() {
     let (_server, mut c) = open_lobby(1);
@@ -414,5 +427,5 @@ fn the_lobby_tells_each_duelists_flag() {
     ask(&mut c, "new|1");
     ask(&mut c, "npc|2|120");
     let l = lobby(&mut c);
-    assert_eq!((l.seats[0].last().unwrap().as_str(), l.seats[2].last().unwrap().as_str()), ("3", "203"));
+    assert_eq!((l.seats[0][9].as_str(), l.seats[2][6].as_str()), ("3", "203"));
 }
