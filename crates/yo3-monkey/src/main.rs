@@ -99,6 +99,19 @@ enum Cmd {
         #[arg(long, default_value_t = 10)]
         pairs: u64,
     },
+    /// Tag duels among people (#97): groups of four signed-in players, each through its own launcher proxy; invitations in
+    /// the chat, Auto Duel, a duel at random, and people who refuse, cancel or go at any moment. Anyone who stays must get
+    /// a duel that opens or ends, and no table may be left at the end.
+    Tag {
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Tag duels at once.
+        #[arg(long, default_value_t = 6)]
+        groups: usize,
+        /// How many each group plays.
+        #[arg(long, default_value_t = 3)]
+        rounds: u64,
+    },
     /// Account requests (TLS operation 6): valid flows, mutated fields and garbage bodies, each from its own local
     /// address (127.2.x.y), then a check that the server lives and a game connection still works.
     Accounts {
@@ -234,13 +247,13 @@ async fn setup(a: &Args) -> anyhow::Result<Arc<Env>> {
     let mut ports = ports;
     let cwd = std::env::current_dir()?;
     let mut server_args = a.server_arg.clone();
-    if matches!(a.cmd, Cmd::Accounts { .. }) || matches!(a.cmd, Cmd::Soak { players, .. } if players > 0) {
+    if matches!(a.cmd, Cmd::Accounts { .. } | Cmd::Tag { .. }) || matches!(a.cmd, Cmd::Soak { players, .. } if players > 0) {
         // Anyone may sign up on the monkey's server: a live setting (#24), set in its data before it starts.
         let set = std::process::Command::new(&a.server_bin).args(["set", "registration", "open", "--data-dir"]).arg(scratch.join("data"))
             .stdout(std::process::Stdio::null()).status()?;
         anyhow::ensure!(set.success(), "could not open registration on the monkey's server");
     }
-    if matches!(a.cmd, Cmd::Duel { .. } | Cmd::Soak { .. }) && !a.no_duel_check && !server_args.iter().any(|s| s == "--duel-check") {
+    if matches!(a.cmd, Cmd::Duel { .. } | Cmd::Soak { .. } | Cmd::Tag { .. }) && !a.no_duel_check && !server_args.iter().any(|s| s == "--duel-check") {
         server_args.push("--duel-check".into());
     }
     let mut sup = Supervisor::new(a.server_bin.clone(), cwd, scratch.clone(), ports.clone(), server_args);
@@ -426,6 +439,35 @@ async fn main() -> anyhow::Result<()> {
             print_duel(&stats);
             finish(&env, base, &canary).await
         }
+        Cmd::Tag { seed, groups, rounds } => {
+            let auth = lock(&env.sup).auth;
+            let endpoint = yo3_tunnel::Endpoint::new(format!("127.0.0.1:{auth}"), "localhost".into(), &env.scratch.join("data/server.crt"))?;
+            let players = Arc::new(players::sign_up(&a.server_bin, &env.scratch.join("data"), &endpoint, &a.host, groups * 4).await?);
+            let stats = Arc::new(DuelStats::default());
+            let tasks: Vec<_> = (0..groups).map(|g| {
+                let (env, stats, players) = (env.clone(), stats.clone(), players.clone());
+                tokio::spawn(async move {
+                    for r in 0..rounds {
+                        let group = (0..4).map(|i| (players[g * 4 + i].ports.clone(), format!("Duelist{}", g * 4 + i))).collect();
+                        let (line, trouble) = run::tag_group(group, &env.corpus, &stats, seed + r * 1000 + g as u64).await;
+                        println!("tag duel seed {}: {line}", seed + r * 1000 + g as u64);
+                        if let Some(t) = trouble { env.reporter.fail("tag duel stuck", &t, &[], &lock(&env.log).tail(40)); }
+                        env.look(&[]);
+                    }
+                })
+            }).collect();
+            for t in tasks { let _ = t.await; }
+            // Everyone is gone: the seats of those who never came are the computer's after ten seconds, then all is over.
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            env.look(&[]);
+            match server_status(&env.scratch.join("data")).await {
+                Ok(s) if s["duels"] == 0 && s["engines"] == 0 => println!("no duel and no rules engine is left"),
+                Ok(s) => env.reporter.fail("tag duels left", &format!("{} duels and {} engines run with everyone gone", s["duels"], s["engines"]), &[], &lock(&env.log).tail(40)),
+                Err(e) => env.reporter.fail("tag duels left", &format!("the server's status: {e}"), &[], ""),
+            }
+            print_duel(&stats);
+            finish(&env, base, &canary).await
+        }
         Cmd::Accounts { seed, requests, par } => {
             let auth = lock(&env.sup).auth;
             let endpoint = yo3_tunnel::Endpoint::new(format!("127.0.0.1:{auth}"), "localhost".into(), &env.scratch.join("data/server.crt"))?;
@@ -484,6 +526,22 @@ async fn main() -> anyhow::Result<()> {
         println!("{failures} failure(s); see {}/failures", env.scratch.display());
     }
     std::process::exit(if failures > 0 { 1 } else { 0 });
+}
+
+/// The admin API's `status` of the server whose data folder is `data`.
+async fn server_status(data: &std::path::Path) -> anyhow::Result<serde_json::Value> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let live: serde_json::Value = serde_json::from_slice(&std::fs::read(data.join("admin.json"))?)?;
+    let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", live["port"].as_u64().unwrap_or(0) as u16)).await?;
+    let token = live["token"].as_str().unwrap_or_default();
+    stream.write_all(format!("POST /api/admin/v1/status HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {token}\r\nX-YO3-Actor: monkey\r\nIdempotency-Key: {:064x}\r\nContent-Type: application/json\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{{\"op\":\"status\"}}", std::process::id()).as_bytes()).await?;
+    let mut text = String::new();
+    stream.read_to_string(&mut text).await?;
+    let body = text.find('{').zip(text.rfind('}')).map(|(a, b)| &text[a..=b]).ok_or_else(|| anyhow::anyhow!("{text}"))?;
+    let answer: serde_json::Value = serde_json::from_str(body)?;
+    let status = if answer["result"].is_object() { answer["result"].clone() } else { answer };
+    anyhow::ensure!(status["duels"].is_u64(), "{status}");
+    Ok(status)
 }
 
 fn print_duel(s: &DuelStats) {

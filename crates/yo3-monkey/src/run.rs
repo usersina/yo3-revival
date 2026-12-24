@@ -535,6 +535,8 @@ enum Stage {
     Entered,
     Playing,
     Ended,
+    /// Went by themselves before the end.
+    Left,
 }
 
 /// One player's side of a duel, played at random: Auto Duel against another client, or an NPC duel against the server's
@@ -570,7 +572,6 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
         let (r, _) = front.expect(0x17AD, Duration::from_secs(5)).await;
         let Some(duel_id) = r.and_then(|m| m.get("duel_id").and_then(Value::as_u32)) else { return stage };
         stats.matched.fetch_add(1, Ordering::Relaxed);
-        stage = Stage::Matched;
         (1, duel_id)
     } else {
         if front.send(&req_with(0x1784, &[("event_id", 2)])).await.is_err() {
@@ -585,9 +586,14 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
         let (pushed, _) = front.expect(0x1978, wait).await;
         let Some(pushed) = pushed else { return stage };
         stats.matched.fetch_add(1, Ordering::Relaxed);
-        stage = Stage::Matched;
         (join_id, pushed.items.iter().find_map(|i| i.get("duel_id").and_then(Value::as_u32)).unwrap_or(1))
     };
+    play_match(front, &ports, &corpus, &stats, (pid, join_id, duel_id), &mut rng, play_secs).await
+}
+
+/// A matched player's duel, from its deck to its end or to when this player goes: returns the furthest stage reached.
+async fn play_match(mut front: Conn, ports: &Ports, corpus: &Arc<Corpus>, stats: &Arc<DuelStats>, (pid, join_id, duel_id): (u32, u32, u32), rng: &mut Rng, play_secs: f64) -> Stage {
+    let mut stage = Stage::Matched;
     // Leave at a random moment: some players go before the duel opens.
     let leave_after = if rng.chance(0.25) { Some(rng.range(0, (play_secs * 1000.0) as u32) as u64) } else { None };
     let began = Instant::now();
@@ -604,7 +610,7 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
     }
     if gone(began) {
         stats.left_early.fetch_add(1, Ordering::Relaxed);
-        return stage;
+        return Stage::Left;
     }
     let _ = front.send(&req_with(0x17D4, &[("event_id", 0), ("join_id", join_id), ("duel_id", duel_id)])).await;
     let (data, _) = front.expect(0x22C4, Duration::from_secs(10)).await;
@@ -666,7 +672,7 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
                     acted = true;
                 }
                 Some(4) => {
-                    let a = random_duel_action(&mut rng, &corpus, chaos);
+                    let a = random_duel_action(rng, corpus, chaos);
                     let _ = duel.send(&a).await;
                     stats.actions.fetch_add(1, Ordering::Relaxed);
                     acted = true;
@@ -675,7 +681,7 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
             }
         }
         if !acted && rng.chance(0.3) {
-            let a = random_duel_action(&mut rng, &corpus, chaos);
+            let a = random_duel_action(rng, corpus, chaos);
             let _ = duel.send(&a).await;
             stats.actions.fetch_add(1, Ordering::Relaxed);
         }
@@ -686,8 +692,85 @@ async fn duel_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, s
     }
     if gone(began) {
         stats.left_early.fetch_add(1, Ordering::Relaxed);
+        return Stage::Left;
     }
     stage
+}
+
+/// A chat line, as the game sends one typed in the Lobby.
+fn chat(text: &str) -> Message {
+    req_with(0x2134, &[]).item(Message::record().with("chat_type", Value::U32(0)).with("chat_str", Value::text(text)))
+}
+
+/// Waits for a line of the server's chat with `text` in it.
+async fn heard(front: &mut Conn, text: &str, wait: Duration) -> bool {
+    let end = Instant::now() + wait;
+    while Instant::now() < end {
+        let Some(m) = front.recv(end.saturating_duration_since(Instant::now())).await else { return false };
+        if m.request() == Some(0x2455) && m.items.iter().any(|i| i.get("chat_str").and_then(Value::as_str).is_some_and(|s| s.contains(text))) { return true }
+    }
+    false
+}
+
+/// How long a tag duel's people play: past every wait before a duel that opens (someone gone before their duel
+/// connection came, the janken's countdown), so one who stays must be in a duel, or out of it, by then.
+const TAG_SECS: u32 = 75;
+
+/// One person of a tag duel (`team`: none the host, else what they were asked as): invitations over the chat, Auto Duel,
+/// then the duel at random.
+async fn tag_client(ports: Ports, corpus: Arc<Corpus>, stats: Arc<DuelStats>, seed: u64, asks: Vec<String>) -> Stage {
+    let mut rng = Rng::new(seed);
+    let pid = ports.pids[0];
+    let Ok(mut front) = login_front(&ports, pid).await else { return Stage::Login };
+    if asks.is_empty() {
+        if !heard(&mut front, "asks you to a tag duel", Duration::from_secs(20)).await { return Stage::Login }
+        let answer = if rng.chance(0.08) { "!tagduel no" } else { "!tagduel yes" };
+        tokio::time::sleep(Duration::from_millis(rng.range(0, 800).into())).await;
+        if front.send(&chat(answer)).await.is_err() || answer.ends_with("no") { return Stage::Login }
+    } else {
+        // Everyone is signed in by then.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        for a in &asks { let _ = front.send(&chat(a)).await; }
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        let _ = front.send(&chat("!tagduel start")).await;
+    }
+    let mut join_id = 1;
+    // Some cancel and wait again, or ask what the room looks like.
+    for _ in 0..rng.range(1, 3) {
+        tokio::time::sleep(Duration::from_millis(rng.range(0, 1500).into())).await;
+        if front.send(&req_with(0x1784, &[("event_id", 2)])).await.is_err() { return Stage::Login }
+        let (join, _) = front.expect(0x1785, Duration::from_secs(5)).await;
+        join_id = join.and_then(|m| m.get("join_id").and_then(Value::as_u32)).unwrap_or(1);
+        if rng.chance(0.3) { let _ = front.send(&chat("!tagduel")).await; }
+        let _ = front.send(&req_with(0x17A2, &[])).await;
+    }
+    let _ = front.send(&req_with(0x1798, &[("event_id", 2), ("join_id", join_id), ("level", 1), ("match_type", 1)])).await;
+    let (pushed, _) = front.expect(0x1978, Duration::from_secs(30)).await;
+    let Some(pushed) = pushed else { return Stage::Queued };
+    stats.matched.fetch_add(1, Ordering::Relaxed);
+    let duel_id = pushed.items.iter().find_map(|i| i.get("duel_id").and_then(Value::as_u32)).unwrap_or(1);
+    play_match(front, &ports, &corpus, &stats, (pid, join_id, duel_id), &mut rng, TAG_SECS.into()).await
+}
+
+/// A tag duel of `group` (four signed-in players, by name): two to four of them take part, the computer has the rest. What
+/// went wrong: someone who stayed to the end without a duel that opened or ended.
+pub async fn tag_group(group: Vec<(Ports, String)>, corpus: &Arc<Corpus>, stats: &Arc<DuelStats>, seed: u64) -> (String, Option<String>) {
+    stats.pairs.fetch_add(1, Ordering::Relaxed);
+    let mut rng = Rng::new(seed);
+    // Which of the three others come, and where.
+    let line_up = *rng.pick(&[&["with", "against", "against"][..], &["with", "against", "against"], &["with", "against"], &["against", "against"], &["with"], &["against"]]);
+    let asks: Vec<String> = line_up.iter().zip(&group[1..]).map(|(word, (_, name))| format!("!tagduel {word} {name}")).collect();
+    let people = asks.len() + 1;
+    let clients: Vec<_> = group.into_iter().take(people).enumerate().map(|(i, (ports, _))| {
+        let asks = if i == 0 { asks.clone() } else { vec![] };
+        tokio::spawn(tag_client(ports, corpus.clone(), stats.clone(), rng.next(), asks))
+    }).collect();
+    let mut stages = vec![];
+    for c in clients { stages.push(c.await.unwrap_or(Stage::Login)); }
+    let line = format!("{line_up:?}: {stages:?}");
+    let stuck = stages.iter().any(|s| matches!(s, Stage::Matched | Stage::Entered));
+    let trouble = stuck.then(|| format!("seed {seed}, {line}: someone stayed {TAG_SECS} s and their duel neither opened nor ended"));
+    (line, trouble)
 }
 
 /// Two clients (Yugi and Kaiba) in one Auto Duel; they match each other, play at random and leave at random moments.

@@ -7,6 +7,7 @@
 #   tools/monkey/protocol-monkey.sh soak --secs 300 --conns 24 --duel-pairs 3
 #   tools/monkey/protocol-monkey.sh soak --secs 300 --players 100 --conns 40 --duel-pairs 30 2>proxies.log
 #                                                                        one account and launcher proxy per player
+#   tools/monkey/protocol-monkey.sh tag --seed 1 --groups 6 --rounds 4   tag duels of 2-4 people over their own proxies
 #   tools/monkey/protocol-monkey.sh accounts --seed 1 --requests 1500   account requests (TLS operation 6) from 127.2.x.y
 #   tools/monkey/protocol-monkey.sh repro FILE | minimize FILE           a saved failing plan
 #
