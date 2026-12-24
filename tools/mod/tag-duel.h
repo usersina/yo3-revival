@@ -14,6 +14,7 @@
  * their face through Flash's img:// (the names the game loaded the textures under) and their name in a text field.
  * Evidence: docs/protocol.md, "Tag duels". */
 #define YO3_TAG 0x5f2u
+#include "flash-movies.h"
 #include "tag-names-logic.h"
 /* Who plays in the tag duel being started or played, from the lobby's words as they were at its janken (tag-hall.h);
  * known 0: another duel, a replay, or one started without the lobby. */
@@ -195,13 +196,34 @@ static void tag_box_active(void *movie, unsigned player) {
         gfx_invoke(movie,path,&label,1);
     }
 }
-/* The cockpit's strip: the waiting duelist's face in a copy of the side's portrait box, in the lower outer corner of the
- * side's 110x110 portrait (at 206,94 and 910,94): under it is the game's "Now Thinking" (y 208 to 237). No name: the one
- * at the top of the cockpit (playerName0/1) is whoever plays now. */
+/* The cockpit's strip: the waiting duelist's face in a copy of the side's portrait box, under the side's 110x110 portrait
+ * (at 206,94 and 910,94) at its outer edge, where the game's "Now Thinking" is (y 208 to 237): a tag duel shows a small
+ * bubble beside the head instead (tag_think). No name: the one at the top of the cockpit (playerName0/1) is whoever
+ * plays now. */
 static void tag_strip(unsigned side, const char *url, const char *name) {
-    const double x=side?910+110-TAG_STRIP_FACE-3:206+3, y=94+110-TAG_STRIP_FACE-3;
+    const double x=side?987:202, y=212;
     tag_strip_in(tag_cockpit_movie,side,x,y,TAG_STRIP_FACE,TAG_STRIP_FACE,url,name);
     tag_box(tag_cockpit_movie,side,x,y);
+}
+
+/* The thinking bubble (flash/tag-think), put on the cockpit once a duel; `partner`: your side's partner plays now. */
+static const char *card_tags_file(const char *name, const unsigned char *bytes, unsigned size, char *path, size_t cap, int *tried);
+static const char *tag_think_file(void) {
+    static char path[MAX_PATH * 2 + 64]; static int tried;
+    return card_tags_file("tag-think", yo3_tag_think_swf, sizeof yo3_tag_think_swf, path, sizeof path, &tried);
+}
+static void tag_think(int side, int partner) {
+    void *movie=tag_cockpit_movie; double v;
+    if(!movie) return;
+    if(!gfx_number(movie,"_root.yo3TagThink._x",&v)) {
+        const char *file=tag_think_file();
+        if(!file) return;
+        GfxValue make[2]={gfx_text("yo3TagThink"),gfx_num(16220)}, load=gfx_text(file);
+        gfx_invoke(movie,"_root.createEmptyMovieClip",make,2);
+        gfx_invoke(movie,"_root.yo3TagThink.loadMovie",&load,1);
+    }
+    /* On the cockpit itself: a movie still loading would lose its own variables. */
+    if(!side) gfx_set(movie,"_root.yo3PartnerPlays",gfx_bool(partner));
 }
 
 static int tag_name(unsigned slot, char *out, int size) {
@@ -476,6 +498,7 @@ void tag_duel_command(const uint32_t *params, void *scene) {
         else snprintf(url,sizeof url,"img://game/face%u0",side);
         tag_strip(side,tag_partner_face[side]||partner_plays?url:NULL,name);
     }
+    tag_think((int)side,partner_plays);
     snprintf(line,sizeof line,"[YO3 MOD] tag: side %u %s plays\r\n",side,partner_plays?"the partner":"the leader");
     tag_log(line);
 }
