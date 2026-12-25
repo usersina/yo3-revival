@@ -66,6 +66,24 @@ fn a_host_code_gives_its_bp_once_per_account() {
 }
 
 #[test]
+fn guessing_codes_slows_down_and_says_so_in_chat() {
+    // #112: a program could try codes as fast as the connection asks. The window only knows "Incorrect BOOSTERPASS
+    // CODE.", so the reason goes to the chat.
+    let server = Server::new();
+    let d = directory();
+    d.lock().unwrap().add_code(CODE, 5000, None).unwrap();
+    let mut c = client(&server, &d, ADDR);
+    for i in 0..10 { assert_eq!(enter(&mut c, &format!("WRONGCODE{i:07}")).0, 1); }
+    c.pushed();
+    assert_eq!(enter(&mut c, CODE), (1, START_BP, 0), "even the right one isn't looked at");
+    let note = c.pushed().into_iter().find(|m| m.request() == Some(0x2455)).expect("a chat line");
+    let text = note.items[0].get("chat_str").and_then(Value::as_str).unwrap().to_string();
+    assert!(text.starts_with("Too many wrong BOOSTERPASS codes: try again in "), "{text}");
+    // Another account is not held back, and nothing was used up.
+    assert_eq!(enter(&mut client(&server, &d, OTHER), CODE).0, 0);
+}
+
+#[test]
 fn a_code_with_uses_runs_out() {
     let server = Server::new();
     let d = directory();

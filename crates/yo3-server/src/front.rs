@@ -658,6 +658,31 @@ impl Room {
     }
 }
 
+/// The refused BOOSTERPASS codes an account and a network may still try (#112: codes could be guessed as fast as the
+/// connection asks). Generous for mistyping: [`CodeGuesses::ACCOUNT`] at once, then one a minute. A network's is
+/// deeper, for several players behind one address; this PC's own address has none (a tunnel in front of the server).
+#[derive(Default)]
+pub struct CodeGuesses { accounts: crate::logins::Buckets<u32>, networks: crate::logins::Buckets }
+
+impl CodeGuesses {
+    /// How many at once, and how many come back each second.
+    const ACCOUNT: (f64, f64) = (10.0, 1.0 / 60.0);
+    const NETWORK: (f64, f64) = (40.0, 1.0 / 15.0);
+
+    fn network(peer: Option<std::net::IpAddr>) -> Option<std::net::IpAddr> { peer.map(crate::logins::network).filter(|p| !p.is_loopback()) }
+
+    /// How long `user` at `peer` must wait before the next code is looked at.
+    fn wait(&self, user: u32, peer: Option<std::net::IpAddr>, now: std::time::Instant) -> Option<std::time::Duration> {
+        let network = Self::network(peer).and_then(|p| self.networks.wait(&p, now, Self::NETWORK.0, Self::NETWORK.1));
+        self.accounts.wait(&user, now, Self::ACCOUNT.0, Self::ACCOUNT.1).max(network)
+    }
+
+    fn refused(&mut self, user: u32, peer: Option<std::net::IpAddr>, now: std::time::Instant) {
+        let _ = self.accounts.take_one(user, now, Self::ACCOUNT.0, Self::ACCOUNT.1);
+        if let Some(p) = Self::network(peer) { let _ = self.networks.take(p, now, Self::NETWORK.0, Self::NETWORK.1); }
+    }
+}
+
 /// Server-wide state shared by all sessions.
 pub struct World {
     pub regulation_ids: Vec<u16>,
@@ -711,6 +736,8 @@ pub struct World {
     pub npc_names: HashMap<u32, String>,
     /// Each NPC id's deck title (its level's, as Kaiba Corporation lists them).
     pub npc_titles: HashMap<u32, String>,
+    /// Refused BOOSTERPASS codes, per account and per network.
+    pub code_guesses: std::sync::Mutex<CodeGuesses>,
     /// Each account's Tag Duel Hall choice (`tag.rs`, #97).
     pub tag_choices: std::sync::Mutex<crate::tag::Choices>,
     /// Each NPC's ace monster and trump card (card rows, the first of the card's id; 0 none; `engine/added/npcs/` `ace`, `trump`), by npc_id: the
@@ -994,6 +1021,7 @@ impl World {
             npc_styles: HashMap::new(),
             npc_names: HashMap::new(),
             npc_titles: HashMap::new(),
+            code_guesses: Default::default(),
             tag_choices: Default::default(),
             npc_signatures: HashMap::new(),
             cards: HashMap::new(),
@@ -4298,6 +4326,15 @@ impl FrontSession {
             0x20D0 => {
                 let code = msg.get("dpcode").and_then(Value::as_str).unwrap_or_default().to_string();
                 let user = a.user_id;
+                // Past the allowance a code isn't looked at, right or wrong: the refusal is the game's own, the reason in chat.
+                let now = std::time::Instant::now();
+                let wait = self.world.code_guesses.locked().wait(user, self.peer, now);
+                if let Some(wait) = wait {
+                    tracing::warn!("user {user}'s BOOSTERPASS code not looked at: too many wrong ones");
+                    let seconds = wait.as_secs() + 1;
+                    let _ = self.outbox.send(chat_note("Server", &format!("Too many wrong BOOSTERPASS codes: try again in {seconds} second{}.", if seconds == 1 { "" } else { "s" })));
+                    return vec![premium(1, self.account.dpoint, 0)];
+                }
                 let redeemed = self.directory.as_ref().map(|d| d.locked().redeem(user, &code));
                 let (result, got) = match redeemed {
                     Some(Ok((got, total))) => {
@@ -4307,6 +4344,7 @@ impl FrontSession {
                     }
                     Some(Err(why)) => {
                         tracing::info!("user {user}'s BOOSTERPASS code refused: {why}");
+                        self.world.code_guesses.locked().refused(user, self.peer, now);
                         (1, 0)
                     }
                     None => (1, 0),
