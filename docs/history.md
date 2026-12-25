@@ -115,6 +115,14 @@ sides" is a deal one player won from both seats: play decided it, not the cards.
   Kaiba put his Metal Reflect Slime up in his own Draw Phase. Harmless there, not how a person would play it.
 - **Tried and not kept**: three-action lines from the four best (`depth` 3, `firsts` 4) won 31–23 (10), then came out even
   on 128 fresh duels. A result on 64 duels needs a second set of deals before it is believed.
+- **Tried and not kept: planning instead of the rules a copy plays by.** Every option started from a turn that activates
+  nothing, then the best plans grew by one move at one moment, so holding, using later and using another card first were
+  all plans and `patient`, `springs` and `quiet` were not needed. It played the odd positions of three live duels as
+  wanted, but against v0.1.77's bot on mirrored deals it came out 56–57 (15 undecided) at the 0.7 s an NPC gets, both
+  sides of a deal won 6 times and lost 7. At 3 s it was 64–50 (14), 10 and 3, which luck gives about one time in eleven.
+  About 50 imagined turns fit in 0.7 s, so a faster copy of the duel would have to come first.
+- **Still there**: the bot may use a Trap Monster such as Metal Reflect Slime earlier than it needs to. A rule for that one
+  case only moved the early play from the Draw Phase to the Main Phase, so it was dropped too.
 
 ## 2026-12-25 — Four small security fixes
 
