@@ -1090,6 +1090,13 @@ impl Directory {
         if self.links.entry(user_id).or_default().note(device, address, now) { self.save() }
     }
 
+    /// Whether `user_id` played from `addr`'s network before (as far back as its addresses are kept): a sign-in from there
+    /// doesn't wait for what strangers try (`logins::Throttle`).
+    pub fn plays_from(&self, user_id: u32, addr: IpAddr) -> bool {
+        let network = crate::logins::network(addr);
+        self.links.get(&user_id).is_some_and(|s| s.addresses.keys().filter_map(|a| a.parse().ok()).any(|a| crate::logins::network(a) == network))
+    }
+
     /// What `user_id` was seen on.
     pub fn seen(&self, user_id: u32) -> Option<&crate::links::Seen> { self.links.get(&user_id) }
 

@@ -215,7 +215,7 @@ pub const REGISTRY: &[Setting] = &[
         kind: Kind::Number { min: 1, max: 1000 }, applies: Applies::AtOnce, default: || json!(10) },
     Setting { name: "address-refill-seconds", help: "Seconds that give an address back one account request",
         kind: Kind::Number { min: 1, max: 3600 }, applies: Applies::AtOnce, default: || json!(3) },
-    Setting { name: "backoff-max-seconds", help: "The longest wait after failed passwords or codes for one User ID",
+    Setting { name: "backoff-max-seconds", help: "The longest wait after failed passwords or codes for one User ID from one network",
         kind: Kind::Number { min: 1, max: 86_400 }, applies: Applies::AtOnce, default: || json!(900) },
 ];
 

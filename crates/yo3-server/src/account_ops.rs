@@ -100,18 +100,24 @@ async fn register_again(user_id: u32, made: &Login, password: &str, ctx: &Contex
     }
 }
 
+/// Where this request's try for an account comes from, for the backoff (`logins::Origin`).
+fn origin(found: Option<&(u32, Login)>, ctx: &Context<'_>) -> logins::Origin {
+    logins::Origin::new(ctx.peer, found.is_some_and(|(id, _)| ctx.accounts.locked().plays_from(*id, ctx.peer)))
+}
+
 /// Checks `user`'s password, with the backoff after failures; the account's user id when it matches.
 async fn check_password(user: &str, password: &str, ctx: &Context<'_>) -> Result<(u32, Login), Json> {
     // No account has a name that isn't a User ID: refused without a hash or a backoff entry (#39).
     if !logins::valid_user_id(user) { return Err(error("invalid_credentials")) }
-    if let Some(wait) = ctx.throttle.locked().user_wait(user, Instant::now()) { return Err(waiting(wait)) }
     let found = ctx.accounts.locked().login_of(user);
+    let from = origin(found.as_ref(), ctx);
+    if let Some(wait) = ctx.throttle.locked().user_wait(user, from, Instant::now()) { return Err(waiting(wait)) }
     let hash = found.as_ref().map(|(_, l)| l.password.clone());
     if !logins::verify_password(password.to_owned(), hash).await {
-        ctx.throttle.locked().failed(user, Instant::now());
+        ctx.throttle.locked().failed(user, from, Instant::now());
         return Err(error("invalid_credentials"));
     }
-    ctx.throttle.locked().succeeded(user);
+    ctx.throttle.locked().succeeded(user, from);
     found.ok_or_else(|| error("invalid_credentials"))
 }
 
@@ -201,17 +207,18 @@ async fn change_password(request: &Json, ctx: &Context<'_>) -> Json {
 async fn recover(request: &Json, ctx: &Context<'_>) -> Json {
     let user = text(request, "user").trim();
     if !logins::valid_user_id(user) { return error("invalid_recovery") }
-    if let Some(wait) = ctx.throttle.locked().user_wait(user, Instant::now()) { return waiting(wait) }
-    let code = logins::digest(&logins::normalize_code(text(request, "code")));
     let found = ctx.accounts.locked().login_of(user);
+    let from = origin(found.as_ref(), ctx);
+    if let Some(wait) = ctx.throttle.locked().user_wait(user, from, Instant::now()) { return waiting(wait) }
+    let code = logins::digest(&logins::normalize_code(text(request, "code")));
     let now = logins::now();
     let by = found.as_ref().and_then(|(_, l)| if l.recovery == code { Some("recovery") }
         else if l.reset.as_ref().is_some_and(|(r, until)| *r == code && *until > now) { Some("reset") } else { None });
     let (Some((user_id, login)), Some(_by)) = (found, by) else {
-        ctx.throttle.locked().failed(user, Instant::now());
+        ctx.throttle.locked().failed(user, from, Instant::now());
         return error("invalid_recovery");
     };
-    ctx.throttle.locked().succeeded(user);
+    ctx.throttle.locked().succeeded(user, from);
     let new = text(request, "new_password");
     if let Some(problem) = logins::password_problem(&login.user, new) { return error(problem) }
     let Ok(hash) = logins::hash_password(new.to_owned()).await else { return error("server_error") };

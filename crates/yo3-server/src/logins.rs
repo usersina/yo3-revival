@@ -302,10 +302,31 @@ impl Invite {
     pub fn usable(&self, now: i64) -> bool { self.uses != Some(0) && self.expires.is_none_or(|t| t > now) }
 }
 
-/// Throttling in front of the account operations: a token bucket per address, and per User ID a backoff after failed
-/// passwords or codes (1 s, doubling to 15 minutes by default, reset by a success). No lockout: waiting always works.
+/// Throttling in front of the account operations: a token bucket per address, and per User ID and [`Origin`] a backoff
+/// after failed passwords or codes (1 s, doubling to 15 minutes by default, reset by a success), so a stranger's wrong
+/// passwords make nobody else wait (#112). Someone guessing from many networks meets `strangers`: one allowance per User
+/// ID for every network the account never played from. No lockout: waiting always works.
 #[derive(Default)]
-pub struct Throttle { addresses: Buckets, users: HashMap<String, (u32, Instant)>, users_pruned: Option<Instant>, limits: Limits }
+pub struct Throttle { addresses: Buckets, users: HashMap<(String, IpAddr), (u32, Instant)>, users_pruned: Option<Instant>,
+    strangers: Buckets<String>, limits: Limits }
+
+/// The wrong passwords and codes a User ID takes at once from networks it never played from, all together, and the
+/// seconds that give one back. One network alone never uses it up (its own backoff allows 10 tries in 17 minutes, then
+/// 4 an hour); many get 30 an hour, against passwords of at least 8 characters that aren't common ones.
+const STRANGERS_BURST: f64 = 30.0;
+const STRANGERS_REFILL_SECONDS: f64 = 120.0;
+
+/// Where a try for a User ID comes from: its [`network`], and whether the account played from there before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Origin { network: IpAddr, known: bool }
+
+impl Origin {
+    /// One backoff wherever the try comes from: for the staff's second factor, six digits that only someone who
+    /// has the password already gets to guess.
+    pub const ANYWHERE: Origin = Origin { network: IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED), known: true };
+
+    pub fn new(addr: IpAddr, known: bool) -> Origin { Origin { network: network(addr), known } }
+}
 
 /// The network an allowance belongs to: an IPv4 address, or an IPv6 address's /64. A home or a server gets a whole
 /// /64, so rotating addresses inside it is not a new allowance each time (security review, #39).
@@ -322,26 +343,44 @@ pub fn network(addr: IpAddr) -> IpAddr {
 /// Beyond this many networks the buckets that have filled up again are dropped (at most once a second).
 pub const BUCKETS_PRUNED_ABOVE: usize = 100_000;
 
-/// Token buckets per [`network`]: the account requests' throttle and the TLS listener's handshake allowance (#27).
-#[derive(Default)]
-pub struct Buckets { map: HashMap<IpAddr, (f64, Instant)>, pruned: Option<Instant> }
+/// Token buckets, per [`network`] unless said otherwise: the account requests' throttle and the TLS listener's handshake
+/// allowance (#27).
+pub struct Buckets<K = IpAddr> { map: HashMap<K, (f64, Instant)>, pruned: Option<Instant> }
+
+impl<K> Default for Buckets<K> {
+    fn default() -> Self { Buckets { map: HashMap::new(), pruned: None } }
+}
 
 impl Buckets {
-    /// Takes one from `addr`'s bucket (`burst` deep, `per_second` back each second); how long to wait if it is empty.
+    /// Takes one from `addr`'s network's bucket ([`Buckets::take_one`]).
     pub fn take(&mut self, addr: IpAddr, now: Instant, burst: f64, per_second: f64) -> Result<(), Duration> {
+        self.take_one(network(addr), now, burst, per_second)
+    }
+}
+
+impl<K: Eq + std::hash::Hash> Buckets<K> {
+    /// Takes one from `key`'s bucket (`burst` deep, `per_second` back each second); how long to wait if it is empty.
+    pub fn take_one(&mut self, key: K, now: Instant, burst: f64, per_second: f64) -> Result<(), Duration> {
         // A full bucket is the same as none: those go, but not on every request (a flood of new addresses would
         // otherwise make each one scan the whole map).
         if self.map.len() > BUCKETS_PRUNED_ABOVE && self.pruned.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1)) {
             self.pruned = Some(now);
             self.map.retain(|_, (tokens, at)| *tokens + now.saturating_duration_since(*at).as_secs_f64() * per_second < burst);
         }
-        let (tokens, at) = self.map.entry(network(addr)).or_insert((burst, now));
+        let (tokens, at) = self.map.entry(key).or_insert((burst, now));
         *tokens = (*tokens + now.saturating_duration_since(*at).as_secs_f64() * per_second).min(burst);
         *at = now;
         if *tokens >= 1.0 { *tokens -= 1.0; Ok(()) } else { Err(Duration::from_secs_f64((1.0 - *tokens) / per_second)) }
     }
 
-    /// How many networks have a bucket now.
+    /// How long until `key`'s bucket has one again, if it is empty. Takes nothing.
+    pub fn wait(&self, key: &K, now: Instant, burst: f64, per_second: f64) -> Option<Duration> {
+        let (tokens, at) = self.map.get(key)?;
+        let tokens = (tokens + now.saturating_duration_since(*at).as_secs_f64() * per_second).min(burst);
+        (tokens < 1.0).then(|| Duration::from_secs_f64((1.0 - tokens) / per_second))
+    }
+
+    /// How many have a bucket now.
     pub fn len(&self) -> usize { self.map.len() }
 
     pub fn is_empty(&self) -> bool { self.map.is_empty() }
@@ -365,26 +404,33 @@ impl Throttle {
         self.addresses.take(addr, now, f64::from(self.limits.burst.max(1)), 1.0 / f64::from(self.limits.refill_seconds.max(1)))
     }
 
-    /// How long `user` must still wait after failures, if at all.
-    pub fn user_wait(&self, user: &str, now: Instant) -> Option<Duration> {
-        self.users.get(&user.to_lowercase()).and_then(|(_, until)| until.checked_duration_since(now)).filter(|d| !d.is_zero())
+    /// How long a try for `user` from `origin` must still wait after failures, if at all.
+    pub fn user_wait(&self, user: &str, origin: Origin, now: Instant) -> Option<Duration> {
+        let user = user.to_lowercase();
+        let strangers = if origin.known { None } else { self.strangers.wait(&user, now, STRANGERS_BURST, 1.0 / STRANGERS_REFILL_SECONDS) };
+        let own = self.users.get(&(user, origin.network)).and_then(|(_, until)| until.checked_duration_since(now)).filter(|d| !d.is_zero());
+        own.max(strangers)
     }
 
-    /// A wrong password or code for `user`: the next try waits twice as long as the last (from 1 s, at most 15 min).
-    pub fn failed(&mut self, user: &str, now: Instant) {
+    /// A wrong password or code for `user`: the next try from there waits twice as long as the last (from 1 s, at most
+    /// 15 min).
+    pub fn failed(&mut self, user: &str, origin: Origin, now: Instant) {
         // A name no account can have is not kept: no backoff protects it, and anyone could fill the map (#39).
         if !valid_user_id(user) { return }
         if self.users.len() > BUCKETS_PRUNED_ABOVE && self.users_pruned.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1)) {
             self.users_pruned = Some(now);
             self.users.retain(|_, (_, until)| *until > now);
         }
-        let (count, until) = self.users.entry(user.to_lowercase()).or_insert((0, now));
+        let user = user.to_lowercase();
+        if !origin.known { let _ = self.strangers.take_one(user.clone(), now, STRANGERS_BURST, 1.0 / STRANGERS_REFILL_SECONDS); }
+        let (count, until) = self.users.entry((user, origin.network)).or_insert((0, now));
         *count = count.saturating_add(1);
         let wait = Duration::from_secs(1u64 << (*count - 1).min(20)).min(Duration::from_secs(self.limits.max_backoff_seconds.max(1).into()));
         *until = now + wait;
     }
 
-    pub fn succeeded(&mut self, user: &str) { self.users.remove(&user.to_lowercase()); }
+    /// The right password or code: `origin`'s backoff is over (nobody else's: a stranger's tries stay counted).
+    pub fn succeeded(&mut self, user: &str, origin: Origin) { self.users.remove(&(user.to_lowercase(), origin.network)); }
 }
 
 /// Whether launcher version `have` is at least `need` (dotted numbers, a leading "v" and any "-suffix" ignored).
@@ -469,9 +515,10 @@ mod tests {
     #[test]
     fn a_name_that_is_no_user_id_keeps_no_backoff() {
         let (mut t, now) = (Throttle::default(), Instant::now());
-        t.failed(&"y".repeat(4000), now);
-        t.failed("Yugi", now);
-        assert_eq!(t.users.len(), 1);
+        let home = Origin::new(IpAddr::from([10, 0, 0, 1]), false);
+        t.failed(&"y".repeat(4000), home, now);
+        t.failed("Yugi", home, now);
+        assert_eq!((t.users.len(), t.strangers.len()), (1, 1));
     }
 
     #[test]
@@ -482,14 +529,49 @@ mod tests {
         for _ in 0..10 { assert!(t.address(addr, now).is_ok()) }
         assert!(t.address(addr, now).is_err(), "the burst is used up");
         assert!(t.address(addr, now + Duration::from_secs(4)).is_ok(), "and comes back");
-        t.failed("Yugi", now);
-        assert_eq!(t.user_wait("yugi", now), Some(Duration::from_secs(1)));
-        t.failed("YUGI", now);
-        assert_eq!(t.user_wait("Yugi", now), Some(Duration::from_secs(2)));
-        for _ in 0..20 { t.failed("yugi", now) }
-        assert_eq!(t.user_wait("yugi", now), Some(Duration::from_secs(15 * 60)));
-        t.succeeded("Yugi");
-        assert_eq!(t.user_wait("yugi", now), None);
+        let home = Origin::new(addr, false);
+        t.failed("Yugi", home, now);
+        assert_eq!(t.user_wait("yugi", home, now), Some(Duration::from_secs(1)));
+        t.failed("YUGI", home, now);
+        assert_eq!(t.user_wait("Yugi", home, now), Some(Duration::from_secs(2)));
+        for _ in 0..20 { t.failed("yugi", home, now) }
+        assert_eq!(t.user_wait("yugi", home, now), Some(Duration::from_secs(15 * 60)));
+        t.succeeded("Yugi", home);
+        assert_eq!(t.user_wait("yugi", home, now), None);
+    }
+
+    #[test]
+    fn a_strangers_wrong_passwords_never_make_the_player_wait() {
+        // #112: one wrong password every 15 minutes kept a User ID waiting wherever its owner was.
+        let (mut t, start) = (Throttle::default(), Instant::now());
+        let stranger = Origin::new(IpAddr::from([203, 0, 113, 9]), false);
+        let (home, new) = (Origin::new(IpAddr::from([10, 0, 0, 1]), true), Origin::new(IpAddr::from([198, 51, 100, 7]), false));
+        let mut now = start;
+        for _ in 0..300 {
+            // As fast as its own backoff lets it, for three days.
+            t.failed("Yugi", stranger, now);
+            assert_eq!((t.user_wait("Yugi", home, now), t.user_wait("Yugi", new, now)), (None, None), "after {:?}", now - start);
+            now += t.user_wait("Yugi", stranger, now).unwrap();
+        }
+        assert!(now - start > Duration::from_secs(70 * 3600));
+    }
+
+    #[test]
+    fn many_networks_together_get_a_slow_allowance_that_spares_the_players_own() {
+        let (mut t, now) = (Throttle::default(), Instant::now());
+        let from = |n: u8| Origin::new(IpAddr::from([203, 0, 113, n]), false);
+        for n in 0..30 { assert_eq!(t.user_wait("Yugi", from(n), now), None); t.failed("Yugi", from(n), now) }
+        assert_eq!(t.user_wait("Yugi", from(99), now), Some(Duration::from_secs(120)), "a network that never tried waits too");
+        assert_eq!(t.user_wait("Kaiba", from(99), now), None, "another User ID doesn't");
+        assert_eq!(t.user_wait("Yugi", Origin::new(IpAddr::from([10, 0, 0, 1]), true), now), None, "where the account played, neither");
+        assert_eq!(t.user_wait("Yugi", from(99), now + Duration::from_secs(121)), None, "one back after two minutes");
+    }
+
+    #[test]
+    fn the_second_factors_backoff_holds_wherever_the_code_comes_from() {
+        let (mut t, now) = (Throttle::default(), Instant::now());
+        for _ in 0..40 { t.failed("Mod", Origin::ANYWHERE, now) }
+        assert_eq!(t.user_wait("Mod", Origin::ANYWHERE, now), Some(Duration::from_secs(15 * 60)));
     }
 
     #[test]

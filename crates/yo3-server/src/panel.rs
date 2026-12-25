@@ -585,15 +585,16 @@ fn alive(s: &Session, now: i64) -> bool {
 /// The first factor, for the dashboard and the HTML panel: a staff account's password, throttled. Never trust a role
 /// snapshot captured before password verification.
 pub(crate) async fn verify_password(user: &str, password: String, peer: IpAddr, panel: &Panel, api: &Api) -> Result<(u32, crate::logins::Login), SignInError> {
+    let found = api.accounts.locked().login_of(user);
+    let from = crate::logins::Origin::new(peer, found.as_ref().is_some_and(|(id, _)| api.accounts.locked().plays_from(*id, peer)));
     {
         let limits = api.settings.now().limits;
         let mut throttle = panel.throttle.locked();
         throttle.set_limits(limits);
         let at = Instant::now();
-        let wait = throttle.address(peer, at).err().or_else(|| throttle.user_wait(user, at));
+        let wait = throttle.address(peer, at).err().or_else(|| throttle.user_wait(user, from, at));
         if let Some(wait) = wait { return Err(SignInError::Throttled(wait.as_secs().max(1))) }
     }
-    let found = api.accounts.locked().login_of(user);
     let hash = found.as_ref().map(|(_, l)| l.password.clone()).filter(|h| !h.is_empty());
     let matched = crate::logins::verify_password(password, hash).await;
     let current = api.accounts.locked().login_of(user);
@@ -601,11 +602,11 @@ pub(crate) async fn verify_password(user: &str, password: String, peer: IpAddr, 
     let valid = current.filter(|(_, l)| matched && l.staff() && l.refusal(now).is_none()
         && found.as_ref().is_some_and(|(_, old)| credential(old) == credential(l)));
     let Some(valid) = valid else {
-        panel.throttle.locked().failed(user, Instant::now());
+        panel.throttle.locked().failed(user, from, Instant::now());
         tracing::warn!("[panel] a sign-in was refused");
         return Err(SignInError::Wrong)
     };
-    panel.throttle.locked().succeeded(user);
+    panel.throttle.locked().succeeded(user, from);
     Ok(valid)
 }
 

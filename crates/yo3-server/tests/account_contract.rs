@@ -156,6 +156,20 @@ async fn a_wrong_password_and_an_unknown_user_id_look_the_same_and_failures_back
     assert_eq!(s.login("Yugi", PASSWORD).await["ok"], true, "after the wait; a success resets the backoff");
 }
 
+/// #112: a stranger's wrong passwords and recovery codes make the stranger wait, not the player.
+#[tokio::test]
+async fn a_strangers_failures_do_not_keep_the_player_out() {
+    let s = server("stranger").await;
+    s.register("Yugi", PASSWORD).await;
+    let stranger = s.endpoint.clone().bound_to("127.0.0.9".parse().unwrap());
+    let guess = json!({ "op": "login", "user": "Yugi", "password": "not the password" });
+    assert_eq!(stranger.account(&guess).await.unwrap()["error"], "invalid_credentials");
+    assert_eq!(stranger.account(&guess).await.unwrap()["error"], "throttled", "the stranger waits");
+    let code = json!({ "op": "recover", "user": "Yugi", "code": "AAAA", "new_password": "NewLongPass7" });
+    assert_eq!(stranger.account(&code).await.unwrap()["error"], "throttled", "for a recovery code too");
+    assert_eq!(s.login("Yugi", PASSWORD).await["ok"], true, "the player doesn't");
+}
+
 #[tokio::test]
 async fn one_address_gets_ten_quick_requests_then_waits() {
     let s = server("bucket").await;
