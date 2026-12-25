@@ -149,7 +149,7 @@ fn a_players_banlist_is_for_their_npc_duels_and_changes_at_once() {
     assert!(roster.items.iter().all(|i| i.get("regulation_id") == Some(&Value::U32(3))), "{roster:?}");
     let polled = c.send(req(0x2710));
     assert!(polled[0].items.iter().all(|i| i.get("regulation_id") == Some(&Value::U32(3))));
-    assert_eq!(polled.iter().map(Message::request).collect::<Vec<_>>(), [Some(0x2711), Some(0x7A15)], "the banlist again once the player is in");
+    assert_eq!(polled.iter().map(Message::request).collect::<Vec<_>>(), [Some(0x2711), Some(0x7A15), Some(0x7A1A)], "the banlist again once the player is in");
     assert_eq!(d.lock().unwrap().account_of(user).unwrap().banlist, Some(3));
     assert!(ask(&mut c, "banlist").contains("Unlimited (your choice; Auto Duel uses Season 16)"));
     // Names the way login-regulation reads them: any case, or an id; the server's own is no choice of one's own.

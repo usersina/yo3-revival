@@ -252,8 +252,9 @@ fn main_screen_polls_are_answered() {
     for (req_id, reply) in [(0x271A, 0x271B), (0x2AFB, 0x2B14), (0x2AFD, 0x2B18)] {
         assert_eq!(one(s.handle(&req(req_id))).request(), Some(reply), "{req_id:#x}");
     }
-    // The roster, then the player's own banlist for the connection DLL (#77), which finds the player's saved settings now.
-    assert_eq!(s.handle(&req(0x2710)).iter().map(Message::request).collect::<Vec<_>>(), [Some(0x2711), Some(0x7A15)]);
+    // The roster, then for the connection DLL the player's own banlist (#77), which finds the player's saved settings now,
+    // and why no deck can duel (0x7A1A: this world has no deck).
+    assert_eq!(s.handle(&req(0x2710)).iter().map(Message::request).collect::<Vec<_>>(), [Some(0x2711), Some(0x7A15), Some(0x7A1A)]);
     assert_eq!(one(s.handle(&req(0x2583))).get("count"), Some(&Value::U32(0)));
 }
 

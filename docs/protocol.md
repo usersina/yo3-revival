@@ -384,6 +384,14 @@ and whenever it changes. Evidence and what the DLL does with it:
   server lists each deck's first problem in the chat. The dialog's own text (`0x295B`) ends with a line saying to type
   `!deck` in the chat (`yo3_data::added::no_valid_decks_help`, all seven languages): the game shows it from four other
   places too (Official Event, Championship, Create Duel, the Tag Duel Hall), where the chat says nothing by itself.
+- The dialog itself has the reasons too. It opens at once from the game's own check, with no request before it, so the
+  server tells them ahead: `REVIVAL_DECKREASONS 0x7A1A`, one item `{regulation_id, reason}` for each banlist that no deck
+  of the player's passes (the newest deck with its first problem, a second when it
+  fits, then how many more: the box has five rows and cuts the rest off). It goes after the roster
+  poll's reply (`0x2710`) and after a deck saved, picked or deleted, the deck list, `0x7A16` or a new trunk (`9000`; not before
+  the first roster poll, so the login exchange is untouched), only when it differs from the last one; no items means every banlist has a deck. All five screens load the
+  banlist with `0x52DB30` just before the check, so the DLL (`tools/mod/deck-reasons.h`) notes that id, and answers the
+  text lookup `0x51E6C0` for `0x295B` with the game's sentence and that banlist's reason in place of the `!deck` line.
 Live (2026-11-27, `scratch-server.py --banlist`, Test Format forbidding Giant Orc): Change Regulations → Test Format,
 Confirm: the chat said "Your banlist for duels against the computer is now Test Format."; Kaiba's Start Duel then
 refused the Starter Deck (legal under Season 16) and the chat said '"Starter Deck": Giant Orc is Forbidden in Test

@@ -506,6 +506,71 @@ fn no_valid_deck_is_explained_deck_by_deck() {
     assert_eq!(chat(&mut c)[0], "No deck of yours can be used under Season 16:");
 }
 
+/// What the dialog says under each banlist after `request`, as the newest REVIVAL_DECKREASONS (0x7A1A) has it; None: none
+/// came.
+fn reasons(c: &mut Client, request: Packet) -> Option<Vec<(u32, String)>> {
+    let replies = c.send(request);
+    let pushes: Vec<Message> = c.pushed().into_iter().chain(replies).filter(|m| m.request() == Some(0x7A1A)).collect();
+    pushes.last().map(|m| m.items.iter().map(|i| (i.get("regulation_id").and_then(Value::as_u32).unwrap(), i.get("reason").and_then(Value::as_str).unwrap())).collect())
+}
+
+#[test]
+fn the_no_valid_deck_dialog_has_its_reasons_before_it_opens() {
+    // The game opens "There are no valid Decks available." (UI text 0x295B, five screens) at once, from its own check, so
+    // the reasons are told ahead: one text per banlist no deck passes, with the roster poll (0x2710) and when the decks or
+    // the banlist change. The connection DLL puts the one of the banlist just checked in the dialog (deck-reasons.h).
+    let mut w = world(5);
+    w.banlists = vec![(3, "Unlimited".into()), (5, "Season 16".into())];
+    w.card_names = (1..=100u16).map(|row| (1000 + row, format!("Card {row}"))).collect();
+    let mut player = yo3_server::front::Player::new(1001, "Yugi");
+    player.cards.extend([(21, 1), (22, 1), (23, 1)]);
+    let mut c = Server::with_world(w).join_as(player);
+    c.pushed();
+    assert_eq!(reasons(&mut c, req_with(0x2710, &[])), Some(vec![(5, "\"Starter Deck\": Card 2: 2 copies, but Season 16 allows 1. (and 1 more)".into())]),
+        "Unlimited lets the starter in: nothing to say for it");
+    assert_eq!(reasons(&mut c, req_with(0x2710, &[])), None, "nothing changed, nothing sent");
+    // A deck that can duel is saved: no banlist refuses every deck any more, and the DLL forgets the old reasons.
+    let deck = Message::deck().with("deck_name", Value::text("Fine"))
+        .with("main", Value::u16_be_array(&(4..=20).chain(4..=20).chain([1, 1, 2, 21, 22, 23]).collect::<Vec<u16>>()))
+        .with("extra", Value::u16_be_array(&[])).with("side", Value::u16_be_array(&[]));
+    let Packet::Message(m) = req_with(0x1F4F, &[("update_type", Value::U32(1))]) else { unreachable!() };
+    assert_eq!(reasons(&mut c, Packet::Message(m.item(deck))), Some(vec![]));
+}
+
+#[test]
+fn the_no_valid_deck_dialog_says_what_fits_and_counts_the_rest() {
+    let mut w = world(5);
+    w.banlists = vec![(5, "Season 16".into())];
+    w.card_names = (1..=100u16).map(|row| (1000 + row, format!("Card {row}"))).collect();
+    // The dialog has four rows of about 40 letters under its own sentence and cuts the rest off (live, 1024x768): the
+    // second deck is named only when it fits beside the count.
+    let empty = |name: &str| Deck { id: 9, name: name.into(), main: vec![4, 5], extra: vec![], side: vec![], protector: 0 };
+    let with = |names: &[&str]| {
+        let mut player = yo3_server::front::Player::new(1001, "Yugi");
+        player.uploaded = names.iter().map(|n| empty(n)).collect();
+        player
+    };
+    let server = Server::with_world(w);
+    let mut c = server.join_as(with(&["Old", "Newest"]));
+    c.pushed();
+    assert_eq!(reasons(&mut c, req_with(0x2710, &[])).unwrap()[0].1.lines().collect::<Vec<_>>(),
+        ["\"Newest\": The Main Deck has 2 cards: it needs 40 to 60.", "2 more decks: type !deck in the chat."]);
+    // Two decks in all, short enough for both.
+    let forbidden = Deck { main: (1..=20).chain(1..=20).map(|r| if r < 3 { 4 } else { r }).collect(), ..empty("B") };
+    let mut player = yo3_server::front::Player::new(1002, "Kaiba");
+    player.uploaded = vec![forbidden];
+    let mut c = server.join_as(player);
+    c.pushed();
+    let said = reasons(&mut c, req_with(0x2710, &[])).unwrap();
+    assert_eq!(said[0].1.lines().map(|l| l.split(':').next().unwrap()).collect::<Vec<_>>(), ["\"B\"", "\"Starter Deck\""]);
+    // No deck at all.
+    let mut w = world(5);
+    w.starter_deck = None;
+    let mut c = Server::with_world(w).join(1001, "Yugi");
+    c.pushed();
+    assert_eq!(reasons(&mut c, req_with(0x2710, &[])).unwrap()[0].1, "You have no deck yet: save one in Edit Deck first.");
+}
+
 #[test]
 fn a_duels_banlist_is_said_when_its_deck_is_picked() {
     // A room on "Unlimited" let an opponent bring three Morphing Jar and Heavy Storm, which a player reported as cheating

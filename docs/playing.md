@@ -134,8 +134,8 @@ Magical Scientist and Victory Dragon; the other strong cards are Limited or Semi
 Egyptian and Wicked Gods, the Sacred Beasts, the Signer Dragons...) are allowed once each. The game's own lists,
 Season 16 among them, are still there to choose. The Yugi, Jaden and Yusei character decks hold cards Season 16 forbids
 or limits (Heavy Storm, Premature Burial...): edit them, or choose a list that allows them as your banlist for the
-computer. When no deck of
-yours can be used ("There are no valid Decks available."), the chat window says what breaks each one.
+computer. When no deck of yours can be used ("There are no valid Decks available."), the box says what is wrong with your
+newest one; `!deck` in the chat window lists them all.
 
 **EDOPro decks.** Desktop imports an EDOPro deck file (`.ydk`) into your decks and exports yours for EDOPro: Settings →
 Singleplayer → Your data → EDOPro decks for your own server, **Decks…** under your User ID on a Multiplayer server

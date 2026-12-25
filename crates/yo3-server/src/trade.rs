@@ -114,6 +114,9 @@ const TRUNK_MIN: usize = 0x2000;
 /// card, one byte at row - 1 (0x410DB0); the NPC duel writes into both unchecked (0x4F6A82). Edit Deck lists rows
 /// 1 .. len - 1 (0x4125D8), so the arrays hold one byte more than the highest row, or the last card is never listed.
 /// At least `TRUNK_MIN` bytes: after a duel 0x465210 compares two collections' `cards` that long, unchecked.
+/// The trunk's reply id.
+pub const TRUNK: u32 = 9000;
+
 pub fn trunk(world: &World, player: &Player) -> Message {
     let len = (world.card_rows + 1).max(TRUNK_MIN);
     let mut cards = vec![0u8; len];
@@ -123,7 +126,7 @@ pub fn trunk(world: &World, player: &Player) -> Message {
         }
     }
     let no_trade = Value::Bin(vec![0; len]);
-    Message::reply(9000).item(Message::record().with("cards", Value::Bin(cards)).with("noTrade", no_trade))
+    Message::reply(TRUNK).item(Message::record().with("cards", Value::Bin(cards)).with("noTrade", no_trade))
 }
 
 #[cfg(test)]

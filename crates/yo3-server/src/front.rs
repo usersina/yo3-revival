@@ -35,6 +35,37 @@ pub const REVIVAL_DECKCHECK: u32 = 0x7A16;
 /// The tag duel lobby (Revival, #97): `{tag}` lines of text between its screens (tools/mod/tag-lobby.h) and the server,
 /// both ways ([`tag_lobby`]).
 pub const REVIVAL_TAG: u32 = 0x7A19;
+/// What the game's "There are no valid Decks available." says under it (Revival, tools/mod/deck-reasons.h): pushed as one
+/// item `{regulation_id, reason}` for each banlist that no deck of the player's passes.
+pub const REVIVAL_DECKREASONS: u32 = 0x7A1A;
+/// Requests after which the reasons above may differ: the main screen's roster poll, the deck list, a deck saved, picked
+/// or deleted, and the game finding no deck. A new trunk is the other case; a banlist chosen changes nothing, as every
+/// banlist's reasons are told.
+const DECKS_MAY_DIFFER: [u32; 5] = [0x2710, 0x1F4E, 0x1F4F, 0x1F50, REVIVAL_DECKCHECK];
+/// The rows the dialog has under its own sentence, and the letters one surely holds (live at 1024x768: five rows in all,
+/// 43 letters in the widest). What doesn't fit is cut off without a scrollbar.
+const REASON_ROWS: usize = 4;
+const REASON_LETTERS: usize = 38;
+
+/// The first of `lines` (a deck each, of `decks` in all) and the second when it fits, then how many decks are left out.
+fn fit_reasons(mut lines: Vec<String>, decks: usize) -> String {
+    let rows = |line: &str| {
+        line.split(' ').fold((1, 0), |(rows, at), word| {
+            let n = word.chars().count();
+            if at > 0 && at + 1 + n > REASON_LETTERS { (rows + 1, n) } else { (rows, if at > 0 { at + 1 + n } else { n }) }
+        }).0
+    };
+    let left_out = |shown: usize| match decks - shown {
+        0 => None,
+        1 => Some("1 more deck: type !deck in the chat.".to_string()),
+        n => Some(format!("{n} more decks: type !deck in the chat.")),
+    };
+    let used = lines.iter().map(|l| rows(l)).sum::<usize>() + usize::from(left_out(lines.len()).is_some());
+    if used > REASON_ROWS { lines.truncate(1) }
+    lines.extend(left_out(lines.len()));
+    lines.join("\n")
+}
+
 /// `official_participate`'s code for a line that informs and lets the player in (the event's own banlist).
 const EVENT_BANLIST_NOTE: u32 = u32::MAX;
 pub const VERSION_VALID: u32 = 0x219F;
@@ -3409,6 +3440,9 @@ pub struct FrontSession {
     presents: VecDeque<crate::shop::Present>,
     /// A purchase or exchange put cards in the collection that the client's trunk lacks: sent after its last present.
     trunk_due: bool,
+    /// The REVIVAL_DECKREASONS this session's game has ([`FrontSession::deck_reasons`]); None until the main screen's
+    /// first roster poll: the login's own exchange gets nothing extra.
+    told_reasons: Option<Vec<(u32, String)>>,
     /// The present the chat's `gift` command put together, waiting for `gift yes`, and when.
     gift: Option<(std::time::Instant, presents::Offer)>,
     last_present: u32,
@@ -3446,6 +3480,7 @@ impl FrontSession {
             directory: None,
             presents: VecDeque::new(),
             trunk_due: false,
+            told_reasons: None,
             gift: None,
             last_present: 0,
             rng: seed | 1,
@@ -3580,6 +3615,39 @@ impl FrontSession {
             lines.push("Fix one in Edit Deck, or pick another banlist there (Change Regulations).".into());
         }
         lines
+    }
+
+    /// What the "There are no valid Decks available." dialog says for each banlist that no deck of the player's passes:
+    /// the newest deck or two with their first problem, and how many more there are, as many as fit ([`fit_reasons`]). The game opens the dialog at once from
+    /// its own check, so these are told ahead ([`REVIVAL_DECKREASONS`]).
+    fn deck_reasons(&self) -> Vec<(u32, String)> {
+        let (login, owned) = self.deck_terms(None);
+        let mut decks: Vec<Deck> = self.starter().into_iter().cloned().collect();
+        decks.extend(self.uploaded_decks());
+        let mut lists: Vec<u32> = self.world.banlist_names().iter().map(|(id, _)| *id).chain([login]).collect();
+        lists.sort_unstable();
+        lists.dedup();
+        lists.retain(|&id| !decks.iter().any(|d| crate::deckcheck::check(&self.world, id, &owned, d).is_ok()));
+        lists.into_iter().map(|id| {
+            if decks.is_empty() { return (id, "You have no deck yet: save one in Edit Deck first.".to_string()) }
+            let lines = decks.iter().rev().take(2).filter_map(|deck| {
+                let problems = crate::deckcheck::explain(&self.world, id, &owned, deck);
+                let more = if problems.len() > 1 { format!(" (and {} more)", problems.len() - 1) } else { String::new() };
+                problems.first().map(|first| format!("\"{}\": {first}{more}", deck.name))
+            }).collect();
+            (id, fit_reasons(lines, decks.len()))
+        }).collect()
+    }
+
+    /// The push of the reasons above, when they are not the ones this session's game has.
+    fn deck_reasons_push(&mut self) -> Option<Message> {
+        let reasons = self.deck_reasons();
+        if reasons == *self.told_reasons.as_deref().unwrap_or_default() { self.told_reasons = Some(reasons); return None }
+        let push = reasons.iter().fold(Message::reply(REVIVAL_DECKREASONS), |m, (id, reason)| {
+            m.item(Message::record().with("regulation_id", Value::U32(*id)).with("reason", Value::text(reason)))
+        });
+        self.told_reasons = Some(reasons);
+        Some(push)
     }
 
     /// The push that tells the connection DLL the account's own banlist (`REVIVAL_BANLIST`; 0: the server's).
@@ -3989,6 +4057,20 @@ impl FrontSession {
 
     /// Handles one client packet and returns the replies to send, in order.
     pub fn handle(&mut self, packet: &Packet) -> Vec<Message> {
+        let mut replies = self.answer(packet);
+        let Packet::Message(msg) = packet else { return replies };
+        let id = msg.request().unwrap_or(0);
+        let trunk = || replies.iter().any(|m| m.request() == Some(crate::trade::TRUNK));
+        if self.selected.is_some() && (id == 0x2710 || self.told_reasons.is_some() && (DECKS_MAY_DIFFER.contains(&id) || trunk()))
+            && let Some(push) = self.deck_reasons_push()
+        {
+            // After the roster, as the banlist's push; the other requests' screens wait for their own reply ids.
+            if id == 0x2710 { replies.push(push) } else { let _ = self.outbox.send(push); }
+        }
+        replies
+    }
+
+    fn answer(&mut self, packet: &Packet) -> Vec<Message> {
         if !self.opened {
             self.opened = true;
             return vec![Message::reply(VERSION_VALID)];

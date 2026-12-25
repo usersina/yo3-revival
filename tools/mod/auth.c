@@ -226,6 +226,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include <stdarg.h>
 #include "duel-numbers.h"
 #include "ui-probe.h"
+#include "deck-reasons.h"
 #include "dialog-text.h"
 #include "tag-duel.h"
 #include "tag-slide.h"
@@ -333,6 +334,8 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     player_select_install(); /* Select Player waits for a model before it closes, and logs its steps (#132); never a reason to refuse */
     diagnostics_install(); /* each Flash movie loaded and the game's error boxes in the log (#108); never a reason to refuse */
     ui_probe_install(); /* debugging aid, off unless YO3_UI_PROBE is set; never a reason to refuse the game */
+    /* After the probe, which watches the same text lookup. */
+    if (!deck_reasons_install()) starter_log("[YO3 MOD] deck reasons: the text or banlist code is not the expected one; \"no valid Decks\" keeps its own words\r\n");
     mod_ready = 1;
     return mod_ready;
 }

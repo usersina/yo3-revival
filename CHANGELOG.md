@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **"There are no valid Decks available." says why, in the box itself.** It names your newest deck (two when they fit)
+  with what is wrong ("Giant Orc is Forbidden in Season 16.") and how many more there are. Until now the reasons were only
+  lines in the chat window. `!deck` in the chat still lists every deck.
+
 ## v0.1.75 (2026-12-25)
 
 - **The first Play on a new PC no longer prepares the new cards twice.** The launcher made the game's files for a server
