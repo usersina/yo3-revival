@@ -163,20 +163,21 @@ function toggle()
    {
       var on = !_global.yo3NameFuzzy;
       this.clear();
-      this.lineStyle(2, over ? 0xD8ECFF : (on ? 0x8FB8E8 : 0x707070), 100);
-      this.beginFill(on ? (over ? 0x3060B0 : 0x1C3C78) : (over ? 0x505050 : 0x303030), 100);
-      var c = 6;
-      this.moveTo(c, 0);
-      this.lineTo(w - c, 0);
-      this.curveTo(w, 0, w, c);
-      this.lineTo(w, h - c);
-      this.curveTo(w, h, w - c, h);
-      this.lineTo(c, h);
-      this.curveTo(0, h, 0, h - c);
-      this.lineTo(0, c);
-      this.curveTo(0, 0, c, 0);
-      this.endFill();
-      this.label.textColor = on ? 0xFFFFFF : 0x8A8A8A;
+      // The reset button's look: a grey edge, the game's blue in two halves with a lighter line inside; unlit, the same in grey.
+      var top = on ? (over ? 0x4A78D8 : 0x30489A) : (over ? 0x8A8A8A : 0x747474);
+      var low = on ? (over ? 0x2E54A8 : 0x20265E) : (over ? 0x686868 : 0x565656);
+      var line = on ? (over ? 0x8FC4F4 : 0x2C68A8) : (over ? 0xB4B4B4 : 0x929292);
+      this.lineStyle(1, 0x808080, 100);
+      block(this, 0, 0, w, h, low);
+      this.lineStyle();
+      block(this, 1, 1, w - 1, Math.round(h * 0.56), top);
+      this.lineStyle(1, line, 100);
+      this.moveTo(2, 2);
+      this.lineTo(w - 2, 2);
+      this.lineTo(w - 2, h - 2);
+      this.lineTo(2, h - 2);
+      this.lineTo(2, 2);
+      this.label.textColor = on ? 0xC4D0FF : 0xD4D4D4;
    };
    // "Aa", as editors mark their case switch, in the message line's font.
    b.createTextField("label", 2, 0, 0, w, h);
@@ -210,6 +211,17 @@ function toggle()
          search(dialog.mcSearchText.text);
       }
    };
+}
+
+function block(clip, x0, y0, x1, y1, colour)
+{
+   clip.beginFill(colour, 100);
+   clip.moveTo(x0, y0);
+   clip.lineTo(x1, y0);
+   clip.lineTo(x1, y1);
+   clip.lineTo(x0, y1);
+   clip.lineTo(x0, y0);
+   clip.endFill();
 }
 
 toggle();

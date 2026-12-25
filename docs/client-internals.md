@@ -1536,9 +1536,10 @@ loads `flash/present-send` into that movie as `_root.yo3Present`. The window's c
 them from `requestButtonList` (`0x4B7DF0`, 16 flags from `0x4B6510`); the movie takes the first one left hidden, out of the window's
 button group (whose click sends the button's number to `decide`, `0x4B9D00`), in the one layout that offers trades (type 0) and not
 for an ignored player. Its screen hides the window and lives in the same movie, so the game still has its one window open, and closing
-it presses the window's OK. PlayerInfoWindow's Accept (vtable slot `0x7A96A0`, `0x4B6FB0`) is wrapped to register its two calls,
+it presses the window's OK. The screen is put together from the game's own pieces (`kit.swf`, `flash/shared/dialog.as`, as the tag
+duel lobby): the movie loads the kit into `_root.yo3Kit.kit` and the button appears once it is there. PlayerInfoWindow's Accept (vtable slot `0x7A96A0`, `0x4B6FB0`) is wrapped to register its two calls,
 `YO3PresentCards` and `YO3PresentSend`. Two things about text: a field finds only the fonts of the movie its clip was made in, so the
-screen's clip is made by `_root` (which imports `$DefaultFont`), and a field typed into drops its format, given back at each change.
+screen's clips are made inside the kit's movie (which imports `$DefaultFont`), and a field typed into drops its format, given back at each change.
 
 ### Types the game never had
 

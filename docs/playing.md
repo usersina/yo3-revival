@@ -625,8 +625,9 @@ Changing either offer withdraws both players' approvals: both must press Ready t
 Existing accounts and accounts made through `add-account` can trade and rent cards too; their collection follows the player.
 
 To give cards or BP away, open a player's Player Information and press **Send a Present**. Click cards of yours to add
-them (click a line of the present to take one out), add BP and a message, press Send, and confirm: a present can't be taken
-back. It is theirs at once, with a D-Mail from you, and the game shows it the next time they come to the map. You can give
+them (click a line of the present to take one out), add BP with the buttons or by typing the amount, and a message,
+press Send, and confirm: a present can't be taken back. The screen shows how much BP you have and how much you keep, and never
+goes past it. It is theirs at once, with a D-Mail from you, and the game shows it the next time they come to the map. You can give
 up to 20 cards and 2,000 BP a day. In the chat, `gift` does the same and also reaches players who are away.
 
 To lend cards, open a player's Player Information and press Send Rental Request. Once they accept, the lender sets the

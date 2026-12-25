@@ -4,20 +4,22 @@
 // open; closing the screen presses the window's own OK. The DLL asks the server (crates/yo3-server/src/front/presents.rs):
 // YO3PresentCards(search, page) comes back as `cards(text)`, YO3PresentSend(check, request, player, cards, BP, message) as
 // `answer(text)`; the server checks everything again, and nothing moves before the confirmation's Send.
+// It is put together from the game's own windows, buttons and scroll bar (the kit, shared/dialog.as), inside the kit's movie:
+// its pieces attach only there, and its texts find the game's font there.
 var screen = this;
 var GD = _global.gfx.io.GameDelegate;
 var COLS = 5;
-var PAGE = COLS * 3; // presents::PAGE
-var X = 112;
-var Y = 20; // its 560 pixels fit the 1024x600 screen too
-var W = 800;
-var H = 560;
-var INK = 0x20262E;
-var SOFT = 0x5C6570;
-var RED = 0xB02020;
+var ROWS = 3;
+var PAGE = COLS * ROWS; // presents::PAGE
+var CELL_W = 82;
+var CELL_H = 131;
+var LINES = 8;    // the present's cards in sight
+var LINE_H = 22;
+var RED = "#B02020";
 var window;       // the Player Information window the button is in
 var to = "";
 var chosen = [];  // {row, name, count, free}
+var chosenFirst = 0;
 var bp = 0;
 var request = 0;  // the present's id: sent again after a lost answer, it is given once
 var page = 0;
@@ -25,78 +27,36 @@ var pages = 1;
 var query = "";
 var limits = {bp: 0, cards: 20, dayBp: 2000};
 var still = -1;
-var sheet;
+var sheet;        // the dialog while it is open
+var kit = _root.createEmptyMovieClip("yo3Kit", 16101).createEmptyMovieClip("kit", 1);
+kit.loadMovie("yo3_kit.swf");
+function kitReady()
+{
+   return kit.getBytesTotal() > 100 && kit.getBytesLoaded() >= kit.getBytesTotal();
+}
+#include "shared/dialog.as"
+#include "shared/icons.as"
+ICONS.search = [["s", 2.6, "A", 10, 10, 6.6, 0, 360, "M", 15, 15, "L", 21, 21]];
 
-function field(clip, name, depth, x, y, w, size, colour, align, lines)
+// A field to type in: the game's white box with its dark edge.
+function typing(name, depth, x, y, w, max, changed, align)
 {
-   clip.createTextField(name, depth, x, y, w, (size + 5) * (lines == undefined ? 1 : lines) + 4);
-   var t = clip[name];
-   t.embedFonts = true;
-   t.selectable = false;
-   var f = new TextFormat();
-   f.font = "$DefaultFont";
-   f.size = size;
-   f.color = colour;
-   f.align = align == undefined ? "left" : align;
-   t.multiline = lines > 1;
-   t.wordWrap = lines > 1;
-   t.setNewTextFormat(f);
-   return t;
-}
-function box(c, x, y, w, h, colours, line)
-{
-   if(line != undefined)
-   {
-      c.lineStyle(1, line, 100);
-   }
-   c.beginGradientFill("linear", colours, [100, 100], [0, 255], {matrixType:"box", x:x, y:y, w:w, h:h, r:Math.PI / 2});
-   c.moveTo(x, y);
-   c.lineTo(x + w, y);
-   c.lineTo(x + w, y + h);
-   c.lineTo(x, y + h);
-   c.lineTo(x, y);
-   c.endFill();
-   c.lineStyle(undefined);
-}
-function button(parent, name, depth, x, y, w, h, text, press)
-{
-   var b = parent.createEmptyMovieClip(name, depth);
-   b._x = x;
-   b._y = y;
-   box(b, 0, 0, w, h, [0x5B7FC8, 0x1C3475], 0x101C3C);
-   var t = field(b, "label", 1, 0, (h - 22) / 2, w, 15, 0xFFFFFF, "center");
-   t.text = text;
-   b.onRollOver = function()
-   {
-      if(b._alpha == 100)
-      {
-         new Color(b).setTransform({ra:100, ga:100, ba:100, aa:100, rb:30, gb:30, bb:30, ab:0});
-         GD.call("playSE", ["SE_CURSOR"]);
-      }
-   };
-   b.onRollOut = b.onReleaseOutside = function()
-   {
-      new Color(b).setTransform({ra:100, ga:100, ba:100, aa:100, rb:0, gb:0, bb:0, ab:0});
-   };
-   b.onRelease = function()
-   {
-      if(b._alpha == 100)
-      {
-         GD.call("playSE", ["SE_DECIDE"]);
-         press();
-      }
-   };
-   return b;
-}
-function typing(parent, name, depth, x, y, w, max, changed)
-{
-   box(parent, x, y, w, 26, [0xFFFFFF, 0xF4F6F9], 0x8892A0);
-   var t = field(parent, name, depth, x + 5, y + 2, w - 10, 15, INK);
+   var c = sheet.createEmptyMovieClip(name + "Box", depth);
+   c.lineStyle(1, 0x666666, 100);
+   rect(c, x, y, w, 24, 0xFFFFFF, 100);
+   var t = dialogText(sheet, name, depth + 1, x + 4, y + 1, w - 8, 22, 15, "#000000", "");
+   t.html = false;
+   t.multiline = t.wordWrap = false;
    t.type = "input";
    t.selectable = true;
    t.maxChars = max;
+   var f = new TextFormat();
+   f.font = "$DefaultFont";
+   f.size = 15;
+   f.color = 0;
+   f.align = align == undefined ? "left" : align;
+   t.setNewTextFormat(f);
    // A field typed into drops its format (the system's serif at 12): it is given back at once.
-   var f = t.getNewTextFormat();
    t.onChanged = function()
    {
       t.setTextFormat(f);
@@ -104,6 +64,10 @@ function typing(parent, name, depth, x, y, w, max, changed)
       changed();
    };
    return t;
+}
+function setText(t, size, colour, text, align)
+{
+   t.htmlText = "<p align=\"" + (align == undefined ? "left" : align) + "\"><font face=\"$DefaultFont\" size=\"" + size + "\" color=\"" + colour + "\">" + text + "</font></p>";
 }
 
 // ---- The window's button.
@@ -114,12 +78,11 @@ screen.onEnterFrame = function()
       still--;
       if(still == 0 && sheet != undefined)
       {
-         page = 0;
          load();
       }
    }
    var w = _root.window;
-   if(w == undefined || w.yo3Present == true || w._alpha < 100 || w._visible != true || w.interfaceType != 0)
+   if(w == undefined || !kitReady() || w.yo3Present == true || w._alpha < 100 || w._visible != true || w.interfaceType != 0)
    {
       return undefined;
    }
@@ -177,6 +140,7 @@ screen.opened = function()
 {
    to = window.strPlayerName;
    chosen = [];
+   chosenFirst = 0;
    request = 1 + Math.floor(Math.random() * 2000000000);
    bp = 0;
    page = 0;
@@ -188,62 +152,69 @@ screen.opened = function()
 };
 function closeAll()
 {
+   // Escape reaches the dialog over this one too: that one closes first.
+   if(kit.yo3Ask != undefined)
+   {
+      return undefined;
+   }
+   GD.call("playSE", ["SE_CANCEL"]);
+   leave();
+}
+function leave()
+{
    sheet.removeMovieClip();
    sheet = undefined;
+   GD.call("setHelpText", [""]);
    window._visible = true;
    window.click_btnOk();
 }
 
-// ---- The screen.
+// ---- The screen: the collection on the left, the present on the right.
 function draw()
 {
-   // In the window's own movie, not this one: text finds only the fonts of the movie its clip was made in.
-   sheet = _root.createEmptyMovieClip("yo3Sheet", 16101);
-   // Everything under it is out of reach; the frame is drawn over a dimmed map.
-   sheet.beginFill(0, 45);
-   sheet.moveTo(0, 0);
-   sheet.lineTo(1024, 0);
-   sheet.lineTo(1024, 768);
-   sheet.lineTo(0, 768);
-   sheet.endFill();
-   var stop = sheet.createEmptyMovieClip("stopper", 1);
-   stop.beginFill(0, 0);
-   stop.moveTo(0, 0);
-   stop.lineTo(1024, 0);
-   stop.lineTo(1024, 768);
-   stop.lineTo(0, 768);
-   stop.endFill();
-   stop.onRelease = function() {};
-   stop.useHandCursor = false;
-   var p = sheet.createEmptyMovieClip("panel", 2);
-   p._x = X;
-   p._y = Y;
-   box(p, 0, 0, W, H, [0xF1F3F6, 0xC3C9D2], 0x2A3140);
-   box(p, 0, 0, W, 38, [0x31549F, 0x0B1A45], 0x2A3140);
-   var t = field(p, "title", 1, 0, 6, W, 18, 0xFFFFFF, "center");
-   t.text = "Send a Present to " + to;
-   field(p, "searchLabel", 2, 18, 50, 70, 14, SOFT).text = "Search";
-   typing(p, "search", 3, 80, 48, 250, 40, function() { query = p.search.text; still = 10; });
-   p.createEmptyMovieClip("grid", 4);
-   button(p, "prev", 5, 18, H - 46, 90, 30, "Previous", function() { if(page > 0) { page--; load(); } });
-   button(p, "next", 6, 368, H - 46, 90, 30, "Next", function() { if(page < pages - 1) { page++; load(); } });
-   field(p, "pages", 7, 118, H - 42, 240, 14, SOFT, "center");
-   box(p, 474, 48, 310, 214, [0xFFFFFF, 0xF4F6F9], 0x8892A0);
-   field(p, "yours", 8, 482, 52, 296, 14, SOFT).text = "Your present (click a card to add it)";
-   p.createEmptyMovieClip("list", 9);
-   field(p, "bpLabel", 10, 474, 274, 60, 15, INK).text = "BP";
-   field(p, "bp", 11, 606, 274, 76, 17, INK, "center");
-   button(p, "bpDown5", 12, 508, 272, 46, 26, "-500", function() { setBp(bp - 500); });
-   button(p, "bpDown", 13, 558, 272, 46, 26, "-100", function() { setBp(bp - 100); });
-   button(p, "bpUp", 14, 684, 272, 46, 26, "+100", function() { setBp(bp + 100); });
-   button(p, "bpUp5", 15, 734, 272, 46, 26, "+500", function() { setBp(bp + 500); });
-   field(p, "messageLabel", 16, 474, 308, 300, 14, SOFT).text = "Message";
-   typing(p, "message", 17, 474, 328, 310, 120, function() {});
-   field(p, "limits", 18, 474, 366, 310, 14, SOFT, "left", 3);
-   field(p, "said", 19, 474, 424, 310, 15, RED, "left", 4);
-   button(p, "send", 20, 474, H - 50, 150, 36, "Send", function() { ask(1); });
-   button(p, "cancel", 21, 634, H - 50, 150, 36, "Cancel", closeAll);
-   Selection.setFocus(p.search);
+   sheet = openDialog(kit, "yo3Sheet", 1, "Send a Present to " + to, 756, 452, [
+      {label: "Send", act: function() { ask(1); }},
+      {label: "Cancel", act: closeAll}], closeAll);
+   var x = sheet.x0 + 14;
+   var y = sheet.y0;
+   var marks = sheet.createEmptyMovieClip("signs", 60);
+   icon(marks, "search", x + 10, y + 24, 20, 0x23418F);
+   typing("search", 61, x + 26, y + 12, 230, 40, function() { query = sheet.search.text; page = 0; still = 10; });
+   dialogText(sheet, "found", 63, x + 262, y + 15, 148, 22, 14, "#444444", "", "right");
+   sheet.createEmptyMovieClip("grid", 64);
+   var rx = sheet.x0 + 462;
+   var rw = sheet.x1 - rx - 14;
+   sheet.rx = rx;
+   sheet.rw = rw;
+   dialogText(sheet, "yours", 65, rx, y + 13, 170, 24, 15, "#000000", "<b>Your present</b>");
+   dialogText(sheet, "sum", 66, rx + 170, y + 14, rw - 170, 24, 14, "#444444", "", "right");
+   var back = sheet.createEmptyMovieClip("back", 67);
+   back.lineStyle(1, 0x999999, 100);
+   rect(back, rx, y + 38, rw, LINES * LINE_H, 0xFFFFFF, 60);
+   back.lineStyle();
+   for(var i = 1; i < LINES; i += 2)
+   {
+      rect(back, rx, y + 38 + i * LINE_H, rw, LINE_H, 0x000000, 14);
+   }
+   sheet.createEmptyMovieClip("list", 68);
+   // The BP: what the player has beside the heading, the amount typed or stepped, and what they keep.
+   var by = y + 246;
+   dialogText(sheet, "bpLabel", 69, rx, y + 221, 60, 24, 15, "#000000", "<b>BP</b>");
+   dialogText(sheet, "bpTotal", 81, rx + 60, y + 222, rw - 60, 24, 14, "#444444", "", "right");
+   gameButton(sheet, "row", "bpDown5", 70, rx, by, 50, "-500", function() { setBp(bp - 500); });
+   gameButton(sheet, "row", "bpDown", 71, rx + 51, by, 50, "-100", function() { setBp(bp - 100); });
+   typing("bp", 72, rx + 104, by, rw - 208, 6, typedBp, "center");
+   sheet.bp.restrict = "0-9";
+   sheet.bp.text = "0";
+   sheet.bp.onChanged();
+   gameButton(sheet, "row", "bpUp", 74, rx + rw - 101, by, 50, "+100", function() { setBp(bp + 100); });
+   gameButton(sheet, "row", "bpUp5", 82, rx + rw - 50, by, 50, "+500", function() { setBp(bp + 500); });
+   dialogText(sheet, "bpKept", 83, rx, by + 25, rw, 22, 14, "#444444", "", "center");
+   icon(marks, "mail", rx + 11, y + 314, 20, 0x23418F);
+   typing("message", 75, rx + 28, y + 302, rw - 28, 120, function() {});
+   dialogText(sheet, "limits", 77, rx, y + 334, rw, 22, 14, "#444444", "");
+   dialogText(sheet, "said", 78, rx, y + 362, rw, 84, 15, RED, "");
+   Selection.setFocus(sheet.search);
    fill();
 }
 function total()
@@ -255,51 +226,145 @@ function total()
    }
    return n;
 }
+// The most BP this present can hold: never more than the player has, nor than today's limit leaves.
+function mostBp()
+{
+   return Math.max(0, Math.min(limits.bp, limits.dayBp));
+}
+function overBp()
+{
+   say(limits.bp <= limits.dayBp ? "You have only " + limits.bp + " BP." : "You can give at most " + limits.dayBp + " BP today.");
+}
 function setBp(n)
 {
-   bp = Math.max(0, Math.min(n, Math.min(limits.bp, limits.dayBp)));
+   var was = bp;
+   bp = Math.max(0, Math.min(n, mostBp()));
+   say("");
+   if(n > mostBp())
+   {
+      overBp();
+   }
+   GD.call("playSE", [bp == was ? "SE_CANCEL" : "SE_CURSOR"]);
    fill();
+}
+// An amount typed in: digits only, and one past the most becomes the most at once.
+function typedBp()
+{
+   var typed = sheet.bp.text;
+   var digits = "";
+   for(var i = 0; i < typed.length; i++)
+   {
+      var c = typed.charAt(i);
+      if(c >= "0" && c <= "9")
+      {
+         digits += c;
+      }
+   }
+   var n = digits.length == 0 ? 0 : parseInt(digits, 10);
+   bp = Math.min(n, mostBp());
+   say("");
+   if(n > bp)
+   {
+      overBp();
+   }
+   // An emptied box stays empty while the next amount is typed.
+   if(digits.length > 0 || typed.length > 0)
+   {
+      showBp();
+   }
+   fill();
+}
+function showBp()
+{
+   if(sheet.bp.text != String(bp))
+   {
+      sheet.bp.text = String(bp);
+      sheet.bp.setTextFormat(sheet.bp.getNewTextFormat());
+      Selection.setSelection(sheet.bp.text.length, sheet.bp.text.length);
+   }
 }
 // The present as it stands.
 function fill()
 {
-   var p = sheet.panel;
-   p.bp.text = String(bp);
-   p.limits.text = "You have " + limits.bp + " BP. Left to give today: " + (limits.cards - total()) + " cards and " + (limits.dayBp - bp) + " BP.";
-   var list = p.createEmptyMovieClip("list", 9);
-   for(var i = 0; i < chosen.length && i < 8; i++)
+   var most = mostBp();
+   var n = total();
+   if(sheet.bp.text.length > 0 || bp > 0)
    {
-      line(list, i);
+      showBp();
    }
-   if(chosen.length > 8)
-   {
-      field(list, "more", 90, 482, 76 + 8 * 22, 290, 14, SOFT).text = "and " + (chosen.length - 8) + " more";
-   }
-   p.send._alpha = chosen.length > 0 || bp > 0 ? 100 : 40;
+   setText(sheet.bpTotal, 14, "#444444", "You have <b>" + limits.bp + " BP</b>", "right");
+   setText(sheet.bpKept, 14, "#444444", bp > 0 ? "You keep " + (limits.bp - bp) + " BP" : "", "center");
+   sheet.bpDown5.setUsable(bp > 0);
+   sheet.bpDown.setUsable(bp > 0);
+   sheet.bpUp.setUsable(bp < most);
+   sheet.bpUp5.setUsable(bp < most);
+   setText(sheet.sum, 14, "#444444", n == 0 ? "" : n == 1 ? "1 card" : n + " cards", "right");
+   setText(sheet.limits, 14, "#444444", "Left to give today: " + (limits.cards - n) + " cards, " + (limits.dayBp - bp) + " BP");
+   sheet.button0.setUsable(chosen.length > 0 || bp > 0);
+   lines();
 }
-function line(list, i)
+function lines()
 {
-   var it = chosen[i];
+   chosenFirst = Math.max(0, Math.min(chosenFirst, chosen.length - LINES));
+   var list = sheet.createEmptyMovieClip("list", 68);
+   list._x = sheet.rx;
+   list._y = sheet.y0 + 38;
+   var scrolls = chosen.length > LINES;
+   if(!scrolls || sheet.count != chosen.length)
+   {
+      sheet.count = chosen.length;
+      sheet.scroll.removeMovieClip();
+      if(scrolls)
+      {
+         gameScroll(sheet, "scroll", 79, sheet.rx + sheet.rw - 17, sheet.y0 + 39, LINES * LINE_H - 2, chosen.length, LINES, chosenFirst, function(first)
+         {
+            chosenFirst = first;
+            lines();
+         });
+      }
+   }
+   if(chosen.length == 0)
+   {
+      dialogText(list, "empty", 50, 0, LINES * LINE_H / 2 - 13, sheet.rw, 24, 14, "#666666", "Click a card to add it.", "center");
+   }
+   for(var i = 0; i < LINES && chosenFirst + i < chosen.length; i++)
+   {
+      line(list, i, chosenFirst + i, sheet.rw - (scrolls ? 18 : 0));
+   }
+}
+function line(list, i, at, w)
+{
+   var it = chosen[at];
    var row = list.createEmptyMovieClip("row" + i, i + 1);
-   row._x = 480;
-   row._y = 74 + i * 22;
-   row.beginFill(0x31549F, 0);
-   row.moveTo(0, 0);
-   row.lineTo(298, 0);
-   row.lineTo(298, 21);
-   row.lineTo(0, 21);
-   row.endFill();
-   var t = field(row, "name", 1, 2, 0, 270, 14, INK);
-   t.text = it.count + " x " + it.name;
-   field(row, "minus", 2, 274, 0, 22, 14, RED, "center").text = "-";
-   row.minus.textColor = RED;
+   row._y = i * LINE_H;
+   var lit = row.createEmptyMovieClip("lit", 1);
+   var paint = function(alpha)
+   {
+      lit.clear();
+      rect(lit, 1, 0, w - 1, LINE_H, 0x2A66C8, alpha);
+   };
+   paint(0);
+   dialogText(row, "count", 2, 4, 0, 26, 22, 14, "#23418F", "<b>" + it.count + "</b>", "center");
+   fitLine(dialogText(row, "name", 3, 30, 0, w - 56, 22, 14, "#000000", escapeHtml(it.name)), 14);
+   icon(row.createEmptyMovieClip("less", 4), "remove", w - 14, LINE_H / 2, 13, 0xB02020);
+   row.onRollOver = function()
+   {
+      paint(25);
+      GD.call("setHelpText", ["Take one " + it.name + " out."]);
+   };
+   row.onRollOut = row.onReleaseOutside = function()
+   {
+      paint(0);
+      GD.call("setHelpText", [""]);
+   };
    row.onRelease = function()
    {
-      GD.call("playSE", ["SE_CURSOR"]);
+      GD.call("playSE", ["SE_CANCEL"]);
+      GD.call("setHelpText", [""]);
       it.count--;
       if(it.count == 0)
       {
-         chosen.splice(i, 1);
+         chosen.splice(at, 1);
       }
       fill();
       marks();
@@ -319,14 +384,11 @@ function count(row)
 function add(card)
 {
    say("");
-   if(total() >= limits.cards)
+   if(total() >= limits.cards || count(card.row) >= card.free)
    {
-      say("You can give " + limits.cards + " more cards today.");
-      return undefined;
-   }
-   if(count(card.row) >= card.free)
-   {
-      say(card.free == 0 ? "You lent that card out." : "You have no more copies of it to give.");
+      GD.call("playSE", ["SE_CANCEL"]);
+      say(total() >= limits.cards ? "You can give at most " + limits.cards + " cards today."
+         : card.free == 0 ? "You lent that card out." : "You have no more copies of it to give.");
       return undefined;
    }
    GD.call("playSE", ["SE_CURSOR"]);
@@ -341,15 +403,16 @@ function add(card)
       }
    }
    chosen.push({row: card.row, name: card.name, count: 1});
+   chosenFirst = chosen.length;
    fill();
    marks();
 }
 function say(text)
 {
-   sheet.panel.said.text = text;
+   setText(sheet.said, 15, RED, escapeHtml(text));
 }
 
-// ---- The collection, a page at a time.
+// ---- The collection, a page at a time; its scroll bar goes from page to page.
 function load()
 {
    GD.call("YO3PresentCards", [query, page]);
@@ -360,7 +423,7 @@ screen.cards = function(text)
    {
       return undefined;
    }
-   var grid = sheet.panel.createEmptyMovieClip("grid", 4);
+   var grid = sheet.createEmptyMovieClip("grid", 64);
    if(text.length == 0)
    {
       say("The server doesn't answer. Try again.");
@@ -371,20 +434,26 @@ screen.cards = function(text)
       say(text.substr(1));
       return undefined;
    }
-   var lines = text.split("\n");
+   var rows = text.split("\n");
    var n = 0;
-   for(var i = 0; i < lines.length; i++)
+   for(var i = 0; i < rows.length; i++)
    {
-      var f = lines[i].split("|");
+      var f = rows[i].split("|");
       if(f[0] == "me")
       {
          limits = {bp: Number(f[1]), cards: Number(f[2]), dayBp: Number(f[3])};
+         // Spent elsewhere since: the amount follows.
+         bp = Math.min(bp, mostBp());
       }
       else if(f[0] == "page")
       {
          page = Number(f[1]);
          pages = Number(f[2]);
-         sheet.panel.pages.text = Number(f[3]) == 0 ? "No card of yours is named so." : "Page " + (page + 1) + " of " + pages + " (" + f[3] + " cards)";
+         setText(sheet.found, 14, "#444444", Number(f[3]) == 1 ? "1 card" : f[3] + " cards", "right");
+         if(Number(f[3]) == 0)
+         {
+            dialogText(grid, "none", 90, sheet.x0 + 14, sheet.y0 + 220, COLS * CELL_W, 24, 15, "#444444", "You have no such card.", "center");
+         }
       }
       else if(f[0] == "card" && n < PAGE)
       {
@@ -392,33 +461,53 @@ screen.cards = function(text)
          n++;
       }
    }
-   sheet.panel.prev._alpha = page > 0 ? 100 : 40;
-   sheet.panel.next._alpha = page < pages - 1 ? 100 : 40;
+   if(sheet.pages != pages || sheet.asked != query)
+   {
+      sheet.pages = pages;
+      sheet.asked = query;
+      sheet.bar.removeMovieClip();
+      if(pages > 1)
+      {
+         gameScroll(sheet, "bar", 80, sheet.x0 + 14 + COLS * CELL_W + 4, sheet.y0 + 46, ROWS * CELL_H - 2, pages, 1, page, function(first)
+         {
+            page = first;
+            still = 4;
+         });
+      }
+   }
    fill();
    marks();
 };
 function cell(grid, n, card)
 {
    var c = grid.createEmptyMovieClip("card" + n, n + 1);
-   c._x = 20 + (n % COLS) * 89;
-   c._y = 84 + Math.floor(n / COLS) * 142;
+   c._x = sheet.x0 + 14 + (n % COLS) * CELL_W;
+   c._y = sheet.y0 + 46 + Math.floor(n / COLS) * CELL_H;
    c.card = card;
-   box(c, 0, 0, 80, 116, [0x3A4256, 0x222838], 0x101522);
-   var pic = c.createEmptyMovieClip("pic", 1);
-   pic._xscale = pic._yscale = 40;
+   var edge = c.createEmptyMovieClip("edge", 1);
+   var paint = function(over)
+   {
+      edge.clear();
+      rect(edge, 0, 0, 78, 111, over ? 0x2A8FF4 : 0x222838, 100);
+   };
+   paint(false);
+   var pic = c.createEmptyMovieClip("pic", 2);
+   pic._x = pic._y = 2;
+   pic._xscale = pic._yscale = 37;
    pic.createEmptyMovieClip("face", 1).loadMovie("../card/" + card.cid + "_" + card.art + ".png");
-   var t = field(c, "count", 3, 0, 117, 80, 14, INK, "center");
-   t.text = "x" + card.owned;
+   dialogText(c, "count", 3, 0, 110, 78, 20, 13, "#000000", "x" + card.owned, "center");
    if(card.free == 0)
    {
       c._alpha = 45;
    }
    c.onRollOver = function()
    {
+      paint(true);
       GD.call("setHelpText", [card.name + (card.free < card.owned ? " (" + (card.owned - card.free) + " lent out)" : "")]);
    };
    c.onRollOut = c.onReleaseOutside = function()
    {
+      paint(false);
       GD.call("setHelpText", [""]);
    };
    c.onRelease = function()
@@ -426,20 +515,26 @@ function cell(grid, n, card)
       add(card);
    };
 }
-// How many of each card shown are in the present.
+// How many of each card shown are in the present: the game's small octagon with the number, at the card's corner.
 function marks()
 {
-   var grid = sheet.panel.grid;
    for(var i = 0; i < PAGE; i++)
    {
-      var c = grid["card" + i];
+      var c = sheet.grid["card" + i];
       if(c == undefined)
       {
          return undefined;
       }
+      c.badge.removeMovieClip();
       var n = count(c.card.row);
-      c.count.text = n > 0 ? "x" + c.card.owned + " (" + n + ")" : "x" + c.card.owned;
-      c.count.textColor = n > 0 ? 0x1C50C0 : INK;
+      if(n > 0)
+      {
+         var b = c.createEmptyMovieClip("badge", 4);
+         b._x = 52;
+         b._y = 2;
+         piece(b, "sign", 1, 0, 0).gotoAndStop(2);
+         dialogText(b, "n", 2, 0, 0, 24, 20, 13, "#FFFFFF", "<b>" + n + "</b>", "center");
+      }
    }
 }
 
@@ -447,12 +542,16 @@ function marks()
 function ask(check)
 {
    say("");
+   if(check == 1)
+   {
+      GD.call("playSE", ["SE_CURSOR"]);
+   }
    var parts = [];
    for(var i = 0; i < chosen.length; i++)
    {
       parts.push(chosen[i].row + ":" + chosen[i].count);
    }
-   GD.call("YO3PresentSend", [check, request, to, parts.join(","), bp, sheet.panel.message.text]);
+   GD.call("YO3PresentSend", [check, request, to, parts.join(","), bp, sheet.message.text]);
 }
 screen.answer = function(text)
 {
@@ -460,17 +559,16 @@ screen.answer = function(text)
    {
       return undefined;
    }
+   kit.yo3Ask.removeMovieClip();
    if(text.length == 0)
    {
       // Sent or not, nobody can say from here: the same request sent again is given once.
-      sheet.over.removeMovieClip();
       say("The server didn't answer. Press Send again: your present is given only once.");
       return undefined;
    }
    var kind = text.charAt(0);
    if(kind == "!")
    {
-      sheet.over.removeMovieClip();
       say(text.substr(1));
       return undefined;
    }
@@ -478,33 +576,21 @@ screen.answer = function(text)
 };
 function over(text, asking)
 {
-   var o = sheet.createEmptyMovieClip("over", 5);
-   o.beginFill(0, 40);
-   o.moveTo(X, Y);
-   o.lineTo(X + W, Y);
-   o.lineTo(X + W, Y + H);
-   o.lineTo(X, Y + H);
-   o.endFill();
-   o.onRelease = function() {};
-   o.useHandCursor = false;
-   var d = sheet.createEmptyMovieClip("dialog", 6);
-   d._x = 262;
-   d._y = Y + 150;
-   box(d, 0, 0, 500, 230, [0xF6F7F9, 0xC9CED6], 0x2A3140);
-   var t = field(d, "words", 1, 24, 24, 452, 16, INK, "center", 7);
-   t.text = text;
-   function done()
+   var done = function()
    {
-      d.removeMovieClip();
-      o.removeMovieClip();
-   }
-   if(asking)
+      GD.call("playSE", ["SE_CURSOR"]);
+      kit.yo3Ask.removeMovieClip();
+   };
+   var end = function()
    {
-      button(d, "yes", 2, 80, 180, 150, 34, "Send", function() { done(); ask(0); });
-      button(d, "no", 3, 270, 180, 150, 34, "Back", done);
-   }
-   else
-   {
-      button(d, "ok", 2, 175, 180, 150, 34, "OK", function() { done(); closeAll(); });
-   }
+      done();
+      leave();
+   };
+   // As high as its text: twenty names take ten lines.
+   var hh = Math.max(110, Math.min(300, 50 + 20 * Math.ceil(text.length / 44)));
+   var note = openDialog(kit, "yo3Ask", 2, "Send a Present", 440, hh, asking
+      ? [{label: "Send", act: function() { GD.call("playSE", ["SE_DECIDE"]); kit.yo3Ask.removeMovieClip(); ask(0); }}, {label: "Back", act: done}]
+      : [{label: "OK", act: end}], asking ? done : end);
+   var t = dialogText(note, "words", 60, note.x0 + 14, note.y0 + 8, 412, hh - 12, 16, "#000000", escapeHtml(text).split("\n").join("<br>"), "center");
+   t._y = note.y0 + Math.max(6, (hh - t.textHeight) / 2 - 2);
 }
