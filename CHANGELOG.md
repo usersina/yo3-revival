@@ -13,6 +13,18 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **NPCs take a win that is on the field.** One with a monster that can attack directly (Jinzo #7, Spell Striker) sent its
+  strongest monster into yours instead, even when the direct attack ended the duel.
+- **NPCs keep Scapegoat for when they need it.** They counted each Token as a whole card, so Scapegoat went off at the first
+  chance, and they could not Summon that turn.
+- **NPCs hold their Traps and Quick-Play Spells.** They used to activate whatever helped a little in your Draw Phase (Metal
+  Reflect Slime, Book of Moon, Ring of Destruction). Now they wait for your attack or the end of your turn when that is as good,
+  and they Set the Trap that would stop your attack first.
+- **NPCs no longer waste cards on themselves.** With nothing on your field, Kaiba used Shrink on his own monster and Heavy
+  Storm on his own Set cards. They keep such cards until you give them a target.
+
 ## v0.1.76 (2026-12-25)
 
 - **The Linux launcher opens on more systems**: Ubuntu 22.04 and 24.04, Debian 12, Linux Mint 21 and later. It used to close

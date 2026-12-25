@@ -175,15 +175,19 @@ fn battle(m: &Json, me: u8, board: &Board) -> Json {
     let opponent = &board.sides[1 - me as usize];
     let attacks = list(m, "attacks");
     let atk_of = |a: &Json| board.sides[me as usize].monster(u(&a["sequence"]) as u8).map_or(0, |m| m.atk);
+    // A monster that attacks directly past the opponent's monsters (Jinzo #7, Spell Striker) always has something to hit.
+    let direct_hit = |a: &Json| a["can_direct"] == true && (opponent.monsters.is_empty() || atk_of(a) > 0);
     let pays = |a: &Json| {
-        opponent.monsters.is_empty() && a["can_direct"] == true || attack_target(atk_of(a), &opponent.monsters, board.style.aggression).is_some()
+        direct_hit(a) || attack_target(atk_of(a), &opponent.monsters, board.style.aggression).is_some()
     };
     let backrow = opponent.spells.iter().any(|s| !s.faceup && s.kind.is_none());
     let mut order: Vec<usize> = (0..attacks.len()).filter(|&i| pays(&attacks[i])).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(atk_of(&attacks[i])));
-    // Lethal now: no bait, everything goes in.
-    let direct: i32 = order.iter().filter(|&&i| attacks[i]["can_direct"] == true && opponent.monsters.is_empty()).map(|&i| atk_of(&attacks[i])).sum();
-    if board.style.bait && backrow && direct < opponent.lp {
+    // Lethal now: no bait, everything goes in, the ones that get past its monsters first.
+    let direct: i32 = order.iter().filter(|&&i| direct_hit(&attacks[i])).map(|&i| atk_of(&attacks[i])).sum();
+    if direct >= opponent.lp {
+        order.sort_by_key(|&i| !direct_hit(&attacks[i]));
+    } else if board.style.bait && backrow {
         order.reverse();
     }
     if let Some(&i) = order.first() {
@@ -215,10 +219,13 @@ pub fn in_copy(m: &Json, me: u8, board: &Board, hint: Option<u64>) -> Json {
         {
             return Response::IdleCmd { action: idle::SPSUMMON, index: Some(i) }.json();
         }
+        // A Quick-Play Spell or Trap waits for its moment (tried on its own, `Line::hold`). Activated here for want of anything
+        // better, Shrink went on the bot's own Blue-Eyes, and wasting it beforehand looked like a gain.
         let activates = list(m, "activates");
-        if list(m, "summons").is_empty() && !activates.is_empty() {
-            let piece = activates.iter().position(|c| k.is_piece(code(c)) || k.is_boss(code(c)));
-            let i = if board.style.plain_copies { 0 } else { piece.unwrap_or(0) };
+        let usable: Vec<usize> = (0..activates.len()).filter(|&i| !board.style.patient || !board.can_wait(code(&activates[i]))).collect();
+        if list(m, "summons").is_empty() && !usable.is_empty() {
+            let piece = usable.iter().copied().find(|&i| k.is_piece(code(&activates[i])) || k.is_boss(code(&activates[i])));
+            let i = if board.style.plain_copies { usable[0] } else { piece.unwrap_or(usable[0]) };
             return Response::IdleCmd { action: idle::ACTIVATE, index: Some(i) }.json();
         }
     }
@@ -274,7 +281,7 @@ mod tests {
             return None; // engine/fetch.sh not run
         }
         let cards = crate::cards::Cards::open(&vendor).expect("the card data");
-        let skull = Monster { seq: 0, code: SUMMONED_SKULL, faceup: true, attack_pos: true, atk: 2500, def: 1200, known: true, flip_set: false };
+        let skull = Monster { seq: 0, code: SUMMONED_SKULL, faceup: true, attack_pos: true, atk: 2500, def: 1200, known: true, flip_set: false, token: false };
         let them = Side { lp: 8000, hand: 5, deck: 30, monsters: vec![skull], ..Side::default() };
         let me = Side { lp: 8000, hand: hand.len() as u32, deck: 30, own: hand.to_vec(), ..Side::default() };
         let board = Board::by_hand(1, [them, me], &cards.library, defense_summons);

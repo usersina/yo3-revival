@@ -27,6 +27,7 @@ const TYPE_MONSTER: i64 = 0x1;
 const TYPE_TRAP: i64 = 0x4;
 const TYPE_QUICKPLAY: i64 = 0x10000;
 const TYPE_FLIP: i64 = 0x200000;
+const TYPE_TOKEN: i64 = 0x4000;
 
 #[derive(Clone, Debug)]
 pub struct Monster {
@@ -41,6 +42,8 @@ pub struct Monster {
     pub known: bool,
     /// A Flip monster the bot knows, face down: its effect still to come.
     pub flip_set: bool,
+    /// A Token: no card was spent on it and none is lost with it.
+    pub token: bool,
 }
 
 impl Monster {
@@ -54,6 +57,11 @@ impl Monster {
         } else {
             self.def.max(self.atk / 2).max(0)
         }
+    }
+
+    /// What losing it costs beside its strength: a card, or a Token.
+    fn card_worth(&self, w: &super::Weights) -> f64 {
+        if self.token { w.token } else { w.card }
     }
 }
 
@@ -86,9 +94,9 @@ impl Side {
         self.monsters.iter().find(|m| m.seq == seq)
     }
 
-    /// Cards in hand and on the field: what a player has to play with.
-    fn cards(&self) -> u32 {
-        self.hand + self.monsters.len() as u32 + self.spells.len() as u32
+    /// Cards in hand and on the field, in LP: what a player has to play with, a Token for less than a card.
+    fn cards(&self, w: &super::Weights) -> f64 {
+        w.card * (self.hand as usize + self.spells.len()) as f64 + self.monsters.iter().map(|m| m.card_worth(w)).sum::<f64>()
     }
 }
 
@@ -142,6 +150,7 @@ impl Board {
                     def: if known { card.get(decode::QUERY_DEFENSE).unwrap_or(0) as i32 } else { 0 },
                     known,
                     flip_set: known && !faceup && card.get(decode::QUERY_CODE).is_some_and(|code| is_flip(library, code)),
+                    token: known && card.get(decode::QUERY_CODE).is_some_and(|code| library.row(code).is_some_and(|r| r[0] & TYPE_TOKEN != 0)),
                 });
             }
             let szone = decode::query_location(&duel.query_location(decode::QUERY_CODE | decode::QUERY_POSITION | QUERY_TYPE, t, LOCATION_SZONE))
@@ -182,6 +191,11 @@ impl Board {
     /// Whether the card has a Flip effect (it works only when the card is Set and flipped face up).
     pub fn is_flip(&self, code: u32) -> bool {
         is_flip(&self.library, code)
+    }
+
+    /// Whether the card can be activated on the opponent's turn too: a Quick-Play Spell or a Trap.
+    pub fn can_wait(&self, code: u32) -> bool {
+        self.library.row(code).is_some_and(|r| r[0] & TYPE_MONSTER == 0 && r[0] & (TYPE_TRAP | TYPE_QUICKPLAY) != 0)
     }
 
     /// Whether the monster would destroy itself on arrival (#103): a "Malefic" monster with no face-up Field Spell on the
@@ -231,7 +245,7 @@ impl Board {
         // An aggressive style values the opponent's LP more: it trades its own for damage.
         let mut v = me.lp as f64 - (1.0 + 0.3 * self.style.aggression) * them.lp as f64;
         let w = &self.style.weights;
-        v += w.card * (me.cards() as f64 - them.cards() as f64);
+        v += me.cards(w) - them.cards(w);
         let strength = |s: &Side| s.monsters.iter().map(|m| m.worth() as f64).sum::<f64>();
         v += w.strength * (strength(me) - strength(them));
         // Looking through the opponent's turn already plays its next battle out; what is left is the one after.
@@ -282,7 +296,7 @@ pub fn exposure(me: &Side, them: &Side, w: &super::Weights) -> f64 {
             .map(|(i, _)| i);
         if let Some(i) = beaten {
             let m = mine.remove(i);
-            cost += w.card + w.strength * m.worth() as f64 + if m.attack_pos { (atk - m.atk) as f64 } else { 0.0 };
+            cost += m.card_worth(w) + w.strength * m.worth() as f64 + if m.attack_pos { (atk - m.atk) as f64 } else { 0.0 };
         }
     }
     cost

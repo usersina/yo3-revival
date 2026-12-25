@@ -777,9 +777,17 @@ How it is built (`crates/yo3-engine/src/bot`):
 - **Characters** (`crates/yo3-server/src/npc_characters.json`): one record per NPC with its numbers, skills, brain and
   game plan (`"plan": {"bosses": [names], "pieces": [names]}`, for what scripts don't say: an Earthbound Immortal's
   Field Spell), and a note on how a change was measured.
-- **Switches to measure by**, in a style: `"knowledge": false` (no deck knowledge), `"plain_copies": true` (the copies
+- **Holding a card** (`Line::hold`, `bot/mod.rs`): at a chain window each card it could activate is also tried held, activated
+  in the copy when the opponent attacks or in its End Phase, and "don't chain" counts as the best of those. Without it, not
+  now meant never, and a Set card went off in the first window it gained anything. A card it could Set is tried sprung the
+  same way. A Token counts 250 LP (`weights.token`), a card 700.
+- **Keeping a card** (`Line::quiet`): the rules a copy plays by (`policy.rs`) activate what they can in the bot's Main
+  Phases, except Quick-Play Spells and Traps, which wait. So each option is tried a second time with nothing more activated
+  after it, and counts as the better of the two: otherwise Heavy Storm goes off in every line and keeping it is never judged.
+  These lines run last, so a short thinking time drops them first.
+- **Switches to measure by**, in a style: `"patient": false` (no held cards), `"springs": false` (no Set card sprung), `"quiet": false` (no line that activates nothing more), `"knowledge": false` (no deck knowledge), `"plain_copies": true` (the copies
   play the first card offered), `"bait": false` (the strongest attacker first even into unknown Set cards), and the
-  `weights` (`boss`, `piece` among them). For example `YO3_ARENA_THEIRS_STYLE='{"knowledge":false}'` plays this build
+  `weights` (`boss`, `piece`, `token` among them). For example `YO3_ARENA_THEIRS_STYLE='{"knowledge":false}'` plays this build
   against itself without knowledge.
 
 A change to the bot is measured in **the arena** (`tests/bot_arena.rs`): this build's bot against another engine
@@ -805,6 +813,11 @@ copies (5 changed, 2 won and 3 lost), a fair guess that the opponent summons a 1
 (none changed), the bot's own attacks tried in copies when nothing of the opponent's is face down (1 changed), and,
 before them, three-action lines at an idle prompt (none changed). With the NPC decks, the decks and draws decide most
 duels between bots this close; a skill change needs a reported situation as a scenario test, or hundreds of duels.
+
+The arena's two decks differ, so nearly every deal goes to the better one (146 of 150 on 2026-12-25). To compare two styles
+of this build, `YO3_BENCH_PLAY=bot` in `tests/npc_minds_bench.rs` plays the same deck on both seats, with `YO3_BENCH_STYLE`
+and `YO3_BENCH_RIVAL_STYLE`: there `{"reach":"action"}` loses 12–41. Deeper lines won 31–23 there once and came out even on
+fresh deals ([the record](history.md#2026-12-25--how-smart-are-the-npcs-the-bot-against-ai-mode)).
 
 Protocol and UI monkeys are documented in the
 [working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md#commands).

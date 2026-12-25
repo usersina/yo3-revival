@@ -1277,6 +1277,7 @@ mod tests {
     const KURIBOH: u32 = 4064;
     const SPAWN_MONSTER: u64 = 4;
     const SPAWN_HAND: u64 = 2;
+    const SPAWN_SZONE: u64 = 8;
 
     /// Issue #103: Paradox Special Summoned his Malefics one by one with no Field Spell out, each destroyed at once ("If
     /// there is no face-up Field Spell on the field, destroy this card"). The bot keeps a Malefic in hand then, and summons
@@ -1287,7 +1288,6 @@ mod tests {
         const MALEFIC_BLUE_EYES: u32 = 8864;
         const MYSTIC_PLASMA_ZONE: u32 = 4937;
         const MALEFIC_CODE: u64 = 9433350;
-        const SPAWN_SZONE: u64 = 8;
         let mut bot_deck = vec![KURIBOH; 40];
         bot_deck[0] = MALEFIC_BLUE_EYES;
         bot_deck[4] = CELTIC_GUARDIAN;
@@ -1332,6 +1332,181 @@ mod tests {
             let (_, won) = bot_scenario(&vendor, 1000, [&[KURIBOH; 40], &[CELTIC_GUARDIAN; 40]], &field, style.clone());
             assert!(won, "the bot ({style}) attacks for the win");
         }
+    }
+
+    #[test]
+    fn the_bot_attacks_directly_past_a_stronger_monster_for_the_win() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // 500 LP each; Jinzo #7 (500, attacks directly) and Celtic Guardian face Summoned Skull: only the direct attack wins.
+        // In AI benchmark duels the bot sent its strongest into a monster with the win on the field.
+        const JINZO_7: u32 = 4428;
+        let field = [
+            json!({ "player": 1, "location": SPAWN_MONSTER, "position": 1, "cid": JINZO_7 }),
+            json!({ "player": 1, "location": SPAWN_MONSTER, "position": 1, "cid": CELTIC_GUARDIAN }),
+            json!({ "player": 0, "location": SPAWN_MONSTER, "position": 1, "cid": SUMMONED_SKULL }),
+        ];
+        let (mut wall, mut deck) = (vec![KURIBOH; 40], vec![CELTIC_GUARDIAN; 40]);
+        (wall[0], deck[0]) = (SUMMONED_SKULL, JINZO_7);
+        let (teams, won) = bot_scenario(&vendor, 500, [&wall, &deck], &field, json!(null));
+        assert!(won, "the bot attacks directly for the win: {teams}");
+    }
+
+    /// The phases in which the bot (team 1) activated a card during team 0's first turn, its Set cards `set` (Konami ids)
+    /// ready and team 0 only ending its turn.
+    fn activated_in(vendor: &std::path::Path, set: &[u32], style: &Json) -> Vec<u64> {
+        let mut session = Session::new(Cards::open(vendor).expect("the card data"));
+        let mut deck = vec![KURIBOH; 40];
+        deck[..set.len()].copy_from_slice(set);
+        let field: Vec<Json> = set.iter().map(|cid| json!({ "player": 1, "location": SPAWN_SZONE, "position": 10, "cid": cid })).collect();
+        let decks = json!([{ "main": vec![CELTIC_GUARDIAN; 40], "extra": [] }, { "main": deck, "extra": [] }]);
+        let new = json!({ "op": "new", "seed": 11, "lp": 8000, "decks": decks, "names": {}, "field": field });
+        let mut answer: Json = serde_json::from_str(&session.handle(&new.to_string())).unwrap();
+        let (mut phase, mut activated) = (0, vec![]);
+        for _ in 0..200 {
+            assert_eq!(answer["errors"], json!([]), "{answer}");
+            let messages = answer["messages"].as_array().cloned().unwrap_or_default();
+            for m in &messages {
+                if m["type"] == msg::NEW_TURN && m["player"] == 1 {
+                    return activated;
+                }
+                if m["type"] == msg::NEW_PHASE {
+                    phase = m["phase"].as_u64().unwrap();
+                }
+                if m["type"] == msg::CHAINING {
+                    activated.push(phase);
+                }
+            }
+            let prompt = messages.last().cloned().unwrap_or_default();
+            let response = if prompt["player"] == 1 {
+                let thought: Json = serde_json::from_str(&session.handle(&json!({ "op": "think", "style": style }).to_string())).unwrap();
+                thought["response"].clone()
+            } else if prompt["type"] == msg::SELECT_IDLECMD {
+                yo3_ocg::Response::IdleCmd { action: yo3_ocg::idle::TO_EP, index: None }.json()
+            } else {
+                crate::bot::policy::passive(&prompt)
+            };
+            answer = serde_json::from_str(&session.handle(&json!({ "op": "respond", "response": response }).to_string())).unwrap();
+        }
+        panic!("team 0's turn never ended");
+    }
+
+    #[test]
+    fn the_bot_holds_a_set_card_until_an_attack_or_the_end_of_the_turn() {
+        let Some(vendor) = fetched_vendor() else { return };
+        const METAL_REFLECT_SLIME: u32 = 5686;
+        const SCAPEGOAT: u32 = 4818;
+        const END_PHASE: u64 = 0x200;
+        // Nothing attacks and nothing is in the way: "don't activate now" counted as never using the card, so it went off
+        // in the first window (the opponent's Draw Phase), before the opponent had shown anything.
+        for card in [METAL_REFLECT_SLIME, SCAPEGOAT] {
+            assert_eq!(activated_in(&vendor, &[card], &json!({ "patient": false }))[0], 1, "the bot without patience: at once ({card})");
+            let phases = activated_in(&vendor, &[card], &json!(null));
+            assert!(phases.iter().all(|&p| p == END_PHASE), "held to the End Phase ({card}): {phases:?}");
+        }
+    }
+
+    /// The first card (passcode) the bot (team 1) Sets in its Spell & Trap Zones on its first turn, team 0 only ending its own.
+    fn first_set(vendor: &std::path::Path, decks: [&[u32]; 2], field: &[Json], style: Json) -> Option<u64> {
+        let mut session = Session::new(Cards::open(vendor).expect("the card data"));
+        let decks: Vec<Json> = decks.iter().map(|d| json!({ "main": d, "extra": [] })).collect();
+        let new = json!({ "op": "new", "seed": 11, "lp": 8000, "decks": decks, "names": {}, "field": field });
+        let mut answer: Json = serde_json::from_str(&session.handle(&new.to_string())).unwrap();
+        for _ in 0..200 {
+            assert_eq!(answer["errors"], json!([]), "{answer}");
+            let prompt = answer["messages"].as_array().and_then(|m| m.last().cloned()).unwrap_or_default();
+            let response = if prompt["player"] == 1 {
+                let thought: Json = serde_json::from_str(&session.handle(&json!({ "op": "think", "style": style }).to_string())).unwrap();
+                let r = thought["response"].clone();
+                if prompt["type"] == msg::SELECT_IDLECMD {
+                    if r["action"] == yo3_ocg::idle::SPELL_SET {
+                        return prompt["spell_sets"][r["index"].as_u64()? as usize]["code"].as_u64();
+                    }
+                    if r["action"] == yo3_ocg::idle::TO_EP || r["action"] == yo3_ocg::idle::TO_BP {
+                        return None;
+                    }
+                }
+                r
+            } else if prompt["type"] == msg::SELECT_IDLECMD {
+                yo3_ocg::Response::IdleCmd { action: yo3_ocg::idle::TO_EP, index: None }.json()
+            } else {
+                crate::bot::policy::passive(&prompt)
+            };
+            answer = serde_json::from_str(&session.handle(&json!({ "op": "respond", "response": response }).to_string())).unwrap();
+        }
+        None
+    }
+
+    #[test]
+    fn the_bot_sets_the_trap_that_stops_the_attack() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Facing Summoned Skull with nothing on its field, Sakuretsu Armor and Dust Tornado in hand
+        // (and Blue-Eyes it can't Summon): Sakuretsu Armor stops the attack. Every Set Trap counted the same, so the first offered was Set.
+        const SAKURETSU_ARMOR: u32 = 5799;
+        const DUST_TORNADO: u32 = 4988;
+        let (mut wall, mut deck) = (vec![KURIBOH; 40], vec![BLUE_EYES; 40]);
+        wall[0] = SUMMONED_SKULL;
+        deck[..2].copy_from_slice(&[DUST_TORNADO, SAKURETSU_ARMOR]);
+        let field = [
+            json!({ "player": 0, "location": SPAWN_MONSTER, "position": 1, "cid": SUMMONED_SKULL }),
+            json!({ "player": 1, "location": SPAWN_HAND, "position": 10, "cid": SAKURETSU_ARMOR }),
+            json!({ "player": 1, "location": SPAWN_HAND, "position": 10, "cid": DUST_TORNADO }),
+        ];
+        let first = |style: Json| first_set(&vendor, [&wall, &deck], &field, style);
+        let cards = Cards::open(&vendor).unwrap();
+        assert_eq!(first(json!(null)), cards.passcode(SAKURETSU_ARMOR).map(u64::from), "Sakuretsu Armor Set first");
+        assert_eq!(first(json!({ "springs": false })), cards.passcode(DUST_TORNADO).map(u64::from), "without springing them: the first offered");
+    }
+
+    #[test]
+    fn the_bot_does_not_waste_its_quick_play_spells_on_its_own_cards() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Live, 2026-12-25: with nothing on the opponent's field, Kaiba used Shrink on his own Metal Reflect Slime and then
+        // Mystical Space Typhoon on his own Shrink. The copies would have used Shrink on his Blue-Eyes later that turn.
+        const SHRINK: u32 = 5355;
+        const MYSTICAL_SPACE_TYPHOON: u32 = 4909;
+        let mut deck = vec![BLUE_EYES; 40];
+        (deck[0], deck[1]) = (SHRINK, MYSTICAL_SPACE_TYPHOON);
+        let set = |cid: u32| json!({ "player": 1, "location": SPAWN_SZONE, "position": 10, "cid": cid });
+        let field = [json!({ "player": 1, "location": SPAWN_MONSTER, "position": 1, "cid": BLUE_EYES }), set(SHRINK), set(MYSTICAL_SPACE_TYPHOON)];
+        let kaiba = json!({ "aggression": 0.9, "caution": 0.0 });
+        let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &deck], &field, kaiba);
+        assert_eq!(codes(&teams, 1, "grave"), Vec::<u64>::new(), "nothing wasted: {}", teams[1]);
+        assert_eq!(teams[0]["lp"], 5000, "Blue-Eyes attacked at full strength: {}", teams[0]);
+    }
+
+    #[test]
+    fn the_bot_keeps_heavy_storm_while_only_its_own_cards_are_set() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Live, 2026-12-25: Kaiba's Heavy Storm destroyed his own three Set cards, nothing of the opponent's on the field.
+        // He could Set one more: every line fired the Storm sooner or later, and firing it first kept that one.
+        const HEAVY_STORM: u32 = 4891;
+        const SAKURETSU_ARMOR: u32 = 5799;
+        let mut deck = vec![BLUE_EYES; 40];
+        deck[..4].copy_from_slice(&[HEAVY_STORM, SAKURETSU_ARMOR, SAKURETSU_ARMOR, SAKURETSU_ARMOR]);
+        let put = |location: u64, position: u64, cid: u32| json!({ "player": 1, "location": location, "position": position, "cid": cid });
+        let field = [put(SPAWN_MONSTER, 1, BLUE_EYES), put(SPAWN_SZONE, 10, SAKURETSU_ARMOR), put(SPAWN_SZONE, 10, SAKURETSU_ARMOR),
+            put(SPAWN_HAND, 10, HEAVY_STORM), put(SPAWN_HAND, 10, SAKURETSU_ARMOR)];
+        let armor = Cards::open(&vendor).unwrap().passcode(SAKURETSU_ARMOR).map(u64::from).unwrap();
+        for (style, lost) in [(json!({ "aggression": 0.9 }), 0), (json!({ "aggression": 0.9, "quiet": false }), 2)] {
+            let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &deck], &field, style.clone());
+            let grave = codes(&teams, 1, "grave");
+            assert_eq!(grave.iter().filter(|c| **c == armor).count(), lost, "{style}: {grave:?}");
+        }
+    }
+
+    #[test]
+    fn the_bot_keeps_scapegoat_for_when_it_needs_it() {
+        let Some(vendor) = fetched_vendor() else { return };
+        // Vorse Raider and Scapegoat in hand, both fields empty. Four Tokens counted as four cards: the bot activated
+        // Scapegoat at once, and could not Summon that turn.
+        const VORSE_RAIDER: u32 = 5004;
+        const SCAPEGOAT: u32 = 4818;
+        let mut deck = vec![KURIBOH; 40];
+        (deck[0], deck[1]) = (VORSE_RAIDER, SCAPEGOAT);
+        let hand = [VORSE_RAIDER, SCAPEGOAT].map(|cid| json!({ "player": 1, "location": SPAWN_HAND, "position": 10, "cid": cid }));
+        let (teams, _) = bot_scenario(&vendor, 8000, [&[KURIBOH; 40], &deck], &hand, json!(null));
+        let vorse = Cards::open(&vendor).unwrap().passcode(VORSE_RAIDER).unwrap() as u64;
+        assert_eq!(codes(&teams, 1, "mzone"), [vorse], "Vorse Raider Summoned, no Tokens: {}", teams[1]);
     }
 
     #[test]

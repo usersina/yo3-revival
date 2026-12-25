@@ -38,6 +38,8 @@ const DUEL_NORMAL_SUMMON_FACEUP_DEF: u64 = 0x10_0000_0000;
 
 /// At most this many options are tried at one decision.
 const MAX_OPTIONS: usize = 16;
+/// Cards a chain window tries held for later ([`Line::hold`]).
+const MAX_HELD: usize = 6;
 /// The most promising actions of an idle prompt that are also tried with each follow-up action, and how many
 /// follow-ups each.
 const COMBO_FIRSTS: usize = 2;
@@ -104,6 +106,12 @@ pub struct Style {
     pub plain_copies: bool,
     /// Into unknown Set Spells and Traps its weakest useful attacker goes first (`policy::battle`; on by default).
     pub bait: bool,
+    /// A card it could activate now is also tried held, for the opponent's attack or End Phase ([`Line::hold`]; on by default).
+    pub patient: bool,
+    /// A Spell or Trap it could Set is also tried sprung on the opponent's turn ([`Line::hold`]; on by default).
+    pub springs: bool,
+    /// Each option is also tried with nothing more activated after it ([`Line::quiet`]; on by default).
+    pub quiet: bool,
 }
 
 /// The numbers a position is weighed by (`Board::value`), in LP. The defaults are the bot's; a style may name others
@@ -112,6 +120,9 @@ pub struct Style {
 pub struct Weights {
     /// A card in the hand or on the field.
     pub card: f64,
+    /// A Token on the field, less than a card: as much as one, four Sheep Tokens looked like four cards drawn and
+    /// Scapegoat went off at the first chance.
+    pub token: f64,
     /// Per point of a monster's strength on the field (its ATK in Attack Position, its DEF in Defense).
     pub strength: f64,
     /// Per LP the opponent's next battle after the look-ahead's horizon would cost.
@@ -131,7 +142,7 @@ pub struct Weights {
 
 impl Default for Weights {
     fn default() -> Weights {
-        Weights { card: 700.0, strength: 0.6, exposure: 0.2, trap_set: 60.0, spell_set: -100.0, flip_set: 700.0, margin: 30.0,
+        Weights { card: 700.0, token: 250.0, strength: 0.6, exposure: 0.2, trap_set: 60.0, spell_set: -100.0, flip_set: 700.0, margin: 30.0,
             boss: 800.0, piece: 250.0 }
     }
 }
@@ -140,7 +151,7 @@ impl Weights {
     /// The defaults, with each number `v` names instead.
     pub fn from_json(v: &Json) -> Weights {
         let mut w = Weights::default();
-        for (key, field) in [("card", &mut w.card), ("strength", &mut w.strength), ("exposure", &mut w.exposure),
+        for (key, field) in [("card", &mut w.card), ("token", &mut w.token), ("strength", &mut w.strength), ("exposure", &mut w.exposure),
             ("trap_set", &mut w.trap_set), ("spell_set", &mut w.spell_set), ("flip_set", &mut w.flip_set), ("margin", &mut w.margin), ("boss", &mut w.boss), ("piece", &mut w.piece)]
         {
             if let Some(x) = v[key].as_f64().filter(|x| x.is_finite()) {
@@ -159,7 +170,7 @@ impl Default for Style {
 
 impl Style {
     /// From the think request's `style` ({"aggression", "caution", "sees", "reach": "action"|"turn", "brain", "weights",
-    /// "depth", "firsts", "plain_copies", "bait"; and "knowledge": false, "plan", which the session reads}).
+    /// "depth", "firsts", "plain_copies", "bait", "patient", "springs", "quiet"; and "knowledge": false, "plan", which the session reads}).
     pub fn from_json(v: &Json) -> Style {
         Style {
             aggression: v["aggression"].as_f64().unwrap_or(0.0).clamp(-1.0, 1.0),
@@ -172,11 +183,15 @@ impl Style {
             brain: brain::by_name(v["brain"].as_str().unwrap_or_default()).name(),
             plain_copies: v["plain_copies"] == true,
             bait: v["bait"] != false,
+            patient: v["patient"] != false,
+            springs: v["springs"] != false,
+            quiet: v["quiet"] != false,
         }
     }
 }
 
 const POSITION_FACEDOWN_DEFENSE: u32 = 0x8;
+const PHASE_END: u64 = 0x200;
 
 /// How a duel began: what `new` gave the core, in order.
 #[derive(Clone, Default)]
@@ -420,6 +435,25 @@ fn options(m: &Json, board: &Board, hint: Option<u64>) -> Option<Vec<Json>> {
     (out.len() > 1).then_some(out)
 }
 
+/// What a copy plays: `answers`, the first to the decision at hand and each further one to the bot's next idle prompt.
+#[derive(Clone)]
+struct Line {
+    answers: Vec<Json>,
+    /// A card (passcode) not activated now but held: the copy activates it when the opponent attacks, or in the
+    /// opponent's End Phase. Without such lines, not activating a card now was never using it, so whatever a Set card
+    /// would gain made the bot activate it in the first window, before the opponent had shown anything.
+    hold: Option<u64>,
+    /// After `answers` the copy activates nothing more in the bot's Main Phases. The rules there activate what they can, so
+    /// without such lines Heavy Storm went off in every line, and keeping it was never judged.
+    quiet: bool,
+}
+
+impl From<Vec<Json>> for Line {
+    fn from(answers: Vec<Json>) -> Line {
+        Line { answers, hold: None, quiet: false }
+    }
+}
+
 /// The decision at hand and what is needed to copy the duel.
 pub struct Thinker<'a> {
     pub library: &'a Arc<Library>,
@@ -507,9 +541,13 @@ impl Thinker<'_> {
 
     /// How the position looks to `me` after the answers `line` in a copy: the first answers the decision at hand,
     /// each further one the bot's next idle prompt. The copy plays on until [`Style::reach`] says to judge it.
-    fn try_line(&self, line: &[Json], me: u8, hidden: &Hidden) -> f64 {
+    fn try_line(&self, line: &Line, me: u8, hidden: &Hidden) -> f64 {
         let Some(mut duel) = self.copy() else { return f64::NEG_INFINITY };
+        let Line { answers: line, mut hold, quiet } = line.clone();
         duel.respond(&crate::encode::response(&line[0]));
+        // The moment a held card waits for: the opponent attacks, or its End Phase comes (the turn's player is known from
+        // the next turn on: until then any End Phase will do).
+        let (mut mine, mut now) = (false, false);
         let mut next = 1;
         let mut hint = None;
         let cutoff = self.deadline + GRACE;
@@ -525,6 +563,12 @@ impl Thinker<'_> {
             for m in &messages {
                 if m["type"] == msg::HINT && m["hint_type"] == hint::SELECTMSG && m["player"] == me {
                     hint = m["hint"].as_u64();
+                }
+                match m["type"].as_u64().unwrap_or(0) {
+                    msg::NEW_TURN => mine = m["player"] == me,
+                    msg::NEW_PHASE => now = !mine && m["phase"] == PHASE_END,
+                    msg::ATTACK => now = m["card"]["controller"] != me,
+                    _ => {}
                 }
             }
             let kind_of = |m: &Json| m["type"].as_u64().unwrap_or(0);
@@ -546,6 +590,15 @@ impl Thinker<'_> {
             let answer = if kind == msg::SELECT_IDLECMD && prompt["player"] == me && next < line.len() {
                 next += 1;
                 line[next - 1].clone()
+            } else if let Some(i) = hold.filter(|_| now && kind == msg::SELECT_CHAIN && prompt["player"] == me)
+                .and_then(|code| prompt["selects"].as_array().and_then(|s| s.iter().position(|c| c["code"] == code)))
+            {
+                hold = None;
+                Response::Chain(Some(i)).json()
+            } else if quiet && kind == msg::SELECT_IDLECMD && prompt["player"] == me {
+                let mut keeping = prompt.clone();
+                keeping["activates"] = json!([]);
+                self.copy_answer(&mut duel, &keeping, me, hidden, hint)
             } else {
                 self.copy_answer(&mut duel, prompt, me, hidden, hint)
             };
@@ -616,7 +669,7 @@ impl Thinker<'_> {
     }
 
     /// The lines' values, each tried in a copy, on threads of their own.
-    fn values(&self, lines: &[Vec<Json>], me: u8, hidden: &Hidden) -> Vec<f64> {
+    fn values(&self, lines: &[Line], me: u8, hidden: &Hidden) -> Vec<f64> {
         let threads = threads().min(lines.len().max(1));
         let mut values = vec![f64::NEG_INFINITY; lines.len()];
         std::thread::scope(|scope| {
@@ -645,14 +698,54 @@ impl Thinker<'_> {
         let idle = m["type"] == msg::SELECT_IDLECMD;
         let deep = idle && self.style.reach == Reach::Turn;
         let tried = if idle && !deep { &options[..options.len() - 1] } else { options };
-        let mut lines: Vec<Vec<Json>> = tried.iter().map(|o| vec![o.clone()]).collect();
+        let mut lines: Vec<Line> = tried.iter().map(|o| vec![o.clone()].into()).collect();
+        // Not activating anything now is worth what each card does held.
+        let held = if m["type"] == msg::SELECT_CHAIN && self.style.patient && self.style.reach == Reach::Turn {
+            let mut codes: Vec<u64> = m["selects"].as_array().into_iter().flatten().filter_map(|c| c["code"].as_u64()).collect();
+            codes.sort_unstable();
+            codes.dedup();
+            codes.truncate(MAX_HELD);
+            lines.extend(codes.iter().map(|&code| Line { answers: vec![options[0].clone()], hold: Some(code), quiet: false }));
+            codes.len()
+        } else {
+            0
+        };
         // Doing nothing more first: it is what every action must beat, so it is always tried.
         if deep {
             lines.rotate_right(1);
         }
+        // A card Set is worth what it does sprung on the opponent's turn: (its option, the line that springs it).
+        let mut sprung = vec![];
+        if deep && self.style.springs {
+            for (i, o) in tried.iter().enumerate().filter(|(_, o)| o["action"] == idle::SPELL_SET) {
+                let code = o["index"].as_u64().and_then(|k| m["spell_sets"][k as usize]["code"].as_u64());
+                if code.is_some() && sprung.len() < MAX_HELD {
+                    sprung.push(i);
+                    lines.push(Line { answers: vec![o.clone()], hold: code, quiet: false });
+                }
+            }
+        }
+        // Each option again with nothing more activated after it, last: under time pressure these go first.
+        let quiet = if self.style.quiet && self.style.reach == Reach::Turn {
+            let again: Vec<Line> = lines[..tried.len()].iter().map(|l| Line { quiet: true, ..l.clone() }).collect();
+            lines.extend(again);
+            tried.len()
+        } else {
+            0
+        };
         let mut values = self.values(&lines, me, hidden);
+        for (i, v) in values.split_off(values.len() - quiet).into_iter().enumerate() {
+            values[i] = values[i].max(v);
+        }
+        let sprung_values = values.split_off(values.len() - sprung.len());
+        for v in values.split_off(values.len() - held) {
+            values[0] = values[0].max(v);
+        }
         if deep {
             values.rotate_left(1);
+            for (&i, v) in sprung.iter().zip(sprung_values) {
+                values[i] = values[i].max(v);
+            }
             if std::time::Instant::now() < self.deadline {
                 self.combos(&tried[..tried.len() - 1], &mut values, me, hidden);
             }
@@ -718,7 +811,7 @@ impl Thinker<'_> {
             if lines.is_empty() {
                 break;
             }
-            let found = self.values(&lines.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(), me, hidden);
+            let found = self.values(&lines.iter().map(|(_, l)| l.clone().into()).collect::<Vec<_>>(), me, hidden);
             frontier = lines.into_iter().zip(found).map(|((i, line), v)| {
                 values[i] = values[i].max(v);
                 (i, line, v)
