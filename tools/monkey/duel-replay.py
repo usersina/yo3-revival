@@ -74,8 +74,11 @@ def read_recording(path):
     if not rows or rows[0].get('format') != 'yo3-duel-recording': raise ValueError('Not a duel recording (no yo3-duel-recording header).')
     header = rows[0]
     if header.get('version') != 1: raise ValueError(f'Unknown recording version {header.get("version")}.')
+    # The engine's fingerprints, null in the header while the server still worked them out: a line of their own, later.
+    late = [r['identity'] for r in rows[1:] if 'identity' in r and 'request' not in r]
+    if late: header['identity'] = late[0]
     check_identity(header.get('identity'))
-    body = rows[1:]
+    body = [r for r in rows[1:] if 'request' in r or 'identity' not in r]
     if [r.get('call') for r in body] != list(range(1, len(body)+1)): raise ValueError('Missing engine calls in the recording.')
     return header, [({'op': 'identity'}, header['identity'])] + [(r['request'], r['answer']) for r in body]
 

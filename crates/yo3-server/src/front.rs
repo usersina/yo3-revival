@@ -900,7 +900,7 @@ impl World {
     pub fn record_duel(&self, engine: &mut crate::engine::Engine, kind: &str, seats: &[crate::recordings::Seat], teams: [u32; 2]) {
         let Some(recordings) = &self.recordings else { return };
         if self.settings.now().recording_days == 0 { return }
-        let identity = engine.cached_identity();
+        let identity = engine.shared_identity();
         match recordings.start_with(kind, seats, Some(teams), crate::recordings::Pools::of(engine.plays_anime(), self.settings.now().cards), identity) {
             Ok(recorder) => engine.record_to(recorder),
             Err(e) => tracing::warn!("duel not recorded: {e}"),

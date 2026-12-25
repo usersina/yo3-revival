@@ -55,8 +55,9 @@ pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long an engine's first call may take: it loads the card database and the base scripts, which on a Windows PC with an
 /// antivirus scanning each file it reads takes several times as long as on Linux.
 pub const FIRST_CALL_TIMEOUT: Duration = Duration::from_secs(90);
-/// Debug recording hashes thousands of dependency files, which can be cold on Windows.
-const IDENTITY_TIMEOUT: Duration = Duration::from_secs(120);
+/// An engine's identity hashes thousands of card scripts: minutes on a slow Windows PC that never read them before, with
+/// an antivirus scanning each. Nothing waits for it but a thread of its own (`shared_identity`) and the duel check.
+const IDENTITY_TIMEOUT: Duration = Duration::from_secs(900);
 
 const REQUIRED_FILES: &[&str] = &["vendor/cardinfo.json", "vendor/BabelCDB/cards.cdb", "vendor/CardScripts/constant.lua",
     "vendor/CardScripts/utility.lua"];
@@ -259,10 +260,35 @@ impl House {
     }
 }
 
-/// Each engine's dependency identity, by (directory, program, anime): hashing thousands of files takes a moment, and
-/// they don't change while the server runs, so a duel's recording asks once.
+/// A dependency identity that comes when it is known.
+pub type SharedIdentity = std::sync::Arc<std::sync::OnceLock<Json>>;
+/// Each engine's dependency identity, by (directory, program, anime): the files don't change while the server runs, so
+/// the recordings' is asked once.
 type IdentityKey = (PathBuf, PathBuf, bool, House);
-static IDENTITIES: std::sync::Mutex<Vec<(IdentityKey, Json)>> = std::sync::Mutex::new(Vec::new());
+#[derive(Default)]
+struct Identities(std::sync::Mutex<Vec<(IdentityKey, SharedIdentity)>>);
+static IDENTITIES: Identities = Identities(std::sync::Mutex::new(Vec::new()));
+
+impl Identities {
+    /// The identity of `key`, known or still to come: the first caller has `ask` answer it on a thread of its own. One that
+    /// failed is asked again by the next duel.
+    fn get(&'static self, key: IdentityKey, ask: impl FnOnce() -> io::Result<Json> + Send + 'static) -> SharedIdentity {
+        let mut known = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, shared)) = known.iter().find(|(k, _)| *k == key) { return shared.clone() }
+        let shared = SharedIdentity::default();
+        known.push((key.clone(), shared.clone()));
+        drop(known);
+        let (dispatch, answer) = (tracing::dispatcher::get_default(Clone::clone), shared.clone());
+        let forget = move || self.0.lock().unwrap_or_else(|e| e.into_inner()).retain(|(k, _)| *k != key);
+        let failed = forget.clone();
+        let started = std::thread::Builder::new().name("engine-identity".into()).spawn(move || tracing::dispatcher::with_default(&dispatch, || match ask() {
+            Ok(identity) => { let _ = answer.set(identity); }
+            Err(e) => { tracing::warn!("duel recording: no engine identity: {e}"); failed(); }
+        }));
+        if let Err(e) = started { tracing::warn!("duel recording: no engine identity: {e}"); forget(); }
+        shared
+    }
+}
 
 impl Engine {
     /// The engine directory: `YO3_ENGINE_DIR`, else `engine/` beside this program (a release bundle's server or an
@@ -291,6 +317,11 @@ impl Engine {
 
     /// `start_with`, playing by the house rules `house`.
     pub fn start_house(dir: &Path, anime: bool, house: House) -> io::Result<Engine> {
+        Engine::start_process(dir, anime, house, false)
+    }
+
+    /// `start_house`; in the `background`, Windows gives it less of the processor than the duels.
+    fn start_process(dir: &Path, anime: bool, house: House, background: bool) -> io::Result<Engine> {
         if RUNNING.load(std::sync::atomic::Ordering::Relaxed) >= HARD_CAP { return Err(io::Error::other("too many rules engines running")) }
         let anime = anime && match anime_problem(dir) {
             None => true,
@@ -304,7 +335,9 @@ impl Engine {
         if anime && house.game_versions { command.env("YO3_ANIME_EFFECTS", "0"); } else { command.env_remove("YO3_ANIME_EFFECTS"); }
         command.env("YO3_REVIVAL", house.revival.name());
         if house.defense_summons { command.env("YO3_DEFENSE_SUMMONS", "1"); } else { command.env_remove("YO3_DEFENSE_SUMMONS"); }
-        #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
+        // CREATE_NO_WINDOW, and BELOW_NORMAL_PRIORITY_CLASS in the background.
+        #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000 | if background {0x4000} else {0});}
+        #[cfg(not(windows))] let _ = background;
         let mut engine = Engine::spawn(command, CALL_TIMEOUT)?;
         engine.identity_timeout = IDENTITY_TIMEOUT;
         engine.first_timeout = FIRST_CALL_TIMEOUT;
@@ -354,14 +387,14 @@ impl Engine {
         if let Err(e) = self.identity() { tracing::error!("duel check: recording identity unavailable: {e}"); }
     }
 
-    /// This engine's dependency identity, asked once per engine directory, program and anime setting (`IDENTITIES`).
-    /// None for a test's stand-in or an engine that can't tell.
-    pub fn cached_identity(&mut self) -> Option<Json> {
-        let key = self.started.clone().map(|(dir, program)| (dir, program, self.anime, self.house))?;
-        if let Some((_, known)) = IDENTITIES.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(k, _)| *k == key) { return Some(known.clone()) }
-        let identity = self.identity().map_err(|e| tracing::warn!("duel recording: no engine identity: {e}")).ok()?;
-        IDENTITIES.lock().unwrap_or_else(|e| e.into_inner()).push((key, identity.clone()));
-        Some(identity)
+    /// This engine's dependency identity for the duel's recording, asked once per engine directory, program and anime
+    /// setting: another engine works it out in the background, so a duel never waits for it (2026-12-25: on a Windows PC
+    /// that never read the scripts before, the wait passed its limit and the first duel ended in a draw). None for a test's
+    /// stand-in.
+    pub fn shared_identity(&self) -> Option<SharedIdentity> {
+        let (dir, program) = self.started.clone()?;
+        let (anime, house) = (self.anime, self.house);
+        Some(IDENTITIES.get((dir.clone(), program, anime, house), move || Engine::start_process(&dir, anime, house, true)?.identity()))
     }
 
     /// Records every later call of this duel in `recorder` (`crate::recordings`).
@@ -644,6 +677,30 @@ mod tests {
         }
         dir
     }
+    /// A duel's recording never waits for the engine's identity: it comes later, is worked out once, and is asked again
+    /// after a failure.
+    #[test]
+    fn an_identity_is_worked_out_in_the_background_and_asked_once() {
+        let known: &'static Identities = Box::leak(Box::default());
+        let key = |name: &str| (PathBuf::from(name), PathBuf::from("engine"), false, House::OFFICIAL);
+        let wait = |done: &dyn Fn() -> bool| {
+            let until = std::time::Instant::now() + Duration::from_secs(10);
+            while !done() { assert!(std::time::Instant::now() < until); std::thread::sleep(Duration::from_millis(5)); }
+        };
+        let (go, held) = channel::<()>();
+        let first = known.get(key("a"), move || { held.recv().unwrap(); Ok(json!({"node":"native"})) });
+        assert!(first.get().is_none(), "the duel goes on while the files are hashed");
+        let second = known.get(key("a"), || panic!("asked twice"));
+        go.send(()).unwrap();
+        wait(&|| second.get().is_some());
+        assert_eq!(first.get().unwrap()["node"], "native");
+
+        known.get(key("b"), || Err(io::Error::other("no files")));
+        wait(&|| !known.0.lock().unwrap().iter().any(|(k, _)| *k == key("b")));
+        let again = known.get(key("b"), || Ok(json!({"node":"native"})));
+        wait(&|| again.get().is_some());
+    }
+
     #[test]
     #[cfg(unix)]
     fn an_engine_program_that_does_not_run_is_a_problem_naming_it() {

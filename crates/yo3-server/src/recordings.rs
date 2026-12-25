@@ -3,7 +3,8 @@
 //!
 //! Each duel writes one gzipped JSON-lines file, `recordings/<YYYY-MM-DD>/<id>.jsonl.gz` in the data folder: a header
 //! (`format`, the duel's id, kind, start, players, the card pools it was played with (`anime`, `more`: the `anime-cards`
-//! and `more-cards` settings, #146) and the engine's dependency identity), then one line
+//! and `more-cards` settings, #146) and the engine's dependency identity, null while it is still worked out: a line
+//! `{"identity": …}` follows once it is known, which [`read`] puts in the header), then one line
 //! per engine call, `{"call": n, "request": …, "answer": …}`, flushed as it goes so a duel still running or a server that
 //! stopped leaves a readable file. The duel bot's `think` calls are left out: the `respond` after each carries the bot's
 //! answer, and a replay never repeats them. The `recording-days` setting keeps them that many days (0: none are made).
@@ -24,6 +25,8 @@ use std::time::{Duration, Instant};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde_json::{Value as Json, json};
+
+use crate::engine::SharedIdentity;
 
 /// The header's `format`.
 pub const FORMAT: &str = "yo3-duel-recording";
@@ -95,23 +98,25 @@ impl Recordings {
 
     /// A new recording of a duel between `seats` (`kind`: "npc" or "pvp"), whose engine reports `identity`. Each seat's
     /// player has it as their latest duel. Its header is written at once.
-    pub fn start(&self, kind: &str, seats: &[Seat], pools: Pools, identity: Option<Json>) -> io::Result<Recorder> {
+    pub fn start(&self, kind: &str, seats: &[Seat], pools: Pools, identity: Option<SharedIdentity>) -> io::Result<Recorder> {
         self.start_with(kind, seats, None, pools, identity)
     }
 
     /// [`start`](Self::start), with each seat's engine team (`teams`, in the header): which side a replay
     /// (`--duel-replay`, [`Recorded`]) gives the player.
-    pub fn start_with(&self, kind: &str, seats: &[Seat], teams: Option<[u32; 2]>, pools: Pools, identity: Option<Json>) -> io::Result<Recorder> {
+    pub fn start_with(&self, kind: &str, seats: &[Seat], teams: Option<[u32; 2]>, pools: Pools, identity: Option<SharedIdentity>) -> io::Result<Recorder> {
         let id = self.next_id();
         let day = self.dir.join(format!("{}-{}-{}", &id[0..4], &id[4..6], &id[6..8]));
         std::fs::create_dir_all(&day)?;
         let path = day.join(format!("{id}.jsonl.gz"));
         let file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
-        let mut recorder = Recorder { id: id.clone(), out: Some(GzEncoder::new(BufWriter::new(file), Compression::default())), calls: 0 };
+        let mut recorder = Recorder { id: id.clone(), out: Some(GzEncoder::new(BufWriter::new(file), Compression::default())), calls: 0, identity: None };
         let players: Vec<Json> = seats.iter().map(|s| json!({ "player_id": s.player_id, "name": s.name })).collect();
+        let known = identity.as_ref().and_then(|i| i.get().cloned());
+        if known.is_none() { recorder.identity = identity }
         let header = json!({ "format": FORMAT, "version": 1, "id": id, "kind": kind, "started": chrono::Utc::now().to_rfc3339(),
             "server": env!("CARGO_PKG_VERSION"), "players": players, "teams": teams, "anime": pools.anime,
-            "more": !pools.cards.no_boosters(), "cards": pools.header(), "identity": identity });
+            "more": !pools.cards.no_boosters(), "cards": pools.header(), "identity": known });
         recorder.line(&header.to_string());
         let mut latest = self.latest.lock().unwrap_or_else(|e| e.into_inner());
         for (i, seat) in seats.iter().enumerate() {
@@ -167,10 +172,17 @@ impl Recordings {
 /// gzip stream without its end: every complete line before it is read.
 pub fn read(path: &Path) -> io::Result<Vec<Json>> {
     use std::io::BufRead;
-    let mut lines = vec![];
+    let mut lines: Vec<Json> = vec![];
     for line in io::BufReader::new(flate2::read::GzDecoder::new(File::open(path)?)).lines() {
         match line {
-            Ok(text) => lines.push(serde_json::from_str(&text).map_err(io::Error::other)?),
+            Ok(text) => {
+                let mut line: Json = serde_json::from_str(&text).map_err(io::Error::other)?;
+                // The engine's identity, known after the duel began.
+                match lines.first_mut() {
+                    Some(header) if line["request"].is_null() && line["identity"].is_object() => header["identity"] = line["identity"].take(),
+                    _ => lines.push(line),
+                }
+            }
             Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => break,
             Err(e) => return Err(e),
         }
@@ -251,6 +263,8 @@ pub struct Recorder {
     id: String,
     out: Option<GzEncoder<BufWriter<File>>>,
     calls: u32,
+    /// The engine's identity while the header lacks it.
+    identity: Option<SharedIdentity>,
 }
 
 impl Recorder {
@@ -264,9 +278,17 @@ impl Recorder {
         }
     }
 
+    /// The engine's identity on a line of its own, once it is known.
+    fn late_identity(&mut self) {
+        let Some(identity) = self.identity.as_ref().and_then(|i| i.get()).map(|i| json!({ "identity": i }).to_string()) else { return };
+        self.identity = None;
+        self.line(&identity);
+    }
+
     /// One engine call: its request and the engine's answer line (JSON, written as it came). `think` and `played` are left out.
     pub fn call(&mut self, request: &Json, answer: &str) {
         if matches!(request["op"].as_str(), Some("think" | "played" | "identity")) { return }
+        self.late_identity();
         self.calls += 1;
         let answer = if serde_json::from_str::<Json>(answer).is_ok() { answer.to_string() } else { Json::String(answer.into()).to_string() };
         self.line(&format!("{{\"call\":{},\"request\":{request},\"answer\":{answer}}}", self.calls));
@@ -275,6 +297,21 @@ impl Recorder {
 
 impl Drop for Recorder {
     fn drop(&mut self) {
+        self.late_identity();
+        // A duel over before the engine's identity is known (the first one on a slow PC): its file stays open until then,
+        // or until nobody works it out any more, which leaves this the only holder.
+        if let Some(identity) = self.identity.take() && self.out.is_some() {
+            let mut last = Recorder { id: self.id.clone(), out: self.out.take(), calls: self.calls, identity: None };
+            let waiting = std::thread::Builder::new().name("recording-identity".into()).spawn(move || {
+                while identity.get().is_none() && std::sync::Arc::strong_count(&identity) > 1 { std::thread::sleep(Duration::from_millis(200)); }
+                if identity.get().is_some() {
+                    last.identity = Some(identity);
+                    last.late_identity();
+                }
+                drop(last);
+            });
+            if let Err(e) = waiting { tracing::warn!("duel recording {} without its engine's identity: {e}", self.id); }
+        }
         if let Some(out) = self.out.take() && let Err(e) = out.finish().and_then(|mut w| w.flush()) {
             tracing::warn!("duel recording {} not finished: {e}", self.id);
         }
@@ -293,6 +330,30 @@ mod tests {
     }
 
     fn lines(path: &Path) -> Vec<Json> { read(path).unwrap() }
+
+    /// The engine's identity can come after the duel began, after its last call, or after the whole duel: the reader finds
+    /// it in the header.
+    #[test]
+    fn an_identity_known_later_is_read_from_the_header() {
+        let recordings = Recordings::at(&scratch("identity"));
+        let seats = [Seat { player_id: Some(1), name: "A".into() }, Seat { player_id: None, name: "B".into() }];
+        for (comes, calls) in [("in the duel", 2), ("after the last call", 1), ("after the duel", 1)] {
+            let identity = SharedIdentity::default();
+            let mut r = recordings.start("npc", &seats, Pools::new(false, true), Some(identity.clone())).unwrap();
+            let path = recordings.find(r.id()).unwrap();
+            r.call(&json!({ "op": "new" }), "{}");
+            assert!(lines(&path)[0]["identity"].is_null());
+            let known = || identity.set(json!({ "node": "native" })).unwrap();
+            if comes != "after the duel" { known() }
+            if calls == 2 { r.call(&json!({ "op": "respond" }), "{}"); }
+            drop(r);
+            if comes == "after the duel" { known() }
+            let until = Instant::now() + Duration::from_secs(10);
+            while lines(&path)[0]["identity"].is_null() && Instant::now() < until { std::thread::sleep(Duration::from_millis(20)); }
+            let read = lines(&path);
+            assert_eq!((read[0]["identity"]["node"].as_str(), read.len()), (Some("native"), calls + 1), "{comes}");
+        }
+    }
 
     /// `--duel-replay`'s reading: the start as the engine got it, every answer in order (the bot's thinking is not in the
     /// file), and the player's team from the header's `teams`.
@@ -340,7 +401,7 @@ mod tests {
         let dir = scratch("calls");
         let recordings = Recordings::at(&dir);
         let seats = [Seat { player_id: Some(1001), name: "Yugi".into() }, Seat { player_id: None, name: "Pegasus".into() }];
-        let mut r = recordings.start("npc", &seats, Pools::new(true, false), Some(json!({ "core": "abc" }))).unwrap();
+        let mut r = recordings.start("npc", &seats, Pools::new(true, false), Some(SharedIdentity::new(json!({ "core": "abc" }).into()))).unwrap();
         r.call(&json!({ "op": "new", "seed": 7 }), r#"{"status":"await","messages":[]}"#);
         r.call(&json!({ "op": "think" }), r#"{"status":"thought","response":{}}"#);
         r.call(&json!({ "op": "respond", "response": { "type": 1 } }), r#"{"status":"await","messages":[{"type":40}]}"#);

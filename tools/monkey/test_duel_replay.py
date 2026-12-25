@@ -92,6 +92,13 @@ class RecordingTests(unittest.TestCase):
         command = [sys.executable, '-u', '-c', f'import sys,json; identity={self.identity!r}; [print(json.dumps(identity if json.loads(line)["op"]=="identity" else {{"fixture":True}}),flush=True) for line in sys.stdin]']
         self.assertEqual(replay.run(calls, command, dict(os.environ)), [])
 
+    def test_fingerprints_known_after_the_duel_began_come_on_their_own_line(self):
+        rows = [self.header(identity=None), {'call': 1, 'request': {'op': 'new'}, 'answer': {'fixture': True}},
+                {'identity': self.identity}, {'call': 2, 'request': {'op': 'state'}, 'answer': {'fixture': True}}]
+        header, calls = replay.read_recording(self.write(rows))
+        self.assertEqual(header['identity'], self.identity)
+        self.assertEqual([c[0]['op'] for c in calls], ['identity', 'new', 'state'])
+
     def test_a_duel_still_running_reads_up_to_its_open_end(self):
         rows = [self.header()] + [{'call': n, 'request': {'op': 'respond', 'response': {'n': n}}, 'answer': {'x': 'y'*200}} for n in range(1, 40)]
         header, calls = replay.read_recording(self.write(rows, cut=30))

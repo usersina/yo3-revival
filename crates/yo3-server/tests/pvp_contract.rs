@@ -735,7 +735,16 @@ fn a_duel_between_players_is_recorded_for_replay() {
     assert_eq!(latest.opponent.player_id, Some(1002));
     assert_eq!(recordings.latest(1002).expect("1002's duel").id, latest.id);
     let path = recordings.find(&latest.id).expect("its file");
-    let lines = yo3_server::recordings::read(&path).unwrap();
+    // The duel doesn't wait for the engine's identity: it is in the file once known, at the latest after the duel.
+    let started = yo3_server::recordings::read(&path).unwrap();
+    assert_eq!(started[1]["request"]["op"], "new");
+    drop((a, b));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let lines = loop {
+        let lines = yo3_server::recordings::read(&path).unwrap();
+        if !lines[0]["identity"].is_null() || std::time::Instant::now() > until { break lines }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
     assert_eq!((lines[0]["format"].as_str(), lines[0]["kind"].as_str()), (Some("yo3-duel-recording"), Some("pvp")));
     let ids: Vec<u64> = lines[0]["players"].as_array().unwrap().iter().filter_map(|p| p["player_id"].as_u64()).collect();
     assert_eq!(ids, [1002, 1001], "1002 went first: engine team 0");
