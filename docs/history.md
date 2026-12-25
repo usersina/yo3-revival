@@ -80,7 +80,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 ## 2026-12-25 — Four small security fixes
 
-From the open findings of #112, each with a failing test or contract first ([security](security.md#fixed)): the website
+From the open findings of #112, each with its test ([security](security.md#fixed)): the website
 links without the launch cookie, the sign-in backoff per network, `connections-per-account`, and a slower guess at
 BOOSTERPASS codes.
 
