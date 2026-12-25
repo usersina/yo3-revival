@@ -15,6 +15,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **The Linux launcher opens on more systems**: Ubuntu 22.04 and 24.04, Debian 12, Linux Mint 21 and later. It used to close
+  at once with "GLIBC_2.43 not found". The Linux server download starts on Ubuntu 22.04 and Debian 12 too.
 - **"There are no valid Decks available." says why, in the box itself.** It names your newest deck (two when they fit)
   with what is wrong ("Giant Orc is Forbidden in Season 16.") and how many more there are. Until now the reasons were only
   lines in the chat window. `!deck` in the chat still lists every deck.
@@ -23,6 +25,7 @@ Older entries describe their release at the time. For current setup, use the [RE
   day's 2,000).
 - **Play on Windows no longer stops for minutes after a card picture changes.** Thousands of cards without a picture were
   separate copies (about 280 MB) that Windows read again each time; they now share a few files.
+- When the game crashes, the launcher says so. It used to say that YO3 Revival's files needed repair.
 - The card name search's **Aa** switch matches the reset button beside it.
 - The launcher's scroll bars no longer cover the ends of lines in What's new and the bell's list.
 

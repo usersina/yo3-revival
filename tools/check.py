@@ -38,6 +38,7 @@ PY = [
     'tools/client/test_card_sweep.py',
     'tools/monkey/test_duel_report.py',
     'tools/monkey/test_duel_replay.py',
+    'tools/release/test_check_glibc.py',
     'tools/release/test_check_imports.py',
     'tools/release/test_package_editions.py',
     'tools/release/test_release_notes.py',

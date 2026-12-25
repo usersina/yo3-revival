@@ -77,6 +77,22 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
 
+## 2026-12-25 — The Linux downloads on older systems
+
+The published v0.1.75 Desktop asked for glibc 2.43 and the server for 2.39, so on a bare Ubuntu 22.04 only the rules engine
+started, though the hosting guide named Debian 12 (2.36). What asked for them, and what keeps it from coming back:
+[development](development.md#build-release-bundles).
+
+- **Three maths functions and two optional ones** were all of it, so no older build system was needed: `old_glibc.rs`
+  keeps those names on versions every system has.
+- **On a clean Ubuntu 24.04 container** (glibc 2.39, Wine 9.0, no network): the packaged launcher opened, setup found the
+  game with every line green, Play started its server and the game, and two duels against Kaiba began, with a monster
+  summoned in each.
+- **Empty boxes for ATK/DEF and card counts** in the first duel: the container had Wine without `fonts-wine`. With Wine's
+  fonts (this PC's copy of them) the numbers showed.
+- **Found: a game that died said "Some of YO3 Revival's files need repair."** The helper's last line for every bad end
+  names the injector, which the launcher took for a missing file. It now says that the game stopped unexpectedly.
+
 ## 2026-12-25 — The remaining Windows checks
 
 The Backlog's list (#138), on the Windows 10 VM (build 19045, French) with the published v0.1.75 unless said.

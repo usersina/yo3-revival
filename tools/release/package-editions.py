@@ -114,6 +114,8 @@ def main():
         subprocess.run([sys.executable, str(REPO / "tools/docs/docs-check.py"), "--root", str(directory)], cwd=REPO, check=True)
         if windows:  # every program and DLL loads on a clean Windows (v0.1.36 to v0.1.38's yo3-auth.dll needed gcc's runtime DLL)
             subprocess.run([sys.executable, str(REPO / "tools/release/check-imports.py"), str(directory)], cwd=REPO, check=True)
+        else:  # every program starts on the oldest distribution the guides name (up to v0.1.75 Desktop needed glibc 2.43)
+            subprocess.run([sys.executable, str(REPO / "tools/release/check-glibc.py"), str(directory)], cwd=REPO, check=True)
         print(archive(directory, dist, version, platform))
 
 

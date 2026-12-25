@@ -9,6 +9,8 @@ use tokio::net::TcpStream;
 use tokio_rustls::{rustls, TlsAcceptor, TlsConnector};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, pem::PemObject};
 mod identity;
+#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+mod old_glibc;
 pub mod invite;
 pub mod news;
 pub mod diagnostics;

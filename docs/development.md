@@ -888,6 +888,13 @@ tools/docs/docs-check.py --root /absolute/path/to/extracted/yo3-revival-scripts
 tools/docs/docs-check.py --root /absolute/path/to/extracted/yo3-revival-server
 ```
 
+The Linux archives are checked for the oldest system their programs start on (`tools/release/check-glibc.py DIR`): glibc
+2.35, Ubuntu 22.04's. A program asks for the newest version of each glibc function its build system has, and the loader
+refuses all of it when one is missing: Desktop needed 2.43 up to v0.1.75, for three maths functions, and the server and
+helper 2.39, for two functions Rust treats as optional but the linker doesn't mark so. `crates/yo3-tunnel/src/old_glibc.rs`
+keeps those five names on versions every system has; a new one the check names goes there. To see a bundle start:
+`docker run --rm -v DIR:/b:ro ubuntu:22.04 /b/yo3-server --version`.
+
 The Windows archives are also checked for what their programs and DLLs load (`tools/release/check-imports.py DIR`):
 each may import only Windows' own DLLs or files in the bundle. v0.1.36 to v0.1.38 shipped a `yo3-auth.dll` that
 needed MinGW's `libgcc_s_dw2-1.dll`: 64-bit division from gcc's runtime, first used by the Tag Duel Hall's code (#97),

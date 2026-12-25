@@ -32,7 +32,8 @@ The guide doesn't name a provider. Replace the placeholders with your own values
 
 ## What you need
 
-- **A 64-bit (x86-64) Linux server with systemd**: Debian 12, Ubuntu 24.04 or similar. A 4 GB, 2–4 vCPU server
+- **A 64-bit (x86-64) Linux server with systemd**: Debian 12, Ubuntu 22.04 or newer, or
+  another with glibc 2.35 or newer (up to v0.1.75 the server needed 2.39: Ubuntu 24.04). A 4 GB, 2–4 vCPU server
   covers twice the beta's expected peak of 50 players and 15 duels ([capacity](development.md#capacity-r7-27)).
   About 2 GB of disk for the bundle, the game data and backups.
 - **Your own copy of the game's data:** `package/data002.ypk` and `yo3.idx` from an installed Yu-Gi-Oh! ONLINE 3

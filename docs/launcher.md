@@ -651,6 +651,7 @@ Help in the footer has these topics too; an error's **Help** opens its own.
 | The game closes at once, or stays black after the logos, and your game folder's name has Chinese, Japanese or Korean letters on a Windows in another language | The original game can't open its files from a folder Windows' language can't spell. **Since the release after v0.1.39** PLAY, and opening the game from its own shortcut, start it through the folder's short name, which works when Windows keeps short names (it does on C:). If the helper's log says the folder "has no short name", move the game to a folder whose name has only English letters, such as `C:\Games\Yu-Gi-Oh! ONLINE 3`, and choose it again in Setup. A Windows whose region format is Korean, Japanese or Chinese without that language's fonts plays in English from that release on too. |
 | Another program is using the port | Close the other server (a Scripts server, another YO3 Revival), or for hosting use **Change port**. |
 | Friends can't connect to your hosted server | Friends elsewhere need your public address as the **Address to share** and your router forwarding the port to this PC (look for Port forwarding in its settings). When Windows asks whether `yo3-server.exe` may use the network, allow it; if you clicked Cancel once, allow it in Windows Defender Firewall (**Allow an app through firewall**), again after each update. Some providers share one public address between homes (CGNAT): forwarding can't work then; ask for a public address, or use a VPN you both join. |
+| ATK/DEF and the decks' card counts show as empty boxes (Linux) | Wine's own fonts are missing: install `fonts-wine` (Debian, Ubuntu; it comes with `wine` unless recommended packages were left out), then start the game again. |
 | Can't connect to a server | Check its row: Offline means it didn't answer. **Retry**, and ask the host whether it runs. Identity changed: don't sign in; ask the host. |
 | "You have been disconnected from the Duel Server." in a duel, then the title | The server stopped answering for about a minute (it hung, or the host's network went away), so the launcher closed the game's connections instead of leaving the duel waiting. Ask the host to check the server, then sign in again. |
 | Old game preferences or saved login details | [Reset local game data](#reset-local-game-data), display and login settings first. |
@@ -659,9 +660,10 @@ Help in the footer has these topics too; an error's **Help** opens its own.
 | A card seems to behave incorrectly | Check [card rules](playing.md#card-effects-and-summon-rules), then [report it](#logs-and-support). |
 | "The program can't start because api-ms-win-core-synch-l1-2-0.dll is missing" (or `bcryptprimitives.dll`) | You're on Windows 7 or 8. Don't download that DLL: see [Windows 7](#windows-7). |
 
-The Linux Desktop release was built against **glibc 2.43** in v0.1.0 (for example, Ubuntu 26.04); check the newest release's notes for what it needs.
-On Ubuntu 24.04 it exits before opening a window with `GLIBC_2.43 not found`. Use a newer distribution or
-[build from source](development.md#build-from-source) on your own system.
+The Linux downloads (Desktop, Scripts and Server) need **glibc 2.35 or newer**: Ubuntu 22.04, Debian 12, Linux Mint 21,
+Fedora 36 and anything later. `ldd --version` prints yours. **Up to v0.1.75** Desktop needed glibc 2.43 and closed on
+Ubuntu 24.04 with `GLIBC_2.43 not found`: download the newest release. On an older system,
+[build from source](development.md#build-from-source).
 
 On minimal Debian/Ubuntu X11 systems, install Desktop's runtime libraries with
 `sudo apt install libxcursor1 libx11-xcb1 libxi6 libxkbcommon-x11-0`. Missing-library errors prevent the app from

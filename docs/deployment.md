@@ -149,7 +149,7 @@ Wayland build libraries and Xvfb/xauth used by the existing release gate. Instal
 Playwright's Ubuntu Chromium runtime/font dependencies must also be installed once; jobs download their pinned
 browser without `--with-deps` and have no sudo grant. Actions set up pinned Node/Python versions, Clippy/Windows
 targets and nextest as needed. The packaged-updater gate starts the previous published Desktop binary: its glibc
-requirement also applies to the runner. Desktop v0.1.0 requires glibc 2.43, so Ubuntu 24.04 cannot run that gate.
+requirement also applies to the runner (2.43 up to v0.1.75, 2.35 since).
 The VM has 6 vCPUs, 12 GiB RAM and a 150 GiB virtual disk; leave room for cross-platform bundles as well as Docker
 build cache. The release job keeps its Cargo output in `~yo3-runner/.cache/yo3-revival/cargo-target`
 (`.github/scripts/local_cargo_cache.py`): before each run it removes the earlier builds of this repository's own crates
