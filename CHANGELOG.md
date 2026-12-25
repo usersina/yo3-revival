@@ -22,6 +22,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **The first duel on a slow Windows PC no longer ends in a draw.** Before the first duel after each start, the server
   read all of the card scripts to label the duel's recording, and the duel waited: seconds on most PCs, but past two minutes on
   a slow one with an antivirus, where it then ended at once. Duels now start without waiting for it.
+- **Play no longer waits minutes while card pictures download.** Each Play first made the small versions of all new pictures
+  and copied them: up to four minutes on a slow Windows PC in the first evening. They are now made as they arrive.
 - **The launcher is quieter while it downloads card pictures.** After a first setup it redrew its window for every picture,
   also while you played.
 - **The tag duel lobby's title stays clear.** New mail and other notices covered it; they now stand right of Back.

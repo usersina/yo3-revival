@@ -171,7 +171,7 @@ pub struct Outcome {
 }
 
 /// Fetches the pictures of `entries` that have no face yet, into `dir` (see the module's rules). `progress(done, total)` is called
-/// after every card. The thumbnails follow from the faces when the run ends.
+/// after every card. Each picture's thumbnail is made with it, so a Play during the download has none to make.
 pub fn download(dir: &Path, entries: &[Entry], field_entries: &[FieldEntry], fetcher: &mut dyn Fetcher, pace: Duration,
     cancel: &AtomicBool, progress: &mut dyn FnMut(u32, u32)) -> io::Result<Outcome> {
     std::fs::create_dir_all(dir.join("card"))?;
@@ -205,6 +205,7 @@ pub fn download(dir: &Path, entries: &[Entry], field_entries: &[FieldEntry], fet
             Ok(Some(rgba)) => {
                 lost = 0;
                 write_png(&face, FACE, &rgba)?;
+                super::thumbnail(dir, entry.cid, &rgba)?;
                 ours.insert(entry.cid);
                 save_ids(&marks, &ours)?;
                 out.saved.push(entry.cid);
@@ -414,6 +415,29 @@ mod tests {
         let prepared = prepare(&dir).unwrap();
         assert_eq!(super::super::coverage(&prepared, &entries.iter().map(|e| e.cid).collect()), (vec![1, 4], vec![2, 3, 5]));
         assert!(prepared.skipped.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_play_during_the_download_has_no_thumbnails_to_make() {
+        // A first evening's Play came with 2,000 new pictures: making their thumbnails then took a minute and a half (Windows 10).
+        let dir = scratch("during");
+        let entries: Vec<Entry> = (1..=3).map(|i| Entry { cid: i, anime: 100 + i, official: 0 }).collect();
+        let mut fake = Fake::default();
+        for i in 101..=103 { fake.pics.insert(i, Ok(jpeg())); }
+        std::fs::create_dir_all(dir.join("mini")).unwrap();
+        std::fs::write(dir.join("mini/3.png"), b"the player's own").unwrap();
+        let mut seen = vec![];
+        download(&dir, &entries, &[], &mut fake, Duration::ZERO, &AtomicBool::new(false), &mut |_, _| {
+            let play = prepare(&dir).unwrap();
+            seen.push((play.faces.len(), play.made.len()));
+        }).unwrap();
+        assert_eq!(seen, [(1, 0), (2, 0), (3, 0)]);
+        assert_eq!(std::fs::read(dir.join("mini/3.png")).unwrap(), b"the player's own");
+        // They count as the launcher's: gone with their faces.
+        std::fs::remove_file(dir.join("card/1.png")).unwrap();
+        prepare(&dir).unwrap();
+        assert!(!dir.join("mini/1.png").exists() && dir.join("mini/2.png").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

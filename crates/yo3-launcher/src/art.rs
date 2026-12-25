@@ -129,6 +129,17 @@ fn size_of(path: &Path) -> Result<(u32, u32), String> {
     read_png(path).map(|(w, h, _)| (w, h))
 }
 
+/// The thumbnail of the face `rgba` just written for card `id`, listed as the launcher's; a player's own is kept.
+pub(crate) fn thumbnail(dir: &Path, id: u32, rgba: &[u8]) -> io::Result<()> {
+    let mini = dir.join("mini");
+    std::fs::create_dir_all(&mini)?;
+    let thumb = mini.join(format!("{id}.png"));
+    if thumb.exists() { return Ok(()) }
+    write_png(&thumb, MINI, &downscale(rgba, FACE, MINI))?;
+    // One line added, not the list rewritten: a game starting meanwhile may be writing it too.
+    io::Write::write_all(&mut std::fs::OpenOptions::new().create(true).append(true).open(mini.join(DERIVED))?, format!("{id}\n").as_bytes())
+}
+
 /// Creates the folder (`card/` and `mini/` in it) and makes the thumbnails the faces lack: each `card/<id>.png` without a
 /// `mini/<id>.png` gets one, 50x72, and a thumbnail made earlier is made again when its face is newer. A face that is not a
 /// 200x290 PNG is skipped and reported, so the game keeps the original artwork rather than a picture drawn at the wrong

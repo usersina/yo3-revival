@@ -327,13 +327,15 @@ fn newer(to: &Path, from: &Path) -> bool {
     matches!((changed(to), changed(from)), (Some(to), Some(from)) if to >= from)
 }
 
-/// `from` copied to `to`, unless `to` is already a copy of it (as long, and written since `from` changed). `to` is removed
-/// first: it may be a hard link to the shared placeholder, which must not be written through.
+/// `to` as a hard link to `from`, or a copy where links can't be made, unless it is one already (as long, and written since
+/// `from` changed). A link has nothing for an antivirus to read again: copying a first evening's 2,000 new pictures held Play up
+/// for two and a half minutes (Windows 10). Pictures are replaced, never written into (`write_png`), so a running game keeps what
+/// it has. `to` is removed first: it may be a hard link to the shared placeholder.
 fn copy_if_changed(from: &Path, to: &Path) {
     let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
     if len(to).is_some() && len(to) == len(from) && newer(to, from) { return }
     let _ = std::fs::remove_file(to);
-    let _ = std::fs::copy(from, to);
+    if std::fs::hard_link(from, to).is_err() { let _ = std::fs::copy(from, to); }
 }
 
 /// The shared placeholder files beside `card/` and `mini/` (the DLL asks only for `<id>.png` there).
@@ -503,6 +505,13 @@ mod tests {
         assert_ne!(std::fs::read(folder.join(format!("card/{cid}.png"))).unwrap(), NO_PICTURE);
         let (_, _, mini) = crate::art::decode_png(std::io::BufReader::new(std::fs::File::open(folder.join(format!("mini/{cid}.png"))).unwrap())).unwrap();
         assert_eq!(mini[0], 200, "the thumbnail is made from its own face");
+        // A newer picture replaces it: the game's folder follows at the next start, and the shared stand-in is never written to.
+        let newer = vec![90u8; own.len()];
+        crate::art::write_png(&pictures.join(format!("card/{cid}.png")), crate::art::FACE, &newer).unwrap();
+        copy_pictures(&folder, &added, Some(&pictures));
+        let shown = |f: &str| crate::art::decode_png(std::io::BufReader::new(std::fs::File::open(folder.join(f)).unwrap())).unwrap().2;
+        assert_eq!(shown(&format!("card/{cid}.png"))[0], 90);
+        assert_eq!(std::fs::read(folder.join(NO_PICTURE_FILE)).unwrap(), NO_PICTURE);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
