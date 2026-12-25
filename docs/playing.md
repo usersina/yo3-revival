@@ -329,7 +329,7 @@ Once per duel, when you are in danger at the start of your Draw Phase, you may d
 the Deck's top card. Off by default: playing alone, turn on **Destiny Draw** in Desktop's Settings → Singleplayer → Cards (your
 own server's `destiny-draw` setting, no restart: it starts at your next duel); a host of a server sets `destiny-draw` to `on`
 ([the setting](guide.md#live-settings)). It works the same against the computer and between players, but never in events or
-the Ultimate Match. In a tag duel each of you has your own, once: your own Destiny cards, at your own turns. *(With friends: unreleased)*
+the Ultimate Match. In a tag duel each of you has your own, once: your own Destiny cards, at your own turns.
 
 **First, tag some cards Destiny**: Edit Deck's right-click Tag dialog, or `tag CARD destiny` in the chat. Which of them you draw
 is random. With none in your deck, the duel's chat window says at the start that it can't come.
@@ -347,7 +347,7 @@ monster still to be summoned can beat you without a warning. Answer No and you a
 it. It isn't offered when all your Destiny cards have left your Deck.
 
 **On screen.** The duel darkens, the card rises in a gold glow and turns over for you, then goes to your hand: about two
-seconds, and a click skips it. Your opponent, and your partner in a tag duel, see the same with only the card's back. *(Unreleased)* Desktop's Settings →
+seconds, and a click skips it. Your opponent, and your partner in a tag duel, see the same with only the card's back. Desktop's Settings →
 Game → **Destiny Draw animation** turns it off on your own screen, from the next PLAY.
 
 **The True Name's echo.** With Destiny Draw on, The True Name gives you a clue before you name a card: the duel's chat

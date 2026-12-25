@@ -13,12 +13,17 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.75 (2026-12-25)
 
 - **The first Play on a new PC no longer prepares the new cards twice.** The launcher made the game's files for a server
   without Revival Season, so the first Play made them all again while you waited (about two minutes on a slow PC).
 - **PLAY always answers on Windows.** With the pointer left where it was while the game opened and closed over the launcher,
   clicks did nothing until the mouse moved.
+- **The first duel on a slow Windows PC no longer ends in a draw.** Before the first duel after each start, the server
+  read all of the card scripts to label the duel's recording, and the duel waited: seconds on most PCs, but past two minutes on
+  a slow one with an antivirus, where it then ended at once. Duels now start without waiting for it.
+- **The launcher is quieter while it downloads card pictures.** After a first setup it redrew its window for every picture,
+  also while you played.
 - **The tag duel lobby's title stays clear.** New mail and other notices covered it; they now stand right of Back.
 
 ## v0.1.74 (2026-12-24)
