@@ -5,8 +5,10 @@
 //! revival's own pack list (`packs`, `packs/ID`, #73). Each says what this server has; the leaderboard and the team
 //! ranking are filled from everyone's real results (`ranking.rs`, issue #16).
 //!
-//! The browser opens them at `http://127.0.0.1:PORT/session/COOKIE/web/...` (#74), and the launcher's helper shows them
-//! sandboxed, without the server's headers: so every link here is relative (it keeps that prefix) and nothing redirects.
+//! The browser opens them at `http://127.0.0.1:PORT/web/...` (#74; without the launch cookie, #112), and the launcher's
+//! helper shows them sandboxed, without the server's headers: so every link here is relative (it keeps that prefix, and
+//! the `/session/COOKIE/web/` of an older connection DLL) and nothing redirects. A new page's path must be one the
+//! launcher's `public_page` lets a browser ask for: under `v3/` or `packs`.
 
 use crate::ranking::{Ranking, Row, SHOWN, TeamRow, ranks};
 use crate::shop::PackList;
@@ -89,7 +91,7 @@ const NAV: [(&str, &str); 6] = [("", "Home"), ("v3/events/rank_info", "Leaderboa
     ("packs", "Packs"), ("v3/bpass/index/", "BP"), ("v3/userevents/index", "Events")];
 
 /// The link from the page at `path` to `/web/` itself: one `../` per directory the path is in, so every link stays
-/// under the browser's `/session/COOKIE/web/` (an absolute link would lose it).
+/// under the relay's `/web/` or, from an older connection DLL, `/session/COOKIE/web/` (an absolute link would lose that).
 fn base(path: &str) -> String { "../".repeat(path.matches('/').count()) }
 
 /// The pack list (#73): each pack on sale, linked to its cards.
@@ -260,14 +262,13 @@ mod tests {
         assert!(page("/v3/events/ranking/team/", &site(Some(&Ranking::default()))).contains("No team has won or lost"));
     }
 
-    /// #74: the browser opens a page under the launch cookie's `/session/COOKIE/web/`; every link of every page, from any
+    /// #74: the browser opens a page under `/web/` (an older connection DLL: `/session/COOKIE/web/`); every link of every page, from any
     /// depth, stays under it (the project's own page on GitHub is the one link out).
     #[test]
-    fn every_link_stays_under_the_sessions_prefix() {
+    fn every_link_stays_under_the_relays_prefix() {
         let packs = packs();
         let site = Site { packs: &packs, ..site(None) };
-        let prefix = "/session/abc/web/";
-        for path in ["", "index.html", "v3/events/rank_info?country=GB", "v3/events/ranking/team/", "v3/bpass/index/", "v3/bpass/index.html",
+        for prefix in ["/web/", "/session/abc/web/"] { for path in ["", "index.html", "v3/events/rank_info?country=GB", "v3/events/ranking/team/", "v3/bpass/index/", "v3/bpass/index.html",
             "v3/userevents/index", "packs", "packs/", "packs/7", "packs/7/", "packs/99", "v3/pages/faq/index", "a/b/c/d/e"] {
             let html = page(path, &site);
             let at = format!("{prefix}{}", path.split('?').next().unwrap());
@@ -278,7 +279,7 @@ mod tests {
             for (link, name) in NAV {
                 assert!(links(&html).iter().any(|h| resolve(&at, h) == format!("{prefix}{link}")), "{path}: the bar's {name}");
             }
-        }
+        } }
     }
 
     #[test]

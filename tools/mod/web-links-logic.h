@@ -13,17 +13,19 @@ static const char *const yo3_old_sites[] = {
     "http://download.yugioh-online.net/",
 };
 
-/* A link to one of Konami's old sites as a page of the host's server, through the launcher's local HTTP relay (the
- * launch cookie's path, as the game's own web requests): http://127.0.0.1:PORT/session/COOKIE/web/<the old path>.
+/* A link to one of Konami's old sites as a page of the host's server, through the launcher's local HTTP relay:
+ * http://127.0.0.1:PORT/web/<the old path>. Without the launch cookie the game's own web requests carry: a browser's
+ * address is in its history and its command line, which other users of the PC may read (#112). The relay shows only the
+ * public pages there (yo3-launcher's `public_page`).
  * 0 for any other URL or program, which the game opens as before, and for a path too long to carry. */
-static int yo3_web_link(const char *url, unsigned port, const char *cookie, char *out, size_t size) {
-    if (!url || !cookie || !port) return 0;
+static int yo3_web_link(const char *url, unsigned port, char *out, size_t size) {
+    if (!url || !port) return 0;
     for (size_t i = 0; i < sizeof yo3_old_sites / sizeof yo3_old_sites[0]; ++i) {
         size_t n = strlen(yo3_old_sites[i]);
         if (_strnicmp(url, yo3_old_sites[i], n)) continue;
         const char *path = url + n;
         if (strlen(path) > 512 || strpbrk(path, " \"\r\n")) return 0;
-        int written = snprintf(out, size, "http://127.0.0.1:%u/session/%s/web/%s", port, cookie, path);
+        int written = snprintf(out, size, "http://127.0.0.1:%u/web/%s", port, path);
         return written > 0 && (size_t)written < size;
     }
     return 0;

@@ -199,6 +199,48 @@ async fn page(p: &Proxy, path: &str) -> (String, String) {
     (head.lines().next().unwrap_or_default().to_string(), body.to_string())
 }
 
+/// A page as the player's browser asks for it: no launch cookie in its address (#112).
+async fn browser_page(p: &Proxy, path: &str, headers: &str) -> (String, String) {
+    let mut http = TcpStream::connect(("127.0.0.1", p.ports.http)).await.unwrap();
+    http.write_all(format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n{headers}\r\n", p.ports.http).as_bytes()).await.unwrap();
+    let mut reply = vec![]; http.read_to_end(&mut reply).await.unwrap();
+    let reply = String::from_utf8(reply).unwrap();
+    let (head, body) = reply.split_once("\r\n\r\n").unwrap_or((&reply, ""));
+    (head.lines().next().unwrap_or_default().to_string(), body.to_string())
+}
+
+/// #112: the browser gets the public pages without the launch cookie, and nothing else: not the player's own requests, not
+/// for another site's name for this PC, not as a part of another site's page.
+#[tokio::test]
+async fn a_browser_reads_the_public_pages_without_the_launch_cookie_and_nothing_more() {
+    let dir = std::env::temp_dir().join(format!("yo3-proxy-browser-{}", std::process::id()));
+    let cfg = yo3_server::Config::ephemeral(dir.clone());
+    let cert = cfg.tls.certificate.clone();
+    let key = std::fs::read_to_string(dir.join("test-auth/client.key")).unwrap();
+    let server = yo3_server::start(cfg).await.unwrap();
+    let e = Endpoint::new(server.auth.to_string(), "localhost".into(), &cert).unwrap();
+    let session = e.login(&key).await.unwrap();
+    let p = Proxy::start(e, session, Ports::default()).await.unwrap();
+    for path in ["/web/", "/web/v3/events/rank_info?country=GB", "/web/packs", "/web/v3/bpass/index/"] {
+        let (status, body) = browser_page(&p, path, "Sec-Fetch-Dest: document\r\n").await;
+        assert!(status.starts_with("HTTP/1.1 200") && body.contains("<title>"), "{path}: {status}");
+        assert!(!body.contains(&yo3_launcher::hex(&p.cookie)), "{path} names the cookie");
+    }
+    for path in ["/web/decks", "/web/tag/roster", "/web/tag/choose?l=1&o=2&p=3", "/web/present/cards", "/web/card-tags", "/web/card-profile",
+        "/web/added-cards", "/web/v3/../decks", "/web/v3/..%2fdecks", "/web/packs\\..\\decks", "/duellogs/x.dlog", "/revival/login-state"] {
+        let (status, body) = browser_page(&p, path, "").await;
+        assert!(!status.starts_with("HTTP/1.1 200"), "{path}: {status} {body}");
+    }
+    let (status, _) = browser_page(&p, "/web/", "Sec-Fetch-Dest: image\r\n").await;
+    assert!(!status.starts_with("HTTP/1.1 200"), "another site's page can't load it as a picture: {status}");
+    let mut http = TcpStream::connect(("127.0.0.1", p.ports.http)).await.unwrap();
+    http.write_all(b"GET /web/ HTTP/1.1\r\nHost: attacker.example\r\n\r\n").await.unwrap();
+    let mut reply = vec![]; http.read_to_end(&mut reply).await.unwrap();
+    assert!(!reply.starts_with(b"HTTP/1.1 200"), "a name another site points at this PC is refused");
+    drop(p); drop(server);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// #74: the game's website links open the joined server's own pages, under its name, and when the server can't send
 /// one the browser gets a page that says so (the game's own requests still just end).
 #[tokio::test]

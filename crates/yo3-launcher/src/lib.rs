@@ -487,7 +487,7 @@ pub const ADDED_CARDS_MAX: u64 = 8 << 20;
 
 /// A server's page behind the game's old website links (`web/`, opened in the player's browser on this loopback
 /// origin), from the server's whole answer: its status and body as HTML in a sandbox, so no script, form or plugin of
-/// a hostile server runs here, next to the launch cookie in the address (security review, #39).
+/// a hostile server runs here, on the game's own loopback origin (security review, #39).
 fn web_page(answer: &[u8]) -> Vec<u8> {
     let (head, body) = match answer.windows(4).position(|w| w == b"\r\n\r\n") {
         Some(at) => (&answer[..at], &answer[at + 4..]),
@@ -508,6 +508,22 @@ fn web_page(answer: &[u8]) -> Vec<u8> {
 /// archive holds into the game folder under the archive's own names and replaces `yo3.exe` itself (PatchComponent
 /// `0x4EA470`, `0x4EAA50`), so a server's answer could put any file there (docs/client-internals.md, "The patcher").
 fn relayed(path: &str) -> bool { ["web/", "duellogs/", "app/"].iter().any(|p| path.starts_with(p)) }
+
+/// The `web/…` path of a page anyone may read, asked for as `/web/…` without the launch cookie: the pages behind the
+/// game's old website links, opened in the player's browser, whose address must not hold the cookie (#112: it stays in
+/// the history and on the browser's command line). Only the server's own pages (`web.rs`), never what `web/` answers
+/// for this account (decks, card tags, presents, the Tag Duel Hall). A page of another site can't have them either: the
+/// Host must be this PC's address (a name pointed here isn't), and a browser may only open them, not load them as a part
+/// of a page.
+fn public_page(request: &str) -> Option<&str> {
+    let mut lines = request.lines();
+    let path = lines.next()?.strip_prefix("GET /")?.split_whitespace().next()?;
+    let header = |name: &str| request.lines().skip(1).filter_map(|l| l.split_once(':')).find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim());
+    if header("host")?.split(':').next() != Some("127.0.0.1") || header("sec-fetch-dest").is_some_and(|d| d != "document") { return None }
+    let page = path.strip_prefix("web/")?.split('?').next()?;
+    let public = matches!(page, "" | "index.html" | "packs") || page.starts_with("v3/") || page.starts_with("packs/");
+    (public && !["..", "\\", "%", "//"].iter().any(|odd| page.contains(odd))).then_some(path)
+}
 
 /// The browser/WinINet uses the launch cookie in a local path, never an account credential in a remote URL.
 async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio::sync::watch::Receiver<Option<Outcome>>, cookie: &Token,
@@ -536,7 +552,8 @@ async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio
         local.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n").await?;
         return Ok(local.shutdown().await?)
     }
-    let path = path.strip_prefix(&prefix).filter(|_| text.starts_with("GET ")).ok_or_else(|| anyhow::anyhow!("local HTTP refused"))?;
+    let path = path.strip_prefix(&prefix).filter(|_| text.starts_with("GET ")).or_else(|| public_page(text))
+        .ok_or_else(|| anyhow::anyhow!("local HTTP refused"))?;
     if path == LOGIN_STATE_PATH {
         let form = tokio::time::timeout(Duration::from_secs(15), active.wait_for(|o| o.is_some())).await.ok().and_then(Result::ok)
             .is_some_and(|o| match *o {
