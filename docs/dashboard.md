@@ -512,7 +512,7 @@ Using one is audited (`staff-recovery-code-used`).
 
 **Throttling.** Every code attempt (sign-in, enrollment, step-up, recovery) takes from the address's bucket and then waits
 the account's doubling backoff after a wrong code (1 s, up to the `backoff-max-seconds` setting; a success resets it): the same
-`Throttle` as password sign-in, in its own state. nginx adds an outer `limit_req` on the password, code, enrollment and
+`Throttle` as password sign-in, in its own state, but one wait wherever the code comes from (a password's belongs to the network). nginx adds an outer `limit_req` on the password, code, enrollment and
 step-up routes. A wrong code answers `invalid_code` (403) and a wait `rate_limited` (429, `Retry-After`).
 
 **Sessions and trusted browsers.** A staff session ends after 4 idle hours (each request renews it) or 30 days, on

@@ -192,7 +192,8 @@ Every connection starts with TLS, an 8-byte opener and one operation byte:
    stay signed in.
 
 Sign-ins stop at the `max-players` setting (default 500; the staff still come in) under a hard ceiling of 100,000
-sessions, tickets at 4096, and simultaneous TLS connections at the `max-connections` setting (default 2048). TLS and credential handshakes have a 10-second deadline. Randomness comes from the operating system.
+sessions, tickets at 4096, and simultaneous TLS connections at the `max-connections` setting (default 2048), of which one
+account holds at most `connections-per-account` (default 32; a game uses two and a few short ones). TLS and credential handshakes have a 10-second deadline. Randomness comes from the operating system.
 The game's fixed Blowfish encryption is kept inside TLS for compatibility; it is not a security boundary.
 
 Every reply is a complete, bounded message. After a reply has been fully read and validated, failure to send the
@@ -241,8 +242,15 @@ times and an expiry 90 days after the last use. An account keeps at most ten; th
   hashes run at once, so a flood of logins can't exhaust memory, and an unknown User ID is checked against a dummy
   hash so it takes as long as a wrong password.
 - **Per address:** a bucket of ten requests that refills one every three seconds.
-- **Per User ID:** after a failed password or recovery code, the next try waits 1 second, doubling with each failure
-  up to 15 minutes, and resets on success.
+- **Per User ID and network:** after a failed password or recovery code, the next try for that User ID from the same
+  network (an IPv4 address, an IPv6 /64) waits 1 second, doubling with each failure up to 15 minutes, and resets on
+  success. Other networks don't wait, so a stranger's guesses never keep the player out.
+- **Per User ID, from new networks:** all networks the account never played from share 30 wrong tries, and one comes back
+  every two minutes. That slows someone who guesses from many networks. The networks the account played from lately (its
+  addresses for [linked accounts](playing.md)) are not held back by it, nor is a launcher that stays signed in.
+- Players behind one address (a household, a tunnel or proxy in front of the server) count as one network.
+- The staff dashboard's six-digit codes keep one wait per account wherever they come from: only someone who has the
+  password gets to try them.
 - The three numbers are live settings: `address-burst`, `address-refill-seconds` and `backoff-max-seconds`. There is
   no hard lockout, which an attacker could use to lock players out.
 - **Logs:** the server logs each request's op, address and result, never a password, token, key or code.

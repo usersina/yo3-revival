@@ -143,6 +143,7 @@ while the server runs or stopped, and each applies at its own moment:
 | `ultimate-cpu-wait` | 30 | At once | Seconds an Ultimate Match entrant waits for another player before the computer plays them (0: only players) |
 | `max-duels` | 30 | At once | Duels running (an engine each, up to about 100 MB): beyond it an NPC duel or Create Duel is refused with "Duels are busy" in the player's chat, and Auto Duel waits until one ends |
 | `max-connections` | 2048 | At once | TLS connections at once; a player's game holds several |
+| `connections-per-account` | 32 | At once | Game connections one account may have open at once (8 or more): a game holds two, and a few short ones for pages and files |
 | `handshake-burst`, `handshakes-per-second` | 120, 10 | At once | New TLS connections one address may open; this PC's are not counted |
 | `request-burst`, `requests-per-second` | 200, 20 | At each new connection | Requests one game connection may make at once, then how fast more are answered. Past the burst requests wait; none is dropped. Real play peaks near 32 a second, briefly |
 | `outbox-max` | 4096 | At each new connection | Messages that may wait for a game that reads nothing; past it, or after a minute with no read, its connection ends |
@@ -498,7 +499,7 @@ role is admin or moderator:
 - Every change runs one admin API operation as the signed-in account: the audit log names it, from `panel`. A
   moderator's refused change says why and changes nothing; a moderator can't act on an admin's or another moderator's
   account.
-- Sign-in has the launcher's throttle: a wrong password makes the next try for that User ID wait 1 s, then 2, 4, …
+- Sign-in has the launcher's throttle: a wrong password makes the next try for that User ID from the same network wait 1 s, then 2, 4, …
   up to `backoff-max-seconds`. A session ends after 30 idle minutes, 12 hours, **Sign out**, or at once when the
   account changes role or is banned.
 - The panel keeps no data of its own and needs no restart: a changed role ends existing staff sessions at their next

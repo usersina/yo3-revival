@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-25 — Four small security fixes](#2026-12-25--four-small-security-fixes)
 - [2026-12-25 — The remaining Windows checks](#2026-12-25--the-remaining-windows-checks)
 - [2026-12-25 — Windows 10, from nothing to a duel](#2026-12-25--windows-10-from-nothing-to-a-duel)
 - [2026-12-19 — The Fusion Dimension batches: the calls made](#2026-12-19--the-fusion-dimension-batches-the-calls-made)
@@ -76,6 +77,21 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-25 — Four small security fixes
+
+From the open findings of #112, each with a failing test or contract first ([security](security.md#fixed)): the website
+links without the launch cookie, the sign-in backoff per network, `connections-per-account`, and a slower guess at
+BOOSTERPASS codes.
+
+- Live, on a scratch server with the headless game: Main Menu → Leaderboard opened `http://127.0.0.1:PORT/web/v3/events/rank_info?country=GB`
+  (caught by a stand-in `xdg-open`), which gave the page; `/web/decks`, `/web/tag/roster` and `/web/card-tags` without the
+  cookie got no answer. Eleven wrong BOOSTERPASS codes were refused as before (one came back in the minute it took), the
+  twelfth with "Too many wrong BOOSTERPASS codes: try again in 37 seconds." in the chat, readable beside the game's box.
+- No idle timeout for a signed-in connection, which #112 also asked about: a real client says nothing for up to 3,000 s on
+  the map. The cap per account answers what the finding was about.
+- The stand-in browser needs the prefix's Wine already running: a `wine` probe killed by `timeout` takes the prefix's
+  `explorer.exe` with it, and the next game then never shows a window (`vclient.sh stop` first).
 
 ## 2026-12-25 — The Linux downloads on older systems
 

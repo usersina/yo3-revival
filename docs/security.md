@@ -77,12 +77,15 @@ fixes of the patch check, the request pace and the outbox were checked on the pr
 | Low | Ignore lists didn't stop invitations: an ignored player could keep inviting (friend, trade, rental, team). | Refused with the busy player's 106; nothing reaches the player who ignores them. | `friends_contract.rs` `a_player_who_ignores_you_gets_no_invitation_from_you` |
 | Info | The launcher's HTTP role allowed paths by prefix, so `/web/../api/…` passed the allowlist. The local server routes by prefix too, so it reached nothing. | `..` and `\` are refused. | `transport.rs` `launchers_reach_the_games_files_logs_and_web_pages_only` |
 | Low–medium | A pasted invite link added its server and chose it at once, under any name, "★ YO3 Revival" included; the next sign-in sent the password there. | Desktop shows the name and address and asks first; a name is one line of 60 characters with no pictures or hidden characters, so no star of its own; the address of a server not on the signed list stays in sight above the password. The Scripts helper prints the address before asking for a password. | `multi.rs` `an_invite_link_for_one_friend_opens_the_sign_up_with_its_code`, `a_link_to_a_known_server_chooses_it_and_changes_no_official_one`; `invite.rs` `a_links_name_is_one_short_line_without_a_star_of_its_own` |
+| Medium | The game's website links opened the player's browser at an address holding the launch cookie, so it stayed in the browser's history and on its command line, which another user of the PC may read (#112). | They open `/web/…` without it. The proxy answers only the server's public pages there, to a request for this PC's own address that isn't a part of another site's page; everything for the account still needs the cookie. | `proxy.rs` `a_browser_reads_the_public_pages_without_the_launch_cookie_and_nothing_more`; `web-links-test.c` |
+| Low–medium | One wrong password every 15 minutes kept a User ID waiting everywhere, and recovery with it (#112). | The backoff belongs to the User ID and the network the try comes from. Networks the account never played from share 30 wrong tries, one back every two minutes, against guessing from many networks. The staff's second factor keeps one backoff per account: only someone with the password reaches it. | `logins.rs` `a_strangers_wrong_passwords_never_make_the_player_wait`, `many_networks_together_get_a_slow_allowance…`; `account_contract.rs` `a_strangers_failures_do_not_keep_the_player_out` |
+| Low | One account could hold every connection the server takes (#112). | `connections-per-account` (default 32). There is still no idle timeout after the first message: a player on the map says nothing for up to an hour. | `capacity_contract.rs` `an_account_holds_only_so_many_connections` |
+| Low | BOOSTERPASS codes could be guessed as fast as the connection asks (#112). | An account gets 10 refused codes at once, then one a minute; a network 40, then four a minute. Past that no code is looked at, and the chat says how long to wait. Long codes are still the better protection: `add-code ""` makes one. | `bp_contract.rs` `guessing_codes_slows_down_and_says_so_in_chat` |
 
 ## Open: needs the owner
 
 Tracked on GitHub in [#112](https://github.com/usersina/yo3-revival/issues/112), ordered by severity, each with its
-proposal: the update signing key, the launch cookie in a browser's command line, BP farming, the sign-in
-backoff, open registration's cap, connections per account, and smaller protocol and local-attacker points. An item
+proposal: the update signing key, BP farming, open registration's cap, and smaller protocol and local-attacker points. An item
 moves to [Fixed](#fixed) or [Known and accepted](#known-and-accepted) here when it is settled.
 
 ## Known and accepted
@@ -102,7 +105,7 @@ moves to [Fixed](#fixed) or [Known and accepted](#known-and-accepted) here when 
 - **TLS and authentication**
   - A 10-second deadline covers the TLS handshake and every account request.
   - Frames are capped at 1 MiB, op 6 at 4 KiB, and HTTP heads at 8 KiB.
-  - `max-connections` and per-address handshake limits are checked before TLS.
+  - `max-connections` and per-address handshake limits are checked before TLS, `connections-per-account` after sign-in.
   - Tokens are 256 bits from the OS RNG. Recovery and invite codes are 80 bits, kept as digests.
   - A wrong password and an unknown User ID get the same answer in the same time (a dummy hash).
   - Tickets are single-use and expire in 30 seconds. At most two passwords are hashed at once.
@@ -121,7 +124,7 @@ moves to [Fixed](#fixed) or [Known and accepted](#known-and-accepted) here when 
   - Moderators can't act on staff accounts, and every change is audited.
   - `/web` pages never echo the request. Launchers reach only the game's files, duel logs and `/web`.
 - **The launcher**
-  - The proxy binds `127.0.0.1` and checks a 32-byte cookie in constant time.
+  - The proxy binds `127.0.0.1` and checks a 32-byte cookie in constant time; only the public pages go without it.
   - The keyring holds device tokens only, never passwords.
   - Updates download over HTTPS from fixed GitHub hosts, are hashed while streaming, and are never a downgrade.
   - Archive extraction refuses links, `..`, absolute paths and reserved names.

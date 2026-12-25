@@ -478,7 +478,7 @@ The main playable features are:
 
 Each account starts with **5000 BOOSTERPASS Points**. Packs cost 100 BP (the host can set the shop's prices); duels earn 100 for a win, 50 for a draw and
 30 for a loss. An open game shows updated points on its next screen. The host can also issue codes,
-redeemed through **Main Menu → BOOSTERPASS**. Purchased cards stay on the server; a bought structure deck appears
+redeemed through **Main Menu → BOOSTERPASS** (after ten wrong codes you wait a minute for each more; the chat says so). Purchased cards stay on the server; a bought structure deck appears
 in Edit Deck's deck list.
 
 A bigger window: the game can be drawn larger and sharp, in its own 4:3 shape (Desktop: [Screen size](launcher.md#screen-size);

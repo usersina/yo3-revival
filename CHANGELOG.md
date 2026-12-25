@@ -25,6 +25,12 @@ Older entries describe their release at the time. For current setup, use the [RE
   day's 2,000).
 - **Play on Windows no longer stops for minutes after a card picture changes.** Thousands of cards without a picture were
   separate copies (about 280 MB) that Windows read again each time; they now share a few files.
+- **Someone else's wrong passwords no longer keep you out.** Anyone could make your account wait up to 15 minutes by typing
+  wrong passwords for it. Now only the network they come from waits.
+- **The game's website links (Leaderboard, Official Website, …) no longer carry your game's secret** into the browser's
+  address and history.
+- For hosts: `connections-per-account` (32) caps what one account may hold open, and guessing BOOSTERPASS codes slows down
+  after ten wrong ones.
 - When the game crashes, the launcher says so. It used to say that YO3 Revival's files needed repair.
 - The card name search's **Aa** switch matches the reset button beside it.
 - The launcher's scroll bars no longer cover the ends of lines in What's new and the bell's list.
