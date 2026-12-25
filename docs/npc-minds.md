@@ -150,6 +150,11 @@ What it shows:
   instead; Flash on about one in ten. With 60 s a move and 300 s a turn Flash is fine, while v4-pro still keeps the player
   waiting (35 s at the 90th percentile) and some of its long thinking leaves no usable answer.
 
+Measured again on 2026-12-25 with 64 duels instead of 8, on eight characters' decks
+([how](history.md#2026-12-25--how-smart-are-the-npcs-the-bot-against-ai-mode)): DeepSeek Flash as the character won 31 and
+lost 27 at the default limits, and 14–16 at the longer ones. It is level with the bot: choose this mode for the character's
+own style of play, not for a harder opponent.
+
 **Our recommendation for Plays as the character: Claude Haiku 5.5.** It answered every move inside the default limits,
 in about 3 seconds, for 2 cents a duel. DeepSeek Flash is a good alternative if you raise **One move** to 60 seconds and
 **One turn** to 300 (Settings → Singleplayer → NPCs → Limits, or `npc-llm-seconds` and `npc-llm-turn-seconds`).

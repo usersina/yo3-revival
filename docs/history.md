@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-25 — How smart are the NPCs? The bot against AI mode](#2026-12-25--how-smart-are-the-npcs-the-bot-against-ai-mode)
 - [2026-12-25 — Four small security fixes](#2026-12-25--four-small-security-fixes)
 - [2026-12-25 — The remaining Windows checks](#2026-12-25--the-remaining-windows-checks)
 - [2026-12-25 — Windows 10, from nothing to a duel](#2026-12-25--windows-10-from-nothing-to-a-duel)
@@ -77,6 +78,43 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-25 — How smart are the NPCs? The bot against AI mode
+
+Players find the NPCs too easy (Discussion #116: Traps and Spells misused), and AI mode felt better. Measured with
+`tests/npc_minds_bench.rs`: the level 3 decks of Seto Kaiba, Joey Wheeler, Jack Atlas, Hell Kaiser, Chazz Princeton, Mai
+Valentine, Crow Hogan and Yami Bakura, the same deck on both seats, each deal played twice with the sides swapped. "Both
+sides" is a deal one player won from both seats: play decided it, not the cards.
+
+| Against the duel bot | Won–lost (undecided) | Deals won / lost from both sides |
+| --- | --- | --- |
+| DeepSeek Flash, free choice | 24–19 (5) | 4 / 1 |
+| DeepSeek Flash, as the character, 20 s a move | 31–27 (6) | 6 / 3 |
+| DeepSeek Flash, as the character, 60 s a move | 14–16 (2) | 2 / 3 |
+| DeepSeek Flash, as the character and shown the bot's look-ahead values | 25–17 (6) | 5 / 1 |
+| The bot seeing every hidden card | 30–24 (10) | 3 / 1 |
+| The bot looking one action ahead only | 12–41 (11) | 0 / 13 |
+
+- **AI mode is level with the bot**, within luck, in every variant. The benchmark does tell skill apart: the short-sighted
+  bot loses clearly. The variant shown the look-ahead values is the most promising and not proven (its 5 / 1 happens by
+  luck about one time in five); it stays in the benchmark (`YO3_BENCH_FORECAST=1`), not in the game.
+- **DeepSeek runs out of time**: at 20 s a move and 90 s a turn the bot played 17% of its decisions. A duel as the
+  character cost about 6 cents, the whole measurement $8.92.
+- **What the two do differently** (about 3,300 decisions side by side) showed three faults of the bot, fixed with a test each: it
+  activated Set Traps and Quick-Play Spells in the first window (not now counted as never), counted a Token as a whole
+  card, and did not see a direct attack past monsters. It also Sets the Trap that would stop the attack first. These alone
+  did not win it more duels: 58–56 (14) against the old bot with time to think, 29–26 (9) at the live 0.7 s.
+- **The live check showed two more**, both from the rules a look-ahead copy plays by, which activate whatever they can.
+  Kaiba used Shrink on his own Metal Reflect Slime (the copy would have used it on his Blue-Eyes, so wasting it looked like
+  a gain): the copies now leave Quick-Play Spells and Traps for their moment. With that the bot beat the old one **129–104
+  (23)**, 16 deals won from both sides and 5 lost (by luck about one time in forty).
+  His Heavy Storm then destroyed his own three Set cards, since every line fired it sooner or later: each option is now
+  also judged with nothing more activated after it. That beat the build without it **130–97 (29)** (65–47 with time to
+  think, 65–50 at the live 0.7 s), 22 deals won from both sides and 10 lost (by luck about one time in twenty).
+- **Still open**: a card held for later is judged with the copy's rules activating the rest, so with Heavy Storm in hand
+  Kaiba put his Metal Reflect Slime up in his own Draw Phase. Harmless there, not how a person would play it.
+- **Tried and not kept**: three-action lines from the four best (`depth` 3, `firsts` 4) won 31–23 (10), then came out even
+  on 128 fresh duels. A result on 64 duels needs a second set of deals before it is believed.
 
 ## 2026-12-25 — Four small security fixes
 
