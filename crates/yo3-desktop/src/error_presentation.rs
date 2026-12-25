@@ -61,7 +61,8 @@ pub(super) fn plain(first:&str)->String {
 /// Whether an error says one of YO3 Revival's own files is missing, changed or from another release (the connection DLL
 /// beside the launcher after a partial update, a changed helper, a bundle manifest that doesn't match).
 pub(super) fn is_component(message:&str)->bool {
-    let lower=message.to_lowercase();
+    // The helper's last line for every game that ends badly, a crash in a duel too: it says nothing about the files.
+    let lower=message.to_lowercase().replace("game or injector exited with an error","");
     ["connection dll","does not match application","differs from the release manifest","bundle manifest","release manifest","complete application bundle",
         "complete matching bundle","connection files are missing","required connection file","required component not found","injector"]
         .iter().any(|needle|lower.contains(needle))
@@ -152,6 +153,13 @@ mod tests {
             assert_eq!(present(message,hint,&[]).summary,"Some of YO3 Revival's files need repair.");
         }
         assert!(yo3_desktop::words::technical(&present(message,Hint::General,&[]).summary).is_none());
+    }
+    #[test]
+    fn a_game_that_died_does_not_read_as_files_needing_repair() {
+        let message="The game stopped unexpectedly (exit status: 1).\nError: [YO3 MOD] flash: data/gfx/duel_start.swf loaded\n\nCaused by:\n    Game or injector exited with an error (exit status: 1)\nTry Play again; it rechecks the required files. If it still fails, export logs for help.";
+        assert!(!is_component(message));
+        assert_eq!(present(message,Hint::General,&[]).summary,"The game stopped unexpectedly.");
+        assert!(is_component("Missing or invalid 32-bit injector: Required component not found: yo3-auth-launch.exe."));
     }
     #[test]
     fn component_and_game_file_evidence_survives_a_nested_os_error_chain() {
