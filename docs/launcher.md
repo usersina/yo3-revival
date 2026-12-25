@@ -701,6 +701,6 @@ This link is a reference, not a Revival download or a guarantee about that archi
 A typical installed folder contains `yo3.exe`, `yo3.idx` and `package/`. On Windows it is often under
 `C:\Program Files (x86)\Konami\Yu-Gi-Oh! ONLINE 3`; on Linux it is often inside your Wine prefix's `drive_c`.
 Keep the original game's folder separate from the extracted `yo3-revival-desktop/` folder.
-On Windows, native checks used a writable copy of the game folder (for example under `C:\Games\`); an install left in
-protected `Program Files` is not yet tested natively, so copy the whole folder somewhere your account can write if Play
-or the game misbehaves there.
+On Windows the game can stay in protected `Program Files`: YO3 Revival asks for Windows' permission to put its loader beside
+the game. If you refuse, opening the game directly stays off and Play still asks. A folder your account can write to
+(for example under `C:\Games\`) never needs it.

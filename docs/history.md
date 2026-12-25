@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-25 — The remaining Windows checks](#2026-12-25--the-remaining-windows-checks)
 - [2026-12-25 — Windows 10, from nothing to a duel](#2026-12-25--windows-10-from-nothing-to-a-duel)
 - [2026-12-19 — The Fusion Dimension batches: the calls made](#2026-12-19--the-fusion-dimension-batches-the-calls-made)
 - [2026-12-10 — A game opened directly gets the added cards (#133)](#2026-12-10--a-game-opened-directly-gets-the-added-cards-133)
@@ -75,6 +76,24 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-25 — The remaining Windows checks
+
+The Backlog's list (#138), on the Windows 10 VM (build 19045, French) with the published v0.1.75 unless said.
+
+- **A game in protected Program Files.** Setup says it will ask for permission. Refused, opening the game directly stays off and says
+  why; given, the loader is installed, Play works, and `yo3.exe` opened directly from its own folder starts the server and signs in.
+- **A missing runtime.** With `d3dx9_40.dll` away, setup names the DirectX End-User Runtimes (June 2010) and Next is off. Microsoft's
+  installer (`directx_Jun2010_redist.exe`, signature valid, `DXSETUP /silent`) put the same file back.
+- **A published update through the launcher.** v0.1.74 offered v0.1.75, downloaded and checked it, and Restart to install came back
+  as v0.1.75 with Play ready.
+- **A friend's invite.** The VM hosted with Open to friends; the packaged Linux launcher took the copied link, made an account,
+  showed its recovery code, signed in and played. Auto Duel paired them, and both saw the first turn. The two systems share one PC,
+  so nothing here says how it goes over the internet.
+- **Windows' firewall asks again after each update**: the server's folder carries its version.
+- **Found: Play took 2 min 47 s once a picture had changed.** Cards without a picture are hard links to one placeholder, but NTFS takes
+  1,023 names for a file: of 4,117 cards, about 3,000 were copies (74 of 103 sampled), each read back and scanned. The
+  placeholder is now a file for every 1,000 cards (`added.rs` `LINKS`), and a link is told by its size and time.
 
 ## 2026-12-25 — Windows 10, from nothing to a duel
 

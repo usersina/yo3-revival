@@ -896,8 +896,8 @@ and the game never started. `tools/mod/build.sh` links gcc's runtime in (`-stati
 
 Check the real app and scripts from extracted archives, including paths with spaces and non-default ports/data
 folders. Verify Linux/Wine and native Windows separately. Native Windows 11 checks cover Desktop/Scripts hosting
-and play, starter setup, a complete NPC duel, log export and updater activation. Windows 10, protected-folder
-direct-start installation and runtime reinstallation remain open; see the [current evidence](history.md#status).
+and play, starter setup, a complete NPC duel, log export and updater activation. Windows 10 checks cover a fresh setup, a protected
+game folder, the DirectX reinstall, hosting for a friend on another system and a published update; see the [current evidence](history.md#status).
 
 ## Verify the packaged updater
 

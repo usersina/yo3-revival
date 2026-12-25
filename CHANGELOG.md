@@ -18,6 +18,13 @@ Older entries describe their release at the time. For current setup, use the [RE
 - **"There are no valid Decks available." says why, in the box itself.** It names your newest deck (two when they fit)
   with what is wrong ("Giant Orc is Forbidden in Season 16.") and how many more there are. Until now the reasons were only
   lines in the chat window. `!deck` in the chat still lists every deck.
+- **Send a Present looks like the rest of the game**: its own windows, buttons, lists and scroll bars. **BP is clearer too:** the
+  screen shows how much you have and how much you keep, you can type the amount, and it stops at what you have (or at the
+  day's 2,000).
+- **Play on Windows no longer stops for minutes after a card picture changes.** Thousands of cards without a picture were
+  separate copies (about 280 MB) that Windows read again each time; they now share a few files.
+- The card name search's **Aa** switch matches the reset button beside it.
+- The launcher's scroll bars no longer cover the ends of lines in What's new and the bell's list.
 
 ## v0.1.75 (2026-12-25)
 
