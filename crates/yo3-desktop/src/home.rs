@@ -943,7 +943,7 @@ impl State {
                 .style(|_| container::Style { background: Some(color::ROW.into()), border: iced::Border { color: color::CHROME_DARK, width: 1.0, radius: 3.0.into() }, ..container::Style::default() }).into();
             list = list.push(match notice.leaving { Some(since) => yo3_skin::leaving(line, yo3_skin::leave_progress(since, now), false, Fill), None => line });
         }
-        let body = column![head, iced::widget::scrollable(list).height(iced::Length::Shrink)].spacing(10);
+        let body = column![head, iced::widget::scrollable(list).spacing(6).height(iced::Length::Shrink)].spacing(10);
         container(body).padding(12).width(400).max_height(480).style(|_| container::Style {
             background: Some(color::PANEL_TOP.into()), border: iced::Border { color: color::CHROME_EDGE, width: 1.0, radius: 4.0.into() },
             shadow: iced::Shadow { color: iced::Color { a: 0.45, ..iced::Color::BLACK }, offset: iced::Vector::new(0.0, 4.0), blur_radius: 12.0 },

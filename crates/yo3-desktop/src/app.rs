@@ -936,7 +936,7 @@ impl App {
             else { "Another program is running in your game" };
         yo3_skin::dialog(title,
             Some(Message::OpenHelp(Some("foreign"))), Message::CloseDialog, 540.0, 430.0,
-            column![iced::widget::scrollable(column![body, more].spacing(12)).height(Fill), actions].spacing(12))
+            column![iced::widget::scrollable(column![body, more].spacing(12)).spacing(6).height(Fill), actions].spacing(12))
     }
 
     /// The Update window: what's new in the offered version (its changelog section), then one button for where it is:
@@ -964,7 +964,7 @@ impl App {
         if self.updater.ready().is_some() { buttons = buttons.push(pill("Restart to install", restart.then_some(Message::Home(home::Message::RestartToInstall)), Kind::Primary, 190, 38)) }
         else if self.updater.can_download() { buttons = buttons.push(pill("Download", Some(Message::DownloadUpdate), Kind::Primary, 190, 38)) }
         yo3_skin::dialog(&format!("Update to {}", release.tag.trim_start_matches('v')), None, Message::CloseDialog, 620.0, 440.0, column![
-            iced::widget::scrollable(notes).height(Fill),
+            iced::widget::scrollable(notes).spacing(6).height(Fill),
             progress,
             text(self.updater.status(playing)).size(14).font(yo3_skin::BODY_BOLD).color(color::INK_SOFT),
             buttons,
