@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.76 (2026-12-25)
 
 - **The Linux launcher opens on more systems**: Ubuntu 22.04 and 24.04, Debian 12, Linux Mint 21 and later. It used to close
   at once with "GLIBC_2.43 not found". The Linux server download starts on Ubuntu 22.04 and Debian 12 too.
