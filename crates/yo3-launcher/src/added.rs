@@ -301,22 +301,26 @@ fn copy_every_picture(folder: &Path, added: &yo3_data::added::Added, pictures: O
     for kind in ["card", "mini"] {
         if std::fs::create_dir_all(folder.join(kind)).is_err() { return }
     }
-    // The placeholder written once beside the cards' folders, every card without a picture a hard link to it.
-    let shared_face = shared(&folder.join(NO_PICTURE_FILE), NO_PICTURE);
-    let shared_mini = no_picture_mini().and_then(|bytes| shared(&folder.join(NO_PICTURE_MINI_FILE), bytes).map(|p| (p, bytes)));
-    for card in &added.cards {
+    // The placeholder written beside the cards' folders, every card without a picture a hard link to it: one file for each
+    // LINKS cards.
+    let (mut shared_face, mut shared_mini) = (None, None);
+    for (n, card) in added.cards.iter().enumerate() {
+        if n % LINKS == 0 {
+            shared_face = Some(Shared::new(folder, NO_PICTURE_FILE, n / LINKS, NO_PICTURE));
+            shared_mini = no_picture_mini().map(|bytes| Shared::new(folder, NO_PICTURE_MINI_FILE, n / LINKS, bytes));
+        }
         let have = |kind: &str| pictures.map(|p| p.join(kind).join(format!("{}.png", card.cid))).filter(|p| p.is_file());
         let (face, mini) = (have("card"), have("mini"));
         let at = |kind: &str| folder.join(kind).join(format!("{}.png", card.cid));
         match &face {
             Some(from) => copy_if_changed(from, &at("card")),
-            None => place(shared_face.as_deref(), &at("card"), NO_PICTURE),
+            None => if let Some(shared) = &shared_face { shared.place(&at("card")) },
         }
         match (&face, &mini) {
             (Some(_), Some(from)) => copy_if_changed(from, &at("mini")),
             // A downloaded face without its thumbnail: the game's own folder thumbnail is made from the face it shows.
             (Some(face), None) => if !newer(&at("mini"), face) { let _ = write_mini(Some(face), &at("mini")); },
-            (None, _) => if let Some((master, bytes)) = &shared_mini { place(Some(master), &at("mini"), bytes) },
+            (None, _) => if let Some(shared) = &shared_mini { shared.place(&at("mini")) },
         }
     }
 }
@@ -342,23 +346,49 @@ fn copy_if_changed(from: &Path, to: &Path) {
 const NO_PICTURE_FILE: &str = "no-picture.png";
 const NO_PICTURE_MINI_FILE: &str = "no-picture-mini.png";
 
-/// `master` holding `bytes` (written when it doesn't), or None when it can't be.
-fn shared(master: &Path, bytes: &[u8]) -> Option<PathBuf> {
-    if !std::fs::read(master).is_ok_and(|b| b == bytes) {
-        let _ = std::fs::remove_file(master);
-        std::fs::write(master, bytes).ok()?;
-    }
-    Some(master.to_path_buf())
+/// How many cards share one placeholder file. Windows' disks (NTFS) take 1,023 names for a file: with one for all 4,117
+/// cards, 3,000 were copies (280 MB), and reading them back at the first new picture held Play up for almost three minutes.
+const LINKS: usize = 1000;
+
+/// A placeholder file the cards without a picture are hard links to.
+struct Shared<'a> {
+    file: PathBuf,
+    bytes: &'a [u8],
+    /// The file's size and time, which its links share. None when the file or a link to it can't be made (a disk without
+    /// hard links): the cards then get copies.
+    linked: Option<(u64, Option<std::time::SystemTime>)>,
 }
 
-/// `to` as a hard link to `master` (`bytes`): left alone when it is one already (a link shares its time and size) or holds
-/// the bytes, else replaced, a copy of the bytes where links can't be made.
-fn place(master: Option<&Path>, to: &Path, bytes: &[u8]) {
-    let meta = |p: &Path| std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()));
-    if master.is_some_and(|m| meta(m).is_some() && meta(m) == meta(to)) { return }
-    if std::fs::metadata(to).is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(to).is_ok_and(|b| b == bytes) { return }
-    let _ = std::fs::remove_file(to);
-    if !master.is_some_and(|m| std::fs::hard_link(m, to).is_ok()) { let _ = std::fs::write(to, bytes); }
+impl<'a> Shared<'a> {
+    /// The `n`th file named `name` in `folder` (`no-picture.png`, `no-picture-1.png`…) holding `bytes`, written when it doesn't.
+    fn new(folder: &Path, name: &str, n: usize, bytes: &'a [u8]) -> Self {
+        let file = if n == 0 { folder.join(name) } else { folder.join(name.replace(".png", &format!("-{n}.png"))) };
+        if !std::fs::read(&file).is_ok_and(|b| b == bytes) {
+            let _ = std::fs::remove_file(&file);
+            let _ = std::fs::write(&file, bytes);
+        }
+        let probe = file.with_extension("link");
+        let _ = std::fs::remove_file(&probe);
+        let linked = std::fs::hard_link(&file, &probe).ok().and_then(|()| size_and_time(&file));
+        let _ = std::fs::remove_file(&probe);
+        Shared { file, bytes, linked }
+    }
+
+    /// `to` as a hard link to the file, left alone when it is one already (its size and time say so, without reading it), or
+    /// a copy of the bytes where links can't be made.
+    fn place(&self, to: &Path) {
+        if self.linked.is_some() {
+            if size_and_time(to) == self.linked { return }
+        } else if std::fs::read(to).is_ok_and(|b| b == self.bytes) {
+            return;
+        }
+        let _ = std::fs::remove_file(to);
+        if self.linked.is_none() || std::fs::hard_link(&self.file, to).is_err() { let _ = std::fs::write(to, self.bytes); }
+    }
+}
+
+fn size_and_time(path: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().ok()))
 }
 
 /// [`NO_PICTURE`]'s thumbnail, made once.
@@ -456,9 +486,28 @@ mod tests {
         let other = added.cards.iter().find(|c| c.cid != quasar).unwrap().cid;
         assert_eq!(std::fs::read(folder.join(format!("card/{other}.png"))).unwrap(), NO_PICTURE);
         assert_eq!(std::fs::read(folder.join(NO_PICTURE_FILE)).unwrap(), NO_PICTURE);
-        #[cfg(unix)] {
-            use std::os::unix::fs::MetadataExt;
-            assert!(std::fs::metadata(folder.join(format!("card/{other}.png"))).unwrap().nlink() > 1000, "the placeholders are one file");
+        {
+            // How many names a file has (Windows asks its own tool: one a line).
+            #[cfg(unix)] let names = |path: &Path| std::os::unix::fs::MetadataExt::nlink(&std::fs::metadata(path).unwrap());
+            #[cfg(windows)] let names = |path: &Path| {
+                let list = std::process::Command::new("fsutil").args(["hardlink", "list"]).arg(path).output().unwrap();
+                String::from_utf8_lossy(&list.stdout).lines().filter(|l| l.contains(".png")).count() as u64
+            };
+            // Shared, but never by more names than Windows' disks take for a file (1,023): the cards past that were copies.
+            assert!(added.cards.len() > 2 * LINKS, "enough cards to need several files");
+            // Every card where asking is quick; Windows starts a program for each.
+            for card in added.cards.iter().filter(|c| c.cid != quasar).step_by(if cfg!(windows) { 400 } else { 1 }) {
+                for kind in ["card", "mini"] {
+                    let names = names(&folder.join(format!("{kind}/{}.png", card.cid)));
+                    assert!((2..=1023).contains(&names), "{kind} {}: {names} names", card.cid);
+                }
+            }
+            // The copies an earlier version left past Windows' limit become links, and a picture of the same size isn't mistaken for one.
+            let last = folder.join(format!("card/{}.png", added.cards.iter().rev().find(|c| c.cid != quasar).unwrap().cid));
+            std::fs::remove_file(&last).unwrap();
+            std::fs::write(&last, NO_PICTURE).unwrap();
+            copy_every_picture(&folder, &added, Some(&pictures));
+            assert!(names(&last) > 1, "linked again");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
