@@ -164,13 +164,17 @@ pub struct Plan {
     pub teams: [bool; 2],
     /// The cards' texts by name, for the own judgement (#129): self-play has no `World`, the bench reads them from the game.
     pub texts: Arc<HashMap<String, String>>,
+    /// The character the model plays (its name, persona and lines).
+    pub npc: String,
+    /// On its own judgement, whether the model sees the bot's look-ahead values too (as `forecast`).
+    pub forecast: bool,
 }
 
 impl Plan {
     /// The brain for engine team `team` playing `style`, as the duel makes it.
-    pub fn brain(&self, npc: &str, style: Json, names: Arc<HashMap<u16, String>>, team: usize) -> LlmBrain {
-        let llm = Llm::custom(self.endpoint.clone(), npc, self.plays, self.speaks, self.calls, self.wait, self.turn_wait, self.blend, self.stats.clone());
-        LlmBrain::new(llm, style, names, team)
+    pub fn brain(&self, style: Json, names: Arc<HashMap<u16, String>>, team: usize) -> LlmBrain {
+        let llm = Llm::custom(self.endpoint.clone(), &self.npc, self.plays, self.speaks, self.calls, self.wait, self.turn_wait, self.blend, self.stats.clone());
+        LlmBrain { forecast: self.forecast, ..LlmBrain::new(llm, style, names, team) }
     }
 }
 
@@ -192,13 +196,15 @@ pub struct LlmBrain {
     /// Own judgement (#129): the cards' texts and the deck, and the plan the model gave for this turn (by `Track`'s turn).
     know: Know,
     plan: Option<(u32, String)>,
+    /// Own judgement with the bot's look-ahead values beside the options (the benchmark's experiment).
+    forecast: bool,
 }
 
 impl LlmBrain {
     /// The model's brain for the NPC seat `team` (`llm`: the provider and settings, `Llm::for_duel`, with `plays` on).
     pub fn new(llm: Llm, style: Json, names: Arc<HashMap<u16, String>>, team: usize) -> LlmBrain {
         let (wait, turn_wait, blend) = (llm.wait, llm.turn_wait, llm.blend);
-        LlmBrain { style, names, track: Track::default(), team: team & 1, llm, wait, turn_wait, blend, turn: (0, Duration::ZERO), say: None, know: Know::default(), plan: None }
+        LlmBrain { style, names, track: Track::default(), team: team & 1, llm, wait, turn_wait, blend, turn: (0, Duration::ZERO), say: None, know: Know::default(), plan: None, forecast: false }
     }
 
     /// What it knows when it plays on its own judgement: the cards' texts and its deck (#129).
@@ -345,6 +351,14 @@ impl LlmBrain {
         if speaks {
             system.push_str(&format!(" \"say\" is one short sentence {name} says aloud now, at most {LINE_CAP} characters, in character, plain text with no quotes or emoji: a taunt or a remark as {name} would make it, never the option's name or a description of the move; an empty string says nothing."));
         }
+        if self.forecast {
+            system.push_str(" An option's \"forecast\" is how good the position would be for you when your next turn begins, in \
+                life points, from playing the option out by the real rules with simple play after it and your opponent only \
+                attacking with what it has face up now. It is right about rules, battles and what an effect really does; it \
+                knows nothing of the cards your opponent may summon, activate or hold, nor of your plans beyond this turn. \
+                Check your plan against it: an option forecast far below another needs a clear reason, and small differences \
+                mean nothing. An option without one was not played out.");
+        }
         let mine = &view.sides[view.me];
         let names = |ids: &[u16]| -> Vec<String> { ids.iter().map(|c| self.names.get(c).cloned().unwrap_or_else(|| format!("card {c}"))).collect() };
         let counted = |list: Vec<String>| -> Vec<Json> {
@@ -391,7 +405,13 @@ impl LlmBrain {
                 texts.insert(n, json!(t.replace(['\r', '\n'], " ")));
             }
         }
-        let options: Vec<Json> = offered.iter().map(|&i| json!({ "n": i + 1, "name": d.options[i].name })).collect();
+        let options: Vec<Json> = offered.iter().map(|&i| {
+            let mut v = json!({ "n": i + 1, "name": d.options[i].name });
+            if let Some(value) = d.options[i].value.filter(|v| self.forecast && v.is_finite()) {
+                v["forecast"] = json!(value.clamp(-VALUE_CAP, VALUE_CAP).round());
+            }
+            v
+        }).collect();
         let mut facts = json!({
             "character": name,
             "temperament": { "aggression": aggression, "caution": caution },
@@ -473,6 +493,10 @@ impl LlmBrain {
             self.plan = (!plan.is_empty()).then_some((self.track.turn, plan));
         }
         stats.play_played(at != choice, at == pick_at);
+        // What the model and the bot each wanted, for studying their play (the benchmark's log; never at the live level).
+        tracing::debug!(turn = self.track.turn, me = %view.sides[view.me].lp, them = %view.sides[1 - view.me].lp, question = %d.question,
+            model = %d.options[offered[choice]].name, bot = %d.options[pick].name, plan = %answer.json["plan"].as_str().unwrap_or_default(),
+            values = ?offered.iter().map(|&i| (d.options[i].name.as_str(), d.options[i].value.map(f64::round))).collect::<Vec<_>>(), "NPC decision");
         // The line goes with the move the model chose (none when the blend played another), and never one that only
         // names a move: a small model (qwen3:4b, live) answered "Set Heavy Storm." for a say.
         if self.llm.speaks && at == choice {
@@ -681,11 +705,11 @@ mod tests {
 
     fn plan(f: &fake::Fake, play: LlmPlay, blend: u32) -> Plan {
         let endpoint = model::Endpoint { service: model::Service::Compatible, base: model::base_url(&f.base).unwrap(), model: "m".into(), token: None, json_mode: Default::default() };
-        Plan { endpoint, plays: play, speaks: false, calls: 1000, wait: Duration::from_secs(5), turn_wait: Duration::from_secs(60), blend, stats: Arc::new(Default::default()), teams: [true, true], texts: Default::default() }
+        Plan { endpoint, plays: play, speaks: false, calls: 1000, wait: Duration::from_secs(5), turn_wait: Duration::from_secs(60), blend, stats: Arc::new(Default::default()), teams: [true, true], texts: Default::default(), npc: "Seto Kaiba".into(), forecast: false }
     }
 
     fn kaiba(plan: &Plan) -> LlmBrain {
-        plan.brain("Seto Kaiba", crate::npc::style("Seto Kaiba"), Arc::new(crate::duelcheck::scenario::card_names()), 0)
+        plan.brain(crate::npc::style("Seto Kaiba"), Arc::new(crate::duelcheck::scenario::card_names()), 0)
     }
 
     /// Team 0's Main Phase with a Summon, a Set and the turn's end offered.
@@ -1010,7 +1034,7 @@ mod tests {
     }
 
     fn plan_brain_with_names(p: &Plan, names: HashMap<u16, String>) -> LlmBrain {
-        p.brain("Seto Kaiba", crate::npc::style("Seto Kaiba"), Arc::new(names), 0)
+        p.brain(crate::npc::style("Seto Kaiba"), Arc::new(names), 0)
     }
 
     /// The duel check with a model that answers random valid choices and random confidence, in both modes and several blends,

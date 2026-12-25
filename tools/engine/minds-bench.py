@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The NPC minds benchmark (#117): language models playing Seto Kaiba against the duel bot, and the table of results.
 
-    minds-bench.py run --out FILE [--duels 4] [--play guided|free] [--par 13] PROVIDER:MODEL...
+    minds-bench.py run --out FILE [--duels 4] [--play guided|free|own] [--npcs "Jack Atlas:3,Joey Wheeler:3"] PROVIDER:MODEL...
     minds-bench.py table FILE...
 
 `run` plays `--duels` self-played duels per model (crates/yo3-server/tests/npc_minds_bench.rs: the model plays Kaiba's
@@ -12,9 +12,16 @@ JSON line per duel to FILE. PROVIDER is one of:
     anthropic  https://api.anthropic.com/v1 (asked on its own Messages API), key in $ANTHROPIC_API_KEY
     ollama     http://127.0.0.1:11434/v1, no key ($OLLAMA_URL overrides the address)
 
-Keys come from the environment only (`set -a; . ./providers.env; set +a`) and are never printed. Models run side by
+    saved      the provider in use in a copy of a server's data folder (`--data DIR`: its server.db and
+               model-provider.key), its key opened in memory only; `saved:MODEL` asks that model of it
+
+Keys come from the environment or that folder only (`set -a; . ./providers.env; set +a`) and are never printed. Models run side by
 side (`--par` at a time), each with its duels side by side. Every duel costs the provider's price for about 40-90 calls
 of roughly 1,000-2,500 prompt tokens.
+
+`--npcs` plays those characters' decks and styles (Name:level) instead of Kaiba's, each deal twice with the sides
+swapped. A handful of duels says nothing about skill: 64 leave about 12 points of error either way. The bot thinks
+against the clock, so keep `--jobs` low and give it room (YO3_BOT_BUDGET_MS=15000) on a busy PC.
 
 `table` reads such files and prints a Markdown table per mode: duels won and lost against the bot, calls, moves played
 on the model's answer, how often that was the bot's own move, the bot's moves instead and why, each call's time (median
@@ -60,13 +67,19 @@ def test_binary() -> str:
 
 def run_one(binary: str, spec: str, args) -> int:
     provider, _, model = spec.partition(":")
-    if provider not in PROVIDERS or not model:
-        print(f"{spec}: expected PROVIDER:MODEL with PROVIDER one of {', '.join(PROVIDERS)}", file=sys.stderr)
+    if provider not in PROVIDERS and provider != "saved" or not model or provider == "saved" and not args.data:
+        print(f"{spec}: expected PROVIDER:MODEL with PROVIDER one of {', '.join(PROVIDERS)}, or saved with --data", file=sys.stderr)
         return 2
-    url, key_var = PROVIDERS[provider]
+    url, key_var = PROVIDERS.get(provider, ("", None))
     env = dict(os.environ, YO3_BENCH_URL=url, YO3_BENCH_MODEL=model, YO3_BENCH_DUELS=str(args.duels),
                YO3_BENCH_SEED=str(args.seed), YO3_BENCH_PLAY=args.play, YO3_BENCH_OUT=str(Path(args.out).resolve()),
                YO3_SLOW_ANSWER_SECS=os.environ.get("YO3_SLOW_ANSWER_SECS", "60"))
+    if provider == "saved":
+        env["YO3_BENCH_DATA"] = str(Path(args.data).resolve())
+    for name, value in [("NPCS", args.npcs), ("JOBS", args.jobs), ("SECONDS", args.seconds), ("TURN_SECONDS", args.turn_seconds),
+                        ("FORECAST", "1" if args.forecast else None)]:
+        if value is not None:
+            env[f"YO3_BENCH_{name}"] = str(value)
     if key_var:
         if not os.environ.get(key_var):
             print(f"{spec}: ${key_var} is empty", file=sys.stderr)
@@ -143,6 +156,12 @@ def main() -> int:
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--play", choices=["guided", "free", "own"], default="guided")
     r.add_argument("--par", type=int, default=13, help="models at a time")
+    r.add_argument("--npcs", help="Name:level,... to play instead of Kaiba's deck")
+    r.add_argument("--jobs", type=int, help="duels at a time per model (all)")
+    r.add_argument("--seconds", type=int, help="the limit of one move (20)")
+    r.add_argument("--turn-seconds", type=int, help="the limit of one turn (90)")
+    r.add_argument("--forecast", action="store_true", help="with --play own: show the model the bot's look-ahead values")
+    r.add_argument("--data", help="the data folder of the saved provider")
     r.add_argument("models", nargs="+", metavar="PROVIDER:MODEL")
     t = sub.add_parser("table", help="the Markdown table of results")
     t.add_argument("files", nargs="+")
