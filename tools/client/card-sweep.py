@@ -106,7 +106,9 @@ class Client:
 
     def open_load_deck(self):
         self('stop')
-        self('start')
+        started = self('start')
+        if not re.search(r'^window \d', started.stdout, re.M):  # vclient.sh start ends well without one too
+            raise SystemExit("the game's window never opened: see client-wine.log in the instance's folder of logs/")
         self('login', 0)
         self('click', 60, 752)
         time.sleep(2)
