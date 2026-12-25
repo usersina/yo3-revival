@@ -55,12 +55,27 @@ impl Fetcher for HttpFetcher {
 #[derive(Clone, Debug)]
 pub enum Event { Progress(u32, u32), Done(Result<Outcome, String>) }
 
+/// How often the download's numbers are said: each redraws the whole window, and one per picture kept a third of a
+/// processor busy beside the game on a small PC (2026-12-25, thousands of pictures after a first setup).
+const SAID_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+#[derive(Default)]
+struct Paced(Option<std::time::Instant>);
+impl Paced {
+    /// Whether to say them `now`: the first, one every [`SAID_EVERY`], and the last.
+    fn due(&mut self, now: std::time::Instant, last: bool) -> bool {
+        let due = last || self.0.is_none_or(|said| now.saturating_duration_since(said) >= SAID_EVERY);
+        if due { self.0 = Some(now) }
+        due
+    }
+}
+
 /// Starts the download on a thread of its own (the player clicked): `events` gets the progress, then the end. Setting `cancel`
 /// stops it at the next card.
 pub fn start(dir: PathBuf, base: String, cancel: Arc<AtomicBool>, events: tokio::sync::mpsc::UnboundedSender<Event>) {
     std::thread::spawn(move || {
         let result = HttpFetcher::new(&base).map_err(|e| format!("{e:#}")).and_then(|mut fetcher| {
-            let mut progress = |done, total| { let _ = events.send(Event::Progress(done, total)); };
+            let mut paced = Paced::default();
+            let mut progress = |done, total| if paced.due(std::time::Instant::now(), done == total) { let _ = events.send(Event::Progress(done, total)); };
             get::download(&dir, &get::list(), &get::fields(), &mut fetcher, get::PACE, &cancel, &mut progress).map_err(|e| e.to_string())
         });
         let _ = events.send(Event::Done(result));
@@ -139,6 +154,14 @@ mod tests {
             });
         });
         (base, seen)
+    }
+
+    #[test]
+    fn the_downloads_numbers_are_said_once_a_second_with_the_first_and_the_last() {
+        let (mut paced, start) = (Paced::default(), std::time::Instant::now());
+        let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+        let said: Vec<u64> = (0..=25).map(|n| n * 100).filter(|ms| paced.due(at(*ms), *ms == 2500)).collect();
+        assert_eq!(said, [0, 1000, 2000, 2500]);
     }
 
     #[test]
