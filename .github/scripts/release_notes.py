@@ -76,7 +76,7 @@ def main():
     print("**Desktop** is recommended: a simple Play screen, optional advanced controls, and confirmed in-app updates. "
           "**Scripts** provides terminal start/play scripts without the GUI. Both include the server, engine and required connection helper/DLL. "
           "Extract the whole archive; original game files are not included. Windows 7 is not supported.\n")
-    print("| Edition | Windows 10/11 (64-bit) | Linux (64-bit; Wine for the game) |")
+    print("| Edition | Windows 10/11 (64-bit) | Linux (64-bit, glibc 2.35 or newer: Ubuntu 22.04, Debian 12; Wine for the game) |")
     print("|---|---|---|")
     for edition in ("desktop", "scripts"):
         base = f"https://github.com/usersina/yo3-revival/releases/download/{version}/yo3-revival-{edition}-{version}"
