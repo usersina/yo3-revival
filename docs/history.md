@@ -8,6 +8,7 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 
 **Contents**
 
+- [2026-12-25 — Windows 10, from nothing to a duel](#2026-12-25--windows-10-from-nothing-to-a-duel)
 - [2026-12-19 — The Fusion Dimension batches: the calls made](#2026-12-19--the-fusion-dimension-batches-the-calls-made)
 - [2026-12-10 — A game opened directly gets the added cards (#133)](#2026-12-10--a-game-opened-directly-gets-the-added-cards-133)
 - [2026-12-10 — Manga cards, Yokai and new Type icons](#2026-12-10--manga-cards-yokai-and-new-type-icons)
@@ -74,6 +75,21 @@ M6. The ✅ and ▶ in a heading meant done and in progress when it was written;
 - [M4: Accounts, collection and economy](#m4-accounts-collection-and-economy)
 - [✅ M5: Duels](#-m5-duels)
 - [▶ M6: Play with friends](#-m6-play-with-friends)
+
+## 2026-12-25 — Windows 10, from nothing to a duel
+
+The first run on Windows 10 (a VM that never had YO3 Revival: French, 150% scale, no graphics card, Windows' antivirus on), with
+v0.1.75's bundles before release. What the slow, cold PC showed that the development PC never did, all fixed in v0.1.75:
+
+- **The first duel ended in a draw on turn 1.** The first recording after a server's start asked the duel's own engine for its
+  identity, a hash of about 9,900 card scripts: over its 120 s with the antivirus reading each file, so the engine was killed.
+  Now a second engine answers in the background (one per server start, below normal priority on Windows, ended with the server:
+  `YO3_ENGINE_BACKGROUND`), and the recording gets the identity as a later line.
+- **Play during the picture download waited four minutes.** 2,000 thumbnails were made first (92 s), then as many pictures
+  copied into the game's folder (148 s). Thumbnails are made with each picture now, and the folder holds hard links: with 850
+  pictures, 1.4 s and 23 s.
+- **The launcher used about 30% of a core during that download**, a redraw per picture. Once a second now, and still 20% on this
+  VM: a redraw costs over 100 ms there without a graphics card. Not measured on a real PC.
 
 ## 2026-12-19 — The Fusion Dimension batches: the calls made
 
