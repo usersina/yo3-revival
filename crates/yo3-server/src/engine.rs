@@ -337,7 +337,8 @@ impl Engine {
         if house.defense_summons { command.env("YO3_DEFENSE_SUMMONS", "1"); } else { command.env_remove("YO3_DEFENSE_SUMMONS"); }
         // CREATE_NO_WINDOW, and BELOW_NORMAL_PRIORITY_CLASS in the background.
         #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000 | if background {0x4000} else {0});}
-        #[cfg(not(windows))] let _ = background;
+        // It ends with the server (yo3-engine's main.rs), also in the middle of its minutes of reading.
+        if background { command.env("YO3_ENGINE_BACKGROUND", "1"); } else { command.env_remove("YO3_ENGINE_BACKGROUND"); }
         let mut engine = Engine::spawn(command, CALL_TIMEOUT)?;
         engine.identity_timeout = IDENTITY_TIMEOUT;
         engine.first_timeout = FIRST_CALL_TIMEOUT;

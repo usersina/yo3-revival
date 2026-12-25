@@ -24,6 +24,8 @@
 //! cards `anime-cards.json` approves play as their anime versions unless `YO3_ANIME_EFFECTS=0` (`anime-effects` off).
 //! The house rules come the same way: `YO3_REVIVAL` (the `revival-rule` setting, house_rules.lua) and
 //! `YO3_DEFENSE_SUMMONS=1` (the `face-up-defense-summons` setting: a Normal Summon may be in face-up Defense Position).
+//! `YO3_ENGINE_BACKGROUND=1` is the server's helper beside the duels: it ends the moment its stdin closes, also in the
+//! middle of an answer nobody waits for any more (an `identity` takes minutes on a slow Windows PC).
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
@@ -140,9 +142,20 @@ fn main() {
         }
     };
     let mut session = session::Session::new(cards);
-    let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
-    for line in stdin.lock().lines() {
+    let lines: Box<dyn Iterator<Item = std::io::Result<String>>> = if std::env::var("YO3_ENGINE_BACKGROUND").is_ok_and(|v| v == "1") {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in std::io::stdin().lock().lines() {
+                if tx.send(line).is_err() { return }
+            }
+            std::process::exit(0);
+        });
+        Box::new(rx.into_iter())
+    } else {
+        Box::new(std::io::stdin().lock().lines())
+    };
+    for line in lines {
         let Ok(line) = line else { break };
         if line.trim().is_empty() {
             continue;

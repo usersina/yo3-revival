@@ -42,6 +42,23 @@ fn the_program_names_itself_and_its_core() {
 }
 
 #[test]
+fn a_background_engine_ends_with_its_server_in_the_middle_of_an_answer() {
+    // The server's fingerprint helper went on for minutes after the player quit, its files in use (Windows 10, 2026-12-25).
+    let Some(dir) = engine_dir() else { eprintln!("engine/fetch.sh has not run; skipping"); return };
+    let answered = |background: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_yo3-engine")).arg(&dir).env("YO3_ENGINE_BACKGROUND", background)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        // The request, then the pipe closed at once, as when the server is gone.
+        writeln!(child.stdin.take().unwrap(), "{}", json!({"op": "identity"})).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success());
+        !out.stdout.is_empty()
+    };
+    assert!(!answered("1"), "nobody is there to read it");
+    assert!(answered("0"), "a duel's engine still answers what it was asked");
+}
+
+#[test]
 fn a_duel_starts_and_answers_with_konami_ids() {
     if engine_dir().is_none() {
         eprintln!("engine/fetch.sh has not run; skipping");
