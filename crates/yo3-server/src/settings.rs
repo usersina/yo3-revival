@@ -192,6 +192,9 @@ pub const REGISTRY: &[Setting] = &[
         (0: only players)", kind: Kind::Number { min: 0, max: 3600 }, applies: Applies::AtOnce, default: || json!(30) },
     Setting { name: "max-connections", help: "TLS connections at once (a player's game holds several)",
         kind: Kind::Number { min: 16, max: 100_000 }, applies: Applies::AtOnce, default: || json!(2048) },
+    // A game holds its front connection, a duel's while it plays and a short one per page or file it asks for.
+    Setting { name: "connections-per-account", help: "Game connections one account may have open at once (a game holds two, and a few short ones)",
+        kind: Kind::Number { min: 8, max: 10_000 }, applies: Applies::AtOnce, default: || json!(32) },
     // Real play peaks near 32 requests a second on the front and 6 on a duel connection (packet logs, #39).
     Setting { name: "request-burst", help: "Requests one game connection may make at once before they are paced (a connection keeps \
         the values it opened with)", kind: Kind::Number { min: 10, max: 100_000 }, applies: Applies::NextLogin, default: || json!(200) },
@@ -338,6 +341,7 @@ pub struct Settings {
     /// Seconds before the computer plays an Ultimate Match entrant nobody joined (0: never).
     pub ultimate_cpu_wait: u32,
     pub max_connections: usize,
+    pub connections_per_account: usize,
     pub handshake_burst: u32,
     pub handshakes_per_second: u32,
     /// Each game connection's request pace and outbox (#39).
@@ -408,6 +412,7 @@ impl Settings {
             max_duels: number("max-duels") as usize,
             ultimate_cpu_wait: number("ultimate-cpu-wait"),
             max_connections: number("max-connections") as usize,
+            connections_per_account: number("connections-per-account") as usize,
             handshake_burst: number("handshake-burst"),
             handshakes_per_second: number("handshakes-per-second"),
             audit_keep_days: number("audit-keep-days"),

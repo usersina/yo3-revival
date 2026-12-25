@@ -245,6 +245,9 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
     // The connections open now, against the `max-connections` setting, and each address's handshake allowance (#27).
     let open = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let mut buckets = crate::logins::Buckets::default();
+    // Each account's open game connections, against `connections-per-account` (#112). Not an idle timeout: a player on the
+    // map may say nothing for an hour (`net::IDLE_TIMEOUT`).
+    let by_account: AccountConnections = Arc::default();
     loop {
         let (tcp, peer) = match listener.accept().await {
             Ok(pair) => pair,
@@ -268,6 +271,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
         // The current certificate: a renewal while running swaps it for the connections after (`lib.rs`).
         let acceptor = acceptor.read().unwrap_or_else(|e| e.into_inner()).clone();
         let (world, hub, accounts, log, gate) = (world.clone(), hub.clone(), accounts.clone(), log.clone(), gate.clone());
+        let by_account = by_account.clone();
         tokio::spawn(async move {
             let _permit = permit;
             let mut stage = "TLS handshake";
@@ -288,6 +292,11 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
                 Err(_)=>{tracing::warn!(peer = %peer, "[tls] handshake timed out during {stage}");return},
             };
             let Some(mut lease) = gate.sessions.locked().lease(identity) else { return };
+            let most = gate.settings.now().connections_per_account;
+            let Some(_one_of) = AccountSlot::take(&by_account, identity.user_id, most) else {
+                tracing::warn!(peer = %peer, user = identity.user_id, "[tls] refused: {most} connections of this account open (connections-per-account)");
+                return
+            };
             tracing::info!(peer = %peer, user = identity.user_id, conn = %format!("{role:?}").to_ascii_lowercase(), "[tls] launcher {} connected", identity.session_id);
             let pace = gate.settings.now().pace;
             let trail = Arc::new(net::Trail::default());
@@ -518,6 +527,27 @@ impl Slot {
 }
 impl Drop for Slot {
     fn drop(&mut self) { self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed); }
+}
+
+type AccountConnections = Arc<Mutex<std::collections::HashMap<u32, usize>>>;
+
+/// One of an account's open connections, counted until it ends.
+struct AccountSlot(AccountConnections, u32);
+impl AccountSlot {
+    /// Another connection of `user`, unless `most` are open.
+    fn take(open: &AccountConnections, user: u32, most: usize) -> Option<AccountSlot> {
+        let mut counts = open.locked();
+        let count = counts.entry(user).or_default();
+        if *count >= most { return None }
+        *count += 1;
+        Some(AccountSlot(open.clone(), user))
+    }
+}
+impl Drop for AccountSlot {
+    fn drop(&mut self) {
+        let mut counts = self.0.locked();
+        if let Some(count) = counts.get_mut(&self.1) { *count -= 1; if *count == 0 { counts.remove(&self.1); } }
+    }
 }
 
 /// Takes one handshake from `addr`'s bucket (`burst` deep, `per_second` back each second); whether there was one.

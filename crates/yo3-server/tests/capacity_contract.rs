@@ -97,5 +97,50 @@ async fn a_full_server_says_so_and_lets_the_staff_and_a_second_sign_in_through()
     assert_eq!(e.info().await.unwrap().max_online, Some(1), "the server list shows the cap");
 }
 
+/// #112: one account can't hold every connection the server takes; the others' and its own later ones still come in.
+#[tokio::test]
+async fn an_account_holds_only_so_many_connections() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use yo3_tunnel::Role;
+    yo3_server::logins::use_fast_hashing();
+    let dir = std::env::temp_dir().join(format!("yo3-capacity-account-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut cfg = Config::ephemeral(dir);
+    cfg.settings.push(("connections-per-account".into(), "8".into()));
+    let certificate = cfg.tls.certificate.clone();
+    let running = start(cfg).await.unwrap();
+    let e = yo3_tunnel::Endpoint::new(running.auth.to_string(), "localhost".into(), &certificate).unwrap();
+    let mut sessions = vec![];
+    for user in ["Yugi", "Kaiba"] {
+        assert_eq!(e.account(&json!({ "op": "register", "user": user, "password": "LongPassphrase1", "rules": true })).await.unwrap()["ok"], true);
+        let reply = e.account(&json!({ "op": "login", "user": user, "password": "LongPassphrase1" })).await.unwrap();
+        let hex = reply["session"].as_str().unwrap().to_owned();
+        let session: yo3_tunnel::Token = std::array::from_fn(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap());
+        sessions.push(session);
+    }
+    // Whether a new connection of `session` gets a page.
+    let page = |session: yo3_tunnel::Token| { let e = e.clone(); async move {
+        let ticket = e.ticket(&session, Role::Http).await.unwrap();
+        let Ok(mut c) = e.connect(&ticket, Role::Http, 0).await else { return false };
+        if c.write_all(b"GET /web/ HTTP/1.1\r\n\r\n").await.is_err() { return false }
+        let mut reply = vec![];
+        let _ = c.read_to_end(&mut reply).await;
+        reply.starts_with(b"HTTP/1.1 200")
+    } };
+    let mut held = vec![];
+    for _ in 0..8 {
+        let ticket = e.ticket(&sessions[0], Role::Http).await.unwrap();
+        held.push(e.connect(&ticket, Role::Http, 0).await.unwrap());
+    }
+    assert!(!page(sessions[0]).await, "the ninth is refused");
+    assert!(page(sessions[1]).await, "another account's isn't");
+    held.pop();
+    for _ in 0..50 {
+        if page(sessions[0]).await { return }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("a connection that ended makes room for the next");
+}
+
 /// The test account's key, beside the test certificate (`auth::test_config`).
 fn running_key_dir(certificate: &std::path::Path) -> std::path::PathBuf { certificate.with_file_name("client.key") }
