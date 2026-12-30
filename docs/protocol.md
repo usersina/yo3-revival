@@ -1217,9 +1217,11 @@ the newest nine after the starter deck in `0x22C8` (oldest first); a client that
 it asks `/web/decks` over its relay (`transport.rs`, `deck_ops::launcher_decks`: every deck the server keeps for the
 account's players, placed for the card profile, as JSON) and writes each deck a player's `decks` folder lacks by name,
 case aside, with the game's own fields (`deck_name`, `discription`, `card_protector`, `main`, `extra`, `side`; the
-game's files carry no `deck_id`), for players whose folder exists, under names the game can keep as files
-(`yo3_launcher::decks::write_missing`). A new machine therefore has ten at its first Edit Deck and every deck from its
-second start. The same answer names, per player, the decks renamed or deleted (`removed`, `Player::removed_decks`:
+game's files carry no `deck_id`), under names the game can keep as files (`yo3_launcher::decks::write_missing`). A new
+machine therefore has every deck at its first start: until v0.1.83 only players whose folder existed got theirs, so the
+first start showed the starter alone and the second all of them. The answer carries the starter deck too for a player with
+decks of their own, since the game sets one up only where there is no deck file; a player without any gets it from the game.
+The same answer names, per player, the decks renamed or deleted (`removed`, `Player::removed_decks`:
 Desktop's rename and delete, `rename-deck` and `delete-deck`, and the editor's own delete, `0x1F50`; a name a deck takes
 again leaves the list, the newest hundred are kept): the launcher moves those files to the player's `removed-decks`
 folder beside `decks` before the game starts, so a deck renamed or deleted on one machine doesn't come back from
@@ -1227,7 +1229,11 @@ another's folder at its next save (v0.1.61, unit-tested: `decks_renamed_or_delet
 live 2026-12-13: 27 decks on one client, about 50 recipes on the Official tab; 22 decks written on a second client and
 loaded with their 40 cards). A deck folder the game can't write to (live: made read-only) leaves Load Deck empty while
 Select Deck shows the server's ten, held in memory from the list Edit Deck fetched; after a restart a duel finds no deck
-until Edit Deck has been opened. A machine that already has a deck of that name keeps its own copy (the client saves only missing names). Not
+until Edit Deck has been opened. The client saves only missing names, so a machine's own old copy of a deck changed on
+another stayed, and Select Deck uploaded it back over the newer one. The launcher notes in `players/<name>/revival-decks.json`
+which cards a deck had when this machine and the server last agreed (at each start and as the game ends): a file that
+still has those cards takes the server's changed deck, its old copy kept in `replaced-decks`; one changed here since, or
+with no note yet, is left alone and named in the log. Not
 kept: a Card Swap's deck (`update_type` 2), the starter deck's name (the server's own copy wins), an empty deck. Live
 (Select Deck): "Dragon Test" (a copy of the starter made with New) was picked for a duel, its local file deleted
 (another machine), and Edit Deck → Load Deck listed it again, with its 40 cards, and wrote the file back. Live (editor,
@@ -2197,9 +2203,12 @@ listed them as their own cards and the one destroyed shattered and left no Grave
 **Pile views.** The field highlights a pile of either player (zones `0xC`–`0xF`, index 0) whose command bits there
 include Activate Effect or Confirm (`0x808`, DuelFieldManager `0x50A690`), and the card menu's bit 11 reads "Confirm".
 The duel prompts keep the original's pile titles: 582/583 "Your/Opponent's Extra Deck", 584/585 Deck, 586/587
-Graveyard, 588/589 "Removed Cards", next to 590 "Confirm". So the server puts Confirm on both players' Graveyards and
-banished piles and the player's own extra deck, when not empty, in every idle and battle command map. Confirm
-(`2 {CommandID 11, player, position: the pile zone, index 0}`) opens the card list of the pile, bottom card first (a
+Graveyard, 588/589 "Removed Cards", next to 590 "Confirm". So the server puts See Details (bit 1) on both players' Graveyards
+and banished piles and the player's own extra deck, when not empty, in every idle and battle command map, and Confirm on one a
+Special Summon is possible from, which lights it. Until v0.1.83 the Graveyards and banished piles had Confirm alone, for which
+the game hides the card menu (`0x50AC20` compares the bits with `0x800`): on the player's own turn they opened on a click with
+nothing to tell of it (a player's report, 2026-12-29). See Details or Confirm
+(`2 {CommandID 1 or 11, player, position: the pile zone, index 0}`) opens the card list of the pile, bottom card first (a
 Graveyard or banished pile top card first, newest to oldest, as the player asked, 2026-12-05), with
 max 0 (view only: `dlg_cardlist.swf` adds no click handler when `selMax` is 0, and with no picks required a right-click
 calls `decide`), kind 1, the opponent's cards marked, under the pile's title. Closing it sends `4 {DLGResult 0}`; the
@@ -2544,6 +2553,10 @@ is a card's own string (code << 20 | n) is shown too: the engine adds `hint_text
 takes it as its message, and a Yes/No dialog adds it on a line under its client text ('Use the effect of "%s"?').
 EDOPro's hints with no client text (`HINT_WORDS` in `translate/texts.rs`: Synchro, Xyz and Link Material, positions, …) are
 the server's own words in the table's style (**guess**: the original's wording is unknown).
+An option named by one of EDOPro's own strings (573 "add to hand" and 574 "send to GY" of `aux.ToHandOrElse`, 1152
+"Special Summon"...) has no engine text either: `translate::SYSTEM_OPTION_WORDS` words it. Without words the card list
+asked with one copy of the card per option (a player's report on The True Name, 2026-12-29); a test holds every number the
+scripts pass to `SelectOption` and `SelectEffect` to have some.
 
 **Destiny Draw** (#71, the `destiny-draw` setting, **guess**: the original game had it nowhere). With the setting on, a player whose
 Deck holds Destiny cards (the Destiny tag, `card_tags::destiny_cids`, by Konami id) gets the engine's skill `destiny_draw:CID,…`
@@ -3289,7 +3302,9 @@ reused:
   per monster zone, the other side's from 16, 0 none. What can attack is public, so it is sent with partners' cards hidden
   too. The DLL (`attack-swords.h`) draws the game's own effect `0x3C`, which takes both sides' zones (`0x4E55A0`) and turns
   the picture round across the field, and keeps its id where the game keeps its own (DuelBattle, scene `+0xA8`, at `+0x64`),
-  so `0xB`, `0xC` and `0xE` take it down. Held 1 is a computer's question, answered at once: the DLL holds the duel's
+  so `0xB`, `0xC` and `0xE` take it down. An effect activated before any attack takes it down too, with
+  zones 0 on every screen, the asked duelist's too (the game keeps its own swords at the same place): its cost can Tribute the marked monsters (Obelisk's), and the swords hung over the empty
+  zones until the phase ended. The next battle question draws them again. Held 1 is a computer's question, answered at once: the DLL holds the duel's
   commands 0.7 s, or the swords would be gone in a frame (the clocks' allowance counts it).
 - *Portraits*: a client renders its own avatar and the matched opponent's only. Face slot `0xFFE`
   (`table::PLAYER_FACE`) is a person: the face the DLL has
@@ -3373,7 +3388,7 @@ handler's vtable slot `0x7A7068`, `0x46F320`, wrapped), so the map's movies and 
 | `YO3TagHall()` | the hall tile was pressed: `_root.yo3Hall.yo3Opened` loads the team screen (`yo3_tag_team.swf`) |
 | `YO3TagRoster()` | `roster` → `_root.yo3Team.yo3Roster(text)` |
 | `YO3TagDecks(slot)` | `decks?c=slot` → `_root.yo3Team.yo3Decks(text)` |
-| `YO3TagMyDecks(banlist)` | your own decks, read from the game's deck store ([client internals](client-internals.md#tag-duels-the-hall-and-kaiba-corporation)): their rows' pictures, kinds and the copies that banlist allows from `cards?r=ROW,…&b=BANLIST` (`row\|<cid>_<art>\|kind\|limit` lines, limit 0-3, 3 for a banlist the server doesn't know; at most 400 rows, `tag.rs` `cards`), then `_root.yo3Team.yo3Decks(text)` in the format of `decks` with the limit as a fourth field (the holder's `kinsi`: 0 forbidden, 1 limited, 2 semi-limited, 3 none marked). The roster gets a `mydeck\|NAME` line, the deck the game's Select Deck starts on (`deckInfo`'s `cursor_deck_name`) |
+| `YO3TagMyDecks(banlist)` | your own decks, read from the game's deck store ([client internals](client-internals.md#tag-duels-the-hall-and-kaiba-corporation)): their rows' pictures, kinds and the copies that banlist allows from `cards?r=ROW,…&b=BANLIST`, at most 400 rows a request and as many requests as all the decks' different cards take (`deck-rows-logic.h`; one request for all left the last decks short past the 400th card) (`row\|<cid>_<art>\|kind\|limit` lines, limit 0-3, 3 for a banlist the server doesn't know; at most 400 rows, `tag.rs` `cards`), then `_root.yo3Team.yo3Decks(text)` in the format of `decks` with the limit as a fourth field (the holder's `kinsi`: 0 forbidden, 1 limited, 2 semi-limited, 3 none marked). The roster gets a `mydeck\|NAME` line, the deck the game's Select Deck starts on (`deckInfo`'s `cursor_deck_name`) |
 | `YO3TagDuel(leader, leader partner, partner, series, your deck)` | `choose`, then `_root.yo3Team.yo3Saved("")` (or the error text) and the map's own `goCpuDuel`. Your deck becomes `cursor_deck_name` (saved as Select Deck's OK saves it, `0x52E200`), and Kaiba Corporation's Select Deck, which starts on it, is confirmed for you: 0.8 s after its `HolderUpDate`, the movie's own `outproc(false)` (its OK) |
 | `YO3TagBanlist(id)` | the banlist picked on your seat's Select Deck: `banlist_chosen` (`banlist.h`), as Edit Deck's Change Regulations confirmed, so it is the player's own for duels against the computer (the NPC duel's start takes it) and goes to the server as `REVIVAL_BANLIST` `{regulation_id}`, which saves it, pushes it back with the NPC roster and says so in the chat |
 | `YO3TagShown(shown)` | the info window and the chat fold to their tabs as the lobby opens (the player may open them over it) and come back as they were when it closes or its duel begins (in a 1024x600 frame the chat waits for the lobby's close: open, it covers the hand); after a duel, when the map opens the info window again, it is folded again for the first moments; the waiting notices (mail, trade, events: `info_icon.swf`'s slots after the emblem) stand right of Back meanwhile |

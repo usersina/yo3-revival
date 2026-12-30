@@ -167,7 +167,10 @@ Singleplayer → Your data → EDOPro decks for your own server, **Decks…** un
 fifty decks. Cards the server doesn't have are left out and named with why: Link, Xyz and Pendulum Monsters, which the
 game can't show, or cards printed after the game that this server hasn't added (**Show more** on the
 notification lists them by reason and by Main, Extra and Side Deck). Another version of a card the game has (Pre-Errata,
-Manga, Goat) comes as the game's own. Cards you don't hold are named too. The same list renames a deck (the pencil) or deletes it (the bin): the game shows the change
+Manga, Goat) comes as the game's own. Every card of the game and every added card has its EDOPro passcode, so a deck goes
+out and comes back card for card (but Konami's five prize cards nobody has effects for). EDOPro leaves out cards it doesn't
+know yet without a word: save the deck into EDOPro's `deck` folder and Desktop names any your EDOPro is too old for. Update
+EDOPro to get them. Cards you don't hold are named too. The same list renames a deck (the pencil) or deletes it (the bin): the game shows the change
 from your next PLAY, on every PC you play on.
 
 **Your own banlists.** Desktop imports an EDOPro banlist (`lflist.conf`, the format sites such as format libraries
@@ -202,9 +205,10 @@ including unfinished decks and any later edits or deletions. It will not recreat
 
 Editor saves live in your local `Documents/Yu-Gi-Oh! ONLINE 3` folder, and saving in Edit Deck (or selecting a deck
 for a duel) also sends the deck to the server. When you play from another computer, Edit Deck → Load Deck lists it
-there too. A computer that already has a deck of that name keeps its own copy, so give a changed deck a new name (New)
-if the other computer has the old one. The server keeps your fifty most recent decks: the game itself brings ten of
-them to another computer, and Desktop writes the rest when you next press Play there. Back up the local folder all the same.
+there too. The server keeps your fifty most recent decks, and Desktop writes the ones a computer lacks when you press Play
+there, from the first time on. A deck you changed on another computer replaces this one's old copy at your next PLAY
+(the old one goes to the `replaced-decks` folder beside `decks`), unless you changed it here too: then this computer keeps
+its own, so give one of them a new name (New). Back up the local folder all the same.
 
 If Load Deck stays empty while your decks still show at a duel's Select Deck, or a duel finds no deck after a restart
 until you open Edit Deck, the game can't save files in that folder. On Windows, look at Windows Security → Virus &
@@ -675,6 +679,5 @@ row first. This works for shop rentals too. A deck that used a borrowed card is 
 
 Limitations: this is a beta. Computer opponents think through their turn and yours, but only plan around the
 cards you show (and the heroes, Yugi, Jaden and Yusei, always draw the card they need).
-A deck you change on one computer doesn't replace a deck of the same name another computer already has. The client has
-its original card pool and UI. Some reply fields remain inferred rather than confirmed against Konami's server; [the guesses](guesses.md) list those choices
+The client has its original card pool and UI. Some reply fields remain inferred rather than confirmed against Konami's server; [the guesses](guesses.md) list those choices
 and the remaining live checks, including play from separate friends' machines with the new launcher.

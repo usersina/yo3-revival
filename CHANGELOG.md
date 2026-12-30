@@ -13,6 +13,22 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Decks show all their cards in the Tag Duel lobby.** With about 400 different cards across your decks, Select Deck there
+  left cards out of the last ones in the list (a 40-card deck showed 29). Only the picture was short: duels had every card.
+  Its Side Deck number also showed 1 for 15.
+- **All your decks from the first start on a PC**, instead of the starter deck alone until the second.
+- **A deck changed on another PC replaces this one's old copy** at your next PLAY, unless you changed it here too. The old
+  copy is kept in `replaced-decks`.
+- **Saving a deck into EDOPro's folder says which cards your EDOPro is too old to know**: it opens the deck without them and
+  says nothing. The second prints of Dark Magician and Polymerization are exported too.
+- Effects that let you add a card to your hand or do something else with it (The True Name and many more) now ask with
+  words on both buttons, not with two copies of the card.
+- **See Details shows on Graveyards and banished cards on your own turn too** when you point at them. There they opened on a
+  click only, with nothing to say so. They light up only when you can use something from them.
+- The attack swords go as soon as an effect is activated, so none hang over monsters Tributed for it.
+
 ## v0.1.83 (2026-12-29)
 
 - **See Details at any time.** Point at a Graveyard, banished cards or your Extra Deck, on anyone's turn, and click **See
