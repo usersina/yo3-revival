@@ -353,6 +353,8 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
             Ok(body) => {
                 let done = yo3_launcher::decks::write_missing(&folder, &body);
                 if done.written > 0 { log.line(&format!("Local decks: {} deck(s) from the server written", done.written)) }
+                if done.updated > 0 { log.line(&format!("Local decks: {} deck(s) changed on another PC brought up to date", done.updated)) }
+                if !done.kept.is_empty() { log.line(&format!("Local decks: left alone, though the server's copy differs: {}", done.kept.join(", "))) }
                 if done.removed > 0 { log.line(&format!("Local decks: {} deck(s) renamed or deleted elsewhere removed", done.removed)) }
                 for failed in &done.failed { log.warn(&format!("A deck from the server was not written: {failed}")) }
             }
@@ -421,6 +423,11 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
                 }
             }
         };
+        // The decks saved in this game, while the session still reads them: a change made on another PC later is told from one
+        // made here.
+        if let (Some(_), Some(original)) = (session, &args.client_data)
+            && let Ok(Ok(body)) = tokio::time::timeout(std::time::Duration::from_secs(3), yo3_launcher::decks::fetch_decks(proxy.ports.http, &hex(&proxy.cookie))).await
+        { yo3_launcher::decks::note_agreed(&yo3_launcher::decks::folder_for(original, &proxy.server_id), &body) }
         if let Some(status) = status { ensure!(status.success(), "Game or injector exited with an error ({status})"); }
         Ok(())
     }.await;

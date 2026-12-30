@@ -86,12 +86,16 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
 /// Edit Deck takes only ten of the game's deck list (0x43FC60), so the launcher writes the files of the others the PC
 /// lacks before the game starts (`yo3_launcher::decks::write_missing`), and removes the files of the decks renamed or
 /// deleted (`removed`, `Player::removed_decks`). Each placed for the card profile now in use, as the deck list places them.
+/// A player with decks of their own gets the starter deck first, as in the game's list (0x1F4E): a new PC then has them all
+/// from its first start. One without gets none here: the game sets their starter deck up and selects it (starter.h).
 /// `{players: [{name, decks: [{name, protector, main, extra, side}], removed: [name]}]}`, oldest deck first.
 pub fn launcher_decks(world: &World, d: &Directory, user_id: u32) -> Json {
     let mut players = d.account_of(user_id).map(|a| a.players).unwrap_or_default();
     players.sort_by_key(|p| p.index);
     let players: Vec<Json> = players.iter().filter_map(|p| d.player(p.player_id)).map(|p| {
-        let decks: Vec<Json> = p.uploaded.iter().map(|deck| world.place_deck(deck)).map(|deck| json!({
+        let starter = world.starter_deck.as_ref().filter(|_| !p.starter_deleted && !p.uploaded.is_empty());
+        let own = p.uploaded.iter().filter(|u| starter.is_none_or(|s| s.name != u.name));
+        let decks: Vec<Json> = starter.into_iter().chain(own).map(|deck| world.place_deck(deck)).map(|deck| json!({
             "name": deck.name, "protector": deck.protector, "main": deck.main, "extra": deck.extra, "side": deck.side,
         })).collect();
         json!({ "name": p.name, "decks": decks, "removed": p.removed_decks })
@@ -121,6 +125,23 @@ mod tests {
                 { "name": "Kuriboh", "protector": 2, "main": [12], "extra": [30], "side": [] } ], "removed": [] },
             { "name": "Yami", "decks": [], "removed": [] } ] }), "the account's players only, in their order");
         assert_eq!(launcher_decks(&World::new(vec![]), &d, 999_999), json!({ "players": [] }));
+    }
+
+    #[test]
+    fn the_starter_deck_comes_with_the_decks_of_a_player_who_has_some() {
+        let mut d = Directory::new(vec![]);
+        d.add_account(&["Yugi".into(), "Yami".into()]).unwrap();
+        let id = d.player_id_named("Yugi").unwrap();
+        let deck = |name: &str| Deck { id: 0, name: name.into(), main: vec![10], extra: vec![], side: vec![], protector: 0 };
+        d.update_player(id, |p| p.uploaded = vec![deck("Dark Magic"), deck("Starter Deck")]).unwrap();
+        let mut world = World::new(vec![]);
+        world.starter_deck = Some(deck("Starter Deck"));
+        let user = d.user_of("Yugi").unwrap();
+        let names = |d: &Directory| launcher_decks(&world, d, user)["players"].as_array().unwrap().iter()
+            .map(|p| p["decks"].as_array().unwrap().iter().map(|k| k["name"].as_str().unwrap().to_owned()).collect()).collect::<Vec<Vec<String>>>();
+        assert_eq!(names(&d), [vec!["Starter Deck".to_owned(), "Dark Magic".into()], vec![]], "none for Yami: the game makes that player's");
+        d.update_player(id, |p| p.starter_deleted = true).unwrap();
+        assert_eq!(names(&d)[0], ["Dark Magic", "Starter Deck"], "a deck of their own of that name");
     }
 
     #[test]

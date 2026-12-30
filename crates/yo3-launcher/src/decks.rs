@@ -202,7 +202,67 @@ fn adapt_file(file: &Path, wanted: &Wanted, moved: &mut Moved) -> Result<usize, 
 pub struct Written {
     pub written: usize,
     pub removed: usize,
+    /// Files whose deck was changed on another PC, brought up to date.
+    pub updated: usize,
+    /// Decks that differ from the server's and were changed here since, or that nothing says who changed: left alone.
+    pub kept: Vec<String>,
     pub failed: Vec<String>,
+}
+
+/// In each player's folder, the cards of each deck when this PC and the server last had the same ones ([`contents`] by the
+/// deck's name in lower case): a file that still holds them was not changed here since, so the server's newer copy may
+/// take its place.
+pub const AGREED: &str = "revival-decks.json";
+type Agreed = BTreeMap<String, String>;
+
+fn read_agreed(home: &Path) -> Agreed {
+    std::fs::read(home.join(AGREED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// A deck's cards whatever their order, and whichever of the Main and Extra lists a card profile files one in.
+fn contents(main: &[u16], extra: &[u16], side: &[u16]) -> String {
+    let sorted = |lists: &[&[u16]]| {
+        let mut rows = lists.concat();
+        rows.sort_unstable();
+        rows.iter().map(u16::to_string).collect::<Vec<_>>().join(",")
+    };
+    format!("{}/{}", sorted(&[main, extra]), sorted(&[side]))
+}
+
+fn file_contents(file: &Path) -> Option<String> {
+    let deck = decode_file(&std::fs::read(file).ok()?).ok()?;
+    let list = |name| rows(&deck, name).unwrap_or_default();
+    Some(contents(&rows(&deck, "main")?, &list("extra"), &list("side")))
+}
+
+fn server_rows(deck: &serde_json::Value, key: &str) -> Vec<u16> {
+    deck[key].as_array().map(|a| a.iter().filter_map(|v| v.as_u64()).filter_map(|v| u16::try_from(v).ok()).collect()).unwrap_or_default()
+}
+
+/// The deck files in `decks` by name in lower case (case aside, as Windows names files).
+fn files_in(decks: &Path) -> BTreeMap<String, PathBuf> {
+    std::fs::read_dir(decks).into_iter().flatten().filter_map(Result::ok)
+        .filter_map(|e| Some((e.file_name().to_str()?.strip_suffix(".y3d")?.to_lowercase(), e.path()))).collect()
+}
+
+/// Notes the decks that are the same here and on the server (`body`, `/web/decks`), as the game ends: those saved in it.
+/// A later change on another PC is then told from one made here ([`write_missing`]).
+pub fn note_agreed(folder: &Path, body: &str) {
+    let json: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+    for player in json["players"].as_array().into_iter().flatten() {
+        let Some(name) = player["name"].as_str().filter(|n| safe_name(n)) else { continue };
+        let home = folder.join("players").join(name);
+        let files = files_in(&home.join("decks"));
+        let mut agreed = read_agreed(&home);
+        let before = agreed.clone();
+        for deck in player["decks"].as_array().into_iter().flatten() {
+            let Some(key) = deck["name"].as_str().map(str::to_lowercase) else { continue };
+            let theirs = contents(&server_rows(deck, "main"), &server_rows(deck, "extra"), &server_rows(deck, "side"));
+            if files.get(&key).and_then(|f| file_contents(f)).is_some_and(|ours| ours == theirs) { agreed.insert(key, theirs); }
+        }
+        // Without it a deck is only left alone longer than it need be.
+        if agreed != before { let _ = write_atomic(&home.join(AGREED), &serde_json::to_vec(&agreed).unwrap_or_default()); }
+    }
 }
 
 /// Whether the game can keep `name` as a file name (a deck's or a player's), the connection DLL's rule
@@ -218,24 +278,22 @@ pub fn safe_name(name: &str) -> bool {
 /// Writes, in `folder` (the game's `Yu-Gi-Oh! ONLINE 3` folder), each deck the server keeps (`body`, `/web/decks`:
 /// `{players: [{name, decks: [{name, protector, main, extra, side}]}]}`) that its player's `decks` folder lacks by name
 /// (case aside, as Windows names files). Edit Deck takes only ten decks of the game's own deck list (0x43FC60) and
-/// writes those it lacks, so the others would never reach a new PC. Only players who have played here (their folder
-/// exists) get files, written as the game writes them (`deck_name`, `discription`, `card_protector`, `main`, `extra`,
-/// `side`); a file already there is never touched. A player's `removed` names (decks renamed or deleted elsewhere, in
-/// Desktop or on another PC) lose their file here first, unless the server still lists a deck of that name: the file
-/// moves to the player's `removed-decks` folder beside `decks`, where the game doesn't look.
+/// writes those it lacks, so the others would never reach a new PC. Written as the game writes them (`deck_name`,
+/// `discription`, `card_protector`, `main`, `extra`, `side`), also for a player who hasn't played here yet: their decks
+/// used to come at the second start only. A file whose cards differ from the server's takes the server's when it still
+/// holds what both had last ([`AGREED`]: changed on another PC, where the game's Select Deck would send the old one back
+/// over it), its old copy kept in `replaced-decks`; any other is never touched. A player's `removed` names (decks renamed
+/// or deleted elsewhere, in Desktop or on another PC) lose their file here first, unless the server still lists a deck of
+/// that name: the file moves to the player's `removed-decks` folder beside `decks`, where the game doesn't look.
 pub fn write_missing(folder: &Path, body: &str) -> Written {
     let mut out = Written::default();
     let Ok(json) = serde_json::from_str::<serde_json::Value>(body) else {
         out.failed.push("the server's deck list could not be read".into());
         return out;
     };
-    let rows = |deck: &serde_json::Value, key: &str| -> Vec<u16> {
-        deck[key].as_array().map(|a| a.iter().filter_map(|v| v.as_u64()).filter_map(|v| u16::try_from(v).ok()).collect()).unwrap_or_default()
-    };
     for player in json["players"].as_array().into_iter().flatten() {
         let Some(name) = player["name"].as_str().filter(|n| safe_name(n)) else { continue };
         let home = folder.join("players").join(name);
-        if !home.is_dir() { continue }
         let decks = home.join("decks");
         let listed: HashSet<String> = player["decks"].as_array().into_iter().flatten().filter_map(|d| d["name"].as_str()).map(str::to_lowercase).collect();
         let gone: HashSet<String> = player["removed"].as_array().into_iter().flatten().filter_map(|n| n.as_str())
@@ -250,26 +308,45 @@ pub fn write_missing(folder: &Path, body: &str) -> Written {
                 Err(error) => out.failed.push(format!("{name}'s deck \"{stem}\" could not be removed: {error}")),
             }
         }
-        let have: HashSet<String> = std::fs::read_dir(&decks).into_iter().flatten().filter_map(Result::ok)
-            .filter_map(|e| e.file_name().to_str()?.strip_suffix(".y3d").map(str::to_lowercase)).collect();
+        let have = files_in(&decks);
+        let agreed = read_agreed(&home);
         for deck in player["decks"].as_array().into_iter().flatten() {
             let Some(deck_name) = deck["name"].as_str() else { continue };
-            if have.contains(&deck_name.to_lowercase()) { continue }
+            let (main, extra, side) = (server_rows(deck, "main"), server_rows(deck, "extra"), server_rows(deck, "side"));
+            let mut target = decks.join(format!("{deck_name}.y3d"));
+            let mut newer = false;
+            if let Some(file) = have.get(&deck_name.to_lowercase()) {
+                let Some(ours) = file_contents(file) else { continue };
+                if ours == contents(&main, &extra, &side) { continue }
+                if agreed.get(&deck_name.to_lowercase()) != Some(&ours) {
+                    out.kept.push(format!("{name}'s deck \"{deck_name}\""));
+                    continue;
+                }
+                let aside = home.join("replaced-decks");
+                if let Err(error) = std::fs::create_dir_all(&aside).and_then(|()| std::fs::copy(file, aside.join(format!("{deck_name}.y3d")))) {
+                    out.failed.push(format!("{name}'s deck \"{deck_name}\" could not be set aside: {error}"));
+                    continue;
+                }
+                target.clone_from(file);
+                newer = true;
+            }
             if !safe_name(deck_name) {
                 out.failed.push(format!("{name}'s deck \"{deck_name}\": not a name the game can keep as a file"));
                 continue;
             }
             let protector = deck["protector"].as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
             let message = Message::deck().with("deck_name", Value::text(deck_name)).with("discription", Value::text(""))
-                .with("card_protector", Value::U32(protector)).with("main", Value::u16_be_array(&rows(deck, "main")))
-                .with("extra", Value::u16_be_array(&rows(deck, "extra"))).with("side", Value::u16_be_array(&rows(deck, "side")));
-            let written = std::fs::create_dir_all(&decks).and_then(|()| write_atomic(&decks.join(format!("{deck_name}.y3d")), &frame(&message.encode())));
+                .with("card_protector", Value::U32(protector)).with("main", Value::u16_be_array(&main))
+                .with("extra", Value::u16_be_array(&extra)).with("side", Value::u16_be_array(&side));
+            let written = std::fs::create_dir_all(&decks).and_then(|()| write_atomic(&target, &frame(&message.encode())));
             match written {
+                Ok(()) if newer => out.updated += 1,
                 Ok(()) => out.written += 1,
                 Err(error) => out.failed.push(format!("{name}'s deck \"{deck_name}\": {error}")),
             }
         }
     }
+    note_agreed(folder, body);
     out
 }
 
@@ -374,8 +451,8 @@ mod tests {
         impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
     }
 
-    /// The decks the game's list of ten left out reach this PC: written as the game writes them, for players who have
-    /// played here, never over a file of that name (case aside), and never under a name Windows can't keep.
+    /// The decks the game's list of ten left out reach this PC: written as the game writes them, also for a player who
+    /// hasn't played here yet, never over a file of that name (case aside), and never under a name Windows can't keep.
     #[test]
     fn the_decks_the_pc_lacks_are_written_as_the_game_writes_them() {
         let dir = fixture(&[("Deck A.y3d", deck(&[1], &[]))]);
@@ -388,11 +465,12 @@ mod tests {
             { "name": "Ghost", "decks": [{ "name": "Haunt", "protector": 0, "main": [10], "extra": [], "side": [] }] },
             { "name": "../x", "decks": [{ "name": "Out", "protector": 0, "main": [10], "extra": [], "side": [] }] } ] }).to_string();
         let done = write_missing(dir.path(), &body);
-        assert_eq!(done.written, 1, "{done:?}");
+        assert_eq!((done.written, done.updated, done.kept.len()), (2, 0, 1), "{done:?}");
         assert_eq!(done.failed.len(), 1, "{done:?}");
         assert!(done.failed[0].contains("a/b"), "{done:?}");
         assert_eq!(std::fs::read(dir.path().join("players/Duelist/decks/Deck A.y3d")).unwrap(), before, "a file of that name stays");
-        assert!(!dir.path().join("players/Ghost").exists() && !dir.path().join("x").exists(), "only players who played here");
+        assert!(dir.path().join("players/Ghost/decks/Haunt.y3d").exists(), "a player's first start on this PC");
+        assert!(!dir.path().join("x").exists());
         let written = decode_file(&std::fs::read(dir.path().join("players/Duelist/decks/Deck B.y3d")).unwrap()).unwrap();
         let fields: Vec<&str> = written.fields.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(fields, ["deck_name", "discription", "card_protector", "main", "extra", "side"], "the game's own fields");
@@ -400,6 +478,34 @@ mod tests {
         assert_eq!((rows(&written, "main"), rows(&written, "extra"), rows(&written, "side")), (Some(vec![10, 10, 20]), Some(vec![30]), Some(vec![40])));
         assert_eq!(write_missing(dir.path(), &body).written, 0, "nothing again");
         assert_eq!(write_missing(dir.path(), "not json").failed.len(), 1);
+    }
+
+    /// A deck changed on another PC replaces this PC's old copy, which the game's Select Deck would send back over it; one
+    /// changed here since both had the same is left alone, as is one nothing is known of.
+    #[test]
+    fn a_deck_changed_on_another_pc_replaces_the_copy_this_pc_never_changed() {
+        let dir = fixture(&[("Gods.y3d", deck(&[1, 2], &[7])), ("Mine.y3d", deck(&[3], &[])), ("Old.y3d", deck(&[5], &[]))]);
+        let decks = dir.path().join("players/Duelist/decks");
+        let body = |gods: &[u16], mine: &[u16]| serde_json::json!({ "players": [{ "name": "Duelist", "decks": [
+            { "name": "gods", "protector": 0, "main": gods, "extra": [], "side": [] },
+            { "name": "Mine", "protector": 0, "main": mine, "extra": [], "side": [] },
+            { "name": "Old", "protector": 0, "main": [6], "extra": [], "side": [] } ] }] }).to_string();
+        // The same cards, another order and the Extra Deck's card in the main list (a card profile's doing): nothing to do.
+        let first = write_missing(dir.path(), &body(&[7, 2, 1], &[3]));
+        assert_eq!((first.written, first.updated, first.kept.len()), (0, 0, 1), "{first:?}");
+        // "Mine" is changed here, both change elsewhere.
+        std::fs::write(decks.join("Mine.y3d"), deck(&[3, 3], &[])).unwrap();
+        let done = write_missing(dir.path(), &body(&[1, 2, 7, 8], &[4]));
+        assert_eq!((done.written, done.updated), (0, 1), "{done:?}");
+        assert_eq!(done.kept, ["Duelist's deck \"Mine\"", "Duelist's deck \"Old\""]);
+        assert_eq!(lists(&decks.join("Gods.y3d")).0, [1, 2, 7, 8]);
+        assert_eq!(lists(&dir.path().join("players/Duelist/replaced-decks/gods.y3d")), (vec![1, 2], vec![7]), "the old copy is kept");
+        assert_eq!(lists(&decks.join("Mine.y3d")).0, [3, 3]);
+        // The change made here reached the server and the game ended: a later one elsewhere is newer.
+        note_agreed(dir.path(), &body(&[1, 2, 7, 8], &[3, 3]));
+        let later = write_missing(dir.path(), &body(&[1, 2, 7, 8], &[9]));
+        assert_eq!((later.updated, later.kept.len()), (1, 1), "{later:?}");
+        assert_eq!(lists(&decks.join("Mine.y3d")).0, [9]);
     }
 
     #[test]
