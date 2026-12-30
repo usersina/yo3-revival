@@ -186,6 +186,9 @@ pub struct LeftOut {
     pub why: Why,
 }
 
+/// The game's second print of a card and its usual one, by Konami id: Dark Magician and Polymerization.
+pub const SECOND_PRINTS: [(u16, u16); 2] = [(5165, 4041), (4867, 4837)];
+
 /// Passcodes and the Konami ids the client knows, both ways.
 #[derive(Clone, Debug, Default)]
 pub struct Passcodes {
@@ -238,6 +241,11 @@ impl Passcodes {
                 map.cid_of.insert(code, cid);
                 map.passcode_of.insert(cid, code);
             }
+        }
+        // The game's second prints of two cards have Konami ids no card data lists: a deck holding one lost it as it was
+        // exported. The passcode is the card's; on the way back it names the usual print.
+        for (second, usual) in SECOND_PRINTS {
+            if let Some(&code) = map.passcode_of.get(&usual) { map.passcode_of.entry(second).or_insert(code); }
         }
         // An alternate artwork EDOPro knows but YGOPRODeck's list doesn't (Dark Magician's 46986409, alias 46986414) names
         // what its main passcode names; one whose main card names nothing here names nothing either.
@@ -558,7 +566,11 @@ pub fn export_named(player: &str, decks: &[crate::front::Deck], name: &str, card
     let (out, left) = export(&k.main, &k.extra, &k.side, cards.passcodes, |row| cid_of.get(&row).copied());
     let names: Vec<String> = left.iter().map(|row| cards.cards.iter().find(|c| c.row == *row).map_or(format!("row {row}"), |c| c.name.clone())).collect();
     let message = if names.is_empty() { format!("Exported \"{}\".", k.name) } else { format!("Exported \"{}\" without {} (no EDOPro passcode).", k.name, names.join(", ")) };
-    Ok(serde_json::json!({ "player": player, "deck": k.name, "ydk": out.to_file(), "link": out.to_link(), "left_out": names, "message": message }))
+    // Each passcode's card, for a launcher that finds which of them the player's own EDOPro is too old to have.
+    let name_of: HashMap<u16, &str> = cards.cards.iter().map(|c| (c.cid, c.name.as_str())).collect();
+    let named: serde_json::Map<String, serde_json::Value> = [&k.main, &k.extra, &k.side].into_iter().flatten()
+        .filter_map(|row| { let cid = *cid_of.get(row)?; Some((cards.passcodes.passcode(cid)?.to_string(), (*name_of.get(&cid)?).into())) }).collect();
+    Ok(serde_json::json!({ "player": player, "deck": k.name, "ydk": out.to_file(), "link": out.to_link(), "left_out": names, "names": named, "message": message }))
 }
 
 /// The `.ydk` file or `ydke://` link `text` as a new deck of the player `p` (whose decks are `decks`), named `name`

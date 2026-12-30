@@ -571,7 +571,8 @@ impl State {
                     let Some(file) = rfd::AsyncFileDialog::new().set_title("Export as an EDOPro deck").set_file_name(&name).add_filter("EDOPro deck", &["ydk"]).save_file().await else { return Ok(None) };
                     let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "export", "deck": deck })).await?;
                     std::fs::write(file.path(), answer["ydk"].as_str().unwrap_or_default()).map_err(|_| "That file couldn't be saved.".to_owned())?;
-                    Ok(Some(answer["message"].as_str().unwrap_or("Exported.").to_owned()))
+                    let exported = answer["message"].as_str().unwrap_or("Exported.");
+                    Ok(Some(yo3_desktop::edopro::too_old_for(file.path(), &answer).map_or_else(|| exported.to_owned(), |more| format!("{exported} {more}"))))
                 }, Message::DeckExported);
             }
             Message::DeckExported(result) => {

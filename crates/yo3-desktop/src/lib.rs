@@ -32,6 +32,7 @@ pub mod words;
 pub mod hosting;
 pub mod pictures;
 pub mod anime_cards;
+pub mod edopro;
 pub mod news;
 pub mod notifications;
 pub mod pointer;
@@ -497,7 +498,8 @@ impl Backend {
     pub fn export_deck(&self, settings: &Settings, deck: &str, file: &Path) -> anyhow::Result<String> {
         let done = self.own_server(settings, &Op::ExportDeck { player: Some(settings.player_name.clone()), deck: deck.to_owned() })?;
         std::fs::write(file, done["ydk"].as_str().unwrap_or_default()).with_context(|| format!("{}", file.display()))?;
-        Ok(done["message"].as_str().unwrap_or("Exported.").to_owned())
+        let exported = done["message"].as_str().unwrap_or("Exported.");
+        Ok(edopro::too_old_for(file, &done).map_or_else(|| exported.to_owned(), |more| format!("{exported} {more}")))
     }
     /// One of your player's decks on your own server renamed (the game's local file follows at the next PLAY, on every PC
     /// the player uses): the server's sentence.
