@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.84 (2026-12-30)
 
 - **Decks show all their cards in the Tag Duel lobby.** With about 400 different cards across your decks, Select Deck there
   left cards out of the last ones in the list (a 40-card deck showed 29). Only the picture was short: duels had every card.
