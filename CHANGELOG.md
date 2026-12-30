@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **No more crash when you click while a duel loads.** From the second duel of a session on, a click before the field was ready
+  could close the game (since v0.1.83, any opponent).
+
 ## v0.1.84 (2026-12-30)
 
 - **Decks show all their cards in the Tag Duel lobby.** With about 400 different cards across your decks, Select Deck there

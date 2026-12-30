@@ -20,7 +20,7 @@
 #include "detour.h"
 #include "pile-look-logic.h"
 static struct {
-    void *scene;        /* the duel scene of the last update */
+    void *scene;        /* the duel scene of the last update, NULL once the game took it down (pile_look_forget) */
     int hovered;        /* the pile whose menu we put up while the duel plays, or -1 */
     int pressed;        /* the pile the left button went down on, or -1 */
     int asked;          /* the pile to open at the next update, or -1 */
@@ -40,6 +40,12 @@ static struct {
 /* The engine state's list count, picks and +0x2A0, and the message's length and first entry. */
 enum { YO3_LOOK_KEPT=5 };
 static const unsigned pile_look_kept[YO3_LOOK_KEPT]={0x2a8,0x9b8,0x2a0,0x288,0x28c};
+/* No duel is on: nothing here outlives its scene. A press while the next duel loads comes before that one's first update,
+ * and asked the freed scene for its dialog (a player's crash, 2026-12-30: 0x50D539 the nearest game call). */
+static void pile_look_forget(void) {
+    memset(&pile_look,0,sizeof pile_look);
+    pile_look.hovered=pile_look.pressed=pile_look.asked=-1;
+}
 static int gfx_number(void *movie, const char *path, double *out);
 static int pile_look_partner_title(void); /* below */
 
@@ -217,7 +223,7 @@ static int pile_look_busy(BYTE *scene) {
 /* Each duel scene update, on the game thread, before its commands: an open look makes way for a question. Whether the
  * commands wait, for the rest of a batch that may hold one. */
 static int pile_look_yield(BYTE *scene) {
-    if(scene!=pile_look.scene) { memset(&pile_look,0,sizeof pile_look); pile_look.hovered=pile_look.pressed=pile_look.asked=-1; }
+    if(scene!=pile_look.scene) pile_look_forget();
     static Yo3Command next[600];
     if(!pile_look.dialog) return 0;
     if(((BYTE *(__attribute__((thiscall)) *)(void *,int))(*(DWORD **)scene)[0x30/4])(scene,7)!=pile_look.dialog) {

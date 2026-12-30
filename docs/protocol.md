@@ -3436,6 +3436,7 @@ tag partner's Extra Deck; it is ignored now.)
   meant for the list would pass a question not seen yet.
 - *Its end*: the game's (`0x4C74F0`) sends `DLGResult` and, in `0x521A70`, ends the wait for input. A look's does neither, so a
   question that was up is still up.
+- *Between duels*: the scene is forgotten as it ends (`0x513E00`, `duel-end.h`), so a click while the next duel loads finds none.
 - *Not* over a dialog or list (component 7), a cut-in (DuelCutin `+0x94`), a replay, or once the end is played (DuelScene
   `+0xD8`; `+0xF0` only says the end was received, up to a turn earlier against computers).
 
