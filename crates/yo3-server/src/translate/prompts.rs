@@ -318,6 +318,10 @@ impl Translator {
         if o.options.is_empty() || (0..o.options.len()).any(|i| option_words(o, i).is_none()) {
             return None;
         }
+        // Nothing to choose, and nothing the card itself says of it.
+        if let [only] = o.options[..] && only >> 20 == 0 {
+            return None;
+        }
         let mut out = vec![];
         let hint = std::mem::take(&mut self.hint);
         let title = self.hint_message(&mut out, hint).unwrap_or(text::SELECT_EFFECT);
@@ -1256,7 +1260,9 @@ fn option_words(o: &SelectOption, i: usize) -> Option<OptionWords<'_>> {
     let d = *o.options.get(i)?;
     let own = OPTION_LABELS.iter().find(|(o, _, _)| *o == d).map(|&(_, label, _)| label)
         .or_else(|| CARD_OPTION_LABELS.iter().find(|(o, _)| *o == d).map(|&(_, label)| label));
-    own.map(OptionWords::Own).or_else(|| o.option_texts.get(i).and_then(|t| t.as_deref()).filter(|t| !t.is_empty()).map(OptionWords::Text))
+    let text = o.option_texts.get(i).and_then(|t| t.as_deref()).filter(|t| !t.is_empty());
+    let system = || SYSTEM_OPTION_WORDS.iter().find(|(o, _)| *o == d).map(|&(_, words)| words);
+    own.map(OptionWords::Own).or_else(|| text.or_else(system).map(OptionWords::Text))
 }
 
 /// The Select dialog (kind 4) with these labels under `title`.

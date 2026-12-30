@@ -223,8 +223,9 @@ fn the_piles_can_be_looked_through() {
     // The field highlights a pile of either player (zones 0xC-0xF at index 0) whose bits have Activate Effect or
     // Confirm (0x808, 0x50A690), and the menu's bit 11 reads "Confirm". The duel prompts hold the original's pile
     // titles: 582 "Your Extra Deck", 586/587 "Your/Opponent's Graveyard", 588/589 "Your/Opponent's Removed Cards".
-    // So every non-empty Graveyard and banished pile, and the player's own extra deck, carry Confirm in the idle
-    // and battle command maps; Confirm opens a list of the pile with no picks (max 0: the list script ignores card
+    // So every non-empty Graveyard and banished pile, and the player's own extra deck, carry See Details (bit 1) in the
+    // idle and battle command maps: the game shows no menu for Confirm alone (0x50AC20: the bits 0x800 hide it), so a pile
+    // opened on a click with nothing to say so (a player's report, 2026-12-29). Either opens a list of the pile with no picks (max 0: the list script ignores card
     // clicks and a right-click closes it), and closing it sends the prompt again without answering the engine.
     let mut t = with_cards();
     t.events(&[json!({ "type": 50, "cid": 4100, "from": loc(0, 2, 0, 10), "to": loc(0, 16, 0, 1) })]);
@@ -233,11 +234,11 @@ fn the_piles_can_be_looked_through() {
         "monster_sets": [], "spell_sets": [], "activates": [], "to_bp": false, "to_ep": true });
     let Prompt::Client(out) = t.prompt(&idle) else { panic!("the client chooses") };
     let bits = command_bits(&out);
-    assert!(bits.contains(&(0xE << 8, 1 << 11)) && bits.contains(&(1 | 0xE << 8, 1 << 11)), "{bits:?}");
+    assert!(bits.contains(&(0xE << 8, 1 << 1)) && bits.contains(&(1 | 0xE << 8, 1 << 1)), "{bits:?}");
     assert!(!bits.iter().any(|(p, _)| p >> 8 & 0xFF == 0xF), "an empty pile has nothing to show: {bits:?}");
-    // Confirm on the opponent's Graveyard: its cards, marked the opponent's, under its title; no pick.
-    let confirm = CardCommand { command: 11, player: 1, zone: 0xE, index: 0 };
-    let Some(Prompt::Client(out)) = t.command(confirm) else { panic!("the list") };
+    // See Details on the opponent's Graveyard: its cards, marked the opponent's, under its title; no pick.
+    let details = CardCommand { command: 1, player: 1, zone: 0xE, index: 0 };
+    let Some(Prompt::Client(out)) = t.command(details) else { panic!("the list") };
     assert_eq!(
         out.iter().map(cmd).collect::<Vec<_>>(),
         [
@@ -256,7 +257,7 @@ fn the_piles_can_be_looked_through() {
     // In battle too, and the player's own Graveyard reads as theirs.
     let battle = json!({ "type": 10, "player": 0, "attacks": [], "chains": [], "to_m2": true, "to_ep": true });
     let Prompt::Client(out) = t.prompt(&battle) else { panic!("the client chooses") };
-    assert!(command_bits(&out).contains(&(0xE << 8, 1 << 11)));
+    assert!(command_bits(&out).contains(&(0xE << 8, 1 << 1)));
     let Some(Prompt::Client(out)) = t.command(CardCommand { command: 11, player: 0, zone: 0xE, index: 0 }) else { panic!("the list") };
     assert!(out.iter().map(cmd).any(|c| c == (0x3ED, [1 << 28 | 586, 0, 0, 0])), "{out:?}");
     assert!(matches!(t.dialog_result(0), Some(Prompt::Client(_))));
@@ -373,7 +374,7 @@ fn a_card_sent_to_the_graveyard_lies_face_up() {
 fn the_piles_can_be_looked_through_while_a_question_is_up() {
     // "Activate the effect of X?" (and a chain chance) is a dialog only, and the field takes clicks only in a command wait:
     // the Graveyard could be hovered, not opened, with the question up (#16, from #15: a player deciding on a Trap wants
-    // to see the Graveyard). So the question's commands are led by the piles' Confirm map and the input wait, as an idle
+    // to see the Graveyard). So the question's commands are led by the piles' See Details map and the input wait, as an idle
     // prompt's are; a pile's click opens its view over the question, and closing it brings the question back.
     // Live 2026-11-19 (headless client, Junk Synchron's question with Fortress Warrior in the Graveyard): "Your
     // Graveyard" opened, a right-click closed it, the question was there again, and Yes carried on.
@@ -383,7 +384,7 @@ fn the_piles_can_be_looked_through_while_a_question_is_up() {
         "selects": [{ "cid": 4100, "code": 4100, "controller": 0, "location": 16, "sequence": 0, "description": 0 }] });
     let Prompt::Client(out) = t.prompt(&question) else { panic!("the client chooses") };
     let bits = command_bits(&out);
-    assert_eq!(bits, [(0xE << 8, 1 << 11)], "{bits:?}");
+    assert_eq!(bits, [(0xE << 8, 1 << 1)], "{bits:?}");
     let cmds = client_commands(Prompt::Client(out));
     assert!(cmds.contains(&(4, [2, 0, 0, 0])), "the input wait (4, main) is sent: {cmds:?}");
     assert_eq!(cmds.last().map(|c| c.0), Some(0x36), "the dialog comes last: {cmds:?}");
@@ -2331,7 +2332,7 @@ fn a_player_who_asks_to_stop_gets_the_next_chance_even_with_nothing_to_activate(
     let commands = client_commands(Prompt::Client(look.clone()));
     assert!(!commands.iter().any(|&(id, _)| id == 0x36), "no dialog while looking: {commands:?}");
     assert_eq!(commands.last().map(|&(id, p)| (id, p[0])), Some((4, 2)), "the duel waits on the player: {commands:?}");
-    assert!(command_bits(&look).contains(&(0xE << 8, 1 << 11)), "the player's Graveyard can be looked through");
+    assert!(command_bits(&look).contains(&(0xE << 8, 1 << 1)), "the player's Graveyard can be looked through");
     assert_eq!(command_flags(&look), [(6, 1)], "the field's right-click is on");
     // A pile's view opened while looking closes back to the look, not the question.
     let Some(Prompt::Client(_)) = t.command(CardCommand { command: 11, player: 0, zone: 0xE, index: 0 }) else { panic!("the pile's view") };
@@ -3888,6 +3889,67 @@ fn options_without_a_label_are_worded_by_the_server() {
     let long = "Increase the ATK of all face-up monsters on your field by 200";
     let again = t.prompt(&json!({ "type": 14, "player": 0, "options": [4100u64 << 20, 61], "option_texts": [long, ""] }));
     assert_eq!(server_texts(&again), [(0x3F02, "Increase the ATK of all face-up monsters on your field…".into())]);
+}
+
+#[test]
+fn edopros_own_option_words_get_labels_too() {
+    // "Add it to your hand, or Special Summon it" (utility.lua's aux.ToHandOrElse: The True Name and 129 others) mixes
+    // EDOPro's own string 573 with the card's. The engine has no text for the first, so the card list asked with two
+    // copies of the card and "2: Special Summon it" in the chat alone (a player's report, 2026-12-29).
+    let mut t = with_cards();
+    let ask = |options: serde_json::Value, texts: serde_json::Value| json!({ "type": 14, "player": 0, "options": options, "option_cids": [0, 4100], "option_texts": texts });
+    let prompt = t.prompt(&ask(json!([573, 4100u64 << 20 | 3]), json!(["", "Special Summon it"])));
+    assert_eq!(server_texts(&prompt), [(0x3F00, "Add to your hand".into()), (0x3F01, "Special Summon it".into())]);
+    assert_eq!(client_commands(prompt)[1], (0x3F0, [0x8000 | 0x3F00, 0x8000 | 0x3F01, 0, 0]));
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 4, "index": 1 }))));
+    let prompt = t.prompt(&ask(json!([573, 574]), json!(["", ""])));
+    assert_eq!(server_texts(&prompt).into_iter().map(|(_, text)| text).collect::<Vec<_>>(), ["Add to your hand", "Send to the Graveyard"]);
+    // The only one there is needs no window, as before.
+    assert_eq!(t.prompt(&json!({ "type": 14, "player": 0, "options": [573], "option_texts": [""] })), Prompt::Answer(json!({ "type": 4, "index": 0 })));
+}
+
+#[test]
+fn every_option_edopros_scripts_name_by_number_has_words() {
+    // The numbers the card scripts pass to Duel.SelectOption and SelectEffect: one without words here is a choice between
+    // unnamed cards. Skipped without the scripts (engine/fetch.sh).
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/vendor/CardScripts");
+    let mut files = vec![root.join("utility.lua")];
+    for folder in ["official", "unofficial", "goat", "pre-release"] {
+        files.extend(std::fs::read_dir(root.join(folder)).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()));
+    }
+    let mut missing = std::collections::BTreeMap::new();
+    for file in files {
+        let Ok(script) = std::fs::read(&file) else { continue };
+        for line in String::from_utf8_lossy(&script).lines() {
+            for call in ["SelectOption(", "SelectEffect("] {
+                let Some((_, args)) = line.split_once(call) else { continue };
+                let numbers = args.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '.').filter_map(|w| w.parse::<u64>().ok());
+                for n in numbers.filter(|n| (60..5000).contains(n)) {
+                    if !yo3_server::translate::system_option_named(n) { missing.insert(n, file.display().to_string()); }
+                }
+            }
+        }
+    }
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
+#[test]
+fn an_effect_in_the_battle_phase_takes_the_swords_down() {
+    // The swords over the possible attackers (effect 0x3C at DuelBattle +0x64) go only with an attack or the Battle
+    // Phase's end, so those over monsters Tributed for Obelisk's effect hung over empty zones (a player's report,
+    // 2026-12-29). An activation before any attack takes them down on every screen; the next battle question draws them again.
+    let (mut t, _) = translator();
+    let phase = |t: &mut Translator, phase: u32| t.events(&[json!({ "type": 41, "phase": phase })]).iter().map(cmd).collect::<Vec<_>>();
+    let activation = json!({ "type": 70, "code": 4200, "cid": 4200, "controller": 1, "location": 4, "sequence": 1,
+        "position": 1, "chain_size": 1, "description": 0 });
+    let down = |out: &[(u32, [u32; 4])]| out.iter().filter(|c| **c == (0x5FB, [0; 4])).count();
+    phase(&mut t, 4);
+    let main: Vec<_> = t.events(std::slice::from_ref(&activation)).iter().map(cmd).collect();
+    assert_eq!(down(&main), 0, "no swords in a Main Phase");
+    t.events(&[json!({ "type": 74 })]);
+    phase(&mut t, 8);
+    let battle: Vec<_> = t.events(std::slice::from_ref(&activation)).iter().map(cmd).collect();
+    assert_eq!(battle[0], (0x5FB, [0; 4]), "before the cost and the effect: {battle:?}");
 }
 
 #[test]

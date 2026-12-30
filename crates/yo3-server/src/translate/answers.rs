@@ -86,7 +86,7 @@ impl Translator {
         if cmd.command == menu::SURRENDER && cmd.zone == zone::DECK && self.surrender {
             return Some(self.surrender_dialog());
         }
-        if (cmd.command == menu::CONFIRM || (cmd.command == menu::DETAILS && cmd.zone == zone::EXTRA))
+        if (cmd.command == menu::CONFIRM || (cmd.command == menu::DETAILS && cmd.zone >= zone::EXTRA))
             && let Some(out) = self.pile_view(cmd.player, cmd.zone)
         {
             let from = if self.asking == Asking::Looking { ViewedFrom::Look } else { ViewedFrom::Prompt };
@@ -385,23 +385,19 @@ impl Translator {
         surrender_commands(loser)
     }
 
-    /// Confirm (bit 11) at index 0 of each pile that can be looked through: both players' Graveyards and banished
-    /// piles and the player's own extra deck, when not empty. The field highlights a pile of either player whose
-    /// bits there have Activate Effect or Confirm (0x808, 0x50A690).
+    /// The view of each pile that can be looked through, at its index 0: both players' Graveyards and banished piles and
+    /// the player's own extra deck, when not empty. It is the menu's "See Details" (bit 1): the game shows no menu for a
+    /// place with Confirm alone (0x50AC20), so on the player's own turn those piles opened on a click with nothing to tell
+    /// of it. A pile lights up only when something can be done with it (#16): the field highlights one whose bits have
+    /// Activate Effect or Confirm (0x808, 0x50A690), so a pile a Special Summon is possible from (bit 2) gets Confirm.
     pub(super) fn add_pile_views(&self, map: &mut Vec<(u32, u32)>) {
         for (player, zone) in [(CLIENT, zone::GRAVE), (CPU, zone::GRAVE), (CLIENT, zone::REMOVED), (CPU, zone::REMOVED), (CLIENT, zone::EXTRA)] {
             if self.sides[player as usize].zones.get(&zone).is_none_or(Vec::is_empty) {
                 continue;
             }
             let place = table_place(player, zone, 0);
-            // The Extra Deck lights up only when a summon from it is possible (#16, "only when a Synchro Summon is
-            // possible"): the highlight needs Activate or Confirm (0x808), so Confirm goes there only with a Special Summon
-            // entry (bit 2); otherwise its view is the menu's "See Details" (bit 1, no highlight).
-            let bit = match map.iter().find(|(p, _)| *p == place) {
-                Some((_, bits)) if zone == zone::EXTRA && bits & 1 << menu::SPECIAL_SUMMON == 0 => menu::DETAILS,
-                None if zone == zone::EXTRA => menu::DETAILS,
-                _ => menu::CONFIRM,
-            };
+            let summons = map.iter().any(|(p, bits)| *p == place && bits & 1 << menu::SPECIAL_SUMMON != 0);
+            let bit = if summons { menu::CONFIRM } else { menu::DETAILS };
             match map.iter_mut().find(|(p, _)| *p == place) {
                 Some((_, bits)) => *bits |= 1 << bit,
                 None => map.push((place, 1 << bit)),

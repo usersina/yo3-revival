@@ -225,6 +225,17 @@ const PILE_TITLES: [(u32, u32); 3] = [(zone::EXTRA, 582), (zone::GRAVE, 586), (z
 /// Cards", "Trap Cards" under "Select @3card@0 type.".
 const OPTION_LABELS: [(u64, u32, u32); 5] =
     [(60, 400, 56), (61, 401, 56), (70, 440, 260), (71, 441, 260), (72, 442, 260)];
+/// EDOPro's own strings (its strings.conf, not a card's) the card scripts offer as options, in the game's words: the engine
+/// has no text for them (`option_texts` is empty). 573 and 574 are `aux.ToHandOrElse`'s ("add it to your hand, or…").
+const SYSTEM_OPTION_WORDS: [(u64, &str); 17] = [
+    (573, "Add to your hand"), (574, "Send to the Graveyard"), (1002, "Monster Card Zone"), (1003, "Spell & Trap Card Zone"),
+    (1050, "Monster"), (1051, "Spell"), (1052, "Trap"), (1056, "Fusion"), (1057, "Ritual"), (1063, "Synchro"), (1073, "Xyz"), (1074, "Pendulum"),
+    (1152, "Special Summon"), (1153, "Set"), (1157, "Attack"), (1213, "Yes"), (1214, "No"),
+];
+/// Whether an option named by one of EDOPro's own strings has words here (a label of the client's, or the server's).
+pub fn system_option_named(option: u64) -> bool {
+    OPTION_LABELS.iter().any(|(o, _, _)| *o == option) || SYSTEM_OPTION_WORDS.iter().any(|(o, _)| *o == option)
+}
 /// EDOPro's timings (TIMING_* in constant.lua) that only mark a phase or step: draw, standby and end phases, the
 /// main phase's end, the battle's start, steps and end, a chain's end, a draw.
 const QUIET_TIMINGS: u64 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x8000 | 0x10000 | 0x100_0000 | 0x400_0000;

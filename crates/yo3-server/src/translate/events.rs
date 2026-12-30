@@ -121,6 +121,11 @@ impl Translator {
                 }
                 Event::Chaining(c) => {
                     self.summon_window = false;
+                    // The swords over the possible attackers go with an attack or the Battle Phase's end; an effect's cost or
+                    // resolution can take the monsters away before either. The next battle question draws them again.
+                    if self.battle_phase && !self.in_battle && self.chain.is_empty() {
+                        out.push(command(ATTACKERS, [0; 4]));
+                    }
                     let cid = c.loc.cid.unwrap_or(0);
                     if self.side(c.loc.controller) == CLIENT {
                         match self.card_kinds.get(&(cid as u16)) {
