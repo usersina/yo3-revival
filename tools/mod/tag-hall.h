@@ -12,6 +12,7 @@
  *    rental-return.h registers BorrowReturan.
  * Evidence: docs/client-internals.md, "The map". */
 #include "flash-movies.h"
+#include "deck-rows-logic.h"
 
 static char tag_hall_path[MAX_PATH * 2 + 64];
 static int tag_hall_written;
@@ -564,7 +565,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_banlist_card
  * std::map<std::string, YO3Deck *> whose head is at +0x1000f0 (nodes: left +0, parent +4, right +8, value +0x28, isnil
  * +0x2D; the walk is the game's own increment 0x533730). Each deck's rows: main +0x6c, side +0x84, extra +0x9c, each a
  * std::vector<ushort> at +0xC/+0x10. Read on the game thread, never kept: the store is rebuilt when decks change. */
-#define TAG_MY_DECKS 32
+#define TAG_MY_DECKS 128 /* the server keeps 50; the game reads every file */
 #define TAG_DECK_ROWS 90 /* more than any deck holds: past it the store isn't what we take it for */
 typedef struct { char name[65]; const unsigned short *rows[3]; unsigned count[3]; } TagMyDeck;
 static unsigned tag_my_decks(TagMyDeck *out) {
@@ -618,31 +619,26 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYT
     if(!movie) return;
     unsigned banlist=args && argc>=1 && (args[0].type & 0x8f)==3 ? (unsigned)args[0].v.number : 0;
     static TagMyDeck decks[TAG_MY_DECKS];
-    static unsigned short unique[400];
-    static char route[3000], known[60000], out[60000];
-    static struct { char art[24]; int kind, limit; } info[0x4000];
-    unsigned n=tag_my_decks(decks), u=0;
-    for(unsigned i=0;i<n;++i) for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k];++j) {
-        unsigned short row=decks[i].rows[k][j];
-        unsigned seen=0;
-        for(unsigned x=0;x<u && !seen;++x) seen=unique[x]==row;
-        if(!seen && u<400 && row<0x4000) unique[u++]=row;
-    }
-    int len=snprintf(route,sizeof route,"cards?r=");
-    for(unsigned x=0;x<u && len<(int)sizeof route-24;++x) len+=snprintf(route+len,sizeof route-len,"%s%u",x?",":"",unique[x]);
-    if(banlist) snprintf(route+len,sizeof route-len,"&b=%u",banlist);
-    for(unsigned x=0;x<u;++x) info[unique[x]].art[0]=0;
-    if(u && tag_hall_get(route,known,sizeof known)>=0) {
+    static Yo3DeckRows rows;
+    static char route[3000], known[40000], out[0x80000]; /* a deck is at most about 4 KB */
+    static struct { char art[24]; int kind, limit; } info[YO3_DECK_CARD_ROWS];
+    unsigned n=tag_my_decks(decks), unknown=0;
+    int len=0;
+    yo3_deck_rows_reset(&rows);
+    for(unsigned i=0;i<n;++i) for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k];++j) yo3_deck_rows_add(&rows,decks[i].rows[k][j]);
+    for(unsigned row=0;row<YO3_DECK_CARD_ROWS;++row) info[row].art[0]=0;
+    while(yo3_deck_rows_route(&rows,banlist,route,sizeof route)) {
+        if(tag_hall_get(route,known,sizeof known)<0) break;
         for(char *line=known; line && *line; ) {
             char *next=strchr(line,'\n'); if(next) *next++=0;
             unsigned row; char art[24]; int kind, limit=3;
-            if(sscanf(line,"%u|%23[^|]|%d|%d",&row,art,&kind,&limit)>=3 && row<0x4000) {
+            if(sscanf(line,"%u|%23[^|]|%d|%d",&row,art,&kind,&limit)>=3 && row<YO3_DECK_CARD_ROWS) {
                 snprintf(info[row].art,sizeof info[row].art,"%s",art); info[row].kind=kind; info[row].limit=limit;
             }
             line=next;
         }
     }
-    len=0; out[0]=0;
+    out[0]=0;
     static const char tags[3]={'m','e','s'};
     for(unsigned i=0;i<n && len<(int)sizeof out-200;++i) {
         for(char *c=decks[i].name;*c;++c) if(*c=='|') *c=' ';
@@ -652,7 +648,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYT
         unsigned counts[10]={0};
         for(unsigned k=0;k<3;++k) for(unsigned j=0;j<decks[i].count[k] && len<(int)sizeof out-200;++j) {
             unsigned row=decks[i].rows[k][j];
-            if(row>=0x4000 || !info[row].art[0]) continue;
+            if(row>=YO3_DECK_CARD_ROWS || !info[row].art[0]) { ++unknown; continue; }
             len+=snprintf(out+len,sizeof out-len,"%c|%u|%s|%d\n",tags[k],row,info[row].art,info[row].limit);
             int kind=info[row].kind;
             if(k==0) { counts[0]++; counts[kind==0?1:kind==4||kind==5?3:kind==13?4:kind==14?5:2]++; }
@@ -663,7 +659,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_my_decks(BYT
             counts[4],counts[5],counts[6],counts[7],counts[8],counts[9]);
     }
     BYTE *manager=*(BYTE **)game_address(0x82d2c8);
-    char note[128]; snprintf(note,sizeof note,"[YO3 MOD] tag hall: %u own decks of %u, %u cards\r\n",n,manager?*(unsigned *)(manager+0x1000f4):0,u);
+    char note[128]; snprintf(note,sizeof note,"[YO3 MOD] tag hall: %u own decks of %u, %u cards, %u not shown\r\n",n,manager?*(unsigned *)(manager+0x1000f4):0,rows.count,unknown);
     starter_log(note);
     GfxValue text=gfx_text(out);
     gfx_invoke(movie,"_root.yo3Team.yo3Decks",&text,1);

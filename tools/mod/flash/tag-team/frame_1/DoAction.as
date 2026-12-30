@@ -1469,6 +1469,8 @@ function openDecks(side, index) {
                 gameCall = _global.gfx.io.GameDelegate.call;
                 _global.gfx.io.GameDelegate.call = holderCall;
             }
+            // The game's one number that wraps: a Side Deck of 15 read "1", its 5 on a second line out of sight.
+            holder.side_counter.multiline = holder.side_counter.wordWrap = false;
             holder.HolderUpDate(holder.selnum != undefined ? holder.selnum : holderSeat.level);
             holder.yo3Loaded = true;
             this.onEnterFrame = holdOpen;
