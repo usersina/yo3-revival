@@ -41,6 +41,8 @@ flash-movies.h:
                tools/mod/tag-duel.h), carried by the DLL
   deck-desk    Edit Deck's Import, Export and Rename buttons and their dialogs (#154, tools/mod/deck-desk.h), carried by
                the DLL
+  delete-name  Select Player's Delete asking for the player's name instead of the password (tools/mod/delete-name.h),
+               carried by the DLL
 
 Usage:
   make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -76,7 +78,8 @@ MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", No
           ("card-order", "yo3_card_order_swf"),
           ("controller-pad", "yo3_controller_pad_swf"), ("name-search", "yo3_name_search_swf"),
           ("destiny-draw", "yo3_destiny_draw_swf"), ("present-send", "yo3_present_send_swf"),
-          ("tag-think", "yo3_tag_think_swf"), ("deck-desk", "yo3_deck_desk_swf")]
+          ("tag-think", "yo3_tag_think_swf"), ("deck-desk", "yo3_deck_desk_swf"),
+          ("delete-name", "yo3_delete_name_swf")]
 
 
 def tag(code, body):

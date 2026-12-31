@@ -288,7 +288,8 @@ operation's name is logged; every change has an audit row, without passwords or 
 ## Client evidence
 
 The client never sends a User ID or password to the server: its login credentials stay on the front connection
-object, and Delete Player's password prompt sends none either ([protocol](protocol.md#accounts)).
+object, and Delete Player's password prompt sent none either ([protocol](protocol.md#accounts); Revival asks for the
+player's name there instead).
 So the TLS transport picks the account before the original login protocol runs.
 
 The client imports `GetPrivateProfileStringA` and `GetPrivateProfileIntA` for its configuration and

@@ -238,6 +238,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "card-tags.h"
 #include "present-send.h"
 #include "deck-desk.h"
+#include "delete-name.h"
 #include "card-places.h"
 #include "destiny-draw.h"
 #include "usable-lights.h"
@@ -326,6 +327,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     web_links_install(); /* the old website links to the host's pages; a game without ShellExecuteA has none */
     duel_numbers_install(); /* an infinite ATK shows as "\u221e"; before the UI probe, which watches the Flash calls through it */
     language_install(); /* a language the game has no files for plays in English (#108); never a reason to refuse */
+    delete_name_install(); /* Select Player's Delete asks for the name; in the same chain */
     present_install(); /* Send a Present in Player Information (#136); after tag_hall_install (the invoke chain) */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
     desk_install(); /* Edit Deck's Import, Export and Rename, and one rule for deck names (#154); after card_tags_install */

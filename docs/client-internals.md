@@ -232,6 +232,12 @@ The required mod skips the form at ONLINE (above), except when the helper has no
 - **Delete Player's prompt** (R4, #23) compares locally in Flash: `login.swf` frame 60 checks
   `_root.passWord == _root.delpassword` and sends only `goDelete(player)`. `passWord` is the form's password, so with the
   form it is the real one; when the form was skipped it is empty.
+  So after a sign-in through the launcher the real password was refused and an empty box accepted. Revival asks for the
+  player's name instead (`tools/mod/delete-name.h`, movie `flash/delete-name`, loaded into `login.swf` on the FxDelegate
+  call `StartPSelect`): the label of `delwin01` (frames 51 to 60) says `Type "NAME" to delete this player.`, Confirm
+  (`okbtn.onRelease`, set on frame 54) checks the name, capitals aside, and tells a wrong one in the same window, and
+  `passWord` is only then what frame 60 compares equal; it is the game's again once the window closes. A name with
+  characters outside plain ASCII is confirmed with the word DELETE. Live 2026-12-31: wrong, empty, right, cancelled.
 
 Tests: `tools/mod/login-test.c` (native through `login_flow.rs`, and under Wine in `test.sh`: the strings, the blanking,
 the requests), launcher `direct_start.rs`, and `tools/mod/test-direct.sh`'s #34 rows (form, wrong password, Save
