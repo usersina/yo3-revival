@@ -265,7 +265,7 @@ D-Mail, rentals, user events, Official Event standings and Championships (`Hub::
 goes on under the old name; what it wrote with it (a new team, an entry) is corrected at the next sign-in
 (`Hub::correct_name`). Player reports, the audit log and duel logs keep the name of their time. The game keeps decks
 under the player's name on their PC (`players/NAME/decks`): YO3 Revival writes the decks the server keeps into the new
-name's folder at the next start, and leaves the old folder alone. The maximum is four players and names are 1–16 printable characters, as in the existing
+name's folder at the next start, and leaves the old folder alone. The maximum is four players and names are the game's own (`0x531910`): 1–16 letters (A–Z) and digits, no name Windows reserves; one given before that rule stays until it's changed, as in the existing
 player-creation checks. Country flags are read from `package/data002.ypk`; no built-in allowlist substitutes for missing
 assets. Automatic remains available without that file. Unknown presence/records are null when no hub is running;
 collection counts explicitly exclude the starter deck. Deleted/unauthorized account details are hidden on refresh.

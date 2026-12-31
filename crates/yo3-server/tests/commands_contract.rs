@@ -435,7 +435,10 @@ fn a_report_reaches_the_staff_with_a_limit_per_sender() {
     let (mut a, mut b) = (s.join_from(&d, addr(1)), s.join_from(&d, addr(2)));
     // A player is found by name wherever they are, even offline, ignoring case.
     let other = d.lock().unwrap().account_for(addr(2)).user_id;
-    d.lock().unwrap().create_player(other, 1, "Joey Wheeler").unwrap();
+    d.lock().unwrap().create_player(other, 1, "Joey").unwrap();
+    // A name with a space, as the dashboard could give one before names were letters and digits only.
+    let joey = d.lock().unwrap().player_id_named("Joey").unwrap();
+    d.lock().unwrap().update_player(joey, |p| p.name = "Joey Wheeler".into()).unwrap();
     let said = ask(&mut a, "report kaiba swears at everyone");
     // Both accounts' first player is "Yugi" in this fixture: the second one is renamed by the directory ("Yugi2").
     assert!(said.contains("No player is named"), "{said}");

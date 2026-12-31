@@ -177,6 +177,61 @@ fn a_taken_or_reserved_name_is_refused_in_plain_words() {
     f.api.edit_account(&f.rename(f.yp, "YUGI"), ID, HOST, "server").expect("another spelling of their own name");
 }
 
+/// The game's own rule for a new player's name (0x531910): letters and digits. It keeps a player in `players/NAME`, so
+/// "Who: me?" had no folder and no decks, and "$14047" is one of the game's texts wherever it shows a name.
+#[test]
+fn a_name_the_game_cannot_use_is_refused_wherever_one_is_given() {
+    let f = Fixture::new("names");
+    let bad = ["Who: me?", "$14047", "..", "a/b", "Joey Wheeler", "Joey_", "Zo\u{e9}", "\u{200b}Joey", "CON", "nul", "Com1", "x23456789012345678"];
+    for (i, name) in bad.iter().enumerate() {
+        let id = format!("bad-name-request-{i:06}");
+        assert_eq!(f.api.edit_account(&f.rename(f.yp, name), &id, HOST, "server").unwrap_err().code, MutationErrorCode::InvalidRequest, "{name:?}");
+        let mut d = f.api.accounts.lock().unwrap();
+        assert!(d.add_player_to(f.kaiba, name).is_err() && d.create_player(f.kaiba, 1, name).is_err() && d.add_account(&[name.to_string()]).is_err(), "{name:?}");
+    }
+    let why = f.api.edit_account(&f.rename(f.yp, "Who: me?"), "bad-name-request-words", HOST, "server").unwrap_err().message;
+    assert_eq!(why, "A player name is 1 to 16 letters (A to Z) and digits, without spaces or symbols.");
+    assert_eq!(f.players(f.yugi), ["Yugi", "Yami"]);
+    // A name of before stays: its player signs in, and can be renamed.
+    f.api.accounts.lock().unwrap().update_player(f.yp, |p| p.name = "Who: me?".into()).unwrap();
+    drop(f.join(f.yugi));
+    f.api.edit_account(&f.rename(f.yp, "Atem"), ID, HOST, "server").unwrap();
+    assert_eq!(f.players(f.yugi), ["Atem", "Yami"]);
+}
+
+/// Select Player's own delete (0x1F4B) leaves no more behind than staff's.
+#[test]
+fn deleting_a_player_in_the_game_removes_everything_kept_for_them() {
+    let f = Fixture::new("delete-in-game");
+    let (mut a, mut b) = (f.join(f.yugi), f.join(f.kaiba));
+    // Yugi leads the team, whom the game doesn't delete: Kaiba, its member, goes.
+    f.api.accounts.lock().unwrap().add_player_to(f.kaiba, "Mokuba").unwrap();
+    f.entangle(&mut a, &mut b);
+    f.compete();
+    f.sql(&format!("INSERT INTO duel_logs VALUES('example-{}.dlog',X'01',1);INSERT INTO card_tags VALUES({},1,1);", f.kp, f.kp));
+    let count = |table: &str| rusqlite::Connection::open(f.dir.join("server.db")).unwrap()
+        .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get::<_, u32>(0)).unwrap();
+    let kept = || (count("duel_logs"), count("card_tags"), count("official_scores"), count("championship_entries"));
+    assert_eq!(kept(), (1, 1, 2, 2));
+    let delete = |c: &mut Client, id: u32| one(c.send(req_with(0x1F4B, &[("player_id", Value::U32(id))]))).request();
+    assert_eq!(delete(&mut a, f.yp), Some(0x2265), "a team's leader");
+    assert_eq!(kept(), (1, 1, 2, 2), "a refusal removes nothing");
+
+    // What can't be saved everywhere deletes nothing.
+    store::fail_domain(&f.dir, "teams.json", true).unwrap();
+    assert_eq!(delete(&mut b, f.kp), Some(0x2265));
+    store::fail_domain(&f.dir, "teams.json", false).unwrap();
+    assert_eq!((f.players(f.kaiba), kept()), (vec!["Kaiba".to_string(), "Mokuba".into()], (1, 1, 2, 2)));
+
+    assert_eq!(delete(&mut b, f.kp), Some(0x2264));
+    assert_eq!((f.players(f.kaiba), kept()), (vec!["Mokuba".to_string()], (0, 0, 1, 1)));
+    let hub = f.server.hub.lock().unwrap();
+    assert_eq!((hub.record_totals(f.kp), hub.friends_of(f.yp)), ([0; 3], vec![]));
+    assert_eq!(hub.record_totals(f.yp), [1, 0, 0], "Yugi keeps their own results");
+    drop(hub);
+    assert!(a.pushed().iter().any(|m| m.request() == Some(0x2B09)), "their team is told");
+}
+
 #[test]
 fn deleting_a_player_removes_what_was_kept_for_them_and_leaves_the_rest_of_the_account() {
     let f = Fixture::new("delete");

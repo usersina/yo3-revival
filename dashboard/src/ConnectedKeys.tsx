@@ -213,8 +213,8 @@ export function ConnectedKeys({
                     autoComplete="off"
                   />
                   <p className="field-hint">
-                    Up to four names, separated by commas, 1–16 characters each. Leave empty for the
-                    host's starting players.
+                    Up to four names, separated by commas, 1–16 letters and digits each. Leave empty
+                    for the host's starting players.
                   </p>
                 </Field>
               ) : (

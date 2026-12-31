@@ -35,6 +35,11 @@ Older entries describe their release at the time. For current setup, use the [RE
   fewer where the card allows it.
 - **Hosts: delete one player of an account** in the dashboard (the account's page), with everything kept for them. The
   account, its BP and its other players stay; an account keeps at least one player.
+- **Player names are letters and digits everywhere**, as the game asks when you make one. The dashboard also took names the
+  game can't use: such a player lost their decks or could not be picked. A player who has one keeps it until you rename them.
+- **Deleting a player in the game** (Select Player) now removes everything kept for them: duel records, event scores,
+  Championship entries, card tags and duel logs stayed before.
+- **Renaming your own player** in your server's page no longer confuses YO3 Revival's banlists and friends online.
 - **Hosts: a renamed player has the new name everywhere.** Friend lists, teams, D-Mail, rentals, events and rankings kept
   the old one.
 - Putting six or more cards back on the Deck in an order (Multiple Destruction) says to select them in order; it said to

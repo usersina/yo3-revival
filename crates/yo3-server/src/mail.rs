@@ -88,13 +88,6 @@ impl Mailbox {
         mailbox
     }
 
-    /// A deleted player's mail goes (what waits for them).
-    pub fn forget(&mut self, player_id: u32) {
-        if self.waiting.remove(&player_id).is_some() {
-            self.save();
-        }
-    }
-
     /// The mail with `player`, as sender or recipient, under the name `name`; none when nothing changes.
     pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
         let stale = |p: &(u32, String)| p.0 == player && p.1 != name;
@@ -190,7 +183,7 @@ mod tests {
         let mail = |to: u32| Mail { id: to, to: (to, "x".into()), ..Mail::default() };
         mailbox.waiting.entry(7).or_default().push(mail(7));
         mailbox.waiting.entry(8).or_default().push(mail(8));
-        mailbox.forget(7);
+        let mailbox = mailbox.prepare_forget(&[7]);
         assert!(!mailbox.waiting.contains_key(&7) && mailbox.waiting.contains_key(&8));
     }
 }

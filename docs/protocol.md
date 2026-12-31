@@ -274,9 +274,18 @@ Beta testing…" (10531), the Trade/Chat/Duel bans (10571–10573) and "Certain 
 (`front.rs`; a restriction lets a game already signed in play on, so its next ONLINE gets it). **Status: confirmed**,
 `moderation_contract.rs`, live on the private client ("Login Error!! This User ID is currently restricted.").
 
+A player's name is 1 to 16 letters and digits: the game's own check before it sends `0x1F4A` (`0x46BEF0` → `0x531910`,
+`isalnum` on each byte in `0x531A60`; else text 10526, "There are incompatible characters in this name."). The server holds
+every name to it (`accounts.rs`, `checked_name`; the dashboard's and the commands' too), and refuses the names Windows
+reserves (`CON`, `NUL`…): the game keeps a player in the folder `players\NAME`, so "Who: me?" had none and its decks were
+gone, and it reads a name that starts with `$` as a text's number ("$14047" showed "Show all of this Comment."; both live).
+**Status: confirmed**, `player_admin_contract.rs`.
+
 Deleting a player checks current account ownership, the last-player rule and team leadership before changing any
 associated data. A refused `0x1F4B` (`0x2265`, `LoginWindow 0x469C00`) keeps friends, ignores, waiting mail, rentals and
-team membership intact. Tests: `a_refused_last_player_deletion_preserves_their_social_data`,
+team membership intact. A deletion removes everything kept for the player at once or nothing, as the dashboard's does
+(`Hub::delete_player`: duel records, official scores, Championship entries, card tags and duel logs too). Tests:
+`deleting_a_player_in_the_game_removes_everything_kept_for_them`, `a_refused_last_player_deletion_preserves_their_social_data`,
 `a_team_leader_cannot_be_deleted_even_with_another_player`.
 
 **Player record** (read by `0x46C1E4` and `0x51C260`):

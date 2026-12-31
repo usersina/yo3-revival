@@ -20,7 +20,7 @@ fn invisible(c: char) -> bool {
 }
 
 /// Whether Windows keeps the name for a device, whatever comes after a dot (`NUL`, `con.old`, `COM1`).
-fn device(name: &str) -> bool {
+pub fn device(name: &str) -> bool {
     let base = name.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
     matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || (base.len() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) && base.as_bytes()[3].is_ascii_digit())

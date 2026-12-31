@@ -62,8 +62,6 @@ impl Social {
     }
 
     /// A deleted player leaves every list: friends of theirs, who ignores them, what they ignore, requests.
-    pub fn forget(&mut self, player_id: u32) { self.forget_inner(player_id); self.save(); }
-
     fn forget_inner(&mut self, player_id: u32) {
         self.friends.remove(&player_id);
         self.friends.values_mut().for_each(|s| {

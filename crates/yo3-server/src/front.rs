@@ -1236,9 +1236,15 @@ pub(crate) struct AccountCleanup {
     championships: crate::championship::Championships,
 }
 impl AccountCleanup {
-    pub(crate) fn persist(&self, hub: &Hub) -> std::io::Result<()> {
+    /// Everything kept for the players goes, in the hub's domains and in the database at `dir`. Inside `store::together`.
+    pub(crate) fn persist(&self, hub: &Hub, dir: &std::path::Path) -> std::io::Result<()> {
         self.social.persist()?; self.mail.persist()?; self.teams.persist()?; self.rentals.persist()?;
-        hub.persist_records(&self.records)?; hub.persist_events(&self.events)
+        hub.persist_records(&self.records)?; hub.persist_events(&self.events)?;
+        crate::store::delete_duel_logs_of(dir, &self.players)?;
+        crate::card_tags::forget(dir, &self.players)?;
+        crate::official::forget(dir, &self.players)?;
+        crate::championship::forget(dir, &self.players)?;
+        Ok(())
     }
 }
 
@@ -3282,19 +3288,6 @@ impl Hub {
         }
     }
 
-    /// A player was deleted from the accounts: their associated data goes only after all eligibility checks passed.
-    fn forget_player(&mut self, player_id: u32) {
-        if let Some(team) = self.teams.remove(player_id) {
-            let name = self.social.name(player_id);
-            self.tell_team(&team.ids(), Some(player_id), &Message::reply(0x2B09).with("member_name", Value::text(&name)));
-        }
-        // Nothing of theirs stays behind for whoever gets the next player.
-        self.teams.invites.retain(|to, (from, _)| *to != player_id && *from != player_id);
-        self.social.forget(player_id);
-        self.mail.forget(player_id);
-        self.rentals.forget(player_id);
-    }
-
     /// Stopped-server administration has no live Hub. Refuse unreadable domains rather than deleting around them.
     pub(crate) fn deletion_data(dir: &std::path::Path) -> std::io::Result<Self> {
         for name in ["records.json", "friends.json", "mail.json", "teams.json", "events.json", "rentals.json"] {
@@ -3373,6 +3366,20 @@ impl Hub {
         let mut championships = self.championships.clone(); championships.forget_players(players);
         AccountCleanup { championships, social: self.social.prepare_forget(players), mail: self.mail.prepare_forget(players), teams,
             rentals: self.rentals.prepare_forget(players), records, events, players: players.to_vec(), notices, official }
+    }
+
+    /// Deletes a player of account `user_id` with everything kept for them, all or nothing, as staff's deletion does
+    /// (`api/player_deletion.rs`).
+    fn delete_player(&mut self, accounts: &mut crate::accounts::Directory, user_id: u32, player_id: u32) -> Result<(), String> {
+        let mut next = accounts.prepare_delete_player(user_id, player_id)?;
+        let cleanup = self.prepare_account_deletion(&[player_id]);
+        match self.records_file.as_deref().and_then(std::path::Path::parent) {
+            Some(dir) => crate::store::together(dir, || { next.persist()?; cleanup.persist(self, dir) }),
+            None => next.persist(),
+        }.map_err(|e| format!("not saved: {e}"))?;
+        *accounts = next;
+        self.publish_account_deletion(cleanup);
+        Ok(())
     }
 
     /// Install committed cleanup and notify surviving team/event members. Never called on transaction failure.
@@ -3980,18 +3987,18 @@ impl FrontSession {
             if hub.teams.of(id).and_then(|t| t.authority(id)).is_some_and(|a| a == LEADER) {
                 return Message::reply(0x2265);
             }
-            let deleted = d.locked().delete_player(self.account.user_id, id);
-            if deleted.is_ok() {
-                hub.forget_player(id);
-            }
-            deleted
+            let mut accounts = d.locked();
+            hub.delete_player(&mut accounts, self.account.user_id, id)
         };
         match deleted {
             Ok(()) => {
                 self.refresh_players();
                 Message::reply(0x2264)
             }
-            Err(_) => Message::reply(0x2265),
+            Err(why) => {
+                tracing::info!("player {id} not deleted: {why}");
+                Message::reply(0x2265)
+            }
         }
     }
 

@@ -108,12 +108,8 @@ impl Api {
         match &self.data_dir {
             Some(dir) => store::together(dir, || {
                 next.persist()?;
-                if let (Some(cleanup), Some(hub)) = (&cleanup, &hub) { cleanup.persist(hub)?; }
+                if let (Some(cleanup), Some(hub)) = (&cleanup, &hub) { cleanup.persist(hub, dir)?; }
                 // Reports and the audit log stay: they are about the account, which is still here.
-                store::delete_duel_logs_of(dir, &ids)?;
-                crate::card_tags::forget(dir, &ids)?;
-                crate::official::forget(dir, &ids)?;
-                crate::championship::forget(dir, &ids)?;
                 store::audit(dir, &row)?;
                 store::put_receipt(dir, &identity.scope, id, &receipt)?;
                 if disconnect { store::put_effect(dir, &identity.scope, id, user)?; }

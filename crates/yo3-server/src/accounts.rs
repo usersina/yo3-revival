@@ -757,12 +757,10 @@ impl Directory {
     }
 
     /// Makes a player named `name` in slot `index` (0-3, free) of account `user_id` (Select Player's 0x1F4A). Names
-    /// are unique, ignoring case, printable and at most `MAX_NAME` characters; an account holds `MAX_PLAYERS`.
+    /// are unique, ignoring case, and what `checked_name` takes; an account holds `MAX_PLAYERS`.
     pub fn create_player(&mut self, user_id: u32, index: u32, name: &str) -> Result<(), String> {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) || self.taken(name) || reserved(name) {
-            return Err(format!("the name {name:?} is empty, too long or taken"));
-        }
+        let name = &checked_name(name)?;
+        if self.taken(name) { return Err("That player name is already taken.".into()) }
         self.atomic(|d| {
             let id = d.next_player;
             let mut p = d.new_player(id, name);
@@ -1196,13 +1194,15 @@ pub(crate) fn rename_in<'a>(pairs: impl IntoIterator<Item = &'a mut (u32, String
     pairs.into_iter().filter(|p| p.0 == player).for_each(|p| p.1 = name.into());
 }
 
-/// A player name as kept, or why it can't be one.
+/// A new player's name as kept, or why it can't be one: the game's own rule in Select Player (0x531910: 1 to 16 ASCII
+/// letters and digits, else "There are incompatible characters in this name."), for the dashboard and the commands too. The
+/// game keeps a player in the folder `players/NAME`, so a name Windows reserves is refused as well. Names of before stay.
 fn checked_name(name: &str) -> Result<String, String> {
     let name = name.trim();
-    if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
-        return Err(format!("Use 1 to {MAX_NAME} printable characters for a player name."))
+    if name.is_empty() || name.len() > MAX_NAME || !name.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err(format!("A player name is 1 to {MAX_NAME} letters (A to Z) and digits, without spaces or symbols."))
     }
-    if reserved(name) { return Err("That player name is reserved.".into()) }
+    if reserved(name) || yo3_proto::deck_name::device(name) { return Err("That player name is reserved.".into()) }
     Ok(name.into())
 }
 

@@ -745,7 +745,7 @@ export function ConnectedAccountDialog({
                 <Field
                   id="profile-name"
                   label="Player name"
-                  hint="1–16 printable characters. Names are unique across all accounts."
+                  hint="1–16 letters and digits, no spaces or symbols. Names are unique across all accounts."
                 >
                   <Input
                     id="profile-name"
