@@ -462,6 +462,10 @@ impl Backend {
         let live = self.live(settings).context("Start your server to manage accounts.")?;
         api::call(&live, &Op::Accounts).map_err(anyhow::Error::msg)
     }
+    /// Your own players on your running server: its first account's, whatever they are called now.
+    pub fn own_players(&self, settings: &Settings) -> anyhow::Result<Vec<String>> {
+        Ok(self.accounts(settings)?[0]["players"].as_array().into_iter().flatten().filter_map(|p| p["name"].as_str().map(str::to_owned)).collect())
+    }
     pub fn manage(&self, settings: &Settings, op: Op) -> anyhow::Result<Value> {
         let live = self.live(settings).context("Start your server first.")?;
         api::call(&live, &op).map_err(anyhow::Error::msg)
@@ -483,22 +487,21 @@ impl Backend {
     /// Your account's own banlists on your own server (#77, Settings → Singleplayer → Your data → Banlists): a
     /// `player_banlists::operate` request, through the running server, else on its stopped data folder.
     pub fn player_banlist(&self, settings: &Settings, request: Value) -> anyhow::Result<Value> {
-        let op = Op::PlayerBanlist { player: Some(settings.player_name.clone()), request: request.clone() };
-        if let Some(live) = self.live(settings) { return api::call(&live, &op).map_err(anyhow::Error::msg) }
+        if let Some(live) = self.live(settings) {
+            let op = Op::PlayerBanlist { player: self.own_players(settings)?.into_iter().next(), request: request.clone() };
+            return api::call(&live, &op).map_err(anyhow::Error::msg);
+        }
         let data = self.data_dir(settings);
         let changes = request["op"].as_str().is_some_and(|op| op == "banlist_import" || op == "banlist_delete");
         let _lock = if changes { Some(yo3_server::store::lock(&data)?) } else { None };
         if changes { yo3_server::store::initialize(&data)?; }
         let directory = yo3_server::accounts::Directory::open(vec![], &data.join("accounts.json"))?;
-        // Your player's account; before the game made the player, your own server's one account (a banlist is the
-        // account's, not a player's).
-        let by_player = directory.player_id_named(&settings.player_name)
-            .and_then(|player| directory.entries().find(|(_, _, a)| a.players.iter().any(|p| p.player_id == player)).map(|(_, _, a)| a.user_id));
-        let accounts: Vec<u32> = directory.entries().map(|(_, _, a)| a.user_id).collect();
-        let owner = by_player.or_else(|| (accounts.len() == 1).then(|| accounts[0]))
+        // Your account is the first: your own server makes it at its first start, before any friend's.
+        let owner = directory.entries().map(|(_, _, a)| a.user_id).min()
             .ok_or_else(|| anyhow::anyhow!("Press PLAY once first: your own server makes your account then."))?;
+        let name = directory.player_names(owner).into_iter().next().unwrap_or_else(|| settings.player_name.clone());
         drop(directory);
-        yo3_server::player_banlists::offline(&data, Path::new(&settings.game_dir), owner, &settings.player_name, &request).map_err(anyhow::Error::msg)
+        yo3_server::player_banlists::offline(&data, Path::new(&settings.game_dir), owner, &name, &request).map_err(anyhow::Error::msg)
     }
     /// Your banlists' names on your own server.
     pub fn banlists(&self, settings: &Settings) -> anyhow::Result<Vec<String>> {
@@ -547,7 +550,11 @@ impl Backend {
         yo3_server::auth::maintain_identity(&data, names)?;
         yo3_server::store::initialize(&data)?;
         let mut directory = yo3_server::accounts::Directory::open(vec![], &data.join("accounts.json"))?;
-        if directory.entries().next().is_none() { directory.add_account(std::slice::from_ref(&settings.player_name)).map_err(anyhow::Error::msg)?; }
+        if directory.entries().next().is_none() {
+            // A name saved long ago may not be one the game takes: your first player is then "Duelist", as for anybody.
+            directory.add_account(std::slice::from_ref(&settings.player_name))
+                .or_else(|_| directory.add_account(&[Settings::default().player_name])).map_err(anyhow::Error::msg)?;
+        }
         drop(directory);
         detach_server(&mut cmd);
         *self.server_session.lock().unwrap() = None;
@@ -717,7 +724,11 @@ impl Backend {
         (!status.success()).then(|| format!("{} ({status}).\n{detail}\nTry Play again; it rechecks the required files. If it still fails, export logs for help.",if ready{"The game stopped unexpectedly"}else{"The game could not start"}))
     }
     pub fn local_connection(&self, settings: &Settings, who: &str) -> anyhow::Result<KeyConnection> {
-        let account = if who.is_empty() { self.accounts(settings)?[0]["players"][0]["name"].as_str().unwrap_or("Duelist").to_string() } else { who.to_string() };
+        // `who` may have been renamed or deleted since it was saved: your first player then.
+        let accounts = self.accounts(settings)?;
+        let known = accounts.as_array().into_iter().flatten().any(|a| a["login"] == who
+            || a["players"].as_array().into_iter().flatten().any(|p| p["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(who))));
+        let account = if known { who.to_string() } else { accounts[0]["players"][0]["name"].as_str().unwrap_or("Duelist").to_string() };
         let mut server = self.account_connection(settings, &account)?;
         let status = self.status(settings)?;
         let mut address: std::net::SocketAddr = status["listen"].as_str().context("Server does not report its listening address; update the server.")?.parse()?;

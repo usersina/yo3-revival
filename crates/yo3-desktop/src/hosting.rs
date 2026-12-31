@@ -224,13 +224,14 @@ impl Backend {
         Some((format!("{host}:{}", settings.listen_port), bind.to_string()))
     }
 
-    /// Who is on your server now, while it is open to friends.
+    /// The friends on your server now, while it is open to them.
     pub fn hosting_activity(&self, settings: &Settings) -> anyhow::Result<Activity> {
         ensure!(self.open_to_friends(), "Your server isn't open to friends.");
         let live = self.live(settings).context("Your server isn't running.")?;
         let status = api::call(&live, &Op::Status).map_err(anyhow::Error::msg)?;
+        let own = self.own_players(settings)?;
         let players: Vec<String> = status["players"].as_array().into_iter().flatten()
-            .filter_map(|p| p["name"].as_str().or_else(|| p.as_str()).map(str::to_owned)).collect();
+            .filter_map(|p| p["name"].as_str().or_else(|| p.as_str()).map(str::to_owned)).filter(|p| !own.contains(p)).collect();
         Ok(Activity { online: status["online"].as_u64().map_or(players.len(), |n| n as usize), players })
     }
 

@@ -24,6 +24,16 @@ async fn your_own_server_takes_friends_accounts_beside_yours_and_bans_them() {
     let kinds: Vec<bool> = accounts.as_array().unwrap().iter().map(|a| a["login"].is_string()).collect();
     assert_eq!(kinds, vec![false, true], "your key account and the friend's password account side by side: {accounts}");
     assert!(yo3_desktop::multiplayer::sign_in(&server, "Joey", "LongPassphrase1", false).await.is_ok());
+    // Your player renamed in the server's page is still yours: PLAY, your banlists and "friends online" go by your account.
+    call(Op::Rename { old: "Owner".into(), new: "Atem".into() }).await.unwrap();
+    tokio::task::block_in_place(|| {
+        yo3_server::auth::maintain_identity(&data, vec!["localhost".into()]).unwrap();
+        assert_eq!(backend.own_players(&settings).unwrap(), ["Atem"]);
+        backend.local_connection(&settings, "Owner").expect("saved under the old name");
+        backend.local_connection(&settings, "").unwrap();
+        let answer = backend.player_banlist(&settings, serde_json::json!({ "op": "banlists" }));
+        assert!(!answer.as_ref().is_err_and(|e| e.to_string().contains("No such player")), "{answer:?}");
+    });
     // The owner bans in the server's page: the friend's account is refused from now on.
     call(Op::Ban { who: "Joey".into(), reason: "Banned by the host".into(), days: None }).await.unwrap();
     assert!(yo3_desktop::multiplayer::sign_in(&server, "Joey", "LongPassphrase1", false).await.is_err(), "a banned friend can't sign in");

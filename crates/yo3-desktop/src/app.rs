@@ -473,7 +473,7 @@ impl App {
             #[cfg(windows)] Message::PointerBack => yo3_desktop::pointer::say_again(),
             Message::Minimize => return window::latest().and_then(|id| window::minimize(id, true)),
             Message::CloseRequested => {
-                let friends = self.host.friends_online(&self.ctx.settings.player_name) > 0;
+                let friends = self.host.friends_online() > 0;
                 if self.home.game.running || self.home.game.starting.is_some() || self.home.game.extras > 0 || friends { self.dialog = Some(Dialog::ConfirmClose) } else { return self.update(Message::Quit) }
             }
             Message::Quit => {
@@ -738,7 +738,7 @@ impl App {
             (Some(setup), _) => setup.view().map(Message::Setup),
             (None, Some(settings)) => settings.view(&self.ctx, &self.home).map(Message::Settings),
             (None, None) => {
-                let friends = self.host.panel(&self.ctx.settings.player_name, self.home.playing()).map(home::Message::Friends);
+                let friends = self.host.panel(self.home.playing()).map(home::Message::Friends);
                 self.home.view(&self.ctx, friends).map(Message::Home)
             }
         };
@@ -825,7 +825,7 @@ impl App {
         }
         if self.host.hosted.is_some() {
             // Open to LAN while the launcher is open: the footer says so and shows Your own server.
-            let online = self.host.friends_online(&self.ctx.settings.player_name);
+            let online = self.host.friends_online();
             middle = middle.push(container(Space::new().width(9).height(9)).style(|_| dot(color::GOOD)))
                 .push(yo3_skin::link(format!("Open to LAN · {online} online"), Message::Home(home::Message::Tab(home::Tab::Single)), true));
         }
@@ -852,7 +852,7 @@ impl App {
         match which {
             Dialog::Help => self.help.view().map(Message::Help),
             Dialog::Report => self.report_dialog(),
-            Dialog::Host => self.host.options(&self.ctx.settings, &self.ctx.settings.player_name, self.home.playing()).map(Message::Host),
+            Dialog::Host => self.host.options(&self.ctx.settings, self.home.playing()).map(Message::Host),
             Dialog::Foreign => self.foreign_dialog(),
             Dialog::WhatsNew => self.whats_new(),
             Dialog::ConfirmRestart => short("Restart to install?", None, "Your server is open to friends: restarting stops it. Open it to them again after the update.".into(),
@@ -879,7 +879,7 @@ impl App {
                 }
                 yo3_skin::dialog("Restore a backup", None, close, 470.0, height, list)
             }
-            Dialog::ConfirmClose => short("Close YO3 Revival?", None, if self.host.friends_online(&self.ctx.settings.player_name) > 0 {
+            Dialog::ConfirmClose => short("Close YO3 Revival?", None, if self.host.friends_online() > 0 {
                     "Friends are playing on your server. Closing YO3 Revival stops it, and the game too if it is open.".into()
                 } else if self.home.game.extras > 0 {
                     "Games are open. Closing YO3 Revival also closes all of them, and your server.".into()

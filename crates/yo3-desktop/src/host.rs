@@ -233,8 +233,8 @@ impl State {
     }
 
     /// The panel's part under the banlist: the switch, and while open where the friends are, who is online and invites.
-    /// `own`: your own player's name (not counted); `playing`: the game is open, so the switch waits for it to close.
-    pub fn panel(&self, own: &str, playing: bool) -> Element<'_, Message> {
+    /// `playing`: the game is open, so the switch waits for it to close.
+    pub fn panel(&self, playing: bool) -> Element<'_, Message> {
         let idle = self.busy.is_none();
         let switch = toggler(self.hosted.is_some()).on_toggle_maybe((idle && !playing).then_some(Message::Switch)).style(yo3_skin::switch).size(20);
         let switch: Element<'_, Message> = if playing && idle { yo3_skin::hint(switch, "Close the game first: opening or closing your server restarts it.") } else { switch.into() };
@@ -243,20 +243,17 @@ impl State {
                 rules are theirs too. It stays open while YO3 Revival is open."), Space::new().width(Fill)].spacing(8).align_y(Center);
         if idle { top = top.push(yo3_skin::link("Change", Message::Options, false)) }
         let mut col = column![top].spacing(10);
-        if self.hosted.is_some() && idle { col = col.push(self.open_view(own)) }
+        if self.hosted.is_some() && idle { col = col.push(self.open_view()) }
         if let Some(busy) = self.busy { col = col.push(text(busy).size(13).color(color::INK_SOFT)) }
         if let Some(note) = &self.note { col = col.push(self.note(note)) }
         col.into()
     }
 
-    /// Who is online besides your own player.
-    fn friends<'a>(&'a self, own: &str) -> Vec<&'a String> { self.activity.players.iter().filter(|p| !p.eq_ignore_ascii_case(own)).collect() }
+    /// How many friends are online (your own players are not in the list), for the footer and the quit warning.
+    pub fn friends_online(&self) -> usize { if self.hosted.is_some() { self.activity.players.len() } else { 0 } }
 
-    /// How many friends are online (your own player not counted), for the footer and the quit warning.
-    pub fn friends_online(&self, own: &str) -> usize { if self.hosted.is_some() { self.friends(own).len() } else { 0 } }
-
-    fn open_view(&self, own: &str) -> Element<'_, Message> {
-        let online: Element<'_, Message> = match self.friends_online(own) {
+    fn open_view(&self) -> Element<'_, Message> {
+        let online: Element<'_, Message> = match self.friends_online() {
             0 => text("no friends online yet").size(14).color(color::INK_SOFT).into(),
             n => yo3_skin::hint(yo3_skin::web_link(if n == 1 { "1 friend online".to_owned() } else { format!("{n} friends online") }, Message::Players, false),
                 "See them, or kick or ban one, in your server's page"),
@@ -284,7 +281,7 @@ impl State {
 
     /// The dialog: the network friends come from, the address they dial over the internet, the port, and while open whether
     /// the server answers there.
-    pub fn options(&self, settings: &yo3_desktop::Settings, own: &str, playing: bool) -> Element<'_, Message> {
+    pub fn options(&self, settings: &yo3_desktop::Settings, playing: bool) -> Element<'_, Message> {
         let (open, idle) = (self.hosted.is_some(), self.busy.is_none());
         let label = |name: &'static str, tip: &'static str| row![text(name).size(14).font(BODY_BOLD).color(color::INK), yo3_skin::help_tip(tip)].spacing(6).align_y(Center).width(110);
         let mut height = 224.0;
@@ -309,7 +306,7 @@ impl State {
         let changed = self.changed(settings);
         if open && !changed && idle { foot = foot.push(yo3_skin::link("Check that it answers", Message::Reach, false)) }
         let mut col = column![form, foot].spacing(10);
-        let friends = self.friends_online(own);
+        let friends = self.friends_online();
         let said = if let Some(problem) = &self.options_note { Some((color::BAD, problem.clone())) }
             else if open && changed && playing { Some((color::BAD, "Close the game first: your server restarts.".to_owned())) }
             else if open && changed && friends > 0 { Some((color::BAD, format!("Your server restarts: {} online will be disconnected.", if friends == 1 { "the friend".to_owned() } else { format!("the {friends} friends") }))) }
@@ -373,11 +370,11 @@ mod tests {
     }
 
     #[test]
-    fn your_own_player_is_not_one_of_your_friends_online() {
-        let mut state = State { activity: Activity { online: 2, players: vec!["Duelist".into(), "Joey".into()] }, ..State::default() };
-        assert_eq!(state.friends_online("duelist"), 0, "closed: nobody");
+    fn friends_are_online_only_while_your_server_is_open() {
+        let mut state = State { activity: Activity { online: 2, players: vec!["Joey".into()] }, ..State::default() };
+        assert_eq!(state.friends_online(), 0, "closed: nobody");
         state.hosted = Some(hosted());
-        assert_eq!(state.friends_online("duelist"), 1);
+        assert_eq!(state.friends_online(), 1);
     }
 
     #[test]
