@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """The checks that need the real game, run before a release, and the record of them that CI asks for.
 
-    tools/release/game-check.py run       the connection DLL's tests and every added card through the real game
-                                          (tools/client/card-sweep.py), then writes tools/release/game-check.json
+    tools/release/game-check.py run       the connection DLL's tests, then in the real game, with the DLL built as the
+                                          release builds it (tools/mod/build-ci.sh, in Docker): two tag duels to Next and
+                                          back (tools/client/duel-rounds.py) and every added card
+                                          (tools/client/card-sweep.py). Writes tools/release/game-check.json
     tools/release/game-check.py verify    whether that record is of the files as they are now (CI, before a release)
 
 CI has no game files, so it can't run these. What it can do is refuse a release whose cards, characters or connection DLL
 changed after they last passed: commit game-check.json with the release. `run` needs YO3_INSTANCE (b, c...), the release
-builds, engine/fetch.sh's data and the game.
+builds, engine/fetch.sh's data, Docker and the game. The release's own compiler matters: v0.1.85 crashed at Next with it and
+not with this machine's.
 """
 import argparse
 import datetime
@@ -20,10 +23,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = ROOT / 'tools/release/game-check.json'
+BUILD = ROOT / 'tools/mod/build-ci'
+# In this order: the ones that fail soonest first.
+STEPS = [['tools/mod/test-dll.sh'], ['tools/mod/build-ci.sh'], [sys.executable, 'tools/client/duel-rounds.py'],
+         [sys.executable, 'tools/client/card-sweep.py']]
 # What the game loads from us: the DLL, the card and character data, the models, and the code that writes them into its
 # files.
 INPUTS = ['tools/mod', 'engine/added-cards.json', 'crates/yo3-data/src', 'crates/yo3-data/assets', 'crates/yo3-data/build.rs',
-          'tools/client/card-sweep.py']
+          'tools/client/card-sweep.py', 'tools/client/duel-rounds.py', 'tools/client/game_client.py']
 
 
 def fingerprint(root=ROOT):
@@ -58,9 +65,9 @@ def main(argv=None):
     if not os.environ.get('YO3_INSTANCE'):
         p.error("set YO3_INSTANCE (b, c...): the default display may be somebody's game")
     before = fingerprint()
-    for step in (['tools/mod/test-dll.sh'], [sys.executable, 'tools/client/card-sweep.py']):
+    for step in STEPS:
         print('==', *step, flush=True)
-        if subprocess.run(step, cwd=ROOT, check=False).returncode:
+        if subprocess.run(step, cwd=ROOT, env={**os.environ, 'YO3_MOD_BUILD': str(BUILD)}, check=False).returncode:
             sys.exit('failed: nothing recorded')
     if fingerprint() != before:
         sys.exit('the files changed while the checks ran: nothing recorded')

@@ -6,11 +6,13 @@
 #   tools/client/vclient.sh desktop         graphical manager in the foreground on this instance's private display
 #   tools/client/vclient.sh start [--trace] launch yo3.exe on it (trace -> logs/client-stdout.log);
 #                                           --trace also logs every field lookup -> logs/fields.tsv
+#                                           YO3_MOD_BUILD=DIR takes the connection DLL and injector from DIR (tools/mod/
+#                                           build-ci: as released)
 #   tools/client/vclient.sh start-stock    open the original executable using its installed automatic loader
 #   tools/client/vclient.sh login [SLOT]    title -> ONLINE -> player SLOT (0-3, default 0); `login select` stops at Select Player
 #   tools/client/vclient.sh shot NAME       screenshot the game window -> logs/shots/NAME.png
-#   tools/client/vclient.sh click X Y       left click at game coordinates (1024x768, mapped into a larger window;
-#                                           a 1024x600 window takes its own frame's coordinates)
+#   tools/client/vclient.sh click X Y [N]   left click at game coordinates (1024x768, mapped into a larger window;
+#                                           a 1024x600 window takes its own frame's coordinates), N times, 0.12 s apart
 #   tools/client/vclient.sh hover X Y       move the pointer there without clicking (a card's large picture, a tooltip)
 #   tools/client/vclient.sh key KEY...      xdotool key names, e.g. Return Escape
 #   tools/client/vclient.sh type TEXT       type text
@@ -121,8 +123,8 @@ case "${1:-}" in
   start)
     PROFILE="${YO3_AUTH_PROFILE:?set YO3_AUTH_PROFILE to the private client.json for this account}"
     ui_probe
-    MOD="$ROOT/tools/mod/build"
-    [ -f "$MOD/yo3-auth.dll" ] || "$ROOT/tools/mod/build.sh" >/dev/null
+    MOD="$(realpath -m "${YO3_MOD_BUILD:-$ROOT/tools/mod/build}")"
+    [ -f "$MOD/yo3-auth.dll" ] || [ -n "${YO3_MOD_BUILD:-}" ] || "$ROOT/tools/mod/build.sh" >/dev/null
     cmd=("$ROOT/target/release/yo3-launcher" --profile "$PROFILE" --game-dir "$GAME"
          --injector "$MOD/yo3-auth-launch.exe" --dll "$MOD/yo3-auth.dll"
          --wine-prefix "${WINEPREFIX:-$HOME/.wine}")
@@ -176,7 +178,7 @@ case "${1:-}" in
     W="$(need_win)"; xy="$(window_xy "$W" "$2" "$3")"
     # Raised first: with several games on one display (no window manager) the pointer reaches the top one.
     xdotool windowraise "$W" 2>/dev/null || true
-    xdotool mousemove --window "$W" "${xy% *}" "${xy#* }"; sleep 0.15; xdotool click --delay 120 1 ;;
+    xdotool mousemove --window "$W" "${xy% *}" "${xy#* }"; sleep 0.15; xdotool click --repeat "${4:-1}" --delay 120 1 ;;
   prefix)
     [ -n "${WINEPREFIX:-}" ] || { echo "the default instance uses ~/.wine itself" >&2; exit 2; }
     if [ ! -d "$WINEPREFIX" ]; then

@@ -10,21 +10,20 @@ engine data. Starts a scratch server of its own and stops it (or uses --dir's, w
 Exit 1 names each deck whose preview ended the game or didn't show all its cards; the game's log has the rest.
 """
 import argparse
+import contextlib
 import glob
 import json
 import os
 import re
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-VCLIENT = ROOT / 'tools/client/vclient.sh'
-SCRATCH = ROOT / 'tools/dev/scratch-server.py'
-CURRENT = Path('/tmp/yo3-dev.current')
+sys.path.insert(0, str(Path(__file__).parent))
+from game_client import ROOT, Client, admin, scratch_server  # noqa: E402
+
 TOKEN = 0x4000        # never in a deck
 EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000  # Fusion, Synchro, Xyz, Link
 MAIN_SIZE, EXTRA_SIZE = 60, 15
@@ -66,50 +65,9 @@ def previewed(calls):
     return None
 
 
-def run(*args, env=None, timeout=300):
-    return subprocess.run([str(a) for a in args], capture_output=True, text=True, env=env, timeout=timeout, check=False)
-
-
-class Client:
-    def __init__(self, folder, account):
-        out = run(sys.executable, SCRATCH, 'env', folder, '--account', account).stdout
-        self.env = {**os.environ, **dict(re.findall(r'^export (\w+)=(.*)$', out, re.M))}
-        self.folder = Path(folder)
-
-    def __call__(self, *args):
-        return run(VCLIENT, *args, env=self.env)
-
-    def ui(self):
-        try:
-            return json.loads(self('ui', '--raw').stdout)
-        except ValueError:
-            return {}
-
-    def calls(self):
-        return [c['call'] for c in self.ui().get('flash', [])]
-
-    def click_until(self, x, y, there, what, seconds=90):
-        """Clicks until `there` (of the UI probe's state) holds; a slow machine only takes longer."""
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            self('click', x, y)
-            for _ in range(8):
-                time.sleep(1)
-                if there(self.ui()):
-                    return
-        raise SystemExit(f'{what} never opened')
-
-    def crash(self):
-        logs = sorted(self.folder.glob('logs/sessions/game*.log'), key=os.path.getmtime)
-        found = re.search(r'crash: [^"\\]*', logs[-1].read_text(errors='replace')) if logs else None
-        return found and found[0][:200]
-
+class Sweeper(Client):
     def open_load_deck(self):
-        self('stop')
-        started = self('start')
-        if not re.search(r'^window \d', started.stdout, re.M):  # vclient.sh start ends well without one too
-            raise SystemExit("the game's window never opened: see client-wine.log in the instance's folder of logs/")
-        self('login', 0)
+        self.start()
         self('click', 60, 752)
         time.sleep(2)
         self.click_until(120, 338, lambda ui: any('DeckEditTest' in c['class'] for c in ui.get('components', [])), 'Edit Deck')
@@ -166,33 +124,18 @@ def main(argv=None):
     groups = [wanted[i:i + DECKS] for i in range(0, len(wanted), DECKS)]
     count = sum(len(m) + len(e) for m, e in wanted)
     print(f'{count} cards ({len(cards) - count} Tokens left out) in {len(wanted)} decks, {len(groups)} account(s)')
-    folder = args.dir
-    current = CURRENT.read_text() if CURRENT.is_file() else None
-    if not folder:
-        out = run(sys.executable, SCRATCH, 'start', '--accounts', len(groups), '--port', args.port, '--http', args.http)
-        found = re.search(r'Scratch server (\S+)', out.stdout)
-        if current:  # scratch-server.py's default folder: somebody else's server may be it
-            CURRENT.write_text(current)
-        if not found:
-            sys.exit(out.stdout + out.stderr)
-        folder = found[1]
     problems = []
-    try:
+    with contextlib.nullcontext(args.dir) if args.dir else scratch_server(len(groups), args.port, args.http) as folder:
         for g, group in enumerate(groups, 1):
             names = [f'{(g - 1) * DECKS + i:02d} sweep' for i in range(len(group))]
             with tempfile.TemporaryDirectory() as tmp:
                 for name, (cards_in, extra) in zip(names, group):
                     ydk = Path(tmp, f'{name}.ydk')
                     ydk.write_text('\n'.join(['#main', *map(str, cards_in), '#extra', *map(str, extra), '!side', '']))
-                    made = run(sys.executable, SCRATCH, 'admin', '--dir', folder, 'import-deck', ydk, '--player', f'TestPlayer{g}')
-                    if made.returncode:
-                        sys.exit(made.stdout + made.stderr)
-            client = Client(folder, g)
+                    admin(folder, 'import-deck', ydk, '--player', f'TestPlayer{g}')
+            client = Sweeper(folder, g)
             problems += sweep(client, group, names)
             client('stop')
-    finally:
-        if not args.dir:
-            run(sys.executable, SCRATCH, 'stop', folder)
     print('\n'.join(problems) or f'PASS: the game read every one of the {count} added cards')
     if problems:
         print(f'logs: {folder}/logs/sessions')

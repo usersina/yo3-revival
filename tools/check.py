@@ -37,6 +37,7 @@ PY = [
     'tools/client/test_duel_state.py',
     'tools/client/test_ui_scenario.py',
     'tools/client/test_card_sweep.py',
+    'tools/client/test_duel_rounds.py',
     'tools/monkey/test_duel_report.py',
     'tools/monkey/test_duel_replay.py',
     'tools/release/test_check_glibc.py',
