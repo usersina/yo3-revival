@@ -314,6 +314,7 @@ log (default: host). They work on a running server; the ones that change an acco
 ./yo3-server --by Anna lift Yugi                                  # ends a ban or a restriction
 ./yo3-server --by Anna sign-out Yugi                              # every device signed out, the game disconnected
 ./yo3-server delete-account Yugi --yes --request-id delete-yugi-0001                           # an admin's: the account and its players, for good
+./yo3-server delete-player Yami --yes                              # an admin's: one player for good; their account and its other players stay
 ./yo3-server maintenance --in 30 --message "Back at 10:00"        # the game counts down; --off calls it off
 ./yo3-server set news "Season 16 | The new banlist is live"        # pushed to everyone online
 ```

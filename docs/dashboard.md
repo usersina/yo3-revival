@@ -74,7 +74,7 @@ once, anything else shows **Save** and **Cancel** once it differs, and a changed
 **Reset**. A refused value stays in its field with the server's reason; an unconfirmed change offers **Retry same change**
 with the same request ID. A dialog is for a short form (an invite, a code, a gift, a moderation action), a one-time secret
 or something that cannot be undone; long forms (events, the Championship) use a wide one in two columns. A separate
-"I confirm" tick is asked only for deleting an account, a role, keys, password resets, backup downloads and stopping the
+"I confirm" tick or typed number is asked only for deleting an account or a player, a role, keys, password resets, backup downloads and stopping the
 server. An untouched dialog says **Cancel**; once a request is saved for a retry it says **Close**.
 
 Server settings are grouped by what they are for: access, duels, cards, house rules, the shop, players and fair play,
@@ -102,8 +102,8 @@ Long dialogs scroll their body while keeping the heading and action buttons visi
 use the same body inset as other dialogs. Log output aligns with its panel heading.
 
 An account's row in **Accounts** opens a full page at `/accounts/<id>`. The balance, player slots and standing appear first,
-followed by player cards with rewards and rename controls, moderation, account access and country. Admin-only
-deletion stays at the bottom. Short action dialogs keep the account underneath; closing or cancelling returns
+followed by player cards with rewards, rename and delete controls, moderation, account access and country. Admin-only
+deletion of the account stays at the bottom. Short action dialogs keep the account underneath; closing or cancelling returns
 to that page. Successful balance and profile changes refresh the visible data. Uncertain requests retain their
 original retry ID, including after reload, and permissions still govern every action.
 
@@ -260,7 +260,12 @@ An account's page lists its **linked accounts** (seen on the same PC or address,
 Profile edits target numeric account/player IDs in the dashboard. The CLI and old panel use the same operations;
 name-based retries look up receipts before resolving an old name. Receipts keep only IDs and a generic result, not
 player names. Renames, new player slots and country changes take effect in the game after signing in again; no new
-wire push is invented. The maximum is four players and names are 1–16 printable characters, as in the existing
+wire push is invented. A rename commits the new name everywhere the server keeps one: friends and ignore lists, teams,
+D-Mail, rentals, user events, Official Event standings and Championships (`Hub::prepare_rename`). A game still running
+goes on under the old name; what it wrote with it (a new team, an entry) is corrected at the next sign-in
+(`Hub::correct_name`). Player reports, the audit log and duel logs keep the name of their time. The game keeps decks
+under the player's name on their PC (`players/NAME/decks`): YO3 Revival writes the decks the server keeps into the new
+name's folder at the next start, and leaves the old folder alone. The maximum is four players and names are 1–16 printable characters, as in the existing
 player-creation checks. Country flags are read from `package/data002.ypk`; no built-in allowlist substitutes for missing
 assets. Automatic remains available without that file. Unknown presence/records are null when no hub is running;
 collection counts explicitly exclude the starter deck. Deleted/unauthorized account details are hidden on refresh.
@@ -333,6 +338,20 @@ restore a previous cookie. A password verified before moderation must recheck st
 session issuance; key admission holds the same account -> session lock order. A remembered device is not saved if
 moderation/recovery invalidated its password snapshot. The CLI's seven moderation commands accept `--request-id`;
 old HTML forms reuse their hidden ID. Backup operations are still separate work.
+
+Deleting one player is admin-only at `POST /panel/api/v1/accounts/players/delete` (`api/player_deletion.rs`; the CLI's
+`delete-player NAME --yes`). `confirm_player_id` must match `player_id`; the dialog names the player, says what is lost
+and asks for the player number. It takes the same locks, cleanup, receipt and retry rules as an account's deletion below,
+with these differences:
+
+- An account's last player is refused, the game's own rule (Select Player's delete, `0x1F4B`): add another first, rename
+  this one or delete the account.
+- The account's game is disconnected when the deleted player is in it, or nobody is picked yet. Another of the account's
+  players goes on playing.
+- A team the player leads is disbanded and its members told, as for an account (the game itself refuses to delete a leader).
+- A duel in progress ends by the disconnection: the opponent's result counts, and nothing is kept for the deleted player.
+- Player reports and the account's audit rows stay, since the account does. The deletion's own row keeps the player's name.
+- BP is the account's and stays. Player numbers are never used again; the name is free at once.
 
 Account deletion is admin-only at `POST /panel/api/v1/accounts/delete`. The numeric account ID must match
 `confirm_user_id`; the React dialog asks the admin to type it. The last administrator cannot be deleted.
@@ -426,6 +445,7 @@ The first routes connected, below; every route the server has is in the generate
 | GET | `/panel/api/v1/accounts/{user_id}` | Staff-visible profile details and checked live state; credentials excluded |
 | GET | `/panel/api/v1/countries` | Country codes from the game archive, or an explicit unavailable error |
 | POST | `/panel/api/v1/accounts/delete` | Admin-only confirmed deletion; atomic cleanup and a persistent receipt, with current disconnect outcome |
+| POST | `/panel/api/v1/accounts/players/delete` | Admin-only confirmed deletion of one player; the account and its other players stay |
 | POST | `/panel/api/v1/accounts/edit` | Tagged `add_player`, `rename_player`, `set_country`; stable IDs and retained retry key |
 | POST | `/panel/api/v1/give-bp` | Admin-only grant to `user_id`; exact result and receipt on retry |
 | GET | `/panel/api/v1/bp-codes` | Staff-visible codes, rewards, limits and claims, with RFC 3339 times where known |
@@ -602,7 +622,7 @@ operations need it, and answer `reauthentication_required` (the dashboard opens 
 - downloading a backup (also a sign-in within five minutes for password-only `optional` accounts)
 - replacing the authenticator and regenerating recovery codes
 
-The other sensitive operations (deleting an account, setup/reset codes and keys, settings, news and maintenance, creating
+The other sensitive operations (deleting an account or a player, setup/reset codes and keys, settings, news and maintenance, creating
 a backup, stopping the server) need a full session: opened with a code or on a trusted browser, never the enrollment-only
 one (under `optional`, an account without an authenticator passes with its password, as before). Moderation, gifts, BP, invites and reads are not gated.
 

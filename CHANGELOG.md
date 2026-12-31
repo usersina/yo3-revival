@@ -33,6 +33,10 @@ Older entries describe their release at the time. For current setup, use the [RE
   Nimble Momonga or Soul Charge with two or three left, Pot of Avarice with exactly five monsters), all of them came
   numbered and none could be left out. Now nothing is selected: click the ones you want, and right-click to finish with
   fewer where the card allows it.
+- **Hosts: delete one player of an account** in the dashboard (the account's page), with everything kept for them. The
+  account, its BP and its other players stay; an account keeps at least one player.
+- **Hosts: a renamed player has the new name everywhere.** Friend lists, teams, D-Mail, rentals, events and rankings kept
+  the old one.
 - Putting six or more cards back on the Deck in an order (Multiple Destruction) says to select them in order; it said to
   drag them, which works with up to five.
 
