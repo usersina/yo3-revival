@@ -15,7 +15,7 @@ async function openAccount(page: Page, account: string, user = 'TestAdmin') {
 test('a player is renamed, then deleted once through a lost answer and a reload', async ({
   page,
 }) => {
-  await openAccount(page, 'TestPlayerDeletion')
+  await openAccount(page, 'TestTwoPlayers')
   await page.getByRole('button', { name: 'Rename DeleteMe', exact: true }).click()
   const rename = page.getByRole('dialog', { name: 'Rename player', exact: true })
   await rename.getByLabel('Player name').fill('testadmin')
@@ -59,7 +59,7 @@ test('a player is renamed, then deleted once through a lost answer and a reload'
   ).toHaveCount(0)
   // One player is left, and an account keeps at least one.
   await expect(
-    page.getByRole('button', { name: 'Delete TestPlayerDeletion', exact: true }),
+    page.getByRole('button', { name: 'Delete TestTwoPlayers', exact: true }),
   ).toBeDisabled()
 })
 

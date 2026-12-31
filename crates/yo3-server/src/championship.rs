@@ -363,7 +363,10 @@ impl Championships {
     /// The Championships with `player` under the name `name`; none when nothing changes.
     pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
         let mut next = self.clone();
-        let changed = next.list.iter_mut().fold(false, |changed, c| c.rename(player, name) || changed);
+        let mut changed = false;
+        for c in next.list.iter_mut() {
+            changed |= c.rename(player, name);
+        }
         changed.then_some(next)
     }
 

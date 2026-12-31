@@ -18,13 +18,13 @@ async fn main() -> anyhow::Result<()> {
     // Browser checks that sign in many times may ask for the cheap test hash (never for a real server).
     if std::env::var_os("YO3_DEV_FAST_HASH").is_some() { logins::use_fast_hashing() }
     let password = logins::hash_password("DashboardDemo123!".into()).await?;
-    for (user, role) in [("TestAdmin", Role::Admin), ("TestModerator", Role::Moderator), ("TestPlayer", Role::Player), ("TestRoleTarget", Role::Player), ("TestRoleAdmin", Role::Admin), ("TestResetTarget", Role::Player), ("TestModTarget", Role::Player), ("TestModAdmin", Role::Admin), ("TestDeleteTarget", Role::Player), ("TestDeleteAdmin", Role::Admin), ("TestPlayerDeletion", Role::Player), ("TestOverview", Role::Player),
+    for (user, role) in [("TestAdmin", Role::Admin), ("TestModerator", Role::Moderator), ("TestPlayer", Role::Player), ("TestRoleTarget", Role::Player), ("TestRoleAdmin", Role::Admin), ("TestResetTarget", Role::Player), ("TestModTarget", Role::Player), ("TestModAdmin", Role::Admin), ("TestDeleteTarget", Role::Player), ("TestDeleteAdmin", Role::Admin), ("TestTwoPlayers", Role::Player), ("TestOverview", Role::Player),
         ("MfaAdmin1", Role::Admin), ("MfaAdmin2", Role::Admin), ("MfaAdmin3", Role::Admin), ("MfaAdmin4", Role::Admin), ("MfaAdmin5", Role::Admin), ("MfaAdmin6", Role::Admin), ("MfaAdmin7", Role::Admin), ("MfaAdmin8", Role::Admin), ("MfaMod1", Role::Moderator)] {
         let login = Login::new(user, password.clone(), logins::digest(&logins::new_code()));
         let id = accounts.register(login, None, Registration::Open).map_err(anyhow::Error::msg)?;
         accounts.set_role(user, role).map_err(anyhow::Error::msg)?;
         accounts.add_player_to(id, user).map_err(anyhow::Error::msg)?;
-        if user == "TestPlayerDeletion" { accounts.add_player_to(id, "DeleteMe").map_err(anyhow::Error::msg)?; }
+        if user == "TestTwoPlayers" { accounts.add_player_to(id, "DeleteMe").map_err(anyhow::Error::msg)?; }
     }
     card_images::write(&scratch)?;
     let accounts = Arc::new(Mutex::new(accounts));

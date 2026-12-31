@@ -3311,7 +3311,10 @@ impl Hub {
     /// Stages `player`'s new name in everything that keeps one; none when nothing does under another name.
     pub(crate) fn prepare_rename(&self, player: u32, name: &str) -> Option<Renaming> {
         let mut events = self.events.clone();
-        let renamed = events.iter_mut().fold(false, |changed, e| e.rename(player, name) || changed);
+        let mut renamed = false;
+        for e in events.iter_mut() {
+            renamed |= e.rename(player, name);
+        }
         let next = Renaming { player, name: name.into(), social: self.social.renamed(player, name), mail: self.mail.renamed(player, name),
             teams: self.teams.renamed(player, name), rentals: self.rentals.renamed(player, name), events: renamed.then_some(events),
             official: self.official.renamed(player, name), championships: self.championships.renamed(player, name) };
