@@ -10,6 +10,7 @@
 #include <string.h>
 
 #define YO3_PLACE_LABELLED 0x40u
+#define YO3_PLACE_ORDER 0x20u
 #define YO3_LIST_CARDS 300u /* the engine's room for a list (0x521CC0) */
 
 static const char *yo3_place_name(unsigned place, int language) {
@@ -31,6 +32,14 @@ static const char *yo3_place_name(unsigned place, int language) {
     unsigned zone = place & 0xf;
     int at = zone == 0 ? 0 : zone >= 0xb ? (int)zone - 0xa : -1;
     return at < 0 ? "" : names[language >= 0 && language < 7 ? language : 1][at];
+}
+
+/* Whether the list is an order of all its cards, by the server's mark on each (`list::ORDER`). Never told by the picks
+ * alone: a choice that can take every card (Ra's Disciple, Pot of Avarice) needs as many. */
+static int yo3_places_order(const uint16_t *places, unsigned n) {
+    if (!n || n > YO3_LIST_CARDS) return 0;
+    for (unsigned i = 0; i < n; ++i) if (!(places[i] & YO3_PLACE_ORDER)) return 0;
+    return 1;
 }
 
 /* The names of a list's `n` cards, "|" between them. 0, and an empty text, when no card has one or they don't fit. */

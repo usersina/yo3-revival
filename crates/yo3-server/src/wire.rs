@@ -396,6 +396,10 @@ pub mod list {
         IN_FIELD = 0,
         THEIRS = 0x80,
         LABELLED = 0x40,
+        /// Ours too, on every card of a list that is an order (MSG_SORT_CARD, MSG_SORT_CHAIN): the connection DLL starts it
+        /// with every card numbered, to be dragged about. A choice that may or must take every card looks the same by its
+        /// numbers (Ra's Disciple's 2 of 2, Pot of Avarice's 5 of 5) and is picked by clicks from none.
+        ORDER = 0x20,
         /// Card list kinds by the picks OK needs (0x4C72D0): none, all `max`, one.
         PICK_ANY = 1,
         PICK_ALL = 6,

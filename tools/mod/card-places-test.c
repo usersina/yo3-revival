@@ -14,6 +14,11 @@ int main(void) {
     /* A card without one among others keeps its turn. */
     const uint16_t gap[] = { 0x4b, 0, 0x4d };
     assert(yo3_place_names(out, sizeof out, gap, 3, 1) && !strcmp(out, "Hand||Deck"));
+    /* An order is one by the server's mark, on every card; it changes no name. A choice of all its cards is none. */
+    const uint16_t order[] = { 0x6d, 0x6d }, field[] = { 0x60, 0xe0 }, choice[] = { 0x4d, 0x4d }, half[] = { 0x6d, 0x4d };
+    assert(yo3_places_order(order, 2) && yo3_places_order(field, 2));
+    assert(!yo3_places_order(choice, 2) && !yo3_places_order(half, 2) && !yo3_places_order(none, 3) && !yo3_places_order(order, 0));
+    assert(yo3_place_names(out, sizeof out, order, 2, 1) && !strcmp(out, "Deck|Deck"));
     /* Too long for the room: none rather than names on the wrong cards. */
     char small[10];
     assert(!yo3_place_names(small, sizeof small, mixed, 7, 1) && !small[0]);

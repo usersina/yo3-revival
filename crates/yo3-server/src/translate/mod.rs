@@ -80,13 +80,15 @@ pub(super) struct CardList {
     pub(super) min: u64,
     pub(super) max: u64,
     pub(super) cancelable: bool,
+    /// An order of all its cards, not a choice: the connection DLL starts it complete, to drag the cards about.
+    pub(super) ordered: bool,
 }
 
 impl CardList {
     /// MSG_SELECT_CHAIN's cards, one pick; one the player may back out of unless the chain is forced.
     fn chain(m: &Json) -> CardList {
         let c: SelectChain = typed(m);
-        CardList { selects: c.selects.into_iter().map(|e| e.loc).collect(), min: 1, max: 1, cancelable: !c.forced }
+        CardList { selects: c.selects.into_iter().map(|e| e.loc).collect(), min: 1, max: 1, cancelable: !c.forced, ordered: false }
     }
 }
 

@@ -112,7 +112,7 @@ impl Translator {
             }
             let cards = ask.as_ref().map_or(vec![], |a| command_list(a, list));
             let selects: Vec<Loc> = indices.iter().filter_map(|&i| cards.get(i)).map(|(loc, _)| (*loc).clone()).collect();
-            let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(text::SELECT_EFFECT));
+            let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false, ordered: false }, Some(text::SELECT_EFFECT));
             self.asking = Asking::Choice { kind, action, candidates: indices };
             self.picks.clear();
             return Some(Prompt::Client(out));
@@ -200,7 +200,7 @@ impl Translator {
         } else {
             self.hint_message(&mut out, hint)
         };
-        let list = CardList { selects: choice.selects.clone(), min: choice.min, max: choice.max, cancelable: choice.can_cancel };
+        let list = CardList { selects: choice.selects.clone(), min: choice.min, max: choice.max, cancelable: choice.can_cancel, ordered: false };
         out.extend(self.card_list(&list, text));
         self.pending = Some(m.clone());
         self.picks.clear();
@@ -319,7 +319,7 @@ impl Translator {
                     _ => text::SELECT_EFFECT,
                 };
                 let selects: Vec<Loc> = candidates.iter().map(|(_, loc)| (*loc).clone()).collect();
-                let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(text));
+                let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false, ordered: false }, Some(text));
                 self.asking = Asking::Choice { kind, action, candidates: candidates.iter().map(|(i, _)| *i).collect() };
                 self.picks.clear();
                 Some(Prompt::Client(out))

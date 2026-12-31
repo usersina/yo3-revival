@@ -21,6 +21,12 @@ Older entries describe their release at the time. For current setup, use the [RE
   rock-paper-scissors, a little sooner than before.
 - **Leaving a tag duel at Kaiba Corporation no longer leaves the second opponent behind.** After the Back arrow, that
   character could stand in the scene of your next duels.
+- **Card lists no longer open with everything selected.** When a card let you take every card on offer (Ra's Disciple,
+  Nimble Momonga or Soul Charge with two or three left, Pot of Avarice with exactly five monsters), all of them came
+  numbered and none could be left out. Now nothing is selected: click the ones you want, and right-click to finish with
+  fewer where the card allows it.
+- Putting six or more cards back on the Deck in an order (Multiple Destruction) says to select them in order; it said to
+  drag them, which works with up to five.
 
 ## v0.1.86 (2026-12-31)
 

@@ -3613,7 +3613,7 @@ fn cards_put_back_in_an_order_are_ordered_in_the_card_list() {
         commands_any_text(prompt),
         [
             (0x3EF, [3, 3, 0, 0]),
-            (0x3F1, [0x4D, 0x4D, 0x4D, 0]),
+            (0x3F1, [0x6D, 0x6D, 0x6D, 0]), // 0x20: an order
             (0x3F2, [105, 106, 107, 0]),
             (0x3F3, [0, 0, 0, 0]),
             (0x3EC, [1, 0, 0, 0]),
@@ -3627,6 +3627,41 @@ fn cards_put_back_in_an_order_are_ordered_in_the_card_list() {
     t.pick(0);
     t.pick(1);
     assert_eq!(t.dialog_result(3), Some(Prompt::Answer(json!({ "type": 15, "order": [1, 2, 0] }))));
+}
+
+#[test]
+fn more_cards_than_can_be_dragged_say_to_pick_them_in_order() {
+    // The ordering movie drags two to five cards (dlg_cardlist.swf shows five at once): Multiple Destruction's hand of
+    // six said "Drag the cards into order" over a list picked by clicks. The game's own text 245 says it.
+    let mut t = with_cards();
+    for n in [1, 6] {
+        let sort = json!({ "type": 25, "player": 0, "cards": (0..n).map(|i| card_at(0, 1, 9 - i, 4105)).collect::<Vec<_>>() });
+        let prompt = t.prompt(&sort);
+        assert_eq!(server_texts(&prompt), []);
+        assert!(client_commands(prompt).contains(&(0x3ED, [1 << 28 | 245, 0, 0, 0])), "{n} cards");
+    }
+}
+
+#[test]
+fn a_choice_that_can_take_every_card_is_not_an_order() {
+    // Ra's Disciple with two left in the Deck (1 to 2 of 2), Nimble Momonga, Soul Charge, Pot of Avarice with five
+    // monsters (5 of 5): the connection DLL took any list with as many picks as cards for an order, so all of them
+    // opened chosen and none could be left out (a player's reports, 2026-12-29). Only an order carries 0x20 (the DLL's
+    // yo3_places_order): a choice starts with nothing picked, whatever its numbers.
+    let mut t = with_cards();
+    for (min, kind) in [(1, 0x27), (2, 6)] {
+        let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": min, "max": 2,
+            "selects": [card_at(0, 1, 0, 4105), card_at(0, 1, 1, 4106)] });
+        let out = client_commands(t.prompt(&select));
+        assert!(out.contains(&(0x3EF, [2, 2, 0, 0])) && out.contains(&(0x3F1, [0x4D, 0x4D, 0, 0])), "{out:?}");
+        assert!(matches!(out.last(), Some(&(0x37, [0, k, _, 0])) if k == kind), "{out:?}");
+    }
+    // The player's one pick of the two is taken as it is.
+    let select = json!({ "type": 15, "player": 0, "can_cancel": false, "min": 1, "max": 2,
+        "selects": [card_at(0, 1, 0, 4105), card_at(0, 1, 1, 4106)] });
+    t.prompt(&select);
+    t.pick(1);
+    assert_eq!(t.dialog_result(1), Some(Prompt::Answer(json!({ "type": 5, "indicies": [1] }))));
 }
 
 #[test]
@@ -3649,6 +3684,7 @@ fn chain_links_triggered_together_are_ordered_by_the_player() {
     let mut t = with_cards();
     let sort = json!({ "type": 21, "player": 0, "cards": [card_at(0, 4, 0, 4105), card_at(0, 4, 1, 4106)] });
     let out = client_commands(t.prompt(&sort));
+    assert!(out.contains(&(0x3F1, [0x60, 0x60, 0, 0])), "marked as an order: {out:?}");
     assert_eq!(out.last(), Some(&(0x37, [0, 6, 1, 0])));
     t.pick(1);
     t.pick(1);

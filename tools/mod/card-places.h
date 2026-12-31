@@ -38,8 +38,8 @@ static const char *card_order_file(void) {
     static char path[MAX_PATH * 2 + 64]; static int tried;
     return card_tags_file("card-order", yo3_card_order_swf, sizeof yo3_card_order_swf, path, sizeof path, &tried);
 }
-/* A list that needs every one of its cards picked is an order (the server's SORT_CARD and SORT_CHAIN: Card Advance,
- * Big Eye, chain links triggered together): our movie (flash/card-order) lets the cards be dragged into it, keeping
+/* A list the server marks as an order (SORT_CARD and SORT_CHAIN: Card Advance, Big Eye, chain links triggered
+ * together; yo3_places_order): our movie (flash/card-order) lets the cards be dragged into it, keeping
  * the dialog's picks equal to the row, so its own OK answers as clicks did. Five cards at most (one page). */
 static void card_order(void *movie) {
     double picks, cards, v;
@@ -103,6 +103,7 @@ static void card_places_after_invoke(void *movie, const char *name, const void *
             uint16_t *places = (uint16_t *)(engine + 0x760);
             unsigned n = *(uint32_t *)(engine + 0x2a8);
             int any = yo3_place_names(names, sizeof names, places, n, card_tags_language);
+            int order = yo3_places_order(places, n);
             memset(places, 0, YO3_LIST_CARDS * sizeof *places);
             const char *file = any ? card_places_file() : NULL;
             if (file) {
@@ -111,9 +112,9 @@ static void card_places_after_invoke(void *movie, const char *name, const void *
                 gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
                 gfx_invoke(movie, "_root.dialog.yo3Places.loadMovie", load, 1);
             }
+            if (order) card_order(movie);
         }
     }
-    if (name && !strcmp(name, "respond") && gfx_number(movie, "_root.dialog.mcCardListGuide._x", &v)) card_order(movie);
     chain_banner(movie, name, args, count);
     controller_pad(movie, name, args, count);
     name_search(movie, name);

@@ -125,7 +125,7 @@ impl Translator {
                 let names: Vec<String> = at.iter().filter(|i| picked.contains(i)).map(|&i| self.card_name(&cards[i])).collect();
                 let mut out = vec![];
                 let title = self.text(&mut out, &pile_words(self.lang, grave, &names));
-                out.extend(self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(title)));
+                out.extend(self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false, ordered: false }, Some(title)));
                 self.picks.clear();
                 self.asking = Asking::FieldPicks { hint, banner, picked, listing: Some(at) };
                 return Some(Prompt::Client(out));

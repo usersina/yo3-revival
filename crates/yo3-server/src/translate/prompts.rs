@@ -155,7 +155,7 @@ impl Translator {
                         .or_else(|| self.chaining.as_ref().and_then(|c| c.loc.cid))
                         .unwrap_or(0);
                     let selects: Vec<Loc> = (0..o.options.len()).map(|i| Loc { controller: o.player, cid: Some(card(i)), ..Loc::default() }).collect();
-                    let out = self.card_list(&CardList { selects, min: 1, max: 1, cancelable: false }, Some(text::SELECT_EFFECT));
+                    let out = self.card_list(&CardList { selects, min: 1, max: 1, cancelable: false, ordered: false }, Some(text::SELECT_EFFECT));
                     // What each option does, from the engine's card strings: the chat window, numbered as listed.
                     for (i, text) in o.option_texts.iter().enumerate() {
                         if let Some(text) = text.as_deref().filter(|t| !t.is_empty()) {
@@ -178,8 +178,11 @@ impl Translator {
             // which slot goes where (the game's two lines, its text and the count, overflowed the window's one-line box).
             Ask::SortChain(sort) | Ask::SortCard(sort) if sort.cards.len() >= 2 || matches!(ask, Ask::SortCard(_)) && !sort.cards.is_empty() => {
                 let n = sort.cards.len() as u64;
-                let list = CardList { selects: sort.cards.clone(), min: n, max: n, cancelable: false };
-                let out = if matches!(ask, Ask::SortCard(_)) {
+                let list = CardList { selects: sort.cards.clone(), min: n, max: n, cancelable: false, ordered: true };
+                // Dragging takes two to five cards (one page: the DLL's `flash/card-order`): others are clicked in order.
+                let out = if matches!(ask, Ask::SortCard(_)) && !(2..=5).contains(&n) {
+                    self.card_list_lines(&list, None, Some(vec![entry::TEXT | text::SORT]))
+                } else if matches!(ask, Ask::SortCard(_)) {
                     let mut out = vec![];
                     let words = self.text(&mut out, texts::sort_words(self.lang, deck_bottom(&sort.cards)));
                     out.extend(self.card_list_lines(&list, None, Some(vec![entry::TEXT | words])));
@@ -251,7 +254,7 @@ impl Translator {
     /// player finish.
     pub(super) fn unselect_list(&mut self, m: &Json, u: &SelectUnselectCard, hint: u64) -> Vec<Message> {
         let open = u.can_finish || u.can_cancel;
-        let list = CardList { selects: u.select_cards.clone(), min: if open { 0 } else { 1 }, max: 1, cancelable: false };
+        let list = CardList { selects: u.select_cards.clone(), min: if open { 0 } else { 1 }, max: 1, cancelable: false, ordered: false };
         let mut out = vec![];
         let text = self.hint_message(&mut out, hint);
         out.extend(self.card_list(&list, text));
@@ -776,7 +779,7 @@ impl Translator {
             }
             self.staged = Some(rows.len());
         }
-        let places: Vec<u32> = selects.iter().map(|loc| self.list_place(loc)).collect();
+        let places: Vec<u32> = selects.iter().map(|loc| self.list_place(loc) | if list.ordered { list::ORDER } else { 0 }).collect();
         out.push(command(cmd::LIST_BEGIN, [selects.len() as u32, max, 0, 0]));
         out.extend(fours(cmd::LIST_PLACES, &places));
         out.extend(fours(cmd::LIST_ROWS, &rows));
@@ -842,7 +845,7 @@ impl Translator {
     pub(super) fn sum_list(&mut self, m: &Json, sum: &SelectSum, hint: u64) -> Vec<Message> {
         let n = sum.selects.len();
         let (_, max) = sum_bounds(sum);
-        let list = CardList { selects: sum.selects.iter().map(|c| c.loc.clone()).collect(), min: 0, max: max.min(n).max(1) as u64, cancelable: false };
+        let list = CardList { selects: sum.selects.iter().map(|c| c.loc.clone()).collect(), min: 0, max: max.min(n).max(1) as u64, cancelable: false, ordered: false };
         let mut out = vec![];
         let text = self.hint_message(&mut out, hint).or(self.sum_text).unwrap_or(text::SUM);
         self.sum_text = Some(text);

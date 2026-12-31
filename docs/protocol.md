@@ -2473,7 +2473,11 @@ you wish to return to the Deck in order of your choice." (245) or, for chain lin
 plus "Select %d card(s)." Since 2026-12-20 cards on the Deck say one line of our own instead (two overflowed the
 window's one-line box): "Drag the cards into order: card 1 goes on top of the Deck.", or for its bottom
 (Duel.SortDeckbottom, which lists them from sequence 0 up) "the last one goes to the very bottom of the Deck."; live, the
-window shows the badges 1..N from the start and a card dragged onto another slot takes it, the others shifting. The picks arrive in click order (`7 {index}` each, `0x4C74F0`); card `picks[k]` gets rank
+window shows the badges 1..N from the start and a card dragged onto another slot takes it, the others shifting. The DLL
+does this only for a list the server marks as an order, `0x20` on every card's `0x3F1` place (`list::ORDER`): until
+v0.1.86 it took any list with as many picks as cards for one, so a choice that can or must take them all (Ra's Disciple's
+1 to 2 of 2, Pot of Avarice's 5 of 5) opened fully picked with clicks off (a player's reports, 2026-12-29). One card, or
+more than the five the window shows at once, is picked by clicks under the game's text 245 alone. The picks arrive in click order (`7 {index}` each, `0x4C74F0`); card `picks[k]` gets rank
 k, the core's answer being one byte per card, its rank, with no count before them (playerop.cpp SortCard,
 processor.cpp: rank 0 the Deck's top or chain link 1). Anything but each card once keeps the engine's order. Live: Big
 Eye's five cards, the first click came up as the next draw.

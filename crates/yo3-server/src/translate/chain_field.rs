@@ -169,7 +169,7 @@ impl Translator {
     /// The card list of a pile's usable cards; closed with no pick, it goes back to the field.
     fn chain_listing(&mut self, chain: &SelectChain, cards: Vec<Vec<usize>>) -> Prompt {
         let selects = cards.iter().map(|c| chain.selects[c[0]].loc.clone()).collect();
-        let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false }, Some(text::SELECT_EFFECT));
+        let out = self.card_list(&CardList { selects, min: 0, max: 1, cancelable: false, ordered: false }, Some(text::SELECT_EFFECT));
         self.picks.clear();
         self.asking = Asking::Chain(ChainStep::Listing(cards));
         Prompt::Client(out)
