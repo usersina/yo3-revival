@@ -771,7 +771,7 @@ impl App {
                 .push(container(self.home.inbox_view().map(Message::Home)).padding(iced::Padding { top: 46.0, right: 96.0, ..iced::Padding::ZERO })
                     .width(Fill).align_x(iced::alignment::Horizontal::Right));
         }
-        // The main screen's own question (Multiplayer's Decks form: deleting a banlist), as a dialog over it.
+        // The main screen's own question (Multiplayer's Banlists form: deleting a banlist), as a dialog over it.
         if self.setup.is_none() && self.settings.is_none() && self.home.tab == home::Tab::Multi && let Some((dialog, close)) = self.home.multi.confirm_dialog() {
             screen = screen.push(yo3_skin::modal_layer(dialog.map(|m| Message::Home(home::Message::Multi(m))), Message::Home(home::Message::Multi(close))));
         }

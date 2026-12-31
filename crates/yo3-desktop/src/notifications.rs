@@ -48,21 +48,6 @@ pub fn cut(summary: &str) -> Option<String> {
     Some(format!("{}…", head.rfind(char::is_whitespace).map_or(head, |at| &head[..at]).trim_end_matches([',', ' ', ':', ';'])))
 }
 
-/// What something done has to say: a sentence for the notification, and the rest behind its "Show more".
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Told { pub sentence: String, pub details: Option<String> }
-
-impl Told {
-    /// From a server's answer: its `summary` and `details`, or a `message` alone (every other answer, and older servers).
-    pub fn of(answer: &serde_json::Value, otherwise: &str) -> Self {
-        let text = |key: &str| answer[key].as_str().filter(|t| !t.is_empty()).map(str::to_owned);
-        match text("summary") {
-            Some(sentence) => Self { sentence, details: text("details") },
-            None => Self { sentence: text("message").unwrap_or_else(|| otherwise.into()), details: None },
-        }
-    }
-}
-
 fn local(id: i64) -> Option<chrono::DateTime<chrono::Local>> {
     chrono::DateTime::from_timestamp_millis(id).map(|at| at.with_timezone(&chrono::Local))
 }
@@ -120,15 +105,6 @@ mod tests {
         assert!(!shown.ends_with(",…"), "{shown}");
         assert_eq!(cut("Imported.\n\nLink Monsters: 1 card").as_deref(), Some("Imported."), "its first paragraph is the sentence");
         assert_eq!(cut(&"é".repeat(400)).unwrap().chars().count(), LONG + 1, "no space to cut at, and not a byte position");
-    }
-
-    #[test]
-    fn an_answer_is_told_by_its_summary_or_whole_from_an_older_server() {
-        let new = serde_json::json!({ "summary": "Imported.", "details": "Link Monsters: 1 card", "message": "Imported.\n\nLink Monsters: 1 card" });
-        assert_eq!(Told::of(&new, "Done."), Told { sentence: "Imported.".into(), details: Some("Link Monsters: 1 card".into()) });
-        assert_eq!(Told::of(&serde_json::json!({ "message": "Imported. Left out: Linkuriboh." }), "Done."), Told { sentence: "Imported. Left out: Linkuriboh.".into(), details: None });
-        assert_eq!(Told::of(&serde_json::json!({}), "Done.").sentence, "Done.");
-        assert_eq!(Told::of(&serde_json::json!({ "summary": "Imported.", "details": null }), "Done.").details, None);
     }
 
     #[test]

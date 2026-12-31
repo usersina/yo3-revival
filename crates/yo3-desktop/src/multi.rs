@@ -25,8 +25,8 @@ pub enum Form {
     Code(String),
     /// Another game signed in to a different account on this server (#64).
     PlayAs,
-    /// The signed-in account's decks on this server: Import… an EDOPro deck, Export… one (TLS operation 8).
-    Decks,
+    /// The signed-in account's own banlists on this server (TLS operation 8).
+    Banlists,
 }
 
 /// The address typed under Add a server, as checked so far.
@@ -163,25 +163,11 @@ pub enum Message {
     /// Play as…: sign in to the other account the form names (#64), and the game it opens, handled by the main screen.
     PlayAsGo,
     PlayAsSignedIn(String, Result<SignedIn, Problem>),
-    /// The Decks form: the account's decks read, Import… (a .ydk file), Export… (a deck by name), and their answers.
-    DecksRead(Result<Vec<String>, String>),
-    DeckImport,
-    DeckImported(Result<Option<yo3_desktop::notifications::Told>, String>),
-    DeckExport(String),
-    DeckExported(Result<Option<String>, String>),
-    /// The pencil on a deck (Some makes its line a field, None takes it back), the name typed, the check (or Enter), and
-    /// the bin (Some asks in a dialog, None takes the question back) with its yes; both answer with `DeckChanged`.
-    DeckRename(Option<String>),
-    DeckDraft(String),
-    DeckKeepName,
-    DeckDeleteAsk(Option<String>),
-    DeckDelete(String),
-    DeckChanged(Result<String, String>),
     /// Your banlists on the selected server (#77): the list, Import… (an EDOPro lflist.conf), Export…, Delete.
     BanlistsRead(Result<Vec<String>, String>),
     BanlistImport,
     BanlistExport(String),
-    /// The Delete of one of your banlists in the Decks form: Some asks in a dialog, None takes the question back.
+    /// The Delete of one of your banlists in the Banlists form: Some asks in a dialog, None takes the question back.
     BanlistDeleteAsk(Option<String>),
     BanlistDelete(String),
     BanlistDone(Result<Option<String>, String>),
@@ -239,8 +225,6 @@ pub struct State {
     busy: bool,
     problem: Option<Problem>,
     note: Option<String>,
-    /// What else the note has to say, behind its Show more.
-    note_details: Option<String>,
     /// A result that went wrong (a file that couldn't be read, a deck refused): a red toast, as `problem` is.
     trouble: Option<String>,
     /// The sign-in on each server (by key).
@@ -259,17 +243,10 @@ pub struct State {
     check: u64,
     /// Where the recovery code went: copied, or saved in a file.
     code_note: Option<String>,
-    /// The Decks form's decks (None while reading).
-    decks: Option<Vec<String>>,
-    /// The Decks form's banlists of yours (None while reading).
+    /// The Banlists form's banlists of yours (None while reading).
     banlists: Option<Vec<String>>,
-    /// Why the Decks form has no decks to list (no player made in the game yet), said in its decks part.
-    decks_note: Option<String>,
     /// The banlist whose Delete waits for a yes in a dialog.
     confirm_banlist: Option<String>,
-    /// The deck whose line is a field for its new name, and the deck whose Delete waits for a yes in a dialog.
-    renaming: Option<crate::deck_lines::Renaming>,
-    confirm_deck: Option<String>,
     account: Option<(String, AccountForm)>,
     account_password: String,
     account_new: String,
@@ -314,8 +291,6 @@ impl State {
     /// shown once stays until the player says they saved it.
     pub fn escape(&self) -> Option<Message> {
         if self.confirm_banlist.is_some() { return Some(Message::BanlistDeleteAsk(None)) }
-        if self.confirm_deck.is_some() { return Some(Message::DeckDeleteAsk(None)) }
-        if self.renaming.is_some() { return Some(Message::DeckRename(None)) }
         if self.menu { return Some(Message::Menu(false)) }
         (!matches!(self.form, Form::SignIn | Form::Code(_))).then_some(Message::Show(Form::SignIn))
     }
@@ -353,29 +328,13 @@ impl State {
     }
 
     /// The session for Play on the selected server, if signed in.
-    /// The signed-in account has a game open on the selected server: its decks are not renamed or deleted under it (the
-    /// game would save the old deck back).
-    fn in_game(&self) -> bool {
-        let Some((server, signed)) = self.session() else { return false };
-        self.games.iter().any(|g| g.server_key == server.key() && yo3_desktop::games::same_account(&g.user, &signed.user))
-    }
-
     pub fn session(&self) -> Option<(Server, SignedIn)> {
         let server = self.selected()?.clone();
         let signed = self.signed_in.get(server.key())?.clone();
         Some((server, signed))
     }
 
-    /// The Decks form's list: the signed-in account's decks on the selected server.
-    fn read_decks(&self) -> Task<Message> {
-        let Some((server, signed)) = self.session() else { return Task::none() };
-        Task::perform(async move {
-            let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "decks" })).await?;
-            Ok(answer["decks"].as_array().into_iter().flatten().filter_map(|d| d["name"].as_str().map(str::to_owned)).collect())
-        }, Message::DecksRead)
-    }
-
-    /// The Decks form's banlists: the signed-in account's own on the selected server.
+    /// The Banlists form's banlists: the signed-in account's own on the selected server.
     fn read_banlists(&self) -> Task<Message> {
         let Some((server, signed)) = self.session() else { return Task::none() };
         Task::perform(async move {
@@ -497,7 +456,7 @@ impl State {
                 let form_was_sign_in = form == Form::SignIn;
                 self.form = form; self.problem = None; self.note = None; self.code_note = None; self.password.clear(); self.again.clear();
                 if form_was_sign_in { return self.focus_sign_in() }
-                if self.form == Form::Decks { self.decks = None; self.banlists = None; self.renaming = None; self.confirm_deck = None; return Task::batch([self.read_decks(), self.read_banlists()]) }
+                if self.form == Form::Banlists { self.banlists = None; return self.read_banlists() }
                 if let Some(field) = first { return iced::widget::operation::focus(field_id(field)) }
             }
             Message::SignIn => {
@@ -533,90 +492,6 @@ impl State {
                         }
                         self.problem = Some(problem);
                     }
-                }
-            }
-            Message::DecksRead(result) => match result {
-                Ok(decks) => {
-                    if self.renaming.as_ref().is_some_and(|r| !decks.contains(&r.old)) { self.renaming = None }
-                    if self.confirm_deck.as_ref().is_some_and(|d| !decks.contains(d)) { self.confirm_deck = None }
-                    self.decks = Some(decks);
-                    self.decks_note = None;
-                }
-                Err(why) => { self.decks = Some(vec![]); self.decks_note = Some(why) }
-            },
-            Message::DeckImport => {
-                let Some((server, signed)) = self.session() else { return Task::none() };
-                if self.busy { return Task::none() }
-                self.busy = true;
-                self.note = None;
-                return Task::perform(async move {
-                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Import an EDOPro deck").add_filter("EDOPro deck", &["ydk"]).pick_file().await else { return Ok(None) };
-                    let text = std::fs::read_to_string(file.path()).map_err(|_| "That file couldn't be read.".to_owned())?;
-                    let name = file.path().file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "import", "name": name, "ydk": text })).await?;
-                    Ok(Some(yo3_desktop::notifications::Told::of(&answer, "Imported.")))
-                }, Message::DeckImported);
-            }
-            Message::DeckImported(result) => {
-                self.busy = false;
-                match result { Ok(Some(told)) => { (self.note, self.note_details) = (Some(told.sentence), told.details); return self.read_decks() } Ok(None) => {} Err(why) => self.trouble = Some(why) }
-            }
-            Message::DeckExport(deck) => {
-                let Some((server, signed)) = self.session() else { return Task::none() };
-                if self.busy { return Task::none() }
-                self.busy = true;
-                self.note = None;
-                return Task::perform(async move {
-                    let name = format!("{}.ydk", deck.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_"));
-                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Export as an EDOPro deck").set_file_name(&name).add_filter("EDOPro deck", &["ydk"]).save_file().await else { return Ok(None) };
-                    let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "export", "deck": deck })).await?;
-                    std::fs::write(file.path(), answer["ydk"].as_str().unwrap_or_default()).map_err(|_| "That file couldn't be saved.".to_owned())?;
-                    let exported = answer["message"].as_str().unwrap_or("Exported.");
-                    Ok(Some(yo3_desktop::edopro::too_old_for(file.path(), &answer).map_or_else(|| exported.to_owned(), |more| format!("{exported} {more}"))))
-                }, Message::DeckExported);
-            }
-            Message::DeckExported(result) => {
-                self.busy = false;
-                match result { Ok(Some(sentence)) => self.note = Some(sentence), Ok(None) => {} Err(why) => self.trouble = Some(why) }
-            }
-            Message::DeckRename(deck) => {
-                self.renaming = deck.as_deref().map(crate::deck_lines::Renaming::new);
-                if self.renaming.is_some() {
-                    let field = crate::deck_lines::field_id();
-                    return Task::batch([iced::widget::operation::focus(field.clone()), iced::widget::operation::select_all(field)]);
-                }
-            }
-            Message::DeckDraft(draft) => if let Some(r) = &mut self.renaming { r.draft = draft },
-            Message::DeckKeepName => {
-                let decks = self.decks.clone().unwrap_or_default();
-                let Some(r) = self.renaming.clone().filter(|r| r.ready(&decks)) else { return Task::none() };
-                let Some((server, signed)) = self.session() else { return Task::none() };
-                if self.busy || self.in_game() { return Task::none() }
-                self.busy = true;
-                self.note = None;
-                return Task::perform(async move {
-                    let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "rename", "deck": r.old, "name": r.draft.trim() })).await?;
-                    Ok(format!("{} The game shows it from your next PLAY.", answer["message"].as_str().unwrap_or("Renamed.")))
-                }, Message::DeckChanged);
-            }
-            Message::DeckDeleteAsk(deck) => self.confirm_deck = deck,
-            Message::DeckDelete(deck) => {
-                self.confirm_deck = None;
-                let Some((server, signed)) = self.session() else { return Task::none() };
-                if self.busy || self.in_game() { return Task::none() }
-                self.busy = true;
-                self.note = None;
-                return Task::perform(async move {
-                    let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "delete", "deck": deck })).await?;
-                    Ok(answer["message"].as_str().unwrap_or("Deleted.").to_owned())
-                }, Message::DeckChanged);
-            }
-            Message::DeckChanged(result) => {
-                self.busy = false;
-                match result {
-                    Ok(sentence) => { self.renaming = None; self.note = Some(sentence); return self.read_decks() }
-                    // A refused name leaves the field as typed, to try another.
-                    Err(why) => self.trouble = Some(why),
                 }
             }
             Message::BanlistsRead(result) => match result {
@@ -875,17 +750,9 @@ impl State {
         col.into()
     }
 
-    /// The question before deleting one of your banlists (the Decks form), as a dialog over the main screen, and the
+    /// The question before deleting one of your banlists (the Banlists form), as a dialog over the main screen, and the
     /// message that takes it back.
     pub fn confirm_dialog(&self) -> Option<(Element<'_, Message>, Message)> {
-        if let Some(deck) = &self.confirm_deck {
-            let close = Message::DeckDeleteAsk(None);
-            let (title, sentence) = crate::deck_lines::delete_question(deck);
-            let body = column![text(sentence).size(15).color(color::INK), Space::new().height(Fill),
-                row![Space::new().width(Fill), pill("Cancel", Some(close.clone()), Kind::Secondary, 110, 38),
-                    pill("Delete", (!self.busy).then(|| Message::DeckDelete(deck.clone())), Kind::Danger, 120, 38)].spacing(10)];
-            return Some((yo3_skin::dialog(title, None, close.clone(), 470.0, 210.0, body), close));
-        }
         let name = self.confirm_banlist.as_ref()?;
         let close = Message::BanlistDeleteAsk(None);
         let body = column![
@@ -1118,10 +985,7 @@ impl State {
     }
 
     /// A result to say (an import, a sign-out), for the screen's toast, taken so it is said once.
-    pub fn take_note(&mut self) -> Option<(String, Option<String>)> {
-        let details = self.note_details.take();
-        self.note.take().map(|note| (note, details))
-    }
+    pub fn take_note(&mut self) -> Option<String> { self.note.take() }
 
     /// A result that went wrong, for the screen's red toast, taken so it is said once.
     pub fn take_trouble(&mut self) -> Option<String> { self.trouble.take() }
@@ -1154,7 +1018,7 @@ impl State {
                 pill("Sign out", Some(Message::SignOut), Kind::Danger, 96, 30),
             ].spacing(10).align_y(Center)).padding([8, 10]).width(Fill).style(|_| container::Style { background: Some(color::ROW.into()),
                 border: iced::Border { color: color::CHROME_DARK, width: 1.0, radius: 4.0.into() }, ..container::Style::default() }),
-                row![Space::new().width(Fill), yo3_skin::link("Decks…", Message::Show(Form::Decks), false),
+                row![Space::new().width(Fill), yo3_skin::link("Banlists…", Message::Show(Form::Banlists), false),
                     yo3_skin::link("Play as another account…", Message::Show(Form::PlayAs), false)].spacing(14)].spacing(6).into(),
             Form::SignIn => {
                 let mut stay = tick("Stay signed in", self.stay, Tick::Stay);
@@ -1245,7 +1109,7 @@ impl State {
                     actions(if self.busy { "Signing in…" } else { "Play" }, ready.then_some(Message::PlayAsGo)),
                 ].spacing(8).into()
             }
-            Form::Decks => {
+            Form::Banlists => {
                 let idle = !self.busy;
                 // A part: its heading and "?", its Import… on the right, then one line per item with icon buttons.
                 let part = |title: &'static str, tip: &'static str, import: Message| row![heading(title), yo3_skin::help_tip(tip), Space::new().width(Fill),
@@ -1256,18 +1120,7 @@ impl State {
                     l
                 };
                 let soft = |words: String| text(words).size(13).color(color::INK_SOFT);
-                let mut col = column![part("Your decks", "Import an EDOPro deck (.ydk) into the game's Load Deck, save one of yours for EDOPro, or rename or delete one: the game follows at your next PLAY.", Message::DeckImport)].spacing(6);
-                match (&self.decks, &self.decks_note) {
-                    (None, _) => col = col.push(soft("Reading your decks…".into())),
-                    (Some(_), Some(why)) => col = col.push(soft(why.clone())),
-                    (Some(decks), None) if decks.is_empty() => col = col.push(soft("No decks yet.".into())),
-                    (Some(decks), None) => {
-                        let on = crate::deck_lines::Actions { rename: Message::DeckRename, draft: Message::DeckDraft, keep: Message::DeckKeepName,
-                            export: Message::DeckExport, delete: |deck| Message::DeckDeleteAsk(Some(deck)) };
-                        col = col.push(crate::deck_lines::lines(decks, self.renaming.as_ref(), idle, !self.in_game(), on));
-                    }
-                }
-                col = col.push(Space::new().height(8)).push(part("Your banlists", crate::settings::BANLISTS_TIP, Message::BanlistImport));
+                let mut col = column![part("Your banlists", crate::settings::BANLISTS_TIP, Message::BanlistImport)].spacing(6);
                 match &self.banlists {
                     None => col = col.push(soft("Reading your banlists…".into())),
                     Some(lists) if lists.is_empty() => col = col.push(soft("None yet.".into())),
@@ -1332,7 +1185,7 @@ mod tests {
     fn ctx() -> Ctx { Ctx { root: std::env::temp_dir(), backend: None, store: None, settings: Default::default() } }
 
     #[test]
-    fn deleting_a_banlist_in_the_decks_form_asks_in_a_dialog_first() {
+    fn deleting_a_banlist_in_the_banlists_form_asks_in_a_dialog_first() {
         let mut state = State::default();
         let _ = state.update(Message::BanlistDeleteAsk(Some("My Goat".into())), &ctx());
         assert!(state.confirm_dialog().is_some(), "asked before anything is deleted");
@@ -1340,23 +1193,6 @@ mod tests {
         assert!(matches!(state.escape(), Some(Message::BanlistDeleteAsk(None))));
         let _ = state.update(Message::BanlistDeleteAsk(None), &ctx());
         assert!(state.confirm_dialog().is_none());
-    }
-
-    #[test]
-    fn a_deck_in_the_decks_form_is_renamed_in_its_line_and_deleted_after_a_question() {
-        let mut state = State::default();
-        let _ = state.update(Message::DecksRead(Ok(vec!["Dragons".into()])), &ctx());
-        let _ = state.update(Message::DeckRename(Some("Dragons".into())), &ctx());
-        let _ = state.update(Message::DeckDraft("Red-Eyes".into()), &ctx());
-        assert!(matches!(state.escape(), Some(Message::DeckRename(None))), "Escape takes the rename back first");
-        let _ = state.update(Message::DeckChanged(Err("A deck's name can't hold ?".into())), &ctx());
-        assert_eq!(state.renaming.as_ref().map(|r| r.draft.as_str()), Some("Red-Eyes"), "refused: the field stays as typed");
-        let _ = state.update(Message::DeckDeleteAsk(Some("Dragons".into())), &ctx());
-        assert!(state.confirm_dialog().is_some());
-        assert!(matches!(state.escape(), Some(Message::DeckDeleteAsk(None))));
-        // The deck gone (renamed elsewhere): its field and question go too.
-        let _ = state.update(Message::DecksRead(Ok(vec!["Other".into()])), &ctx());
-        assert!(state.renaming.is_none() && state.confirm_deck.is_none());
     }
 
     #[test]
@@ -1389,26 +1225,6 @@ mod tests {
     }
     fn online() -> Status { Status::Online { online: Some(3), max: None, registration: "invite".into(), news: vec![], ping: std::time::Duration::from_millis(40), clean_game: false, reports: None } }
     fn signed(user: &str, token: Option<&str>) -> SignedIn { SignedIn { user: user.into(), session: [7; 32], device_token: token.map(str::to_owned) } }
-
-    #[test]
-    fn the_decks_form_lists_the_accounts_decks_and_says_why_not() {
-        // Decks… on a signed-in server: the list is read anew each time (Reading your decks… until it comes), and a
-        // refusal (no player yet, a sign-in that ended) is a sentence under it.
-        let mut state = tab(online(), None);
-        let key = state.servers[0].key().to_string();
-        state.signed_in.insert(key, signed("Yugi", None));
-        let _ = state.update(Message::Show(Form::Decks), &ctx());
-        assert_eq!((state.form.clone(), state.decks.clone()), (Form::Decks, None));
-        let _ = state.update(Message::DecksRead(Ok(vec!["Starter Deck".into(), "Dragons".into()])), &ctx());
-        assert_eq!(state.decks.as_deref(), Some(&["Starter Deck".to_owned(), "Dragons".to_owned()][..]));
-        let _ = state.update(Message::DecksRead(Err("Make your player in the game first (Select Player), then try again.".into())), &ctx());
-        // Said in the decks part, not as the form's note (which the banlists' results use).
-        assert_eq!((state.decks.as_deref(), state.decks_note.as_deref(), state.note.as_deref()), (Some(&[][..]), Some("Make your player in the game first (Select Player), then try again."), None));
-        let _ = state.update(Message::DeckImported(Ok(Some(yo3_desktop::notifications::Told { sentence: "Imported \"Dragons (2)\" for Yugi: 40 + 0 + 0 cards. 1 card left out.".into(), details: Some("Link Monsters, which the game can't show: 1 card".into()) }))), &ctx());
-        assert!(!state.busy && state.note.as_deref().is_some_and(|n| n.starts_with("Imported")));
-        assert!(state.take_note().is_some_and(|(_, details)| details.is_some_and(|d| d.starts_with("Link Monsters"))), "what was left out goes with it, behind Show more");
-        assert!(matches!(state.escape(), Some(Message::Show(Form::SignIn))), "Escape goes back");
-    }
 
     #[test]
     fn a_long_server_name_never_hides_its_state_in_the_picker() {

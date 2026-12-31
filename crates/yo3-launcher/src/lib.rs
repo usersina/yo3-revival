@@ -14,6 +14,8 @@ pub mod attach;
 pub mod runtime;
 pub mod art;
 pub mod decks;
+pub mod desk;
+pub mod edopro;
 pub mod added;
 pub mod resolution;
 pub mod direct;
@@ -124,8 +126,10 @@ pub fn game_data_id(server_id: &str, key: &str) -> String {
 pub struct Proxy { pub ports: Ports, pub cookie: Token, pub server_id: String, tasks: Vec<JoinHandle<()>>,
     session: tokio::sync::watch::Sender<Option<Outcome>>, sign_outs: std::sync::Arc<tokio::sync::Notify>,
     typed: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<direct::Typed>>>, form_again: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    index: LocalIndex, content: tokio::sync::watch::Sender<Option<Content>> }
+    index: LocalIndex, content: tokio::sync::watch::Sender<Option<Content>>, desk: DeskFolder }
 
+/// Where Edit Deck's Import and Export read and write `.ydk` files (desk.rs).
+type DeskFolder = std::sync::Arc<std::sync::Mutex<Option<edopro::Folder>>>;
 /// The game's own patch index (`yo3.idx` beside `yo3.exe`), the only answer the game's patch check ever gets.
 type LocalIndex = std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>;
 /// The patch index's path under the launch cookie (the connection DLL maps the game's request to it, tools/mod/auth.c).
@@ -158,6 +162,8 @@ impl Proxy {
     }
     /// The folders a game opened directly asks for ([`CONTENT_PATH`]), once they are ready (#133).
     pub fn content(&self, content: Content) { self.content.send_replace(Some(content)); }
+    /// The player's `.ydk` files, for Edit Deck's Import and Export (#154): found again at each request until set.
+    pub fn desk(&self, folder: edopro::Folder) { *self.desk.lock().unwrap() = Some(folder); }
     /// Signalled when the game's Delete Login Data asks to forget this device's sign-in (tools/mod/signout.h).
     pub fn sign_outs(&self) -> std::sync::Arc<tokio::sync::Notify> { self.sign_outs.clone() }
     /// What the player typed in the game's own login form (#34), once: the DLL hands it over when the game connects to
@@ -254,8 +260,9 @@ impl Proxy {
         let form_again = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let index = LocalIndex::default();
         let content = tokio::sync::watch::Sender::new(None);
+        let desk = DeskFolder::default();
         let control = Control { sign_outs: sign_outs.clone(), typed: typed_tx, outcome: active.clone(), form_again: form_again.clone(), index: index.clone(),
-            content: content.clone() };
+            content: content.clone(), desk: desk.clone(), http: ports.http };
         tasks.push(tokio::spawn(async move {
             while let Ok((local, _)) = http.accept().await {
                 let endpoint = endpoint.clone();
@@ -264,7 +271,7 @@ impl Proxy {
                 tokio::spawn(async move { let _ = relay_http(local, &endpoint, active, &cookie, &control).await; });
             }
         }));
-        Ok(Self { ports, cookie, server_id, tasks, session: active, sign_outs, typed: std::sync::Mutex::new(Some(typed_rx)), form_again, index, content })
+        Ok(Self { ports, cookie, server_id, tasks, session: active, sign_outs, typed: std::sync::Mutex::new(Some(typed_rx)), form_again, index, content, desk })
     }
 
     pub fn environment(&self) -> Vec<(&'static str, String)> {
@@ -478,7 +485,7 @@ impl Content {
 #[derive(Clone)]
 struct Control { sign_outs: std::sync::Arc<tokio::sync::Notify>, typed: tokio::sync::mpsc::UnboundedSender<direct::Typed>,
     outcome: tokio::sync::watch::Sender<Option<Outcome>>, form_again: std::sync::Arc<std::sync::atomic::AtomicBool>, index: LocalIndex,
-    content: tokio::sync::watch::Sender<Option<Content>> }
+    content: tokio::sync::watch::Sender<Option<Content>>, desk: DeskFolder, http: u16 }
 
 /// The most of a server's web page the proxy hands the browser.
 const WEB_PAGE_MAX: u64 = 1 << 20;
@@ -575,6 +582,20 @@ async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio
             None => "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
         };
         local.write_all(reply.as_bytes()).await?;
+        return Ok(local.shutdown().await?)
+    }
+    if let Some(asked) = path.strip_prefix("decks/") {
+        let folder = control.desk.lock().unwrap().clone().unwrap_or_else(|| edopro::folder(None));
+        let session = match *active.borrow_and_update() { Some(Outcome::Session(session)) => Some(session), _ => None };
+        let answer = match session {
+            Some(session) => {
+                let cookie = hex(cookie);
+                desk::answer(asked, &folder, |request| async move { endpoint.decks(&session, &request).await }, || decks::fetch_decks(control.http, &cookie)).await
+            }
+            None => desk::Answer::no("You aren't signed in to a server."),
+        };
+        let body = answer.body();
+        local.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await?;
         return Ok(local.shutdown().await?)
     }
     if path == SIGN_OUT_PATH {

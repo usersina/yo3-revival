@@ -32,6 +32,7 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 yo3-data.workspace = true
+yo3-proto.workspace = true
 yo3-server.workspace = true
 yo3-skin.workspace = true
 yo3-launcher.workspace = true

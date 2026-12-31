@@ -430,7 +430,7 @@ impl State {
             let action = action.map(|(label, m)| (label, Message::Multi(m)));
             self.notice = Some(Notice { plain: action.is_none(), ..Notice::problem(problem, action) });
         }
-        if let Some((note, details)) = self.multi.take_note() { self.notice = Some(Notice { details, ..Notice::good(note) }) }
+        if let Some(note) = self.multi.take_note() { self.notice = Some(Notice::good(note)) }
         if let Some(trouble) = self.multi.take_trouble() { self.notice = Some(Notice { plain: true, ..Notice::problem(trouble, None) }) }
     }
 

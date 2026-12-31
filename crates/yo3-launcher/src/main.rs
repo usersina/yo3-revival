@@ -166,6 +166,7 @@ async fn run(args: Args, log: yo3_tunnel::diagnostics::Session) -> anyhow::Resul
     if let Some(key) = &args.data_key { proxy.server_id = yo3_launcher::game_data_id(&proxy.server_id, key); log.line("This game keeps its own game data folder") }
     // The game's patch check gets the game's own index on every Play, never a server's (security review, #39).
     if let Some(dir) = &args.game_dir { proxy.local_index_from(dir) }
+    proxy.desk(yo3_launcher::edopro::folder(args.profile.as_deref()));
     if let Some(pid) = args.attach_game {
         let request = yo3_launcher::attach::Attachment { pid, game: game.unwrap(),
             ready: args.ready_file.context("Direct game attachment requires a private ready file")?,

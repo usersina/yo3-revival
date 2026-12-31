@@ -268,11 +268,23 @@ pub fn note_agreed(folder: &Path, body: &str) {
 /// Whether the game can keep `name` as a file name (a deck's or a player's), the connection DLL's rule
 /// (`yo3_starter_safe_name`, tools/mod/starter-policy.h): 1 to 64 bytes, no control or `\/:*?"<>|`, no trailing dot or
 /// space, not a device name.
-pub fn safe_name(name: &str) -> bool {
-    let base = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
-    !name.is_empty() && name.len() <= 64 && !name.ends_with(['.', ' '])
-        && !name.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
-        && !["CON", "PRN", "AUX", "NUL"].contains(&base.as_str())
+pub fn safe_name(name: &str) -> bool { yo3_proto::deck_name::fits_a_file(name) }
+
+/// A deck of the server's list (`/web/decks`) as the game's own file, with the fields the game writes.
+fn deck_file(name: &str, deck: &serde_json::Value) -> Vec<u8> {
+    let protector = deck["protector"].as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
+    let message = Message::deck().with("deck_name", Value::text(name)).with("discription", Value::text(""))
+        .with("card_protector", Value::U32(protector)).with("main", Value::u16_be_array(&server_rows(deck, "main")))
+        .with("extra", Value::u16_be_array(&server_rows(deck, "extra"))).with("side", Value::u16_be_array(&server_rows(deck, "side")));
+    frame(&message.encode())
+}
+
+/// The game's file of `player`'s deck `name`, from the server's list `body`.
+pub fn one_file(body: &str, player: &str, name: &str) -> Option<Vec<u8>> {
+    let json: serde_json::Value = serde_json::from_str(body).ok()?;
+    let player = json["players"].as_array()?.iter().find(|p| p["name"] == player)?;
+    let deck = player["decks"].as_array()?.iter().find(|d| d["name"] == name)?;
+    Some(deck_file(name, deck))
 }
 
 /// Writes, in `folder` (the game's `Yu-Gi-Oh! ONLINE 3` folder), each deck the server keeps (`body`, `/web/decks`:
@@ -334,11 +346,7 @@ pub fn write_missing(folder: &Path, body: &str) -> Written {
                 out.failed.push(format!("{name}'s deck \"{deck_name}\": not a name the game can keep as a file"));
                 continue;
             }
-            let protector = deck["protector"].as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
-            let message = Message::deck().with("deck_name", Value::text(deck_name)).with("discription", Value::text(""))
-                .with("card_protector", Value::U32(protector)).with("main", Value::u16_be_array(&main))
-                .with("extra", Value::u16_be_array(&extra)).with("side", Value::u16_be_array(&side));
-            let written = std::fs::create_dir_all(&decks).and_then(|()| write_atomic(&target, &frame(&message.encode())));
+            let written = std::fs::create_dir_all(&decks).and_then(|()| write_atomic(&target, &deck_file(deck_name, deck)));
             match written {
                 Ok(()) if newer => out.updated += 1,
                 Ok(()) => out.written += 1,

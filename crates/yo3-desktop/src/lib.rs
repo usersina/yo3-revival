@@ -32,7 +32,6 @@ pub mod words;
 pub mod hosting;
 pub mod pictures;
 pub mod anime_cards;
-pub mod edopro;
 pub mod news;
 pub mod notifications;
 pub mod pointer;
@@ -467,50 +466,19 @@ impl Backend {
         let live = self.live(settings).context("Start your server first.")?;
         api::call(&live, &op).map_err(anyhow::Error::msg)
     }
-    /// An operation on your own server: asked of the running server, else done in its stopped data folder (under its lock
-    /// when it changes something).
-    fn own_server(&self, settings: &Settings, op: &Op) -> anyhow::Result<Value> {
-        if let Some(live) = self.live(settings) { return api::call(&live, op).map_err(anyhow::Error::msg) }
-        let data = self.data_dir(settings);
-        let game = PathBuf::from(&settings.game_dir);
-        let _lock = if op.changes() { Some(yo3_server::store::lock(&data)?) } else { None };
-        if op.changes() { yo3_server::store::initialize(&data)?; yo3_server::store::interrupt_effects(&data)?; }
-        let directory = yo3_server::accounts::Directory::open(vec![], &data.join("accounts.json"))?;
-        let live = yo3_server::settings::Live::open(Some(&data.join("settings.json")), self.server_banlists(settings))?;
-        let offline = api::Api::new(Arc::new(Mutex::new(directory)), Arc::new(live), op.changes().then(|| data.clone()), game, "offline");
-        if op.changes() { offline.apply_request(op, "Desktop", "offline", None, &yo3_server::logins::new_token()) } else { offline.apply(op, "Desktop") }
-            .map_err(anyhow::Error::msg)
+    /// The EDOPro folder Edit Deck's Import and Export use in the game, and whether the player chose it (Settings → Game).
+    pub fn edopro(&self) -> (yo3_launcher::edopro::Folder, bool) {
+        let profile = self.root.join("profiles/profile.json");
+        (yo3_launcher::edopro::folder(Some(&profile)), profile.with_file_name(yo3_launcher::edopro::FOLDER_FILE).is_file())
     }
-    /// Your player's decks on your own server (Settings → Singleplayer → Your data → EDOPro decks), by name.
-    pub fn decks(&self, settings: &Settings) -> anyhow::Result<Vec<String>> {
-        let read = self.own_server(settings, &Op::Decks { player: Some(settings.player_name.clone()) })?;
-        Ok(read["decks"].as_array().into_iter().flatten().filter_map(|d| d["name"].as_str().map(str::to_owned)).collect())
-    }
-    /// An EDOPro deck file (`.ydk`) kept as one of your player's decks on your own server: the server's
-    /// sentence, and what was left out and why.
-    pub fn import_deck(&self, settings: &Settings, file: &Path) -> anyhow::Result<notifications::Told> {
-        let text = std::fs::read_to_string(file).with_context(|| format!("{}", file.display()))?;
-        let name = file.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let done = self.own_server(settings, &Op::ImportDeck { player: Some(settings.player_name.clone()), name, ydk: text })?;
-        Ok(notifications::Told::of(&done, "Imported."))
-    }
-    /// One of your player's decks on your own server written as an EDOPro deck file (`.ydk`): the server's sentence.
-    pub fn export_deck(&self, settings: &Settings, deck: &str, file: &Path) -> anyhow::Result<String> {
-        let done = self.own_server(settings, &Op::ExportDeck { player: Some(settings.player_name.clone()), deck: deck.to_owned() })?;
-        std::fs::write(file, done["ydk"].as_str().unwrap_or_default()).with_context(|| format!("{}", file.display()))?;
-        let exported = done["message"].as_str().unwrap_or("Exported.");
-        Ok(edopro::too_old_for(file, &done).map_or_else(|| exported.to_owned(), |more| format!("{exported} {more}")))
-    }
-    /// One of your player's decks on your own server renamed (the game's local file follows at the next PLAY, on every PC
-    /// the player uses): the server's sentence.
-    pub fn rename_deck(&self, settings: &Settings, deck: &str, name: &str) -> anyhow::Result<String> {
-        let done = self.own_server(settings, &Op::RenameDeck { player: Some(settings.player_name.clone()), deck: deck.to_owned(), name: name.to_owned() })?;
-        Ok(done["message"].as_str().unwrap_or("Renamed.").to_owned())
-    }
-    /// One of your player's decks on your own server deleted (its local file too, at the next PLAY): the server's sentence.
-    pub fn delete_deck(&self, settings: &Settings, deck: &str) -> anyhow::Result<String> {
-        let done = self.own_server(settings, &Op::DeleteDeck { player: Some(settings.player_name.clone()), deck: deck.to_owned() })?;
-        Ok(done["message"].as_str().unwrap_or("Deleted.").to_owned())
+    /// The player's choice of it, kept beside the profiles, where every helper reads it; None finds it by itself again.
+    pub fn set_edopro(&self, folder: Option<&Path>) -> anyhow::Result<yo3_launcher::edopro::Folder> {
+        let file = self.root.join("profiles").join(yo3_launcher::edopro::FOLDER_FILE);
+        match folder {
+            Some(folder) => std::fs::write(&file, folder.display().to_string())?,
+            None => if let Err(e) = std::fs::remove_file(&file) && e.kind() != std::io::ErrorKind::NotFound { return Err(e.into()) },
+        }
+        Ok(self.edopro().0)
     }
     /// Your account's own banlists on your own server (#77, Settings → Singleplayer → Your data → Banlists): a
     /// `player_banlists::operate` request, through the running server, else on its stopped data folder.
