@@ -276,7 +276,14 @@ listener.onMouseUp = function () {
         return;
     }
     GD.call("playSE", ["SE_CURSOR"]);
-    askLobby();
+    if (_root.yo3Room != undefined) {
+        askLobby(); // back to the lobby one is in
+        return;
+    }
+    // Others' open tag duels first, when there are any to join: a lobby of one's own would hide them.
+    enterWanted = true;
+    askedAt = getTimer();
+    ask("list");
 };
 Mouse.addListener(listener);
 // The DLL's answer to YO3TagHall.
@@ -450,6 +457,7 @@ function restoreTiles() {
 var room = undefined;
 var lobbyWanted = false;
 var browseWanted = false;
+var enterWanted = false;
 var heard = false;
 var helloAt = -99999;
 var askedAt = undefined;
@@ -474,7 +482,12 @@ function news(text) {
     heard = true;
     if (kind[0] == "room") {
         askedAt = undefined;
+        // Another lobby than before: joined from the list, which lies over one's own.
+        if (_root.yo3Room.split("|")[1] != kind[1]) {
+            closeTables(true);
+        }
         _root.yo3Room = text;
+        enterWanted = false;
         if (team != undefined) {
             team.yo3Room(text);
         } else if (kind[2] != "duel") {
@@ -495,6 +508,15 @@ function news(text) {
         invite = undefined;
         closeInvite();
     } else if (kind[0] == "list") {
+        if (enterWanted) {
+            enterWanted = false;
+            askedAt = undefined;
+            if (text.indexOf("|join|") < 0 && text.indexOf("|invited|") < 0) {
+                askLobby();
+            } else {
+                browseWanted = true;
+            }
+        }
         drawTables(text);
     } else if (kind[0] == "out") {
         outText = kind[1];
@@ -538,6 +560,7 @@ function lobbyFrame() {
     }
     if (askedAt != undefined && getTimer() - askedAt > 5000) {
         askedAt = undefined;
+        enterWanted = false;
         GD.call("setHelpText", ["The server didn't answer. Try again in a moment."]);
     }
     if (saidAt != undefined && getTimer() - saidAt > 6000) {
@@ -550,8 +573,15 @@ function lobbyFrame() {
     if (outText != undefined && usable()) {
         showOut();
     }
-    if (invite != undefined && !inviteShown && (usable() || _root.yo3TeamOpen == true && _root.yo3SoonOpen != true && map.enabled != false)) {
+    // Over one's own lobby too, where the Duel Menu opens as well.
+    var overTeam = _root.yo3TeamOpen == true && _root.yo3SoonOpen != true && map.enabled != false;
+    if (invite != undefined && !inviteShown && (usable() || overTeam)) {
         showInvite();
+        return;
+    }
+    if (browseWanted && overTeam) {
+        browseWanted = false;
+        openTables();
     }
     if (!usable()) {
         return;
@@ -646,12 +676,17 @@ function openTables() {
     var off = 0;
     // No wider: the side window (to x 248) lies over the map and all on it.
     var bh = TABLE_ROWS * TABLE_H;
-    var note = mapDialog("yo3Tables", "Tag Duel", 500, bh, [{label: "New tag duel", w: 130, help: "Make a tag duel that anyone can join.", act: function () {
-        GD.call("playSE", ["SE_DECIDE"]);
-        closeTables(true);
-        ask("new|1");
-        askedAt = getTimer();
-    }}, {label: "Close", act: closeTables}], closeTables);
+    var make = function (words) {
+        return function () {
+            GD.call("playSE", ["SE_DECIDE"]);
+            closeTables(true);
+            ask(words);
+            askedAt = getTimer();
+        };
+    };
+    var note = mapDialog("yo3Tables", "Tag Duel", 500, bh, [{label: "New tag duel", w: 130, help: "Make a tag duel that anyone can join.", act: make("new|1")},
+        {label: "Invite only", w: 130, help: "Make a tag duel for those you invite, or against the computer.", act: make("new|0")},
+        {label: "Close", act: closeTables}], closeTables);
     for (var i = 0; i < TABLE_ROWS; i++) {
         stripe(note, i, TABLE_H);
     }

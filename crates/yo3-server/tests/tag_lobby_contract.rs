@@ -262,6 +262,31 @@ fn an_open_lobby_stays_listed_while_its_host_edits_a_deck() {
     assert_eq!(line_up(&mut c[2]), "0? - 2 -");
 }
 
+/// Players' reports (2026-12-31): a friend in a lobby of their own (the hall's tile, or back from a duel with the computer)
+/// found no way to an open tag duel, and "New tag duel" gave a host their old lobby still closed.
+#[test]
+fn someone_in_a_lobby_of_their_own_finds_and_joins_an_open_one() {
+    let (_server, mut c) = open_lobby(0);
+    let id = lobby(&mut c[0]).id().to_string();
+    ask(&mut c[2], "new|0");
+    assert!(ask(&mut c[2], "list")[0].contains(&format!("table|{id}|Duelist 0|1|join|")));
+    let told = ask(&mut c[2], &format!("join|{id}"));
+    assert_eq!(Lobby::read(told.last().unwrap()).id(), id, "the room is the last they hear, after their own one's end");
+    assert_eq!(line_up(&mut c[0]), "0 - 2 -");
+}
+
+#[test]
+fn a_new_open_tag_duel_opens_the_lobby_one_leads_already() {
+    let (_server, mut c) = table();
+    ask(&mut c[0], "new|0");
+    assert_eq!(ask(&mut c[2], "list")[0].lines().count(), 1);
+    ask(&mut c[0], "new|1");
+    assert_eq!(ask(&mut c[2], "list")[0].lines().count(), 2);
+    // The other way round it stays as it is: the hall's tile only goes back to it.
+    ask(&mut c[0], "new|0");
+    assert_eq!(ask(&mut c[2], "list")[0].lines().count(), 2);
+}
+
 /// Live 2026-12-24: two strangers joined while the host duelled the computers, took their seats and led the lobby.
 #[test]
 fn nobody_joins_a_lobby_whose_people_duel_its_computers() {

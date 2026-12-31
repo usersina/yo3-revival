@@ -261,7 +261,8 @@ impl Hub {
 }
 
 impl FrontSession {
-    /// The player's own lobby, unless they are in one; `team`: with the team the Tag Duel Hall last had.
+    /// The player's own lobby, unless they are in one, which is opened to all if that is asked and they lead it; `team`:
+    /// with the team the Tag Duel Hall last had.
     fn tag_new(&mut self, open: bool, team: bool) {
         let (me, name) = (self.player().player_id, self.player().name.clone());
         let world = self.world.clone();
@@ -278,6 +279,8 @@ impl FrontSession {
             if let Some(c) = world.tag_choices.locked().get(self.account.user_id).filter(|_| team) {
                 for (seat, id) in [(1, c.partner), (2, c.leader), (3, c.leader_partner)] { room.npcs[seat] = npc(&world, id); }
             }
+        } else if open && let Some(at) = hub.tag_room(me) && hub.tag_rooms.all[at].host == me {
+            hub.tag_rooms.all[at].open = true;
         }
         if let Some(at) = hub.tag_here(me, lp) { hub.push_lobby(at) }
     }
