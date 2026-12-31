@@ -1560,6 +1560,32 @@ duel lobby): the movie loads the kit into `_root.yo3Kit.kit` and the button appe
 `YO3PresentCards` and `YO3PresentSend`. Two things about text: a field finds only the fonts of the movie its clip was made in, so the
 screen's clips are made inside the kit's movie (which imports `$DefaultFont`), and a field typed into drops its format, given back at each change.
 
+### Import, Export and Rename in Edit Deck
+
+`tools/mod/deck-desk.h` with the movie `flash/deck-desk` (#154). The editor is `DeckEditTest` (vtable `0x7A4EBC`,
+destructor `0x43EF70`; its FxDelegateHandler at `+0x2C`, Accept `0x43F190` at `0x7A4F0C`), the Trunk beside it
+`KabanSelect` (`0x7A6074`; Accept `0x4636D0` at `0x7A60B8`). Our movie is loaded in the Trunk's, which draws over the deck's.
+
+| Where | What |
+| --- | --- |
+| editor `+0x5C`/`+0x60` | the deck list, `0x40` an entry: name `+0`, comment `+0x1C`, on the server `+0x38` |
+| editor `+0xBA` | the open deck has unsaved changes |
+| editor `+0xE8`, its `+0x41` | the deck's movie, whether it takes input (0 under a dialog) |
+| editor `+0xF0` | the open dialog of the game's |
+| editor `+0x158`, its `+0x1C` | the open deck's model, its name |
+| `0x443850` | ReadDeckTest: opens `NAME.y3d` |
+| `0x43DAB0`, `0x43DCD0` | a name into the deck list, out of it (EBX the editor) |
+| `0x52F240`, `0x52F0C0` | the file manager (`0x82D2C8`) reads the player's deck folder again (its `+0x1000F8` set first), deletes a deck from the store and the disk |
+| `0x43D730` | Save's check of a typed name (ECX the string, AL 1 when changed): ours instead, `deck-name.h` |
+| `0x468810` | isH600: the application's `+0xBC`, method `+0xD0`, height at `+4` |
+
+The movie asks (`YO3Desk(what, value)`), a thread asks the launcher (`decks/…` on the loopback HTTP), and the movie polls
+for the answer, which is applied on the game's thread: a slow server never stops the game. An import is saved by the
+server, written as the local `.y3d`, then listed and opened by the game's own functions; an answer that comes after the
+editor closed is left for the next start. In the 1024×600 frame the chat's tabs lie over y 545, where the buttons are, so
+they go in the Side heading. A text that starts with `$` is looked up as one of the game's own by number: a deck's name
+can't start with it.
+
 ### Types the game never had
 
 Illusion, Creator God and Wyrm (2026-12-07), and Yokai (unreleased) share the same extension hooks (`tools/mod/new-types.h`, rules in `new-types-logic.h`, tested by

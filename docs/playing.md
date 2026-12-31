@@ -161,24 +161,35 @@ or limits (Heavy Storm, Premature Burial...): edit them, or choose a list that a
 computer. When no deck of yours can be used ("There are no valid Decks available."), the box says what is wrong with your
 newest one; `!deck` in the chat window lists them all.
 
-**EDOPro decks.** Desktop imports an EDOPro deck file (`.ydk`) into your decks and exports yours for EDOPro: Settings →
-Singleplayer → Your data → EDOPro decks for your own server, **Decks…** under your User ID on a Multiplayer server
-([launcher](launcher.md#several-games-at-once)). The deck is in Load Deck the next time the game lists your decks, up to
-fifty decks. Cards the server doesn't have are left out and named with why: Link, Xyz and Pendulum Monsters, which the
-game can't show, or cards printed after the game that this server hasn't added (**Show more** on the
-notification lists them by reason and by Main, Extra and Side Deck). Another version of a card the game has (Pre-Errata,
-Manga, Goat) comes as the game's own. Every card of the game and every added card has its EDOPro passcode, so a deck goes
-out and comes back card for card (but Konami's five prize cards nobody has effects for). EDOPro leaves out cards it doesn't
-know yet without a word: save the deck into EDOPro's `deck` folder and Desktop names any your EDOPro is too old for. Update
-EDOPro to get them. Cards you don't hold are named too. The same list renames a deck (the pencil) or deletes it (the bin): the game shows the change
-from your next PLAY, on every PC you play on.
+**EDOPro decks.** Edit Deck has three buttons under your deck: **Import**, **Export** and **Rename**.
+
+- **Import** lists the `.ydk` files in your EDOPro's `deck` folder (type to search), or takes a `ydke://` link you copied
+  (**Paste link**). The deck opens straight away and is in Load Deck, on every PC you play on. With changes you haven't
+  saved, the game asks first.
+- **Export** saves the open deck to that folder; **Copy link** copies its `ydke://` link. When the folder has another deck
+  of that name, you choose: **Keep both** or **Replace**.
+- **Rename** gives the open deck another name. Delete is in Load Deck and Save, as before.
+
+The folder is found by itself; choose another in the launcher (Settings → Game → EDOPro folder).
+
+Any name works: characters a file can't have become spaces, a long name is cut to 32 characters, and a taken one gets
+"(2)". Cards the server doesn't have are left out, and **Details** names them with why: Link, Xyz and Pendulum Monsters,
+which the game can't show, or cards printed after the game that this server hasn't added. Cards you don't hold stay in the
+deck, crossed out, and a deck that can't duel yet says why. A deck over 60 Main, 15 Extra or 15 Side cards is refused.
+Another version of a card the game has (Pre-Errata, Manga, Goat) comes as the game's own. Every card of the game and every
+added card has its EDOPro passcode, so a deck goes out and comes back card for card (but Konami's five prize cards nobody
+has effects for). EDOPro leaves out cards it doesn't know yet without a word, so Export names any your EDOPro is too old for:
+update EDOPro to get them.
+
+The server keeps fifty decks for you. With fifty, Import asks you to delete one first; saving another keeps it, and the
+chat names the oldest, which is then on this PC only.
 
 **Your own banlists.** Desktop imports an EDOPro banlist (`lflist.conf`, the format sites such as format libraries
 share: Goat, Edison...) as one of your own, up to 3 on a server: Settings → Singleplayer → Your data → Your banlists for your
-own server, **Decks…** under your User ID on a Multiplayer server. Every player there can pick it: it is in Edit Deck →
+own server, **Banlists…** under your User ID on a Multiplayer server. Every player there can pick it: it is in Edit Deck →
 Change Regulations from the game's next start, for duels against the computer and the rooms you host. In Desktop's
 Settings, **N banlists** shows yours: the download button writes one back for EDOPro and the bin deletes it (players who
-picked it are back on the host's banlist); **Decks…** has the same buttons.
+picked it are back on the host's banlist); **Banlists…** has the same buttons.
 
 **Two accounts on one PC.** Your launcher can run a second game as another account
 ([Play as another account](launcher.md#several-games-at-once)), for example to duel a friend who plays on the same computer.

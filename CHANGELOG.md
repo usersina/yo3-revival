@@ -15,6 +15,14 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Import, Export and Rename are in Edit Deck now.** Import lists the decks of your EDOPro (with a search) or takes a copied
+  `ydke://` link, and the deck opens at once. Export saves the open deck for EDOPro or copies its link. The launcher's deck
+  lists are gone; Settings → Game has the EDOPro folder, found by itself. Your banlists stay in the launcher.
+- **Any deck name works.** Characters a file can't have become spaces, long names are cut, a taken name gets "(2)": when
+  importing, renaming and saving alike.
+- **Importing a deck with a very long name twice no longer freezes the server.**
+- **An imported deck that can't duel says why at once**, and a deck too big for the game is refused instead of cut.
+- **Saving more than fifty decks tells you** which one the server no longer keeps, in the chat.
 - **No more crash when you press OK quickly on Select Deck** as a tag duel against the computer starts. The game closed if
   you pressed it before it was pressed for you.
 - **Select Deck no longer flashes by as a tag duel starts.** You chose your deck in the lobby, so the game goes straight to
