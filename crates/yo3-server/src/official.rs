@@ -519,6 +519,23 @@ impl Official {
     }
 }
 
+impl Official {
+    /// The events with `player`'s standings under the name `name`; none when nothing changes.
+    pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
+        if !self.events.iter().any(|e| e.entry(player).is_some_and(|s| s.name != name)) { return None }
+        let mut next = self.clone();
+        next.events.iter_mut().flat_map(|e| &mut e.entries).filter(|s| s.player_id == player).for_each(|s| s.name = name.into());
+        Some(next)
+    }
+
+    /// Saves a name [`Official::renamed`] changed.
+    pub(crate) fn persist_name(&self, player: u32, name: &str) -> io::Result<()> {
+        let Some(dir) = self.dir.as_ref().filter(|d| d.join("server.db").is_file()) else { return Ok(()) };
+        crate::store::hold(dir)?.execute("UPDATE official_scores SET name=?2 WHERE player_id=?1", rusqlite::params![player, name]).map_err(crate::store::sql)?;
+        Ok(())
+    }
+}
+
 /// Deletes the standings of `players` from `dir`'s database (a deleted account's).
 pub fn forget(dir: &Path, players: &[u32]) -> io::Result<usize> {
     if !dir.join("server.db").is_file() { return Ok(0) }

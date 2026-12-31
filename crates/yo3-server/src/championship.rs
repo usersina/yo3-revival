@@ -343,6 +343,46 @@ impl Championships {
     }
 }
 
+impl Championship {
+    /// Gives `player` the name `name` among the entrants, the finalists and in the kept bracket. Whether that changed anything.
+    fn rename(&mut self, player: u32, name: &str) -> bool {
+        let mut changed = false;
+        for p in self.entrants.iter_mut().chain(&mut self.winner).chain(&mut self.second).filter(|p| p.0 == player && p.1 != name) {
+            p.1 = name.into();
+            changed = true;
+        }
+        if let Some(mut bracket) = self.bracket.as_ref().and_then(crate::events::Event::from_json) && bracket.rename(player, name) {
+            self.bracket = Some(bracket.to_json());
+            changed = true;
+        }
+        changed
+    }
+}
+
+impl Championships {
+    /// The Championships with `player` under the name `name`; none when nothing changes.
+    pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
+        let mut next = self.clone();
+        let changed = next.list.iter_mut().fold(false, |changed, c| c.rename(player, name) || changed);
+        changed.then_some(next)
+    }
+
+    /// Saves a name [`Championships::renamed`] changed.
+    pub(crate) fn persist_name(&self, player: u32, name: &str) -> io::Result<()> {
+        let Some(dir) = self.dir.as_ref().filter(|d| d.join("server.db").is_file()) else { return Ok(()) };
+        let conn = crate::store::hold(dir)?;
+        let run = |sql: &str| conn.execute(sql, rusqlite::params![player, name]).map_err(crate::store::sql);
+        run("UPDATE championship_entries SET name=?2 WHERE player_id=?1")?;
+        run("UPDATE championships SET winner_name=?2 WHERE winner_id=?1")?;
+        run("UPDATE championships SET second_name=?2 WHERE second_id=?1")?;
+        for c in &self.list {
+            let Some(bracket) = &c.bracket else { continue };
+            conn.execute("UPDATE championships SET bracket=?2 WHERE id=?1", rusqlite::params![c.id, bracket.to_string()]).map_err(crate::store::sql)?;
+        }
+        Ok(())
+    }
+}
+
 /// Deletes `players`' entries from `dir`'s database (a deleted account's).
 pub fn forget(dir: &Path, players: &[u32]) -> io::Result<usize> {
     if !dir.join("server.db").is_file() { return Ok(0) }

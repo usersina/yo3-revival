@@ -168,6 +168,10 @@ fn operation(command: &Admin) -> anyhow::Result<Option<Op>> {
             anyhow::ensure!(*yes, "delete-account deletes {who:?} and everything kept for it for good: add --yes to go on");
             Op::DeleteAccount { who: who.clone() }
         }
+        Admin::DeletePlayer { player, yes, .. } => {
+            anyhow::ensure!(*yes, "delete-player deletes {player:?} and everything kept for them for good: add --yes to go on");
+            Op::DeletePlayer { player: player.clone() }
+        }
         Admin::Maintenance { minutes, message, off, .. } => Op::Maintenance { minutes: *minutes, message: message.clone(), off: *off },
     }))
 }
@@ -240,7 +244,7 @@ fn admin(a: &Args, command: Admin, game_dir: PathBuf) -> anyhow::Result<()> {
         anyhow::ensure!(a.advertise.is_some(), "pass --advertise ADDRESS: the address friends reach this server at (an IP or a name in its certificate)");
     }
     let mut result = if let Admin::Backup { request_id, .. } | Admin::GiveBp { request_id, .. } | Admin::AddCode { request_id, .. } | Admin::RemoveCode { request_id, .. } | Admin::Invite { request_id, .. }
-        | Admin::DeleteAccount { request_id, .. } | Admin::Kick { request_id, .. } | Admin::Ban { request_id, .. } | Admin::Restrict { request_id, .. } | Admin::Lift { request_id, .. }
+        | Admin::DeleteAccount { request_id, .. } | Admin::DeletePlayer { request_id, .. } | Admin::Kick { request_id, .. } | Admin::Ban { request_id, .. } | Admin::Restrict { request_id, .. } | Admin::Lift { request_id, .. }
         | Admin::Mute { request_id, .. } | Admin::Unmute { request_id, .. } | Admin::SignOut { request_id, .. }
         | Admin::Set { request_id, .. } | Admin::Reset { request_id, .. } | Admin::Maintenance { request_id, .. }
         | Admin::GiveCards { request_id, .. } | Admin::UnlockCards { request_id, .. } | Admin::ImportDeck { request_id, .. } | Admin::RenameDeck { request_id, .. } | Admin::DeleteDeck { request_id, .. } | Admin::TagCard { request_id, .. } | Admin::GiveRecipe { request_id, .. } | Admin::GrantTitle { request_id, .. }

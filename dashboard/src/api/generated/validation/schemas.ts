@@ -862,6 +862,52 @@ export const DeleteAccountResponse = zod.object({
 export type DeleteAccountResponse = zod.input<typeof DeleteAccountResponse>;
 export type DeleteAccountResponseOutput = zod.output<typeof DeleteAccountResponse>;
 
+export const deletePlayerRequestConfirmPlayerIdMin = 0;
+export const deletePlayerRequestConfirmPlayerIdMax = 4294967295;
+
+export const deletePlayerRequestPlayerIdMin = 0;
+export const deletePlayerRequestPlayerIdMax = 4294967295;
+
+export const deletePlayerRequestUserIdMin = 0;
+export const deletePlayerRequestUserIdMax = 4294967295;
+
+
+
+export const DeletePlayerRequest = zod.object({
+  "confirm_player_id": zod.int().min(deletePlayerRequestConfirmPlayerIdMin).max(deletePlayerRequestConfirmPlayerIdMax).describe('Must match player_id. The dashboard asks the administrator to type this player number.'),
+  "player_id": zod.int().min(deletePlayerRequestPlayerIdMin).max(deletePlayerRequestPlayerIdMax),
+  "user_id": zod.int().min(deletePlayerRequestUserIdMin).max(deletePlayerRequestUserIdMax)
+});
+
+export type DeletePlayerRequest = zod.input<typeof DeletePlayerRequest>;
+export type DeletePlayerRequestOutput = zod.output<typeof DeletePlayerRequest>;
+
+export const deletePlayerResultPlayerIdMin = 0;
+export const deletePlayerResultPlayerIdMax = 4294967295;
+
+export const deletePlayerResultUserIdMin = 0;
+export const deletePlayerResultUserIdMax = 4294967295;
+
+
+
+export const DeletePlayerResult = zod.object({
+  "message": zod.string(),
+  "player_id": zod.int().min(deletePlayerResultPlayerIdMin).max(deletePlayerResultPlayerIdMax),
+  "request_id": zod.string(),
+  "user_id": zod.int().min(deletePlayerResultUserIdMin).max(deletePlayerResultUserIdMax)
+});
+
+export type DeletePlayerResult = zod.input<typeof DeletePlayerResult>;
+export type DeletePlayerResultOutput = zod.output<typeof DeletePlayerResult>;
+
+export const DeletePlayerResponse = zod.object({
+  "disconnect": zod.union([EffectState.describe('Null: the account\'s game was left alone (none running, or another of its players is playing).'),zod.null()]).optional(),
+  "result": DeletePlayerResult
+});
+
+export type DeletePlayerResponse = zod.input<typeof DeletePlayerResponse>;
+export type DeletePlayerResponseOutput = zod.output<typeof DeletePlayerResponse>;
+
 export const downloadBackupRequestNameMax = 96;
 
 
@@ -2354,6 +2400,42 @@ export const ManageAccountKey415Response = ApiError
 export const ManageAccountKey500Response = ApiError
 
 export const ManageAccountKey503Response = ApiError
+
+
+export const deletePlayerHeaderIdempotencyKeyMin = 16;
+export const deletePlayerHeaderIdempotencyKeyMax = 128;
+
+
+export const deletePlayerHeaderIdempotencyKeyRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const DeletePlayerHeader = zod.object({
+  "Idempotency-Key": zod.string().min(deletePlayerHeaderIdempotencyKeyMin).max(deletePlayerHeaderIdempotencyKeyMax).regex(deletePlayerHeaderIdempotencyKeyRegExp).describe('Retain this ID and input on retry. A retry observes the original saved outcome.')
+})
+
+export const DeletePlayerBody = DeletePlayerRequest
+
+export const DeletePlayer200Response = DeletePlayerResponse
+
+export const DeletePlayer400Response = ApiError
+
+export const DeletePlayer401Response = ApiError
+
+export const DeletePlayer403Response = ApiError
+
+export const DeletePlayer404Response = ApiError
+
+export const DeletePlayer405Response = ApiError
+
+export const DeletePlayer409Response = ApiError
+
+export const DeletePlayer413Response = ApiError
+
+export const DeletePlayer415Response = ApiError
+
+export const DeletePlayer500Response = ApiError
+
+export const DeletePlayer503Response = ApiError
 
 
 export const getAccountPathUserIdMin = 0;

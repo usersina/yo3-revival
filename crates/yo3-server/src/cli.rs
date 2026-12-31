@@ -464,6 +464,9 @@ pub enum Admin {
     /// duel logs, its User ID, password and devices; its game is disconnected. The audit log keeps only who deleted which
     /// User ID and when. Backups still hold it until they are replaced. Needs --yes.
     DeleteAccount { who: String, #[arg(long)] yes: bool, #[arg(long)] request_id: Option<String> },
+    /// Delete PLAYER for good (an admin's): their cards, decks, mail, friends, team, records and duel logs. Their account
+    /// and its other players stay; an account's last player can't be deleted. A game they play is disconnected. Needs --yes.
+    DeletePlayer { player: String, #[arg(long)] yes: bool, #[arg(long)] request_id: Option<String> },
     /// Plan maintenance in --in MINUTES (0: now): the game counts down with --message, then only admins and moderators
     /// stay, duels end and sign-ins wait; --off calls it off.
     Maintenance {

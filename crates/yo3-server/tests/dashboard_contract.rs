@@ -40,6 +40,7 @@ fn committed_openapi_matches_the_router_without_starting_a_server() {
         ("/panel/api/v1/settings", "post", "changeSettings"),
         ("/panel/api/v1/moderation", "post", "moderateAccount"),
         ("/panel/api/v1/accounts/delete", "post", "deleteAccount"),
+        ("/panel/api/v1/accounts/players/delete", "post", "deletePlayer"),
         ("/panel/api/v1/server", "get", "getServerStatus"),
         ("/panel/api/v1/audit", "get", "getAuditHistory"),
         ("/panel/api/v1/logs", "get", "getServerLogs"),
@@ -73,7 +74,7 @@ fn committed_openapi_matches_the_router_without_starting_a_server() {
         ("/panel/api/v1/news/history", "get", "getNewsHistory"),
         ("/panel/api/v1/news/preview", "post", "previewNews"),
     ];
-    assert_eq!(paths.len(), 53);
+    assert_eq!(paths.len(), 54);
     for (path, method, id) in expected {
         let op = &generated["paths"][path][method];
         assert_eq!(op["operationId"], id);
@@ -694,6 +695,33 @@ async fn account_deletion_is_admin_only_confirmed_idempotent_and_removes_current
     assert_eq!(b.call("POST",path,request).await.body,first.body,"retry resolves even after account is gone");
     assert_eq!(b.call("POST",path,json!({"user_id":pegasus,"confirm_user_id":pegasus})).await.status,409);
     let text=first.body.to_string();for secret in ["Yugi","password","recovery","device_token"] {assert!(!text.contains(secret),"{text}");}
+}
+
+#[tokio::test]
+async fn deleting_a_player_is_admin_only_confirmed_and_keeps_the_account() {
+    let mut b = Browser::new("player-deletion-api").await;
+    b.sign_in("Pegasus").await;
+    let accounts = b.call("GET", "/panel/api/v1/accounts", json!(null)).await.body;
+    let yugi = accounts["accounts"].as_array().unwrap().iter().find(|a| a["login"] == "Yugi").unwrap()["user_id"].as_u64().unwrap();
+    let account = format!("/panel/api/v1/accounts/{yugi}");
+    for name in ["Yami", "Mokuba"] {
+        let body = json!({ "kind": "add_player", "user_id": yugi, "name": name }).to_string();
+        let made = b.raw("POST", "/panel/api/v1/accounts/edit", &body, &format!("Idempotency-Key: contract-add-player-{name}\r\n")).await;
+        assert_eq!(made.status, 200, "{}", made.body);
+    }
+    let players = b.call("GET", &account, json!(null)).await.body["players"].clone();
+    let players = players.as_array().unwrap();
+    let last = players.last().unwrap()["player_id"].as_u64().unwrap();
+    let path = "/panel/api/v1/accounts/players/delete";
+    let request = json!({ "user_id": yugi, "player_id": last, "confirm_player_id": last });
+    assert_eq!(b.call("POST", path, json!({ "user_id": yugi, "player_id": last, "confirm_player_id": 0 })).await.status, 400);
+    let done = b.call("POST", path, request.clone()).await;
+    assert_eq!(done.status, 200, "{}", done.body);
+    let left = b.call("GET", &account, json!(null)).await;
+    assert_eq!((left.status, left.body["players"].as_array().unwrap().len()), (200, players.len() - 1));
+    assert_eq!(b.call("POST", path, request.clone()).await.body, done.body, "a retry answers as the first time");
+    b.sign_in("Croquet").await;
+    assert_eq!(b.call("POST", path, request).await.status, 403, "a moderator");
 }
 
 #[tokio::test]

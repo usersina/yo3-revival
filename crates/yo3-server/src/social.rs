@@ -87,6 +87,14 @@ impl Social {
         }
     }
 
+    /// The names with `player` as `name`; none when nothing changes.
+    pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
+        self.names.get(&player).filter(|n| *n != name)?;
+        let mut next = self.clone();
+        next.names.insert(player, name.into());
+        Some(next)
+    }
+
     pub fn name(&self, player_id: u32) -> String {
         self.names.get(&player_id).cloned().unwrap_or_default()
     }

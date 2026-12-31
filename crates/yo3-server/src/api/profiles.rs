@@ -185,6 +185,8 @@ impl Api {
     fn edit_profile(&self, input: Input, id: &str, actor: Actor<'_>, origin: &str) -> Result<AccountEditResult, MutationError> {
         validate_id(id)?;
         let operation = input.operation();
+        // A rename changes the names the hub keeps too. Hub first, as everywhere, and both held through publication.
+        let hub = self.hub.as_ref().filter(|_| operation == "rename").map(|h| h.locked());
         let mut d = self.accounts.locked();
         let identity = actor.resolve(&d, if operation == "rename" { Role::Moderator } else { Role::Admin })?;
         let fingerprint = fingerprint(&input)?;
@@ -229,12 +231,20 @@ impl Api {
         let label = d.login_by_id(user).map_or_else(|| format!("#{user}"), |l| l.user.clone());
         let row = AuditRow { at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true), actor: identity.by, origin: origin.into(),
             op: operation.clone(), target, before, after, detail: Some(json!({ "who": label, "user_id": user, "player_id": player_id, "request_id": id })) };
-        let receipt = Receipt { operation, input: fingerprint, result: json!(result) };
+        let receipt = Receipt { operation: operation.clone(), input: fingerprint, result: json!(result) };
+        // A stopped server's saved names, read under the accounts' lock (as a deletion does).
+        let stored = match (&hub, &self.data_dir) {
+            (None, Some(dir)) if operation == "rename" => Some(std::sync::Mutex::new(crate::front::Hub::deletion_data(dir).map_err(MutationError::persistence)?)),
+            _ => None,
+        };
+        let mut hub = hub.or_else(|| stored.as_ref().map(|h| h.locked()));
+        let renaming = hub.as_ref().zip(player_id).and_then(|(h, id)| h.prepare_rename(id, &next.player(id)?.name));
         match &self.data_dir {
-            Some(dir) => store::together(dir, || { next.persist()?; store::audit(dir, &row)?; store::put_receipt(dir, &identity.scope, id, &receipt) }).map_err(MutationError::persistence)?,
+            Some(dir) => store::together(dir, || { next.persist()?; if let (Some(r), Some(h)) = (&renaming, &hub) { r.persist(h)?; } store::audit(dir, &row)?; store::put_receipt(dir, &identity.scope, id, &receipt) }).map_err(MutationError::persistence)?,
             None => { self.memory.locked().push(row); self.receipts.locked().insert((identity.scope, id.into()), receipt); }
         }
         *d = next;
+        if let (Some(hub), Some(renaming)) = (hub.as_mut(), renaming) { hub.publish_rename(renaming); }
         Ok(result)
     }
 }

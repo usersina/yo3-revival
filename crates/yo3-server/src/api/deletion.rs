@@ -33,6 +33,17 @@ impl Api {
             Some(EffectState::Completed)=>" Its sessions were ended.",Some(_)=>" Disconnect outcome unknown; inspect current sessions.",None=>"",
         }));Ok(value)
     }
+    /// Ends an account's sessions after a committed deletion, and records that it happened.
+    pub(super) fn end_sessions(&self,user:u32,scope:&str,id:&str) {
+        self.sessions.as_ref().expect("sessions present").locked().logout_user(user);
+        match &self.data_dir {
+            Some(dir)=>if let Err(e)=store::complete_effect(dir,scope,id){tracing::error!("Deletion disconnect outcome not recorded: {e}; do not replay it");},
+            None=> {
+                self.effects.locked().insert((scope.into(),id.into()),EffectState::Completed);
+                for row in self.memory.locked().iter_mut(){if row.detail.as_ref().is_some_and(|v|v["receipt_actor"]==scope && v["request_id"]==id){row.detail.as_mut().unwrap()["disconnect"]=json!(EffectState::Completed);}}
+            }
+        }
+    }
     fn delete(&self,input:Input,id:&str,actor:Actor<'_>,origin:&str)->Result<(DeleteAccountResponse,String),MutationError> {
         validate_id(id)?;
         // Same lock order as duel payments: Hub -> accounts -> database. Keep both through publication.
@@ -83,16 +94,7 @@ impl Api {
         }
         *d=next;
         if let (Some(hub),Some(cleanup))=(hub.as_mut(),cleanup){hub.publish_account_deletion(cleanup);}
-        if disconnect {
-            self.sessions.as_ref().expect("sessions present").locked().logout_user(user);
-            match &self.data_dir {
-                Some(dir)=>if let Err(e)=store::complete_effect(dir,&identity.scope,id){tracing::error!("Deletion disconnect outcome not recorded: {e}; do not replay it");},
-                None=> {
-                    self.effects.locked().insert((identity.scope.clone(),id.into()),EffectState::Completed);
-                    for row in self.memory.locked().iter_mut(){if row.detail.as_ref().is_some_and(|v|v["receipt_actor"]==identity.scope && v["request_id"]==id){row.detail.as_mut().unwrap()["disconnect"]=json!(EffectState::Completed);}}
-                }
-            }
-        }
+        if disconnect {self.end_sessions(user,&identity.scope,id);}
         Ok((DeleteAccountResponse{result,disconnect:self.disconnect_state(&identity.scope,id)?},label))
     }
 }

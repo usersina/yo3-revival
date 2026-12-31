@@ -781,15 +781,24 @@ impl Directory {
     /// Deletes a player of account `user_id` (Select Player's 0x1F4B), whose slot is then free. An account keeps at
     /// least one player.
     pub fn delete_player(&mut self, user_id: u32, player_id: u32) -> Result<(), String> {
-        self.atomic(|d| {
-            let Some(a) = d.account_mut_where(|a| a.user_id == user_id) else { return Err(format!("no account {user_id}")) };
-            let Some(at) = a.players.iter().position(|p| p.player_id == player_id) else { return Err(format!("no player {player_id}")) };
-            if a.players.len() == 1 {
-                return Err("an account keeps at least one player".into());
-            }
-            a.players.remove(at);
-            Ok(())
-        })
+        self.atomic(|d| d.remove_player(user_id, player_id))
+    }
+
+    fn remove_player(&mut self, user_id: u32, player_id: u32) -> Result<(), String> {
+        let Some(a) = self.account_mut_where(|a| a.user_id == user_id) else { return Err(format!("no account {user_id}")) };
+        let Some(at) = a.players.iter().position(|p| p.player_id == player_id) else { return Err(format!("no player {player_id}")) };
+        if a.players.len() == 1 {
+            return Err("an account keeps at least one player".into());
+        }
+        a.players.remove(at);
+        Ok(())
+    }
+
+    /// The accounts without the player, not saved yet: staff's deletion commits them with everything else kept for them.
+    pub(crate) fn prepare_delete_player(&self, user_id: u32, player_id: u32) -> Result<Self, String> {
+        let mut next = self.clone();
+        next.remove_player(user_id, player_id)?;
+        Ok(next)
     }
 
     /// Deletes account `user_id` (`delete-account`): its entry with its key, its User ID, password, recovery code and
@@ -1182,7 +1191,12 @@ impl Directory {
     }
 }
 
-/// The first slot of the Select Player screen no player has.
+/// Gives `player` the name `name` in a list of players kept as (id, name).
+pub(crate) fn rename_in<'a>(pairs: impl IntoIterator<Item = &'a mut (u32, String)>, player: u32, name: &str) {
+    pairs.into_iter().filter(|p| p.0 == player).for_each(|p| p.1 = name.into());
+}
+
+/// A player name as kept, or why it can't be one.
 fn checked_name(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
@@ -1197,6 +1211,7 @@ fn reserved(name: &str) -> bool {
     name.trim().eq_ignore_ascii_case("server")
 }
 
+/// The first slot of the Select Player screen no player has.
 fn free_slot(players: &[Player]) -> Option<u32> {
     (0..MAX_PLAYERS as u32).find(|i| players.iter().all(|p| p.index != *i))
 }

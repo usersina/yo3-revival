@@ -1242,6 +1242,24 @@ impl AccountCleanup {
     }
 }
 
+/// A player's new name in everything the hub keeps names in, staged: only what the name changes.
+pub(crate) struct Renaming {
+    player: u32, name: String, social: Option<Social>, mail: Option<Mailbox>, teams: Option<Teams>, rentals: Option<crate::rental::Rentals>,
+    events: Option<Vec<crate::events::Event>>, official: Option<crate::official::Official>, championships: Option<crate::championship::Championships>,
+}
+impl Renaming {
+    pub(crate) fn persist(&self, hub: &Hub) -> std::io::Result<()> {
+        if let Some(s) = &self.social { s.persist()? }
+        if let Some(m) = &self.mail { m.persist()? }
+        if let Some(t) = &self.teams { t.persist()? }
+        if let Some(r) = &self.rentals { r.persist()? }
+        if let Some(e) = &self.events { hub.persist_events(e)? }
+        if let Some(o) = &self.official { o.persist_name(self.player, &self.name)? }
+        if let Some(c) = &self.championships { c.persist_name(self.player, &self.name)? }
+        Ok(())
+    }
+}
+
 /// 0x251F's error codes for a friend request (0x4A522E): "This player cannot receive another request.", " The
 /// opponent has left the lobby."; 0 is "A transmission error has occurred.".
 const REQUEST_WAITING: u32 = 106;
@@ -1558,6 +1576,11 @@ impl Hub {
     /// `finish_duel`, counting nothing when `uncounted` says why (a debug duel, #104): no record, BP, title, recipe or
     /// score; the player is told the reason.
     pub fn finish_duel_unless(&mut self, ended: &Ended, uncounted: Option<&str>) -> Option<String> {
+        // Nothing is kept for a player deleted while they dueled: their game is being disconnected.
+        if self.deleted(ended.player_id) {
+            if self.matches.get(&ended.duel_id).is_some_and(|m| m.cpu && m.players[0] == ended.player_id) { self.matches.remove(&ended.duel_id); }
+            return None;
+        }
         // Fair play (#64): a duel between linked accounts (one device or address) is played, but pays no BP and counts
         // no record, title or rating.
         let reason = if !ended.npc && self.linked(ended.player_id, ended.opponent) { Some(LINKED_DUEL) } else { uncounted };
@@ -1986,6 +2009,7 @@ impl Hub {
         let record = self.record(player);
         let online = Online { player_id: player.player_id, name: player.name.clone(), level: player.level, room: None, outbox, record, lang, host };
         self.online.insert(self.next_id, online);
+        self.correct_name(player.player_id, &player.name);
         self.social.seen(player.player_id, &player.name);
         self.tell_friends(player.player_id);
         self.next_id
@@ -3284,6 +3308,45 @@ impl Hub {
         Ok(hub)
     }
 
+    /// Stages `player`'s new name in everything that keeps one; none when nothing does under another name.
+    pub(crate) fn prepare_rename(&self, player: u32, name: &str) -> Option<Renaming> {
+        let mut events = self.events.clone();
+        let renamed = events.iter_mut().fold(false, |changed, e| e.rename(player, name) || changed);
+        let next = Renaming { player, name: name.into(), social: self.social.renamed(player, name), mail: self.mail.renamed(player, name),
+            teams: self.teams.renamed(player, name), rentals: self.rentals.renamed(player, name), events: renamed.then_some(events),
+            official: self.official.renamed(player, name), championships: self.championships.renamed(player, name) };
+        let changes = next.social.is_some() || next.mail.is_some() || next.teams.is_some() || next.rentals.is_some() || next.events.is_some()
+            || next.official.is_some() || next.championships.is_some();
+        changes.then_some(next)
+    }
+
+    /// Installs a committed new name.
+    pub(crate) fn publish_rename(&mut self, next: Renaming) {
+        if let Some(s) = next.social { self.social = s }
+        if let Some(m) = next.mail { self.mail = m }
+        if let Some(t) = next.teams { self.teams = t }
+        if let Some(r) = next.rentals { self.rentals = r }
+        if let Some(e) = next.events { self.events = e }
+        if let Some(o) = next.official { self.official = o }
+        if let Some(c) = next.championships { self.championships = c }
+    }
+
+    /// A player signs in as `name`: what still names them otherwise is corrected (a game running through a rename goes on
+    /// under its old name, and may found a team or enter an event with it).
+    fn correct_name(&mut self, player: u32, name: &str) {
+        let Some(next) = self.prepare_rename(player, name) else { return };
+        let dir = self.records_file.as_deref().and_then(std::path::Path::parent).unwrap_or(std::path::Path::new(""));
+        match crate::store::together(dir, || next.persist(self)) {
+            Ok(()) => self.publish_rename(next),
+            Err(e) => tracing::warn!("player {player}'s new name not saved everywhere: {e}"),
+        }
+    }
+
+    /// Whether staff deleted this player (their duel may still be ending).
+    fn deleted(&self, player_id: u32) -> bool {
+        self.directory.as_ref().is_some_and(|d| d.locked().player(player_id).is_none())
+    }
+
     /// Stage domain cleanup without saves, pushes or changes to the live Hub.
     pub(crate) fn prepare_account_deletion(&self, players: &[u32]) -> AccountCleanup {
         let (teams, departures) = self.teams.prepare_forget(players);
@@ -4230,6 +4293,8 @@ impl FrontSession {
             0x1F4A => self.create_player(msg),
             0x1F4B => self.delete_player(msg),
             0x1F4C => {
+                // As the accounts keep them now: staff may have renamed or deleted one since the game listed them.
+                self.refresh_players();
                 self.selected = self.find_player(msg);
                 self.starter_pending = self.selected.is_some();
                 if self.selected.is_none() {

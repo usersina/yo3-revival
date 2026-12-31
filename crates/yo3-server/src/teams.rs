@@ -133,6 +133,15 @@ impl Teams {
         (next, departures)
     }
 
+    /// The teams with `player` under the name `name`; none when nothing changes.
+    pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
+        let stale = |m: &Member| m.id == player && m.name != name;
+        if !self.teams.values().flat_map(|t| &t.members).any(stale) { return None }
+        let mut next = self.clone();
+        next.teams.values_mut().flat_map(|t| &mut t.members).filter(|m| m.id == player).for_each(|m| m.name = name.into());
+        Some(next)
+    }
+
     /// The team a player is in.
     pub fn of(&self, player_id: u32) -> Option<&Team> {
         self.teams.values().find(|t| t.member(player_id).is_some())

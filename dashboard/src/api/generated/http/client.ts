@@ -64,6 +64,9 @@ import type {
   DeleteAccountHeaders,
   DeleteAccountRequest,
   DeleteAccountResponse,
+  DeletePlayerHeaders,
+  DeletePlayerRequest,
+  DeletePlayerResponse,
   DownloadBackupHeaders,
   DownloadBackupRequest,
   EditAccountHeaders,
@@ -629,6 +632,75 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getManageAccountKeyMutationOptions(options), queryClient);
+    }
+
+export const getDeletePlayerUrl = () => {
+
+
+
+
+  return `/panel/api/v1/accounts/players/delete`
+}
+
+export const deletePlayer = async (deletePlayerRequest: DeletePlayerRequest,
+    headers: DeletePlayerHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<DeletePlayerResponse> => {
+
+  return apiFetch<DeletePlayerResponse>(getDeletePlayerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(deletePlayerRequest)
+  }
+);}
+
+
+
+
+
+export const getDeletePlayerMutationKey = () => ['deletePlayer'] as const;
+
+export const getDeletePlayerMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlayer>>, TError,DeletePlayerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePlayer>>, TError,DeletePlayerMutationVariables, TContext> => {
+
+const mutationKey = getDeletePlayerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePlayer>>, DeletePlayerMutationVariables> = (props) => {
+          const {data,headers} = props ?? {};
+
+          return  deletePlayer(data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePlayerMutationResult = NonNullable<Awaited<ReturnType<typeof deletePlayer>>>
+    export type DeletePlayerMutationBody = DeletePlayerRequest
+    export type DeletePlayerMutationError = ErrorType<ApiError>
+    export type DeletePlayerMutationVariables = {data: DeletePlayerRequest;headers: DeletePlayerHeaders}
+
+    export const useDeletePlayer = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlayer>>, TError,DeletePlayerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePlayer>>,
+        TError,
+        DeletePlayerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeletePlayerMutationOptions(options), queryClient);
     }
 
 export const getGetAccountUrl = (userId: number,) => {

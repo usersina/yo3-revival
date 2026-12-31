@@ -14,6 +14,7 @@ use crate::{api::{give_bp::GiveBpByIdRequest, Api, GiveBpResult, MutationError, 
     logins::Role, panel::{self, Panel, Viewer}};
 use crate::api::moderation::{ModerationRequest,ModerationResponse};
 use crate::api::deletion::{DeleteAccountRequest,DeleteAccountResponse};
+use crate::api::player_deletion::{DeletePlayerRequest, DeletePlayerResponse};
 use crate::api::server::{StopRequest,StopResponse,ServerOverview};
 use crate::api::news::{NewsHistory, NewsHistoryQuery, NewsPreview, NewsPreviewRequest};
 use crate::api::observability::{AuditQuery,AuditPage,LogsQuery,LogPage};
@@ -178,7 +179,7 @@ fn documented_routes() -> OpenApiRouter<Dashboard> {
         .routes(routes!(start_enrollment)).routes(routes!(confirm_enrollment)).routes(routes!(step_up)).routes(routes!(regenerate_recovery_codes))
         .routes(routes!(accounts)).routes(routes!(give_bp)).routes(routes!(list_bp_codes))
         .routes(routes!(create_bp_code)).routes(routes!(remove_bp_code)).routes(routes!(list_invites)).routes(routes!(create_invite))
-        .routes(routes!(get_account)).routes(routes!(edit_account)).routes(routes!(country_choices)).routes(routes!(issue_account_code)).routes(routes!(key_account)).routes(routes!(give_gift)).routes(routes!(card_unlock, unlock_all_cards)).routes(routes!(gift_choices)).routes(routes!(card_image)).routes(routes!(moderate)).routes(routes!(delete_account)).routes(routes!(server_status)).routes(routes!(audit_history)).routes(routes!(news_history)).routes(routes!(preview_news).layer(DefaultBodyLimit::max(256 * 1024))).routes(routes!(server_logs)).routes(routes!(backups)).routes(routes!(create_backup)).routes(routes!(download_backup)).routes(routes!(stop_server)).routes(routes!(live_settings)).routes(routes!(change_settings).layer(DefaultBodyLimit::max(256 * 1024))).routes(routes!(list_reports)).routes(routes!(handle_report)).routes(routes!(list_problem_reports)).routes(routes!(get_problem_report)).routes(routes!(banlist_choices)).routes(routes!(set_banlist)).routes(routes!(list_events)).routes(routes!(create_event)).routes(routes!(edit_event)).routes(routes!(cancel_event)).routes(routes!(list_championships)).routes(routes!(create_championship)).routes(routes!(edit_championship)).routes(routes!(cancel_championship))
+        .routes(routes!(get_account)).routes(routes!(edit_account)).routes(routes!(country_choices)).routes(routes!(issue_account_code)).routes(routes!(key_account)).routes(routes!(give_gift)).routes(routes!(card_unlock, unlock_all_cards)).routes(routes!(gift_choices)).routes(routes!(card_image)).routes(routes!(moderate)).routes(routes!(delete_account)).routes(routes!(delete_player)).routes(routes!(server_status)).routes(routes!(audit_history)).routes(routes!(news_history)).routes(routes!(preview_news).layer(DefaultBodyLimit::max(256 * 1024))).routes(routes!(server_logs)).routes(routes!(backups)).routes(routes!(create_backup)).routes(routes!(download_backup)).routes(routes!(stop_server)).routes(routes!(live_settings)).routes(routes!(change_settings).layer(DefaultBodyLimit::max(256 * 1024))).routes(routes!(list_reports)).routes(routes!(handle_report)).routes(routes!(list_problem_reports)).routes(routes!(get_problem_report)).routes(routes!(banlist_choices)).routes(routes!(set_banlist)).routes(routes!(list_events)).routes(routes!(create_event)).routes(routes!(edit_event)).routes(routes!(cancel_event)).routes(routes!(list_championships)).routes(routes!(create_championship)).routes(routes!(edit_championship)).routes(routes!(cancel_championship))
         .routes(routes!(read_provider)).routes(routes!(change_provider)).routes(routes!(provider_models)).routes(routes!(test_provider)).routes(routes!(list_npcs))
 }
 
@@ -794,6 +795,24 @@ async fn delete_account(State(state): State<Dashboard>, Extension(viewer): Exten
     sensitive(&viewer)?;
     let id = one(&headers, "idempotency-key").unwrap_or_default().to_string();
     tokio::task::spawn_blocking(move || state.api.delete_account(&request, &id, viewer.actor(), "dashboard"))
+        .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The result could not be confirmed. Retry with the same request ID."))?
+        .map(Json).map_err(Into::into)
+}
+
+#[utoipa::path(post, path = "/panel/api/v1/accounts/players/delete", operation_id = "deletePlayer", tag = "Accounts",
+    security(("staffSession" = [], "csrfToken" = [])), request_body = DeletePlayerRequest,
+    params(("Idempotency-Key" = String, Header, min_length = 16, max_length = 128, pattern = "^[A-Za-z0-9_-]+$", description = "Retain this ID and input on retry. A retry observes the original saved outcome.")),
+    responses((status = 200, description = "Committed deletion of one player plus current disconnect outcome", body = DeletePlayerResponse),
+        (status = 400, description = "Invalid request, or the account's last player", body = ApiError), (status = 401, description = "Staff sign-in required", body = ApiError), (status = 403, description = "Forbidden", body = ApiError),
+        (status = 404, description = "Account or player not found", body = ApiError), (status = 409, description = "Retry input conflict", body = ApiError), (status = 405, description = "Method not allowed", body = ApiError),
+        (status = 413, description = "Request too large", body = ApiError), (status = 415, description = "JSON required", body = ApiError),
+        (status = 503, description = "Commit could not be confirmed; retry the same request", body = ApiError), (status = 500, description = "Internal error; outcome may be unknown", body = ApiError)))]
+async fn delete_player(State(state): State<Dashboard>, Extension(viewer): Extension<Viewer>, headers: HeaderMap,
+    body: Result<Json<DeletePlayerRequest>, JsonRejection>) -> Result<Json<DeletePlayerResponse>, ApiError> {
+    let Json(request) = body?;
+    sensitive(&viewer)?;
+    let id = one(&headers, "idempotency-key").unwrap_or_default().to_string();
+    tokio::task::spawn_blocking(move || state.api.delete_player(&request, &id, viewer.actor(), "dashboard"))
         .await.map_err(|_| ApiError::new(ApiErrorCode::InternalError, "The result could not be confirmed. Retry with the same request ID."))?
         .map(Json).map_err(Into::into)
 }

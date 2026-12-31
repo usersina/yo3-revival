@@ -95,6 +95,15 @@ impl Mailbox {
         }
     }
 
+    /// The mail with `player`, as sender or recipient, under the name `name`; none when nothing changes.
+    pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
+        let stale = |p: &(u32, String)| p.0 == player && p.1 != name;
+        if !self.waiting.values().flatten().any(|m| stale(&m.from) || stale(&m.to)) { return None }
+        let mut next = self.clone();
+        for m in next.waiting.values_mut().flatten() { crate::accounts::rename_in([&mut m.from, &mut m.to], player, name) }
+        Some(next)
+    }
+
     pub(crate) fn prepare_forget(&self, players: &[u32]) -> Self {
         let mut next = self.clone();
         next.waiting.retain(|to, mail| {

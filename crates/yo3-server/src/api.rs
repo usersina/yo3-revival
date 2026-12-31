@@ -44,6 +44,7 @@ pub mod tags;
 pub mod settings;
 pub mod moderation;
 pub mod deletion;
+pub mod player_deletion;
 pub mod server;
 pub mod news;
 pub mod observability;
@@ -158,6 +159,8 @@ pub enum Op {
     /// Deletes an account (security review #39): its players and everything kept for them, its sign-ins and devices;
     /// its game is disconnected. The audit log keeps only who deleted which User ID and when.
     DeleteAccount { who: String },
+    /// Deletes one player for good, with everything kept for them; their account and its other players stay.
+    DeletePlayer { player: String },
     /// One account in full (#36): its User ID, role, standing, mute, devices, BP, and each player's collection and record.
     Account { who: String },
     /// The database backups, newest first, with their times and sizes.
@@ -232,7 +235,7 @@ pub enum Op {
 
 impl Op {
     /// Operations migrated to a committed change/audit/receipt boundary.
-    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::RenameDeck { .. } | Self::DeleteDeck { .. } | Self::TagCard { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider | Self::SaveProvider { .. } | Self::UseProvider { .. } | Self::DuplicateProvider { .. } | Self::RemoveProvider { .. }) }
+    fn receipted(&self) -> bool { matches!(self, Self::BackUp | Self::Shutdown { .. } | Self::DeleteAccount { .. } | Self::DeletePlayer { .. } | Self::Kick { .. } | Self::Ban { .. } | Self::Restrict { .. } | Self::Lift { .. } | Self::Mute { .. } | Self::Unmute { .. } | Self::SignOut { .. } | Self::Set { .. } | Self::Reset { .. } | Self::Maintenance { .. } | Self::GiveCards { .. } | Self::UnlockCards { .. } | Self::ImportDeck { .. } | Self::RenameDeck { .. } | Self::DeleteDeck { .. } | Self::TagCard { .. } | Self::GiveRecipe { .. } | Self::GrantTitle { .. } | Self::CreateAccount { .. } | Self::Key { .. } | Self::GiveBp { .. } | Self::AddCode { .. } | Self::RemoveCode { .. } | Self::Invite { .. } | Self::AddPlayer { .. } | Self::Rename { .. } | Self::SetCountry { .. } | Self::SetRole { .. } | Self::AddUser { .. } | Self::ResetCode { .. } | Self::SetProvider { .. } | Self::ClearProvider | Self::SaveProvider { .. } | Self::UseProvider { .. } | Self::DuplicateProvider { .. } | Self::RemoveProvider { .. }) }
     /// Its name in the API's path and the audit log.
     pub fn name(&self) -> String {
         serde_json::to_value(self).ok().and_then(|v| v["op"].as_str().map(str::to_owned)).unwrap_or_default()
@@ -264,7 +267,7 @@ impl Op {
             Op::Kick { who } | Op::Ban { who, .. } | Op::Restrict { who, .. } | Op::Lift { who } | Op::Mute { who, .. }
             | Op::Unmute { who } | Op::SignOut { who } | Op::GiveBp { who, .. } | Op::SetCountry { who, .. } | Op::Key { who }
             | Op::AddPlayer { who, .. } | Op::DeleteAccount { who } | Op::SetBanlist { who, .. } => Some(who),
-            Op::GrantTitle { player, .. } | Op::GiveCards { player, .. } | Op::GiveRecipe { player, .. } => Some(player),
+            Op::GrantTitle { player, .. } | Op::GiveCards { player, .. } | Op::GiveRecipe { player, .. } | Op::DeletePlayer { player } => Some(player),
             _ => None,
         }
     }
@@ -274,7 +277,7 @@ impl Op {
         match self {
             Op::AddPlayer { who, .. } | Op::Key { who } | Op::SetCountry { who, .. } | Op::GiveBp { who, .. } => who.clone(),
             Op::Rename { old, .. } => old.clone(),
-            Op::GrantTitle { player, .. } | Op::GiveCards { player, .. } | Op::GiveRecipe { player, .. } => player.clone(),
+            Op::GrantTitle { player, .. } | Op::GiveCards { player, .. } | Op::GiveRecipe { player, .. } | Op::DeletePlayer { player } => player.clone(),
             Op::UnlockCards { player } => player.clone().unwrap_or_else(|| "every player".into()),
             Op::TagCard { player, card, .. } => format!("{} ({card})", player.clone().unwrap_or_else(|| "the first player".into())),
             Op::ImportDeck { player, name, .. } => format!("{} ({name})", player.clone().unwrap_or_else(|| "the first player".into())),
@@ -565,6 +568,7 @@ impl Api {
                 let mut value=json!(r.result);value["stop"]=json!(r.stop);value["stopping"]=json!(true);value
             }),
             Op::DeleteAccount { .. } => self.named_deletion(op, id, actor, origin),
+            Op::DeletePlayer { .. } => self.named_player_deletion(op, id, actor, origin),
             Op::Kick { .. } | Op::Ban { .. } | Op::Restrict { .. } | Op::Lift { .. } | Op::Mute { .. } | Op::Unmute { .. } | Op::SignOut { .. } => self.named_moderation(op, id, actor, origin),
             Op::Set { .. } | Op::Reset { .. } | Op::Maintenance { .. } => self.named_setting(op, id, actor, origin),
             Op::GiveBp { who, amount } => self.give_bp(&GiveBpRequest { who: who.clone(), amount: *amount }, id, actor, origin).map(|r| json!(r)),
@@ -736,7 +740,7 @@ impl Api {
                     "reset_pending": login.as_ref().and_then(|l| l.reset.as_ref()).is_some_and(|(_, until)| *until > now),
                     "linked": linked, "players": players }), None, None))
             }
-            Op::DeleteAccount { .. } => Err("deletion requires the typed mutation boundary".into()),
+            Op::DeleteAccount { .. } | Op::DeletePlayer { .. } => Err("deletion requires the typed mutation boundary".into()),
             Op::Shutdown { .. } => Err("stop requires the typed mutation boundary".into()),
             Op::Settings => Ok((json!({ "message": self.settings.list(), "settings": self.settings.rows() }), None, None)),
             Op::Set { .. } | Op::Reset { .. } | Op::Maintenance { .. } => Err("settings edits require the typed mutation boundary".into()),

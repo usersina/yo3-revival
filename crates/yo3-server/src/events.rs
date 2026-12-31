@@ -94,6 +94,14 @@ impl Event {
         self.slots.iter().chain(&self.entrants).find(|(p, _)| *p == player_id).map(|(_, n)| n.clone()).unwrap_or_default()
     }
 
+    /// Gives `player` the name `name` wherever the event names them. Whether that changed anything.
+    pub fn rename(&mut self, player: u32, name: &str) -> bool {
+        let stale = |p: &(u32, String)| p.0 == player && p.1 != name;
+        if !std::iter::once(&self.host).chain(&self.entrants).chain(&self.slots).any(stale) { return false }
+        crate::accounts::rename_in(std::iter::once(&mut self.host).chain(&mut self.entrants).chain(&mut self.slots), player, name);
+        true
+    }
+
     /// Who sits in the bracket: the entrants while the event is open, then the seats fixed at its start.
     pub fn seats(&self) -> &[(u32, String)] {
         if self.status == OPEN { &self.entrants } else { &self.slots }

@@ -141,6 +141,15 @@ impl Rentals {
         crate::store::write(file, &json!({ "last_id": self.last_id, "rentals": all }))
     }
 
+    /// The rentals with `player`, as lender or borrower, under the name `name`; none when nothing changes.
+    pub(crate) fn renamed(&self, player: u32, name: &str) -> Option<Self> {
+        let stale = |p: &(u32, String)| p.0 == player && p.1 != name;
+        if !self.all.iter().any(|r| stale(&r.lender) || stale(&r.borrower)) { return None }
+        let mut next = self.clone();
+        for r in &mut next.all { crate::accounts::rename_in([&mut r.lender, &mut r.borrower], player, name) }
+        Some(next)
+    }
+
     pub(crate) fn prepare_forget(&self, players: &[u32]) -> Self {
         let mut next = self.clone();
         next.all.retain(|r| !players.contains(&r.lender.0) && !players.contains(&r.borrower.0));
