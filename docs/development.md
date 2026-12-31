@@ -121,16 +121,21 @@ YO3_WINEPREFIX=/tmp/wine-direct YO3_GAME_DIR="$HOME/.wine/drive_c/Program Files 
 ### The real-game checks
 
 The server's tests, the duel check and the self-play never run the game, so a limit of the game itself goes unseen: the
-added cards passed its 8,192 rows in v0.1.64 and players' games closed by themselves until v0.1.72 (#151, #152). Three
-layers cover that now:
+added cards passed its 8,192 rows in v0.1.64 and players' games closed by themselves until v0.1.72 (#151, #152). Nor did
+they play a duel to its end in it, so the connection DLL's own mistakes reached players in v0.1.83 to v0.1.86
+([crash history](client-internals.md#crash-history-and-the-rule-each-one-taught)). These layers cover that now:
 
 | Layer | Where it runs | What it catches |
 | --- | --- | --- |
 | `tools/engine/test_client_limits.py`: our cards and characters against the room the connection DLL makes, read from its sources | CI and `task check -- py`, under a second | content past a [known limit](client-internals.md#what-the-game-holds-a-fixed-number-of) |
-| `task check:game` (`tools/release/game-check.py run`): the DLL's tests, one against `yo3.exe`'s own bytes, and every added card previewed in the real game (`tools/client/card-sweep.py`), about 20 minutes | a development machine: it needs the game, Wine and a private display (`YO3_INSTANCE=b`) | limits nobody knows of yet |
+| `tools/mod/test_kept.py`: every object of the game's the DLL remembers is in `kept.h`, which forgets it as the game deletes it | CI and `task check -- py`, under a second | a pointer kept past its object's life |
+| `task check:game` (`tools/release/game-check.py run`), about 25 minutes, in three parts: | a development machine: it needs the game, Wine, Docker and a private display (`YO3_INSTANCE=b`) | |
+| 1. the DLL's tests (`tools/mod/test-dll.sh`); `test_hook_stack.py` compares every hook and every call into the game with `yo3.exe`'s own bytes | | a hook or call that leaves the stack off |
+| 2. `tools/client/duel-rounds.py`: two tag duels in a row to Next and back, with a start left by the Back arrow, OK pressed at once and clicks while the duel loads, on the DLL **as the release builds it** (`tools/mod/build-ci.sh`) | | what only a played duel shows, and only the release's compiler |
+| 3. `tools/client/card-sweep.py`: every added card previewed, on that same DLL | | limits nobody knows of yet |
 | `tools/release/game-check.py verify`: the record `check:game` writes, `tools/release/game-check.json`, is of these very files | the release job's first step, a second | a release whose cards, characters or DLL changed after the checks |
 
-CI can't run the middle one: the game's files are Konami's and are never in the repository or on the runner. So the
+CI can't run `check:game`: the game's files are Konami's and are never in the repository or on the runner. So the
 record is the gate: commit it with the release, and run the checks again when CI says they are stale.
 
 ### Release CI
@@ -376,6 +381,14 @@ system behaves (making extra objects, swapping who acts, wrapping its calls):
   take children (vtable `+0x38` = `0x403C00`), and a component updates only as a child; adding a child to a
   non-container calls whatever its `+0x38` holds (for DuelCutin, data) and crashes. A vtable found by RTTI can be a
   secondary one: check `+0x38` before calling it.
+- **Remember no object of the game's without `tools/mod/kept.h`.** The game deletes its scenes, movies and windows when it
+  likes, and its allocator hands the same address to the next one, so neither "is it still there" nor "is it the same one"
+  can be read off a pointer. Every file-scope pointer goes in `kept_places`, and is emptied as its object's destructor runs;
+  the class goes in `kept_classes` when it is a new one. `test_kept.py` fails for one that is in neither.
+- **An object of ours in the game's scene leaves with that scene.** The game deletes only what it made itself: give the
+  scene's class a `before` in `kept_classes`.
+- **A call into the game is checked by nobody but us.** Name the receiver's class in `test_hook_stack.py`'s `RECEIVERS`: the
+  test then compares the bytes the call pushes with the bytes the function pops.
 - **Make objects where the game makes its own,** at the same step of its setup and the same way, rather than later.
 - **Change state only for the call that reads it.** Wrap the function that reads the state, put the change in, call
   the original, put everything back. Other code that reads the same data never sees it (the player block's NPC id is

@@ -2046,8 +2046,34 @@ line is a crash only if the game ended after it.
 | (no crash) every click on the map ignored                                                         | `0x2775` answered with `0x2774`, so PresentWindow never closed and the main screen stayed locked                                                                                                                                                                                                                      | A screen that ignores input may be waiting on a reply: `YO3_TRACE_HITS` on its steps shows where                                                                                                                               |
 | Jump to a garbage address as a duel loads, `0x50D539` the nearest game call (2026-12-30, the second or a later duel of a session, v0.1.83 and v0.1.84) | Ours: See Details (`pile-look.h`) kept the last duel's scene until the next one's first update, and a press in between asked the freed scene for its dialog. The mouse reaches the new field first (its handler `0x50B700` is a tail jump from `0x404CF0`, so the DLL's frames don't show in the list). What we keep of a duel is now forgotten as its scene ends (DuelScene vtable slot 8, `0x513E00`; `duel-end.h`): never keep an object of the game's past the call that ends it |
 | Read of `0x15` at `0x40458E` at Next after any duel (2026-12-31, v0.1.85 only; every duel can hit it) | Ours: the hook on the duel scene's end (`0x513E00`, `duel-end.h`) was declared without its stack argument (the parent; the function ends in `ret 4`), so it returned with the stack 4 bytes off and the caller (`0x403CD5`) gave the list's removal (`0x51AFE0`) the wrong node. A dev build did not crash: its compiler made the hook's last call a jump, the release's did not. The argument is passed on; the DLL is built without such jumps everywhere, and `tools/mod/test_hook_stack.py` compares every hook's `ret` with the game function's |
+| Jump to `0x6C6565`, where there is no code, `0x5CB20F` the nearest game call, pressing OK at once on Select Deck in a tag duel against the computer (2026-12-31, up to v0.1.86) | Ours: the hall presses OK for the player 800 ms after the dialog opens (`tag-hall.h`), on a movie it had remembered. A player who pressed first had closed the screen, and the movie was freed. The press now waits for the button to be enabled, and a remembered movie is emptied as the game deletes it | What the DLL remembers of the game's is in `tools/mod/kept.h`, emptied by the object's own destructor ([below](#objects-the-dll-remembers-toolsmodkepth)); `test_kept.py` fails for one that isn't |
+| (no crash) the last start's second opponent stands in later duels' scenes, after leaving Kaiba Corporation by the Back arrow (2026-12-31, up to v0.1.86) | Ours: the partner's model is a component the DLL adds to `SelectNpcScene`, whose destructor (`0x4BD350`) deletes by hand only its own three (`+0x6C`, `+0x74`, `+0x7C`), so ours stayed in the 3D scene | An object of ours leaves with the game's scene it stands in (`tag_partner_stage_gone`) |
 | Write at `0x50E639` on native Windows, closing the window mid-duel with the higher resolution on | At the end of WinMain DuelManager's destructor flags its duel component `[this+0x70]` for removal (`+0x28`), but that component's pool was already decommitted (eax in a `MEM_RESERVE` region; stack back to `0x401E95`). The resolution mode only changed where the component landed; the stock run can get away with it | `tools/mod/teardown.h` (always on): the write happens only while the memory is there (`teardown-guard.h`, `teardown-test.c`). Live: 2 of 2 crashed before, 0 of 2 after. The game's own memory at exit is not ours to trust |
 | (open, not reproduced) Wine's "serious problem" dialog right-clicking a hand card (a Counter Trap) just after closing Your Removed Cards, turn 2 after an 11-link chain (2026-12-06, live check) | Unknown: the run was not traced and the debugger's backtrace was lost. The last packets were the pile's card list, its close (`DLGResult` 0) and a fresh command map with nothing unusual in it. Three repeats under the tracer, with the same clicks, timing and a 12-link chain before them, did not crash Replaying the duel itself with `--duel-replay` (the same deal, chain and turn-2 state) and repeating the clicks with seven different timings did not crash either: the state alone does not bring it back | Run live checks with `--trace`: a one-off crash then leaves its address in `fields.tsv` (`E` line) |
+
+### Objects the DLL remembers (`tools/mod/kept.h`)
+
+A class's vtable slot 0 is its deleting destructor (thiscall, one flags word, `ret 4`), and every deletion of an object with
+one goes through it. The DLL puts a hook there for each class it remembers objects of, and empties every place that holds
+the object before the game's destructor runs. A class derived from it has a slot of its own, so each is listed:
+
+| Class | Vtable | Destructor |
+| --- | --- | --- |
+| Flash movie | `0x760690` | `0x6202D0` |
+| DuelScene | `0x7B338C` | `0x513A90` |
+| DuelCardManager | `0x7B24E8` | `0x4FEA10` |
+| DuelFieldManager | `0x7B309C` | `0x509790` |
+| CutinForNPC | `0x7AF694` | `0x4E3C80` |
+| CutinForAvatar | `0x7AF394` | `0x4E2A60` |
+| SelectNpcScene | `0x7A9884` | `0x4BD330` |
+| ChatWindow | `0x7A48DC` | `0x435580` |
+| LoginWindow | `0x7A684C` | `0x469170` |
+| KabanSelect (the trunk) | `0x7A6074` | `0x463250` |
+| FrontServerConnection | `0x7B1CEC` | `0x4F2340` |
+
+SelectNpcScene deletes only the three models it made. A component is taken out by the scene's `+0x28` (`0x403C50`), which
+deletes it itself when the scene owns its children (`+0x50` nonzero). CutinForNPC's destructor takes its node (`+0x90`) out
+of the 3D scene.
 
 ### The Opponent tab's upkeep and name colour (`tools/mod/npc-chat.h`)
 
