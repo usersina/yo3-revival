@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.86 (2026-12-31)
 
 - **No more crash at Next after a duel.** v0.1.85 could close the game as any duel ended, whether alone, in a tag duel or
   one against two. The duel's result was already saved.
