@@ -3337,7 +3337,7 @@ of `|`-separated words, names cleaned of both separators. The room is the same a
 | --- | --- |
 | `hello`, `here` | the map is up; the lobby is open (every 5 s: 13 s without it is away) |
 | `gone` | one person's duel against three computers starts (the client's own): away at once, but the lobby waits for them however long it takes. A lobby all of whose people are away isn't listed or joined |
-| `list`, `new\|OPEN`, `join\|ROOM`, `leave`, `answer\|yes` or `no` | the open tag duels; a lobby of one's own (`new\|0` with the hall's saved team); in, out; an invitation's answer |
+| `list`, `new\|OPEN`, `join\|ROOM`, `leave`, `answer\|yes` or `no` | the open tag duels, which the hall's tile and the Duel Menu show even to someone in a lobby of their own; a lobby of one's own (`new\|0` with the hall's saved team; for its host already, `new\|1` opens the one they lead); in, out; an invitation's answer |
 | `sit\|SEAT`, `swap\|yes` or `no` | take an empty or a computer's seat, or ask its person to swap (again: take it back); the answer |
 | `deck\|DECK`, `ready\|0` or `1\|DECK` | the deck chosen; ready with it (checked against the lobby's banlist) |
 | `arrived` | this game takes the match (a start) |

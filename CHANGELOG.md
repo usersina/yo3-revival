@@ -13,6 +13,15 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **No more crash at Next after a duel.** v0.1.85 could close the game as any duel ended, whether alone, in a tag duel or
+  one against two. The duel's result was already saved.
+- **Open tag duels show up for your friends.** Someone who was already in a lobby of their own (after a duel, or by clicking
+  the Tag Duel hexagon) saw "1 open" but could not get to it without an invitation. The hexagon and Duel → Tag Duel now show
+  the list first, with **Join**, and making a new tag duel opens the lobby you already lead.
+- **A tag duel no longer shows characters of the one before**: portraits, rock-paper-scissors and the cut-ins.
+
 ## v0.1.85 (2026-12-30)
 
 - **No more crash when you click while a duel loads.** From the second duel of a session on, a click before the field was ready

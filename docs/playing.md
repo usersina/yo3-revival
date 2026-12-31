@@ -394,7 +394,8 @@ Two teams share a field and Life Points, and partners take turns with their own 
 a person or a computer, and one duelist can take on two: whoever is alone starts with twice the Life Points.
 
 **Open the lobby** with the **Tag Duel** hexagon at the top right of the map, or with the menu bar's **Duel** button, then
-**Tag Duel**, which also lists the open tag duels you can join, each with its duelists, turn time and banlist. The player list and the chat fold to their tabs while the
+**Tag Duel**. When there are open tag duels you can join, both list them first, each with its duelists, turn time and
+banlist; **New tag duel** makes one everyone sees there, **Invite only** one only the players you invite can join. The player list and the chat fold to their tabs while the
 lobby is open: click a tab's window button to open them over it. They open again when the duel begins (in a 1024x600 window
 the chat stays folded, off your hand).
 
