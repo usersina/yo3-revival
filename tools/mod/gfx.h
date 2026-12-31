@@ -10,15 +10,16 @@
  * +8 the value. */
 typedef struct { void *iface; DWORD type; union { double number; const char *text; void *data; BYTE flag; } v; } GfxValue;
 _Static_assert(sizeof(GfxValue)==16,"GFxValue is 16 bytes");
-/* GFxMovie's SetVariable (+0x40, as the game's own `_root.canbtn.disabled`) and GetVariable (+0x44, `_root.xpos`); the
+/* A movie of ours to talk to may be gone (kept.h clears it then): each of the three calls below does nothing without one.
+ * GFxMovie's SetVariable (+0x40, as the game's own `_root.canbtn.disabled`) and GetVariable (+0x44, `_root.xpos`); the
  * movie root's Invoke 0x5CB1B0 (name, args, count), as FxDelegate's `call` and `respond`. */
 static int gfx_set(void *movie,const char *path,GfxValue value) {
-    return ((char (__attribute__((thiscall)) *)(void *,const char *,const GfxValue *,int))(*(DWORD **)movie)[0x40/4])
+    return movie && ((char (__attribute__((thiscall)) *)(void *,const char *,const GfxValue *,int))(*(DWORD **)movie)[0x40/4])
         (movie,path,&value,0)!=0;
 }
 static int gfx_get(void *movie,const char *path,GfxValue *out) {
     memset(out,0,sizeof *out);
-    return ((char (__attribute__((thiscall)) *)(void *,GfxValue *,const char *))(*(DWORD **)movie)[0x44/4])(movie,out,path)!=0;
+    return movie && ((char (__attribute__((thiscall)) *)(void *,GfxValue *,const char *))(*(DWORD **)movie)[0x44/4])(movie,out,path)!=0;
 }
 static void gfx_release(GfxValue *value) {
     if(value->type & 0x40)
@@ -26,7 +27,7 @@ static void gfx_release(GfxValue *value) {
     memset(value,0,sizeof *value);
 }
 static int gfx_invoke(void *movie,const char *name,const GfxValue *args,unsigned count) {
-    return ((char (__attribute__((thiscall)) *)(void *,const char *,const GfxValue *,unsigned))game_address(0x5cb1b0))
+    return movie && ((char (__attribute__((thiscall)) *)(void *,const char *,const GfxValue *,unsigned))game_address(0x5cb1b0))
         (movie,name,args,count)!=0;
 }
 static int gfx_number(void *movie,const char *path,double *out) {

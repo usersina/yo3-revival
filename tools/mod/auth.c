@@ -255,6 +255,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "crash-log.h"
 #include "player-select.h"
 #include "language.h"
+#include "kept.h"
 
 /* The automatic loader delegates the API call that triggered initialization here once, outside DllMain. */
 __declspec(dllexport) void *WINAPI Yo3ModApi(unsigned id) {
@@ -337,6 +338,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     tag_slide_install(); /* tag duels' partner swap slides the cards (#97); another build swaps without it */
     player_select_install(); /* Select Player waits for a model before it closes, and logs its steps (#132); never a reason to refuse */
     diagnostics_install(); /* each Flash movie loaded and the game's error boxes in the log (#108); never a reason to refuse */
+    kept_install(); /* what we remember of the game's objects goes when they do; never a reason to refuse */
     ui_probe_install(); /* debugging aid, off unless YO3_UI_PROBE is set; never a reason to refuse the game */
     /* After the probe, which watches the same text lookup. */
     if (!deck_reasons_install()) starter_log("[YO3 MOD] deck reasons: the text or banlist code is not the expected one; \"no valid Decks\" keeps its own words\r\n");

@@ -61,7 +61,7 @@ static BYTE *tag_card_window(void);
 static unsigned tag_talk_partner;
 
 typedef void (__attribute__((thiscall)) *TagMethod)(void *, int);
-static BYTE *tag_partner_cutin, *tag_partner_scene;
+static BYTE *tag_partner_cutin, *tag_partner_scene; /* each cleared as the game destroys it (kept.h) */
 static BYTE *tag_npc_scene(void) {
     BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
     if(!app) return NULL;
@@ -116,11 +116,24 @@ static int __attribute__((thiscall,force_align_arg_pointer)) tag_partner_update(
 }
 /* A second model on Kaiba Corporation's scene, made and attached as its own (0x4BD22F, 0x4BD4DF key 1) and readied as
  * its loading does (+0x58 (0x12, 0, 0, 0), 0x4BD830). */
-/* Ours while Kaiba Corporation's scene is the one we attached it to (a model of that class: vtable 0x7AF694). */
+/* Ours while Kaiba Corporation's scene is the one we attached it to. */
 static BYTE *tag_partner_alive(void) {
     BYTE *scene=tag_npc_scene();
-    if(!scene || scene!=tag_partner_scene || !tag_partner_cutin) return NULL;
-    return *(void **)tag_partner_cutin==game_address(0x7af694) ? tag_partner_cutin : NULL;
+    return scene && scene==tag_partner_scene ? tag_partner_cutin : NULL;
+}
+/* Kaiba Corporation's scene is being destroyed (SelectNpcScene, kept.h), for the duel or by the Back arrow: it deletes the
+ * three models it made (0x4BD350), but not ours, which stayed in the 3D scene and stood in every later cut-in (live,
+ * 2026-12-31: a partner left behind by the Back arrow). So ours goes here the same way: out of the scene's list
+ * (vtable +0x28, which deletes it too in a scene that owns its components, +0x50), then its own destructor, which takes
+ * its node out of the 3D scene. */
+static void tag_partner_stage_gone(void *scene) {
+    BYTE *cut=scene==tag_partner_scene ? tag_partner_cutin : NULL;
+    tag_partner_waiting=0; tag_partner_talking=tag_partner_shown=0;
+    if(!cut) return;
+    int owned=((BYTE *)scene)[0x50];
+    ((void (__attribute__((thiscall)) *)(void *,void *))(*(DWORD **)scene)[0x28/4])(scene,cut);
+    if(!owned) ((void *(__attribute__((thiscall)) *)(void *,unsigned))**(DWORD **)cut)(cut,1);
+    starter_log("[YO3 MOD] tag hall: the partner's model goes with Kaiba Corporation's scene\r\n");
 }
 static void tag_partner_cutin_make(void) {
     BYTE *app=((BYTE *(*)(void))game_address(0x40a500))();
@@ -134,6 +147,7 @@ static void tag_partner_cutin_make(void) {
     *(void **)(cut+0xd0)=(void *)tag_partner_update;
     tag_partner_cutin=cut;
     tag_partner_scene=scene;
+    starter_log("[YO3 MOD] tag hall: a partner's model made\r\n"); /* one "goes with" each: tools/client/duel-rounds.py */
 }
 static void tag_partner_hide(void);
 /* The talk is over (the janken, or a tag duel's first 0x5F2 through tag-duel.h's hook): the partner's model goes and the
@@ -142,9 +156,9 @@ static void tag_partner_end(void) {
     tag_partner_waiting=0;
     if(!tag_partner_talking) return;
     tag_partner_talking=0;
-    /* Kaiba Corporation's scene is gone by the janken, but not the model we made: its node stays in the 3D scene the
-     * duel's cut-ins draw. (Ours: the CutinForNPC vtable still in place.) */
-    BYTE *cut=tag_partner_cutin && *(void **)tag_partner_cutin==game_address(0x7af694) ? tag_partner_cutin : NULL;
+    /* On the scene still up (back in the hall after a duel): only hidden, as it is one of the scene's components while
+     * those run. The scene takes it along when it goes (tag_partner_stage_gone). */
+    BYTE *cut=tag_partner_cutin;
     if(!cut) return;
     ((void (__attribute__((thiscall)) *)(void *))(*(DWORD **)cut)[0x60/4])(cut);
     /* Its node out of the 3D scene, as the game takes a model's node out when it changes character (0x4E4640: node
@@ -387,9 +401,12 @@ static int tag_card_saved_mode;
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     if(tag_deck_movie && (int)(GetTickCount()-tag_deck_at)>=0) {
         void *holder=tag_deck_movie; tag_deck_movie=NULL;
-        GfxValue no=gfx_bool(0);
-        gfx_invoke(holder,"_root.outproc",&no,1);
-        starter_log("[YO3 MOD] tag hall: your deck confirmed\r\n");
+        /* The player's own OK came first (outproc greys the button) and the screen is on its way out: once is enough. */
+        GfxValue ok, no=gfx_bool(0);
+        int pressed=gfx_get(holder,"_root.okbtn.enabled",&ok) && (ok.type & 0x8f)==2 && !ok.v.flag;
+        gfx_release(&ok);
+        if(!pressed) gfx_invoke(holder,"_root.outproc",&no,1);
+        starter_log(pressed ? "[YO3 MOD] tag hall: your deck was confirmed already\r\n" : "[YO3 MOD] tag hall: your deck confirmed\r\n");
     }
     tag_invite_elsewhere();
     if(tag_faces_poll()) tag_faces_new=1;
