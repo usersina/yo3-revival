@@ -11,7 +11,7 @@
 static void *kept_places[]={
     /* Flash movies */
     &tag_info_movie, &tag_chat_movie, &tag_icon_movie, &tag_janken_movie, &tag_janken_waiting,
-    &tag_cockpit_movie, &tag_fieldinfo_movie, &destiny_draw.movie, &card_tags_kaban_movie, &card_tags_deck_movie,
+    &tag_cockpit_movie, &tag_fieldinfo_movie, &destiny_draw.movie, &card_tags_kaban_movie, &card_tags_deck_movie, &desk_movie,
     &rental.movie, &rental.failed, &rental.flag_movie,
     /* the duel's scene, its cards and its field */
     &npc_chat_scene, &npc_chat_two, &attack_swords.scene, &hand_roulette.scene, &destiny_draw.scene, &tag_slide_scene,
@@ -22,7 +22,7 @@ static void *kept_places[]={
     /* Select Deck */
     &tag_deck_scene,
     /* windows, the trunk and the connection */
-    &npc_chat_window, &chat_lobby.window, &login_window, &ps.window, &card_tags_object, &banlist_connection,
+    &npc_chat_window, &chat_lobby.window, &login_window, &ps.window, &card_tags_object, &desk_editor, &desk.of, &banlist_connection,
     &starter_state.connection,
 };
 /* Vtable and deleting destructor of each class (tools/re/rtti.py). */
@@ -38,6 +38,7 @@ static Yo3KeptClass kept_classes[]={
     {0x7a48dc,0x435580,"ChatWindow",NULL,NULL,NULL},
     {0x7a684c,0x469170,"LoginWindow",NULL,NULL,NULL},
     {0x7a6074,0x463250,"KabanSelect",NULL,NULL,NULL},
+    {0x7a4ebc,0x43ef70,"DeckEditTest",NULL,NULL,NULL},
     {0x7b1cec,0x4f2340,"FrontServerConnection",NULL,NULL,NULL},
 };
 /* Never a reason to refuse the game: a class whose destructor is another one keeps its objects as before. */

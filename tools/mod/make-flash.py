@@ -39,6 +39,8 @@ flash-movies.h:
                to its hand (tools/mod/destiny-draw.h), carried by the DLL
   tag-think    a tag duel's thinking bubble beside the partner's head, in place of "Now Thinking" (#97,
                tools/mod/tag-duel.h), carried by the DLL
+  deck-desk    Edit Deck's Import, Export and Rename buttons and their dialogs (#154, tools/mod/deck-desk.h), carried by
+               the DLL
 
 Usage:
   make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -74,7 +76,7 @@ MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", No
           ("card-order", "yo3_card_order_swf"),
           ("controller-pad", "yo3_controller_pad_swf"), ("name-search", "yo3_name_search_swf"),
           ("destiny-draw", "yo3_destiny_draw_swf"), ("present-send", "yo3_present_send_swf"),
-          ("tag-think", "yo3_tag_think_swf")]
+          ("tag-think", "yo3_tag_think_swf"), ("deck-desk", "yo3_deck_desk_swf")]
 
 
 def tag(code, body):

@@ -18,13 +18,13 @@ static int helper_request(const char *request, int length, char *reply, int capa
     return got;
 }
 
-/* A GET on a page of the server's through the launcher's relay (/session/<cookie>/web/<route>): the body in `body`
- * (NUL-ended, cut to `size`), its length, or -1 with an empty body when there is no answer. */
-static int helper_get(const char *route, char *body, int size, DWORD wait) {
-    static char request[4096];
+/* A GET on `path` under this launch's cookie (/session/<cookie>/<path>): the body in `body` (NUL-ended, cut to `size`), its
+ * length, or -1 with an empty body when there is no answer. Nothing shared: any thread may ask. */
+static int helper_fetch(const char *path, char *body, int size, DWORD wait) {
+    char request[4096];
     int room=size+4096, len=-1; /* the reply's headers before it */
     body[0]=0;
-    int n=cookie_hex[0] ? snprintf(request,sizeof request,"GET /session/%s/web/%s HTTP/1.0\r\nConnection: close\r\n\r\n",cookie_hex,route) : 0;
+    int n=cookie_hex[0] ? snprintf(request,sizeof request,"GET /session/%s/%s HTTP/1.0\r\nConnection: close\r\n\r\n",cookie_hex,path) : 0;
     char *reply=n>0 && n<(int)sizeof request ? HeapAlloc(GetProcessHeap(),0,(SIZE_T)room) : NULL;
     if(!reply) return -1;
     int got=helper_request(request,n,reply,room,wait);
@@ -37,5 +37,12 @@ static int helper_get(const char *route, char *body, int size, DWORD wait) {
     }
     HeapFree(GetProcessHeap(),0,reply);
     return len;
+}
+/* A GET on a page of the server's through the launcher's relay (web/<route>), as helper_fetch. */
+static int helper_get(const char *route, char *body, int size, DWORD wait) {
+    static char path[4096];
+    int n=snprintf(path,sizeof path,"web/%s",route);
+    body[0]=0;
+    return n<(int)sizeof path ? helper_fetch(path,body,size,wait) : -1;
 }
 #endif

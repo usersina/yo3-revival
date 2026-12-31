@@ -237,6 +237,7 @@ static void close_report(SOCKET socket, unsigned short port) {
 #include "duel-end.h"
 #include "card-tags.h"
 #include "present-send.h"
+#include "deck-desk.h"
 #include "card-places.h"
 #include "destiny-draw.h"
 #include "usable-lights.h"
@@ -327,6 +328,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     language_install(); /* a language the game has no files for plays in English (#108); never a reason to refuse */
     present_install(); /* Send a Present in Player Information (#136); after tag_hall_install (the invoke chain) */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
+    desk_install(); /* Edit Deck's Import, Export and Rename, and one rule for deck names (#154); after card_tags_install */
     if (!usable_lights_install()) starter_log("[YO3 MOD] usable cards: the field code is not the expected one; piles light up only while a card is picked\r\n");
     if (!seen_cards_install()) starter_log("[YO3 MOD] seen cards: the card panel code is not the expected one; a Set card an effect shows stays a card back there\r\n");
     if (!pile_look_install()) starter_log("[YO3 MOD] pile look: the field code is not the expected one; piles open only while the game waits for the player\r\n");
