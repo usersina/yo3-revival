@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.87 (2026-12-31)
 
 - **Import, Export and Rename are in Edit Deck now.** Import lists the decks of your EDOPro (with a search) or takes a copied
   `ydke://` link, and the deck opens at once. Export saves the open deck for EDOPro or copies its link. The launcher's deck
