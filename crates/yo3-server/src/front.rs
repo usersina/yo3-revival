@@ -11,7 +11,7 @@ use crate::lock::Locked;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use yo3_proto::{Message, Packet, Value};
+use yo3_proto::{Message, Packet, Value, deck_name};
 
 use crate::mail::{Mail, Mailbox};
 use crate::social::Social;
@@ -331,7 +331,7 @@ impl Account {
 /// A deck as the deck list 0x22C8 carries it (read by 0x43FC60 and 0x414410). Cards are CARD_Prop rows.
 /// Limits on what a client can make the server keep (a text is cut at a character boundary): one list of a deck's
 /// rows, a deck's name, an avatar blob, a speech line or comment, a user event's form, a hosted duel's settings.
-pub const MAX_DECK_NAME: usize = 64;
+pub const MAX_DECK_NAME: usize = yo3_proto::deck_name::MAX_BYTES;
 /// The decks of a deck list the client uses (0x43FC60: `if (10 < count) count = 10`, fixed slots).
 const MAX_LISTED_DECKS: usize = 10;
 /// The decks the server keeps a player (Select Deck's picks and Edit Deck's saves, by name): the deck list carries ten,
@@ -3854,17 +3854,20 @@ impl FrontSession {
 
     /// A deck the player picked at Select Deck or saved in Edit Deck: kept by name (a newer upload replaces it and is
     /// the newest; the oldest goes past [`MAX_KEPT_DECKS`]), unless the starter deck's name (while the player has it)
-    /// or an empty deck.
-    fn keep_deck(&mut self, deck: Deck) {
-        let given = self.starter().is_some_and(|s| s.name == deck.name);
+    /// or an empty deck. The name of the one that went.
+    fn keep_deck(&mut self, deck: Deck) -> Option<String> {
+        let given = self.starter().is_some_and(|s| deck_name::same(&s.name, &deck.name));
         if deck.name.is_empty() || deck.main.is_empty() || given {
-            return;
+            return None;
         }
+        let before = self.uploaded_decks();
         self.change_uploaded(None, |decks| {
-            decks.retain(|d| d.name != deck.name);
+            decks.retain(|d| !deck_name::same(&d.name, &deck.name));
             decks.push(deck.clone());
             keep_newest(decks);
         });
+        let after = self.uploaded_decks();
+        before.into_iter().map(|d| d.name).find(|n| !after.iter().any(|d| deck_name::same(&d.name, n)))
     }
 
     /// The editor deleted a deck: the server forgets its copy, and the starter deck is no longer listed (#85).
@@ -4451,7 +4454,9 @@ impl FrontSession {
                             let _ = self.outbox.send(chat_note("Server", &format!("\"{}\" is saved, but it can't duel yet:", deck.name)));
                             for line in problems { let _ = self.outbox.send(chat_note("Server", &line)); }
                         }
-                        self.keep_deck(deck);
+                        if let Some(oldest) = self.keep_deck(deck) {
+                            let _ = self.outbox.send(chat_note("Server", &format!("The server keeps {MAX_KEPT_DECKS} decks: \"{oldest}\", the oldest, is now on this PC only. Delete decks you don't need.")));
+                        }
                     }
                     return vec![];
                 }
@@ -4527,7 +4532,7 @@ impl FrontSession {
                 if msg.get("update_type").and_then(Value::as_u32) == Some(1)
                     && let Some(item) = msg.items.first()
                 {
-                    self.keep_deck(self.world.place_deck(&Deck::from_record(item)));
+                    let _ = self.keep_deck(self.world.place_deck(&Deck::from_record(item)));
                     // The duel's banlist, said before it starts: a room on "Unlimited" let an opponent bring three Morphing
                     // Jar and Heavy Storm, which read as cheating (a Discord report, 2026-11-27).
                     // After the reply, so nothing comes between Select Deck and its answer.

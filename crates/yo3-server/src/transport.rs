@@ -54,9 +54,29 @@ impl Gate {
             };
         }
         match self.decks.get_or_init(|| crate::deck_ops::DeckData::from_world(world).map(Arc::new)) {
-            Ok(data) => crate::deck_ops::handle(&request, user_id, &self.accounts, data),
+            Ok(data) => {
+                let mut answer = crate::deck_ops::handle(&request, user_id, &self.accounts, data);
+                if request["op"] == "import" { self.say_why_it_cant_duel(world, user_id, &mut answer) }
+                answer
+            }
             Err(e) => { tracing::warn!("[decks] the card data is unavailable: {e}"); refused("unavailable") }
         }
+    }
+    /// An imported deck that can't duel yet says so, with each reason in its details: too few cards, over the banlist,
+    /// switched off here. Cards not held are in the details already.
+    fn say_why_it_cant_duel(&self, world: &World, user_id: u32, answer: &mut serde_json::Value) {
+        let Some(deck) = self.accounts.locked().account_of(user_id).and_then(|a| {
+            let p = a.players.into_iter().find(|p| answer["player"] == p.name.as_str())?;
+            p.uploaded.into_iter().find(|d| answer["deck"] == d.name.as_str())
+        }) else { return };
+        let held = deck.cards().map(|row| (row, u32::from(u8::MAX))).collect();
+        let why = crate::deckcheck::explain(world, self.settings.now().login_regulation, &held, &deck);
+        if why.is_empty() && answer["unowned"].as_array().is_none_or(Vec::is_empty) { return }
+        answer["can_duel"] = false.into();
+        answer["summary"] = format!("{} It can't duel yet.", answer["summary"].as_str().unwrap_or_default()).into();
+        if why.is_empty() { return }
+        let more = answer["details"].as_str().map(|d| format!("\n\n{d}")).unwrap_or_default();
+        answer["details"] = format!("Why it can't duel yet\n  {}{more}", why.join("\n  ")).into();
     }
     /// Discovery's answer: the build, and for the server list its name, headline, who is online and how accounts
     /// are made, from the settings now.

@@ -53,7 +53,7 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
         { "passcode": 41999284, "part": "extra", "copies": 1, "name": "Linkuriboh", "reason": "the game can't show Link Monsters" },
     ]), "{got}");
     // A short sentence for the launcher's notification, the list behind it by reason and part of the deck.
-    assert_eq!(got["summary"], "Imported \"Dragons\" for Yugi: 4 + 0 + 0 cards. 4 cards left out.", "{got}");
+    assert_eq!(got["summary"], "Imported \"Dragons\" for Yugi: 4 + 0 + 0 cards. 4 cards left out. It can't duel yet.", "{got}");
     let details = got["details"].as_str().unwrap_or_default();
     assert!(details.contains("Link Monsters, which the game can't show: 1 card\n  Extra Deck: Linkuriboh") && details.contains("Main Deck: Nibiru, the Primal Being ×2"), "{details}");
     // Cards the player doesn't hold, by their own names (they were looked up by row in a table of Konami ids).
@@ -64,6 +64,29 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
     let file = out["ydk"].as_str().unwrap_or_default();
     assert_eq!(file.lines().filter(|l| *l == "89631139").count(), 3, "{out}");
     assert!(out["link"].as_str().unwrap_or_default().starts_with("ydke://"));
+    // Any file name becomes a name the game can keep. The same long one again: until v0.1.87 the number was cut off with
+    // the end of the name, and the search for a free one never ended, holding every account.
+    let long = "A deck: with a name \"longer\" than the sixty-four bytes the server keeps of it?";
+    let mut names = vec![];
+    for _ in 0..3 {
+        let got = tokio::time::timeout(std::time::Duration::from_secs(20), endpoint.decks(&session, &json!({ "op": "import", "name": long, "ydk": ydk }))).await.unwrap().unwrap();
+        names.push(got["deck"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(names, ["A deck with a name longer than t", "A deck with a name longer th (2)", "A deck with a name longer th (3)"]);
+    let clash = endpoint.decks(&session, &json!({ "op": "import", "name": "DRAGONS", "ydk": ydk })).await.unwrap();
+    assert_eq!(clash["deck"], "DRAGONS (2)", "one file with \"Dragons\" on Windows");
+    for name in names.iter().map(String::as_str).chain(["DRAGONS (2)"]) {
+        assert_eq!(endpoint.decks(&session, &json!({ "op": "delete", "deck": name })).await.unwrap()["ok"], true, "{name}");
+    }
+    // Three cards can't duel: said, with why. More cards than Edit Deck has places for: refused, and nothing kept.
+    let words = |v: &serde_json::Value, k: &str| v[k].as_str().unwrap_or_default().to_owned();
+    assert!(words(&clash, "summary").ends_with("It can't duel yet."), "{clash}");
+    assert!(words(&clash, "details").starts_with("Why it can't duel yet\n  The Main Deck has 4 cards: it needs 40 to 60."), "{clash}");
+    for (section, n, says) in [("#main", 61, "The deck has 61 cards in its Main Deck, and the game has room for 60."), ("!side", 16, "The deck has 16 cards in its Side Deck, and the game has room for 15.")] {
+        let big = format!("#main\n89631139\n{section}\n{}", "89631139\n".repeat(n - usize::from(section == "#main")));
+        let got = endpoint.decks(&session, &json!({ "op": "import", "name": "Big", "ydk": big })).await.unwrap();
+        assert_eq!((got["ok"].as_bool(), got["message"].as_str()), (Some(false), Some(says)), "{got}");
+    }
     // Rename and delete, the session's own player's decks only.
     let renamed = endpoint.decks(&session, &json!({ "op": "rename", "deck": "Dragons", "name": "Blue-Eyes Chaos MAX Dragon Deck" })).await.unwrap();
     assert_eq!((renamed["ok"].as_bool(), renamed["message"].as_str()), (Some(true), Some("\"Dragons\" is now \"Blue-Eyes Chaos MAX Dragon Deck\".")), "{renamed}");

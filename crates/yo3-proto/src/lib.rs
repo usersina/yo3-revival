@@ -12,6 +12,7 @@
 //!
 //! The client's `.y3d/.y3a/.y3r` data files use the same frame and message layout.
 
+pub mod deck_name;
 pub mod placement;
 
 use blowfish::BlowfishLE;

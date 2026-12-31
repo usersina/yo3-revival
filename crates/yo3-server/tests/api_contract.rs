@@ -381,7 +381,7 @@ fn a_players_deck_is_renamed_and_deleted_on_your_own_server() {
     let renamed = a.apply(&Op::RenameDeck { player: None, deck: "Dragons".into(), name: "Blue-Eyes Chaos MAX Dragon Deck".into() }, "host").unwrap();
     assert_eq!(renamed["message"], "\"Dragons\" is now \"Blue-Eyes Chaos MAX Dragon Deck\".", "{renamed}");
     let taken = a.apply(&Op::RenameDeck { player: None, deck: "Spells".into(), name: "blue-eyes chaos max dragon deck".into() }, "host").unwrap_err();
-    assert!(taken.contains("already has a deck named"), "{taken}");
+    assert!(taken.contains("already a deck named"), "{taken}");
     assert!(a.apply(&Op::RenameDeck { player: None, deck: "Spells".into(), name: "a:b".into() }, "host").unwrap_err().contains("can't hold :"));
     a.apply(&Op::DeleteDeck { player: Some("Yugi".into()), deck: "Spells".into() }, "host").unwrap();
     assert!(a.apply(&Op::DeleteDeck { player: None, deck: "Spells".into() }, "host").unwrap_err().contains("no deck named"));

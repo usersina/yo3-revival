@@ -6,6 +6,7 @@
 //! (`engine/added-cards.json`: their passcode under the id the client knows, a stand-in for the newer ones, #75) and the
 //! anime versions (`engine/anime-cards.json`: an anime passcode names the game's card it is the anime version of, #60).
 use base64::Engine as _;
+use yo3_proto::deck_name;
 use serde_json::Value as Json;
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,6 +18,9 @@ pub struct Ydk {
     pub extra: Vec<u32>,
     pub side: Vec<u32>,
 }
+
+/// Said of a `ydke://` link that isn't whole (three sections of passcodes, each ended by `!`).
+const BROKEN_LINK: &str = "That deck link is broken or incomplete. Copy it again.";
 
 impl Ydk {
     /// A `.ydk` file's text or a `ydke://` link. Lines that are no passcode (`#created by ...`, blank) are skipped; a
@@ -42,7 +46,7 @@ impl Ydk {
             }
         }
         if !any {
-            return Err("no cards: a .ydk file lists a passcode per line under #main, #extra and !side".into());
+            return Err("There are no cards in it.".into());
         }
         Ok(deck)
     }
@@ -50,16 +54,18 @@ impl Ydk {
     fn parse_link(link: &str) -> Result<Ydk, String> {
         let parts: Vec<&str> = link.split('!').collect();
         if parts.len() < 3 {
-            return Err("a ydke:// link has three sections, each ended by !".into());
+            return Err(BROKEN_LINK.into());
         }
         let section = |b64: &str| -> Result<Vec<u32>, String> {
-            let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|e| format!("ydke:// link: {e}"))?;
+            let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| BROKEN_LINK)?;
             if bytes.len() % 4 != 0 {
-                return Err("ydke:// link: a section is not whole passcodes".into());
+                return Err(BROKEN_LINK.into());
             }
             Ok(bytes.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect())
         };
-        Ok(Ydk { main: section(parts[0])?, extra: section(parts[1])?, side: section(parts[2])? })
+        let deck = Ydk { main: section(parts[0])?, extra: section(parts[1])?, side: section(parts[2])? };
+        if deck == Ydk::default() { return Err("There are no cards in it.".into()) }
+        Ok(deck)
     }
 
     /// The `.ydk` file EDOPro reads: its sections in order, a passcode per copy.
@@ -390,8 +396,9 @@ pub fn export(main: &[u16], extra: &[u16], side: &[u16], passcodes: &Passcodes, 
 
 /// The decks the server keeps for a player, which an import doesn't go past (it is refused, not dropped).
 pub const MAX_DECKS: usize = crate::front::MAX_KEPT_DECKS;
-/// The most rows of a list the client reads (`0x1F4F`, `0x414410`).
-const MAX_ROWS: usize = 100;
+/// The most cards of a deck's lists: Edit Deck has places for these (its size check `0x51AC50`), so more would be cards
+/// the player couldn't see.
+const MOST: [(&str, usize); 3] = [("Main", 60), ("Extra", 15), ("Side", 15)];
 
 /// What an import needs to know of the server: every card (row, Konami id, name; `gifts::Gifts::cards`), the rows a
 /// player starts with, the starter deck's name when the player still has it, and the passcodes.
@@ -413,7 +420,7 @@ pub struct Kept {
     pub unowned: Vec<(String, i64)>,
 }
 
-/// When an imported deck can be played.
+/// When an imported deck can be played, for an import from outside the game (Edit Deck's opens it at once).
 const NEXT: &str = "It is in Load Deck the next time the game lists the decks.";
 
 /// "1 card", "12 cards".
@@ -429,7 +436,6 @@ impl Kept {
         let left: usize = self.unknown.iter().map(|l| l.copies).sum();
         let mut out = format!("Imported \"{}\" for {player}: {} + {} + {} cards.", d.name, d.main.len(), d.extra.len(), d.side.len());
         if left > 0 { out.push_str(&format!(" {} left out.", cards(left))) }
-        if self.details().is_none() { out.push_str(&format!(" {NEXT}")) }
         out
     }
 
@@ -456,15 +462,15 @@ impl Kept {
             let names: Vec<String> = self.unowned.iter().map(|(n, k)| times(n, *k)).collect();
             parts.push(format!("In the deck, but not held: {}\n  {}", cards(self.unowned.iter().map(|(_, k)| *k as usize).sum()), names.join(", ")));
         }
-        (!parts.is_empty()).then(|| { parts.push(NEXT.into()); parts.join("\n\n") })
+        (!parts.is_empty()).then(|| parts.join("\n\n"))
     }
 
-    /// The answer: the counts, the lists, and the words: `summary` and `details` apart for a launcher that shows the rest
-    /// on demand, `message` both (the command line, the panel, older launchers).
+    /// The answer: the counts, the lists, and the words: `summary` and `details` apart for Edit Deck, which shows the rest
+    /// on demand, `message` both and when the game has it (the command line, the panel, older launchers).
     pub fn json(&self, player: &str) -> serde_json::Value {
         let d = &self.deck;
         let (summary, details) = (self.summary(player), self.details());
-        let message = details.iter().fold(summary.clone(), |m, d| format!("{m}\n\n{d}"));
+        let message = details.iter().map(String::as_str).chain([NEXT]).fold(summary.clone(), |m, d| format!("{m}\n\n{d}"));
         serde_json::json!({ "player": player, "deck": d.name, "main": d.main.len(), "extra": d.extra.len(), "side": d.side.len(),
             "unknown": self.unknown.iter().map(|l| {
                 let mut o = serde_json::json!({ "passcode": l.passcode, "part": l.part.id(), "copies": l.copies, "reason": l.why.text() });
@@ -492,28 +498,11 @@ pub fn list(player: &str, decks: &[crate::front::Deck]) -> serde_json::Value {
 /// The most names of removed decks a player keeps for the launchers (`Player::removed_decks`), the newest.
 pub const MAX_REMOVED_DECKS: usize = 100;
 
-/// Why `name` can't be a deck's name, as a sentence a player reads: the game keeps each deck as a file named after it
-/// (`<name>.y3d` in its deck folder, `yo3_launcher::decks::safe_name`), so a name is what Windows can name a file, at
-/// most [`crate::front::MAX_DECK_NAME`] bytes.
-pub fn deck_name_problem(name: &str) -> Option<String> {
-    let base = name.split('.').next().unwrap_or_default().trim().to_ascii_uppercase();
-    if name.trim().is_empty() { return Some("A deck needs a name.".into()) }
-    if name.len() > crate::front::MAX_DECK_NAME { return Some(format!("A deck's name is at most {} characters.", crate::front::MAX_DECK_NAME)) }
-    if let Some(c) = name.chars().find(|c| c.is_control() || "\\/:*?\"<>|".contains(*c)) {
-        return Some(if c.is_control() { "A deck's name can't hold that character.".into() } else { format!("A deck's name can't hold {c}") })
-    }
-    if name.ends_with(['.', ' ']) { return Some("A deck's name can't end with a dot or a space.".into()) }
-    if ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) || (base.len() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) && base.as_bytes()[3].is_ascii_digit()) {
-        return Some(format!("Windows keeps \"{name}\" for itself: pick another name."))
-    }
-    None
-}
-
 /// Keeps `removed_decks` to the names no deck of the player holds now (case aside, as Windows names files), the newest
 /// [`MAX_REMOVED_DECKS`], after adding `gone` (a deck renamed or deleted).
 pub fn note_removed(p: &mut crate::front::Player, gone: Option<&str>, starter: Option<&crate::front::Deck>) {
     if let Some(gone) = gone {
-        p.removed_decks.retain(|n| !n.eq_ignore_ascii_case(gone));
+        p.removed_decks.retain(|n| !deck_name::same(n, gone));
         p.removed_decks.push(gone.to_owned());
     }
     let kept: Vec<String> = decks_of(p, starter).into_iter().map(|d| d.name.to_lowercase()).collect();
@@ -529,9 +518,9 @@ pub fn rename(p: &mut crate::front::Player, starter: Option<&crate::front::Deck>
     let decks = decks_of(p, starter);
     let deck = decks.iter().find(|d| d.name == old).ok_or_else(|| format!("{} has no deck named \"{old}\".", p.name))?;
     if new == old { return Ok(format!("\"{old}\" keeps its name.")) }
-    if let Some(why) = deck_name_problem(new) { return Err(why) }
-    if decks.iter().any(|d| d.name != old && d.name.eq_ignore_ascii_case(new)) {
-        return Err(format!("{} already has a deck named \"{new}\".", p.name));
+    if let Some(why) = deck_name::problem(new) { return Err(why) }
+    if decks.iter().any(|d| d.name != old && deck_name::same(&d.name, new)) {
+        return Err(format!("There is already a deck named \"{new}\"."));
     }
     match p.uploaded.iter_mut().find(|d| d.name == old) {
         Some(kept) => kept.name = new.to_owned(),
@@ -594,15 +583,13 @@ pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: 
     if got.main.is_empty() && got.extra.is_empty() {
         return Err("None of the deck's cards are cards of this server.".into());
     }
-    if [&got.main, &got.extra, &got.side].iter().any(|l| l.len() > MAX_ROWS) {
-        return Err(format!("The game reads at most {MAX_ROWS} cards per list."));
+    for ((list, most), n) in MOST.into_iter().zip([got.main.len(), got.extra.len(), got.side.len()]) {
+        if n > most { return Err(format!("The deck has {n} cards in its {list} Deck, and the game has room for {most}.")) }
     }
     if p.uploaded.len() >= MAX_DECKS {
         return Err(format!("{} already has {MAX_DECKS} decks: delete one in Edit Deck first.", p.name));
     }
-    let base = { let n = name.trim(); if n.is_empty() { "Imported deck" } else { n } };
-    let free = (1..).map(|i| if i == 1 { base.to_string() } else { format!("{base} ({i})") })
-        .map(|n| crate::front::clip(&n, crate::front::MAX_DECK_NAME)).find(|n| !decks.iter().any(|k| &k.name == n)).unwrap_or_default();
+    let free = deck_name::free(name, decks.iter().map(|d| d.name.as_str()));
     let mut wanted: HashMap<u16, i64> = HashMap::new();
     for &row in got.main.iter().chain(&got.extra).chain(&got.side) { *wanted.entry(row).or_default() += 1 }
     let mut unowned: Vec<(String, i64)> = wanted.iter().filter_map(|(row, &n)| {
@@ -645,12 +632,12 @@ mod tests {
         let mut p = crate::front::Player::new(1, "Yugi");
         p.uploaded = vec![kept("Dragons", &[1]), kept("Spells", &[3])];
         let before = p.clone();
-        assert_eq!(rename(&mut p, None, "Dragons", "spells"), Err("Yugi already has a deck named \"spells\".".into()), "case aside, as Windows names files");
+        assert_eq!(rename(&mut p, None, "Dragons", "spells"), Err("There is already a deck named \"spells\".".into()), "case aside, as Windows names files");
         assert_eq!(rename(&mut p, None, "Dragons", "   "), Err("A deck needs a name.".into()));
         assert_eq!(rename(&mut p, None, "Dragons", "a/b"), Err("A deck's name can't hold /".into()));
         assert_eq!(rename(&mut p, None, "Dragons", "Deck."), Err("A deck's name can't end with a dot or a space.".into()));
         assert!(rename(&mut p, None, "Dragons", "com1").unwrap_err().contains("Windows keeps"));
-        assert!(rename(&mut p, None, "Dragons", &"x".repeat(65)).unwrap_err().contains("at most 64"));
+        assert!(rename(&mut p, None, "Dragons", &"x".repeat(65)).unwrap_err().contains("at most 32"));
         assert_eq!(rename(&mut p, None, "Nope", "New"), Err("Yugi has no deck named \"Nope\".".into()));
         assert_eq!((p.uploaded, p.removed_decks), (before.uploaded, before.removed_decks), "nothing changed");
     }
@@ -778,9 +765,8 @@ mod tests {
             Anime, video game or prize cards, not added here: 1 card\n  Main Deck: Some OCG card\n\n\
             Not in this server's card list: 1 card\n  Main Deck: Old card\n\n\
             Passcodes no card data here knows (retired or custom cards): 1 card\n  Main Deck: 12345678\n\n\
-            In the deck, but not held: 2 cards\n  Pot of Greed ×2\n\n\
-            It is in Load Deck the next time the game lists the decks.");
-        assert_eq!(json["message"].as_str().unwrap(), format!("{}\n\n{}", json["summary"].as_str().unwrap(), json["details"].as_str().unwrap()), "both, for the command line and older launchers");
+            In the deck, but not held: 2 cards\n  Pot of Greed ×2");
+        assert_eq!(json["message"].as_str().unwrap(), format!("{}\n\n{}\n\n{NEXT}", json["summary"].as_str().unwrap(), json["details"].as_str().unwrap()), "both, for the command line and older launchers");
         let first = &kept.json("Yugi")["unknown"][0];
         assert_eq!((first["passcode"].as_u64(), first["copies"].as_u64(), first["name"].as_str()), (Some(14558127), Some(2), Some("Ash Blossom & Joyous Spring")));
         assert_eq!((first["part"].as_str(), first["reason"].as_str()), (Some("main"), Some("printed after the game and not added to this server")));
@@ -790,8 +776,8 @@ mod tests {
     fn a_deck_that_came_whole_is_one_sentence() {
         let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: vec![816], ..Default::default() }, unknown: vec![], versions: vec![], unowned: vec![] };
         let json = kept.json("Yugi");
-        assert_eq!(json["message"], "Imported \"D\" for Yugi: 1 + 0 + 0 cards. It is in Load Deck the next time the game lists the decks.");
-        assert_eq!((&json["summary"], json["details"].is_null()), (&json["message"], true));
+        assert_eq!(json["message"], "Imported \"D\" for Yugi: 1 + 0 + 0 cards.\n\nIt is in Load Deck the next time the game lists the decks.");
+        assert_eq!((json["summary"].as_str(), json["details"].is_null()), (Some("Imported \"D\" for Yugi: 1 + 0 + 0 cards."), true));
     }
 
     #[test]

@@ -1,0 +1,44 @@
+# What a deck's name becomes: given, a tab, kept. \xNN is a byte. Read by deck_name.rs and tools/mod/deck-name-test.c.
+Dragons	Dragons
+  Dragons  	Dragons
+Blue-Eyes   Chaos	Blue-Eyes Chaos
+Red-Eyes: Dark	Red-Eyes Dark
+a/b\c	a b c
+../../../etc/passwd	.. .. .. etc passwd
+What?*"<>|	What
+end.	end
+end. . .	end
+...	New deck
+	New deck
+   	New deck
+???	New deck
+CON	Deck CON
+nul.txt	Deck nul.txt
+com1	Deck com1
+LPT9.a	Deck LPT9.a
+COM	COM
+Console	Console
+CON .x	Deck CON .x
+Dark.Magic	Dark.Magic
+.hidden	.hidden
+tab\x09name	tab name
+line\x0D\x0Abreak	line break
+del\x7F!	del !
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+Blue-Eyes Chaos MAX Dragon Deck	Blue-Eyes Chaos MAX Dragon Deck
+Blue-Eyes Chaos MAX Dragon Deck two	Blue-Eyes Chaos MAX Dragon Deck
+日本語	日本語
+デデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデデ	デデデデデデデデデデデデデデデデデデデデデ
+Pokémon ♥	Pokémon ♥
+zero\xE2\x80\x8Bwidth	zerowidth
+\xE2\x80\xAEabc	abc
+\xE3\x80\x80wide\xE3\x80\x80space	wide space
+no\xC2\xA0break	no break
+🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉	🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉
+%s%n%x	%s%n%x
+$14047	14047
+$ $x	x
+$$	New deck
+US$	US$
+<b>Bold</b>	b Bold b
+ydke://!!!	ydke !!!

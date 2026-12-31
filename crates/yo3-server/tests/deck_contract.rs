@@ -173,6 +173,10 @@ mod follow {
         let (server, d) = setup();
         let mut here = server.join_from(&d, ADDR);
         for i in 0..52 { assert!(save_in_editor(&mut here, &format!("Deck {i:02}"), &[10]).is_empty()) }
+        // Never silently: the chat names the deck that went, each time.
+        let said: Vec<String> = here.pushed().iter().filter(|m| m.request() == Some(0x2455)).flat_map(|m| m.items.iter())
+            .filter_map(|i| i.get("chat_str").and_then(Value::as_str)).collect::<Vec<String>>().into_iter().filter(|l| l.contains("keeps 50 decks")).collect();
+        assert_eq!(said, ["Deck 00", "Deck 01"].map(|n| format!("The server keeps 50 decks: \"{n}\", the oldest, is now on this PC only. Delete decks you don't need.")));
         let mut there = server.join_from(&d, ADDR);
         let listed = names(&mut there);
         let newest: Vec<String> = (43..52).map(|i| format!("Deck {i:02}")).collect();
