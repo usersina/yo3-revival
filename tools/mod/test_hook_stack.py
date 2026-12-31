@@ -45,7 +45,7 @@ RECEIVERS = {
     'registry': 0x793c64,                           # Yo3App's components
     'processor': 0x7b4db8,                          # AddCallbackVisitor@FxDelegateHandler
     'movie': 0x760690, 'gate': 0x7b1f5c, 'window': 0x7a48dc, 'effects': 0x7b01e4, 'viewer': 0x7af0ac,
-    'manager': 0x7b6b4c, ('manager', 0x38): 0x7b317c,   # CD3D9Driver (the textures); DuelManager
+    'manager': 0x7b6b4c, 'driver': 0x7b6b4c, ('manager', 0x38): 0x7b317c,   # CD3D9Driver (the textures, the size); DuelManager
     ('pile-look.h', 'scene'): 0x7b338c, ('tag-hall.h', 'scene'): 0x7a9884,
     'cut': 0x7af694, 'lead': 0x7af694, 'model': 0x7af694, ('tag-hall.h', 'self'): 0x7af694,  # CutinForNPC
     'node': 0x7b2434, 'mine': 0x7b2434, 'theirs': 0x7b2434,     # ISceneNode

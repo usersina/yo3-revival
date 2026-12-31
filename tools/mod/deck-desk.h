@@ -123,12 +123,12 @@ static void desk_forget(StarterJob *job, const char *name) {
     __asm__ volatile("pushl %%ebx; subl $28,%%esp; movl %%esp,%%edi; cld; rep movsl; movl %%eax,%%ebx; call *%%edx; popl %%ebx"
         : "+S"(from),"+c"(words),"+a"(editor),"+d"(remove) : : "edi","memory","cc");
 }
-/* Whether the frame is the 1024x600 one, as the game's own isH600 asks (0x468810): the application (0x40A500) +0xBC, its
+/* Whether the frame is the 1024x600 one, as the game's own isH600 asks (0x468810): the application (0x40A500) +0xBC (the CD3D9Driver), its
  * method +0xD0 gives the size, the height at +4. */
 static int desk_small(void) {
-    BYTE *app=((BYTE *(__attribute__((cdecl)) *)(void))game_address(0x40a500))(), *device=app?*(BYTE **)(app+0xbc):NULL;
-    if(!device) return 0;
-    const int *size=((const int *(__attribute__((thiscall)) *)(void *))(*(void ***)device)[0xd0/4])(device);
+    BYTE *app=((BYTE *(__attribute__((cdecl)) *)(void))game_address(0x40a500))(), *driver=app?*(BYTE **)(app+0xbc):NULL;
+    if(!driver) return 0;
+    const int *size=((const int *(__attribute__((thiscall)) *)(void *))(*(void ***)driver)[0xd0/4])(driver);
     return size && size[1]==600;
 }
 /* The new deck in the store and the editor's list, and open. */
