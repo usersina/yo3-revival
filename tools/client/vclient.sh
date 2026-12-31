@@ -118,7 +118,7 @@ case "${1:-}" in
     ui_probe
     cd "$GAME"
     WINEDLLOVERRIDES=winmm=n,b WINEDEBUG=fixme-all nohup wine "$GAME/yo3.exe" >"$LOGS/client-stdout.log" 2>"$LOGS/client-wine.log" &
-    for _ in $(seq 60); do [ -n "$(win)" ] && break; sleep 0.5; done
+    for _ in $(seq 180); do [ -n "$(win)" ] && break; sleep 0.5; done
     echo "window $(win)" ;;
   start)
     PROFILE="${YO3_AUTH_PROFILE:?set YO3_AUTH_PROFILE to the private client.json for this account}"
@@ -142,7 +142,7 @@ case "${1:-}" in
     fi
     cd "$GAME"
     WINEDEBUG="${WINEDEBUG:-fixme-all}" nohup "${cmd[@]}" >"$LOGS/client-stdout.log" 2>"$LOGS/client-wine.log" &
-    for _ in $(seq 60); do [ -n "$(win)" ] && break; sleep 0.5; done
+    for _ in $(seq 180); do [ -n "$(win)" ] && break; sleep 0.5; done
     echo "window $(win)" ;;
   login)
     # Fingerprints sampled from the real screens (software rendering under Xvfb).

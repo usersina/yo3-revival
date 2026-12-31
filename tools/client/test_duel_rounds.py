@@ -49,6 +49,16 @@ class DuelRounds(unittest.TestCase):
             rounds.Rounds(client).janken(flash((call, 10)))
             self.assertEqual(client.did, [('click', *at)], call)
 
+    def test_a_pick_the_lobby_missed_is_made_again(self):
+        client = FakeClient([{}])
+        lobby = rounds.Rounds(client)
+        lobby.picks = iter([1, 1, 2]).__next__
+        lobby.add((1, 2), (3, 4))
+        self.assertEqual(client.did, [('click', 1, 2), ('click', 3, 4)] * 2)
+        lobby.picks = lambda: 1
+        with self.assertRaisesRegex(rounds.Failed, 'never picked'):
+            lobby.add((1, 2), (3, 4))
+
     def test_a_crash_and_a_step_that_never_comes_fail(self):
         with self.assertRaisesRegex(rounds.Failed, 'the game ended'):
             rounds.Rounds(FakeClient([{}], 'crash: exception')).wait('it', lambda s: True, 5)

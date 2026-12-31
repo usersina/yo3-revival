@@ -89,11 +89,20 @@ class Rounds:
     def click(self, at, *times):
         self.client('click', *at, *times)
 
+    def picks(self):
+        """How many computers the lobby asked the server for."""
+        return Path(self.client.folder, 'server.log').read_text(errors='replace').count('"tag":"npc|')
+
     def add(self, seat, row):
-        self.click(seat)
-        time.sleep(1.5)
-        self.click(row)
-        time.sleep(1.5)
+        """A computer picked for a seat. The lobby takes no click while it fades in, longer on a busy machine: again then."""
+        before = self.picks()
+        for _ in range(8):
+            for at in (seat, row):
+                self.click(at)
+                time.sleep(1.5)
+            if self.picks() > before:
+                return
+        raise Failed(f'the computer at {row} was never picked for the seat at {seat}')
 
     def lobby(self):
         self.wait('the lobby, ready to start', lambda s: called(s, 'Ready to start.', self.since()), 60,
@@ -178,8 +187,8 @@ def main(argv=None):
     with scratch_server(1, args.port, args.http, '--duel-lp', '1000', '--duel-check') as folder:
         admin(folder, 'set', 'debug-duels', 'on')
         client = Client(folder, 1)
-        client.start()
         try:
+            client.start()
             Rounds(client).play()
             drift = [line for line in Path(folder, 'server.log').read_text(errors='replace').splitlines()
                      if 'ERROR' in line or 'panicked' in line]
