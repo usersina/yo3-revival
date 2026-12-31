@@ -123,6 +123,14 @@ static void desk_forget(StarterJob *job, const char *name) {
     __asm__ volatile("pushl %%ebx; subl $28,%%esp; movl %%esp,%%edi; cld; rep movsl; movl %%eax,%%ebx; call *%%edx; popl %%ebx"
         : "+S"(from),"+c"(words),"+a"(editor),"+d"(remove) : : "edi","memory","cc");
 }
+/* Whether the frame is the 1024x600 one, as the game's own isH600 asks (0x468810): the application (0x40A500) +0xBC, its
+ * method +0xD0 gives the size, the height at +4. */
+static int desk_small(void) {
+    BYTE *app=((BYTE *(__attribute__((cdecl)) *)(void))game_address(0x40a500))(), *device=app?*(BYTE **)(app+0xbc):NULL;
+    if(!device) return 0;
+    const int *size=((const int *(__attribute__((thiscall)) *)(void *))(*(void ***)device)[0xd0/4])(device);
+    return size && size[1]==600;
+}
 /* The new deck in the store and the editor's list, and open. */
 static void desk_open(StarterJob *job, const char *name) {
     *((BYTE *)job->manager+0x1000f8)=1;
@@ -193,7 +201,7 @@ static int desk_ask(const char *what, ...) {
 }
 /* YO3Desk(what, value), from our movie:
  *   poll        -> the answer, once it is there
- *   state       -> yo3Desk.state(open deck's name, it has unsaved changes, a dialog of the game's is open)
+ *   state       -> yo3Desk.state(open deck's name, it has unsaved changes, a dialog of the game's is open, the 1024x600 frame)
  *   lock 1|0    the deck's side of the screen takes no clicks while a dialog of ours is open, as under the game's own
  *   files; import FILE; paste; export ask|yes|new; rename NAME; copy (the exported deck's link) */
 static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *params) {
@@ -212,8 +220,8 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
     }
     desk_open_name(deck,sizeof deck);
     if(!strcmp(what,"state")) {
-        GfxValue state[3]={gfx_text(deck),gfx_bool(desk_editor[0xba]),gfx_bool(*(void **)(desk_editor+0xf0)!=NULL)};
-        gfx_invoke(movie,"_root.yo3Desk.state",state,3);
+        GfxValue state[4]={gfx_text(deck),gfx_bool(desk_editor[0xba]),gfx_bool(*(void **)(desk_editor+0xf0)!=NULL),gfx_bool(desk_small())};
+        gfx_invoke(movie,"_root.yo3Desk.state",state,4);
         return;
     }
     if(!strcmp(what,"lock")) { BYTE *side=*(BYTE **)(desk_editor+0xe8); if(side) side[0x41]=*value!='1'; return; }

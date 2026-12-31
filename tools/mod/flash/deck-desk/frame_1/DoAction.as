@@ -37,10 +37,15 @@ screen.onEnterFrame = function()
 function buttons()
 {
    var b = kit.createEmptyMovieClip("bar", 1);
-   var x = 330;
-   gameButton(b, "row", "import", 1, x, 556, 110, "Import", function() { pressed("import"); }, "Bring in a deck from EDOPro: a .ydk file or a copied link.");
-   gameButton(b, "row", "export", 2, x + 120, 556, 110, "Export", function() { pressed("export"); }, "Save this deck as a .ydk file for EDOPro, or copy its link.");
-   gameButton(b, "row", "rename", 3, x + 240, 556, 110, "Rename", function() { pressed("rename"); }, "Give this deck another name.");
+   GD.call("YO3Desk", ["state", ""]);
+   // Under the deck; in the 1024x600 frame the chat's tabs lie there, and the Side heading has the room.
+   var x = deck.small ? 372 : 330;
+   var y = deck.small ? 448 : 556;
+   var w = deck.small ? 96 : 110;
+   var step = w + (deck.small ? 4 : 10);
+   gameButton(b, "row", "import", 1, x, y, w, "Import", function() { pressed("import"); }, "Bring in a deck from EDOPro: a .ydk file or a copied link.");
+   gameButton(b, "row", "export", 2, x + step, y, w, "Export", function() { pressed("export"); }, "Save this deck as a .ydk file for EDOPro, or copy its link.");
+   gameButton(b, "row", "rename", 3, x + 2 * step, y, w, "Rename", function() { pressed("rename"); }, "Give this deck another name.");
 }
 function pressed(what)
 {
@@ -77,9 +82,9 @@ function pressed(what)
       renaming();
    }
 }
-screen.state = function(name, changed, busy)
+screen.state = function(name, changed, busy, small)
 {
-   deck = {name: name, changed: changed, busy: busy};
+   deck = {name: name, changed: changed, busy: busy, small: small};
 };
 
 // Any text as it is: one that starts with a $ would be looked up as one of the game's own.
