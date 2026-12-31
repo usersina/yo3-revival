@@ -416,7 +416,7 @@ In the lobby everyone sees the four seats, Blue on the left and Red on the right
   its cards; Confirm makes it count for all.
 
 Everyone but the host presses **Ready**; the line above the button says who the duel waits for. The host then presses **Start Tag
-Duel**: with three or four seats taken, at least one on each side. Each duelist picks a deck and the first of each team plays
+Duel**: with three or four seats taken, at least one on each side. Everyone plays the deck chosen in the lobby, and the first of each team plays
 rock–paper–scissors. Afterwards you are all back in the lobby for the next one. If the host leaves, another player leads it.
 
 You can go to **Edit Deck** or another screen from the lobby's Main Menu: your place, the computers and the settings are kept, an open

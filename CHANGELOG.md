@@ -17,6 +17,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 - **No more crash when you press OK quickly on Select Deck** as a tag duel against the computer starts. The game closed if
   you pressed it before it was pressed for you.
+- **Select Deck no longer flashes by as a tag duel starts.** You chose your deck in the lobby, so the game goes straight to
+  rock-paper-scissors, a little sooner than before.
 - **Leaving a tag duel at Kaiba Corporation no longer leaves the second opponent behind.** After the Back arrow, that
   character could stand in the scene of your next duels.
 

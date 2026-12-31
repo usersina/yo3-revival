@@ -63,7 +63,7 @@ def models(log):
 
 class Rounds:
     def __init__(self, client):
-        self.client, self.mark = client, time.monotonic()
+        self.client, self.mark, self.duels = client, time.monotonic(), 0
 
     def step(self, what):
         print(what, flush=True)
@@ -132,6 +132,7 @@ class Rounds:
         if quick:
             self.click(DECK_OK, 25)  # its screen was gone when the DLL pressed OK too (v0.1.86)
         self.wait('the janken', lambda s: called(s, 'Janken.beginJanken', self.since()), 60)
+        self.deck_hidden()
         time.sleep(1)
         self.client('shot', f'rounds-{name}-janken')
         self.wait('the duel', lambda s: has(s, 'DuelScene') and called(s, 'ModeChange', self.since()), 180, self.janken)
@@ -169,6 +170,13 @@ class Rounds:
         if name != 'Maximillion Pegasus' or 'np005' not in face:
             raise Failed(f"the second janken's partner is {name} with {face}, not Pegasus with np005")
         self.partner_gone()
+
+    def deck_hidden(self):
+        """The deck was chosen in the lobby: the game's Select Deck stayed under its black cover."""
+        self.duels += 1
+        log = self.client.log()
+        if 'Select Deck shown' in log or log.count('your deck confirmed') != self.duels:
+            raise Failed(f"Select Deck showed, or its OK was not the add-on's, by duel {self.duels}")
 
     def partner_gone(self):
         made, gone = models(self.client.log())

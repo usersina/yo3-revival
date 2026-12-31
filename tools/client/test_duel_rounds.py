@@ -72,6 +72,13 @@ class DuelRounds(unittest.TestCase):
             with self.assertRaises(rounds.Failed):
                 rounds.Rounds(FakeClient([{}], log)).partner_gone()
 
+    def test_a_select_deck_that_shows_fails(self):
+        confirmed, shown = '[YO3 MOD] tag hall: your deck confirmed', '[YO3 MOD] tag hall: Select Deck shown, the deck was not taken'
+        rounds.Rounds(FakeClient([{}], confirmed)).deck_hidden()
+        for log in ('', confirmed + shown):
+            with self.assertRaises(rounds.Failed):
+                rounds.Rounds(FakeClient([{}], log)).deck_hidden()
+
     def test_the_newest_jankens_partner_is_read(self):
         log = ('"msg":"tag: janken partner 1: Mai Valentine, face img://data/face/np004f0.png\\r"}\n'
                '"msg":"tag: janken partner 0: Joey Wheeler, face img://data/face/np003f0r.png\\r"}\n'

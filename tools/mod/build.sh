@@ -46,6 +46,7 @@ PY
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-card-places-test.exe card-places-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-usable-lights-test.exe usable-lights-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-tag-slide-test.exe tag-slide-test.c
+"$CC" -O2 -Wall -Wextra -Werror -o build/yo3-tag-deck-test.exe tag-deck-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-kept-test.exe kept-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-chat-lobby-test.exe chat-lobby-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-deck-reasons-test.exe deck-reasons-test.c

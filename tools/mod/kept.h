@@ -10,7 +10,7 @@
 #include "kept-logic.h"
 static void *kept_places[]={
     /* Flash movies */
-    &tag_info_movie, &tag_chat_movie, &tag_icon_movie, &tag_deck_movie, &tag_janken_movie, &tag_janken_waiting,
+    &tag_info_movie, &tag_chat_movie, &tag_icon_movie, &tag_janken_movie, &tag_janken_waiting,
     &tag_cockpit_movie, &tag_fieldinfo_movie, &destiny_draw.movie, &card_tags_kaban_movie, &card_tags_deck_movie,
     &rental.movie, &rental.failed, &rental.flag_movie,
     /* the duel's scene, its cards and its field */
@@ -19,6 +19,8 @@ static void *kept_places[]={
     &tag_slide_manager, &usable_lights.fm,
     /* 3D characters and Kaiba Corporation's stage */
     &tag_partner_cutin, &tag_duel_partner[0], &tag_duel_partner[1], &tag_performing, &tag_partner_scene,
+    /* Select Deck */
+    &tag_deck_scene,
     /* windows, the trunk and the connection */
     &npc_chat_window, &chat_lobby.window, &login_window, &ps.window, &card_tags_object, &banlist_connection,
     &starter_state.connection,
@@ -32,6 +34,7 @@ static Yo3KeptClass kept_classes[]={
     {0x7af694,0x4e3c80,"CutinForNPC",NULL,NULL,NULL},
     {0x7af394,0x4e2a60,"CutinForAvatar",NULL,NULL,NULL},
     {0x7a9884,0x4bd330,"SelectNpcScene",tag_partner_stage_gone,NULL,NULL},
+    {0x7a50bc,0x44ae30,"HolderSelect",NULL,NULL,NULL},
     {0x7a48dc,0x435580,"ChatWindow",NULL,NULL,NULL},
     {0x7a684c,0x469170,"LoginWindow",NULL,NULL,NULL},
     {0x7a6074,0x463250,"KabanSelect",NULL,NULL,NULL},

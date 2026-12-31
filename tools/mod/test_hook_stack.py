@@ -29,6 +29,7 @@ KEPT = re.compile(r'\{0x[0-9a-fA-F]+,(0x[0-9a-fA-F]+),"')
 # Hooks put in a vtable slot instead: (the game's function there, the hook, its file).
 SLOTS = [(0x51bf90, 'npc_block_load', 'npc-duel-log.h'), (0x4b6fb0, 'present_accept', 'present-send.h'),
          (0x46f320, 'tag_hall_accept', 'tag-hall.h'), (0x49d8f0, 'tag_menu_accept', 'tag-lobby.h'),
+         (0x44b540, 'tag_deck_update', 'tag-hall.h'),
          (0x4fee70, 'tag_slide_manager_event', 'tag-slide.h'), (0x4e2b90, 'tag_start_avatar_hook', 'tag-duel.h'),
          (0x4e3d00, 'tag_start_npc_hook', 'tag-duel.h'), (0x497760, 'card_search_filter_test', 'card-search.h'),
          (0x4358f0, 'chat_event', 'chat-lobby.h'),

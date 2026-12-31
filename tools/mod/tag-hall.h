@@ -13,6 +13,7 @@
  * Evidence: docs/client-internals.md, "The map". */
 #include "flash-movies.h"
 #include "deck-rows-logic.h"
+#include "tag-deck-logic.h"
 
 static char tag_hall_path[MAX_PATH * 2 + 64];
 static int tag_hall_written;
@@ -387,27 +388,64 @@ static void tag_invite_elsewhere(void) {
 
 /* A hall's tag duel just ended (its showAfterDuel came), and the map should open the hall again. */
 static int tag_after_duel, tag_reopen_hall;
-/* The deck chosen on the team screen: Select Deck's HolderUpDate starts its confirm (the movie's own OK, outproc(false),
- * which calls HolderOk), sent a moment later from the next invoke on the game thread, once its preview has loaded. */
+/* The deck chosen on the team screen: the game's Select Deck still opens (its OK is what sends the deck), but under its own
+ * cover, with OK pressed for the player as soon as its list is there, so that none of it shows. HolderSelect (0x44ABC0):
+ * +0x34 the frames until it asks for its list, +0x44 its ScreenEffect, whose +0x40 is {+0 what it does: 0 all black, 1
+ * fading in, 2 fading out, 3 nothing; +8 its frames, +0xC those left} (0x4F0B80), +0x68 a deck was taken (HolderOk,
+ * 0x44BDE0), +0x78 its movie's holder. Its update (0x44B540) closes it once a deck is taken and the cover is black. */
 static int tag_deck_wanted;           /* 1 through Kaiba Corporation, 2 from the lobby (tag-lobby.h), started at: */
 static DWORD tag_deck_since;
-static void *tag_deck_movie;
+static BYTE *tag_deck_scene;          /* the Select Deck kept covered */
 static DWORD tag_deck_at;
+static int tag_deck_pressed;
+typedef void (__attribute__((thiscall)) *TagDeckUpdate)(void *,void *);
+static TagDeckUpdate tag_deck_update_original;
+static void __attribute__((thiscall,force_align_arg_pointer)) tag_deck_update(BYTE *scene, void *event) {
+    tag_deck_update_original(scene,event);
+    if(*(int *)(scene+0x34)>0) return;
+    if(tag_deck_wanted) {
+        int ours=tag_deck_wanted==1 ? tag_hall_partner_id[0]!=0 : GetTickCount()-tag_deck_since<60000;
+        tag_deck_wanted=0;
+        if(ours) { tag_deck_scene=scene; tag_deck_at=GetTickCount(); tag_deck_pressed=0; }
+    }
+    if(scene!=tag_deck_scene) return;
+    BYTE *cover=*(BYTE **)(*(BYTE **)(scene+0x44)+0x40);
+    BYTE *view=*(BYTE **)(scene+0x78), *holder=view?*(BYTE **)(view+0x48):NULL;
+    void *movie=holder?*(void **)(holder+4):NULL;
+    /* The movie's outproc comes with its frame 4, which has asked for the deck by then. */
+    GfxValue out;
+    int ready=gfx_get(movie,"_root.outproc",&out) && (out.type & 0x8f)!=0;
+    gfx_release(&out);
+    int step=yo3_deck_step(scene[0x68],ready,tag_deck_pressed,GetTickCount()-tag_deck_at);
+    if(step==YO3_DECK_PRESS) {
+        GfxValue no=gfx_bool(0);
+        tag_deck_pressed=1;
+        gfx_invoke(movie,"_root.outproc",&no,1);
+        step=yo3_deck_step(scene[0x68],1,1,0);
+        if(step==YO3_DECK_COVER) starter_log("[YO3 MOD] tag hall: your deck confirmed\r\n");
+    }
+    if(step==YO3_DECK_SHOW) {
+        tag_deck_scene=NULL;
+        *(float *)(cover+8)=*(float *)(cover+0xc)=15.0f; cover[0]=1; /* as the game shows it (0x44BAE4) */
+        starter_log("[YO3 MOD] tag hall: Select Deck shown, the deck was not taken\r\n");
+        return;
+    }
+    cover[0]=0;
+}
+static void tag_deck_install(void) {
+    DWORD *slot=(DWORD *)game_address(0x7a50f4), previous;
+    if(*slot!=(DWORD)(uintptr_t)game_address(0x44b540)) { starter_log("[YO3 MOD] tag hall: unknown Select Deck; it shows\r\n"); return; }
+    tag_deck_update_original=(TagDeckUpdate)(uintptr_t)*slot;
+    if(!VirtualProtect(slot,sizeof *slot,PAGE_READWRITE,&previous)) return;
+    *slot=(DWORD)(uintptr_t)tag_deck_update;
+    VirtualProtect(slot,sizeof *slot,previous,&previous);
+}
 static int tag_fold_info, tag_fold_chat;
 static int tag_frame_600;
 enum { TAG_LEFT_LOBBY, TAG_LEFT_FOR_DUEL, TAG_LEFT_FOR_SCREEN };
 static void tag_unfold(int left);
 static int tag_card_saved_mode;
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
-    if(tag_deck_movie && (int)(GetTickCount()-tag_deck_at)>=0) {
-        void *holder=tag_deck_movie; tag_deck_movie=NULL;
-        /* The player's own OK came first (outproc greys the button) and the screen is on its way out: once is enough. */
-        GfxValue ok, no=gfx_bool(0);
-        int pressed=gfx_get(holder,"_root.okbtn.enabled",&ok) && (ok.type & 0x8f)==2 && !ok.v.flag;
-        gfx_release(&ok);
-        if(!pressed) gfx_invoke(holder,"_root.outproc",&no,1);
-        starter_log(pressed ? "[YO3 MOD] tag hall: your deck was confirmed already\r\n" : "[YO3 MOD] tag hall: your deck confirmed\r\n");
-    }
     tag_invite_elsewhere();
     if(tag_faces_poll()) tag_faces_new=1;
     if(name && !strcmp(name,"respond") && tag_who_known) { tag_versus_names(movie); tag_result_names(movie); }
@@ -417,11 +455,6 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     }
     if(!name || strcmp(name,"call") || count<1) return;
     const char *method=yo3_gfx_string((const Yo3Gfx *)args);
-    if(method && !strcmp(method,"HolderUpDate") && tag_deck_wanted
-        && (tag_deck_wanted==1 ? tag_hall_partner_id[0]!=0 : GetTickCount()-tag_deck_since<60000)) {
-        tag_deck_wanted=0; tag_deck_movie=movie; tag_deck_at=GetTickCount()+800;
-    }
-    if(method && !strcmp(method,"Janken.beginScene")) tag_deck_movie=NULL;
     /* The janken, before the duel's intro cut-ins: the talk is over. */
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
     /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
@@ -937,6 +970,7 @@ static int tag_hall_install(void) {
     tag_partner_end_hook=tag_partner_end;
     tag_cutin_install();
     tag_menu_install();
+    tag_deck_install();
     return 1;
 }
 #endif
