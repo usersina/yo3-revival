@@ -355,7 +355,7 @@ fn an_edopro_deck_is_imported_for_a_player_and_exported_back() {
         a.apply(&Op::ImportDeck { player: None, name: format!("More {i}"), ydk: ydk.into() }, "host").unwrap_or_else(|e| panic!("deck {i}: {e}"));
     }
     let full = a.apply(&Op::ImportDeck { player: None, name: "One too many".into(), ydk: ydk.into() }, "host").unwrap_err();
-    assert!(full.contains("already has 50 decks"), "{full}");
+    assert!(full.contains("There are 50 decks already"), "{full}");
     // A deck of nothing the server has, and a deck name that isn't there, are refused.
     assert!(a.apply(&Op::ImportDeck { player: None, name: "x".into(), ydk: "#main\n12345678\n".into() }, "host").is_err());
     assert!(a.apply(&Op::ExportDeck { player: None, deck: "Nope".into() }, "host").is_err());

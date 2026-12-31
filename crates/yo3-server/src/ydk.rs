@@ -587,7 +587,7 @@ pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: 
         if n > most { return Err(format!("The deck has {n} cards in its {list} Deck, and the game has room for {most}.")) }
     }
     if p.uploaded.len() >= MAX_DECKS {
-        return Err(format!("{} already has {MAX_DECKS} decks: delete one in Edit Deck first.", p.name));
+        return Err(format!("There are {MAX_DECKS} decks already, the most a player can have. Delete one first."));
     }
     let free = deck_name::free(name, decks.iter().map(|d| d.name.as_str()));
     let mut wanted: HashMap<u16, i64> = HashMap::new();
