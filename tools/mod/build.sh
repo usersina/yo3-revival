@@ -19,8 +19,10 @@ print('#define YO3_BUILD_COMMIT '+json.dumps(commit))
 source=open('../../crates/yo3-tunnel/src/lib.rs').read()
 print('#define YO3_MOD_ABI '+re.search(r'pub const MOD_ABI: u16 = (\d+);',source)[1])
 PY
+# -fno-optimize-sibling-calls: whether a hook's last call is a jump differs between compilers, and hid a wrong argument count
+# here that crashed the released build (v0.1.85); without it every build behaves the same (test_hook_stack.py).
 # -static-libgcc: gcc's runtime (64-bit division) linked in; as a DLL Windows doesn't have it (v0.1.36-v0.1.38).
-"$CC" -O2 -Wall -Wextra -Werror -shared -static-libgcc -Wl,--kill-at -o build/yo3-auth.dll auth.c -lws2_32 -lwininet
+"$CC" -O2 -fno-optimize-sibling-calls -Wall -Wextra -Werror -shared -static-libgcc -Wl,--kill-at -o build/yo3-auth.dll auth.c -lws2_32 -lwininet
 "$CC" -O2 -Wall -Wextra -Werror -shared -Wl,--kill-at -o build/yo3-survey-fixture.dll survey-fixture.c -lws2_32
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-login-test.exe login-test.c
 "$CC" -O2 -Wall -Wextra -Werror -o build/yo3-duel-snapshot-test.exe duel-snapshot-test.c

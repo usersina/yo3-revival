@@ -259,6 +259,8 @@ static void *tag_janken_movie;        /* the janken that is on: compared with, n
 static void *tag_janken_waiting;      /* the janken whose waiting line is up */
 static void tag_who_take(void) {
     int people=tag_room_duel(), alone=!people && (tag_hall_partner_id[0] || tag_hall_partner_id[1]);
+    /* The Hall's last team is not this duel's: their models would perform for its characters. */
+    if(people) tag_hall_partner_id[0]=tag_hall_partner_id[1]=0;
     tag_janken_drawn=0; tag_janken_waiting=NULL; tag_janken_movie=NULL;
     tag_who_known=!tag_replaying() && (people || alone) && yo3_tag_who(tag_news[TAG_NEWS_ROOM].text,alone,&tag_who);
 }

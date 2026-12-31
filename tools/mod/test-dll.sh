@@ -9,6 +9,7 @@ export WINEPREFIX="${YO3_WINEPREFIX:-$ROOT/.wine-b}"
 export WINEDEBUG=-all
 "$ROOT/tools/mod/build.sh"
 MOD="$ROOT/tools/mod/build"
+python3 "$ROOT/tools/mod/test_hook_stack.py"
 wine "$MOD/yo3-login-test.exe"
 wine "$MOD/yo3-duel-snapshot-test.exe"
 wine "$MOD/yo3-ui-state-test.exe"

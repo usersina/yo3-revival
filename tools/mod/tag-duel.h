@@ -52,6 +52,47 @@ static void *tag_texture(const char *path) {
     return ((void *(__attribute__((thiscall)) *)(void *,const char *,int))(*(DWORD **)manager)[0x28/4])(manager,path,1);
 }
 
+/* An NPC's five faces (0x4F8080, thiscall: the side, then the face object and the character's slot), loaded by their files and
+ * renamed `data/game/face1<n>`, the name the janken's Flash and others show them by. The last duel's NPC keeps that name too,
+ * and a lookup finds either: theirs get their files' names back first (which also has the next duel find them loaded).
+ * The manager looks names up in a sorted list, and its rename (0x53DC10) sorts only while +0x19 says it isn't, which nothing
+ * clears after a rename: a renamed texture was found by neither name. Cleared here. */
+static int npc_faces_slot=-1;
+static void texture_rename(void *manager, void *texture, const char *name) {
+    ((BYTE *)manager)[0x19]=0;
+    ((void (__attribute__((thiscall)) *)(void *,void *,const char *))(*(DWORD **)manager)[0x34/4])(manager,texture,name);
+}
+static void (__attribute__((thiscall)) *npc_faces_original)(int,void *,int);
+static void npc_faces_retire(void) {
+    void *app=((void *(*)(void))game_address(0x40a500))();
+    void *manager=app?*(void **)((BYTE *)app+0xbc):NULL;
+    if(!manager || npc_faces_slot<0) return;
+    for(int n=0;n<5;++n) {
+        char name[40], file[40];
+        snprintf(name,sizeof name,"data/game/face1%d",n);
+        snprintf(file,sizeof file,"data/face/np%03df%d.png",npc_faces_slot,n);
+        void *texture=tag_texture(name);
+        if(texture) texture_rename(manager,texture,file);
+    }
+}
+static void __attribute__((thiscall,force_align_arg_pointer)) npc_faces_hook(int side, void *faces, int slot) {
+    char file[40];
+    npc_faces_retire();
+    snprintf(file,sizeof file,"data/face/np%03df0.png",slot);
+    npc_faces_slot=tag_texture(file)?slot:0; /* Yami Yugi's when there are none (0x4F80F4) */
+    npc_faces_original(side,faces,slot);
+    void *app=((void *(*)(void))game_address(0x40a500))(), *manager=app?*(void **)((BYTE *)app+0xbc):NULL;
+    for(int n=0;manager && n<5;++n) {
+        void *texture=((void **)((BYTE *)faces+0x34+side*0x14))[n];
+        snprintf(file,sizeof file,"data/game/face1%d",n);
+        if(texture) texture_rename(manager,texture,file);
+    }
+}
+static int npc_faces_install(void) {
+    static const BYTE load[6]={0x81,0xec,0x10,0x02,0x00,0x00};
+    return yo3_detour(0x4f8080,load,sizeof load,(void *)npc_faces_hook,(void **)&npc_faces_original);
+}
+
 #include "tag-faces.h"
 /* A duel's partners as it told them (0x5FA), by side, and what is left to draw of them. */
 static Yo3TagLooks tag_looks[2];
@@ -431,6 +472,7 @@ static void tag_cutin_install(void) {
     int b=yo3_detour(0x505ea0,cutin,sizeof cutin,(void *)tag_cutin_hook,(void **)&tag_cutin_original);
     char line[96]; snprintf(line,sizeof line,"[YO3 MOD] tag: cut-in hooks %s, %s\r\n",a?"setup":"no setup",b?"cut-in":"no cut-in");
     tag_log(line);
+    if(!npc_faces_install()) tag_log("[YO3 MOD] tag: unknown face loader; the last duel's NPC may show in the janken\r\n");
     static const DWORD tables[2]={0x7af394,0x7af694}, wanted[2]={0x4e2b90,0x4e3d00};
     TagCutinStart *saved[2]={&tag_start_avatar,&tag_start_npc};
     void *hooks[2]={(void *)tag_start_avatar_hook,(void *)tag_start_npc_hook};
@@ -453,6 +495,12 @@ static void tag_scene(void *scene) {
     memset(tag_saved,0,sizeof tag_saved); memset(tag_partner_face,0,sizeof tag_partner_face); memset(tag_replay_names,0,sizeof tag_replay_names);
     memset(tag_looks,0,sizeof tag_looks); memset(tag_looks_face,0,sizeof tag_looks_face); memset(tag_told,0,sizeof tag_told);
     tag_faces_scene=scene;
+}
+/* The duel's scene goes (duel-end.h): the next one's may lie at the same address, and would keep this one's faces. */
+static void tag_scene_forget(void) {
+    tag_faces_scene=NULL;
+    memset(tag_told_silhouette,0,sizeof tag_told_silhouette);
+    tag_speaker_id[0]=tag_speaker_id[1]=0;
 }
 void tag_name_command(const uint32_t *params, void *scene) {
     tag_scene(scene);
