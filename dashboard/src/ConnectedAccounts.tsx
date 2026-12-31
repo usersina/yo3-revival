@@ -32,6 +32,8 @@ import { ConnectedAccountDialog } from './ConnectedAccountDialog'
 import { navigation } from './navigation'
 import { ConnectedModeration } from './ConnectedModeration'
 import { ConnectedDeletion } from './ConnectedDeletion'
+import { ConnectedPlayerDeletion } from './ConnectedPlayerDeletion'
+import type { PlayerDeletionTarget } from './ConnectedPlayerDeletion'
 import { ConnectedSettings } from './ConnectedSettings'
 import { ConnectedServer } from './ConnectedServer'
 import { ConnectedAudit } from './ConnectedAudit'
@@ -91,6 +93,7 @@ export default function ConnectedAccounts({
   const [query, setQuery] = useState('')
   const [standingFilter, setStandingFilter] = useState(moderation ? 'sanctioned' : 'all')
   const [deletionId, setDeletionId] = useState<number | null>(null)
+  const [playerDeletion, setPlayerDeletion] = useState<PlayerDeletionTarget | null>(null)
   const [moderationId, setModerationId] = useState<number | null>(null)
   const navigate = useNavigate()
   const rawAccount = accountId ?? null
@@ -209,6 +212,11 @@ export default function ConnectedAccounts({
   const actionControls = (
     <>
       <ConnectedDeletion session={session} userId={deletionId} onChange={setDeletionId} />
+      <ConnectedPlayerDeletion
+        session={session}
+        target={playerDeletion}
+        onChange={setPlayerDeletion}
+      />
       <ConnectedModeration session={session} userId={moderationId} onChange={setModerationId} />
       <ConnectedGifts session={session} target={giftTarget} onChange={setGiftTarget} />
       <ConnectedKeys
@@ -526,6 +534,14 @@ export default function ConnectedAccounts({
             if (!accountPage) setDetailId(null)
             setDeletionId(account.user_id)
           }}
+          onDeletePlayer={(account, player) =>
+            setPlayerDeletion({
+              user_id: account.user_id,
+              player_id: player.player_id,
+              name: player.name,
+              online: player.online ?? false,
+            })
+          }
           onModerate={(account) => {
             if (!accountPage) setDetailId(null)
             setModerationId(account.user_id)

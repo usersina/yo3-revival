@@ -29,6 +29,7 @@ export function AccountDetails({
   onResetPassword,
   onModerate,
   onDelete,
+  onDeletePlayer,
   extra,
 }: {
   data: AccountDetail
@@ -43,6 +44,7 @@ export function AccountDetails({
   onResetPassword: () => void
   onModerate: () => void
   onDelete: () => void
+  onDeletePlayer: (player: AccountDetail['players'][number]) => void
   /** More sections of the account page, above the danger zone. */
   extra?: ReactNode
 }) {
@@ -173,6 +175,23 @@ export function AccountDetails({
                         <Gift size={15} />
                         Give a gift
                       </Button>
+                      {admin && (
+                        <Button
+                          aria-label={`Delete ${player.name}`}
+                          variant="ghost"
+                          className="danger-text"
+                          disabled={!canStart || data.players.length === 1}
+                          title={
+                            data.players.length === 1
+                              ? 'An account keeps at least one player: add another first, or delete the account'
+                              : undefined
+                          }
+                          onClick={() => onDeletePlayer(player)}
+                        >
+                          <Trash2 size={15} />
+                          Delete…
+                        </Button>
+                      )}
                     </div>
                   </article>
                 ))}

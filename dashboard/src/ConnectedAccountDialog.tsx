@@ -54,6 +54,7 @@ export function ConnectedAccountDialog({
   onGift,
   onModerate,
   onDelete,
+  onDeletePlayer,
   page = false,
   onGiveBp,
   grantBlocked = false,
@@ -65,6 +66,7 @@ export function ConnectedAccountDialog({
   userId: number | null
   onChange: (id: number | null) => void
   onDelete: (account: AccountDetail) => void
+  onDeletePlayer: (account: AccountDetail, player: AccountDetail['players'][number]) => void
   onModerate: (account: AccountDetail) => void
   onGift: (player: { player_id: number; name: string }) => void
   onRevealKey: (account: AccountDetail) => void
@@ -300,6 +302,7 @@ export function ConnectedAccountDialog({
           onResetPassword={() => onResetPassword(data)}
           onModerate={() => onModerate(data)}
           onDelete={() => onDelete(data)}
+          onDeletePlayer={(player) => onDeletePlayer(data, player)}
           extra={<ConnectedBanlist key={data.user_id} account={data} />}
         />
       )}
@@ -758,6 +761,13 @@ export function ConnectedAccountDialog({
                     disabled={edit.isPending || Boolean(pending)}
                   />
                 </Field>
+              )}
+              {mode === 'rename_player' && (
+                <p className="field-hint">
+                  Friends, teams, mail and events show the new name at once; the player’s own game
+                  after their next sign-in. YO3 Revival then sets up the decks the server keeps
+                  under the new name.
+                </p>
               )}
               {failure && (
                 <div role="alert" className="connected-error">
