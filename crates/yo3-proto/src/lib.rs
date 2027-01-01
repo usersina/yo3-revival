@@ -14,6 +14,7 @@
 
 pub mod deck_name;
 pub mod placement;
+pub mod words;
 
 use blowfish::BlowfishLE;
 use blowfish::cipher::{Block, BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};

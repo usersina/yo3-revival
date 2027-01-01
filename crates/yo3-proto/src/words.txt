@@ -1,0 +1,3187 @@
+# The words of the windows we added to the game, in its seven languages (words.rs says how they are used).
+# An entry is a blank-line-separated block: the English text, which is also its key in the code, then the same in Japanese,
+# German, French, Italian, Spanish and Korean. {0}, {1}... are filled in, and \n is a new line. "Word@place" is "Word" where one
+# English word needs two translations. The game's own terms come from its text tables (data/text/txttbl_*.bin).
+# Made by a machine: nobody who speaks them has read them yet (docs/guesses.md).
+
+# ---- Shared
+
+Cancel
+ja キャンセル
+de Abbrechen
+fr Annuler
+it Annulla
+es Cancelar
+ko 취소
+
+OK
+ja OK
+de OK
+fr OK
+it OK
+es OK
+ko 확인
+
+Close
+ja 閉じる
+de Schließen
+fr Fermer
+it Chiudi
+es Cerrar
+ko 닫기
+
+Save
+ja 保存
+de Speichern
+fr Sauvegarder
+it Salva
+es Guardar
+ko 저장
+
+Open
+ja 開く
+de Öffnen
+fr Ouvrir
+it Apri
+es Abrir
+ko 열기
+
+Back
+ja もどる
+de Zurück
+fr Retour
+it Indietro
+es Atrás
+ko 뒤로
+
+Send
+ja 送る
+de Senden
+fr Envoyer
+it Invia
+es Enviar
+ko 보내기
+
+Search
+ja 検索
+de Suche
+fr Chercher
+it Cerca
+es Buscar
+ko 검색
+
+Name
+ja 名前
+de Name
+fr Nom
+it Nome
+es Nombre
+ko 이름
+
+Details
+ja 詳細
+de Details
+fr Détails
+it Dettagli
+es Detalles
+ko 세부 사항
+
+Stop
+ja 中止
+de Anhalten
+fr Arrêter
+it Ferma
+es Detener
+ko 중지
+
+1 card
+ja 1枚
+de 1 Karte
+fr 1 carte
+it 1 carta
+es 1 carta
+ko 1장
+
+{0} cards
+ja {0}枚
+de {0} Karten
+fr {0} cartes
+it {0} carte
+es {0} cartas
+ko {0}장
+
+{0} and {1}
+ja {0}と{1}
+de {0} und {1}
+fr {0} et {1}
+it {0} e {1}
+es {0} y {1}
+ko {0}, {1}
+
+Main Deck
+ja メインデッキ
+de Main Deck
+fr Main Deck
+it Main Deck
+es Main Deck
+ko 메인 덱
+
+Extra Deck
+ja エクストラデッキ
+de Extra Deck
+fr Extra Deck
+it Extra Deck
+es Extra Deck
+ko 엑스트라 덱
+
+Side Deck
+ja サイドデッキ
+de Side Deck
+fr Side Deck
+it Side Deck
+es Side Deck
+ko 사이드 덱
+
+Ready to duel
+ja デュエルできます
+de Bereit zum Duell
+fr Prêt pour le Duel
+it Pronto a duellare
+es Listo para el Duelo
+ko 듀얼 가능
+
+The server didn't answer. Try again.
+ja サーバーから応答がありません。もう一度試してください。
+de Der Server hat nicht geantwortet. Versuche es noch einmal.
+fr Le serveur n'a pas répondu. Réessayez.
+it Il server non ha risposto. Riprova.
+es El servidor no respondió. Inténtalo de nuevo.
+ko 서버가 응답하지 않았습니다. 다시 시도해 주십시오.
+
+The server didn't answer. Try again in a moment.
+ja サーバーから応答がありません。少し待ってからもう一度試してください。
+de Der Server hat nicht geantwortet. Versuche es gleich noch einmal.
+fr Le serveur n'a pas répondu. Réessayez dans un instant.
+it Il server non ha risposto. Riprova tra un momento.
+es El servidor no respondió. Inténtalo de nuevo en un momento.
+ko 서버가 응답하지 않았습니다. 잠시 후 다시 시도해 주십시오.
+
+# ---- Edit Deck: Import, Export and Problems
+
+Import
+ja インポート
+de Importieren
+fr Importer
+it Importa
+es Importar
+ko 가져오기
+
+Export
+ja エクスポート
+de Exportieren
+fr Exporter
+it Esporta
+es Exportar
+ko 내보내기
+
+Problems
+ja 問題点
+de Probleme
+fr Problèmes
+it Problemi
+es Problemas
+ko 문제점
+
+Problems ({0})
+ja 問題点（{0}）
+de Probleme ({0})
+fr Problèmes ({0})
+it Problemi ({0})
+es Problemas ({0})
+ko 문제점 ({0})
+
+Left out ({0})
+ja 除外（{0}）
+de Ausgelassen ({0})
+fr Omises ({0})
+it Escluse ({0})
+es Omitidas ({0})
+ko 제외됨 ({0})
+
+No problems
+ja 問題なし
+de Keine Probleme
+fr Aucun problème
+it Nessun problema
+es Sin problemas
+ko 문제 없음
+
+Bring in .ydk files or a ydke:// link.
+ja .ydkファイルまたはydke://リンクを読み込みます。
+de .ydk-Dateien oder einen ydke://-Link einlesen.
+fr Ajouter des fichiers .ydk ou un lien ydke://.
+it Carica file .ydk o un link ydke://.
+es Traer archivos .ydk o un enlace ydke://.
+ko .ydk 파일이나 ydke:// 링크를 불러옵니다.
+
+Save this deck as a .ydk file.
+ja このデッキを.ydkファイルとして保存します。
+de Dieses Deck als .ydk-Datei speichern.
+fr Enregistrer ce Deck dans un fichier .ydk.
+it Salva questo Deck come file .ydk.
+es Guardar este Deck como archivo .ydk.
+ko 이 덱을 .ydk 파일로 저장합니다.
+
+What keeps this deck from dueling, and what to do about it.
+ja このデッキでデュエルできない理由と、その直し方を表示します。
+de Was dieses Deck am Duellieren hindert und was du dagegen tun kannst.
+fr Ce qui empêche ce Deck de jouer, et comment y remédier.
+it Cosa impedisce a questo Deck di duellare e come rimediare.
+es Qué impide usar este Deck en un Duelo y cómo arreglarlo.
+ko 이 덱으로 듀얼할 수 없는 이유와 해결 방법을 봅니다.
+
+New deck
+ja 新しいデッキ
+de Neues Deck
+fr Nouveau Deck
+it Nuovo Deck
+es Deck nuevo
+ko 새 덱
+
+{0}: ready to duel
+ja {0}：デュエルできます
+de {0}: bereit zum Duell
+fr {0} : prêt pour le Duel
+it {0}: pronto a duellare
+es {0}: listo para el Duelo
+ko {0}: 듀얼 가능
+
+{0}: 1 problem
+ja {0}：問題1件
+de {0}: 1 Problem
+fr {0} : 1 problème
+it {0}: 1 problema
+es {0}: 1 problema
+ko {0}: 문제 1건
+
+{0}: {1} problems
+ja {0}：問題{1}件
+de {0}: {1} Probleme
+fr {0} : {1} problèmes
+it {0}: {1} problemi
+es {0}: {1} problemas
+ko {0}: 문제 {1}건
+
+Take out
+ja 外す
+de Entfernen
+fr Retirer
+it Togli
+es Quitar
+ko 빼기
+
+Take out the copies of this card that can't stay.
+ja 入れておけない分のこのカードをデッキから外します。
+de Die Exemplare dieser Karte entfernen, die nicht bleiben dürfen.
+fr Retirer les exemplaires de cette carte qui ne peuvent pas rester.
+it Togli le copie di questa carta che non possono restare.
+es Quitar las copias de esta carta que no pueden quedarse.
+ko 넣을 수 없는 만큼 이 카드를 덱에서 뺍니다.
+
+Take all out
+ja すべて外す
+de Alle entfernen
+fr Tout retirer
+it Togli tutte
+es Quitar todas
+ko 모두 빼기
+
+Take out every card that can't stay.
+ja 入れておけないカードをすべてデッキから外します。
+de Alle Karten entfernen, die nicht bleiben dürfen.
+fr Retirer toutes les cartes qui ne peuvent pas rester.
+it Togli tutte le carte che non possono restare.
+es Quitar todas las cartas que no pueden quedarse.
+ko 넣을 수 없는 카드를 모두 덱에서 뺍니다.
+
+Nothing is wrong with this deck.
+ja このデッキに問題はありません。
+de Mit diesem Deck ist alles in Ordnung.
+fr Ce Deck n'a aucun problème.
+it Questo Deck non ha problemi.
+es Este Deck no tiene ningún problema.
+ko 이 덱에는 문제가 없습니다.
+
+Checked with the banlist {0}. Choose a card to see it and what to do.
+ja レギュレーション「{0}」で確認しました。カードを選ぶと、そのカードと直し方が表示されます。
+de Geprüft mit der Bannliste {0}. Wähle eine Karte, um sie und die Lösung zu sehen.
+fr Vérifié avec la banlist {0}. Choisissez une carte pour la voir et savoir quoi faire.
+it Controllato con la banlist {0}. Scegli una carta per vederla e sapere cosa fare.
+es Comprobado con la banlist {0}. Elige una carta para verla y saber qué hacer.
+ko 금제 리스트 {0} 기준으로 확인했습니다. 카드를 선택하면 카드와 해결 방법이 표시됩니다.
+
+Take 1 card out of the deck?\nThe saved deck stays as it is until you save.
+ja デッキからカードを1枚外しますか？\n保存するまで、保存済みのデッキは変わりません。
+de 1 Karte aus dem Deck entfernen?\nDas gespeicherte Deck bleibt, wie es ist, bis du speicherst.
+fr Retirer 1 carte du Deck ?\nLe Deck sauvegardé ne change pas tant que vous ne sauvegardez pas.
+it Togliere 1 carta dal Deck?\nIl Deck salvato resta com'è finché non salvi.
+es ¿Quitar 1 carta del Deck?\nEl Deck guardado no cambia hasta que guardes.
+ko 덱에서 카드 1장을 빼겠습니까?\n저장하기 전까지 저장된 덱은 바뀌지 않습니다.
+
+Take {0} cards out of the deck?\nThe saved deck stays as it is until you save.
+ja デッキからカードを{0}枚外しますか？\n保存するまで、保存済みのデッキは変わりません。
+de {0} Karten aus dem Deck entfernen?\nDas gespeicherte Deck bleibt, wie es ist, bis du speicherst.
+fr Retirer {0} cartes du Deck ?\nLe Deck sauvegardé ne change pas tant que vous ne sauvegardez pas.
+it Togliere {0} carte dal Deck?\nIl Deck salvato resta com'è finché non salvi.
+es ¿Quitar {0} cartas del Deck?\nEl Deck guardado no cambia hasta que guardes.
+ko 덱에서 카드 {0}장을 빼겠습니까?\n저장하기 전까지 저장된 덱은 바뀌지 않습니다.
+
+One moment...
+ja お待ちください…
+de Einen Moment...
+fr Un instant...
+it Un momento...
+es Un momento...
+ko 잠시만 기다려 주십시오...
+
+Waiting for the server...
+ja サーバーの応答を待っています…
+de Warten auf den Server...
+fr En attente du serveur...
+it In attesa del server...
+es Esperando al servidor...
+ko 서버를 기다리는 중...
+
+Export a deck
+ja デッキのエクスポート
+de Deck exportieren
+fr Exporter un Deck
+it Esporta un Deck
+es Exportar un Deck
+ko 덱 내보내기
+
+Import a deck
+ja デッキのインポート
+de Deck importieren
+fr Importer un Deck
+it Importa un Deck
+es Importar un Deck
+ko 덱 가져오기
+
+Up
+ja 上へ
+de Hoch
+fr Haut
+it Su
+es Subir
+ko 위로
+
+The folder this one is in.
+ja 一つ上のフォルダーへ移動します。
+de Zum übergeordneten Ordner.
+fr Le dossier qui contient celui-ci.
+it La cartella che contiene questa.
+es La carpeta que contiene a esta.
+ko 상위 폴더로 이동합니다.
+
+Documents
+ja ドキュメント
+de Dokumente
+fr Documents
+it Documenti
+es Documentos
+ko 문서
+
+Downloads
+ja ダウンロード
+de Downloads
+fr Télécharg.
+it Download
+es Descargas
+ko 다운로드
+
+Desktop
+ja デスクトップ
+de Desktop
+fr Bureau
+it Desktop
+es Escritorio
+ko 바탕 화면
+
+This PC
+ja PC
+de Dieser PC
+fr Ce PC
+it Questo PC
+es Este equipo
+ko 내 PC
+
+Save to my decks
+ja マイデッキに保存
+de In meine Decks
+fr Dans mes Decks
+it Nei miei Deck
+es En mis Decks
+ko 내 덱에 저장
+
+Select all
+ja すべて選択
+de Alle auswählen
+fr Tout sélectionner
+it Seleziona tutto
+es Seleccionar todo
+ko 모두 선택
+
+1 deck selected
+ja デッキ1個を選択中
+de 1 Deck ausgewählt
+fr 1 Deck sélectionné
+it 1 Deck selezionato
+es 1 Deck seleccionado
+ko 덱 1개 선택됨
+
+{0} decks selected
+ja デッキ{0}個を選択中
+de {0} Decks ausgewählt
+fr {0} Decks sélectionnés
+it {0} Deck selezionati
+es {0} Decks seleccionados
+ko 덱 {0}개 선택됨
+
+{0} more aren't shown: this folder has too many.
+ja このフォルダーは項目が多すぎるため、ほかの{0}件は表示されません。
+de {0} weitere werden nicht gezeigt: Der Ordner enthält zu viele.
+fr {0} autres ne sont pas affichés : ce dossier en contient trop.
+it Altri {0} non sono mostrati: questa cartella ne ha troppi.
+es Hay {0} más que no se muestran: la carpeta tiene demasiados.
+ko 이 폴더에 항목이 너무 많아 나머지 {0}개는 표시되지 않습니다.
+
+You can also paste a folder or a ydke:// link above.
+ja 上の欄にフォルダーやydke://リンクを貼り付けることもできます。
+de Du kannst oben auch einen Ordner oder einen ydke://-Link einfügen.
+fr Vous pouvez aussi coller un dossier ou un lien ydke:// ci-dessus.
+it Puoi anche incollare qui sopra una cartella o un link ydke://.
+es También puedes pegar arriba una carpeta o un enlace ydke://.
+ko 위 칸에 폴더나 ydke:// 링크를 붙여 넣을 수도 있습니다.
+
+Unsaved changes
+ja 未保存の変更
+de Nicht gespeicherte Änderungen
+fr Modifications non sauvegardées
+it Modifiche non salvate
+es Cambios sin guardar
+ko 저장하지 않은 변경 사항
+
+This opens another deck. What you haven't saved here would be lost.
+ja 別のデッキを開きます。ここで保存していない変更は失われます。
+de Ein anderes Deck wird geöffnet. Was du hier nicht gespeichert hast, geht verloren.
+fr Un autre Deck va s'ouvrir. Ce que vous n'avez pas sauvegardé ici sera perdu.
+it Si aprirà un altro Deck. Ciò che non hai salvato qui andrà perso.
+es Se abrirá otro Deck. Lo que no hayas guardado aquí se perderá.
+ko 다른 덱을 엽니다. 여기서 저장하지 않은 내용은 사라집니다.
+
+Open anyway
+ja 開く
+de Trotzdem öffnen
+fr Ouvrir quand même
+it Apri comunque
+es Abrir igualmente
+ko 그래도 열기
+
+Importing {0} of {1}...
+ja {1}個中{0}個目をインポート中…
+de Importiere {0} von {1}...
+fr Importation {0} sur {1}...
+it Importazione {0} di {1}...
+es Importando {0} de {1}...
+ko {1}개 중 {0}번째 가져오는 중...
+
+{0} left out
+ja {0}枚除外
+de {0} ausgelassen
+fr {0} omises
+it {0} escluse
+es {0} omitidas
+ko {0}장 제외됨
+
+{0}. This game doesn't have: {1}
+ja {0}。このゲームにないカード：{1}
+de {0}. Dieses Spiel hat nicht: {1}
+fr {0}. Ce jeu n'a pas : {1}
+it {0}. Questo gioco non ha: {1}
+es {0}. Este juego no tiene: {1}
+ko {0}. 이 게임에 없는 카드: {1}
+
+Here from the next start on
+ja 次回の起動時から使えます
+de Ab dem nächsten Start hier
+fr Ici au prochain démarrage
+it Qui dal prossimo avvio
+es Aquí desde el próximo inicio
+ko 다음 실행부터 사용 가능
+
+Not imported
+ja インポートされませんでした
+de Nicht importiert
+fr Non importé
+it Non importato
+es No importado
+ko 가져오지 못함
+
+1 deck saved
+ja デッキを1個保存しました
+de 1 Deck gespeichert
+fr 1 Deck sauvegardé
+it 1 Deck salvato
+es 1 Deck guardado
+ko 덱 1개 저장됨
+
+{0} decks saved
+ja デッキを{0}個保存しました
+de {0} Decks gespeichert
+fr {0} Decks sauvegardés
+it {0} Deck salvati
+es {0} Decks guardados
+ko 덱 {0}개 저장됨
+
+{0} of {1} decks saved
+ja デッキ{1}個中{0}個を保存しました
+de {0} von {1} Decks gespeichert
+fr {0} Decks sur {1} sauvegardés
+it {0} Deck su {1} salvati
+es {0} de {1} Decks guardados
+ko 덱 {1}개 중 {0}개 저장됨
+
+Open this deck here. Problems then lists what it needs.
+ja このデッキをここで開きます。必要なものは「問題点」に表示されます。
+de Dieses Deck hier öffnen. „Probleme“ zeigt dann, was ihm fehlt.
+fr Ouvrir ce Deck ici. « Problèmes » indique ensuite ce qu'il lui faut.
+it Apri questo Deck qui. «Problemi» elenca poi cosa gli serve.
+es Abrir este Deck aquí. «Problemas» muestra después lo que necesita.
+ko 이 덱을 여기서 엽니다. 필요한 것은 "문제점"에 표시됩니다.
+
+{0} didn't come, at the end of the list: {1}
+ja {0}個はインポートされませんでした（リストの最後）：{1}
+de {0} kamen nicht an, am Ende der Liste: {1}
+fr {0} manquent, à la fin de la liste : {1}
+it {0} non importati, in fondo all'elenco: {1}
+es {0} no llegaron, al final de la lista: {1}
+ko {0}개는 가져오지 못했습니다(목록 끝): {1}
+
+The saved ones are in Load Deck. Choose one to see what it needs, or open it.
+ja 保存したデッキは「ロード」にあります。選ぶと必要なものが表示され、開くこともできます。
+de Die gespeicherten findest du unter „Deck laden“. Wähle eins, um zu sehen, was es braucht, oder öffne es.
+fr Les Decks sauvegardés sont dans « Charger Deck ». Choisissez-en un pour voir ce qu'il lui faut, ou ouvrez-le.
+it Quelli salvati sono in «Carica Deck». Scegline uno per vedere cosa gli serve, o aprilo.
+es Los guardados están en «Cargar Deck». Elige uno para ver lo que necesita, o ábrelo.
+ko 저장된 덱은 DECK LOAD에 있습니다. 선택하면 필요한 것이 표시되고, 열 수도 있습니다.
+
+Stopped before the first deck.
+ja 最初のデッキの前に中止しました。
+de Vor dem ersten Deck angehalten.
+fr Arrêté avant le premier Deck.
+it Fermato prima del primo Deck.
+es Detenido antes del primer Deck.
+ko 첫 번째 덱 전에 중지했습니다.
+
+Nothing here has that name.
+ja その名前のものはここにありません。
+de Hier gibt es nichts mit diesem Namen.
+fr Rien ici ne porte ce nom.
+it Qui non c'è nulla con quel nome.
+es Aquí no hay nada con ese nombre.
+ko 해당 이름의 항목이 없습니다.
+
+No folders or .ydk files here.
+ja フォルダーも.ydkファイルもありません。
+de Hier sind keine Ordner oder .ydk-Dateien.
+fr Aucun dossier ni fichier .ydk ici.
+it Qui non ci sono cartelle né file .ydk.
+es Aquí no hay carpetas ni archivos .ydk.
+ko 폴더나 .ydk 파일이 없습니다.
+
+Import {0} decks
+ja {0}個をインポート
+de {0} Decks importieren
+fr Importer {0} Decks
+it Importa {0} Deck
+es Importar {0} Decks
+ko 덱 {0}개 가져오기
+
+A deck link.
+ja デッキのリンクです。
+de Ein Deck-Link.
+fr Un lien de Deck.
+it Un link a un Deck.
+es Un enlace de Deck.
+ko 덱 링크입니다.
+
+The folder already has another deck called "{0}".
+ja このフォルダーには「{0}」という別のデッキがすでにあります。
+de Im Ordner gibt es schon ein anderes Deck namens „{0}“.
+fr Le dossier contient déjà un autre Deck nommé « {0} ».
+it La cartella ha già un altro Deck chiamato «{0}».
+es La carpeta ya tiene otro Deck llamado «{0}».
+ko 이 폴더에 "{0}"(이)라는 다른 덱이 이미 있습니다.
+
+Keep both
+ja 両方残す
+de Beide behalten
+fr Garder les deux
+it Tieni entrambi
+es Conservar ambos
+ko 둘 다 유지
+
+Replace
+ja 置き換える
+de Ersetzen
+fr Remplacer
+it Sostituisci
+es Reemplazar
+ko 바꾸기
+
+The deck is saved on the server, but this PC couldn't keep it now. It is in Load Deck the next time you start the game.
+ja デッキはサーバーに保存されましたが、このPCには保存できませんでした。次にゲームを起動すると「ロード」に表示されます。
+de Das Deck ist auf dem Server gespeichert, aber dieser PC konnte es gerade nicht ablegen. Beim nächsten Spielstart ist es unter „Deck laden“.
+fr Le Deck est sauvegardé sur le serveur, mais ce PC n'a pas pu le garder. Il sera dans « Charger Deck » au prochain démarrage du jeu.
+it Il Deck è salvato sul server, ma questo PC non è riuscito a tenerlo. Sarà in «Carica Deck» al prossimo avvio del gioco.
+es El Deck está guardado en el servidor, pero este PC no pudo conservarlo. Estará en «Cargar Deck» la próxima vez que inicies el juego.
+ko 덱이 서버에 저장되었지만 이 PC에는 저장하지 못했습니다. 다음에 게임을 시작하면 DECK LOAD에 표시됩니다.
+
+This PC couldn't open the deck. Check that the disk isn't full and try again.
+ja このPCでデッキを開けませんでした。ディスクの空き容量を確認して、もう一度試してください。
+de Dieser PC konnte das Deck nicht öffnen. Prüfe, ob die Festplatte voll ist, und versuche es noch einmal.
+fr Ce PC n'a pas pu ouvrir le Deck. Vérifiez que le disque n'est pas plein et réessayez.
+it Questo PC non è riuscito ad aprire il Deck. Controlla che il disco non sia pieno e riprova.
+es Este PC no pudo abrir el Deck. Comprueba que el disco no esté lleno e inténtalo de nuevo.
+ko 이 PC에서 덱을 열지 못했습니다. 디스크 여유 공간을 확인하고 다시 시도해 주십시오.
+
+That link is too long to be a deck's.
+ja このリンクは長すぎて、デッキのものではありません。
+de Dieser Link ist zu lang für ein Deck.
+fr Ce lien est trop long pour être celui d'un Deck.
+it Quel link è troppo lungo per un Deck.
+es Ese enlace es demasiado largo para ser de un Deck.
+ko 덱 링크라고 하기에는 너무 깁니다.
+
+That path is too long.
+ja パスが長すぎます。
+de Dieser Pfad ist zu lang.
+fr Ce chemin est trop long.
+it Quel percorso è troppo lungo.
+es Esa ruta es demasiado larga.
+ko 경로가 너무 깁니다.
+
+That didn't work. Try again in a moment.
+ja うまくいきませんでした。少し待ってからもう一度試してください。
+de Das hat nicht geklappt. Versuche es gleich noch einmal.
+fr Cela n'a pas fonctionné. Réessayez dans un instant.
+it Non ha funzionato. Riprova tra un momento.
+es No funcionó. Inténtalo de nuevo en un momento.
+ko 실패했습니다. 잠시 후 다시 시도해 주십시오.
+
+# ---- The same windows: the launcher's words
+
+This server is older and can't do this yet. Ask its host to update it.
+ja このサーバーは古いため、まだ対応していません。ホストに更新を頼んでください。
+de Dieser Server ist älter und kann das noch nicht. Bitte seinen Betreiber, ihn zu aktualisieren.
+fr Ce serveur est plus ancien et ne sait pas encore le faire. Demandez à son hôte de le mettre à jour.
+it Questo server è più vecchio e non può ancora farlo. Chiedi a chi lo ospita di aggiornarlo.
+es Este servidor es más antiguo y aún no puede hacerlo. Pide a su anfitrión que lo actualice.
+ko 이 서버는 오래된 버전이라 아직 지원하지 않습니다. 호스트에게 업데이트를 요청해 주십시오.
+
+The server didn't answer. Check your connection and try again.
+ja サーバーから応答がありません。接続を確認して、もう一度試してください。
+de Der Server hat nicht geantwortet. Prüfe deine Verbindung und versuche es noch einmal.
+fr Le serveur n'a pas répondu. Vérifiez votre connexion et réessayez.
+it Il server non ha risposto. Controlla la connessione e riprova.
+es El servidor no respondió. Comprueba tu conexión e inténtalo de nuevo.
+ko 서버가 응답하지 않았습니다. 연결을 확인하고 다시 시도해 주십시오.
+
+You aren't signed in to a server.
+ja サーバーにサインインしていません。
+de Du bist bei keinem Server angemeldet.
+fr Vous n'êtes connecté à aucun serveur.
+it Non hai effettuato l'accesso a un server.
+es No has iniciado sesión en ningún servidor.
+ko 서버에 로그인되어 있지 않습니다.
+
+The launcher didn't answer. Close the game and press PLAY again.
+ja ランチャーから応答がありません。ゲームを閉じて、もう一度PLAYを押してください。
+de Der Launcher hat nicht geantwortet. Schließe das Spiel und drücke noch einmal PLAY.
+fr Le lanceur n'a pas répondu. Fermez le jeu et appuyez de nouveau sur PLAY.
+it Il launcher non ha risposto. Chiudi il gioco e premi di nuovo PLAY.
+es El lanzador no respondió. Cierra el juego y pulsa PLAY de nuevo.
+ko 런처가 응답하지 않았습니다. 게임을 닫고 PLAY를 다시 눌러 주십시오.
+
+That isn't a deck.
+ja デッキではありません。
+de Das ist kein Deck.
+fr Ce n'est pas un Deck.
+it Non è un Deck.
+es Eso no es un Deck.
+ko 덱이 아닙니다.
+
+This PC couldn't read that.
+ja このPCでは読み込めませんでした。
+de Dieser PC konnte das nicht lesen.
+fr Ce PC n'a pas pu lire cela.
+it Questo PC non è riuscito a leggerlo.
+es Este PC no pudo leerlo.
+ko 이 PC에서 읽을 수 없습니다.
+
+The deck can't be saved in {0}: {1}
+ja デッキを{0}に保存できません：{1}
+de Das Deck kann nicht in {0} gespeichert werden: {1}
+fr Le Deck ne peut pas être enregistré dans {0} : {1}
+it Il Deck non può essere salvato in {0}: {1}
+es El Deck no se puede guardar en {0}: {1}
+ko 덱을 {0}에 저장할 수 없습니다: {1}
+
+Your sign-in has ended: close the game and press PLAY again.
+ja サインインの有効期限が切れました。ゲームを閉じて、もう一度PLAYを押してください。
+de Deine Anmeldung ist abgelaufen: Schließe das Spiel und drücke noch einmal PLAY.
+fr Votre connexion a expiré : fermez le jeu et appuyez de nouveau sur PLAY.
+it Il tuo accesso è scaduto: chiudi il gioco e premi di nuovo PLAY.
+es Tu sesión ha terminado: cierra el juego y pulsa PLAY de nuevo.
+ko 로그인이 만료되었습니다. 게임을 닫고 PLAY를 다시 눌러 주십시오.
+
+The server doesn't know this player yet. Try again in a moment.
+ja サーバーはまだこのプレイヤーを認識していません。少し待ってからもう一度試してください。
+de Der Server kennt diesen Spieler noch nicht. Versuche es gleich noch einmal.
+fr Le serveur ne connaît pas encore ce joueur. Réessayez dans un instant.
+it Il server non conosce ancora questo giocatore. Riprova tra un momento.
+es El servidor aún no conoce a este jugador. Inténtalo de nuevo en un momento.
+ko 서버가 아직 이 플레이어를 모릅니다. 잠시 후 다시 시도해 주십시오.
+
+The server can't do this right now. Try again in a moment.
+ja サーバーは今これを実行できません。少し待ってからもう一度試してください。
+de Der Server kann das gerade nicht. Versuche es gleich noch einmal.
+fr Le serveur ne peut pas le faire pour l'instant. Réessayez dans un instant.
+it Il server non può farlo adesso. Riprova tra un momento.
+es El servidor no puede hacerlo ahora. Inténtalo de nuevo en un momento.
+ko 서버가 지금은 처리할 수 없습니다. 잠시 후 다시 시도해 주십시오.
+
+Can't duel yet: {0}
+ja まだデュエルできません：{0}
+de Noch nicht duellbereit: {0}
+fr Pas encore prêt : {0}
+it Non può ancora duellare: {0}
+es Aún no puede usarse: {0}
+ko 아직 듀얼할 수 없음: {0}
+
+It can't duel yet.
+ja まだデュエルできません。
+de Es ist noch nicht duellbereit.
+fr Il n'est pas encore prêt pour le Duel.
+it Non può ancora duellare.
+es Aún no puede usarse en un Duelo.
+ko 아직 듀얼할 수 없습니다.
+
+Main {0}  ·  Extra {1}  ·  Side {2}
+ja メイン {0}  ·  エクストラ {1}  ·  サイド {2}
+de Main {0}  ·  Extra {1}  ·  Side {2}
+fr Main {0}  ·  Extra {1}  ·  Side {2}
+it Main {0}  ·  Extra {1}  ·  Side {2}
+es Main {0}  ·  Extra {1}  ·  Side {2}
+ko 메인 {0}  ·  엑스트라 {1}  ·  사이드 {2}
+
+1 card left out
+ja 1枚除外
+de 1 Karte ausgelassen
+fr 1 carte omise
+it 1 carta esclusa
+es 1 carta omitida
+ko 1장 제외됨
+
+{0} cards left out
+ja {0}枚除外
+de {0} Karten ausgelassen
+fr {0} cartes omises
+it {0} carte escluse
+es {0} cartas omitidas
+ko {0}장 제외됨
+
+Passcode {0}
+ja パスワード {0}
+de Kartennummer {0}
+fr Code {0}
+it Codice {0}
+es Código {0}
+ko 카드 번호 {0}
+
+Left out
+ja 除外
+de Ausgelassen
+fr Omise
+it Esclusa
+es Omitida
+ko 제외됨
+
+It isn't in the deck: {0}.
+ja デッキに入っていません：{0}。
+de Sie ist nicht im Deck: {0}.
+fr Elle n'est pas dans le Deck : {0}.
+it Non è nel Deck: {0}.
+es No está en el Deck: {0}.
+ko 덱에 들어 있지 않습니다: {0}.
+
+"{0}" is saved on the server. It is in Load Deck the next time you start the game.
+ja 「{0}」はサーバーに保存されました。次にゲームを起動すると「ロード」に表示されます。
+de „{0}“ ist auf dem Server gespeichert. Beim nächsten Spielstart ist es unter „Deck laden“.
+fr « {0} » est sauvegardé sur le serveur. Il sera dans « Charger Deck » au prochain démarrage du jeu.
+it «{0}» è salvato sul server. Sarà in «Carica Deck» al prossimo avvio del gioco.
+es «{0}» está guardado en el servidor. Estará en «Cargar Deck» la próxima vez que inicies el juego.
+ko "{0}"이(가) 서버에 저장되었습니다. 다음에 게임을 시작하면 DECK LOAD에 표시됩니다.
+
+Saved as {0}
+ja 保存先：{0}
+de Gespeichert als {0}
+fr Enregistré sous {0}
+it Salvato come {0}
+es Guardado como {0}
+ko 저장 위치: {0}
+
+Not in the file, as no other game has these cards: {0}
+ja ほかのゲームにないため、ファイルに含まれないカード：{0}
+de Nicht in der Datei, weil kein anderes Spiel diese Karten hat: {0}
+fr Absentes du fichier, car aucun autre jeu n'a ces cartes : {0}
+it Non nel file, perché nessun altro gioco ha queste carte: {0}
+es No están en el archivo, pues ningún otro juego tiene estas cartas: {0}
+ko 다른 게임에 없어 파일에 포함되지 않은 카드: {0}
+
+You have no access to that folder.
+ja そのフォルダーへのアクセス権がありません。
+de Du hast keinen Zugriff auf diesen Ordner.
+fr Vous n'avez pas accès à ce dossier.
+it Non hai accesso a quella cartella.
+es No tienes acceso a esa carpeta.
+ko 해당 폴더에 접근 권한이 없습니다.
+
+That folder can't be opened: {0}
+ja そのフォルダーを開けません：{0}
+de Dieser Ordner kann nicht geöffnet werden: {0}
+fr Ce dossier ne peut pas être ouvert : {0}
+it Quella cartella non si può aprire: {0}
+es Esa carpeta no se puede abrir: {0}
+ko 해당 폴더를 열 수 없습니다: {0}
+
+No folder of this PC can be opened.
+ja このPCのフォルダーを開けません。
+de Auf diesem PC lässt sich kein Ordner öffnen.
+fr Aucun dossier de ce PC ne peut être ouvert.
+it Nessuna cartella di questo PC si può aprire.
+es No se puede abrir ninguna carpeta de este PC.
+ko 이 PC의 폴더를 열 수 없습니다.
+
+Type a whole path, from the drive or the root on.
+ja ドライブまたはルートから始まる完全なパスを入力してください。
+de Gib einen vollständigen Pfad ein, ab dem Laufwerk oder der Wurzel.
+fr Tapez un chemin complet, à partir du lecteur ou de la racine.
+it Scrivi un percorso completo, a partire dall'unità o dalla radice.
+es Escribe una ruta completa, desde la unidad o la raíz.
+ko 드라이브나 루트부터 시작하는 전체 경로를 입력해 주십시오.
+
+There is no such folder.
+ja そのフォルダーはありません。
+de Diesen Ordner gibt es nicht.
+fr Ce dossier n'existe pas.
+it Quella cartella non esiste.
+es Esa carpeta no existe.
+ko 해당 폴더가 없습니다.
+
+That file is no deck: a deck's ends in .ydk.
+ja そのファイルはデッキではありません。デッキのファイルは.ydkで終わります。
+de Diese Datei ist kein Deck: Deck-Dateien enden auf .ydk.
+fr Ce fichier n'est pas un Deck : celui d'un Deck finit par .ydk.
+it Quel file non è un Deck: quello di un Deck finisce in .ydk.
+es Ese archivo no es un Deck: el de un Deck termina en .ydk.
+ko 덱 파일이 아닙니다. 덱 파일은 .ydk로 끝납니다.
+
+Choose a folder to save in.
+ja 保存先のフォルダーを選んでください。
+de Wähle einen Ordner zum Speichern.
+fr Choisissez un dossier où enregistrer.
+it Scegli una cartella in cui salvare.
+es Elige una carpeta donde guardar.
+ko 저장할 폴더를 선택해 주십시오.
+
+That isn't a deck's file.
+ja デッキのファイルではありません。
+de Das ist keine Deck-Datei.
+fr Ce n'est pas le fichier d'un Deck.
+it Non è il file di un Deck.
+es Ese no es el archivo de un Deck.
+ko 덱 파일이 아닙니다.
+
+"{0}" isn't in the folder any more.
+ja 「{0}」はもうフォルダーにありません。
+de „{0}“ ist nicht mehr im Ordner.
+fr « {0} » n'est plus dans le dossier.
+it «{0}» non è più nella cartella.
+es «{0}» ya no está en la carpeta.
+ko "{0}"이(가) 더 이상 폴더에 없습니다.
+
+"{0}" can't be read: {1}
+ja 「{0}」を読み込めません：{1}
+de „{0}“ kann nicht gelesen werden: {1}
+fr « {0} » ne peut pas être lu : {1}
+it «{0}» non si può leggere: {1}
+es «{0}» no se puede leer: {1}
+ko "{0}"을(를) 읽을 수 없습니다: {1}
+
+"{0}" is too big to be a deck.
+ja 「{0}」は大きすぎて、デッキではありません。
+de „{0}“ ist zu groß für ein Deck.
+fr « {0} » est trop gros pour être un Deck.
+it «{0}» è troppo grande per essere un Deck.
+es «{0}» es demasiado grande para ser un Deck.
+ko "{0}"은(는) 덱이라고 하기에는 너무 큽니다.
+
+# ---- The same windows: the server's words
+
+That deck link is broken or incomplete. Copy it again.
+ja デッキのリンクが壊れているか、途中で切れています。もう一度コピーしてください。
+de Dieser Deck-Link ist defekt oder unvollständig. Kopiere ihn noch einmal.
+fr Ce lien de Deck est abîmé ou incomplet. Copiez-le à nouveau.
+it Quel link al Deck è danneggiato o incompleto. Copialo di nuovo.
+es Ese enlace de Deck está dañado o incompleto. Cópialo de nuevo.
+ko 덱 링크가 손상되었거나 불완전합니다. 다시 복사해 주십시오.
+
+There are no cards in it.
+ja カードが1枚も入っていません。
+de Es sind keine Karten darin.
+fr Il ne contient aucune carte.
+it Non contiene carte.
+es No contiene ninguna carta.
+ko 카드가 없습니다.
+
+That isn't a deck: it has {0} cards.
+ja デッキではありません。カードが{0}枚あります。
+de Das ist kein Deck: Es hat {0} Karten.
+fr Ce n'est pas un Deck : il contient {0} cartes.
+it Non è un Deck: ha {0} carte.
+es Eso no es un Deck: tiene {0} cartas.
+ko 덱이 아닙니다. 카드가 {0}장 있습니다.
+
+the game can't show {0} Monsters
+ja このゲームは{0}モンスターを表示できません
+de das Spiel kann keine {0}-Monster darstellen
+fr le jeu ne peut pas afficher les Monstres {0}
+it il gioco non può mostrare i Mostri {0}
+es el juego no puede mostrar Monstruos {0}
+ko 이 게임은 {0} 몬스터를 표시할 수 없습니다
+
+Tokens are never in a deck
+ja トークンはデッキに入れられません
+de Spielmarken sind nie in einem Deck
+fr les Jetons ne sont jamais dans un Deck
+it i Segna-Mostro non stanno mai in un Deck
+es las Fichas nunca van en un Deck
+ko 토큰은 덱에 넣을 수 없습니다
+
+printed after the game and not added to this server
+ja ゲーム終了後に発売され、このサーバーには追加されていません
+de nach dem Spiel erschienen und auf diesem Server nicht hinzugefügt
+fr sortie après le jeu et non ajoutée à ce serveur
+it uscita dopo il gioco e non aggiunta a questo server
+es publicada después del juego y no añadida a este servidor
+ko 게임 종료 후 발매되어 이 서버에 추가되지 않았습니다
+
+not added to this server
+ja このサーバーには追加されていません
+de auf diesem Server nicht hinzugefügt
+fr non ajoutée à ce serveur
+it non aggiunta a questo server
+es no añadida a este servidor
+ko 이 서버에 추가되지 않았습니다
+
+not in this server's card list
+ja このサーバーのカードリストにありません
+de nicht in der Kartenliste dieses Servers
+fr absente de la liste de cartes de ce serveur
+it non è nell'elenco carte di questo server
+es no está en la lista de cartas de este servidor
+ko 이 서버의 카드 목록에 없습니다
+
+passcodes no card data here knows
+ja このサーバーが知らないカードのパスワードです
+de Kartennummern, die hier keine Kartendaten kennen
+fr un code qu'aucune donnée de carte ne connaît ici
+it codici sconosciuti ai dati delle carte di qui
+es un código que los datos de cartas de aquí no conocen
+ko 이 서버의 카드 데이터에 없는 번호입니다
+
+There are {0} decks already, the most a player can have. Delete one first.
+ja デッキがすでに上限の{0}個あります。先に1つ削除してください。
+de Es gibt schon {0} Decks, mehr kann ein Spieler nicht haben. Lösche zuerst eins.
+fr Il y a déjà {0} Decks, le maximum par joueur. Supprimez-en un d'abord.
+it Ci sono già {0} Deck, il massimo per un giocatore. Cancellane prima uno.
+es Ya hay {0} Decks, el máximo por jugador. Borra uno antes.
+ko 덱이 이미 최대치인 {0}개입니다. 먼저 하나를 삭제해 주십시오.
+
+{0} has no deck named "{1}".
+ja {0}には「{1}」という名前のデッキがありません。
+de {0} hat kein Deck namens „{1}“.
+fr {0} n'a pas de Deck nommé « {1} ».
+it {0} non ha un Deck chiamato «{1}».
+es {0} no tiene ningún Deck llamado «{1}».
+ko {0}에게는 "{1}"(이)라는 덱이 없습니다.
+
+The deck has no cards.
+ja デッキにカードがありません。
+de Das Deck hat keine Karten.
+fr Le Deck n'a aucune carte.
+it Il Deck non ha carte.
+es El Deck no tiene cartas.
+ko 덱에 카드가 없습니다.
+
+None of the deck's cards are cards of this server.
+ja このデッキのカードは、どれもこのサーバーにありません。
+de Keine Karte dieses Decks gibt es auf diesem Server.
+fr Aucune carte du Deck n'existe sur ce serveur.
+it Nessuna carta del Deck esiste su questo server.
+es Ninguna carta del Deck existe en este servidor.
+ko 이 덱의 카드는 모두 이 서버에 없습니다.
+
+The deck has {0} cards in its {1}, and the game has room for {2}.
+ja {1}のカードが{0}枚あります。ゲームに入るのは{2}枚までです。
+de Das Deck hat {0} Karten im {1}, das Spiel hat Platz für {2}.
+fr Le Deck a {0} cartes dans son {1}, et le jeu n'a de place que pour {2}.
+it Il Deck ha {0} carte nel suo {1}, e il gioco ha posto per {2}.
+es El Deck tiene {0} cartas en su {1}, y el juego tiene sitio para {2}.
+ko {1}에 카드가 {0}장 있습니다. 게임에는 {2}장까지 들어갑니다.
+
+{0} are off here
+ja {0}はこのサーバーではオフ
+de {0} sind hier aus
+fr {0} : désactivés ici
+it {0}: disattivati qui
+es {0}: desactivados aquí
+ko {0}: 여기서는 꺼짐
+
+{0} is one of the {1} cards: this server has {1} off, so a deck with it can't duel. Take it out, or ask the host to turn {1} on.
+ja {0}は{1}のカードです。このサーバーでは{1}がオフのため、これを入れたデッキではデュエルできません。外すか、ホストに{1}をオンにするよう頼んでください。
+de {0} gehört zu {1}: Dieser Server hat {1} ausgeschaltet, daher kann ein Deck damit nicht duellieren. Nimm sie heraus oder bitte den Betreiber, {1} einzuschalten.
+fr {0} fait partie de {1} : ce serveur a désactivé {1}, donc un Deck qui la contient ne peut pas jouer. Retirez-la, ou demandez à l'hôte d'activer {1}.
+it {0} fa parte di {1}: questo server ha {1} disattivato, quindi un Deck che la contiene non può duellare. Toglila o chiedi a chi ospita di attivare {1}.
+es {0} es de {1}: este servidor tiene {1} desactivado, así que un Deck con ella no puede usarse. Quítala o pide al anfitrión que active {1}.
+ko {0}은(는) {1} 카드입니다. 이 서버는 {1}이(가) 꺼져 있어 이 카드가 든 덱으로 듀얼할 수 없습니다. 카드를 빼거나 호스트에게 {1}을(를) 켜 달라고 요청해 주십시오.
+
+{0} is built on {1} cards: this server has {1} off, so a deck with it can't duel. Take it out, or ask the host to turn {1} on.
+ja {0}は{1}のカードを必要とします。このサーバーでは{1}がオフのため、これを入れたデッキではデュエルできません。外すか、ホストに{1}をオンにするよう頼んでください。
+de {0} baut auf Karten aus {1} auf: Dieser Server hat {1} ausgeschaltet, daher kann ein Deck damit nicht duellieren. Nimm sie heraus oder bitte den Betreiber, {1} einzuschalten.
+fr {0} repose sur des cartes de {1} : ce serveur a désactivé {1}, donc un Deck qui la contient ne peut pas jouer. Retirez-la, ou demandez à l'hôte d'activer {1}.
+it {0} si basa su carte di {1}: questo server ha {1} disattivato, quindi un Deck che la contiene non può duellare. Toglila o chiedi a chi ospita di attivare {1}.
+es {0} depende de cartas de {1}: este servidor tiene {1} desactivado, así que un Deck con ella no puede usarse. Quítala o pide al anfitrión que active {1}.
+ko {0}은(는) {1} 카드를 바탕으로 합니다. 이 서버는 {1}이(가) 꺼져 있어 이 카드가 든 덱으로 듀얼할 수 없습니다. 카드를 빼거나 호스트에게 {1}을(를) 켜 달라고 요청해 주십시오.
+
+1 card, add {0}
+ja 1枚、あと{0}枚
+de 1 Karte, {0} hinzufügen
+fr 1 carte, ajoutez-en {0}
+it 1 carta, aggiungine {0}
+es 1 carta, añade {0}
+ko 1장, {0}장 추가 필요
+
+{0} cards, add {1}
+ja {0}枚、あと{1}枚
+de {0} Karten, {1} hinzufügen
+fr {0} cartes, ajoutez-en {1}
+it {0} carte, aggiungine {1}
+es {0} cartas, añade {1}
+ko {0}장, {1}장 추가 필요
+
+{0} cards, {1} too many
+ja {0}枚、{1}枚多い
+de {0} Karten, {1} zu viel
+fr {0} cartes, {1} en trop
+it {0} carte, {1} di troppo
+es {0} cartas, sobran {1}
+ko {0}장, {1}장 초과
+
+The {0} has 1 card: it needs 40 to 60.
+ja {0}は1枚です。40〜60枚必要です。
+de Das {0} hat 1 Karte: Es braucht 40 bis 60.
+fr Le {0} a 1 carte : il en faut 40 à 60.
+it Il {0} ha 1 carta: ne servono da 40 a 60.
+es El {0} tiene 1 carta: necesita de 40 a 60.
+ko {0}에 카드가 1장 있습니다. 40~60장이 필요합니다.
+
+The {0} has {1} cards: it needs 40 to 60.
+ja {0}は{1}枚です。40〜60枚必要です。
+de Das {0} hat {1} Karten: Es braucht 40 bis 60.
+fr Le {0} a {1} cartes : il en faut 40 à 60.
+it Il {0} ha {1} carte: ne servono da 40 a 60.
+es El {0} tiene {1} cartas: necesita de 40 a 60.
+ko {0}에 카드가 {1}장 있습니다. 40~60장이 필요합니다.
+
+The {0} has {1} cards: at most 15.
+ja {0}は{1}枚です。15枚までです。
+de Das {0} hat {1} Karten: höchstens 15.
+fr Le {0} a {1} cartes : 15 au maximum.
+it Il {0} ha {1} carte: al massimo 15.
+es El {0} tiene {1} cartas: 15 como máximo.
+ko {0}에 카드가 {1}장 있습니다. 최대 15장입니다.
+
+Belongs in the Extra Deck
+ja エクストラデッキのカード
+de Gehört ins Extra Deck
+fr Va dans l'Extra Deck
+it Va nell'Extra Deck
+es Va en el Extra Deck
+ko 엑스트라 덱 카드
+
+Not an Extra Deck card
+ja エクストラデッキのカードではない
+de Keine Extra-Deck-Karte
+fr Pas une carte d'Extra Deck
+it Non è da Extra Deck
+es No es de Extra Deck
+ko 엑스트라 덱 카드가 아님
+
+{0} belongs in the Extra Deck.
+ja {0}はエクストラデッキに入れるカードです。
+de {0} gehört ins Extra Deck.
+fr {0} va dans l'Extra Deck.
+it {0} va nell'Extra Deck.
+es {0} va en el Extra Deck.
+ko {0}은(는) 엑스트라 덱에 넣는 카드입니다.
+
+{0} can't be in the Extra Deck.
+ja {0}はエクストラデッキに入れられません。
+de {0} darf nicht im Extra Deck sein.
+fr {0} ne peut pas être dans l'Extra Deck.
+it {0} non può stare nell'Extra Deck.
+es {0} no puede estar en el Extra Deck.
+ko {0}은(는) 엑스트라 덱에 넣을 수 없습니다.
+
+No card of this server
+ja このサーバーにないカード
+de Keine Karte dieses Servers
+fr Pas une carte de ce serveur
+it Non è di questo server
+es No es de este servidor
+ko 이 서버에 없는 카드
+
+{0} is no card of this server.
+ja {0}はこのサーバーにないカードです。
+de {0} gibt es auf diesem Server nicht.
+fr {0} n'existe pas sur ce serveur.
+it {0} non esiste su questo server.
+es {0} no existe en este servidor.
+ko {0}은(는) 이 서버에 없는 카드입니다.
+
+You have none
+ja 持っていません
+de Du hast keine
+fr Vous n'en avez pas
+it Non ne hai
+es No tienes ninguna
+ko 가지고 있지 않음
+
+You have {0} of {1}
+ja {1}枚中{0}枚所持
+de Du hast {0} von {1}
+fr Vous en avez {0} sur {1}
+it Ne hai {0} su {1}
+es Tienes {0} de {1}
+ko {1}장 중 {0}장 보유
+
+You hold {0} {1} but the deck has {2}.
+ja {1}は{0}枚しか持っていませんが、デッキには{2}枚入っています。
+de Du besitzt {0}-mal {1}, im Deck sind aber {2}.
+fr Vous possédez {0} {1}, mais le Deck en a {2}.
+it Possiedi {0} {1}, ma il Deck ne ha {2}.
+es Tienes {0} {1}, pero el Deck lleva {2}.
+ko {1}을(를) {0}장 가지고 있지만 덱에는 {2}장 있습니다.
+
+Never allowed
+ja 常に使用不可
+de Nie erlaubt
+fr Jamais autorisée
+it Mai permessa
+es Nunca permitida
+ko 사용 불가
+
+{0} may never be in a deck.
+ja {0}はデッキに入れられません。
+de {0} darf nie in einem Deck sein.
+fr {0} ne peut jamais être dans un Deck.
+it {0} non può mai stare in un Deck.
+es {0} nunca puede estar en un Deck.
+ko {0}은(는) 덱에 넣을 수 없습니다.
+
+Forbidden
+ja 禁止カード
+de Verboten
+fr Interdite
+it Proibita
+es Prohibida
+ko 금지 카드
+
+{0} is Forbidden in {1}.
+ja {0}は{1}で禁止カードです。
+de {0} ist in {1} verboten.
+fr {0} est Interdite dans {1}.
+it {0} è Proibita in {1}.
+es {0} está Prohibida en {1}.
+ko {0}은(는) {1}에서 금지 카드입니다.
+
+Not in {0}
+ja {0}の対象外
+de Nicht in {0}
+fr Absente de {0}
+it Non è in {0}
+es No está en {0}
+ko {0}에 없음
+
+{0} isn't one of {1}'s cards.
+ja {0}は{1}で使えるカードではありません。
+de {0} gehört nicht zu den Karten von {1}.
+fr {0} ne fait pas partie des cartes de {1}.
+it {0} non è tra le carte di {1}.
+es {0} no es una de las cartas de {1}.
+ko {0}은(는) {1}에서 쓸 수 있는 카드가 아닙니다.
+
+{0} copies, {1} allowed
+ja {0}枚、{1}枚まで
+de {0} Exemplare, {1} erlaubt
+fr {0} exemplaires, {1} autorisé(s)
+it {0} copie, {1} permesse
+es {0} copias, {1} permitidas
+ko {0}장, {1}장까지 허용
+
+{0}: {1} copies, but {2} allows {3}.
+ja {0}：{1}枚入っていますが、{2}では{3}枚までです。
+de {0}: {1} Exemplare, aber {2} erlaubt {3}.
+fr {0} : {1} exemplaires, mais {2} en autorise {3}.
+it {0}: {1} copie, ma {2} ne permette {3}.
+es {0}: {1} copias, pero {2} permite {3}.
+ko {0}: {1}장 있지만 {2}에서는 {3}장까지 허용됩니다.
+
+Can't be played yet
+ja まだ使えません
+de Noch nicht spielbar
+fr Pas encore jouable
+it Non ancora giocabile
+es Aún no se puede jugar
+ko 아직 사용할 수 없음
+
+{0} can't be played on this server yet.
+ja {0}はまだこのサーバーでは使えません。
+de {0} kann auf diesem Server noch nicht gespielt werden.
+fr {0} n'est pas encore jouable sur ce serveur.
+it {0} non si può ancora giocare su questo server.
+es {0} aún no se puede jugar en este servidor.
+ko {0}은(는) 이 서버에서 아직 사용할 수 없습니다.
+
+this banlist
+ja このレギュレーション
+de dieser Bannliste
+fr cette banlist
+it questa banlist
+es esta banlist
+ko 이 금제 리스트
+
+{0} not owned
+ja 未所持{0}枚
+de {0} nicht im Besitz
+fr {0} non possédées
+it {0} non possedute
+es {0} que no tienes
+ko 미보유 {0}장
+
+{0} not allowed
+ja 使用不可{0}枚
+de {0} nicht erlaubt
+fr {0} non autorisées
+it {0} non permesse
+es {0} no permitidas
+ko 사용 불가 {0}장
+
+{0} in the wrong deck
+ja 入れる場所違い{0}枚
+de {0} im falschen Deck
+fr {0} dans le mauvais Deck
+it {0} nel Deck sbagliato
+es {0} en el Deck equivocado
+ko 덱 위치 오류 {0}장
+
+{0}: {1}
+ja {0}：{1}
+de {0}: {1}
+fr {0} : {1}
+it {0}: {1}
+es {0}: {1}
+ko {0}: {1}
+
+Nothing on this server gives it, but another player may have it to trade.
+ja このサーバーでは入手できませんが、ほかのプレイヤーとのトレードで手に入るかもしれません。
+de Auf diesem Server gibt es sie nirgends, aber vielleicht hat sie ein anderer Spieler zum Tauschen.
+fr Rien sur ce serveur ne la donne, mais un autre joueur l'a peut-être à échanger.
+it Niente su questo server la dà, ma un altro giocatore potrebbe averla da scambiare.
+es Nada en este servidor la da, pero quizá otro jugador la tenga para intercambiar.
+ko 이 서버에서는 얻을 수 없지만, 다른 플레이어가 트레이드해 줄 수도 있습니다.
+
+Get it from {0}.
+ja 入手先：{0}。
+de Du bekommst sie hier: {0}.
+fr Où l'obtenir : {0}.
+it Dove trovarla: {0}.
+es Dónde conseguirla: {0}.
+ko 얻는 곳: {0}.
+
+Get it from {0} or {1}.
+ja 入手先：{0}、{1}。
+de Du bekommst sie hier: {0} oder {1}.
+fr Où l'obtenir : {0} ou {1}.
+it Dove trovarla: {0} o {1}.
+es Dónde conseguirla: {0} o {1}.
+ko 얻는 곳: {0}, {1}.
+
+Get it from {0}, {1} or {2} more.
+ja 入手先：{0}、{1}、ほか{2}か所。
+de Du bekommst sie hier: {0}, {1} oder {2} weitere.
+fr Où l'obtenir : {0}, {1} ou {2} de plus.
+it Dove trovarla: {0}, {1} o altri {2}.
+es Dónde conseguirla: {0}, {1} o {2} más.
+ko 얻는 곳: {0}, {1} 외 {2}곳.
+
+Blister's Trade Card
+ja ブリスターのトレードカード
+de Blisters Trade Card
+fr la Carte d'échange de Blister
+it la Trade Card di Blister
+es la Carta de Intercambio de Blister
+ko 블리스터의 트레이드 카드
+
+Blister's Trade Card (the extra card list)
+ja ブリスターのトレードカード（追加カードリスト）
+de Blisters Trade Card (die zusätzliche Kartenliste)
+fr la Carte d'échange de Blister (la liste supplémentaire)
+it la Trade Card di Blister (l'elenco extra)
+es la Carta de Intercambio de Blister (la lista adicional)
+ko 블리스터의 트레이드 카드(추가 카드 목록)
+
+Blister's Trade Card (cards from Booster Packs {0}-{1})
+ja ブリスターのトレードカード（パック{0}～{1}のカード）
+de Blisters Trade Card (Karten der Booster Packs {0}-{1})
+fr la Carte d'échange de Blister (cartes des Packs Booster {0}-{1})
+it la Trade Card di Blister (carte dei Booster Pack {0}-{1})
+es la Carta de Intercambio de Blister (cartas de los Booster Packs {0}-{1})
+ko 블리스터의 트레이드 카드(팩 {0}-{1}의 카드)
+
+Blister's Rental (the shop lends it)
+ja ブリスターのレンタル（ショップの貸し出し）
+de Blisters Verleih (der Laden verleiht sie)
+fr la Location de Blister (la boutique la prête)
+it il Noleggio di Blister (il negozio la presta)
+es el Alquiler de Blister (la tienda la presta)
+ko 블리스터의 렌탈(상점에서 대여)
+
+the {0} pack (Blister's, while the server has its cards on)
+ja {0}パック（ブリスターの店。このサーバーでカードが有効な間）
+de das Pack {0} (bei Blister, solange der Server seine Karten anhat)
+fr le pack {0} (chez Blister, tant que le serveur active ses cartes)
+it il pacchetto {0} (da Blister, finché il server tiene attive le sue carte)
+es el sobre {0} (en lo de Blister, mientras el servidor tenga activas sus cartas)
+ko {0} 팩(블리스터의 상점, 서버에서 해당 카드가 켜져 있는 동안)
+
+the {0} (Blister's Special Packs)
+ja {0}（ブリスターのスペシャルパック）
+de das {0} (Blisters Special Packs)
+fr le {0} (Special Packs de Blister)
+it il {0} (Special Pack di Blister)
+es el {0} (Special Packs de Blister)
+ko {0}(블리스터의 스페셜 팩)
+
+{0} (a deck recipe: the recipes command)
+ja {0}（デッキレシピ：recipesコマンド）
+de {0} (ein Deckrezept: Befehl recipes)
+fr {0} (une recette de Deck : commande recipes)
+it {0} (una ricetta di Deck: comando recipes)
+es {0} (una receta de Deck: comando recipes)
+ko {0}(덱 레시피: recipes 명령)
+
+the Starter Deck (every player starts with it)
+ja スターターデッキ（全員が最初から所持）
+de das Starter Deck (jeder Spieler beginnt damit)
+fr le Starter Deck (chaque joueur commence avec)
+it lo Starter Deck (ogni giocatore inizia con quello)
+es el Starter Deck (todos los jugadores empiezan con él)
+ko 스타터 덱(모든 플레이어가 처음부터 보유)
+
+{0}'s deck (every player owns its cards)
+ja {0}のデッキ（全員がカードを所持）
+de das Deck von {0} (jeder Spieler besitzt seine Karten)
+fr le Deck de {0} (chaque joueur possède ses cartes)
+it il Deck di {0} (ogni giocatore ne possiede le carte)
+es el Deck de {0} (todos los jugadores tienen sus cartas)
+ko {0}의 덱(모든 플레이어가 카드 보유)
+
+the Special Pack (a prize for each win in the Stadium's Official Events)
+ja スペシャルパック（スタジアムの公式イベントの勝利賞）
+de das Special Pack (ein Preis für jeden Sieg bei den offiziellen Turnieren im Stadion)
+fr le Pack Spécial (un prix pour chaque victoire aux Événements Officiels du Stade)
+it lo Special Pack (un premio per ogni vittoria negli Eventi Ufficiali dello Stadio)
+es el Pack Especial (un premio por cada victoria en los Eventos Oficiales del Estadio)
+ko 스페셜 팩(스타디움 공식 이벤트 승리 상품)
+
+# ---- Send a Present
+
+Send a Present
+ja プレゼントを贈る
+de Geschenk senden
+fr Envoyer un cadeau
+it Invia un regalo
+es Enviar un regalo
+ko 선물 보내기
+
+Send a Present to {0}
+ja {0}にプレゼントを贈る
+de Geschenk an {0} senden
+fr Envoyer un cadeau à {0}
+it Invia un regalo a {0}
+es Enviar un regalo a {0}
+ko {0}에게 선물 보내기
+
+Give this player cards of yours or BP.
+ja このプレイヤーに自分のカードやBPを贈ります。
+de Diesem Spieler eigene Karten oder BP schenken.
+fr Donner à ce joueur de vos cartes ou des BP.
+it Dai a questo giocatore delle tue carte o dei BP.
+es Dar a este jugador cartas tuyas o BP.
+ko 이 플레이어에게 자신의 카드나 BP를 줍니다.
+
+Invite to Tag Duel
+ja タッグデュエルに誘う
+de Zum Tag-Duell einladen
+fr Inviter au Tag Duel
+it Invita al Tag Duel
+es Invitar a Duelo Tag
+ko 태그 듀얼 초대
+
+Ask this player to join your tag duel.
+ja このプレイヤーを自分のタッグデュエルに誘います。
+de Diesen Spieler in dein Tag-Duell einladen.
+fr Inviter ce joueur à rejoindre votre Tag Duel.
+it Invita questo giocatore nel tuo Tag Duel.
+es Invitar a este jugador a tu Duelo Tag.
+ko 이 플레이어를 자신의 태그 듀얼에 초대합니다.
+
+Your present
+ja プレゼント
+de Dein Geschenk
+fr Votre cadeau
+it Il tuo regalo
+es Tu regalo
+ko 내 선물
+
+You have {0}
+ja 所持：{0}
+de Du hast {0}
+fr Vous avez {0}
+it Hai {0}
+es Tienes {0}
+ko 보유: {0}
+
+You keep {0} BP
+ja 残り{0} BP
+de Dir bleiben {0} BP
+fr Il vous reste {0} BP
+it Ti restano {0} BP
+es Te quedan {0} BP
+ko 남는 BP: {0}
+
+You have only {0} BP.
+ja {0} BPしか持っていません。
+de Du hast nur {0} BP.
+fr Vous n'avez que {0} BP.
+it Hai solo {0} BP.
+es Solo tienes {0} BP.
+ko {0} BP밖에 없습니다.
+
+You have {0} BP.
+ja 持っているのは{0} BPです。
+de Du hast {0} BP.
+fr Vous avez {0} BP.
+it Hai {0} BP.
+es Tienes {0} BP.
+ko 보유 BP는 {0}입니다.
+
+You can give at most {0} BP today.
+ja 今日贈れるのは{0} BPまでです。
+de Du kannst heute höchstens {0} BP verschenken.
+fr Vous pouvez donner au plus {0} BP aujourd'hui.
+it Oggi puoi dare al massimo {0} BP.
+es Hoy puedes dar como máximo {0} BP.
+ko 오늘은 {0} BP까지 줄 수 있습니다.
+
+You can give at most {0} cards today.
+ja 今日贈れるカードは{0}枚までです。
+de Du kannst heute höchstens {0} Karten verschenken.
+fr Vous pouvez donner au plus {0} cartes aujourd'hui.
+it Oggi puoi dare al massimo {0} carte.
+es Hoy puedes dar como máximo {0} cartas.
+ko 오늘은 카드를 {0}장까지 줄 수 있습니다.
+
+Left to give today: {0} cards, {1} BP
+ja 今日の残り：カード{0}枚、{1} BP
+de Heute noch: {0} Karten, {1} BP
+fr Reste aujourd'hui : {0} cartes, {1} BP
+it Oggi puoi ancora dare: {0} carte, {1} BP
+es Hoy puedes dar aún: {0} cartas, {1} BP
+ko 오늘 남은 한도: 카드 {0}장, {1} BP
+
+Click a card to add it.
+ja カードをクリックすると追加されます。
+de Klicke eine Karte an, um sie hinzuzufügen.
+fr Cliquez sur une carte pour l'ajouter.
+it Clicca una carta per aggiungerla.
+es Haz clic en una carta para añadirla.
+ko 카드를 클릭하면 추가됩니다.
+
+Take one {0} out.
+ja {0}を1枚外します。
+de Ein Exemplar von {0} entfernen.
+fr Retirer un exemplaire de {0}.
+it Togli una copia di {0}.
+es Quitar una copia de {0}.
+ko {0} 1장을 뺍니다.
+
+You lent that card out.
+ja そのカードは貸し出し中です。
+de Diese Karte hast du verliehen.
+fr Vous avez prêté cette carte.
+it Hai prestato quella carta.
+es Has prestado esa carta.
+ko 빌려준 카드입니다.
+
+You have no more copies of it to give.
+ja これ以上贈れる枚数がありません。
+de Du hast keine weiteren Exemplare zum Verschenken.
+fr Vous n'en avez plus d'exemplaire à donner.
+it Non ne hai altre copie da dare.
+es No tienes más copias para dar.
+ko 더 줄 수 있는 카드가 없습니다.
+
+You have no such card.
+ja そのカードは持っていません。
+de So eine Karte hast du nicht.
+fr Vous n'avez pas de telle carte.
+it Non hai una carta simile.
+es No tienes ninguna carta así.
+ko 해당 카드가 없습니다.
+
+{0} ({1} lent out)
+ja {0}（{1}枚貸し出し中）
+de {0} ({1} verliehen)
+fr {0} ({1} prêtées)
+it {0} ({1} in prestito)
+es {0} ({1} prestadas)
+ko {0} ({1}장 빌려줌)
+
+The server didn't answer. Press Send again: your present is given only once.
+ja サーバーから応答がありません。もう一度「送る」を押してください。プレゼントが二重に贈られることはありません。
+de Der Server hat nicht geantwortet. Drücke noch einmal „Senden“: Dein Geschenk wird nur einmal übergeben.
+fr Le serveur n'a pas répondu. Appuyez encore sur « Envoyer » : votre cadeau n'est donné qu'une fois.
+it Il server non ha risposto. Premi di nuovo «Invia»: il regalo viene dato una volta sola.
+es El servidor no respondió. Pulsa «Enviar» otra vez: tu regalo se entrega una sola vez.
+ko 서버가 응답하지 않았습니다. "보내기"를 다시 눌러 주십시오. 선물은 한 번만 전달됩니다.
+
+The message is too long.
+ja メッセージが長すぎます。
+de Die Nachricht ist zu lang.
+fr Le message est trop long.
+it Il messaggio è troppo lungo.
+es El mensaje es demasiado largo.
+ko 메시지가 너무 깁니다.
+
+There is no player of that name.
+ja その名前のプレイヤーはいません。
+de Es gibt keinen Spieler mit diesem Namen.
+fr Aucun joueur ne porte ce nom.
+it Non c'è nessun giocatore con quel nome.
+es No hay ningún jugador con ese nombre.
+ko 그런 이름의 플레이어가 없습니다.
+
+There is no player named {0}.
+ja {0}という名前のプレイヤーはいません。
+de Es gibt keinen Spieler namens {0}.
+fr Aucun joueur ne s'appelle {0}.
+it Non c'è nessun giocatore di nome {0}.
+es No hay ningún jugador llamado {0}.
+ko {0}(이)라는 플레이어가 없습니다.
+
+Give {0} to {1}? A present can't be taken back.
+ja {1}に{0}を贈りますか？プレゼントは取り消せません。
+de {1} Folgendes schenken: {0}? Ein Geschenk kann nicht zurückgenommen werden.
+fr Donner {0} à {1} ? Un cadeau ne peut pas être repris.
+it Dare {0} a {1}? Un regalo non si può riprendere.
+es ¿Dar {0} a {1}? Un regalo no se puede recuperar.
+ko {1}에게 {0}을(를) 주겠습니까? 선물은 되돌릴 수 없습니다.
+
+Give {0} to {1}? Your deck {2} would be a card short. A present can't be taken back.
+ja {1}に{0}を贈りますか？デッキ「{2}」のカードが足りなくなります。プレゼントは取り消せません。
+de {1} Folgendes schenken: {0}? Deinem Deck {2} würde dann eine Karte fehlen. Ein Geschenk kann nicht zurückgenommen werden.
+fr Donner {0} à {1} ? Il manquerait une carte à votre Deck {2}. Un cadeau ne peut pas être repris.
+it Dare {0} a {1}? Al tuo Deck {2} mancherebbe una carta. Un regalo non si può riprendere.
+es ¿Dar {0} a {1}? A tu Deck {2} le faltaría una carta. Un regalo no se puede recuperar.
+ko {1}에게 {0}을(를) 주겠습니까? 덱 {2}에 카드가 부족해집니다. 선물은 되돌릴 수 없습니다.
+
+Sent to {0}: {1}.
+ja {0}に贈りました：{1}。
+de An {0} gesendet: {1}.
+fr Envoyé à {0} : {1}.
+it Inviato a {0}: {1}.
+es Enviado a {0}: {1}.
+ko {0}에게 보냈습니다: {1}.
+
+Presents are turned off on this server.
+ja このサーバーではプレゼントがオフになっています。
+de Geschenke sind auf diesem Server ausgeschaltet.
+fr Les cadeaux sont désactivés sur ce serveur.
+it I regali sono disattivati su questo server.
+es Los regalos están desactivados en este servidor.
+ko 이 서버에서는 선물 기능이 꺼져 있습니다.
+
+You can't send a present to yourself.
+ja 自分にプレゼントを贈ることはできません。
+de Du kannst dir nicht selbst etwas schenken.
+fr Vous ne pouvez pas vous envoyer un cadeau.
+it Non puoi inviare un regalo a te stesso.
+es No puedes enviarte un regalo a ti mismo.
+ko 자신에게는 선물을 보낼 수 없습니다.
+
+You and {0} play from one place, so you can't send each other presents.
+ja あなたと{0}は同じ場所からプレイしているため、プレゼントを贈り合うことはできません。
+de Du und {0} spielt vom selben Ort aus, deshalb könnt ihr euch nichts schenken.
+fr Vous et {0} jouez depuis le même endroit et ne pouvez donc pas vous envoyer de cadeaux.
+it Tu e {0} giocate dallo stesso posto, quindi non potete scambiarvi regali.
+es Tú y {0} jugáis desde el mismo lugar, así que no podéis enviaros regalos.
+ko {0}과(와) 같은 장소에서 플레이하고 있어 서로 선물을 보낼 수 없습니다.
+
+{0} takes no presents from you.
+ja {0}はあなたからのプレゼントを受け取りません。
+de {0} nimmt keine Geschenke von dir an.
+fr {0} n'accepte pas vos cadeaux.
+it {0} non accetta regali da te.
+es {0} no acepta regalos tuyos.
+ko {0}은(는) 당신의 선물을 받지 않습니다.
+
+Your account can't send presents now.
+ja 現在、あなたのアカウントはプレゼントを贈れません。
+de Dein Konto kann gerade keine Geschenke senden.
+fr Votre compte ne peut pas envoyer de cadeaux pour l'instant.
+it Il tuo account ora non può inviare regali.
+es Tu cuenta no puede enviar regalos ahora.
+ko 지금 이 계정으로는 선물을 보낼 수 없습니다.
+
+You are muted, so your present can't carry a message.
+ja チャットが禁止されているため、プレゼントにメッセージを付けられません。
+de Du bist stummgeschaltet, dein Geschenk kann daher keine Nachricht enthalten.
+fr Vous êtes réduit au silence : votre cadeau ne peut pas porter de message.
+it Sei silenziato, quindi il tuo regalo non può avere un messaggio.
+es Estás silenciado, así que tu regalo no puede llevar un mensaje.
+ko 채팅이 금지되어 선물에 메시지를 넣을 수 없습니다.
+
+Finish your trade first.
+ja 先にトレードを終えてください。
+de Beende zuerst deinen Tausch.
+fr Terminez d'abord votre échange.
+it Finisci prima lo scambio.
+es Termina antes tu intercambio.
+ko 먼저 트레이드를 끝내 주십시오.
+
+Choose a card or some BP to give.
+ja 贈るカードまたはBPを選んでください。
+de Wähle eine Karte oder BP zum Verschenken.
+fr Choisissez une carte ou des BP à donner.
+it Scegli una carta o dei BP da dare.
+es Elige una carta o BP para dar.
+ko 줄 카드나 BP를 선택해 주십시오.
+
+Give at least one copy.
+ja 1枚以上贈ってください。
+de Verschenke mindestens ein Exemplar.
+fr Donnez au moins un exemplaire.
+it Dai almeno una copia.
+es Da al menos una copia.
+ko 1장 이상 주십시오.
+
+You can give {0} cards a day: {1} left today.
+ja 贈れるカードは1日{0}枚までです。今日の残りは{1}枚です。
+de Du kannst {0} Karten am Tag verschenken: heute noch {1}.
+fr Vous pouvez donner {0} cartes par jour : il en reste {1} aujourd'hui.
+it Puoi dare {0} carte al giorno: oggi ne restano {1}.
+es Puedes dar {0} cartas al día: hoy quedan {1}.
+ko 하루에 카드 {0}장까지 줄 수 있습니다. 오늘은 {1}장 남았습니다.
+
+You can give {0} BP a day: {1} left today.
+ja 贈れるBPは1日{0}までです。今日の残りは{1}です。
+de Du kannst {0} BP am Tag verschenken: heute noch {1}.
+fr Vous pouvez donner {0} BP par jour : il en reste {1} aujourd'hui.
+it Puoi dare {0} BP al giorno: oggi ne restano {1}.
+es Puedes dar {0} BP al día: hoy quedan {1}.
+ko 하루에 {0} BP까지 줄 수 있습니다. 오늘은 {1} BP 남았습니다.
+
+{0} can't hold more BP.
+ja {0}はこれ以上BPを持てません。
+de {0} kann nicht mehr BP besitzen.
+fr {0} ne peut pas avoir plus de BP.
+it {0} non può avere altri BP.
+es {0} no puede tener más BP.
+ko {0}은(는) BP를 더 가질 수 없습니다.
+
+{0} needs {1} cards, which are off on this server.
+ja {0}には{1}のカードが必要ですが、このサーバーではオフになっています。
+de {0} braucht Karten aus {1}, und die sind auf diesem Server aus.
+fr {0} a besoin de cartes de {1}, désactivées sur ce serveur.
+it {0} richiede carte di {1}, disattivate su questo server.
+es {0} necesita cartas de {1}, desactivadas en este servidor.
+ko {0}에는 {1} 카드가 필요하지만 이 서버에서는 꺼져 있습니다.
+
+You don't have those cards to give (cards you lent out stay yours but can't be given).
+ja 贈れるカードがありません（貸し出し中のカードは自分のものですが、贈れません）。
+de Diese Karten kannst du nicht verschenken (verliehene Karten bleiben deine, können aber nicht verschenkt werden).
+fr Vous n'avez pas ces cartes à donner (celles que vous avez prêtées restent à vous, mais ne peuvent pas être données).
+it Non hai quelle carte da dare (quelle prestate restano tue, ma non si possono dare).
+es No tienes esas cartas para dar (las prestadas siguen siendo tuyas, pero no se pueden dar).
+ko 줄 수 있는 카드가 없습니다(빌려준 카드는 자신의 것이지만 줄 수 없습니다).
+
+{0} can't hold more copies of {1}.
+ja {0}は{1}をこれ以上持てません。
+de {0} kann nicht mehr Exemplare von {1} besitzen.
+fr {0} ne peut pas avoir plus d'exemplaires de {1}.
+it {0} non può avere altre copie di {1}.
+es {0} no puede tener más copias de {1}.
+ko {0}은(는) {1}을(를) 더 가질 수 없습니다.
+
+{0}'s mailbox is full.
+ja {0}のメールボックスがいっぱいです。
+de Das Postfach von {0} ist voll.
+fr La boîte aux lettres de {0} est pleine.
+it La casella di posta di {0} è piena.
+es El buzón de {0} está lleno.
+ko {0}의 메일함이 가득 찼습니다.
+
+Presents need a saved account.
+ja プレゼントには保存されたアカウントが必要です。
+de Für Geschenke ist ein gespeichertes Konto nötig.
+fr Les cadeaux demandent un compte enregistré.
+it Per i regali serve un account salvato.
+es Los regalos requieren una cuenta guardada.
+ko 선물에는 저장된 계정이 필요합니다.
+
+The present could not be saved, so nothing was sent. Try again later.
+ja プレゼントを保存できなかったため、何も贈られていません。後でもう一度試してください。
+de Das Geschenk konnte nicht gespeichert werden, es wurde nichts gesendet. Versuche es später noch einmal.
+fr Le cadeau n'a pas pu être enregistré, rien n'a donc été envoyé. Réessayez plus tard.
+it Il regalo non è stato salvato, quindi non è stato inviato nulla. Riprova più tardi.
+es El regalo no se pudo guardar, así que no se envió nada. Inténtalo más tarde.
+ko 선물을 저장하지 못해 아무것도 보내지 않았습니다. 나중에 다시 시도해 주십시오.
+
+A present for you
+ja プレゼントが届きました
+de Ein Geschenk für dich
+fr Un cadeau pour vous
+it Un regalo per te
+es Un regalo para ti
+ko 선물이 도착했습니다
+
+{0} sent you a present: {1}.
+ja {0}からプレゼントが届きました：{1}。
+de {0} hat dir etwas geschenkt: {1}.
+fr {0} vous a envoyé un cadeau : {1}.
+it {0} ti ha inviato un regalo: {1}.
+es {0} te ha enviado un regalo: {1}.
+ko {0}이(가) 선물을 보냈습니다: {1}.
+
+It is yours already. To send one back, click their name, then Send a Present (or whisper gift to Server).
+ja すでにあなたのものです。お返しをするには、相手の名前をクリックして「プレゼントを贈る」を選んでください（Serverにgiftとささやくこともできます）。
+de Es gehört dir schon. Um dich zu revanchieren, klicke auf den Namen und dann auf „Geschenk senden“ (oder flüstere Server „gift“ zu).
+fr Il est déjà à vous. Pour en renvoyer un, cliquez sur son nom, puis sur « Envoyer un cadeau » (ou chuchotez gift à Server).
+it È già tuo. Per ricambiare, clicca sul suo nome e poi «Invia un regalo» (o sussurra gift a Server).
+es Ya es tuyo. Para corresponder, haz clic en su nombre y luego en «Enviar un regalo» (o susurra gift a Server).
+ko 이미 당신의 것입니다. 답례하려면 상대의 이름을 클릭하고 "선물 보내기"를 선택해 주십시오(Server에게 gift라고 귓속말해도 됩니다).
+
+# ---- The map: the Tag Duel Hall, its list, and the places to come
+
+Tag Duel
+ja タッグデュエル
+de Tag-Duell
+fr Tag Duel
+it Tag Duel
+es Duelo Tag
+ko 태그 듀얼
+
+TAG DUEL
+ja タッグデュエル
+de TAG-DUELL
+fr TAG DUEL
+it TAG DUEL
+es DUELO TAG
+ko 태그 듀얼
+
+Tag Duel Hall
+ja タッグデュエルホール
+de Tag-Duell-Halle
+fr Salle des Tag Duels
+it Sala dei Tag Duel
+es Sala de Duelos Tag
+ko 태그 듀얼 홀
+
+Tag Duel Hall: team up with a partner against two opponents.
+ja タッグデュエルホール：パートナーと組んで、2人の相手に挑みます。
+de Tag-Duell-Halle: Tritt mit einem Partner gegen zwei Gegner an.
+fr Salle des Tag Duels : faites équipe avec un partenaire contre deux adversaires.
+it Sala dei Tag Duel: fai squadra con un compagno contro due avversari.
+es Sala de Duelos Tag: haz equipo con un compañero contra dos rivales.
+ko 태그 듀얼 홀: 파트너와 팀을 이뤄 두 명의 상대와 겨룹니다.
+
+Tag Duel ({0} open)
+ja タッグデュエル（募集{0}）
+de Tag-Duell ({0} offen)
+fr Tag Duel ({0} ouverts)
+it Tag Duel ({0} aperti)
+es Duelo Tag ({0} abiertos)
+ko 태그 듀얼 ({0}개 모집)
+
+Two against two, or one against two: with friends, others online or the computer.
+ja 2対2、または1対2。フレンドやオンラインのプレイヤー、コンピューターと対戦できます。
+de Zwei gegen zwei oder einer gegen zwei: mit Freunden, anderen Spielern oder dem Computer.
+fr Deux contre deux, ou un contre deux : avec des amis, d'autres joueurs ou l'ordinateur.
+it Due contro due, o uno contro due: con amici, altri giocatori online o il computer.
+es Dos contra dos, o uno contra dos: con amigos, otros jugadores o el ordenador.
+ko 2대2 또는 1대2로 친구, 접속 중인 플레이어, 컴퓨터와 겨룹니다.
+
+Arcade
+ja ゲームセンター
+de Spielhalle
+fr Arcade
+it Arcade
+es Recreativos
+ko 게임 센터
+
+Arcade: minigames, coming soon.
+ja ゲームセンター：ミニゲーム、近日登場。
+de Spielhalle: Minispiele, demnächst.
+fr Arcade : des mini-jeux, bientôt.
+it Arcade: minigiochi, prossimamente.
+es Recreativos: minijuegos, próximamente.
+ko 게임 센터: 미니게임, 곧 공개됩니다.
+
+We had big plans for the Arcade. Then the budget went to Blue-Eyes.
+ja ゲームセンターには大きな計画がありました。ところが予算は青眼に消えました。
+de Wir hatten Großes mit der Spielhalle vor. Dann ging das Budget für Blauäugige drauf.
+fr Nous avions de grands projets pour l'Arcade. Puis le budget est parti en Yeux Bleus.
+it Avevamo grandi progetti per l'Arcade. Poi il budget è finito in Occhi Blu.
+es Teníamos grandes planes para los Recreativos. Luego el presupuesto se fue en Ojos Azules.
+ko 게임 센터에는 큰 계획이 있었습니다. 그런데 예산이 푸른 눈에 쓰였습니다.
+
+Donating might speed things up. We'll hide it from Kaiba.
+ja 寄付があれば早まるかも。海馬には内緒にしておきます。
+de Eine Spende könnte es beschleunigen. Wir verstecken sie vor Kaiba.
+fr Un don pourrait accélérer les choses. Nous le cacherons à Kaiba.
+it Una donazione potrebbe accelerare le cose. La nasconderemo a Kaiba.
+es Una donación podría acelerarlo. Se la esconderemos a Kaiba.
+ko 후원하시면 빨라질지도 모릅니다. 카이바에게는 비밀로 하겠습니다.
+
+Team Meeting Place
+ja チーム集会所
+de Team-Treffpunkt
+fr Point de rendez-vous
+it Punto d'incontro della squadra
+es Lugar de reunión del equipo
+ko 팀 집합소
+
+Team Meeting Place: a board for your team, coming soon.
+ja チーム集会所：チームの掲示板、近日登場。
+de Team-Treffpunkt: ein Brett für dein Team, demnächst.
+fr Point de rendez-vous : un tableau pour votre équipe, bientôt.
+it Punto d'incontro: una bacheca per la tua squadra, prossimamente.
+es Lugar de reunión: un tablón para tu equipo, próximamente.
+ko 팀 집합소: 팀 게시판, 곧 공개됩니다.
+
+The Team Meeting Place was next on the list. Then Kaiba bought another Blue-Eyes.
+ja 次はチーム集会所の番でした。ところが海馬がまた青眼を買いました。
+de Der Team-Treffpunkt war als Nächstes dran. Dann kaufte Kaiba noch einen Blauäugigen.
+fr Le Point de rendez-vous était le suivant sur la liste. Puis Kaiba a acheté un autre Yeux Bleus.
+it Il Punto d'incontro era il prossimo della lista. Poi Kaiba ha comprato un altro Occhi Blu.
+es El Lugar de reunión era el siguiente. Entonces Kaiba compró otro Ojos Azules.
+ko 다음 차례는 팀 집합소였습니다. 그런데 카이바가 푸른 눈을 또 샀습니다.
+
+Donating might speed things up, before he buys a fourth.
+ja 寄付があれば早まるかも。4枚目を買われる前に。
+de Eine Spende könnte es beschleunigen, bevor er einen vierten kauft.
+fr Un don pourrait accélérer les choses, avant qu'il n'en achète un quatrième.
+it Una donazione potrebbe accelerare le cose, prima che ne compri un quarto.
+es Una donación podría acelerarlo, antes de que compre un cuarto.
+ko 후원하시면 빨라질지도 모릅니다. 네 번째를 사기 전에요.
+
+Coming soon (ish)
+ja 近日公開（たぶん）
+de Demnächst (so ungefähr)
+fr Bientôt (ou presque)
+it Prossimamente (più o meno)
+es Próximamente (más o menos)
+ko 곧 공개 (아마도)
+
+Donate
+ja 寄付する
+de Spenden
+fr Faire un don
+it Dona
+es Donar
+ko 후원하기
+
+Opens the project's donation page in your browser.
+ja プロジェクトの寄付ページをブラウザーで開きます。
+de Öffnet die Spendenseite des Projekts in deinem Browser.
+fr Ouvre la page de dons du projet dans votre navigateur.
+it Apre la pagina delle donazioni del progetto nel browser.
+es Abre la página de donaciones del proyecto en tu navegador.
+ko 프로젝트의 후원 페이지를 브라우저에서 엽니다.
+
+Maybe later
+ja また今度
+de Vielleicht später
+fr Plus tard
+it Magari dopo
+es Quizá luego
+ko 나중에
+
+Thank you! The donation page opens in your browser.
+ja ありがとうございます！寄付ページがブラウザーで開きます。
+de Danke! Die Spendenseite öffnet sich in deinem Browser.
+fr Merci ! La page de dons s'ouvre dans votre navigateur.
+it Grazie! La pagina delle donazioni si apre nel browser.
+es ¡Gracias! La página de donaciones se abre en tu navegador.
+ko 감사합니다! 후원 페이지가 브라우저에서 열립니다.
+
+Join
+ja 参加
+de Beitreten
+fr Rejoindre
+it Entra
+es Unirse
+ko 참가
+
+Not now
+ja 今はしない
+de Nicht jetzt
+fr Pas maintenant
+it Non ora
+es Ahora no
+ko 나중에
+
+{0} asks you to a tag duel.
+ja {0}からタッグデュエルに誘われました。
+de {0} lädt dich zu einem Tag-Duell ein.
+fr {0} vous invite à un Tag Duel.
+it {0} ti invita a un Tag Duel.
+es {0} te invita a un Duelo Tag.
+ko {0}이(가) 태그 듀얼에 초대했습니다.
+
+You would be their partner.
+ja あなたはパートナーになります。
+de Ihr wärt Partner.
+fr Vous seriez partenaires.
+it Giochereste in coppia.
+es Seríais compañeros.
+ko 파트너로 참가합니다.
+
+You would play against them.
+ja あなたは対戦相手になります。
+de Ihr wärt Gegner.
+fr Vous seriez adversaires.
+it Giochereste l'uno contro l'altro.
+es Seríais rivales.
+ko 상대로 참가합니다.
+
+New tag duel
+ja 新規作成
+de Neues Tag-Duell
+fr Nouveau Tag Duel
+it Nuovo Tag Duel
+es Nuevo Duelo Tag
+ko 새 태그 듀얼
+
+Make a tag duel that anyone can join.
+ja 誰でも参加できるタッグデュエルを作ります。
+de Ein Tag-Duell eröffnen, dem jeder beitreten kann.
+fr Créer un Tag Duel que tout le monde peut rejoindre.
+it Crea un Tag Duel a cui chiunque può unirsi.
+es Crear un Duelo Tag al que cualquiera puede unirse.
+ko 누구나 참가할 수 있는 태그 듀얼을 만듭니다.
+
+Invite only
+ja 招待のみ
+de Nur Einladung
+fr Sur invitation
+it Solo invitati
+es Solo invitados
+ko 초대 전용
+
+Make a tag duel for those you invite, or against the computer.
+ja 招待した人だけのタッグデュエル、またはコンピューターとのタッグデュエルを作ります。
+de Ein Tag-Duell für Eingeladene oder gegen den Computer eröffnen.
+fr Créer un Tag Duel pour vos invités, ou contre l'ordinateur.
+it Crea un Tag Duel per chi inviti, o contro il computer.
+es Crear un Duelo Tag para tus invitados, o contra el ordenador.
+ko 초대한 사람만을 위한, 또는 컴퓨터와의 태그 듀얼을 만듭니다.
+
+Looking for open tag duels...
+ja 募集中のタッグデュエルを探しています…
+de Suche nach offenen Tag-Duellen...
+fr Recherche de Tag Duels ouverts...
+it Ricerca di Tag Duel aperti...
+es Buscando Duelos Tag abiertos...
+ko 모집 중인 태그 듀얼을 찾는 중...
+
+No tag duel is open right now.\nMake a new one: others find it here and can join.
+ja 現在募集中のタッグデュエルはありません。\n新しく作ると、ほかの人がここから参加できます。
+de Gerade ist kein Tag-Duell offen.\nEröffne ein neues: Andere finden es hier und können beitreten.
+fr Aucun Tag Duel n'est ouvert pour l'instant.\nCrées-en un : les autres le trouveront ici et pourront le rejoindre.
+it Nessun Tag Duel è aperto ora.\nCreane uno: gli altri lo troveranno qui e potranno entrare.
+es Ahora no hay ningún Duelo Tag abierto.\nCrea uno: los demás lo encontrarán aquí y podrán unirse.
+ko 지금 모집 중인 태그 듀얼이 없습니다.\n새로 만들면 다른 사람이 여기서 찾아 참가할 수 있습니다.
+
+asks you
+ja 招待中
+de lädt dich ein
+fr vous invite
+it ti invita
+es te invita
+ko 초대함
+
+None
+ja なし
+de Keins
+fr Aucun
+it Nessuno
+es Ninguno
+ko 없음
+
+Duelling
+ja デュエル中
+de Im Duell
+fr En Duel
+it In Duello
+es En Duelo
+ko 듀얼 중
+
+Full
+ja 満員
+de Voll
+fr Complet
+it Pieno
+es Lleno
+ko 만원
+
+Free seat
+ja 空席
+de Freier Platz
+fr Place libre
+it Posto libero
+es Sitio libre
+ko 빈자리
+
+{0} s
+ja {0}秒
+de {0} s
+fr {0} s
+it {0} s
+es {0} s
+ko {0}초
+
+No banlist
+ja 制限なし
+de Keine Bannliste
+fr Sans banlist
+it Senza banlist
+es Sin banlist
+ko 금제 없음
+
+# ---- The tag duel lobby
+
+You
+ja あなた
+de Du
+fr Vous
+it Tu
+es Tú
+ko 나
+
+Choose your deck
+ja デッキを選択
+de Wähle dein Deck
+fr Choisissez votre Deck
+it Scegli il tuo Deck
+es Elige tu Deck
+ko 덱을 선택
+
+Choosing a deck...
+ja デッキを選択中…
+de Wählt ein Deck...
+fr Choisit un Deck...
+it Sceglie un Deck...
+es Eligiendo Deck...
+ko 덱 선택 중...
+
+Deck chosen
+ja デッキ決定済み
+de Deck gewählt
+fr Deck choisi
+it Deck scelto
+es Deck elegido
+ko 덱 선택 완료
+
+Asked to join...
+ja 招待中…
+de Eingeladen...
+fr Invité...
+it Invitato...
+es Invitado...
+ko 초대 중...
+
+Empty seat
+ja 空席
+de Leerer Platz
+fr Place vide
+it Posto vuoto
+es Sitio vacío
+ko 빈자리
+
+Choose your deck.
+ja デッキを選びます。
+de Wähle dein Deck.
+fr Choisissez votre Deck.
+it Scegli il tuo Deck.
+es Elige tu Deck.
+ko 덱을 선택합니다.
+
+Choose your deck and the banlist.
+ja デッキとレギュレーションを選びます。
+de Wähle dein Deck und die Bannliste.
+fr Choisissez votre Deck et la banlist.
+it Scegli il tuo Deck e la banlist.
+es Elige tu Deck y la banlist.
+ko 덱과 금제 리스트를 선택합니다.
+
+Choose this computer's level by its deck.
+ja デッキでこのコンピューターのレベルを選びます。
+de Wähle die Stufe dieses Computers über sein Deck.
+fr Choisissez le niveau de cet ordinateur par son Deck.
+it Scegli il livello di questo computer dal suo Deck.
+es Elige el nivel de este ordenador por su Deck.
+ko 덱으로 이 컴퓨터의 레벨을 선택합니다.
+
+Level {0}: {1}.
+ja レベル{0}：{1}
+de Stufe {0}: {1}.
+fr Niveau {0} : {1}.
+it Livello {0}: {1}.
+es Nivel {0}: {1}.
+ko 레벨 {0}: {1}.
+
+Level {0} (now): {1}.
+ja レベル{0}（選択中）：{1}
+de Stufe {0} (jetzt): {1}.
+fr Niveau {0} (actuel) : {1}.
+it Livello {0} (attuale): {1}.
+es Nivel {0} (actual): {1}.
+ko 레벨 {0}(현재): {1}.
+
+{0}, played by the computer.
+ja {0}（コンピューターが操作）
+de {0}, vom Computer gespielt.
+fr {0}, joué par l'ordinateur.
+it {0}, giocato dal computer.
+es {0}, controlado por el ordenador.
+ko {0}, 컴퓨터가 조작합니다.
+
+LV {0}
+ja LV {0}
+de LV {0}
+fr NV {0}
+it LV {0}
+es NV {0}
+ko LV {0}
+
+You host this lobby: the seats, the banlist and the start.
+ja あなたがホストです。席、レギュレーション、開始を決めます。
+de Du leitest diese Lobby: die Plätze, die Bannliste und den Start.
+fr Vous dirigez ce salon : les places, la banlist et le départ.
+it Ospiti tu questa sala: i posti, la banlist e l'avvio.
+es Tú diriges esta sala: los sitios, la banlist y el inicio.
+ko 당신이 호스트입니다. 자리, 금제 리스트, 시작을 정합니다.
+
+{0} hosts this lobby: the seats, the banlist and the start.
+ja {0}がホストです。席、レギュレーション、開始を決めます。
+de {0} leitet diese Lobby: die Plätze, die Bannliste und den Start.
+fr {0} dirige ce salon : les places, la banlist et le départ.
+it {0} ospita questa sala: i posti, la banlist e l'avvio.
+es {0} dirige esta sala: los sitios, la banlist y el inicio.
+ko {0}이(가) 호스트입니다. 자리, 금제 리스트, 시작을 정합니다.
+
+READY
+ja 準備完了
+de BEREIT
+fr PRÊT
+it PRONTO
+es LISTO
+ko 준비 완료
+
+START TAG DUEL
+ja デュエル開始
+de DUELL STARTEN
+fr LANCER LE DUEL
+it INIZIA IL DUELLO
+es INICIAR DUELO
+ko 듀얼 시작
+
+CANCEL READY
+ja 準備を取り消す
+de DOCH NICHT BEREIT
+fr PAS ENCORE PRÊT
+it NON ANCORA PRONTO
+es AÚN NO LISTO
+ko 준비 취소
+
+BLUE TEAM
+ja 青チーム
+de TEAM BLAU
+fr ÉQUIPE BLEUE
+it SQUADRA BLU
+es EQUIPO AZUL
+ko 블루 팀
+
+RED TEAM
+ja 赤チーム
+de TEAM ROT
+fr ÉQUIPE ROUGE
+it SQUADRA ROSSA
+es EQUIPO ROJO
+ko 레드 팀
+
+Blue team
+ja 青チーム
+de Team Blau
+fr Équipe bleue
+it Squadra blu
+es Equipo azul
+ko 블루 팀
+
+Red team
+ja 赤チーム
+de Team Rot
+fr Équipe rouge
+it Squadra rossa
+es Equipo rojo
+ko 레드 팀
+
+Sit here, on the Blue team.
+ja 青チームのこの席に座ります。
+de Setz dich hierher, ins Team Blau.
+fr Prenez cette place, dans l'équipe bleue.
+it Siediti qui, nella squadra blu.
+es Siéntate aquí, en el equipo azul.
+ko 블루 팀의 이 자리에 앉습니다.
+
+Sit here, on the Red team.
+ja 赤チームのこの席に座ります。
+de Setz dich hierher, ins Team Rot.
+fr Prenez cette place, dans l'équipe rouge.
+it Siediti qui, nella squadra rossa.
+es Siéntate aquí, en el equipo rojo.
+ko 레드 팀의 이 자리에 앉습니다.
+
+Add a computer: pick a character of the game to play here.
+ja コンピューターを追加：この席で戦うゲームのキャラクターを選びます。
+de Computer hinzufügen: Wähle eine Figur des Spiels, die hier spielt.
+fr Ajouter un ordinateur : choisissez un personnage du jeu qui jouera ici.
+it Aggiungi un computer: scegli un personaggio del gioco che giochi qui.
+es Añadir un ordenador: elige un personaje del juego que juegue aquí.
+ko 컴퓨터 추가: 이 자리에서 싸울 게임 캐릭터를 선택합니다.
+
+Swap places: you sit here; {0} takes your seat, with its deck.
+ja 席を交代：あなたがここに座り、{0}がデッキごとあなたの席に移ります。
+de Plätze tauschen: Du sitzt hier, {0} nimmt mit seinem Deck deinen Platz.
+fr Échanger les places : vous prenez celle-ci, et {0} prend la vôtre avec son Deck.
+it Scambia i posti: tu siedi qui e {0} prende il tuo, con il suo Deck.
+es Cambiar sitios: tú te sientas aquí y {0} ocupa el tuyo, con su Deck.
+ko 자리 바꾸기: 당신이 여기 앉고 {0}이(가) 덱과 함께 당신 자리로 갑니다.
+
+Pick another character for the computer to play here.
+ja この席のコンピューターのキャラクターを変更します。
+de Wähle eine andere Figur für den Computer auf diesem Platz.
+fr Choisissez un autre personnage pour l'ordinateur à cette place.
+it Scegli un altro personaggio per il computer in questo posto.
+es Elige otro personaje para el ordenador en este sitio.
+ko 이 자리의 컴퓨터 캐릭터를 바꿉니다.
+
+You asked {0} to swap places. Take it back.
+ja {0}に席の交代を申し込んでいます。取り消します。
+de Du hast {0} um einen Platztausch gebeten. Klicke, um das zurückzunehmen.
+fr Vous avez demandé à {0} d'échanger les places. Annuler la demande.
+it Hai chiesto a {0} di scambiare i posti. Ritira la richiesta.
+es Pediste a {0} cambiar de sitio. Retirar la petición.
+ko {0}에게 자리 바꾸기를 요청했습니다. 요청을 취소합니다.
+
+Swap places: {0} is asked first; then you change places.
+ja 席を交代：先に{0}に確認し、それから席を入れ替えます。
+de Plätze tauschen: Erst wird {0} gefragt, dann tauscht ihr.
+fr Échanger les places : on demande d'abord à {0}, puis vous échangez.
+it Scambia i posti: prima si chiede a {0}, poi vi scambiate.
+es Cambiar sitios: primero se pregunta a {0} y luego os cambiáis.
+ko 자리 바꾸기: 먼저 {0}에게 물은 뒤 자리를 바꿉니다.
+
+Take the computer out: the seat is empty again.
+ja コンピューターを外して、空席に戻します。
+de Den Computer entfernen: Der Platz ist wieder frei.
+fr Retirer l'ordinateur : la place redevient libre.
+it Togli il computer: il posto torna libero.
+es Quitar el ordenador: el sitio vuelve a quedar libre.
+ko 컴퓨터를 빼고 빈자리로 되돌립니다.
+
+Take the invitation back.
+ja 招待を取り消します。
+de Die Einladung zurücknehmen.
+fr Annuler l'invitation.
+it Ritira l'invito.
+es Retirar la invitación.
+ko 초대를 취소합니다.
+
+Take {0} out of the lobby.
+ja {0}をロビーから退出させます。
+de {0} aus der Lobby entfernen.
+fr Faire sortir {0} du salon.
+it Fai uscire {0} dalla sala.
+es Sacar a {0} de la sala.
+ko {0}을(를) 로비에서 내보냅니다.
+
+Take {0} out of the lobby?
+ja {0}をロビーから退出させますか？
+de {0} aus der Lobby entfernen?
+fr Faire sortir {0} du salon ?
+it Far uscire {0} dalla sala?
+es ¿Sacar a {0} de la sala?
+ko {0}을(를) 로비에서 내보내겠습니까?
+
+Swap places
+ja 席の交代
+de Plätze tauschen
+fr Échanger les places
+it Scambio di posti
+es Cambiar sitios
+ko 자리 바꾸기
+
+{0} asks to swap places with you.
+ja {0}が席の交代を希望しています。
+de {0} möchte mit dir den Platz tauschen.
+fr {0} veut échanger sa place avec vous.
+it {0} vuole scambiare il posto con te.
+es {0} quiere cambiar de sitio contigo.
+ko {0}이(가) 자리를 바꾸고 싶어 합니다.
+
+You would play on the Blue team.
+ja あなたは青チームになります。
+de Du würdest im Team Blau spielen.
+fr Vous joueriez dans l'équipe bleue.
+it Giocheresti nella squadra blu.
+es Jugarías en el equipo azul.
+ko 블루 팀이 됩니다.
+
+You would play on the Red team.
+ja あなたは赤チームになります。
+de Du würdest im Team Rot spielen.
+fr Vous joueriez dans l'équipe rouge.
+it Giocheresti nella squadra rossa.
+es Jugarías en el equipo rojo.
+ko 레드 팀이 됩니다.
+
+Swap
+ja 交代する
+de Tauschen
+fr Échanger
+it Scambia
+es Cambiar
+ko 바꾸기
+
+Stay here
+ja このまま
+de Hier bleiben
+fr Rester ici
+it Resta qui
+es Quedarse
+ko 그대로 있기
+
+Click a character: the computer plays them here.
+ja キャラクターをクリックすると、この席でコンピューターが操作します。
+de Klicke eine Figur an: Der Computer spielt sie hier.
+fr Cliquez sur un personnage : l'ordinateur le joue ici.
+it Clicca un personaggio: il computer lo gioca qui.
+es Haz clic en un personaje: el ordenador lo controla aquí.
+ko 캐릭터를 클릭하면 컴퓨터가 이 자리에서 조작합니다.
+
+The duel is starting...
+ja デュエルを開始しています…
+de Das Duell beginnt...
+fr Le Duel commence...
+it Il Duello sta per iniziare...
+es El Duelo está empezando...
+ko 듀얼을 시작합니다...
+
+The duel is being played.
+ja デュエル中です。
+de Das Duell läuft.
+fr Le Duel est en cours.
+it Il Duello è in corso.
+es El Duelo está en curso.
+ko 듀얼이 진행 중입니다.
+
+Waiting for {0} to start the duel.
+ja {0}がデュエルを開始するのを待っています。
+de Warten, bis {0} das Duell startet.
+fr En attente : {0} doit lancer le Duel.
+it In attesa che {0} avvii il Duello.
+es Esperando a que {0} inicie el Duelo.
+ko {0}이(가) 듀얼을 시작하기를 기다리는 중입니다.
+
+Choose your deck, then press Ready.
+ja デッキを選んで「準備完了」を押してください。
+de Wähle dein Deck und drücke dann „Bereit“.
+fr Choisissez votre Deck, puis appuyez sur « Prêt ».
+it Scegli il tuo Deck, poi premi «Pronto».
+es Elige tu Deck y pulsa «Listo».
+ko 덱을 선택하고 "준비 완료"를 눌러 주십시오.
+
+Invite players from the player list (bottom left),\nor add a computer.
+ja プレイヤーリスト（左下）から招待するか、\nコンピューターを追加してください。
+de Lade Spieler aus der Spielerliste (unten links) ein\noder füge einen Computer hinzu.
+fr Invitez des joueurs depuis la liste (en bas à gauche),\nou ajoutez un ordinateur.
+it Invita giocatori dall'elenco (in basso a sinistra)\no aggiungi un computer.
+es Invita a jugadores desde la lista (abajo a la izquierda)\no añade un ordenador.
+ko 플레이어 목록(왼쪽 아래)에서 초대하거나\n컴퓨터를 추가해 주십시오.
+
+No limit
+ja 無制限
+de Kein Limit
+fr Sans limite
+it Senza limite
+es Sin límite
+ko 제한 없음
+
+The banlist every player's deck follows.
+ja 全員のデッキに適用されるレギュレーションです。
+de Die Bannliste, an die sich jedes Deck hält.
+fr La banlist que suit le Deck de chaque joueur.
+it La banlist che segue il Deck di ogni giocatore.
+es La banlist que sigue el Deck de cada jugador.
+ko 모든 플레이어의 덱에 적용되는 금제 리스트입니다.
+
+Click to see its cards or choose another.
+ja クリックすると内容の確認や変更ができます。
+de Klicke, um ihre Karten zu sehen oder eine andere zu wählen.
+fr Cliquez pour voir ses cartes ou en choisir une autre.
+it Clicca per vederne le carte o sceglierne un'altra.
+es Haz clic para ver sus cartas o elegir otra.
+ko 클릭하면 카드를 보거나 다른 것을 고를 수 있습니다.
+
+Open@lobby
+ja 公開
+de Offen
+fr Ouvert
+it Aperto
+es Abierto
+ko 공개
+
+Open to everyone: others find this lobby under Duel, Tag Duel.
+ja 誰でも参加できます。「デュエル」の「タッグデュエル」に表示されます。
+de Offen für alle: Andere finden diese Lobby unter Duell, Tag-Duell.
+fr Ouvert à tous : les autres trouvent ce salon sous Duel, Tag Duel.
+it Aperto a tutti: gli altri trovano questa sala in Duello, Tag Duel.
+es Abierto a todos: los demás encuentran esta sala en Duelo, Duelo Tag.
+ko 누구나 참가할 수 있습니다. 듀얼의 태그 듀얼에 표시됩니다.
+
+Click for invitations only.
+ja クリックで招待のみにします。
+de Klicke, um nur Eingeladene zuzulassen.
+fr Cliquez pour n'accepter que les invités.
+it Clicca per ammettere solo gli invitati.
+es Haz clic para admitir solo invitados.
+ko 클릭하면 초대 전용이 됩니다.
+
+Only invited players can join.
+ja 招待されたプレイヤーだけが参加できます。
+de Nur eingeladene Spieler können beitreten.
+fr Seuls les joueurs invités peuvent rejoindre.
+it Possono entrare solo i giocatori invitati.
+es Solo pueden unirse los jugadores invitados.
+ko 초대받은 플레이어만 참가할 수 있습니다.
+
+Click to open it to everyone.
+ja クリックで誰でも参加できるようにします。
+de Klicke, um sie für alle zu öffnen.
+fr Cliquez pour l'ouvrir à tous.
+it Clicca per aprirla a tutti.
+es Haz clic para abrirla a todos.
+ko 클릭하면 누구에게나 공개됩니다.
+
+Shown
+ja 表示
+de Sichtbar
+fr Visibles
+it Visibili
+es Visibles
+ko 표시
+
+Hidden
+ja 非表示
+de Verdeckt
+fr Cachées
+it Nascoste
+es Ocultas
+ko 숨김
+
+Partners see each other's hand and Extra Deck.
+ja パートナー同士で手札とエクストラデッキが見えます。
+de Partner sehen gegenseitig Hand und Extra Deck.
+fr Les partenaires voient la main et l'Extra Deck l'un de l'autre.
+it I compagni vedono la mano e l'Extra Deck l'uno dell'altro.
+es Los compañeros ven la mano y el Extra Deck del otro.
+ko 파트너끼리 패와 엑스트라 덱을 볼 수 있습니다.
+
+Click to hide them.
+ja クリックで非表示にします。
+de Klicke, um sie zu verdecken.
+fr Cliquez pour les cacher.
+it Clicca per nasconderli.
+es Haz clic para ocultarlos.
+ko 클릭하면 숨깁니다.
+
+Partners can't see each other's hand and Extra Deck.
+ja パートナー同士でも手札とエクストラデッキは見えません。
+de Partner sehen Hand und Extra Deck des anderen nicht.
+fr Les partenaires ne voient pas la main ni l'Extra Deck l'un de l'autre.
+it I compagni non vedono la mano e l'Extra Deck l'uno dell'altro.
+es Los compañeros no ven la mano ni el Extra Deck del otro.
+ko 파트너끼리도 패와 엑스트라 덱을 볼 수 없습니다.
+
+Click to show them.
+ja クリックで表示します。
+de Klicke, um sie zu zeigen.
+fr Cliquez pour les montrer.
+it Clicca per mostrarli.
+es Haz clic para mostrarlos.
+ko 클릭하면 표시합니다.
+
+Leave this lobby?
+ja このロビーを出ますか？
+de Diese Lobby verlassen?
+fr Quitter ce salon ?
+it Lasciare questa sala?
+es ¿Salir de esta sala?
+ko 이 로비에서 나가겠습니까?
+
+It closes, and the invitation is off.
+ja ロビーは閉じられ、招待は取り消されます。
+de Sie wird geschlossen, und die Einladung verfällt.
+fr Il se ferme, et l'invitation est annulée.
+it Si chiude e l'invito è annullato.
+es Se cierra y la invitación queda anulada.
+ko 로비가 닫히고 초대가 취소됩니다.
+
+It closes, and its computers go with it.
+ja ロビーは閉じられ、コンピューターもいなくなります。
+de Sie wird geschlossen, samt ihren Computern.
+fr Il se ferme, et ses ordinateurs disparaissent avec lui.
+it Si chiude, insieme ai suoi computer.
+es Se cierra, y sus ordenadores se van con ella.
+ko 로비가 닫히고 컴퓨터도 사라집니다.
+
+The next player leads it.
+ja 次のプレイヤーがホストになります。
+de Der nächste Spieler leitet sie dann.
+fr Le joueur suivant le dirigera.
+it La guiderà il giocatore successivo.
+es La dirigirá el siguiente jugador.
+ko 다음 플레이어가 호스트가 됩니다.
+
+The others stay in it.
+ja ほかの人はそのまま残ります。
+de Die anderen bleiben darin.
+fr Les autres y restent.
+it Gli altri restano.
+es Los demás se quedan.
+ko 다른 사람은 그대로 남습니다.
+
+Leave
+ja 出る
+de Verlassen
+fr Quitter
+it Esci
+es Salir
+ko 나가기
+
+Stay
+ja 残る
+de Bleiben
+fr Rester
+it Resta
+es Quedarse
+ko 남기
+
+"{0}" can't be used: {1}
+ja 「{0}」は使えません：{1}
+de „{0}“ kann nicht verwendet werden: {1}
+fr « {0} » est inutilisable : {1}
+it «{0}» non si può usare: {1}
+es «{0}» no se puede usar: {1}
+ko "{0}"은(는) 사용할 수 없습니다: {1}
+
+{0}'s Deck
+ja {0}のデッキ
+de Deck von {0}
+fr Deck de {0}
+it Deck di {0}
+es Deck de {0}
+ko {0}의 덱
+
+Unlimited
+ja 制限無し
+de Unlimitiert
+fr Illimité
+it Illimitato
+es Ilimitado
+ko 제한 없음
+
+The banlist of this tag duel: click to see its cards or choose another.
+ja このタッグデュエルのレギュレーションです。クリックすると内容の確認や変更ができます。
+de Die Bannliste dieses Tag-Duells: Klicke, um ihre Karten zu sehen oder eine andere zu wählen.
+fr La banlist de ce Tag Duel : cliquez pour voir ses cartes ou en choisir une autre.
+it La banlist di questo Tag Duel: clicca per vederne le carte o sceglierne un'altra.
+es La banlist de este Duelo Tag: haz clic para ver sus cartas o elegir otra.
+ko 이 태그 듀얼의 금제 리스트입니다. 클릭하면 카드를 보거나 다른 것을 고를 수 있습니다.
+
+# ---- The tag duel lobby: the server's words
+
+Waiting for {0} to answer the invitation.
+ja {0}の招待への返事を待っています。
+de Warten auf die Antwort von {0} auf die Einladung.
+fr En attente de la réponse de {0} à l'invitation.
+it In attesa della risposta di {0} all'invito.
+es Esperando la respuesta de {0} a la invitación.
+ko {0}의 초대 응답을 기다리는 중입니다.
+
+The Blue team needs a duelist or a computer.
+ja 青チームにプレイヤーかコンピューターが必要です。
+de Team Blau braucht einen Duellanten oder einen Computer.
+fr Il faut un duelliste ou un ordinateur dans l'équipe bleue.
+it Alla squadra blu serve un duellante o un computer.
+es El equipo azul necesita un duelista o un ordenador.
+ko 블루 팀에 듀얼리스트나 컴퓨터가 필요합니다.
+
+The Red team needs a duelist or a computer.
+ja 赤チームにプレイヤーかコンピューターが必要です。
+de Team Rot braucht einen Duellanten oder einen Computer.
+fr Il faut un duelliste ou un ordinateur dans l'équipe rouge.
+it Alla squadra rossa serve un duellante o un computer.
+es El equipo rojo necesita un duelista o un ordenador.
+ko 레드 팀에 듀얼리스트나 컴퓨터가 필요합니다.
+
+Fill one more seat: a tag duel takes three or four.
+ja あと1席埋めてください。タッグデュエルには3人か4人必要です。
+de Besetze noch einen Platz: Ein Tag-Duell braucht drei oder vier.
+fr Remplissez encore une place : un Tag Duel se joue à trois ou quatre.
+it Occupa un altro posto: un Tag Duel si gioca in tre o quattro.
+es Ocupa un sitio más: un Duelo Tag es de tres o cuatro.
+ko 한 자리를 더 채워 주십시오. 태그 듀얼은 3명 또는 4명이 필요합니다.
+
+Waiting for {0} to come back to the lobby.
+ja {0}がロビーに戻るのを待っています。
+de Warten auf die Rückkehr von {0} in die Lobby.
+fr En attente du retour de {0} dans le salon.
+it In attesa del ritorno di {0} nella sala.
+es Esperando el regreso de {0} a la sala.
+ko {0}이(가) 로비로 돌아오기를 기다리는 중입니다.
+
+Waiting for {0} to press Ready.
+ja {0}が「準備完了」を押すのを待っています。
+de Warten auf „Bereit“ von {0}.
+fr En attente du « Prêt » de {0}.
+it In attesa del «Pronto» di {0}.
+es Esperando el «Listo» de {0}.
+ko {0}이(가) "준비 완료"를 누르기를 기다리는 중입니다.
+
+Ready: Blue duels alone, with {0} LP.
+ja 準備完了：青チームは1人で、LP {0}で戦います。
+de Bereit: Blau duelliert allein, mit {0} LP.
+fr Prêt : l'équipe bleue joue seule, avec {0} LP.
+it Pronto: la squadra blu duella da sola, con {0} LP.
+es Listo: el equipo azul juega solo, con {0} LP.
+ko 준비 완료: 블루 팀은 혼자 LP {0}(으)로 싸웁니다.
+
+Ready: Red duels alone, with {0} LP.
+ja 準備完了：赤チームは1人で、LP {0}で戦います。
+de Bereit: Rot duelliert allein, mit {0} LP.
+fr Prêt : l'équipe rouge joue seule, avec {0} LP.
+it Pronto: la squadra rossa duella da sola, con {0} LP.
+es Listo: el equipo rojo juega solo, con {0} LP.
+ko 준비 완료: 레드 팀은 혼자 LP {0}(으)로 싸웁니다.
+
+Ready to start.
+ja 開始できます。
+de Bereit zum Start.
+fr Prêt à commencer.
+it Pronto per iniziare.
+es Listo para empezar.
+ko 시작할 수 있습니다.
+
+That seat is kept for {0}, who was asked to join.
+ja その席は招待中の{0}のために取ってあります。
+de Dieser Platz ist für {0} reserviert, die Einladung läuft noch.
+fr Cette place est gardée pour {0}, qui a reçu une invitation.
+it Quel posto è tenuto per {0}, che ha ricevuto un invito.
+es Ese sitio está reservado para {0}, que tiene una invitación.
+ko 그 자리는 초대받은 {0}을(를) 위해 비워 두었습니다.
+
+{0} is away from the lobby.
+ja {0}はロビーを離れています。
+de {0} ist gerade nicht in der Lobby.
+fr {0} n'est pas dans le salon en ce moment.
+it {0} non è nella sala in questo momento.
+es {0} no está en la sala ahora mismo.
+ko {0}은(는) 지금 로비에 없습니다.
+
+You asked {0} to swap places.
+ja {0}に席の交代を申し込みました。
+de Du hast {0} um einen Platztausch gebeten.
+fr Vous avez demandé à {0} d'échanger les places.
+it Hai chiesto a {0} di scambiare i posti.
+es Pediste a {0} cambiar de sitio.
+ko {0}에게 자리 바꾸기를 요청했습니다.
+
+{0} stays on their seat.
+ja {0}は席を替わりません。
+de {0} möchte den Platz behalten.
+fr {0} garde sa place.
+it {0} tiene il suo posto.
+es {0} se queda en su sitio.
+ko {0}은(는) 자리를 바꾸지 않습니다.
+
+The tag duel you were asked to is off.
+ja 招待されていたタッグデュエルは中止になりました。
+de Das Tag-Duell, zu dem du eingeladen warst, findet nicht statt.
+fr Le Tag Duel auquel vous étiez invité est annulé.
+it Il Tag Duel a cui eri invitato è annullato.
+es El Duelo Tag al que te invitaron se ha cancelado.
+ko 초대받은 태그 듀얼이 취소되었습니다.
+
+{0} took you out of the tag duel.
+ja {0}によってタッグデュエルから外されました。
+de {0} hat dich aus dem Tag-Duell entfernt.
+fr {0} vous a retiré du Tag Duel.
+it {0} ti ha tolto dal Tag Duel.
+es {0} te ha sacado del Duelo Tag.
+ko {0}이(가) 당신을 태그 듀얼에서 내보냈습니다.
+
+Leave your own tag duel first.
+ja 先に自分のタッグデュエルから出てください。
+de Verlasse zuerst dein eigenes Tag-Duell.
+fr Quittez d'abord votre propre Tag Duel.
+it Lascia prima il tuo Tag Duel.
+es Sal antes de tu propio Duelo Tag.
+ko 먼저 자신의 태그 듀얼에서 나가 주십시오.
+
+That tag duel is off.
+ja そのタッグデュエルは中止になりました。
+de Dieses Tag-Duell gibt es nicht mehr.
+fr Ce Tag Duel est annulé.
+it Quel Tag Duel è annullato.
+es Ese Duelo Tag se ha cancelado.
+ko 그 태그 듀얼은 취소되었습니다.
+
+That tag duel is full, or isn't open to all.
+ja そのタッグデュエルは満員か、公開されていません。
+de Dieses Tag-Duell ist voll oder nicht für alle offen.
+fr Ce Tag Duel est complet, ou n'est pas ouvert à tous.
+it Quel Tag Duel è pieno o non è aperto a tutti.
+es Ese Duelo Tag está lleno o no está abierto a todos.
+ko 그 태그 듀얼은 만원이거나 공개되지 않았습니다.
+
+Only {0} can do that, who leads this tag duel.
+ja それができるのは、ホストの{0}だけです。
+de Das kann nur {0}, als Leitung dieses Tag-Duells.
+fr Seul {0} peut le faire, à la tête de ce Tag Duel.
+it Può farlo solo {0}, a capo di questo Tag Duel.
+es Solo puede hacerlo {0}, que dirige este Duelo Tag.
+ko 호스트인 {0}만 할 수 있습니다.
+
+That seat is taken.
+ja その席は埋まっています。
+de Dieser Platz ist besetzt.
+fr Cette place est prise.
+it Quel posto è occupato.
+es Ese sitio está ocupado.
+ko 이미 찬 자리입니다.
+
+No player has that name.
+ja その名前のプレイヤーはいません。
+de Kein Spieler heißt so.
+fr Aucun joueur ne porte ce nom.
+it Nessun giocatore ha quel nome.
+es Ningún jugador tiene ese nombre.
+ko 그런 이름의 플레이어가 없습니다.
+
+Every seat is taken: empty one first.
+ja 空席がありません。先に席を空けてください。
+de Alle Plätze sind besetzt: Mach zuerst einen frei.
+fr Toutes les places sont prises : libérez-en une d'abord.
+it Tutti i posti sono occupati: liberane prima uno.
+es Todos los sitios están ocupados: libera uno antes.
+ko 빈자리가 없습니다. 먼저 자리를 비워 주십시오.
+
+You are in it already.
+ja すでに参加しています。
+de Du bist schon dabei.
+fr Vous y êtes déjà.
+it Ci sei già.
+es Ya estás en él.
+ko 이미 참가하고 있습니다.
+
+The server has as many duels as it can hold: try again in a moment.
+ja サーバーのデュエル数が上限に達しています。少し待ってからもう一度試してください。
+de Auf dem Server laufen so viele Duelle wie möglich: Versuche es gleich noch einmal.
+fr Le serveur a autant de Duels qu'il peut en gérer : réessayez dans un instant.
+it Il server ha il massimo di Duelli possibile: riprova tra un momento.
+es El servidor tiene el máximo de Duelos: inténtalo de nuevo en un momento.
+ko 서버의 듀얼 수가 한도에 달했습니다. 잠시 후 다시 시도해 주십시오.
+
+The server has as many duels as it can hold: yours starts when one ends.
+ja サーバーのデュエル数が上限に達しています。どれかが終わると始まります。
+de Auf dem Server laufen so viele Duelle wie möglich: Deins beginnt, sobald eins endet.
+fr Le serveur a autant de Duels qu'il peut en gérer : le vôtre commence dès qu'un autre finit.
+it Il server ha il massimo di Duelli possibile: il tuo inizia quando ne finisce uno.
+es El servidor tiene el máximo de Duelos: el tuyo empieza cuando acabe otro.
+ko 서버의 듀얼 수가 한도에 달했습니다. 다른 듀얼이 끝나면 시작됩니다.
+
+Choose your deck first.
+ja 先にデッキを選んでください。
+de Wähle zuerst dein Deck.
+fr Choisissez d'abord votre Deck.
+it Scegli prima il tuo Deck.
+es Elige antes tu Deck.
+ko 먼저 덱을 선택해 주십시오.
+
+"{0}" can't be used here: {1}
+ja 「{0}」はここでは使えません：{1}
+de „{0}“ kann hier nicht verwendet werden: {1}
+fr « {0} » est inutilisable ici : {1}
+it «{0}» non si può usare qui: {1}
+es «{0}» no se puede usar aquí: {1}
+ko "{0}"은(는) 여기서 사용할 수 없습니다: {1}
+
+Your game is not showing the card versions this server plays now (the host changed them, or your game started without them): close the game and press Play again to duel.
+ja ゲームに表示されているカードの版が、このサーバーで現在使われているものと違います（ホストが変更したか、ゲームがそれなしで起動しました）。ゲームを閉じて、もう一度Playを押してください。
+de Dein Spiel zeigt nicht die Kartenversionen, mit denen dieser Server gerade spielt (der Betreiber hat sie geändert, oder dein Spiel startete ohne sie): Schließe das Spiel und drücke noch einmal Play.
+fr Votre jeu n'affiche pas les versions de cartes que ce serveur utilise (l'hôte les a changées, ou votre jeu a démarré sans elles) : fermez le jeu et appuyez de nouveau sur Play.
+it Il tuo gioco non mostra le versioni delle carte usate ora da questo server (chi ospita le ha cambiate, o il gioco è partito senza): chiudi il gioco e premi di nuovo Play.
+es Tu juego no muestra las versiones de cartas que usa ahora este servidor (el anfitrión las cambió, o tu juego empezó sin ellas): cierra el juego y pulsa Play de nuevo.
+ko 게임에 표시되는 카드 버전이 이 서버에서 현재 쓰는 것과 다릅니다(호스트가 변경했거나 게임이 그것 없이 시작되었습니다). 게임을 닫고 Play를 다시 눌러 주십시오.
+
+{0} isn't online.
+ja {0}はオンラインではありません。
+de {0} ist nicht online.
+fr {0} n'est pas en ligne.
+it {0} non è online.
+es {0} no está en línea.
+ko {0}은(는) 접속 중이 아닙니다.
+
+{0} is in a tag duel, or was already asked to one.
+ja {0}はタッグデュエル中か、すでに誘われています。
+de {0} ist in einem Tag-Duell oder wurde schon zu einem eingeladen.
+fr {0} est dans un Tag Duel, ou déjà sur une invitation.
+it {0} è in un Tag Duel o ha già un invito.
+es {0} está en un Duelo Tag o ya tiene una invitación.
+ko {0}은(는) 태그 듀얼 중이거나 이미 초대받았습니다.
+
+{0} joined.
+ja {0}が参加しました。
+de {0} ist beigetreten.
+fr {0} a rejoint le salon.
+it {0} è entrato in gioco.
+es {0} se ha unido.
+ko {0}이(가) 참가했습니다.
+
+{0} joined in {1}'s place.
+ja {0}が{1}の代わりに参加しました。
+de {0} ist anstelle von {1} beigetreten.
+fr {0} a pris la place de {1}.
+it {0} ha preso il posto di {1}.
+es {0} ha ocupado el sitio de {1}.
+ko {0}이(가) {1} 대신 참가했습니다.
+
+{0} left.
+ja {0}が退出しました。
+de {0} ist gegangen.
+fr {0} a quitté le salon.
+it {0} ha lasciato la sala.
+es {0} ha salido.
+ko {0}이(가) 나갔습니다.
+
+{0} was taken out by the host.
+ja {0}はホストによって退出させられました。
+de {0} wurde von der Lobbyleitung entfernt.
+fr L'hôte a fait sortir {0}.
+it Chi ospita ha fatto uscire {0}.
+es El anfitrión ha sacado a {0}.
+ko 호스트가 {0}을(를) 내보냈습니다.
+
+{0} {1} leads the tag duel now.
+ja {0} {1}が新しいホストです。
+de {0} {1} leitet das Tag-Duell jetzt.
+fr {0} {1} dirige maintenant le Tag Duel.
+it {0} Ora il Tag Duel è guidato da {1}.
+es {0} {1} dirige ahora el Duelo Tag.
+ko {0} 이제 {1}이(가) 호스트입니다.
+
+{0} leads the tag duel now: its host is away.
+ja ホストが離席中のため、{0}が新しいホストです。
+de {0} leitet das Tag-Duell jetzt: Die bisherige Leitung ist weg.
+fr {0} dirige maintenant le Tag Duel : son hôte est absent.
+it Ora il Tag Duel è guidato da {0}: chi ospitava è assente.
+es {0} dirige ahora el Duelo Tag: su anfitrión está ausente.
+ko 호스트가 자리를 비워 이제 {0}이(가) 호스트입니다.
+
+Nobody else is in your tag duel any more, so it is off.
+ja ほかに誰もいなくなったため、タッグデュエルは中止になりました。
+de Außer dir ist niemand mehr in deinem Tag-Duell, es findet daher nicht statt.
+fr Il n'y a plus personne d'autre dans votre Tag Duel, il est donc annulé.
+it Non c'è più nessun altro nel tuo Tag Duel, quindi è annullato.
+es Ya no queda nadie más en tu Duelo Tag, así que se cancela.
+ko 다른 사람이 모두 나가 태그 듀얼이 취소되었습니다.
+
+{0} didn't answer your tag duel in time.
+ja {0}は時間内に返事をしませんでした。
+de {0} hat nicht rechtzeitig auf deine Einladung geantwortet.
+fr {0} n'a pas répondu à temps à votre invitation.
+it {0} non ha risposto in tempo al tuo invito.
+es {0} no respondió a tiempo a tu invitación.
+ko {0}이(가) 제시간에 응답하지 않았습니다.
+
+{0} doesn't join your tag duel.
+ja {0}はタッグデュエルに参加しません。
+de {0} macht bei deinem Tag-Duell nicht mit.
+fr {0} ne rejoint pas votre Tag Duel.
+it {0} non partecipa al tuo Tag Duel.
+es {0} no se une a tu Duelo Tag.
+ko {0}은(는) 태그 듀얼에 참가하지 않습니다.
+
+{0} signed out before answering your tag duel.
+ja {0}は返事をする前にサインアウトしました。
+de {0} hat sich abgemeldet, ohne auf deine Einladung zu antworten.
+fr {0} s'est déconnecté avant de répondre à votre invitation.
+it {0} è uscito dal gioco prima di rispondere al tuo invito.
+es {0} se desconectó antes de responder a tu invitación.
+ko {0}이(가) 응답하기 전에 로그아웃했습니다.
+
+Nobody waits for your answer to a tag duel (an invitation lasts two minutes).
+ja 返事を待っている招待はありません（招待の有効期間は2分です）。
+de Niemand wartet auf deine Antwort zu einem Tag-Duell (eine Einladung gilt zwei Minuten).
+fr Personne n'attend votre réponse pour un Tag Duel (une invitation dure deux minutes).
+it Nessuno aspetta la tua risposta per un Tag Duel (un invito dura due minuti).
+es Nadie espera tu respuesta a un Duelo Tag (una invitación dura dos minutos).
+ko 응답을 기다리는 태그 듀얼 초대가 없습니다(초대는 2분간 유효합니다).
+
+You are in a tag duel already (tagduel leave to leave it).
+ja すでにタッグデュエルに参加しています（tagduel leaveで退出できます）。
+de Du bist schon in einem Tag-Duell (mit tagduel leave verlässt du es).
+fr Vous êtes déjà dans un Tag Duel (tagduel leave pour le quitter).
+it Sei già in un Tag Duel (tagduel leave per lasciarlo).
+es Ya estás en un Duelo Tag (tagduel leave para salir).
+ko 이미 태그 듀얼에 참가하고 있습니다(tagduel leave로 나갈 수 있습니다).
+
+The tag duel is full by now.
+ja タッグデュエルはすでに満員です。
+de Das Tag-Duell ist inzwischen voll.
+fr Le Tag Duel est désormais complet.
+it Il Tag Duel ormai è pieno.
+es El Duelo Tag ya está lleno.
+ko 태그 듀얼이 이미 만원입니다.
+
+The tag duel didn't start: try again.
+ja タッグデュエルを開始できませんでした。もう一度試してください。
+de Das Tag-Duell ist nicht gestartet: Versuche es noch einmal.
+fr Le Tag Duel n'a pas démarré : réessayez.
+it Il Tag Duel non è partito: riprova.
+es El Duelo Tag no empezó: inténtalo de nuevo.
+ko 태그 듀얼이 시작되지 않았습니다. 다시 시도해 주십시오.
+
+The tag duel didn't start: {0}'s game didn't answer.
+ja タッグデュエルを開始できませんでした。{0}のゲームから応答がありません。
+de Das Tag-Duell ist nicht gestartet: Das Spiel von {0} hat nicht geantwortet.
+fr Le Tag Duel n'a pas démarré : le jeu de {0} n'a pas répondu.
+it Il Tag Duel non è partito: il gioco di {0} non ha risposto.
+es El Duelo Tag no empezó: el juego de {0} no respondió.
+ko 태그 듀얼이 시작되지 않았습니다. {0}의 게임이 응답하지 않았습니다.
+
+# ---- Around a tag duel: the connection DLL's words
+
+{0}\nagainst\n{1}\nThe tag duel is starting...
+ja {0}\n対\n{1}\nタッグデュエルを開始します…
+de {0}\ngegen\n{1}\nDas Tag-Duell beginnt...
+fr {0}\ncontre\n{1}\nLe Tag Duel commence...
+it {0}\ncontro\n{1}\nIl Tag Duel sta per iniziare...
+es {0}\ncontra\n{1}\nEl Duelo Tag está empezando...
+ko {0}\n대\n{1}\n태그 듀얼을 시작합니다...
+
+Your team could not be saved.
+ja チームを保存できませんでした。
+de Dein Team konnte nicht gespeichert werden.
+fr Votre équipe n'a pas pu être enregistrée.
+it La tua squadra non è stata salvata.
+es No se pudo guardar tu equipo.
+ko 팀을 저장하지 못했습니다.
+
+Your team's leader plays rock-paper-scissors<br>for both of you...
+ja チームのリーダーが2人の代わりに<br>ジャンケンをします…
+de Der Anführer deines Teams spielt<br>Schere, Stein, Papier für euch beide...
+fr Le leader de votre équipe joue<br>à pierre-papier-ciseaux pour vous deux...
+it Il leader della tua squadra gioca<br>a sasso-carta-forbici per entrambi...
+es El líder de tu equipo juega<br>a piedra, papel o tijera por los dos...
+ko 팀의 리더가 두 사람을 대표해<br>가위바위보를 합니다...
+
+{0} picks a hand for your team...
+ja {0}がチームの手を選んでいます…
+de {0} wählt für dein Team...
+fr {0} choisit pour votre équipe...
+it {0} sceglie per la tua squadra...
+es {0} elige por tu equipo...
+ko {0}이(가) 팀을 위해 고르는 중...
+
+A draw! {0} picks again for your team...
+ja あいこ！{0}がもう一度選んでいます…
+de Unentschieden! {0} wählt noch einmal für dein Team...
+fr Égalité ! {0} choisit encore pour votre équipe...
+it Pareggio! {0} sceglie ancora per la tua squadra...
+es ¡Empate! {0} elige otra vez por tu equipo...
+ko 비겼습니다! {0}이(가) 다시 고르는 중...
+
+{0} chooses who goes first...
+ja {0}が先攻・後攻を選んでいます…
+de {0} bestimmt, wer anfängt...
+fr {0} choisit qui commence...
+it {0} sceglie chi comincia...
+es {0} elige quién empieza...
+ko {0}이(가) 선공과 후공을 정하는 중...
+
+Your partner
+ja あなたのパートナー
+de Dein Partner
+fr Votre partenaire
+it Il tuo compagno
+es Tu compañero
+ko 파트너
+
+Their leader
+ja 相手のリーダー
+de Der gegnerische Anführer
+fr Le leader adverse
+it Il leader avversario
+es El líder rival
+ko 상대 리더
+
+Partner
+ja パートナー
+de Partner
+fr Partenaire
+it Compagno
+es Compañero
+ko 파트너
+
+Partner Tab. Talk with your tag duel partner.
+ja パートナータブ。タッグデュエルのパートナーと話せます。
+de Partner-Tab. Sprich mit deinem Tag-Duell-Partner.
+fr Onglet Partenaire. Parlez avec votre partenaire de Tag Duel.
+it Etichetta Compagno. Parla con il tuo compagno di Tag Duel.
+es Ficha de Compañero. Habla con tu compañero de Duelo Tag.
+ko 파트너 탭. 태그 듀얼 파트너와 이야기합니다.
+
+Opponents
+ja 対戦相手
+de Gegner
+fr Adversaires
+it Avversari
+es Oponentes
+ko 듀얼 상대
+
+Opponents Tab. Talk with both of your opponents.
+ja 対戦相手タブ。2人の対戦相手と話せます。
+de Gegner-Tab. Sprich mit deinen beiden Gegnern.
+fr Onglet Adversaires. Parlez avec vos deux adversaires.
+it Etichetta Avversari. Parla con entrambi gli avversari.
+es Ficha de Oponentes. Habla con tus dos oponentes.
+ko 듀얼 상대 탭. 두 명의 상대와 이야기합니다.
+
+# ---- Select Player, and the anime Enemy Controller's pad
+
+Type "{0}" to delete this player.
+ja 削除するには「{0}」と入力してください。
+de Gib „{0}“ ein, um diesen Spieler zu löschen.
+fr Tapez « {0} » pour supprimer ce joueur.
+it Scrivi «{0}» per cancellare questo giocatore.
+es Escribe «{0}» para borrar este jugador.
+ko 이 플레이어를 삭제하려면 "{0}"을(를) 입력해 주십시오.
+
+Wrong name. Type "{0}" to delete.
+ja 名前が違います。「{0}」と入力してください。
+de Falscher Name. Gib zum Löschen „{0}“ ein.
+fr Mauvais nom. Tapez « {0} » pour supprimer.
+it Nome sbagliato. Scrivi «{0}» per cancellare.
+es Nombre incorrecto. Escribe «{0}» para borrar.
+ko 이름이 다릅니다. 삭제하려면 "{0}"을(를) 입력해 주십시오.
+
+Destroy
+ja 破壊
+de Zerstören
+fr Détruire
+it Distruggi
+es Destruir
+ko 파괴
+
+Tribute it
+ja リリース
+de Opfern
+fr Sacrifier
+it Offri
+es Sacrificar
+ko 릴리스
+
+Enter the command.
+ja コマンドを入力してください。
+de Gib den Befehl ein.
+fr Entrez la commande.
+it Inserisci il comando.
+es Introduce el comando.
+ko 커맨드를 입력해 주십시오.
+
+# ---- Edit Deck's Tag dialog: the server's words
+
+You don't own that card.
+ja そのカードを持っていません。
+de Diese Karte besitzt du nicht.
+fr Vous ne possédez pas cette carte.
+it Non possiedi quella carta.
+es No tienes esa carta.
+ko 가지고 있지 않은 카드입니다.
+
+Ace is a monster. Trump can be any card.
+ja エースはモンスターだけです。切り札はどのカードでもかまいません。
+de Das Ass ist ein Monster. Trumpf kann jede Karte sein.
+fr L'As est un monstre. L'Atout peut être n'importe quelle carte.
+it L'Asso è un mostro. La Briscola può essere qualsiasi carta.
+es El As es un monstruo. El Triunfo puede ser cualquier carta.
+ko 에이스는 몬스터여야 합니다. 비장의 카드는 어떤 카드든 됩니다.
