@@ -14,8 +14,9 @@ docker run --rm -e YO3_BUILD_VERSION -e YO3_BUILD_COMMIT="$commit" -e OWNER="$(i
   -v "$PWD:/src:ro" -v "$PWD/$out:/out" "$image" sh -euc '
     apt-get update -qq >/dev/null
     DEBIAN_FRONTEND=noninteractive apt-get install -yqq --no-install-recommends mingw-w64 python3 >/dev/null
-    mkdir -p /work/crates/yo3-tunnel/src /work/tools
+    mkdir -p /work/crates/yo3-tunnel/src /work/crates/yo3-proto/src /work/tools
     cp /src/Cargo.toml /work/ && cp /src/crates/yo3-tunnel/src/lib.rs /work/crates/yo3-tunnel/src/
+    cp /src/crates/yo3-proto/src/words.txt /work/crates/yo3-proto/src/
     cp -r /src/tools/mod /work/tools/ && rm -rf /work/tools/mod/build /work/tools/mod/build-ci
     /work/tools/mod/build.sh
     cp -r /work/tools/mod/build/. /out/ && chown -R "$OWNER" /out'
