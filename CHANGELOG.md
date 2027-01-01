@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.88 (2027-01-01)
 
 - **Import shows your PC's folders.** Go to where your `.ydk` files are, search, or paste a folder or a `ydke://` link into the
   path box. Choosing a deck shows what is in it before you import it. No other program is needed.
