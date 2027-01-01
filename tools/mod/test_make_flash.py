@@ -30,6 +30,23 @@ class Include(unittest.TestCase):
         self.assertEqual(make_flash.expand('var x = 1;\n#include "shared/a.as"\na();\n', self.root),
                          "var x = 1;\nfunction a() {\n}\na();\n")
 
+    def test_the_words_line_becomes_the_rows_its_calls_name(self):
+        out = make_flash.with_words('#words\nx = tr("Cancel");\n')
+        self.assertTrue(out.startswith('yo3Words["Cancel"] = ["\\u30AD'), out)
+        self.assertIn('"Cancel", "Abbrechen", "Annuler"', out)
+        self.assertTrue(out.endswith(';\nx = tr("Cancel");\n'))
+
+    def test_a_script_without_words_is_left(self):
+        self.assertEqual(make_flash.with_words("var x;\n"), "var x;\n")
+
+    def test_words_without_the_include_are_refused(self):
+        with self.assertRaises(SystemExit):
+            make_flash.with_words('x = tr("Cancel");\n')
+
+    def test_a_word_not_in_the_table_is_refused(self):
+        with self.assertRaises(SystemExit):
+            make_flash.with_words('#words\nx = tr("No such words of ours");\n')
+
     def test_includes_nest(self):
         self.write("shared/a.as", '#include "shared/b.as"\nvar a;\n')
         self.write("shared/b.as", "var b;\n")

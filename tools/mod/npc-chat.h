@@ -103,9 +103,9 @@ static void npc_chat_name_partners(void) {
     double tabs;
     if(!movie || !gfx_number(movie,"_root.tabLength",&tabs) || tabs<1) return;
     char path[64]; snprintf(path,sizeof path,"_root.win.tab.tab_0%d.tabName.text",(int)tabs-1);
-    gfx_set(movie,path,gfx_text("Partner"));
+    gfx_set(movie,path,gfx_text(yo3_tr("Partner")));
     /* Its rollover help (tabHelpArray[6], the status bar's "Event Tab..."), set again as the names are. */
-    gfx_set(movie,"_root.win.tab.tabHelpArray.6",gfx_text("Partner Tab. Talk with your tag duel partner."));
+    gfx_set(movie,"_root.win.tab.tabHelpArray.6",gfx_text(yo3_tr("Partner Tab. Talk with your tag duel partner.")));
 }
 
 /* Against two duelists the Opponent tab is "Opponents". The movie's tabParamArray says which tab is which, by the mask's bit. */
@@ -118,8 +118,8 @@ static void npc_chat_name_opponents(void) {
         char path[64]; snprintf(path,sizeof path,"_root.tabParamArray.%d",i);
         if(!gfx_number(movie,path,&kind) || (unsigned)kind!=YO3_CHAT_TAB_OPPONENT) continue;
         snprintf(path,sizeof path,"_root.win.tab.tab_0%d.tabName.text",i);
-        gfx_set(movie,path,gfx_text("Opponents"));
-        gfx_set(movie,"_root.win.tab.tabHelpArray.2",gfx_text("Opponents Tab. Talk with both of your opponents."));
+        gfx_set(movie,path,gfx_text(yo3_tr("Opponents")));
+        gfx_set(movie,"_root.win.tab.tabHelpArray.2",gfx_text(yo3_tr("Opponents Tab. Talk with both of your opponents.")));
         return;
     }
 }

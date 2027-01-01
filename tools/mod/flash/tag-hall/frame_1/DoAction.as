@@ -14,7 +14,9 @@ hall._y = map._y;
 hall._xscale = map._xscale;
 hall._yscale = map._yscale;
 var GD = _global.gfx.io.GameDelegate;
-var HELP = "Tag Duel Hall: team up with a partner against two opponents.";
+#include "shared/words.as"
+#include "shared/npc-names.as"
+var HELP = tr("Tag Duel Hall: team up with a partner against two opponents.");
 
 // The hall's tile: Kaiba Corporation's (shape 50, placed at 373,72 in bg_menu) moved one column right (124.5) and one
 // row up (72), in the shape's own coordinates (pixels, 167 by 145).
@@ -130,7 +132,8 @@ pic.createTextField("sign", 2, pcx - hw * 0.36, hy + hh2 * 0.12 - 1, hw * 0.72, 
 pic.sign.embedFonts = true;
 pic.sign.selectable = false;
 pic.sign.html = true;
-pic.sign.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"9\" color=\"#FFE08A\"><b>TAG DUEL</b></font></p>";
+pic.sign.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"9\" color=\"#FFE08A\"><b>" + tr("TAG DUEL") + "</b></font></p>";
+fitLine(pic.sign, 9);
 
 // The picture shows inside the frame only.
 var mask = mc.createEmptyMovieClip("mask", 2);
@@ -183,7 +186,7 @@ grey._alpha = 0;
 // frame "btn4" is Kaiba Corporation's: its tile at 1.5 times, centred on the tile (moved by -41,-36), and its name
 // balloon (sprites 69-97: the balloon opening, then its `comment` field). Moved one column right and one row up, its
 // tile lands on the hall's; the hall's picture goes over it at the same size, and the balloon names the hall.
-var NAME = "Tag Duel Hall";
+var NAME = tr("Tag Duel Hall");
 var big = map.sw.duplicateMovieClip("yo3HallBig", map.sw.getDepth() + 1);
 big._x = map.sw._x + 124.5;
 big._y = map.sw._y - 72;
@@ -302,12 +305,12 @@ hall.yo3Opened = function (text) {
 // opens a "coming soon" note of ours: the owner's "ARTWORK NOT FOUND" card (Budget went to Blue-Eyes), a joke, and a
 // Donate button (the DLL opens the project's donation page).
 var SOON = [
-    {btn: 5, name: "Arcade", help: "Arcade: minigames, coming soon.",
-     text: "We had big plans for the Arcade. Then the budget went to Blue-Eyes.",
-     pitch: "Donating might speed things up. We'll hide it from Kaiba."},
-    {btn: 6, name: "Team Meeting Place", help: "Team Meeting Place: a board for your team, coming soon.",
-     text: "The Team Meeting Place was next on the list. Then Kaiba bought another Blue-Eyes.",
-     pitch: "Donating might speed things up, before he buys a fourth."}
+    {btn: 5, name: tr("Arcade"), help: tr("Arcade: minigames, coming soon."),
+     text: tr("We had big plans for the Arcade. Then the budget went to Blue-Eyes."),
+     pitch: tr("Donating might speed things up. We'll hide it from Kaiba.")},
+    {btn: 6, name: tr("Team Meeting Place"), help: tr("Team Meeting Place: a board for your team, coming soon."),
+     text: tr("The Team Meeting Place was next on the list. Then Kaiba bought another Blue-Eyes."),
+     pitch: tr("Donating might speed things up, before he buys a fourth.")}
 ];
 // The larger tile's name balloon (the hover clip's frame "btnN" draws it; its `comment` field appears on the balloon's
 // ninth frame and is empty for these two): named while pointed at.
@@ -380,7 +383,7 @@ var stashed = null;
 #include "shared/dialog.as"
 #include "shared/icons.as"
 // The thanks on the help line after Donate (the DLL opens the project's donation page: YO3Donate, tag-hall.h).
-var THANKS = "Thank you! The donation page opens in your browser.";
+var THANKS = tr("Thank you! The donation page opens in your browser.");
 function stashTiles() {
     // A tile pointed at as it opens never hears the pointer leave: its highlight goes now.
     if (map.gray._currentframe > 1) {
@@ -402,13 +405,13 @@ function openSoon(entry) {
     _root.yo3SoonOpen = true;
     stashTiles();
     var note = openDialog(kit, "yo3Soon", 1, entry.name, 440, 240, [
-        {label: "Donate", w: 124, help: "Opens the project's donation page in your browser.", act: function () {
+        {label: tr("Donate"), w: 124, help: tr("Opens the project's donation page in your browser."), act: function () {
             GD.call("playSE", ["SE_CURSOR"]);
             GD.call("YO3Donate", []);
             closeSoon(false);
             GD.call("setHelpText", [THANKS]);
         }},
-        {label: "Maybe later", w: 124, act: function () {
+        {label: tr("Maybe later"), w: 124, act: function () {
             closeSoon(true);
         }}
     ], function () {
@@ -423,7 +426,7 @@ function openSoon(entry) {
     card.createEmptyMovieClip("pic", 1).loadMovie("yo3_budget-went-to-blue-eyes.png");
     var TX = note.x0 + 180;
     var TW = note.x1 - TX - 14;
-    dialogText(note, "soon", 61, TX, note.y0 + 18, TW, 26, 18, "#000000", "<b>Coming soon (ish)</b>");
+    fitLine(dialogText(note, "soon", 61, TX, note.y0 + 18, TW, 26, 18, "#000000", "<b>" + tr("Coming soon (ish)") + "</b>"), 18);
     dialogText(note, "body", 62, TX, note.y0 + 56, TW, 80, 15, "#000000", entry.text);
     dialogText(note, "pitch", 63, TX, note.y0 + 142, TW, 80, 15, "#444444", entry.pitch);
 }
@@ -561,7 +564,7 @@ function lobbyFrame() {
     if (askedAt != undefined && getTimer() - askedAt > 5000) {
         askedAt = undefined;
         enterWanted = false;
-        GD.call("setHelpText", ["The server didn't answer. Try again in a moment."]);
+        GD.call("setHelpText", [tr("The server didn't answer. Try again in a moment.")]);
     }
     if (saidAt != undefined && getTimer() - saidAt > 6000) {
         saidAt = undefined;
@@ -634,7 +637,7 @@ function showOut() {
         GD.call("playSE", ["SE_CURSOR"]);
         closeMapDialog("yo3Out");
     };
-    var note = mapDialog("yo3Out", "Tag Duel", 360, 84, [{label: "OK", act: shut}], shut, "yellow");
+    var note = mapDialog("yo3Out", tr("Tag Duel"), 360, 84, [{label: tr("OK"), act: shut}], shut, "yellow");
     dialogText(note, "text", 60, note.x0 + 10, note.y0 + 20, note.x1 - note.x0 - 20, 44, 16, "#000000", escapeHtml(text), "center");
 }
 
@@ -645,12 +648,12 @@ function showInvite() {
     var no = function () {
         answerInvite(false);
     };
-    var note = mapDialog("yo3Invite", "Tag Duel", 380, 100, [{label: "Join", act: function () {
+    var note = mapDialog("yo3Invite", tr("Tag Duel"), 380, 100, [{label: tr("Join"), act: function () {
         answerInvite(true);
-    }}, {label: "Not now", act: no}], no);
+    }}, {label: tr("Not now"), act: no}], no);
     var ww = note.x1 - note.x0 - 20;
-    dialogText(note, "text", 60, note.x0 + 10, note.y0 + 22, ww, 26, 16, "#000000", escapeHtml(invite.host) + " asks you to a tag duel.", "center");
-    dialogText(note, "side", 61, note.x0 + 10, note.y0 + 52, ww, 24, 16, "#000000", invite.partner ? "You would be their partner." : "You would play against them.", "center");
+    fitLine(dialogText(note, "text", 60, note.x0 + 10, note.y0 + 22, ww, 26, 16, "#000000", tr("{0} asks you to a tag duel.", escapeHtml(invite.host)), "center"), 16);
+    fitLine(dialogText(note, "side", 61, note.x0 + 10, note.y0 + 52, ww, 24, 16, "#000000", invite.partner ? tr("You would be their partner.") : tr("You would play against them."), "center"), 16);
 }
 function closeInvite() {
     inviteShown = false;
@@ -684,13 +687,13 @@ function openTables() {
             askedAt = getTimer();
         };
     };
-    var note = mapDialog("yo3Tables", "Tag Duel", 500, bh, [{label: "New tag duel", w: 130, help: "Make a tag duel that anyone can join.", act: make("new|1")},
-        {label: "Invite only", w: 130, help: "Make a tag duel for those you invite, or against the computer.", act: make("new|0")},
-        {label: "Close", act: closeTables}], closeTables);
+    var note = mapDialog("yo3Tables", tr("Tag Duel"), 500, bh, [{label: tr("New tag duel"), w: 130, help: tr("Make a tag duel that anyone can join."), act: make("new|1")},
+        {label: tr("Invite only"), w: 130, help: tr("Make a tag duel for those you invite, or against the computer."), act: make("new|0")},
+        {label: tr("Close"), act: closeTables}], closeTables);
     for (var i = 0; i < TABLE_ROWS; i++) {
         stripe(note, i, TABLE_H);
     }
-    dialogText(note, "empty", 60, note.x0, note.y0 + bh / 2 - 24, note.x1 - note.x0, 50, 16, "#000000", "Looking for open tag duels...", "center");
+    dialogText(note, "empty", 60, note.x0, note.y0 + bh / 2 - 24, note.x1 - note.x0, 50, 16, "#000000", tr("Looking for open tag duels..."), "center");
     note.onEnterFrame = function () {
         if (getTimer() - tablesAt > 3000) {
             tablesAt = getTimer();
@@ -739,7 +742,7 @@ function paintTables() {
     }
     tablesFirst = Math.max(0, Math.min(tablesFirst, tables.length - TABLE_ROWS));
     note.empty.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"16\" color=\"#000000\">" + (tables.length > 0 ? ""
-        : "No tag duel is open right now.\nMake a new one: others find it here and can join.") + "</font></p>";
+        : tr("No tag duel is open right now.\nMake a new one: others find it here and can join.")) + "</font></p>";
     var scrolls = tables.length > TABLE_ROWS;
     if (note.count != tables.length) {
         note.count = tables.length;
@@ -765,8 +768,8 @@ function paintTables() {
         // The host, their crown before it, and the terms as the lobby shows them: the clock, the banlist and who is in.
         var ink = usableRow ? "#000000" : "#606060";
         icon(row, "crown", 19, 13, 15, usableRow ? 0xB07800 : 0x808080);
-        fitLine(dialogText(row, "host", 1, 30, 1, 166, 24, 15, ink, "<b>" + escapeHtml(t.host) + "</b>" + (t.state == "invited" ? "  <font color=\"#B02020\">asks you</font>" : "")), 15);
-        var terms = [{glyph: "clock", w: 64, text: t.seconds > 0 ? t.seconds + " s" : "None"}, {glyph: "list", w: 126, text: t.banlist == "" ? "No banlist" : t.banlist},
+        fitLine(dialogText(row, "host", 1, 30, 1, 166, 24, 15, ink, "<b>" + escapeHtml(t.host) + "</b>" + (t.state == "invited" ? "  <font color=\"#B02020\">" + tr("asks you") + "</font>" : "")), 15);
+        var terms = [{glyph: "clock", w: 64, text: t.seconds > 0 ? tr("{0} s", t.seconds) : tr("None")}, {glyph: "list", w: 126, text: t.banlist == "" ? tr("No banlist") : t.banlist},
             {glyph: "person", w: 48, text: t.people + "/4"}];
         var tx = 200;
         for (var k = 0; k < 3; k++) {
@@ -780,9 +783,9 @@ function paintTables() {
         }
         dialogText(row, "vs", 9, 178, 31, 30, 24, 14, ink, "<b><i>VS</i></b>", "center");
         if (usableRow) {
-            gameButton(row, "row", "join", 60, ww - 92, 31, 84, "Join", joinTable(t.id));
+            gameButton(row, "row", "join", 60, ww - 92, 31, 84, tr("Join"), joinTable(t.id));
         } else {
-            dialogText(row, "state", 61, ww - 92, 32, 84, 24, 15, ink, t.state == "duel" ? "Duelling" : "Full", "center");
+            fitLine(dialogText(row, "state", 61, ww - 92, 32, 84, 24, 15, ink, t.state == "duel" ? tr("Duelling") : tr("Full"), "center"), 15);
         }
     }
 }
@@ -795,6 +798,7 @@ function drawSeatOf(row, s, seat, x, lit) {
     var fx = x + (s % 2) * (F + 3);
     rect(cell, fx, y, F, F, !lit ? 0x808080 : s < 2 ? 0x2A8FC4 : 0xC8405E, 100);
     rect(cell, fx + 2, y + 2, F - 4, F - 4, kind == "-" ? 0xC4C8CE : 0x14294A, 100);
+    var slot = seat.split("^")[0];
     if (kind == "-") {
         icon(cell, "person", fx + F / 2, y + F / 2, 22, 0x9AA2AE);
     } else {
@@ -803,14 +807,13 @@ function drawSeatOf(row, s, seat, x, lit) {
         pic._y = y + 2;
         // The duel's faces are 128 square, the owner's silhouette 110.
         pic._xscale = pic._yscale = (F - 4) * 100 / (kind == "p" ? 110 : 128);
-        var slot = seat.split("^")[0];
         pic.createEmptyMovieClip("img", 1).loadMovie(kind == "p" ? "yo3_you-silhouette.png" : "../face/np" + (slot.length < 2 ? "00" : slot.length < 3 ? "0" : "") + slot + "f0.png");
         pic._alpha = lit ? 100 : 60;
         if (kind != "p") {
             sign(cell.createEmptyMovieClip("robot", 2), "robot", fx + F - 6, y + F - 6, 12, SIGN);
         }
     }
-    var name = kind == "-" ? "Free seat" : kind == "p" ? seat.substr(1) : seat.split("^")[1];
+    var name = kind == "-" ? tr("Free seat") : kind == "p" ? seat.substr(1) : npcName(Number(slot), seat.split("^")[1]);
     fitLine(dialogText(cell, "name", 3, x + 2 * F + 5, y - 1 + (s % 2) * 17, 94, 20, 12, !lit ? "#606060" : kind == "-" ? "#707070" : s < 2 ? "#1C50A8" : "#A82038", escapeHtml(name)), 12);
 }
 function joinTable(id) {

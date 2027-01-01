@@ -1244,7 +1244,7 @@ pub const DECK_NAME_MAX: u16 = 32;
 
 /// The team screen's pictures (#97, the owner's design: tools/mod/art/tag-duel/, the project's own art), loaded by the
 /// screen beside it as `yo3_NAME.png` (the DLL serves `data/gfx/yo3_*.png` from the launcher's folder).
-pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 21] = [
+pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 27] = [
     ("order-1st-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-1st-neutral.png")),
     ("order-2nd-neutral", include_bytes!("../../../tools/mod/art/tag-duel/order-2nd-neutral.png")),
     ("you-tag", include_bytes!("../../../tools/mod/art/tag-duel/you-tag.png")),
@@ -1255,6 +1255,12 @@ pub const TAG_TEAM_PICTURES: [(&str, &[u8]); 21] = [
     ("person-opponent", include_bytes!("../../../tools/mod/art/tag-duel/person-opponent.png")),
     ("plate-blue", include_bytes!("../../../tools/mod/art/tag-duel/plate-blue.png")),
     ("plate-red", include_bytes!("../../../tools/mod/art/tag-duel/plate-red.png")),
+    ("plate-blank-blue", include_bytes!("../../../tools/mod/art/tag-duel/plate-blank-blue.png")),
+    ("plate-blank-red", include_bytes!("../../../tools/mod/art/tag-duel/plate-blank-red.png")),
+    ("plate-blank-normal", include_bytes!("../../../tools/mod/art/tag-duel/plate-blank-normal.png")),
+    ("plate-blank-hover", include_bytes!("../../../tools/mod/art/tag-duel/plate-blank-hover.png")),
+    ("plate-blank-pressed", include_bytes!("../../../tools/mod/art/tag-duel/plate-blank-pressed.png")),
+    ("plate-blank-disabled", include_bytes!("../../../tools/mod/art/tag-duel/plate-blank-disabled.png")),
     ("plate-start-normal", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-normal.png")),
     ("plate-start-hover", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-hover.png")),
     ("plate-start-pressed", include_bytes!("../../../tools/mod/art/tag-duel/plate-start-pressed.png")),
@@ -2751,10 +2757,10 @@ mod tests {
     #[test]
     fn the_team_screens_pictures_have_their_sizes_and_colours_issue_97() {
         // The order ribbons, YOU, the silhouette, VS, the people's portraits (opaque, as the game's own faces fill their
-        // frame), then the drawn plates: a header a team and the main button's twelve.
+        // frame), then the drawn plates: a header a team, with its words and blank, and the main button's sixteen.
         use png::ColorType::{Rgb, Rgba};
         let mut expected = vec![(72, 28, Rgba), (72, 28, Rgba), (60, 24, Rgba), (110, 110, Rgba), (160, 88, Rgba),
-            (128, 128, Rgb), (128, 128, Rgb), (250, 34, Rgba), (250, 34, Rgba)];
+            (128, 128, Rgb), (128, 128, Rgb), (250, 34, Rgba), (250, 34, Rgba), (250, 34, Rgba), (250, 34, Rgba)];
         expected.resize(TAG_TEAM_PICTURES.len(), (340, 62, Rgba));
         for ((name, png), expected) in TAG_TEAM_PICTURES.iter().zip(expected) {
             let info = png::Decoder::new(*png).read_info().unwrap().info().clone();

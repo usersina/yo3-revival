@@ -69,6 +69,7 @@ static void controller_pad(void *movie, const char *name, const void *args, unsi
     if (!file) return;
     GfxValue make[2] = { gfx_text("yo3Pad"), gfx_num(16300) }, load[1] = { gfx_text(file) };
     gfx_invoke(movie, "_root.dialog.createEmptyMovieClip", make, 2);
+    yo3_say_in(movie);
     gfx_invoke(movie, "_root.dialog.yo3Pad.loadMovie", load, 1);
 }
 

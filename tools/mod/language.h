@@ -46,6 +46,9 @@ static int language_present(char letter, void *context) {
 
 static LONG language_told;
 static int language_answer(int index) {
+    /* A testing aid: YO3_GAME_LANG=0 to 6 plays in that language, whatever is saved. */
+    char forced[4];
+    if (GetEnvironmentVariableA("YO3_GAME_LANG", forced, sizeof forced) == 1 && forced[0] >= '0' && forced[0] <= '6') index = forced[0] - '0';
     int usable = yo3_language_usable(index, language_present, NULL);
     /* The language the game plays in (unsaved: Windows' user language, as 0x40DE50), for the new Types' and the tags' names. */
     int playing = usable >= 0 ? usable : yo3_language_usable(yo3_language_default(GetUserDefaultLangID()), language_present, NULL);

@@ -14,6 +14,8 @@
 // outside the game (tools/mod/preview-flash.sh) the preview's own lines below stand in.
 var screen = this;
 var GD = _global.gfx.io.GameDelegate;
+#include "shared/words.as"
+#include "shared/npc-names.as"
 var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|The Reign of the Dark Magician Girl\n122|0|2|0|Yami Yugi|The Pharaoh's Deck\n"
     + "123|1|0|0|Seto Kaiba|Kaiba Corporation\n124|1|1|0|Seto Kaiba|Blue-Eyes Rampage\n125|1|2|0|Seto Kaiba|Ultimate Dragon\n"
     + "126|2|0|0|Joey Wheeler|Red-Eyes Gamble\n127|2|1|0|Joey Wheeler|Flame Swordsman\n128|2|2|0|Joey Wheeler|The Gambler\n"
@@ -29,7 +31,7 @@ var PREVIEW = "120|0|0|0|Yami Yugi|Dark Magic Attack\n121|0|1|0|Yami Yugi|The Re
 var chars = {};
 var order = [];
 var pairs = [];
-var youName = "You";
+var youName = tr("You");
 // Your deck: the name of one of your own decks (the game's deck store, through the DLL), the game's own last choice
 // (cursor_deck_name, the roster's `mydeck` line) until you pick another.
 var youDeck = "";
@@ -69,7 +71,7 @@ function setRoster(text) {
         } else if (f.length >= 6) {
             var slot = Number(f[1]);
             if (chars[slot] == undefined) {
-                chars[slot] = {slot: slot, name: f[4], series: Number(f[3]), ids: [], titles: []};
+                chars[slot] = {slot: slot, name: npcName(slot, f[4]), series: Number(f[3]), ids: [], titles: []};
                 order.push(slot);
             }
             chars[slot].ids[Number(f[2])] = Number(f[0]);
@@ -336,13 +338,13 @@ function drawSeat(side, index) {
     var label = c ? c.name : seat.name;
     var title = c ? c.titles[seat.level] : "";
     if (seat.slot == YOU) {
-        title = youDeck != "" ? youDeck : "Choose your deck";
+        title = youDeck != "" ? youDeck : tr("Choose your deck");
     } else if (seat.slot == PERSON) {
-        title = seat.deck == "" ? "Choosing a deck..." : seat.deck == "-" ? "Deck chosen" : seat.deck;
+        title = seat.deck == "" ? tr("Choosing a deck...") : seat.deck == "-" ? tr("Deck chosen") : seat.deck;
     } else if (seat.slot == INVITED) {
-        title = "Asked to join...";
+        title = tr("Asked to join...");
     } else if (seat.slot == EMPTY) {
-        label = "Empty seat";
+        label = tr("Empty seat");
     }
     setPlate(plate, label);
     setPlate(deck, title);
@@ -359,13 +361,16 @@ function drawSeat(side, index) {
                 openDecks(side, index);
             }
         };
-        help(deck, seat.slot == YOU ? "Choose your deck" + (isHost() ? " and the banlist." : ".") : "Choose this computer's level by its deck.");
+        help(deck, seat.slot == YOU ? chooseHelp() : tr("Choose this computer's level by its deck."));
     }
     drawActions(side, index, open);
 }
 // Beside a seat's portrait: whether it leads its team (1st) or is its partner (2nd), whose it is, a person's level or a
 // computer's by Kaiba Corporation's stars, and under them what one can do there, as the game's row buttons; across the
 // portrait's foot how it stands (READY). Pointing at a move marks both seats (showMove).
+function chooseHelp() {
+    return isHost() ? tr("Choose your deck and the banlist.") : tr("Choose your deck.");
+}
 function drawActions(side, index, open) {
     var seat = seats[side][index];
     var n = side * 2 + index;
@@ -423,7 +428,7 @@ function drawActions(side, index, open) {
                 GD.call("playSE", ["SE_FOCUS"]);
                 light(this.level, true);
                 setPlate(deckPlate, c.titles[this.level]);
-                GD.call("setHelpText", ["Level " + (this.level + 1) + (this.level == seat.level ? " (now): " : ": ") + c.titles[this.level] + "."]);
+                GD.call("setHelpText", [this.level == seat.level ? tr("Level {0} (now): {1}.", this.level + 1, c.titles[this.level]) : tr("Level {0}: {1}.", this.level + 1, c.titles[this.level])]);
             };
             star.onRollOut = star.onDragOut = function () {
                 light(seat.level, false);
@@ -438,11 +443,11 @@ function drawActions(side, index, open) {
                 }
             };
         }
-        chip(a, side, px, y, F, "robot", 2, SIGN, seat.name + ", played by the computer.");
+        chip(a, side, px, y, F, "robot", 2, SIGN, tr("{0}, played by the computer.", seat.name));
     } else if (seat.lv != undefined) {
-        words("level", 2, rowY, H600 ? 13 : 15, "<b>LV " + seat.lv + "</b>");
+        words("level", 2, rowY, H600 ? 13 : 15, "<b>" + tr("LV {0}", seat.lv) + "</b>");
         if (room.host == n) {
-            chip(a, side, px, y, F, "crown", 3, 0xFFD24A, (seat.slot == YOU ? "You host" : seat.name + " hosts") + " this lobby: the seats, the banlist and the start.");
+            chip(a, side, px, y, F, "crown", 3, 0xFFD24A, seat.slot == YOU ? tr("You host this lobby: the seats, the banlist and the start.") : tr("{0} hosts this lobby: the seats, the banlist and the start.", seat.name));
         }
         if (seat.state == "away") {
             sign(marks, "moon", px + F / 2, y + F / 2, 46 * S, 0xFFC874);
@@ -450,7 +455,7 @@ function drawActions(side, index, open) {
             // Asked to swap places: until they answer.
             sign(marks, "swap", px + F / 2, y + F / 2, 54 * S, 0xFFE08A);
         } else if (seat.state == "ready" && room.host != n) {
-            band(a, px, y, F, 2, "check", "READY");
+            band(a, px, y, F, 2, "check", tr("READY"));
         } else if (room.host != n && open) {
             band(a, px, y, F, 4, "clock", "");
         }
@@ -495,7 +500,7 @@ function drawActions(side, index, open) {
             on = true;
             paint();
             GD.call("playSE", ["SE_FOCUS"]);
-            GD.call("setHelpText", ["Sit here, on the " + (side == 0 ? "Blue" : "Red") + " team."]);
+            GD.call("setHelpText", [side == 0 ? tr("Sit here, on the Blue team.") : tr("Sit here, on the Red team.")]);
         };
         free.onRollOut = free.onDragOut = function () {
             on = false;
@@ -508,32 +513,32 @@ function drawActions(side, index, open) {
             sit();
         };
         if (isHost()) {
-            button("robot", "Add a computer: pick a character of the game to play here.", function () {
+            button("robot", tr("Add a computer: pick a character of the game to play here."), function () {
                 openPicker(side, index);
             }, false, true);
         }
     } else if (seat.slot == YOU) {
-        button("cards", "Choose your deck" + (isHost() ? " and the banlist." : "."), function () {
+        button("cards", chooseHelp(), function () {
             openDecks(side, index);
         });
     } else if (seat.slot >= 0) {
-        button("swap", "Swap places: you sit here; " + seat.name + " takes your seat, with its deck.", sit, true);
+        button("swap", tr("Swap places: you sit here; {0} takes your seat, with its deck.", seat.name), sit, true);
         if (isHost()) {
-            button("change", "Pick another character for the computer to play here.", function () {
+            button("change", tr("Pick another character for the computer to play here."), function () {
                 openPicker(side, index);
             });
         }
     } else if (seat.slot == PERSON && seat.state != "away") {
         if (seat.ask == "out") {
-            button("undo", "You asked " + seat.name + " to swap places. Take it back.", sit);
+            button("undo", tr("You asked {0} to swap places. Take it back.", seat.name), sit);
         } else {
-            button("swap", "Swap places: " + seat.name + " is asked first; then you change places.", sit, true);
+            button("swap", tr("Swap places: {0} is asked first; then you change places.", seat.name), sit, true);
         }
     }
     if (isHost() && seat.slot != YOU && seat.slot != EMPTY) {
-        button("remove", seat.slot >= 0 ? "Take the computer out: the seat is empty again." : seat.slot == INVITED ? "Take the invitation back." : "Take " + seat.name + " out of the lobby.", function () {
+        button("remove", seat.slot >= 0 ? tr("Take the computer out: the seat is empty again.") : seat.slot == INVITED ? tr("Take the invitation back.") : tr("Take {0} out of the lobby.", seat.name), function () {
             if (seat.slot == PERSON) {
-                question("Tag Duel", "Take " + escapeHtml(seat.name) + " out of the lobby?", "", "Take out", "Cancel", function () {
+                question(tr("Tag Duel"), tr("Take {0} out of the lobby?", escapeHtml(seat.name)), "", tr("Take out"), tr("Cancel"), function () {
                     ask("clear|" + n);
                 });
             } else {
@@ -610,6 +615,15 @@ function band(a, x, y, F, f, glyph, text) {
     var size = H600 ? 12 : 15;
     var t = dialogText(b, "t", 5, x, top + (H600 ? 0 : 1), F, 26, size, "#FFFFFF", "<b>" + text + "</b>");
     t.filters = [new flash.filters.GlowFilter(0x05080C, 1, 3, 3, 4, 2)];
+    // Another language's word may be longer.
+    t.wordWrap = false;
+    var smaller = new TextFormat();
+    while (t.textWidth + size + 6 > F - 10 * S && size > 8) {
+        size--;
+        smaller.size = size;
+        t.setTextFormat(smaller);
+        t._y += 0.7;
+    }
     var ww = t.textWidth + size + 6;
     t._x = x + (F - ww) / 2 + size + 4;
     sign(mark, glyph, x + (F - ww) / 2 + size / 2, top + h / 2, size + 1, 0xFFFFFF);
@@ -730,7 +744,7 @@ function readRoom() {
             var who = seatOf(Number(f[4]));
             seat.slot = who.slot;
             seat.level = who.level;
-            seat.name = f[5];
+            seat.name = npcName(seat.slot, f[5]);
         } else if (f[3] == "invited") {
             seat.slot = INVITED;
             seat.name = f[4];
@@ -801,8 +815,8 @@ function askedToSwap() {
     }
     asker = name;
     GD.call("playSE", ["SE_DECIDE"]);
-    question("Swap places", escapeHtml(name) + " asks to swap places with you.", "You would play on the " + (from < 2 ? "Blue" : "Red") + " team.",
-        "Swap", "Stay here", function () {
+    question(tr("Swap places"), tr("{0} asks to swap places with you.", escapeHtml(name)), from < 2 ? tr("You would play on the Blue team.") : tr("You would play on the Red team."),
+        tr("Swap"), tr("Stay here"), function () {
             asker = undefined;
             ask("swap|yes");
         }, function () {
@@ -822,8 +836,8 @@ function question(title, text, more, yes, no, onYes, onNo) {
     };
     var note = openDialog(screen, "askDialog", 90, title, 400, 96, [{label: yes, act: done(onYes)}, {label: no, act: done(onNo)}], done(onNo));
     var ww = note.x1 - note.x0 - 20;
-    dialogText(note, "text", 60, note.x0 + 10, note.y0 + (more == "" ? 34 : 20), ww, 26, 16, "#000000", text, "center");
-    dialogText(note, "more", 61, note.x0 + 10, note.y0 + 50, ww, 26, 16, "#000000", more, "center");
+    fitLine(dialogText(note, "text", 60, note.x0 + 10, note.y0 + (more == "" ? 34 : 20), ww, 26, 16, "#000000", text, "center"), 16);
+    fitLine(dialogText(note, "more", 61, note.x0 + 10, note.y0 + 50, ww, 26, 16, "#000000", more, "center"), 16);
 }
 function closeQuestion() {
     screen.askDialog.removeMovieClip();
@@ -864,11 +878,11 @@ pickerMask.endFill();
 picker.setMask(pickerMask);
 // Its rows' help is the lobby's, not Kaiba Corporation's (which tells of a "regulation Duel" and a right click), and a way
 // out beside its heading; Escape and a click outside it close it too.
-var PICK_HELP = "Click a character: the computer plays them here.";
+var PICK_HELP = tr("Click a character: the computer plays them here.");
 picker.itemRollOver_npcList = function (event) {
     GD.call("setHelpText", [PICK_HELP]);
 };
-gameButton(picker, "pill", "yo3Cancel", 9000, 292, 14, 96, "Cancel", function () {
+gameButton(picker, "pill", "yo3Cancel", 9000, 292, 14, 96, tr("Cancel"), function () {
     GD.call("playSE", ["SE_CANCEL"]);
     closePicker();
 });
@@ -890,7 +904,6 @@ function setHeading(text) {
         }
     }
 }
-var SEAT_NAMES = [["Blue team", "Blue team"], ["Red team", "Red team"]];
 function showSeries(series) {
     var args = [];
     picker.slots = [];
@@ -905,7 +918,7 @@ function showSeries(series) {
     picker.btnTagGroup.setSelectedButton(picker["btnTag" + series]);
     picker.setNpcList.apply(picker, args);
     if (picking != undefined) {
-        setHeading(SEAT_NAMES[picking[0]][picking[1]]);
+        setHeading(picking[0] == 0 ? tr("Blue team") : tr("Red team"));
     }
 }
 
@@ -1063,12 +1076,23 @@ for (var tile = PLATE_X; tile < PLATE_X + PLATE_W - 124; tile += 20) {
 }
 piece(plate, "plate2", 2000, PLATE_X + PLATE_W - 124, 0);
 // The map's frame covers the plate's top 14 px at the left.
-dialogText(plate, "t", 2001, PLATE_X + 10, 13, 200, 32, 22, "#FFFFFF", "<b><i>TAG DUEL</i></b>").filters = [new flash.filters.GlowFilter(0x0A2A8C, 1, 4, 4, 10, 2)];
+fitLine(dialogText(plate, "t", 2001, PLATE_X + 10, 13, 200, 32, 22, "#FFFFFF", "<b><i>" + tr("TAG DUEL") + "</i></b>"), 22).filters = [new flash.filters.GlowFilter(0x0A2A8C, 1, 4, 4, 10, 2)];
+// The plates' lettering is drawn in English (tools/mod/art/tag-duel/make-plates.py); in the game's other languages the word
+// is written over a blank one.
+var DRAWN_WORDS = tr("READY") == "READY";
+function plateWord(parent, name, depth, x, y, w, h, size, text, colour, glow) {
+    var t = fitLine(dialogText(parent, name, depth, x, y, w, size + 14, size, colour, "<b><i>" + text + "</i></b>", "center"), size);
+    t._y = y + (h - t.textHeight) / 2 - 3;
+    t.filters = [new flash.filters.GlowFilter(glow, 1, 4, 4, 8, 2)];
+}
 var rules = screen.createEmptyMovieClip("rules", 36);
 var lpLayer;
 for (var side = 0; side < 2; side++) {
     var color = side == 0 ? CYAN : PINK;
-    picture(deco, "header" + side, 100 + side, side == 0 ? "plate-blue" : "plate-red", seatX(side), L.headerY);
+    picture(deco, "header" + side, 100 + side, (DRAWN_WORDS ? "plate-" : "plate-blank-") + (side == 0 ? "blue" : "red"), seatX(side), L.headerY);
+    if (!DRAWN_WORDS) {
+        plateWord(deco, "headerWord" + side, 102 + side, seatX(side) + (side == 0 ? 52 : 38), L.headerY, PLATE - 90, 32, 16, side == 0 ? tr("BLUE TEAM") : tr("RED TEAM"), "#FFFFFF", side == 0 ? 0x070B1C : 0x3A0816);
+    }
     // Each seat's order (1st: the leader, who opens for the team; 2nd: the partner), on a ribbon from the frame's inner side
     // towards the centre: both of a seat, as who leads changes with who sits where.
     for (var index = 0; index < 2; index++) {
@@ -1094,16 +1118,16 @@ var hint = caption(deco, "hint", 131, L.hintY, L.hintSize, 0xE6F0FA, true, 3);
 // The status line: what the start waits for (the server's words), or why something wasn't done.
 function drawHint() {
     // The duel's first moments are its start for who sees this screen.
-    var text = going ? "The duel is starting..." : room.status;
+    var text = going ? tr("The duel is starting...") : room.status;
     var mine = seats[room.mine >> 1][room.mine & 1];
     if (!isHost() && room.phase == "open") {
         if (room.can) {
-            text = "Waiting for " + seats[room.host >> 1][room.host & 1].name + " to start the duel.";
+            text = tr("Waiting for {0} to start the duel.", seats[room.host >> 1][room.host & 1].name);
         } else if (mine.state != "ready" && taken() > 2) {
-            text = "Choose your deck, then press Ready.";
+            text = tr("Choose your deck, then press Ready.");
         }
     } else if (room.phase == "open" && people() == 1 && taken() < 3 && !asked()) {
-        text = "Invite players from the player list (bottom left),\nor add a computer.";
+        text = tr("Invite players from the player list (bottom left),\nor add a computer.");
     }
     hint.text = noteText != undefined ? noteText : text == undefined ? "" : text;
     hint.textColor = noteText != undefined ? 0xFFD24A : room.can ? 0x9CF5A6 : 0xE6F0FA;
@@ -1156,17 +1180,19 @@ function drawRules() {
     }
     var free = isHost() && room.phase == "open";
     // Each a sign and its value; the banlist, the lock and the eye are the host's buttons.
-    var items = [{glyph: "clock", label: clock ? turnSeconds + " s" : "No limit", w: H600 ? 84 : 92},
-        {glyph: "list", label: list != "" ? list : "No banlist", w: H600 ? 146 : 158, help: "The banlist every player's deck follows. Click to see its cards or choose another.", act: function () {
+    var items = [{glyph: "clock", label: clock ? tr("{0} s", turnSeconds) : tr("No limit"), w: H600 ? 84 : 92},
+        {glyph: "list", label: list != "" ? list : tr("No banlist"), w: H600 ? 146 : 158, help: tr("The banlist every player's deck follows."), click: tr("Click to see its cards or choose another."), act: function () {
             banlistsWanted = true;
             openDecks(room.mine >> 1, room.mine & 1);
         }},
-        {glyph: room.open ? "globe" : "lock", label: room.open ? "Open" : "Invite only", w: H600 ? 112 : 122,
-            help: room.open ? "Open to everyone: others find this lobby under Duel, Tag Duel. Click for invitations only." : "Only invited players can join. Click to open it to everyone.", act: function () {
+        {glyph: room.open ? "globe" : "lock", label: room.open ? tr("Open@lobby") : tr("Invite only"), w: H600 ? 112 : 122,
+            help: room.open ? tr("Open to everyone: others find this lobby under Duel, Tag Duel.") : tr("Only invited players can join."),
+            click: room.open ? tr("Click for invitations only.") : tr("Click to open it to everyone."), act: function () {
                 ask("open|" + (room.open ? "0" : "1"));
             }},
-        {glyph: room.cards ? "eye" : "eyeOff", label: room.cards ? "Shown" : "Hidden", w: H600 ? 84 : 92,
-            help: room.cards ? "Partners see each other's hand and Extra Deck. Click to hide them." : "Partners can't see each other's hand and Extra Deck. Click to show them.", act: function () {
+        {glyph: room.cards ? "eye" : "eyeOff", label: room.cards ? tr("Shown") : tr("Hidden"), w: H600 ? 84 : 92,
+            help: room.cards ? tr("Partners see each other's hand and Extra Deck.") : tr("Partners can't see each other's hand and Extra Deck."),
+            click: room.cards ? tr("Click to hide them.") : tr("Click to show them."), act: function () {
                 ask("cards|" + (room.cards ? "0" : "1"));
             }}];
     var x = CX + 3;
@@ -1176,7 +1202,7 @@ function drawRules() {
     for (var i = 0; i < items.length; i++) {
         var it = items[i];
         if (free && it.act != undefined) {
-            iconButton(rules, "term" + i, 1 + i, x, L.termY, it.glyph, pressed(it.act), it.help, false, escapeHtml(it.label), it.w);
+            iconButton(rules, "term" + i, 1 + i, x, L.termY, it.glyph, pressed(it.act), it.help + " " + it.click, false, escapeHtml(it.label), it.w);
         } else {
             var c = rules.createEmptyMovieClip("term" + i, 1 + i);
             sign(c, it.glyph, x + 20, L.termY + 16, 19, SIGN);
@@ -1184,8 +1210,8 @@ function drawRules() {
             t.filters = [new flash.filters.GlowFilter(SIGN_EDGE, 1, 3, 3, 6, 2)];
             fitLine(t, 14);
             if (it.help != undefined) {
-                // What it says, without the host's click.
-                help(c, it.help.split(" Click")[0]);
+                // Without the host's click.
+                help(c, it.help);
             }
         }
         x += it.w + 6;
@@ -1209,8 +1235,8 @@ var PREVIEW_OPEN = screen.open == "1";
 var back = screen.attachMovie("ExitButton", "back", 60, {_x: PLATE_X + PLATE_W + 2, _y: 1});
 back.addEventListener("click", function () {
     if (taken() > 1 || asked()) {
-        question("Tag Duel", "Leave this lobby?", people() < 2 ? (asked() ? "It closes, and the invitation is off." : "It closes, and its computers go with it.")
-            : isHost() ? "The next player leads it." : "The others stay in it.", "Leave", "Stay", leave);
+        question(tr("Tag Duel"), tr("Leave this lobby?"), people() < 2 ? (asked() ? tr("It closes, and the invitation is off.") : tr("It closes, and its computers go with it."))
+            : isHost() ? tr("The next player leads it.") : tr("The others stay in it."), tr("Leave"), tr("Stay"), leave);
         return;
     }
     GD.call("playSE", ["SE_CANCEL"]);
@@ -1235,7 +1261,16 @@ var FACES = ["normal", "hover", "pressed", "disabled"];
 var PLATES = ["start", "ready", "cancel"];
 for (var w = 0; w < PLATES.length; w++) {
     for (var f = 0; f < FACES.length; f++) {
-        picture(duel, PLATES[w] + "-" + FACES[f], 1 + w * 4 + f, "plate-" + PLATES[w] + "-" + FACES[f], 0, 0)._visible = false;
+        picture(duel, PLATES[w] + "-" + FACES[f], 1 + w * 4 + f, "plate-" + (DRAWN_WORDS ? PLATES[w] : "blank") + "-" + FACES[f], 0, 0)._visible = false;
+    }
+}
+if (!DRAWN_WORDS) {
+    var WORDS = [tr("START TAG DUEL"), tr("READY"), tr("CANCEL READY")];
+    for (var w = 0; w < WORDS.length; w++) {
+        for (var f = 0; f < 2; f++) {
+            plateWord(duel, PLATES[w] + "Word" + f, 20 + w * 2 + f, 36, 0, DUEL_W - 72, 60, 26, WORDS[w], f == 0 ? "#FFFFFF" : "#7A818B", 0x070B1C);
+            duel[PLATES[w] + "Word" + f]._visible = false;
+        }
     }
 }
 duel.words = "start";
@@ -1247,6 +1282,9 @@ duel.paint = function () {
     if (face != this.shown) {
         this[this.shown]._visible = false;
         this[face]._visible = true;
+        this[this.wordShown]._visible = false;
+        this.wordShown = this.words + "Word" + (this.usable ? 0 : 1);
+        this[this.wordShown]._visible = true;
         this.shown = face;
         this.useHandCursor = this.usable;
     }
@@ -1350,7 +1388,7 @@ function setDecks(text) {
 }
 // Why the deck shown can't be used, in the help line; the line is cleared for one that can.
 function sayWhy(d) {
-    GD.call("setHelpText", [d.bad == undefined ? "" : "\"" + d.title + "\" can't be used: " + d.bad]);
+    GD.call("setHelpText", [d.bad == undefined ? "" : tr("\"{0}\" can't be used: {1}", d.title, d.bad)]);
 }
 // The answers, by the call's name: what the game's own deck holder would give for that character's decks.
 function holderAnswer(name, params) {
@@ -1444,7 +1482,7 @@ var holderTitle = "";
 function openDecks(side, index) {
     holderSeat = seats[side][index];
     holderAt = [side, index];
-    holderTitle = holderSeat.slot == YOU ? youName + "'s Deck" : chars[holderSeat.slot].name + "'s Deck";
+    holderTitle = tr("{0}'s Deck", holderSeat.slot == YOU ? youName : chars[holderSeat.slot].name);
     // The game's card window shows the card under the pointer, as it does at the game's own Select Deck.
     GD.call("YO3TagCardWindow", [true]);
     GD.call("playSE", ["SE_DECIDE"]);
@@ -1558,7 +1596,7 @@ function fitDeckNames() {
 function cancelButton() {
     var ok = holder.okbtn;
     var gap = 62;
-    gameButton(deckTop, "pill", "yo3Cancel", 5, ok._x + gap, ok._y, 108, "Cancel", function () {
+    gameButton(deckTop, "pill", "yo3Cancel", 5, ok._x + gap, ok._y, 108, tr("Cancel"), function () {
         GD.call("playSE", ["SE_CANCEL"]);
         closeDecks(-1);
     });
@@ -1579,7 +1617,7 @@ function banlistName(id) {
             return banlists[i].name;
         }
     }
-    return id == UNLIMITED ? "Unlimited" : "";
+    return id == UNLIMITED ? tr("Unlimited") : "";
 }
 function banlistBox() {
     var yours = holderSeat.slot == YOU;
@@ -1591,7 +1629,7 @@ function banlistBox() {
     var hit = deckTop.createEmptyMovieClip("hit", 1);
     rect(hit, 530, 3, 247, 32, 0xFFFFFF, 0);
     hit.onRollOver = function () {
-        GD.call("setHelpText", ["The banlist of this tag duel: click to see its cards or choose another."]);
+        GD.call("setHelpText", [tr("The banlist of this tag duel: click to see its cards or choose another.")]);
     };
     hit.onRollOut = hit.onReleaseOutside = function () {
         GD.call("setHelpText", [""]);

@@ -35,6 +35,7 @@
 #include "gfx.h"
 #include "flash-movies.h"
 #include "card-tag-words.h"
+#include "say.h"
 
 #define CARD_TAGS_ROWS 0x4000 /* card-rows.h makes the room: the trunk's bytes from +0x457E to +0x857D */
 #define CARD_TAGS_OURS 0x80
@@ -284,7 +285,7 @@ static void card_tags_set_picked(const char *flags) {
     int row = card_tags_pick;
     if (row < 0 || row >= CARD_TAGS_ROWS || !card_tags_object) return;
     snprintf(route, sizeof route, "/set?row=%d&mask=%u", row, card_tags_mask_of(flags));
-    if (card_tags_get(route, body, sizeof body) < 0) snprintf(answer, sizeof answer, "!The server didn't answer. Try again.");
+    if (card_tags_get(route, body, sizeof body) < 0) snprintf(answer, sizeof answer, "!%s", yo3_tr("The server didn't answer. Try again."));
     else if (body[0] == '!') snprintf(answer, sizeof answer, "%s", body);
     else {
         /* The rows the Ace and Trump were on before (the trunk's bytes), for a note in the game's language. */

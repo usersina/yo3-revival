@@ -59,7 +59,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) present_send(BYTE *pa
         && present_encode(present_text(&args[5]),message,sizeof message)) {
         snprintf(route,sizeof route,"send?check=%u&id=%u&to=%s&c=%s&bp=%u&m=%s",present_number(&args[0]),present_number(&args[1]),to,cards,present_number(&args[4]),message);
         present_get(route,body,sizeof body);
-    } else snprintf(body,sizeof body,"!The message is too long.");
+    } else snprintf(body,sizeof body,"!%s",yo3_tr("The message is too long."));
     GfxValue text=gfx_text(body);
     gfx_invoke(movie,"_root.yo3Present.answer",&text,1);
 }
@@ -81,6 +81,7 @@ static void present_after_invoke(void *movie,const char *name,const void *args,u
     if(!file) return;
     GfxValue make[2]={gfx_text("yo3Present"),gfx_num(16100)},load[1]={gfx_text(file)};
     gfx_invoke(movie,"_root.createEmptyMovieClip",make,2);
+    yo3_say_in(movie);
     gfx_invoke(movie,"_root.yo3Present.loadMovie",load,1);
 }
 /* After tag_hall_install (the invoke chain). Without the game's window code as known, the chat's gift command remains. */

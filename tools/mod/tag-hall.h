@@ -356,7 +356,7 @@ static const char *tag_janken_leader(int side) {
         if(rep) { memcpy(out+n,rep,strlen(rep)); n+=strlen(rep); } else out[n++]=*c;
     }
     out[n]=0;
-    return n?out:side?"Their leader":"Your partner";
+    return n?out:side?yo3_tr("Their leader"):yo3_tr("Your partner");
 }
 static void tag_janken_movie_load(void *movie) {
     static char path[MAX_PATH*2+64]; static int tried;
@@ -380,7 +380,7 @@ static void tag_janken_watch(void *movie, const char *method, const void *args, 
         gfx_set(movie,"_root.yo3Watching",gfx_num(1));
         tag_log("[YO3 MOD] tag: watching the leaders' janken\r\n");
     } else if(select) {
-        snprintf(words,sizeof words,tag_janken_draws?"A draw! %s picks again for your team...":"%s picks a hand for your team...",tag_janken_leader(0));
+        yo3_fill(words,sizeof words,tag_janken_draws?yo3_tr("A draw! {0} picks again for your team..."):yo3_tr("{0} picks a hand for your team..."),tag_janken_leader(0),NULL);
         tag_janken_say(movie,words);
     } else if(!strcmp(method,"Janken.resolveJanken")) {
         const char *result=count>=4?yo3_gfx_string((const Yo3Gfx *)((const GfxValue *)args+3)):NULL;
@@ -389,7 +389,7 @@ static void tag_janken_watch(void *movie, const char *method, const void *args, 
         ++tag_janken_draws;
         tag_janken_say(movie,NULL);
     } else if(first) {
-        snprintf(words,sizeof words,"%s chooses who goes first...",tag_janken_leader(!tag_janken_won));
+        yo3_fill(words,sizeof words,yo3_tr("{0} chooses who goes first..."),tag_janken_leader(!tag_janken_won),NULL);
         tag_janken_say(movie,words);
         gfx_set(movie,"_root.yo3Wait._y",gfx_num(425)); /* under FIRST TO GO and SECOND TO GO, which stand where the line was */
     } else tag_janken_say(movie,NULL);
@@ -510,6 +510,24 @@ static int tag_frame_600;
 enum { TAG_LEFT_LOBBY, TAG_LEFT_FOR_DUEL, TAG_LEFT_FOR_SCREEN };
 static void tag_unfold(int left);
 static int tag_card_saved_mode;
+/* The game's 25 characters in its language, for the movies' npcName (flash/shared/npc-names.as): `_root.yo3NpcNames`, a
+ * line each, by slot (text 0x5208 + 2 a slot, as Kaiba Corporation's list: 0x4BFE34). The server's lines keep the English
+ * names, which the duel's own screens are matched by (tag-names-logic.h). */
+static void tag_hall_names_to(void *movie) {
+    static char names[25*64];
+    size_t at=0;
+    for(unsigned i=0;i<25;++i) {
+        char name[64];
+        if(!WideCharToMultiByte(CP_UTF8,0,tag_ui_text(0x5208+2*i),-1,name,sizeof name,NULL,NULL)) name[0]=0;
+        size_t n=strlen(name);
+        while(n && name[n-1]==' ') --n;
+        memcpy(names+at,name,n); at+=n;
+        names[at++]='\n';
+    }
+    names[at-1]=0;
+    gfx_set(movie,"_root.yo3NpcNames",gfx_text(names));
+}
+
 static void tag_hall_after_invoke(void *movie,const char *name,const void *args,unsigned count) {
     tag_invite_elsewhere();
     if(tag_faces_poll()) tag_faces_new=1;
@@ -527,7 +545,7 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     if(method && !strcmp(method,"Janken.endScene")) tag_janken_movie=NULL;
     if(method && !strncmp(method,"Janken.",7) && tag_who_known) {
         if(!strcmp(method,"Janken.beginScene") && tag_who.you==1 && !tag_who.npc[0]) {
-            tag_janken_say(movie,"Your team's leader plays rock-paper-scissors<br>for both of you...");
+            tag_janken_say(movie,yo3_tr("Your team's leader plays rock-paper-scissors<br>for both of you..."));
             tag_janken_clock(movie,0);
             tag_janken_watching=1;
             tag_janken_movie_load(movie);
@@ -600,6 +618,8 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     GfxValue make[2]={gfx_text("yo3Hall"),gfx_num(500)};
     gfx_invoke(movie,"_root.createEmptyMovieClip",make,2);
     GfxValue load=gfx_text(file);
+    yo3_say_in(movie);
+    tag_hall_names_to(movie);
     gfx_invoke(movie,"_root.yo3Hall.loadMovie",&load,1);
     starter_log("[YO3 MOD] tag hall: on the map\r\n");
 }
@@ -717,10 +737,12 @@ static unsigned tag_my_decks(TagMyDeck *out) {
 /* Why no duel takes a deck of these sizes (the game's own check, 0x51AC50: its Select Deck leaves the deck out without a
  * word), in the server's words (deckcheck.rs `explain`), or NULL. */
 static const char *tag_deck_sizes(const unsigned count[3], char *out, size_t size) {
-    if(count[0]<40 || count[0]>60) snprintf(out,size,"The Main Deck has %u card%s: it needs 40 to 60.",count[0],count[0]==1?"":"s");
-    else if(count[1]>15) snprintf(out,size,"The Extra Deck has %u cards: at most 15.",count[1]);
-    else if(count[2]>15) snprintf(out,size,"The Side Deck has %u cards: at most 15.",count[2]);
-    else return NULL;
+    char number[16];
+    unsigned k=count[0]<40 || count[0]>60?0:count[1]>15?1:2;
+    if(k==2 && count[2]<=15) return NULL;
+    snprintf(number,sizeof number,"%u",count[k]);
+    yo3_fill(out,size,k?yo3_tr("The {0} has {1} cards: at most 15."):count[0]==1?yo3_tr("The {0} has 1 card: it needs 40 to 60."):yo3_tr("The {0} has {1} cards: it needs 40 to 60."),
+        k==2?yo3_tr("Side Deck"):k?yo3_tr("Extra Deck"):yo3_tr("Main Deck"),number);
     return out;
 }
 
@@ -959,7 +981,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_hall_duel(BYTE *p
     char route[96], body[64];
     snprintf(route,sizeof route,"choose?l=%u&o=%u&p=%u",(unsigned)args[0].v.number,(unsigned)args[1].v.number,(unsigned)args[2].v.number);
     int ok=tag_hall_get(route,body,sizeof body)>=0;
-    GfxValue text=gfx_text(ok?"":"Your team could not be saved.");
+    GfxValue text=gfx_text(ok?"":yo3_tr("Your team could not be saved."));
     gfx_invoke(movie,"_root.yo3Team.yo3Saved",&text,1);
     starter_log(ok?"[YO3 MOD] tag hall: team saved\r\n":"[YO3 MOD] tag hall: team not saved\r\n");
     if(!ok) return;

@@ -99,6 +99,7 @@ docs/client-internals.md, "Tag duels"); in the 1024×600 frame they show smaller
 | --- | --- | --- |
 | `plate-blue`, `plate-red` | 250 × 34 | above each team's column in the lobby |
 | `plate-{start,ready,cancel}-{normal,hover,pressed,disabled}` | 340 × 62 | the main button: Start Tag Duel for the host, Ready and Cancel Ready for the others |
+| `plate-blank-{blue,red}`, `plate-blank-{normal,hover,pressed,disabled}` | 250 × 34, 340 × 62 | the same signs and button without lettering: a game in another language than English has the movie write the words on them |
 | `order-1st-neutral`, `order-2nd-neutral` | 72 × 28 | each seat's order badge just under its portrait frame's top edge, from inside its inner side towards the centre, tinted to the team in Flash (colours multiplied: cyan `#60DFF1`, pink `#F18CA6`) |
 | `you-tag` | 60 × 24 | inside your seat's top left corner |
 | `you-silhouette` | 110 × 110 | a person's portrait, in the lobby and the list of open tag duels (the map has no face of anyone) |

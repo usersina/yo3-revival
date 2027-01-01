@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="34" viewBox="0 0 250 34"><title>blank: red</title><defs>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.12" stop-color="#dfe2e4"/><stop offset="0.45" stop-color="#b4b9bd"/><stop offset="0.5" stop-color="#e9ebec"/><stop offset="0.7" stop-color="#a6abb0"/><stop offset="1" stop-color="#5c6268"/></linearGradient>
+<linearGradient id="inner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a7076"/><stop offset="0.3" stop-color="#a9aeb3"/><stop offset="0.7" stop-color="#d9dcde"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ee7f98"/><stop offset="0.5" stop-color="#b83656"/><stop offset="0.501" stop-color="#7a1531"/><stop offset="1" stop-color="#b23a58"/></linearGradient>
+<linearGradient id="letter" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#f3f7fc"/><stop offset="0.52" stop-color="#b7c6dc"/><stop offset="1" stop-color="#eaf1fb"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5fe3fa"/><stop offset="0.42" stop-color="#5fe3fa"/><stop offset="0.58" stop-color="#ff86a6"/><stop offset="1" stop-color="#ff86a6"/></linearGradient>
+<pattern id="brush" width="7" height="3" patternUnits="userSpaceOnUse"><path d="M0,.5 H7" stroke="#fff" stroke-opacity=".35"/><path d="M0,1.5 H7" stroke="#000" stroke-opacity=".10"/></pattern>
+<clipPath id="face"><path d="M19,5 H231 L243,16.5 L231,28 H19 L7,16.5 Z"/></clipPath></defs>
+<path d="M16,2.5 H234 L249,18 L234,33.5 H16 L1,18 Z" fill="#05080c" fill-opacity=".6"/>
+<path d="M16,1 H234 L249,16.5 L234,32 H16 L1,16.5 Z" fill="url(#metal)"/><path d="M16,1 H234 L249,16.5 L234,32 H16 L1,16.5 Z" fill="url(#brush)" stroke="#1b2026"/>
+<path d="M19.2,4.5 H230.8 L243.6,16.5 L230.8,28.5 H19.2 L6.4,16.5 Z" fill="none" stroke="url(#inner)" stroke-width="3"/><path d="M19.2,4.5 H230.8 L243.6,16.5 L230.8,28.5 H19.2 L6.4,16.5 Z" fill="url(#glass)" stroke="#0a0e1c" stroke-width="1.4"/>
+<path d="M221,7.5 h5 l-7,18 h-5 Z" fill="#ffd9e2"/>
+<path d="M211,7.5 h5 l-7,18 h-5 Z" fill="#ffd9e2"/>
+<path d="M17.4,5.5 H232.6 L235.6,8.5 H14.4 Z" fill="#fff" fill-opacity=".10"/></svg>

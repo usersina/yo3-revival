@@ -6,6 +6,7 @@
 // coloured letters) and the two combos as cards beside it (no Start: no combo uses it), the presses
 // so far over the dialog's message, each combo's card lighting its presses as they match. A press (click, or the arrow keys and Z X C) decides the
 // dialog with its option's index, as the dialog's own OK would.
+#include "shared/words.as"
 var dialog = this._parent;
 var MARK = "[pad]";
 var shown = false;
@@ -256,8 +257,8 @@ function make()
    var cx0 = mx + mw - cw - 8;
    var ch = (bottom - top - 18) / 2;
    cards = [];
-   cards.push(card(p, 40, cx0, top + 6, cw, ch, COMBOS[0], "Destroy"));
-   cards.push(card(p, 41, cx0, top + 12 + ch, cw, ch, COMBOS[1], "Tribute it"));
+   cards.push(card(p, 40, cx0, top + 6, cw, ch, COMBOS[0], tr("Destroy")));
+   cards.push(card(p, 41, cx0, top + 12 + ch, cw, ch, COMBOS[1], tr("Tribute it")));
    made = true;
 }
 
@@ -362,7 +363,7 @@ function showCombo(presses)
       icon(k, Number(presses.charAt(i)), 11);
       i++;
    }
-   dialog.message.text = presses.length > 0 ? "" : "Enter the command.";
+   dialog.message.text = presses.length > 0 ? "" : tr("Enter the command.");
    updateCards(presses);
 }
 

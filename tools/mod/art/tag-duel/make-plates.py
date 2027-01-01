@@ -2,7 +2,7 @@
 """Draws the tag duel lobby's plates (#97): each team's header and the main button (START TAG DUEL, READY, CANCEL READY) in
 its states. Our own drawing: the owner's design (the pointed plate, the slanted capitals, cyan and pink) in the materials
 the game's buttons are made of (brushed metal with a dark seam, glass split at the middle, lit when pointed at, black when
-unusable). Writes plate-NAME.svg and plate-NAME.png beside itself; the lettering is outlined, so the SVGs need no font.
+unusable), and the same plates blank, for the other languages: the lobby writes the word over those in the game's font. Writes plate-NAME.svg and plate-NAME.png beside itself; the lettering is outlined, so the SVGs need no font.
 
 Usage: tools/mod/art/tag-duel/make-plates.py    (needs fontTools, Liberation Sans Bold Italic, rsvg-convert)"""
 import pathlib
@@ -38,12 +38,12 @@ def hexagon(x0, y0, x1, y1, point):
 
 
 def plate(w, h, state, text, size, font, team=None):
-    d, tw = letters(text, size, font)
+    d, tw = letters(text, size, font) if text else ("", 0)
     a, b, c, e = GLASS[team or state]
     big = h > 45
     rim, point = (7, 26) if big else (4, 15)
     m = (h - 2) / 2
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"><title>%s: %s</title><defs>' % (w, h, w, h, text, team or state)]
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"><title>%s: %s</title><defs>' % (w, h, w, h, text or "blank", team or state)]
     stops = lambda pairs: "".join('<stop offset="%g" stop-color="%s"/>' % p for p in pairs)
     grad = lambda name, pairs, across=False: out.append('<linearGradient id="%s" x1="0" y1="0" x2="%d" y2="%d">%s</linearGradient>' % (name, across, not across, stops(pairs)))
     grad("metal", [(0, "#ffffff"), (.12, "#dfe2e4"), (.45, "#b4b9bd"), (.5, "#e9ebec"), (.7, "#a6abb0"), (1, "#5c6268")])
@@ -85,6 +85,8 @@ def plate(w, h, state, text, size, font, team=None):
     glow = {"hover": "#0a4fc0"}.get(state, "#070b1c")
     if team == "red":
         glow = "#3a0816"
+    if not text:
+        return "\n".join(out) + "</svg>"
     out.append('<g %s><path d="%s" transform="translate(1.2,1.6)" fill="#000" fill-opacity=".45"/><path d="%s" fill="%s" stroke="%s" stroke-width="%g" stroke-linejoin="round"/><path d="%s" fill="url(#letter)"/></g></svg>'
                % (at, d, d, glow, glow, size * .17, d))
     return "\n".join(out)
@@ -97,9 +99,11 @@ def main():
     from fontTools.ttLib import TTFont
     path = subprocess.run(["fc-match", "-f", "%{file}", "Liberation Sans:bold:italic"], capture_output=True, text=True, check=True).stdout
     font = TTFont(path)
-    plates = {"blue": (250, 34, "normal", "BLUE TEAM", 17, font, "blue"), "red": (250, 34, "normal", "RED TEAM", 17, font, "red")}
+    plates = {"blue": (250, 34, "normal", "BLUE TEAM", 17, font, "blue"), "red": (250, 34, "normal", "RED TEAM", 17, font, "red"),
+              "blank-blue": (250, 34, "normal", "", 17, font, "blue"), "blank-red": (250, 34, "normal", "", 17, font, "red")}
     for state in ("normal", "hover", "pressed", "disabled"):
         plates["start-" + state] = (340, 62, state, "START TAG DUEL", 26, font)
+        plates["blank-" + state] = (340, 62, state, "", 26, font)
         plates["ready-" + state] = (340, 62, state, "READY", 28, font)
         plates["cancel-" + state] = (340, 62, state, "CANCEL READY", 26, font)
     for name, how in plates.items():

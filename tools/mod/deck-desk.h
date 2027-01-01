@@ -38,7 +38,7 @@ static const char *desk_file(void) {
 static DWORD WINAPI desk_thread(void *asked) {
     DeskQuestion *q=asked;
     if(helper_fetch(q->route,q->body,sizeof q->body,DESK_WAIT)<0)
-        strcpy(q->body,"no\n\nThe launcher didn't answer. Close the game and press PLAY again.");
+        snprintf(q->body,sizeof q->body,"no\n\n%s",yo3_tr("The launcher didn't answer. Close the game and press PLAY again."));
     if(InterlockedCompareExchange(&q->state,DESK_DONE,DESK_WAITING)==DESK_LEFT) HeapFree(GetProcessHeap(),0,q);
     return 0;
 }
@@ -276,7 +276,7 @@ static void desk_add(DeskText *t, const char *from, size_t n) {
     memcpy(t->out+t->at,from,n); t->at+=n; t->out[t->at]=0;
 }
 /* Problems' lines (desk.rs: "c", the name, the copies, the card's row...), each card by the game's own name for it, in its
- * sentence too: the server's are English, whatever language the game is in. A line without a row stays as it is. */
+ * sentence too: a newer card's the server has in English only. A line without a row stays as it is. */
 static void desk_names(const char *text, char *out, size_t size) {
     DeskText to={out,0,size}; out[0]=0;
     for(;*text;) {
@@ -347,8 +347,8 @@ static void desk_arrived(DeskQuestion *q) {
                 strcpy(tidy,name); desk_free(&job,tidy,name);
                 ok=!desk_kept(&job,name) && desk_write(&job,name,desk_field(q->body,"file"));
             }
-            if(!ok && !strcmp(q->what,"keep")) { desk_tell("keep","no","","The deck is saved on the server, but this PC couldn't keep it now. It is in Load Deck the next time you start the game."); return; }
-            if(!ok) { tag_log("deck desk: the deck's file could not be written\r\n"); desk_tell(q->what,"no","","This PC couldn't open the deck. Check that the disk isn't full and try again."); return; }
+            if(!ok && !strcmp(q->what,"keep")) { desk_tell("keep","no","later",yo3_tr("The deck is saved on the server, but this PC couldn't keep it now. It is in Load Deck the next time you start the game.")); return; }
+            if(!ok) { tag_log("deck desk: the deck's file could not be written\r\n"); desk_tell(q->what,"no","",yo3_tr("This PC couldn't open the deck. Check that the disk isn't full and try again.")); return; }
             desk_reread(&job);
             if(!strcmp(q->what,"keep")) {
                 GameString deck; game_string(&deck,name);
@@ -359,14 +359,14 @@ static void desk_arrived(DeskQuestion *q) {
         }
         static char told[DESK_BODY];
         char verdict[512];
-        if(!ok) { desk_tell(q->what,"no",desk_value(q->body,"stop",extra,sizeof extra)?"stop":"",text); return; }
+        if(!ok) { desk_tell(q->what,"no",desk_value(q->body,"stop",extra,sizeof extra)?"stop":desk_value(q->body,"later",extra,sizeof extra)?"later":"",text); return; }
         desk_value(q->body,"verdict",verdict,sizeof verdict);
         snprintf(told,sizeof told,"%s\n%s",verdict,text);
         desk_tell(q->what,"ok",name,told);
     }
 }
 
-/* Starts a question for the launcher: `decks/<what>?player=...` and the fields given (name, value pairs, NULL-ended). */
+/* Starts a question for the launcher: `decks/<what>?lang=N&player=...` and the fields given (name, value pairs, NULL-ended). */
 static int desk_ask(const char *what, ...) {
     char player[65];
     if(!desk_editor || !desk_player(player,sizeof player)) return 0;
@@ -374,7 +374,7 @@ static int desk_ask(const char *what, ...) {
     desk_leave();
     DeskQuestion *q=HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,sizeof *q);
     if(!q) return 0;
-    size_t n=(size_t)snprintf(q->route,sizeof q->route,"decks/%s?player=",what);
+    size_t n=(size_t)snprintf(q->route,sizeof q->route,"decks/%s?lang=%d&player=",what,card_tags_language_now());
     int ok=present_encode(player,q->route+n,sizeof q->route-n);
     va_list fields; va_start(fields,what);
     for(const char *name;ok && (name=va_arg(fields,const char *));) {
@@ -449,7 +449,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
         if(job.manager && strcmp(what,"preview") && desk_player(job.player,sizeof job.player)) desk_free(&job,stem,as);
         started=desk_ask(keep?"import":what,link?"text":"file",value,"keep",keep?"1":"0","saves",desk_saves,"as",as,NULL);
         if(started>0 && keep) strcpy(desk.asked->what,"keep"); /* the thread reads the route only */
-        if(started<0) { desk_tell(what,"no","",link?"That link is too long to be a deck's.":"That path is too long."); return; }
+        if(started<0) { desk_tell(what,"no","",link?yo3_tr("That link is too long to be a deck's."):yo3_tr("That path is too long.")); return; }
     } else if(!strcmp(what,"check")) {
         started=desk_ask("check",desk_lists[0].name,rows[0],desk_lists[1].name,rows[1],desk_lists[2].name,rows[2],NULL);
     }
@@ -462,7 +462,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
         started=desk_ask("export","deck",deck,"dir",folder,"name",name,"over",over,
             desk_lists[0].name,rows[0],desk_lists[1].name,rows[1],desk_lists[2].name,rows[2],NULL);
     } else return;
-    if(started<=0) desk_tell(what,"no","","That didn't work. Try again in a moment.");
+    if(started<=0) desk_tell(what,"no","",yo3_tr("That didn't work. Try again in a moment."));
 }
 
 /* Save's own check of the typed name (0x43D730: ECX the std::string, AL 1 when it changed, and the game shows the new one):
@@ -499,6 +499,7 @@ static void desk_after_invoke(void *movie,const char *name,const void *args,unsi
     if(!file) return;
     GfxValue make[2]={gfx_text("yo3Desk"),gfx_num(16140)},load[1]={gfx_text(file)};
     gfx_invoke(movie,"_root.createEmptyMovieClip",make,2);
+    yo3_say_in(movie);
     gfx_invoke(movie,"_root.yo3Desk.loadMovie",load,1);
 }
 static int desk_slot(DWORD at, DWORD was, void *hook, DeskAccept *original) {

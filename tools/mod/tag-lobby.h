@@ -71,10 +71,10 @@ static void tag_match_box(void) {
     tag_box_named=agent;
     Yo3TagWho who;
     if(!tag_room_duel() || !yo3_tag_who(tag_news[TAG_NEWS_ROOM].text,0,&who)) return;
-    char text[4*YO3_TAG_NAME+80], team[2][2*YO3_TAG_NAME+8];
+    char text[4*YO3_TAG_NAME+200], team[2][2*YO3_TAG_NAME+8];
     for(int side=0;side<2;++side)
         if(!yo3_tag_pair(&who,side,who.name[side*2],team[side],sizeof team[side])) snprintf(team[side],sizeof team[side],"%s",who.name[side*2]);
-    snprintf(text,sizeof text,"%s\nagainst\n%s\nThe tag duel is starting...",team[0],team[1]);
+    yo3_fill(text,sizeof text,yo3_tr("{0}\nagainst\n{1}\nThe tag duel is starting..."),team[0],team[1]);
     gfx_set(movie,"dialog.message",gfx_text(text));
     starter_log("[YO3 MOD] tag lobby: the match's box names both teams\r\n");
 }
@@ -173,6 +173,7 @@ static void __attribute__((cdecl,force_align_arg_pointer)) tag_menu_open(BYTE *p
     void *movie=*(void **)(params+0x14);
     if(!tag_menu_left || GetTickCount()-tag_menu_left>2000) { tag_menu_left=0; tag_menu_up=1; }
     GfxValue n=gfx_num(tag_open_tables);
+    if(movie) yo3_say_in(movie);
     if(movie) gfx_invoke(movie,"_root.yo3TagOpen",&n,1);
 }
 static void __attribute__((thiscall,force_align_arg_pointer)) tag_menu_accept(void *handler,void *processor) {

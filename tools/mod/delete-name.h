@@ -17,6 +17,7 @@ static void delete_name_after_invoke(void *movie,const char *name,const void *ar
     if(!file) return;
     GfxValue make[2]={gfx_text("yo3DeleteName"),gfx_num(16100)},load[1]={gfx_text(file)};
     gfx_invoke(movie,"_root.createEmptyMovieClip",make,2);
+    yo3_say_in(movie);
     gfx_invoke(movie,"_root.yo3DeleteName.loadMovie",load,1);
 }
 static void delete_name_install(void) { delete_name_next=yo3_invoke_after; yo3_invoke_after=delete_name_after_invoke; }

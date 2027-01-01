@@ -8,6 +8,7 @@
 // its pieces attach only there, and its texts find the game's font there.
 var screen = this;
 var GD = _global.gfx.io.GameDelegate;
+#include "shared/words.as"
 var COLS = 5;
 var ROWS = 3;
 var PAGE = COLS * ROWS; // presents::PAGE
@@ -107,8 +108,8 @@ screen.onEnterFrame = function()
    window = w;
    // Out of the window's group: its itemClick sends the button's data to the game and closes the window.
    w.buttonGroup.removeButton(b);
-   b.label = "Send a Present";
-   b.helpText = "Give this player cards of yours or BP.";
+   b.label = tr("Send a Present");
+   b.helpText = tr("Give this player cards of yours or BP.");
    b.data = 16;
    b.disabled = false;
    b._visible = true;
@@ -124,8 +125,8 @@ function inviteButton(w, i)
       return undefined;
    }
    w.buttonGroup.removeButton(b);
-   b.label = "Invite to Tag Duel";
-   b.helpText = "Ask this player to join your tag duel.";
+   b.label = tr("Invite to Tag Duel");
+   b.helpText = tr("Ask this player to join your tag duel.");
    b.data = 17;
    b.disabled = false;
    b._visible = true;
@@ -172,9 +173,9 @@ function leave()
 // ---- The screen: the collection on the left, the present on the right.
 function draw()
 {
-   sheet = openDialog(kit, "yo3Sheet", 1, "Send a Present to " + to, 756, 452, [
-      {label: "Send", act: function() { ask(1); }},
-      {label: "Cancel", act: closeAll}], closeAll);
+   sheet = openDialog(kit, "yo3Sheet", 1, tr("Send a Present to {0}", to), 756, 452, [
+      {label: tr("Send"), act: function() { ask(1); }},
+      {label: tr("Cancel"), act: closeAll}], closeAll);
    var x = sheet.x0 + 14;
    var y = sheet.y0;
    var marks = sheet.createEmptyMovieClip("signs", 60);
@@ -186,7 +187,7 @@ function draw()
    var rw = sheet.x1 - rx - 14;
    sheet.rx = rx;
    sheet.rw = rw;
-   dialogText(sheet, "yours", 65, rx, y + 13, 170, 24, 15, "#000000", "<b>Your present</b>");
+   fitLine(dialogText(sheet, "yours", 65, rx, y + 13, 170, 24, 15, "#000000", "<b>" + tr("Your present") + "</b>"), 15);
    dialogText(sheet, "sum", 66, rx + 170, y + 14, rw - 170, 24, 14, "#444444", "", "right");
    var back = sheet.createEmptyMovieClip("back", 67);
    back.lineStyle(1, 0x999999, 100);
@@ -233,7 +234,7 @@ function mostBp()
 }
 function overBp()
 {
-   say(limits.bp <= limits.dayBp ? "You have only " + limits.bp + " BP." : "You can give at most " + limits.dayBp + " BP today.");
+   say(limits.bp <= limits.dayBp ? tr("You have only {0} BP.", limits.bp) : tr("You can give at most {0} BP today.", limits.dayBp));
 }
 function setBp(n)
 {
@@ -292,14 +293,15 @@ function fill()
    {
       showBp();
    }
-   setText(sheet.bpTotal, 14, "#444444", "You have <b>" + limits.bp + " BP</b>", "right");
-   setText(sheet.bpKept, 14, "#444444", bp > 0 ? "You keep " + (limits.bp - bp) + " BP" : "", "center");
+   setText(sheet.bpTotal, 14, "#444444", tr("You have {0}", "<b>" + limits.bp + " BP</b>"), "right");
+   setText(sheet.bpKept, 14, "#444444", bp > 0 ? tr("You keep {0} BP", limits.bp - bp) : "", "center");
    sheet.bpDown5.setUsable(bp > 0);
    sheet.bpDown.setUsable(bp > 0);
    sheet.bpUp.setUsable(bp < most);
    sheet.bpUp5.setUsable(bp < most);
-   setText(sheet.sum, 14, "#444444", n == 0 ? "" : n == 1 ? "1 card" : n + " cards", "right");
-   setText(sheet.limits, 14, "#444444", "Left to give today: " + (limits.cards - n) + " cards, " + (limits.dayBp - bp) + " BP");
+   setText(sheet.sum, 14, "#444444", n == 0 ? "" : n == 1 ? tr("1 card") : tr("{0} cards", n), "right");
+   setText(sheet.limits, 14, "#444444", tr("Left to give today: {0} cards, {1} BP", limits.cards - n, limits.dayBp - bp));
+   fitLine(sheet.limits, 14);
    sheet.button0.setUsable(chosen.length > 0 || bp > 0);
    lines();
 }
@@ -325,7 +327,7 @@ function lines()
    }
    if(chosen.length == 0)
    {
-      dialogText(list, "empty", 50, 0, LINES * LINE_H / 2 - 13, sheet.rw, 24, 14, "#666666", "Click a card to add it.", "center");
+      dialogText(list, "empty", 50, 0, LINES * LINE_H / 2 - 13, sheet.rw, 24, 14, "#666666", tr("Click a card to add it."), "center");
    }
    for(var i = 0; i < LINES && chosenFirst + i < chosen.length; i++)
    {
@@ -350,7 +352,7 @@ function line(list, i, at, w)
    row.onRollOver = function()
    {
       paint(25);
-      GD.call("setHelpText", ["Take one " + it.name + " out."]);
+      GD.call("setHelpText", [tr("Take one {0} out.", it.name)]);
    };
    row.onRollOut = row.onReleaseOutside = function()
    {
@@ -387,8 +389,8 @@ function add(card)
    if(total() >= limits.cards || count(card.row) >= card.free)
    {
       GD.call("playSE", ["SE_CANCEL"]);
-      say(total() >= limits.cards ? "You can give at most " + limits.cards + " cards today."
-         : card.free == 0 ? "You lent that card out." : "You have no more copies of it to give.");
+      say(total() >= limits.cards ? tr("You can give at most {0} cards today.", limits.cards)
+         : card.free == 0 ? tr("You lent that card out.") : tr("You have no more copies of it to give."));
       return undefined;
    }
    GD.call("playSE", ["SE_CURSOR"]);
@@ -426,7 +428,7 @@ screen.cards = function(text)
    var grid = sheet.createEmptyMovieClip("grid", 64);
    if(text.length == 0)
    {
-      say("The server doesn't answer. Try again.");
+      say(tr("The server didn't answer. Try again."));
       return undefined;
    }
    if(text.charAt(0) == "!")
@@ -449,10 +451,10 @@ screen.cards = function(text)
       {
          page = Number(f[1]);
          pages = Number(f[2]);
-         setText(sheet.found, 14, "#444444", Number(f[3]) == 1 ? "1 card" : f[3] + " cards", "right");
+         setText(sheet.found, 14, "#444444", Number(f[3]) == 1 ? tr("1 card") : tr("{0} cards", f[3]), "right");
          if(Number(f[3]) == 0)
          {
-            dialogText(grid, "none", 90, sheet.x0 + 14, sheet.y0 + 220, COLS * CELL_W, 24, 15, "#444444", "You have no such card.", "center");
+            dialogText(grid, "none", 90, sheet.x0 + 14, sheet.y0 + 220, COLS * CELL_W, 24, 15, "#444444", tr("You have no such card."), "center");
          }
       }
       else if(f[0] == "card" && n < PAGE)
@@ -503,7 +505,7 @@ function cell(grid, n, card)
    c.onRollOver = function()
    {
       paint(true);
-      GD.call("setHelpText", [card.name + (card.free < card.owned ? " (" + (card.owned - card.free) + " lent out)" : "")]);
+      GD.call("setHelpText", [card.free < card.owned ? tr("{0} ({1} lent out)", card.name, card.owned - card.free) : card.name]);
    };
    c.onRollOut = c.onReleaseOutside = function()
    {
@@ -563,7 +565,7 @@ screen.answer = function(text)
    if(text.length == 0)
    {
       // Sent or not, nobody can say from here: the same request sent again is given once.
-      say("The server didn't answer. Press Send again: your present is given only once.");
+      say(tr("The server didn't answer. Press Send again: your present is given only once."));
       return undefined;
    }
    var kind = text.charAt(0);
@@ -587,10 +589,10 @@ function over(text, asking)
       leave();
    };
    // As high as its text: twenty names take ten lines.
-   var hh = Math.max(110, Math.min(300, 50 + 20 * Math.ceil(text.length / 44)));
-   var note = openDialog(kit, "yo3Ask", 2, "Send a Present", 440, hh, asking
-      ? [{label: "Send", act: function() { GD.call("playSE", ["SE_DECIDE"]); kit.yo3Ask.removeMovieClip(); ask(0); }}, {label: "Back", act: done}]
-      : [{label: "OK", act: end}], asking ? done : end);
+   var hh = Math.max(110, Math.min(300, 50 + 20 * Math.ceil(text.length / (_root.yo3Lang == 0 || _root.yo3Lang == 6 ? 24 : 44))));
+   var note = openDialog(kit, "yo3Ask", 2, tr("Send a Present"), 440, hh, asking
+      ? [{label: tr("Send"), act: function() { GD.call("playSE", ["SE_DECIDE"]); kit.yo3Ask.removeMovieClip(); ask(0); }}, {label: tr("Back"), act: done}]
+      : [{label: tr("OK"), act: end}], asking ? done : end);
    var t = dialogText(note, "words", 60, note.x0 + 14, note.y0 + 8, 412, hh - 12, 16, "#000000", escapeHtml(text).split("\n").join("<br>"), "center");
    t._y = note.y0 + Math.max(6, (hh - t.textHeight) / 2 - 2);
 }

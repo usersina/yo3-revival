@@ -54,6 +54,9 @@ Usage:
 A script may share code with others: a line `#include "shared/FILE.as"` (a path under tools/mod/flash/) is replaced by
 that file's text before compiling (shared/npc-list.as: the game's character list, in kaiba-tag and tag-team).
 
+A script that shows words says them with tr("...") (shared/words.as): its rows of crates/yo3-proto/src/words.txt, the
+same in the game's seven languages, are put in it (words.py).
+
 The SWF before compiling: version 8 (AS2), 1024x768, 30 fps, one frame with an empty DoAction that ffdec fills."""
 import sys as _sys
 if _sys.argv[1:2] in (["-h"], ["--help"]):
@@ -68,6 +71,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flash_kit  # noqa: E402
+import words as word_table  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLASH = os.path.join(HERE, "flash")
@@ -123,6 +127,21 @@ def expand(text, root=FLASH, seen=()):
     return INCLUDE.sub(one, text)
 
 
+def with_words(text):
+    """The script with the rows of words.txt its tr("...") calls name in place of shared/words.as' `#words` line, as
+    ActionScript, its text escaped."""
+    def literal(s):
+        return '"' + "".join("\\n" if c == "\n" else "\\" + c if c in '"\\' else c if " " <= c <= "~" else "\\u%04X" % ord(c) for c in s) + '"'
+    keys = word_table.called(text, "tr")
+    if "#words\n" not in text:
+        if keys:
+            sys.exit('make-flash.py: a script with tr("...") needs #include "shared/words.as"')
+        return text
+    table = word_table.table()
+    rows = ["yo3Words[%s] = [%s];" % (literal(k), ", ".join(literal(t) for t in word_table.row(k, table))) for k in keys]
+    return text.replace("#words\n", "\n".join(rows) + "\n", 1)
+
+
 def compile_movie(name):
     if name == "kit":
         with open(os.path.join(FLASH, "kit.swf"), "wb") as f:
@@ -145,7 +164,7 @@ def compile_movie(name):
                     with open(path, encoding="utf-8") as f:
                         text = f.read()
                     with open(path, "w", encoding="utf-8") as f:
-                        f.write(expand(text))
+                        f.write(with_words(expand(text)))
         run = subprocess.run([ffdec, "-importScript", empty, out, scripts], capture_output=True, text=True)
         if run.returncode != 0 or not os.path.isfile(out):
             sys.exit("make-flash.py: ffdec could not compile %s:\n%s%s" % (name, run.stdout, run.stderr))

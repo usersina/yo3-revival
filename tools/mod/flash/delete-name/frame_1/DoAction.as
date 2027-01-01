@@ -3,6 +3,7 @@
 // a sign-in through the launcher it has none, so the real password was refused and an empty box accepted. While that window
 // (_root.delwin01, frames 51 to 60, _root.selplayer the slot) is open, passWord is what makes the game's own comparison true
 // exactly when the name is right, capitals aside. After it, passWord is the game's again.
+#include "shared/words.as"
 var OPEN = 51;
 // It waits here, its buttons set.
 var READY = 54;
@@ -104,13 +105,26 @@ function look()
    {
       confirm(w);
    }
-   var words = !wrong ? "Type \"" + wanted() + "\" to delete this player." : "Wrong name. Type \"" + wanted() + "\" to delete.";
+   var words = !wrong ? tr("Type \"{0}\" to delete this player.", wanted()) : tr("Wrong name. Type \"{0}\" to delete.", wanted());
    if(shown != words)
    {
       var t = label(w);
       if(t)
       {
          t.text = words;
+         // On its one line, whatever the language and the name.
+         var format = t.getTextFormat();
+         if(t.yo3Size == undefined)
+         {
+            t.yo3Size = format.size;
+         }
+         format.size = t.yo3Size;
+         t.setTextFormat(format);
+         while(t.textWidth > t._width - 8 && format.size > 9)
+         {
+            format.size--;
+            t.setTextFormat(format);
+         }
          w.pwd.password = false;
          w.pwd.maxChars = 16;
          Selection.setFocus(w.pwd);

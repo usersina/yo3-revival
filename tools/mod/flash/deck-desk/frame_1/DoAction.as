@@ -44,6 +44,7 @@ var sheet;        // the dialog while one is open
 var kit = _root.createEmptyMovieClip("yo3DeskKit", 16141).createEmptyMovieClip("kit", 1);
 kit.loadMovie("yo3_kit.swf");
 #include "shared/dialog.as"
+#include "shared/words.as"
 
 screen.onEnterFrame = function()
 {
@@ -74,7 +75,7 @@ screen.onEnterFrame = function()
       GD.call("YO3Desk", ["poll", ""]);
       if(ticks > 90 && sheet.wait != undefined)
       {
-         sheet.wait.htmlText = sheet.wait.htmlText.split("One moment...").join("Waiting for the server...");
+         sheet.wait.htmlText = sheet.wait.htmlText.split(tr("One moment...")).join(tr("Waiting for the server..."));
       }
    }
 };
@@ -205,9 +206,9 @@ function buttons()
    var w = s ? 90 : 146;
    var step = w + (s ? 5 : 8);
    var size = s ? 12 : 14;
-   gameButton(b, "row", "import", 1, x, y, w, "Import", function() { pressed("import"); }, "Bring in .ydk files or a ydke:// link.", size);
-   gameButton(b, "row", "export", 2, x + step, y, w, "Export", function() { pressed("export"); }, "Save this deck as a .ydk file.", size);
-   gameButton(b, "row", "problems", 3, x + 2 * step, y, s ? 120 : 164, "Problems", function() { pressed("problems"); }, "What keeps this deck from dueling, and what to do about it.", size);
+   gameButton(b, "row", "import", 1, x, y, w, tr("Import"), function() { pressed("import"); }, tr("Bring in .ydk files or a ydke:// link."), size);
+   gameButton(b, "row", "export", 2, x + step, y, w, tr("Export"), function() { pressed("export"); }, tr("Save this deck as a .ydk file."), size);
+   gameButton(b, "row", "problems", 3, x + 2 * step, y, s ? 120 : 164, tr("Problems"), function() { pressed("problems"); }, tr("What keeps this deck from dueling, and what to do about it."), size);
 }
 function pressed(what)
 {
@@ -272,7 +273,7 @@ function check()
    checked = deck.sum;
    later("check", "");
 }
-// The launcher's lines (desk.rs): a card each, its parts apart by tabs.
+// The launcher's lines (desk.rs): a card each, its parts apart by tabs, "x" first for one the import left out.
 function problemLines(text)
 {
    var out = [];
@@ -280,7 +281,7 @@ function problemLines(text)
    for(var i = 0; i < lines.length; i++)
    {
       var p = lines[i].split("\t");
-      out.push({name: p[1], copies: Number(p[2]), row: p[3], take: p[4], brief: p[5], text: p[6]});
+      out.push({out: p[0] == "x", name: p[1], copies: Number(p[2]), row: p[3], take: p[4], brief: p[5], text: p[6]});
    }
    return out;
 }
@@ -290,25 +291,26 @@ function real()
    var n = 0;
    for(var i = 0; i < problems.length; i++)
    {
-      n += problems[i].brief == "Left out" ? 0 : 1;
+      n += problems[i].out ? 0 : 1;
    }
    return n;
 }
 function counted()
 {
    var n = real();
-   var label = n > 0 ? "Problems (" + n + ")" : problems.length > 0 ? "Left out (" + problems.length + ")" : "No problems";
-   kit.bar.problems.setLabel(problems == undefined ? "Problems" : label);
+   var label = n > 0 ? tr("Problems ({0})", n) : problems.length > 0 ? tr("Left out ({0})", problems.length) : tr("No problems");
+   kit.bar.problems.setLabel(problems == undefined ? tr("Problems") : label);
    kit.bar.problems.setUsable(problems == undefined || problems.length > 0);
 }
 function listing()
 {
    var n = problems.length;
    var at = sheet.problems ? picked : -1;
-   open((deck.name == "" ? "New deck" : deck.name) + ": " + (real() == 0 ? "ready to duel" : real() == 1 ? "1 problem" : real() + " problems"), 560, 8 + ROWS * ROW_H + 52, [
-      {label: "Take out", act: takeOut, help: "Take out the copies of this card that can't stay."},
-      {label: "Take all out", act: takeAll, help: "Take out every card that can't stay."},
-      {label: "Close", act: closed}], closed);
+   var name = deck.name == "" ? tr("New deck") : deck.name;
+   open(real() == 0 ? tr("{0}: ready to duel", name) : real() == 1 ? tr("{0}: 1 problem", name) : tr("{0}: {1} problems", name, real()), 560, 8 + ROWS * ROW_H + 52, [
+      {label: tr("Take out"), w: 130, act: takeOut, help: tr("Take out the copies of this card that can't stay.")},
+      {label: tr("Take all out"), act: takeAll, help: tr("Take out every card that can't stay.")},
+      {label: tr("Close"), act: closed}], closed);
    beside();
    sheet.problems = true;
    sheet.walk = function(by) { walked(by, problems.length, choose); };
@@ -330,7 +332,7 @@ function choose(n)
    problemRows();
    var it = problems[n];
    sheet.button0.setUsable(it != undefined && it.take != "");
-   var says = it != undefined ? it.text : problems.length == 0 ? "Nothing is wrong with this deck." : "Checked with the banlist " + banlist + ". Choose a card to see it and what to do.";
+   var says = it != undefined ? it.text : problems.length == 0 ? tr("Nothing is wrong with this deck.") : tr("Checked with the banlist {0}. Choose a card to see it and what to do.", banlist);
    sheet.about.htmlText = "<p><font face=\"$DefaultFont\" size=\"14\" color=\"#000000\">" + shown(says) + "</font></p>";
    if(it != undefined && it.row != "")
    {
@@ -339,7 +341,7 @@ function choose(n)
 }
 function problemRows()
 {
-   var list = emptyList(8, problems.length, "Ready to duel");
+   var list = emptyList(8, problems.length, tr("Ready to duel"));
    for(var i = 0; i < ROWS && first + i < problems.length; i++)
    {
       var it = problems[first + i];
@@ -371,9 +373,9 @@ function takeAll()
    var cards = out.join(",");
    var n = cards.split(",").length;
    GD.call("playSE", ["SE_DECIDE"]);
-   note("Problems", "Take " + (n == 1 ? "1 card" : n + " cards") + " out of the deck?\nThe saved deck stays as it is until you save.", [
-      {label: "Take out", act: function() { GD.call("playSE", ["SE_DECIDE"]); GD.call("YO3Desk", ["take", cards]); shut(); opening = true; check(); }},
-      {label: "Cancel", act: function() { GD.call("playSE", ["SE_CANCEL"]); listing(); }}], "yellow");
+   note(tr("Problems"), n == 1 ? tr("Take 1 card out of the deck?\nThe saved deck stays as it is until you save.") : tr("Take {0} cards out of the deck?\nThe saved deck stays as it is until you save.", n), [
+      {label: tr("Take out"), act: function() { GD.call("playSE", ["SE_DECIDE"]); GD.call("YO3Desk", ["take", cards]); shut(); opening = true; check(); }},
+      {label: tr("Cancel"), act: function() { GD.call("playSE", ["SE_CANCEL"]); listing(); }}], "yellow");
 }
 
 // ---- A list in a dialog: nine rows at `y` under the body's top, the game's scroll bar beside them when there are more.
@@ -467,8 +469,8 @@ function ask(what, value)
    waiting = what;
    ticks = 0;
    // Nothing to press while the launcher works; an answer always comes, if only that there is none.
-   open(what == "export" ? "Export" : "Import", 360, 70, [], function() {});
-   dialogText(sheet, "wait", 60, sheet.x0 + 10, sheet.y0 + 22, 340, 26, 16, "#000000", "One moment...", "center");
+   open(what == "export" ? tr("Export") : tr("Import"), 360, 70, [], function() {});
+   dialogText(sheet, "wait", 60, sheet.x0 + 10, sheet.y0 + 22, 340, 26, 16, "#000000", tr("One moment..."), "center");
    GD.call("YO3Desk", [what, value]);
 }
 // A message: its first paragraph, and the rest behind Details.
@@ -478,13 +480,13 @@ function note(title, text, list, colour)
    var short = at < 0 ? text : text.substr(0, at);
    if(at >= 0)
    {
-      list.push({label: "Details", act: function() { details(title, text.substr(at + 2), list, short, colour); }});
+      list.push({label: tr("Details"), act: function() { details(title, text.substr(at + 2), list, short, colour); }});
    }
    open(title, 460, 110, list, closed, colour);
    var t = dialogText(sheet, "words", 60, sheet.x0 + 14, sheet.y0 + 10, 432, 96, 16, "#000000", shown(short), "center");
    t._y = sheet.y0 + Math.max(4, Math.round((110 - t.textHeight) / 2) - 4);
    // Only where there is nothing to choose.
-   if(list[0].label == "OK")
+   if(list[0].label == tr("OK"))
    {
       sheet.enter = list[0].act;
    }
@@ -536,24 +538,24 @@ function typing(name, depth, x, y, w, max, text, changed)
 // ---- Import and Export: the folders of this PC and their deck files, as in a file window of Windows'.
 function choosing()
 {
-   var list = [{label: saving ? "Save" : "Import", w: saving ? 110 : 150, act: function() { take(); }}, {label: "Cancel", act: closed}];
-   open(saving ? "Export a deck" : "Import a deck", 560, LIST_Y + ROWS * ROW_H + 68, list, closed);
+   var list = [{label: saving ? tr("Save") : tr("Import"), w: saving ? 110 : 150, act: function() { take(); }}, {label: tr("Cancel"), act: closed}];
+   open(saving ? tr("Export a deck") : tr("Import a deck"), 560, LIST_Y + ROWS * ROW_H + 68, list, closed);
    beside();
    sheet.enter = function() { take(); };
    sheet.walk = function(by) { walked(by, found.length, pick); };
    typedLink = "";
    var x = sheet.x0 + 10;
    var y = sheet.y0 + 8;
-   gameButton(sheet, "row", "up", 54, x, y, 58, "Up", function() { if(above != "") { go(above); } }, "The folder this one is in.");
+   gameButton(sheet, "row", "up", 54, x, y, 58, tr("Up"), function() { if(above != "") { go(above); } }, tr("The folder this one is in."));
    typing("path", 60, x + 66, y, 474, 2000, "", addressed);
    sheet.path.onSetFocus = function() { whole = sheet.path; };
-   dialogText(sheet, "find", 58, x + 270, y + 33, 54, 24, 14, "#000000", "Search");
+   fitLine(dialogText(sheet, "find", 58, x + 260, y + 33, 64, 24, 14, "#000000", tr("Search"), "right"), 14);
    typing("search", 62, x + 324, y + 32, 216, 60, "", function() { first = 0; filter(); });
    sheet.createEmptyMovieClip("list", 64);
    if(saving)
    {
-      dialogText(sheet, "call", 66, x, sheet.y1 - 55, 50, 24, 15, "#000000", "Name");
-      typing("name", 90, x + 50, sheet.y1 - 56, 490, 32, deck.name == "" ? "New deck" : deck.name, function()
+      fitLine(dialogText(sheet, "call", 66, x, sheet.y1 - 55, 50, 24, 15, "#000000", tr("Name")), 15);
+      typing("name", 90, x + 50, sheet.y1 - 56, 490, 32, deck.name == "" ? tr("New deck") : deck.name, function()
       {
          // A name typed over a chosen row is another file's.
          if(picked >= 0) { pick(-1); } else { rows(); }
@@ -573,7 +575,8 @@ function tickBox(name, depth, x, y, label, on, fixed, act)
    c._x = x;
    c._y = y;
    tickMark(c, 0, 3, on);
-   dialogText(c, "words", 2, 20, 0, 150, 22, 14, "#000000", label);
+   dialogText(c, "words", 2, 20, 0, 124, 22, 14, "#000000", label);
+   fitLine(c.words, 14);
    c.words.selectable = false;
    pressable(c, 3, 0, 20);
    c._alpha = fixed ? 45 : 100;
@@ -610,7 +613,7 @@ function boxes()
       return undefined;
    }
    var several = tickCount > 1;
-   tickBox("atOnce", 92, sheet.x0 + 408, sheet.y1 - 43, "Save to my decks", always || several, several, function()
+   tickBox("atOnce", 92, sheet.x0 + 408, sheet.y1 - 43, tr("Save to my decks"), always || several, several, function()
    {
       always = !always;
       GD.call("YO3Desk", ["saves", always ? "1" : "0"]);
@@ -624,7 +627,7 @@ function boxes()
       {
          every = every && (found[i].dir || ticked[found[i].name] == true);
       }
-      tickBox("every", 91, sheet.x0 + 408, sheet.y1 - 65, "Select all", every, false, function() { tickAll(!every); });
+      tickBox("every", 91, sheet.x0 + 408, sheet.y1 - 65, tr("Select all"), every, false, function() { tickAll(!every); });
    }
 }
 // How many of the decks listed can be ticked.
@@ -725,7 +728,7 @@ function selected()
    }
    seen = "";
    rows();
-   tell(list.length + (list.length == 1 ? " deck selected" : " decks selected"), list.join(", "), "");
+   tell(list.length == 1 ? tr("1 deck selected") : tr("{0} decks selected", list.length), list.join(", "), "");
 }
 // Asks without a dialog of its own, once what was asked before is answered.
 function later(what, value)
@@ -751,7 +754,7 @@ function go(path)
 function within(name)
 {
    var last = here.charAt(here.length - 1);
-   if(here == "This PC")
+   if(here == tr("This PC"))
    {
       return name;
    }
@@ -908,7 +911,7 @@ function pick(n)
       return undefined;
    }
    seen = "";
-   tell(more > 0 ? more + " more aren't shown: this folder has too many." : "You can also paste a folder or a ydke:// link above.", "", "");
+   tell(more > 0 ? tr("{0} more aren't shown: this folder has too many.", more) : tr("You can also paste a folder or a ydke:// link above."), "", "");
 }
 // Import, Enter or a second press: a folder opens, a deck is imported.
 function take()
@@ -971,8 +974,8 @@ function ready(act)
 }
 function careful(go)
 {
-   note("Unsaved changes", "This opens another deck. What you haven't saved here would be lost.", [
-      {label: "Open anyway", w: 130, act: go}, {label: "Cancel", act: closed}], "yellow");
+   note(tr("Unsaved changes"), tr("This opens another deck. What you haven't saved here would be lost."), [
+      {label: tr("Open anyway"), w: 130, act: go}, {label: tr("Cancel"), act: closed}], "yellow");
 }
 
 // ---- Several decks: one after the other, each saved, the open deck left as it is. What came of them is one list at the end.
@@ -986,7 +989,7 @@ function several()
    }
    results = [];
    var total = queue.length;
-   open("Import", 360, 70, [{label: "Stop", act: function() { queue = []; sheet.button0.setUsable(false); }}], function() {});
+   open(tr("Import"), 360, 70, [{label: tr("Stop"), act: function() { queue = []; sheet.button0.setUsable(false); }}], function() {});
    dialogText(sheet, "count", 60, sheet.x0 + 10, sheet.y0 + 22, 340, 26, 16, "#000000", "", "center");
    sheet.total = total;
    ready(another);
@@ -1001,7 +1004,7 @@ function another()
       outcome();
       return undefined;
    }
-   sheet.count.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"16\" color=\"#000000\">Importing " + (results.length + 1) + " of " + sheet.total + "...</font></p>";
+   sheet.count.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"16\" color=\"#000000\">" + tr("Importing {0} of {1}...", results.length + 1, sheet.total) + "</font></p>";
    waiting = "keep";
    ticks = 0;
    asking = queue[0];
@@ -1014,7 +1017,7 @@ function cameOf(kind, extra, text)
    if(kind == "ok")
    {
       var end = text.indexOf("\n");
-      var verdict = text.substr(0, end);
+      var verdict = text.substr(0, end).split("\t"); // whether it could duel, a sentence, and that in short
       var left = problemLines(text.substr(end + 1));
       leftOut[extra] = left;
       var names = [];
@@ -1024,15 +1027,14 @@ function cameOf(kind, extra, text)
          n += left[i].copies;
          names.push(left[i].name + (left[i].copies > 1 ? " \u00D7" + left[i].copies : ""));
       }
-      var fine = verdict == "Ready to duel";
-      var brief = fine ? verdict : verdict.split("Can't duel yet: ").join("");
-      results.push({name: extra, saved: true, good: fine && n == 0, brief: (n > 0 ? n + " left out  \u00B7  " : "") + brief,
-         text: verdict + (n > 0 ? ". This game doesn't have: " + names.join(", ") : "")});
+      var fine = verdict[0] == "1";
+      results.push({name: extra, saved: true, good: fine && n == 0, brief: (n > 0 ? tr("{0} left out", n) + "  \u00B7  " : "") + verdict[2],
+         text: n > 0 ? tr("{0}. This game doesn't have: {1}", verdict[1], names.join(", ")) : verdict[1]});
    }
    else
    {
       results.push({name: was.name, saved: false, good: false,
-         brief: text.indexOf("saved on the server") >= 0 ? "Here from the next start on" : "Not imported", text: text});
+         brief: extra == "later" ? tr("Here from the next start on") : tr("Not imported"), text: text});
       // No room left, or the server is gone: the rest would say the same, each after its wait.
       if(extra == "stop")
       {
@@ -1041,7 +1043,7 @@ function cameOf(kind, extra, text)
       }
       while(extra == "stop" && queue.length > 0)
       {
-         results.push({name: queue.shift().name, saved: false, good: false, after: true, brief: "Not imported", text: text});
+         results.push({name: queue.shift().name, saved: false, good: false, after: true, brief: tr("Not imported"), text: text});
       }
    }
    next = another;
@@ -1061,14 +1063,14 @@ function outcome()
       (results[i].after ? after : !results[i].saved ? lost : results[i].good ? fine : needy).push(results[i]);
    }
    results = lost.concat(needy, fine, after);
-   open(saved == results.length ? saved + (saved == 1 ? " deck saved" : " decks saved") : saved + " of " + results.length + " decks saved", 560, 8 + ROWS * ROW_H + 52, [
-      {label: "Open", act: openChosen, help: "Open this deck here. Problems then lists what it needs."},
-      {label: "Close", act: function() { results = undefined; closed(); }}], function() { results = undefined; closed(); });
+   open(saved < results.length ? tr("{0} of {1} decks saved", saved, results.length) : saved == 1 ? tr("1 deck saved") : tr("{0} decks saved", saved), 560, 8 + ROWS * ROW_H + 52, [
+      {label: tr("Open"), act: openChosen, help: tr("Open this deck here. Problems then lists what it needs.")},
+      {label: tr("Close"), act: function() { results = undefined; closed(); }}], function() { results = undefined; closed(); });
    beside();
    sheet.walk = function(by) { walked(by, results.length, outcomeOf); };
    sheet.enter = openChosen;
    dialogText(sheet, "about", 66, sheet.x0 + 10, sheet.y1 - 48, 540, 46, 14, "#000000", "");
-   left = after.length == 0 ? "" : after.length + " didn't come, at the end of the list: " + stopped;
+   left = after.length == 0 ? "" : tr("{0} didn't come, at the end of the list: {1}", after.length, stopped);
    outcomeOf(-1);
 }
 function openChosen()
@@ -1109,11 +1111,11 @@ function outcomeOf(n)
    outcomeRows();
    var it = results[n];
    sheet.button0.setUsable(it.saved == true);
-   sheet.about.htmlText = "<p><font face=\"$DefaultFont\" size=\"14\" color=\"#000000\">" + shown(it != undefined ? it.text : left != "" ? left : "The saved ones are in Load Deck. Choose one to see what it needs, or open it.") + "</font></p>";
+   sheet.about.htmlText = "<p><font face=\"$DefaultFont\" size=\"14\" color=\"#000000\">" + shown(it != undefined ? it.text : left != "" ? left : tr("The saved ones are in Load Deck. Choose one to see what it needs, or open it.")) + "</font></p>";
 }
 function outcomeRows()
 {
-   var list = emptyList(8, results.length, "Stopped before the first deck.");
+   var list = emptyList(8, results.length, tr("Stopped before the first deck."));
    for(var i = 0; i < ROWS && first + i < results.length; i++)
    {
       var it = results[first + i];
@@ -1133,16 +1135,16 @@ function save(over)
    ask("export", target + over);
 }
 // The three lines under the list.
-function tell(about, names, why)
+function tell(about, names, why, good)
 {
    if(!saving)
    {
       line(sheet.about, about, 14, "#000000");
       line(sheet.names, names, 13, "#444444");
    }
-   line(sheet.why, why, 13, why == "Ready to duel" ? "#1A7A2A" : "#A01010");
+   line(sheet.why, why, 13, good ? "#1A7A2A" : "#A01010");
 }
-// One line of text in its field: what doesn't fit is cut, with dots.
+// One line of text in its field: what doesn't fit is made up to two sizes smaller, then cut, with dots.
 function line(t, text, size, colour)
 {
    var put = function(s)
@@ -1150,7 +1152,13 @@ function line(t, text, size, colour)
       t.htmlText = "<p align=\"left\"><font face=\"$DefaultFont\" size=\"" + size + "\" color=\"" + colour + "\">" + shown(s) + "</font></p>";
    };
    t.wordWrap = false;
+   var least = size - 2;
    put(text);
+   while(t.textWidth > t._width - 6 && size > least)
+   {
+      size--;
+      put(text);
+   }
    if(t.textWidth <= t._width - 6)
    {
       return undefined;
@@ -1167,7 +1175,7 @@ function line(t, text, size, colour)
 }
 function rows()
 {
-   var list = emptyList(LIST_Y, found.length, all.length > 0 ? "Nothing here has that name." : "No folders or .ydk files here.");
+   var list = emptyList(LIST_Y, found.length, all.length > 0 ? tr("Nothing here has that name.") : tr("No folders or .ydk files here."));
    var left = saving ? 0 : 22;
    for(var i = 0; i < ROWS && first + i < found.length; i++)
    {
@@ -1195,7 +1203,7 @@ function rows()
    var folder = typed || typedLink == "" && found[picked].dir;
    var several = !saving && tickCount > 1;
    boxes();
-   sheet.button0.setLabel(several ? "Import " + tickCount + " decks" : folder ? "Open" : saving ? "Save" : "Import");
+   sheet.button0.setLabel(several ? tr("Import {0} decks", tickCount) : folder ? tr("Open") : saving ? tr("Save") : tr("Import"));
    sheet.button0.setUsable(several || folder || (saving ? sheet.name.text.length > 0 : typedLink != "" || found[picked] != undefined));
 }
 // A folder opens at once; a deck is looked at first, and pressed again it is the one.
@@ -1241,7 +1249,7 @@ function icon(c, dir)
 // ---- The launcher's answers.
 function exported(text)
 {
-   note("Export", text, [{label: "OK", act: closed}]);
+   note(tr("Export"), text, [{label: tr("OK"), act: closed}]);
 }
 screen.answer = function(what, kind, extra, text)
 {
@@ -1284,7 +1292,7 @@ function answered(what, kind, extra, text)
       }
       else if(wanted && kind == "no")
       {
-         note("Problems", text, [{label: "OK", act: closed}], "red");
+         note(tr("Problems"), text, [{label: tr("OK"), act: closed}], "red");
       }
    }
    else if(what == "preview" && asked == "preview")
@@ -1302,7 +1310,8 @@ function answered(what, kind, extra, text)
          return undefined;
       }
       var p = text.split("\n");
-      tell(kind == "no" ? "" : p[0] == "" && typedLink != "" ? "A deck link." : p[0], kind == "no" ? "" : p[1], kind == "no" ? text : p[2]);
+      var can = p[2].split("\t");
+      tell(kind == "no" ? "" : p[0] == "" && typedLink != "" ? tr("A deck link.") : p[0], kind == "no" ? "" : p[1], kind == "no" ? text : can[1], can[0] == "1");
       sheet.button0.setUsable(kind != "no");
    }
    else if(what == "files" && kind == "no" && sheet.path != undefined)
@@ -1314,7 +1323,7 @@ function answered(what, kind, extra, text)
    else if(kind == "no")
    {
       GD.call("playSE", ["SE_CANCEL"]);
-      note(what == "export" ? "Export" : "Import", text, [{label: "OK", act: closed}], "red");
+      note(what == "export" ? tr("Export") : tr("Import"), text, [{label: tr("OK"), act: closed}], "red");
    }
    else if(what == "files")
    {
@@ -1322,10 +1331,10 @@ function answered(what, kind, extra, text)
    }
    else if(what == "export" && kind == "exists")
    {
-      note("Export", "The folder already has another deck called \"" + extra + "\".", [
-         {label: "Keep both", act: function() { save("new"); }},
-         {label: "Replace", act: function() { save("yes"); }},
-         {label: "Cancel", act: closed}], "yellow");
+      note(tr("Export"), tr("The folder already has another deck called \"{0}\".", extra), [
+         {label: tr("Keep both"), act: function() { save("new"); }},
+         {label: tr("Replace"), act: function() { save("yes"); }},
+         {label: tr("Cancel"), act: closed}], "yellow");
    }
    else if(what == "export")
    {
