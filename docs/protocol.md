@@ -938,6 +938,8 @@ chat's `gift` command, and a screen the connection DLL adds to Player Informatio
   (why not) or `?` (the question to confirm). With `check=0` the present is sent: `=` and what went, or `!`. A send with an
   `id` already answered gets the same answer and moves nothing (the last 256 are kept, in memory).
 
+Both answer in the player's language (the login's `lang`); a search finds a card by its English name too.
+
 Both players, the D-Mail and the audit row (`player-present`) are saved in one step or not at all. The receiver then gets
 `0x2581` (mail, from the sender), `0x2774` (their present window opens at their next return to the map, or sign-in), the
 trunk (9000), their BP and a chat line; BP alone opens no window. Refused: linked accounts (while `linked-accounts` is
@@ -3345,7 +3347,9 @@ reused:
 
 **The tag duel lobby** (`front/tag_lobby.rs`, `tools/mod/tag-lobby.h`, `flash/tag-hall` and `flash/tag-team`; **ours**, live
 2026-12-24 with four headless clients at both frame sizes). Message `REVIVAL_TAG` `0x7A19`, both ways, with one text field `tag`: lines
-of `|`-separated words, names cleaned of both separators. The room is the same as the chat command's.
+of `|`-separated words, names cleaned of both separators. The room is the same as the chat command's. `TEXT` is in the
+reader's language (their login's `0x1F48 lang`); names of computers stay English on the wire, and the movies show the game's
+own text `0x5208 + 2·slot`.
 
 | Asked | Meaning |
 | --- | --- |

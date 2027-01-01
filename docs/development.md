@@ -367,6 +367,27 @@ the [working guide](https://github.com/usersina/yo3-revival/blob/main/AGENTS.md#
 | Reverse-engineering helpers (`tools/re/`, GhidraMCP) | The client binary: handlers, fields read, disassembly with log strings | Locating what a screen sends and reads | Runtime state |
 | Session logs and diagnostic ZIPs (Desktop) | A player's server, game and engine output | Bug reports from players | Only what was logged at the time |
 
+## Our windows' words
+
+The game comes in seven languages, and the windows we add speak the one it plays in. Every sentence they show is a row of
+`crates/yo3-proto/src/words.txt`: the English text, which is its key in the code, and the other six below it.
+
+| Where | How a text is written |
+| --- | --- |
+| A Flash movie | `#include "shared/words.as"` and `tr("Fill {0} seats", n)`; `make-flash.py` puts the movie's rows into it. The DLL says the language first (`yo3_say_in`) |
+| The connection DLL | `yo3_tr("…")`, and `yo3_fill` for `{0}` and `{1}`; run `tools/mod/words.py` after adding one (it makes `words.h`) |
+| The launcher, the server | `said!("…", x)` gives a `Said`, which becomes text with `.in_lang(lang)` once it is known who reads it (`Hub::lang_of`); printed plainly it is English |
+
+- A new text: write it in the code, add its row, then `tools/mod/words.py`, `make-flash.py`, `task build:mod` and the
+  launcher's build. `tools/mod/test_words.py` names a text without a row, and a row nobody shows.
+- To correct a translation, change its line in `words.txt` and do the same.
+- A name that goes into a sentence can be several ("A, B and C"): word the row so that it is right for one and for many.
+- German and French run a third longer than English. `fitLine` (`shared/dialog.as`) makes one line smaller to fit; look at
+  the window anyway: `YO3_GAME_LANG=2 tools/client/vclient.sh start` plays in German whatever the game's options say (0
+  Japanese, 1 English, 2 German, 3 French, 4 Italian, 5 Spanish, 6 Korean). Japanese needs the font MS Gothic and Korean
+  Dotum, or the game plays in English; under Wine a font replacement in the client's own prefix does
+  (`HKCU\Software\Wine\Fonts\Replacements`).
+
 ## Hooking a game system: lessons from the tag duels (#97)
 
 The tag duels' cut-ins took a day of crashes that a map of the client would have avoided. Before changing how a game

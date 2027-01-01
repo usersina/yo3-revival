@@ -13,6 +13,15 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **The windows we added speak your game's language.** Import, Export and Problems, the tag duel list and lobby, Send a
+  Present, deleting a player, the map's notes and Enemy Controller's pad are in Japanese, German, French, Italian, Spanish
+  and Korean. Two people in one lobby each read it in their own. The translations are by a machine: tell us when one
+  sounds wrong. Chat commands are still in English.
+- In the tag duel lobby, computer players have the name your game's language gives them.
+- The chain question's hint is no longer cut short in German.
+
 ## v0.1.89 (2027-01-01)
 
 - **Import and Export:** after typing a folder that doesn't exist, a folder in the list opens again when you press it.
