@@ -29,6 +29,7 @@ JOEY, KAIBA, MAI, PEGASUS = (400, 243), (400, 203), (400, 283), (400, 363)  # th
 TALK, YES, DECK_OK = (315, 200), (270, 277), (393, 533)
 ROCK, FIRST, PILE = (350, 470), (510, 293), (930, 385)
 END_PHASE, NEXT = (797, 240), (600, 513)
+EMPTY_ZONE = (420, 300)
 PLAYER = 'TestPlayer1'
 
 
@@ -149,7 +150,9 @@ class Rounds:
         time.sleep(3)
         self.client('shot', f'rounds-{name}-duel')
         admin(self.client.folder, 'dev', PLAYER, 'lp 0 opp')
-        self.wait("the opponents' LP at 0", lambda s: called(s, 'setLp(1, 0)', self.since()), 240)
+        self.wait("the opponents' LP at 0", lambda s: called(s, 'setLp(1, 0)', self.since()), 240,
+                  # The server takes the command between two questions: "Activate the effect of a card?" is passed.
+                  lambda s: self.client('rclick', *EMPTY_ZONE))
         self.step(f'{name}: won, then Next')
         self.wait('the result', lambda s: called(s, f'"{PLAYER}", 0, 1', self.since()), 90, lambda s: self.click(END_PHASE))
         time.sleep(3)

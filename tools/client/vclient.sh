@@ -11,7 +11,7 @@
 #   tools/client/vclient.sh start-stock    open the original executable using its installed automatic loader
 #   tools/client/vclient.sh login [SLOT]    title -> ONLINE -> player SLOT (0-3, default 0); `login select` stops at Select Player
 #   tools/client/vclient.sh shot NAME       screenshot the game window -> logs/shots/NAME.png
-#   tools/client/vclient.sh click X Y [N]   left click at game coordinates (1024x768, mapped into a larger window;
+#   tools/client/vclient.sh click X Y [N]   left click (rclick: right) at game coordinates (1024x768, mapped into a larger window;
 #                                           a 1024x600 window takes its own frame's coordinates), N times, 0.12 s apart
 #   tools/client/vclient.sh hover X Y       move the pointer there without clicking (a card's large picture, a tooltip)
 #   tools/client/vclient.sh key KEY...      xdotool key names, e.g. Return Escape
@@ -174,11 +174,11 @@ case "${1:-}" in
     W="$(need_win)"; xy="$(window_xy "$W" "$2" "$3")"
     xdotool windowraise "$W" 2>/dev/null || true
     xdotool mousemove --window "$W" "${xy% *}" "${xy#* }" ;;
-  click)
+  click|rclick)
     W="$(need_win)"; xy="$(window_xy "$W" "$2" "$3")"
     # Raised first: with several games on one display (no window manager) the pointer reaches the top one.
     xdotool windowraise "$W" 2>/dev/null || true
-    xdotool mousemove --window "$W" "${xy% *}" "${xy#* }"; sleep 0.15; xdotool click --repeat "${4:-1}" --delay 120 1 ;;
+    xdotool mousemove --window "$W" "${xy% *}" "${xy#* }"; sleep 0.15; xdotool click --repeat "${4:-1}" --delay 120 "$([ "$1" = rclick ] && echo 3 || echo 1)" ;;
   prefix)
     [ -n "${WINEPREFIX:-}" ] || { echo "the default instance uses ~/.wine itself" >&2; exit 2; }
     if [ ! -d "$WINEPREFIX" ]; then

@@ -248,7 +248,7 @@ tools/client/vclient.sh npc [--second]             # from the map into a duel ag
 tools/client/vclient.sh duel                       # the duel by card name (hands, field, Graveyard) and the question asked now with each
                                                    # choice by name, from the scratch server's log (--duel-check)
 tools/client/vclient.sh shot NAME                  # logs/b/shots/NAME.png, then view it
-tools/client/vclient.sh click X Y                  # also: hover X Y (a card's large picture), key KEY, type TEXT, pixel X Y
+tools/client/vclient.sh click X Y                  # also: rclick X Y (right), hover X Y (a card's large picture), key KEY, type TEXT, pixel X Y
 tools/client/vclient.sh stop                       # only your own instance; also clears its crashed client
 YO3_MOD_BUILD=tools/mod/build-ci tools/client/vclient.sh start     # with the DLL as the release builds it (tools/mod/build-ci.sh first):
                                                    # a crash can need that compiler (v0.1.85's did)
