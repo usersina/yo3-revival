@@ -33,7 +33,7 @@ SLOTS = [(0x51bf90, 'npc_block_load', 'npc-duel-log.h'), (0x4b6fb0, 'present_acc
          (0x43f190, 'desk_editor_accept', 'deck-desk.h'), (0x4636d0, 'desk_accept', 'deck-desk.h'),
          (0x4fee70, 'tag_slide_manager_event', 'tag-slide.h'), (0x4e2b90, 'tag_start_avatar_hook', 'tag-duel.h'),
          (0x4e3d00, 'tag_start_npc_hook', 'tag-duel.h'), (0x497760, 'card_search_filter_test', 'card-search.h'),
-         (0x4358f0, 'chat_event', 'chat-lobby.h'),
+         (0x4358f0, 'chat_event', 'chat-lobby.h'), (0x522a50, 'tag_janken_pop', 'tag-hall.h'),
          (0x435710, 'chat_reset', 'chat-lobby.h'), (0x515a30, 'duel_observer_update', 'duel-observer.h')]
 
 # What the sources call through a vtable: the variable (in a file, or anywhere) and its class's vtable (tools/re/rtti.py). The

@@ -1094,7 +1094,12 @@ What the lobby (`tools/mod/tag-lobby.h`, `tag-hall.h`, #97) uses of the client; 
   scene alike (0.4 to 1.9 s, live 2026-12-26): a duel tells its partners' avatars by `0x5FA`, and each duel scene update looks whether
   one is there and then shows the side's last `0x5F2` again.
 - **The janken's countdown.** `Janken.selectJanken` and `selectFirst` are called in a replay of the janken too, at 0 seconds, with the
-  result right after; the DLL shows a waiting partner's countdown only for a choice still open after 1.2 s.
+  result right after; with a server before the live janken the DLL shows a waiting partner's countdown only for a choice still open after 1.2 s.
+- **A partner's janken, live.** JankenScene pops its commands at `0x518517` (`0x522A50`, thiscall: the command's place, the engine), and the DLL
+  reads 1500's param1 there: 1 is a screen that only watches. `duel_janken.swf`'s frames: 27–29 the hands to choose (`selectJanken`),
+  30 a hand thrown, 40 `resolveJanken`, 95–102 `beginFirst`, whose bubble at depth 29 (frame 102, no name) is the opponent thinking. Our movie
+  `flash/janken-watch` shadows the cards' mouse handlers (`CardEffect`, `myHand.card0`–`2`) and dims `myHand` as a whole: a property set on one
+  card stops its timeline animation, and the cards never came in (live 2027-01-01).
 - **The chat's tabs by name.** `_root.tabParamArray[i]` is tab `i`'s bit in ChatWindow's mask (2 the Opponent tab), its label
   `_root.win.tab.tab_0<i>.tabName`: "Opponents" in a duel against two.
 - **Hover under another movie.** A movie gets no mouse moves while the pointer is on one above it, so a hover would stay lit: the DLL

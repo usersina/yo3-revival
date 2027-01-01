@@ -326,7 +326,7 @@ impl Table {
         if !self.began {
             self.begin();
         } else if !self.ordered && speaking {
-            // The partner's screen never opened the janken: the computer finishes it for the team.
+            // The partner's screen only watches the janken: the computer finishes it for the team.
             match self.picker {
                 Some(p) if p == t => self.order(t, crate::duel::FIRST),
                 None if self.hands[t].is_none() => { let hand = self.any_hand(); self.throw(t, hand) }

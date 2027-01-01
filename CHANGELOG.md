@@ -15,6 +15,8 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Tag duels: your partner watches rock-paper-scissors live.** They see each throw as it happens, draws too, and who chooses
+  who goes first, with the same countdown. Before, they waited and got it all at once at the end.
 - **Deleting a player in the game asks you to type their name**, not a password. Started from YO3 Revival, the game had no
   password to compare with: your real one was refused and an empty box accepted.
 

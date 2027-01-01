@@ -307,16 +307,33 @@ static void tag_janken_strips(void *movie) {
         tag_janken_partner(movie,(unsigned)side,loaded?url:NULL,tag_who.name[other]);
     }
 }
-/* The team's leader plays the janken for both: a partner's game gets it only when it is over, so theirs says what goes
- * on until then. The countdown is hidden but for a choice of its own (a leader who is gone). What the leaders played is
- * shown as a choice too, at 0 seconds, but its result follows at once: only a choice still open after a moment has it. */
+/* The team's leader plays the janken for both, and a partner's screen shows it as it happens: 1500's first parameter,
+ * which the game doesn't read, is 1 there (crates/yo3-server/src/table/janken.rs). The line over the cards says whose move
+ * it is, and our movie (flash/janken-watch) makes the three hands something to look at. A server before that sent a
+ * partner the whole janken once it was over: a choice at 0 seconds with its result right after, so the countdown shows only
+ * for a choice still open after a moment. */
 static DWORD tag_janken_choosing;     /* when a choice opened on a waiting partner's screen, 0 none */
 static int tag_janken_watching;       /* this screen is such a partner's */
+static int tag_janken_live;           /* and it sees the janken as it happens (1500 said so) */
+static int tag_janken_draws, tag_janken_won;
+typedef void *(__attribute__((thiscall)) *TagJankenPop)(void *out,void *engine);
+/* JankenScene's pop of its next command (0x518517 -> 0x522A50): {id, _, param1..4}, id 0 when there is none. */
+static void *__attribute__((thiscall,force_align_arg_pointer)) tag_janken_pop(void *out,void *engine) {
+    void *got=((TagJankenPop)(uintptr_t)game_address(0x522a50))(out,engine);
+    const int *command=out;
+    if(command[0]==1500) { tag_janken_live=command[2]==1; tag_janken_draws=0; tag_janken_won=0; }
+    return got;
+}
+static int card_patch_call(uintptr_t preferred,uintptr_t target,void *replacement); /* card-profile.h */
 static void tag_janken_clock(void *movie, int on) { gfx_set(movie,"_root.timeCounter._visible",gfx_bool(on)); }
-static void tag_janken_wait(void *movie, int on) {
-    if(on==(tag_janken_waiting==movie)) return;
-    tag_janken_waiting=on?movie:NULL;
-    if(on) {
+/* The line over the cards: `words` may hold HTML; NULL takes it away. */
+static void tag_janken_say(void *movie, const char *words) {
+    if(!words) {
+        if(tag_janken_waiting==movie) gfx_set(movie,"_root.yo3Wait._visible",gfx_bool(0));
+        tag_janken_waiting=NULL;
+        return;
+    }
+    if(tag_janken_waiting!=movie) {
         GfxValue field[6]={gfx_text("yo3Wait"),gfx_num(950),gfx_num(262),gfx_num(300),gfx_num(500),gfx_num(64)};
         gfx_invoke(movie,"_root.createTextField",field,6);
         gfx_set(movie,"_root.yo3Wait.html",gfx_bool(1));
@@ -324,11 +341,59 @@ static void tag_janken_wait(void *movie, int on) {
         gfx_set(movie,"_root.yo3Wait.wordWrap",gfx_bool(1));
         gfx_set(movie,"_root.yo3Wait.embedFonts",gfx_bool(1));
         gfx_set(movie,"_root.yo3Wait.selectable",gfx_bool(0));
-        gfx_set(movie,"_root.yo3Wait.htmlText",gfx_text("<p align=\"center\"><font face=\"$DefaultFont\" size=\"18\" color=\"#FFFFFF\">"
-            "Your team's leader plays rock-paper-scissors<br>for both of you...</font></p>"));
-        tag_log("[YO3 MOD] tag: waiting for the leader's janken\r\n");
+        tag_janken_waiting=movie;
     }
-    gfx_set(movie,"_root.yo3Wait._visible",gfx_bool(on));
+    char html[700];
+    snprintf(html,sizeof html,"<p align=\"center\"><font face=\"$DefaultFont\" size=\"18\" color=\"#FFFFFF\">%s</font></p>",words);
+    gfx_set(movie,"_root.yo3Wait.htmlText",gfx_text(html));
+    gfx_set(movie,"_root.yo3Wait._visible",gfx_bool(1));
+}
+/* The name of team `side`'s leader (0 yours) for the line, its markup characters escaped. */
+static const char *tag_janken_leader(int side) {
+    static char out[400]; size_t n=0;
+    for(const char *c=tag_who.name[side*2]; *c && n+6<sizeof out; ++c) {
+        const char *rep=*c=='&'?"&amp;":*c=='<'?"&lt;":*c=='>'?"&gt;":NULL;
+        if(rep) { memcpy(out+n,rep,strlen(rep)); n+=strlen(rep); } else out[n++]=*c;
+    }
+    out[n]=0;
+    return n?out:side?"Their leader":"Your partner";
+}
+static void tag_janken_movie_load(void *movie) {
+    static char path[MAX_PATH*2+64]; static int tried;
+    const char *file=card_tags_file("janken-watch",yo3_janken_watch_swf,sizeof yo3_janken_watch_swf,path,sizeof path,&tried);
+    if(!file) return;
+    GfxValue make[2]={gfx_text("yo3JankenWatch"),gfx_num(951)},load[1]={gfx_text(file)};
+    gfx_invoke(movie,"_root.createEmptyMovieClip",make,2);
+    gfx_invoke(movie,"_root.yo3JankenWatch.loadMovie",load,1);
+}
+/* The game called the janken's Flash `method` on a partner's screen. */
+static void tag_janken_watch(void *movie, const char *method, const void *args, unsigned count) {
+    char words[520];
+    int select=!strcmp(method,"Janken.selectJanken"), first=!strcmp(method,"Janken.beginFirst");
+    if(!tag_janken_live) {
+        tag_janken_say(movie,NULL);
+        tag_janken_choosing=select || !strcmp(method,"Janken.selectFirst")?GetTickCount()|1:0;
+        tag_janken_clock(movie,0);
+        return;
+    }
+    if(!strcmp(method,"Janken.beginJanken")) {
+        gfx_set(movie,"_root.yo3Watching",gfx_num(1));
+        tag_log("[YO3 MOD] tag: watching the leaders' janken\r\n");
+    } else if(select) {
+        snprintf(words,sizeof words,tag_janken_draws?"A draw! %s picks again for your team...":"%s picks a hand for your team...",tag_janken_leader(0));
+        tag_janken_say(movie,words);
+    } else if(!strcmp(method,"Janken.resolveJanken")) {
+        const char *result=count>=4?yo3_gfx_string((const Yo3Gfx *)((const GfxValue *)args+3)):NULL;
+        tag_janken_won=result && !strcmp(result,"win");
+        gfx_set(movie,"_root.yo3Ours",gfx_num(tag_janken_won));
+        ++tag_janken_draws;
+        tag_janken_say(movie,NULL);
+    } else if(first) {
+        snprintf(words,sizeof words,"%s chooses who goes first...",tag_janken_leader(!tag_janken_won));
+        tag_janken_say(movie,words);
+        gfx_set(movie,"_root.yo3Wait._y",gfx_num(425)); /* under FIRST TO GO and SECOND TO GO, which stand where the line was */
+    } else tag_janken_say(movie,NULL);
+    tag_janken_clock(movie,select || first);
 }
 /* The duel's intro (duel_versus.swf, its data the answer to its requestData) and its result (duel_result.swf) name both
  * of a team, where the one they name is of it. */
@@ -458,16 +523,15 @@ static void tag_hall_after_invoke(void *movie,const char *name,const void *args,
     /* The janken, before the duel's intro cut-ins: the talk is over. */
     if(method && !strcmp(method,"Janken.beginScene")) tag_partner_end();
     /* A replay's janken comes first in its log, before the duel says who the partners are: no strips there. */
-    if(method && !strcmp(method,"Janken.beginScene")) { tag_who_take(); npc_chat_two=NULL; tag_janken_watching=0; tag_janken_choosing=0; if(tag_who_known) tag_janken_movie=movie; }
+    if(method && !strcmp(method,"Janken.beginScene")) { tag_who_take(); npc_chat_two=NULL; tag_janken_watching=0; tag_janken_live=0; tag_janken_choosing=0; if(tag_who_known) tag_janken_movie=movie; }
     if(method && !strcmp(method,"Janken.endScene")) tag_janken_movie=NULL;
     if(method && !strncmp(method,"Janken.",7) && tag_who_known) {
-        if(!strcmp(method,"Janken.beginScene") && tag_who.you==1 && !tag_who.npc[0]) { tag_janken_wait(movie,1); tag_janken_clock(movie,0); tag_janken_watching=1; }
-        else if(strcmp(method,"Janken.beginScene") && strcmp(method,"Janken.showOpponent")) tag_janken_wait(movie,0);
-        if(tag_janken_watching) {
-            int choice=!strcmp(method,"Janken.selectJanken") || !strcmp(method,"Janken.selectFirst");
-            tag_janken_choosing=choice?GetTickCount()|1:0;
+        if(!strcmp(method,"Janken.beginScene") && tag_who.you==1 && !tag_who.npc[0]) {
+            tag_janken_say(movie,"Your team's leader plays rock-paper-scissors<br>for both of you...");
             tag_janken_clock(movie,0);
-        }
+            tag_janken_watching=1;
+            tag_janken_movie_load(movie);
+        } else if(tag_janken_watching && strcmp(method,"Janken.showOpponent")) tag_janken_watch(movie,method,args,count);
     }
     if(method && !strcmp(method,"setResult") && tag_who_known) tag_result_names(movie);
     if(method && (!strcmp(method,"setCardText") || !strcmp(method,"mode_set"))) tag_info_movie=movie;
@@ -971,6 +1035,7 @@ static int tag_hall_install(void) {
     tag_cutin_install();
     tag_menu_install();
     tag_deck_install();
+    if(!card_patch_call(0x518517,0x522a50,(void *)tag_janken_pop)) tag_log("[YO3 MOD] tag: unknown janken; a partner's screen can't tell it only watches\r\n");
     return 1;
 }
 #endif

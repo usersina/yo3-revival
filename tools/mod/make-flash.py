@@ -43,6 +43,8 @@ flash-movies.h:
                the DLL
   delete-name  Select Player's Delete asking for the player's name instead of the password (tools/mod/delete-name.h),
                carried by the DLL
+  janken-watch a tag duel partner's janken: the leaders' throws live, its own hands only to look at (tools/mod/tag-hall.h),
+               carried by the DLL
 
 Usage:
   make-flash.py [NAME...]  compile every movie (or the NAMEs) (needs ffdec: JPEXS Free Flash Decompiler, -importScript) and write the
@@ -79,7 +81,8 @@ MOVIES = [("tag-hall", "yo3_tag_hall_swf"), ("tag-team", None), ("kaiba-tag", No
           ("controller-pad", "yo3_controller_pad_swf"), ("name-search", "yo3_name_search_swf"),
           ("destiny-draw", "yo3_destiny_draw_swf"), ("present-send", "yo3_present_send_swf"),
           ("tag-think", "yo3_tag_think_swf"), ("deck-desk", "yo3_deck_desk_swf"),
-          ("delete-name", "yo3_delete_name_swf")]
+          ("delete-name", "yo3_delete_name_swf"),
+          ("janken-watch", "yo3_janken_watch_swf")]
 
 
 def tag(code, body):

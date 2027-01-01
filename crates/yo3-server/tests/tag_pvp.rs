@@ -142,8 +142,9 @@ fn the_janken_waits_for_all_four_and_is_the_leaders() {
     for (s, deck) in plain_decks().into_iter().enumerate().take(3) { sit(&mut four, s, deck); }
     assert!((0..3).all(|s| commands(&four.sent(s)).is_empty()), "one is missing");
     sit(&mut four, 3, plain_decks()[3].clone());
-    for (s, asked) in [(0, true), (1, false), (2, true), (3, false)] {
-        assert_eq!(commands(&four.sent(s)) == [(1500, [0; 4])], asked, "seat {s}");
+    // 1500's first parameter, which the game doesn't read (0x518D80), tells a partner's screen that it only watches.
+    for (s, watches) in [(0, 0), (1, 1), (2, 0), (3, 1)] {
+        assert_eq!(commands(&four.sent(s)), [(1500, [watches, 0, 0, 0])], "seat {s}");
     }
     // A partner's hand is no hand.
     four.hand(1, 0);
@@ -152,20 +153,56 @@ fn the_janken_waits_for_all_four_and_is_the_leaders() {
     let theirs = four.hand(2, 1);
     assert_eq!(commands(&theirs), [(1501, [2, 0, 1, 0]), (1502, [0; 4])]);
     assert_eq!(commands(&four.sent(0)), [(1501, [1, 1, 0, 0]), (1502, [1, 0, 0, 0])]);
+    assert_eq!(commands(&four.sent(1)), [(1501, [1, 1, 0, 0]), (1502, [0; 4])]);
+    assert_eq!(commands(&four.sent(3)), [(1501, [2, 0, 1, 0]), (1502, [0; 4])]);
     four.choose(1, 1);
     assert!(four.silent(), "only the winner picks the order");
 }
 
 #[test]
-fn the_partners_screens_play_the_leaders_janken_once_the_order_is_known() {
+fn the_partners_watch_every_throw_of_the_leaders_janken_as_it_happens() {
     let Some(world) = plain_world(true) else { return };
     let mut four = seated(world, plain_decks(), 5);
-    janken(&mut four, 1);
-    for (s, seen) in [(1, [1, 1, 0, 0]), (3, [2, 0, 1, 0])] {
-        let sent = commands(&four.sent(s));
-        assert_eq!(sent[..3], [(1500, [0; 4]), (1501, seen), (1502, [0; 4])], "seat {s}");
-        assert_eq!(sent[3], (1503, [if s == 1 { 1 } else { 2 }, 0, 0, 0]));
+    for s in 0..4 { four.sent(s); }
+    // A hand alone says nothing, to anyone.
+    four.table.handle(0, ClientRequest::Hand(2));
+    assert!(four.silent());
+    // A draw, from each team's side; each scene asks again by itself (0x518F50).
+    four.table.handle(2, ClientRequest::Hand(2));
+    for s in 0..4 { assert_eq!(commands(&four.sent(s)), [(1501, [0, 2, 2, 0])], "seat {s}"); }
+    // A decisive throw: only the winner's own screen chooses the order.
+    four.table.handle(0, ClientRequest::Hand(0));
+    four.table.handle(2, ClientRequest::Hand(1));
+    for (s, seen, chooses) in [(0, [1, 1, 0, 0], 1), (1, [1, 1, 0, 0], 0), (2, [2, 0, 1, 0], 0), (3, [2, 0, 1, 0], 0)] {
+        assert_eq!(commands(&four.sent(s)), [(1501, seen), (1502, [chooses, 0, 0, 0])], "seat {s}");
     }
+    // A watching screen's hand or choice counts for nothing.
+    four.table.handle(1, ClientRequest::Order(2));
+    four.table.handle(3, ClientRequest::Hand(0));
+    assert!(four.silent());
+    four.table.handle(0, ClientRequest::Order(1));
+    for (s, order) in [(0, 1), (1, 1), (2, 2), (3, 2)] {
+        let sent = commands(&four.sent(s));
+        assert_eq!(sent[0], (1503, [order, 0, 0, 0]), "seat {s}");
+        assert!(sent[1..].iter().all(|(id, _)| !(1500..=1503).contains(id)), "the janken once: seat {s}");
+    }
+}
+
+#[test]
+fn a_partner_keeps_watching_when_its_leader_leaves_at_the_janken() {
+    let Some(world) = plain_world(true) else { return };
+    let mut four = seated(world, plain_decks(), 13);
+    for s in 0..4 { four.sent(s); }
+    four.table.leave(0);
+    for hand in [0, 1, 2, 0, 1, 2, 0, 1, 2] {
+        if four.table.waiting().is_some() { break }
+        four.table.handle(2, ClientRequest::Hand(hand));
+        four.table.handle(2, ClientRequest::Order(1));
+    }
+    let count = |sent: &[(u32, [u32; 4])], id| sent.iter().filter(|(i, _)| *i == id).count();
+    let (mine, theirs) = (commands(&four.sent(1)), commands(&four.sent(2)));
+    assert_eq!(count(&mine, 1501), count(&theirs, 1501), "every round");
+    assert_eq!([1500, 1502, 1503].map(|id| count(&mine, id)), [0, 1, 1]);
 }
 
 #[test]

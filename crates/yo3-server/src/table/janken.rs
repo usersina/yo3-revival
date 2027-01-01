@@ -13,10 +13,9 @@ fn judge(mine: u32, theirs: u32) -> u32 {
     if theirs == mine { 0 } else if theirs == (mine + 1) % 3 { 1 } else { 2 }
 }
 
-/// A decisive janken {result, the opponent's hand, own hand} as the other side saw it.
-fn seen_from_across(seen: [u32; 3]) -> [u32; 3] {
-    crate::duel::janken_of(seen, false)
-}
+/// `JANKEN_BEGIN`'s first parameter on a screen that only watches: the game doesn't read it (`0x518D80`), the connection
+/// DLL does (tools/mod/tag-hall.h).
+const WATCHES: u32 = 1;
 
 impl Table {
     /// The janken, once everyone who is coming has.
@@ -24,8 +23,15 @@ impl Table {
         if self.began || self.over || self.awaits_someone() { return }
         self.began = true;
         self.speakers = [0, 1].map(|t| [t * 2, t * 2 + 1].into_iter().find(|&s| self.here(s)));
-        for s in self.speakers.into_iter().flatten() { self.out[s].push(command(cmd::JANKEN_BEGIN, [0; 4])); }
+        for s in (0..4).filter(|&s| self.here(s)).collect::<Vec<_>>() {
+            self.out[s].push(command(cmd::JANKEN_BEGIN, [if self.watches_janken(s) { WATCHES } else { 0 }, 0, 0, 0]));
+        }
         self.ask_hands();
+    }
+
+    /// A partner's screen: it plays the leaders' janken as it happens, and its own hands count for nothing.
+    fn watches_janken(&self, seat: usize) -> bool {
+        self.speakers[team(seat)] != Some(seat)
     }
 
     /// A round of the janken: the first after `JANKEN_BEGIN`; after a draw each screen asks again by itself.
@@ -36,10 +42,10 @@ impl Table {
         }
     }
 
-    /// Both speakers' screens count down from now, where this duel has countdowns: when the server decides instead.
+    /// Every screen counts down from now, where this duel has countdowns: when the server decides instead.
     fn countdown(&mut self) -> Option<Instant> {
         if !self.rules.countdowns { return None }
-        for s in self.speakers.into_iter().flatten() { self.out[s].push(crate::clock::countdown(JANKEN_TIME.as_secs() as u32)); }
+        for s in (0..4).filter(|&s| self.here(s)).collect::<Vec<_>>() { self.out[s].push(crate::clock::countdown(JANKEN_TIME.as_secs() as u32)); }
         Some(Instant::now() + JANKEN_TIME + DECIDE_GRACE)
     }
 
@@ -47,7 +53,7 @@ impl Table {
         (crate::duel::next(&mut self.rng) % 3) as u32
     }
 
-    /// A speaker's janken hand; with both in, the result to both, and the winner's turn-order choice.
+    /// A speaker's janken hand; with both in, the result to all, and the winner's turn-order choice.
     pub(super) fn hand(&mut self, seat: usize, hand: u32) {
         if self.speakers[team(seat)] == Some(seat) { self.throw(team(seat), hand) }
     }
@@ -61,7 +67,7 @@ impl Table {
         }
     }
 
-    /// Both hands of a round are in: the result to both, and whether it ended the janken (the winner picks the order; the
+    /// Both hands of a round are in: the result to every screen, a partner's as its leader sees it, and whether it ended the janken (the winner picks the order; the
     /// computer goes first).
     fn resolve(&mut self, h0: u32, h1: u32) -> bool {
         self.hands = [None; 2];
@@ -70,9 +76,11 @@ impl Table {
         for (t, (mine, theirs)) in [(h0, h1), (h1, h0)].into_iter().enumerate() {
             let result = judge(mine, theirs);
             if result == 1 { self.picker = Some(t) }
-            let Some(s) = self.speakers[t] else { continue };
-            self.out[s].push(command(cmd::JANKEN_RESOLVE, [result, theirs, mine, 0]));
-            if result != 0 { self.out[s].push(command(cmd::FIRST_BEGIN, [u32::from(result == 1), 0, 0, 0])); }
+            for s in [t * 2, t * 2 + 1].into_iter().filter(|&s| self.here(s)).collect::<Vec<_>>() {
+                self.out[s].push(command(cmd::JANKEN_RESOLVE, [result, theirs, mine, 0]));
+                let chooses = result == 1 && !self.watches_janken(s);
+                if result != 0 { self.out[s].push(command(cmd::FIRST_BEGIN, [u32::from(chooses), 0, 0, 0])); }
+            }
         }
         let Some(winner) = self.picker else {
             // The scene shows both hands for a moment and asks again with no word, and without a countdown (its clock at
@@ -105,15 +113,6 @@ impl Table {
         let first = self.replay_first().unwrap_or(if choice == SECOND { 1 - t } else { t });
         for s in 0..4 {
             if !self.here(s) { continue }
-            // A partner's screen, which waited, plays the leaders' janken as a spectator's does.
-            if self.speakers[team(s)] != Some(s) {
-                let [result, theirs, mine] = if team(s) == 0 { self.janken } else { seen_from_across(self.janken) };
-                self.out[s].extend([
-                    command(cmd::JANKEN_BEGIN, [0; 4]),
-                    command(cmd::JANKEN_RESOLVE, [result, theirs, mine, 0]),
-                    command(cmd::FIRST_BEGIN, [0; 4]),
-                ]);
-            }
             self.out[s].push(command(cmd::FIRST_RESOLVE, [if team(s) == first { FIRST } else { SECOND }, 0, 0, 0]));
         }
         self.open(first);
