@@ -271,20 +271,12 @@ pub fn note_agreed(folder: &Path, body: &str) {
 pub fn safe_name(name: &str) -> bool { yo3_proto::deck_name::fits_a_file(name) }
 
 /// A deck of the server's list (`/web/decks`) as the game's own file, with the fields the game writes.
-fn deck_file(name: &str, deck: &serde_json::Value) -> Vec<u8> {
+pub fn deck_file(name: &str, deck: &serde_json::Value) -> Vec<u8> {
     let protector = deck["protector"].as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
     let message = Message::deck().with("deck_name", Value::text(name)).with("discription", Value::text(""))
         .with("card_protector", Value::U32(protector)).with("main", Value::u16_be_array(&server_rows(deck, "main")))
         .with("extra", Value::u16_be_array(&server_rows(deck, "extra"))).with("side", Value::u16_be_array(&server_rows(deck, "side")));
     frame(&message.encode())
-}
-
-/// The game's file of `player`'s deck `name`, from the server's list `body`.
-pub fn one_file(body: &str, player: &str, name: &str) -> Option<Vec<u8>> {
-    let json: serde_json::Value = serde_json::from_str(body).ok()?;
-    let player = json["players"].as_array()?.iter().find(|p| p["name"] == player)?;
-    let deck = player["decks"].as_array()?.iter().find(|d| d["name"] == name)?;
-    Some(deck_file(name, deck))
 }
 
 /// Writes, in `folder` (the game's `Yu-Gi-Oh! ONLINE 3` folder), each deck the server keeps (`body`, `/web/decks`:

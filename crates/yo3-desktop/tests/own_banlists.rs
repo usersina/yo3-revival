@@ -1,27 +1,7 @@
-//! Your own banlists on your own server's stopped data folder: imported, listed, exported and deleted; and the EDOPro
-//! folder. The banlists' test needs the game's files (YO3_GAME_DIR or the default folder); skips without them.
+//! Your own banlists on your own server's stopped data folder: imported, listed, exported and deleted.
+//! Needs the game's files (YO3_GAME_DIR or the default folder); skips without them.
 use std::path::PathBuf;
 use yo3_desktop::{Backend, Settings};
-
-/// The EDOPro folder (Settings → Game): the player's choice is kept where the game's helper reads it, and taken back.
-#[test]
-fn the_edopro_folder_is_chosen_and_found_by_itself_again() {
-    let root = std::env::temp_dir().join(format!("yo3-edopro-choice-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("Mine/deck")).unwrap();
-    std::fs::create_dir_all(root.join("Plain")).unwrap();
-    let backend = Backend::new(root.join("app")).unwrap();
-    assert!(!backend.edopro().1, "nothing chosen at first");
-    let got = backend.set_edopro(Some(&root.join("Mine"))).unwrap();
-    assert_eq!((got.path, got.edopro), (root.join("Mine/deck"), true));
-    assert!(backend.edopro().1);
-    let got = backend.set_edopro(Some(&root.join("Plain"))).unwrap();
-    assert_eq!((got.path, got.edopro), (root.join("Plain"), false), "any folder works");
-    backend.set_edopro(None).unwrap();
-    backend.set_edopro(None).unwrap();
-    assert!(!backend.edopro().1);
-    let _ = std::fs::remove_dir_all(&root);
-}
 
 /// Banlists (Settings → Singleplayer → Your data, #77) on a stopped server: an EDOPro lflist.conf is kept as one of your
 /// own, listed, exported back and deleted.

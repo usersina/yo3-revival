@@ -100,7 +100,7 @@ impl Store {
             return Err(format!("You already keep {cap} banlist(s) on this server: delete one first."));
         }
         let parsed = banlists::parse(text);
-        let Some(first) = parsed.first() else { return Err("That file holds no banlist (an EDOPro lflist.conf starts a list with !Name).".into()) };
+        let Some(first) = parsed.first() else { return Err("That file holds no banlist (an lflist.conf starts a list with !Name).".into()) };
         let name = if name.trim().is_empty() { first.name.trim().to_string() } else { name.trim().to_string() };
         let count = name.chars().count();
         if !NAME_CHARS.contains(&count) || name.chars().any(char::is_control) {

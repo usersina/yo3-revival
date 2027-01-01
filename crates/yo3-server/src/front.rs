@@ -1290,6 +1290,9 @@ struct Online {
 }
 
 impl Hub {
+    /// The cards a player has lent out now, and those they borrowed.
+    pub(crate) fn rented(&self, player_id: u32) -> (Vec<u16>, Vec<u16>) { (self.rentals.lent_by(player_id), self.rentals.borrowed_by(player_id)) }
+
     pub(crate) fn manager_players(&self) -> Vec<serde_json::Value> {
         self.manager_player_states().into_iter().map(|(player_id,name,duelling)|serde_json::json!({"player_id":player_id,"name":name,"duelling":duelling})).collect()
     }
@@ -3869,7 +3872,7 @@ impl FrontSession {
         let me = self.player();
         let saved = self.directory.as_ref().and_then(|d| d.locked().player(me.player_id).cloned());
         // Lent cards are the borrower's to play until the rental ends, not the lender's too (#39).
-        let (lent, borrowed) = { let hub = self.hub(); (hub.rentals.lent_by(me.player_id), hub.rentals.borrowed_by(me.player_id)) };
+        let (lent, borrowed) = self.hub().rented(me.player_id);
         let owned = crate::trade::usable(&self.world, saved.as_ref().unwrap_or(me), &lent, &borrowed);
         // A duel that names no banlist, or one the client doesn't have, uses the one this player logged in with.
         let login = self.login_regulation.unwrap_or_else(|| self.chosen_regulation());

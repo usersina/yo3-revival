@@ -163,7 +163,7 @@ pub enum Message {
     /// Play as…: sign in to the other account the form names (#64), and the game it opens, handled by the main screen.
     PlayAsGo,
     PlayAsSignedIn(String, Result<SignedIn, Problem>),
-    /// Your banlists on the selected server (#77): the list, Import… (an EDOPro lflist.conf), Export…, Delete.
+    /// Your banlists on the selected server (#77): the list, Import… (an lflist.conf), Export…, Delete.
     BanlistsRead(Result<Vec<String>, String>),
     BanlistImport,
     BanlistExport(String),
@@ -504,7 +504,7 @@ impl State {
                 self.busy = true;
                 self.note = None;
                 return Task::perform(async move {
-                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Import an EDOPro banlist").add_filter("EDOPro banlist", &["conf"]).pick_file().await else { return Ok(None) };
+                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Import a banlist").add_filter("Banlist (lflist.conf)", &["conf"]).pick_file().await else { return Ok(None) };
                     let conf = std::fs::read(file.path()).map_err(|_| "That file couldn't be read.".to_owned())?;
                     let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "banlist_import", "conf": String::from_utf8_lossy(&conf) })).await?;
                     Ok(Some(answer["message"].as_str().unwrap_or("Imported.").to_owned()))
@@ -516,7 +516,7 @@ impl State {
                 self.busy = true;
                 self.note = None;
                 return Task::perform(async move {
-                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Save the banlist for EDOPro").set_file_name("lflist.conf").save_file().await else { return Ok(None) };
+                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Save the banlist").set_file_name("lflist.conf").save_file().await else { return Ok(None) };
                     let answer = mp::decks(&server, &signed.session, &serde_json::json!({ "op": "banlist_export", "name": name })).await?;
                     std::fs::write(file.path(), answer["conf"].as_str().unwrap_or_default()).map_err(|_| "That file couldn't be saved.".to_owned())?;
                     Ok(Some(answer["message"].as_str().unwrap_or("Exported.").to_owned()))
@@ -1126,7 +1126,7 @@ impl State {
                     Some(lists) if lists.is_empty() => col = col.push(soft("None yet.".into())),
                     Some(lists) => for list in lists {
                         col = col.push(line(list, vec![
-                            yo3_skin::icon_button(Icon::Save, idle.then(|| Message::BanlistExport(list.clone())), "Save it for EDOPro", false),
+                            yo3_skin::icon_button(Icon::Save, idle.then(|| Message::BanlistExport(list.clone())), "Save it as a file", false),
                             yo3_skin::icon_button(Icon::Trash, idle.then(|| Message::BanlistDeleteAsk(Some(list.clone()))), "Delete it", false)]));
                     },
                 }

@@ -470,20 +470,6 @@ impl Backend {
         let live = self.live(settings).context("Start your server first.")?;
         api::call(&live, &op).map_err(anyhow::Error::msg)
     }
-    /// The EDOPro folder Edit Deck's Import and Export use in the game, and whether the player chose it (Settings → Game).
-    pub fn edopro(&self) -> (yo3_launcher::edopro::Folder, bool) {
-        let profile = self.root.join("profiles/profile.json");
-        (yo3_launcher::edopro::folder(Some(&profile)), profile.with_file_name(yo3_launcher::edopro::FOLDER_FILE).is_file())
-    }
-    /// The player's choice of it, kept beside the profiles, where every helper reads it; None finds it by itself again.
-    pub fn set_edopro(&self, folder: Option<&Path>) -> anyhow::Result<yo3_launcher::edopro::Folder> {
-        let file = self.root.join("profiles").join(yo3_launcher::edopro::FOLDER_FILE);
-        match folder {
-            Some(folder) => std::fs::write(&file, folder.display().to_string())?,
-            None => if let Err(e) = std::fs::remove_file(&file) && e.kind() != std::io::ErrorKind::NotFound { return Err(e.into()) },
-        }
-        Ok(self.edopro().0)
-    }
     /// Your account's own banlists on your own server (#77, Settings → Singleplayer → Your data → Banlists): a
     /// `player_banlists::operate` request, through the running server, else on its stopped data folder.
     pub fn player_banlist(&self, settings: &Settings, request: Value) -> anyhow::Result<Value> {
@@ -508,13 +494,13 @@ impl Backend {
         let read = self.player_banlist(settings, serde_json::json!({ "op": "banlists" }))?;
         Ok(read["banlists"].as_array().into_iter().flatten().filter_map(|b| b["name"].as_str().map(str::to_owned)).collect())
     }
-    /// An EDOPro banlist file (`lflist.conf`) kept as one of your banlists on your own server: the server's sentence.
+    /// A banlist file (`lflist.conf`) kept as one of your banlists on your own server: the server's sentence.
     pub fn import_banlist(&self, settings: &Settings, file: &Path) -> anyhow::Result<String> {
         let conf = std::fs::read(file).with_context(|| format!("{}", file.display()))?;
         let done = self.player_banlist(settings, serde_json::json!({ "op": "banlist_import", "conf": String::from_utf8_lossy(&conf) }))?;
         Ok(done["message"].as_str().unwrap_or("Imported.").to_owned())
     }
-    /// One of your banlists written as an EDOPro `lflist.conf`.
+    /// One of your banlists written as an `lflist.conf`.
     pub fn export_banlist(&self, settings: &Settings, name: &str, file: &Path) -> anyhow::Result<String> {
         let done = self.player_banlist(settings, serde_json::json!({ "op": "banlist_export", "name": name }))?;
         std::fs::write(file, done["conf"].as_str().unwrap_or_default()).with_context(|| format!("{}", file.display()))?;

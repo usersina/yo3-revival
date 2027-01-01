@@ -54,6 +54,18 @@ pub(crate) fn matches(name: &str, query: &str) -> bool {
     true
 }
 
+/// Where a card comes from in a sentence, for one the player lacks: the first two places and how many more. `cids` are the
+/// card's Konami ids.
+pub fn of_card(cids: &[u16], sources: &[CardSource]) -> String {
+    let places: Vec<&str> = sources.iter().filter(|s| cids.iter().any(|c| s.cards.contains(c))).map(|s| s.name.as_str()).collect();
+    match places[..] {
+        [] => "Nothing on this server gives it, but another player may have it to trade.".into(),
+        [one] => format!("Get it from {one}."),
+        [one, two] => format!("Get it from {one} or {two}."),
+        [one, two, ..] => format!("Get it from {one}, {two} or {} more.", places.len() - 2),
+    }
+}
+
 /// The answer to `/where QUERY` as chat lines: for each card whose name is QUERY (or contains it, ignoring case) the
 /// places it comes from; "no normal route" for a card no place holds. `names` are the cards' names by Konami id; a name
 /// that several Konami ids share (another print) is one card with the places of all of them.
@@ -91,6 +103,16 @@ mod tests {
     #[test]
     fn pools_are_named_by_the_booster_packs_they_cover() {
         assert!(trade_pool_name(264).contains("1-14") && trade_pool_name(268).contains("41-48"));
+    }
+
+    #[test]
+    fn a_lacking_cards_places_make_a_sentence() {
+        let of = |name: &str| CardSource { kind: Kind::Pack, name: name.into(), cards: [1].into() };
+        let four = ["A", "B", "C", "D"].map(of);
+        assert_eq!(of_card(&[1], &four[..1]), "Get it from A.");
+        assert_eq!(of_card(&[9, 1], &four[..2]), "Get it from A or B.");
+        assert_eq!(of_card(&[1], &four), "Get it from A, B or 2 more.");
+        assert!(of_card(&[2], &four).starts_with("Nothing on this server gives it"));
     }
 
     #[test]

@@ -82,11 +82,25 @@ async fn a_signed_in_player_imports_lists_and_exports_an_edopro_deck() {
     let words = |v: &serde_json::Value, k: &str| v[k].as_str().unwrap_or_default().to_owned();
     assert!(words(&clash, "summary").ends_with("It can't duel yet."), "{clash}");
     assert!(words(&clash, "details").starts_with("Why it can't duel yet\n  The Main Deck has 4 cards: it needs 40 to 60."), "{clash}");
+    assert_eq!(clash["verdict"], "3 not owned  ·  Main Deck: 4 cards, add 36", "{clash}");
+    // A preview says the same of the deck and keeps nothing.
+    let count = |v: &serde_json::Value| v["decks"].as_array().map_or(0, Vec::len);
+    let kept = count(&endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap());
+    let seen = endpoint.decks(&session, &json!({ "op": "preview", "name": "DRAGONS", "ydk": ydk })).await.unwrap();
+    assert_eq!(seen["cards"], json!(["Blue-Eyes White Dragon ×3", "Dark Magician"]), "{seen}");
+    for k in ["main", "extra", "side", "unknown", "verdict", "can_duel"] { assert_eq!(seen[k], clash[k], "{k}: {seen}") }
+    assert_eq!(count(&endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap()), kept);
     for (section, n, says) in [("#main", 61, "The deck has 61 cards in its Main Deck, and the game has room for 60."), ("!side", 16, "The deck has 16 cards in its Side Deck, and the game has room for 15.")] {
         let big = format!("#main\n89631139\n{section}\n{}", "89631139\n".repeat(n - usize::from(section == "#main")));
         let got = endpoint.decks(&session, &json!({ "op": "import", "name": "Big", "ydk": big })).await.unwrap();
         assert_eq!((got["ok"].as_bool(), got["message"].as_str()), (Some(false), Some(says)), "{got}");
     }
+    // Edit Deck opens the preview's rows, and exports the open deck by its rows, saved or not.
+    let out = endpoint.decks(&session, &json!({ "op": "export", "deck": "Not saved", "main": seen["rows"]["main"], "extra": seen["rows"]["extra"], "side": seen["rows"]["side"] })).await.unwrap();
+    assert_eq!((out["deck"].as_str(), out["ydk"].as_str().unwrap_or_default().lines().filter(|l| *l == "89631139").count()), (Some("Not saved"), 3), "{out}");
+    let none = endpoint.decks(&session, &json!({ "op": "export", "deck": "x", "main": [], "extra": [], "side": [] })).await.unwrap();
+    assert_eq!(none["message"], "The deck has no cards.");
+    assert_eq!(endpoint.decks(&session, &json!({ "op": "export", "deck": "x", "main": [70000], "extra": [], "side": [] })).await.unwrap()["error"], "bad_request");
     // Rename and delete, the session's own player's decks only.
     let renamed = endpoint.decks(&session, &json!({ "op": "rename", "deck": "Dragons", "name": "Blue-Eyes Chaos MAX Dragon Deck" })).await.unwrap();
     assert_eq!((renamed["ok"].as_bool(), renamed["message"].as_str()), (Some(true), Some("\"Dragons\" is now \"Blue-Eyes Chaos MAX Dragon Deck\".")), "{renamed}");
@@ -155,4 +169,32 @@ async fn whatever_an_imported_file_holds_the_answer_comes_and_says_what_happened
             count = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap()["decks"].as_array().unwrap().len();
         }
     }
+}
+
+/// Edit Deck's problem list (`check`): the open deck's rows, saved or not, each card once with what to do about it.
+#[tokio::test]
+async fn a_deck_is_checked_card_by_card_as_it_is_edited() {
+    let Some((endpoint, session, _running)) = with_cards("check").await else { return };
+    let data = yo3_data::GameData::load(&std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir)).unwrap();
+    let check = async |main: &[u16], side: &[u16]| endpoint.decks(&session, &json!({ "op": "check", "player": "Yugi", "main": main, "extra": [], "side": side })).await.unwrap();
+    // The player's own starter deck: nothing wrong.
+    let starter = data.starter_deck(yo3_server::front::STARTER_REGULATION).unwrap().clone();
+    let fine = check(&starter.main, &starter.side).await;
+    assert_eq!((fine["ok"].as_bool(), fine["problems"].as_array().map(Vec::len)), (Some(true), Some(0)), "{fine}");
+    assert!(fine["banlist"].as_str().is_some_and(|b| !b.is_empty() && b != "this banlist"), "{fine}");
+    // Three Blue-Eyes it doesn't hold, one of them in the Side Deck, and too few cards.
+    let dragon = yo3_server::gifts::Gifts::from_game(&data).card("Blue-Eyes White Dragon", None).unwrap().row;
+    let got = check(&[dragon, dragon], &[dragon]).await;
+    let rows = got["problems"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{got}");
+    assert_eq!((rows[0]["name"].as_str(), rows[0]["short"].as_str(), rows[0]["row"].is_null()), (Some("Main Deck"), Some("2 cards, add 38"), true), "{got}");
+    assert_eq!((rows[1]["name"].as_str(), rows[1]["copies"].as_u64(), rows[1]["short"].as_str()), (Some("Blue-Eyes White Dragon"), Some(3), Some("You have none")), "{got}");
+    assert_eq!(rows[1]["take"], json!([format!("s{dragon}"), format!("m{dragon}"), format!("m{dragon}")]), "the Side Deck's copy first: {got}");
+    assert!(rows[1]["text"].as_str().unwrap().starts_with("Get it from "), "{got}");
+    // What isn't a deck is refused, and another account's player isn't looked at.
+    for bad in [json!({ "op": "check", "player": "Yugi" }), json!({ "op": "check", "player": "Yugi", "main": [70000], "extra": [], "side": [] }),
+        json!({ "op": "check", "player": "Yugi", "main": vec![1; 5000], "extra": [], "side": [] })] {
+        assert_eq!(endpoint.decks(&session, &bad).await.unwrap()["error"], "bad_request");
+    }
+    assert_eq!(endpoint.decks(&session, &json!({ "op": "check", "player": "Kaiba", "main": [], "extra": [], "side": [] })).await.unwrap()["error"], "player");
 }

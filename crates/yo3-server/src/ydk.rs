@@ -24,7 +24,7 @@ const BROKEN_LINK: &str = "That deck link is broken or incomplete. Copy it again
 /// The most passcodes read: three times a full deck, so one with cards to leave out still comes. Each unknown one is looked
 /// up and named in the answer, under the lock on every account; a file of thousands held it, and its answer was more than a
 /// launcher reads (`yo3_tunnel::MAX_DECK_PLAIN`): the deck was kept and the player told that the server didn't answer.
-const MAX_CODES: usize = 270;
+pub(crate) const MAX_CODES: usize = 270;
 
 impl Ydk {
     /// A `.ydk` file's text or a `ydke://` link. Lines that are no passcode (`#created by ...`, blank) are skipped; a
@@ -560,11 +560,16 @@ pub fn delete(p: &mut crate::front::Player, starter: Option<&crate::front::Deck>
 
 /// The `.ydk` file and `ydke://` link of the deck named `name`; cards EDOPro has no passcode for are left out and named.
 pub fn export_named(player: &str, decks: &[crate::front::Deck], name: &str, cards: &Cards) -> Result<serde_json::Value, String> {
-    let k = decks.iter().find(|k| k.name == name).ok_or_else(|| format!("{player} has no deck named \"{name}\"."))?;
+    export_deck(player, decks.iter().find(|k| k.name == name).ok_or_else(|| format!("{player} has no deck named \"{name}\"."))?, cards)
+}
+
+/// The deck `k`, kept or only open in Edit Deck, as a `.ydk` file and a link.
+pub fn export_deck(player: &str, k: &crate::front::Deck, cards: &Cards) -> Result<serde_json::Value, String> {
+    if k.cards().next().is_none() { return Err("The deck has no cards.".into()) }
     let cid_of: HashMap<u16, u16> = cards.cards.iter().map(|c| (c.row, c.cid)).collect();
     let (out, left) = export(&k.main, &k.extra, &k.side, cards.passcodes, |row| cid_of.get(&row).copied());
     let names: Vec<String> = left.iter().map(|row| cards.cards.iter().find(|c| c.row == *row).map_or(format!("row {row}"), |c| c.name.clone())).collect();
-    let message = if names.is_empty() { format!("Exported \"{}\".", k.name) } else { format!("Exported \"{}\" without {} (no EDOPro passcode).", k.name, names.join(", ")) };
+    let message = if names.is_empty() { format!("Exported \"{}\".", k.name) } else { format!("Exported \"{}\" without {}: no other game has them.", k.name, names.join(", ")) };
     // Each passcode's card, for a launcher that finds which of them the player's own EDOPro is too old to have.
     let name_of: HashMap<u16, &str> = cards.cards.iter().map(|c| (c.cid, c.name.as_str())).collect();
     let named: serde_json::Map<String, serde_json::Value> = [&k.main, &k.extra, &k.side].into_iter().flatten()

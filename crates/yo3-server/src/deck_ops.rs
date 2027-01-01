@@ -1,14 +1,16 @@
-//! A player's EDOPro decks on any server they are signed in to (TLS operation 8, `yo3_tunnel::Client::decks`): the same
-//! `decks`, `import`, `export`, `rename` and `delete` as the admin API's (`crate::ydk`), for the session's own account only. Desktop's
+//! A player's decks as `.ydk` on any server they are signed in to (TLS operation 8, `yo3_tunnel::Client::decks`): the same
+//! `decks`, `import`, `export`, `rename` and `delete` as the admin API's (`crate::ydk`), for the session's own account only, and
+//! `preview`, an import that keeps nothing: what Edit Deck shows of a file before it is imported; and `check`, everything wrong
+//! with the cards given (`main`, `extra`, `side` as rows: Edit Deck's open deck, saved or not; answered in `transport.rs`). Desktop's
 //! Multiplayer tab sends them for a friend's server, where its player is no administrator.
 //!
-//! The request is deflated JSON `{op: "decks"|"import"|"export"|"rename"|"delete", player?, name?, ydk?, deck?}` after
+//! The request is deflated JSON `{op: "decks"|"preview"|"import"|"export"|"rename"|"delete", player?, name?, ydk?, deck?}` after
 //! the session (`rename`: `deck` to `name`); the
 //! answer is deflated JSON, the result with `ok: true`, or `{ok: false, error}`.
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 use serde_json::{Value as Json, json};
-use crate::{accounts::Directory, front::{Deck, World}, lock::Locked, ydk};
+use crate::{accounts::Directory, deckcheck, front::{Deck, World}, lock::Locked, ydk};
 
 /// What the operations read of the server, made once: every card (no Tokens), the rows every player starts with, the
 /// starter deck and the passcodes.
@@ -42,8 +44,29 @@ pub fn inflate(body: &[u8]) -> Option<Json> {
 
 fn refused(error: &str) -> Json { json!({ "ok": false, "error": error }) }
 
-/// One request of the account `user_id` (the session's): its players only, the first when none is named.
-pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, data: &DeckData) -> Json {
+/// The most card names a preview gives: its one line in the game cuts them.
+const PREVIEW_NAMES: usize = 12;
+
+/// The names of `deck`'s cards as the file has them, Main Deck first, each once with its copies.
+fn names(deck: &Deck, cards: &[crate::gifts::Card]) -> Vec<String> {
+    let mut seen: Vec<(&str, usize)> = vec![];
+    for row in deck.main.iter().chain(&deck.extra) {
+        let Ok(at) = cards.binary_search_by_key(row, |c| c.row) else { continue };
+        let name = cards[at].name.as_str();
+        match seen.iter_mut().find(|(n, _)| *n == name) { Some((_, k)) => *k += 1, None => seen.push((name, 1)) }
+    }
+    seen.into_iter().take(PREVIEW_NAMES).map(|(n, k)| if k > 1 { format!("{n} ×{k}") } else { n.to_owned() }).collect()
+}
+
+/// One request of the account `user_id` (the session's): its players only, the first when none is named. The answer, and
+/// the deck an import kept or a preview would.
+pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, data: &DeckData) -> (Json, Option<Deck>) {
+    let mut deck = None;
+    let answer = answer(request, user_id, accounts, data, &mut deck);
+    (answer, deck)
+}
+
+fn answer(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, data: &DeckData, came: &mut Option<Deck>) -> Json {
     let mut d = accounts.locked();
     let Some(account) = d.account_of(user_id) else { return refused("session") };
     let mut players = account.players.clone();
@@ -56,11 +79,24 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
     let text = |k: &str| request[k].as_str().unwrap_or_default();
     let answer = match request["op"].as_str().unwrap_or_default() {
         "decks" => Ok(ydk::list(&p.name, &decks)),
+        // Edit Deck's open deck comes with its cards: it may not be saved.
+        "export" if request["main"].is_array() => match rows_of(request) {
+            Some(deck) => ydk::export_deck(&p.name, &Deck { name: text("deck").into(), ..deck }, &cards),
+            None => return refused("bad_request"),
+        },
         "export" => ydk::export_named(&p.name, &decks, text("deck"), &cards),
+        "preview" => ydk::import_for(&p, &decks, text("name"), text("ydk"), &cards).map(|kept| {
+            let mut v = kept.json(&p.name);
+            v["cards"] = names(&kept.deck, &data.cards).into();
+            *came = Some(kept.deck);
+            v
+        }),
         "import" => ydk::import_for(&p, &decks, text("name"), text("ydk"), &cards).and_then(|kept| {
             d.update_player(p.player_id, |q| { q.uploaded.push(kept.deck.clone()); crate::front::keep_newest(&mut q.uploaded) })?;
-            tracing::info!(user = user_id, player = %p.name, deck = %kept.deck.name, "[decks] an EDOPro deck imported");
-            Ok(kept.json(&p.name))
+            tracing::info!(user = user_id, player = %p.name, deck = %kept.deck.name, "[decks] a deck imported");
+            let v = kept.json(&p.name);
+            *came = Some(kept.deck);
+            Ok(v)
         }),
         op @ ("rename" | "delete") => {
             let mut changed = p.clone();
@@ -80,6 +116,41 @@ pub fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, da
         Ok(mut v) => { v["ok"] = json!(true); v }
         Err(message) => json!({ "ok": false, "error": "refused", "message": message }),
     }
+}
+
+/// The deck of a `check`: `main`, `extra` and `side` as the game's rows. None when it isn't one.
+pub fn rows_of(request: &Json) -> Option<Deck> {
+    let list = |k: &str| -> Option<Vec<u16>> { request[k].as_array()?.iter().map(|r| r.as_u64().and_then(|r| u16::try_from(r).ok())).collect() };
+    let deck = Deck { main: list("main")?, extra: list("extra")?, side: list("side")?, ..Default::default() };
+    (deck.cards().count() <= ydk::MAX_CODES).then_some(deck)
+}
+
+/// What is wrong with a deck for Edit Deck's list: a row per card, its problems together, the worst first as
+/// [`deckcheck::problems`] has them. `take` names the copies to take out, the Side Deck's first ("s12", "m345": the list and the row),
+/// so the Main Deck keeps its cards while it can.
+pub fn problem_rows(world: &World, deck: &Deck, problems: &[deckcheck::Problem]) -> Vec<Json> {
+    use deckcheck::{List, Wrong};
+    struct Row<'a> { first: &'a deckcheck::Problem, texts: Vec<String>, take: Vec<String> }
+    let cid = |row: u16| world.cards.get(&row).map(|c| c.cid);
+    let same = |a: u16, b: u16| a == b || cid(a).is_some() && cid(a) == cid(b);
+    let mut rows: Vec<Row> = vec![];
+    for p in problems {
+        let take: Vec<String> = p.row.into_iter().flat_map(|row| [List::Side, List::Extra, List::Main].into_iter().filter(|l| p.from.is_none_or(|f| f == *l))
+            .flat_map(move |l| l.of(deck).iter().rev().filter(move |r| same(**r, row)).map(move |r| format!("{}{r}", l.letter())))).take(p.take as usize).collect();
+        let mut texts = vec![p.text.clone()];
+        if let (Wrong::NotOwned, Some(row)) = (p.kind, p.row) {
+            let cids: Vec<u16> = world.card_names.iter().filter(|(_, n)| **n == p.name).map(|(c, _)| *c).chain(cid(row)).collect();
+            texts = vec![crate::sources::of_card(&cids, &world.card_sources)];
+        }
+        match rows.iter_mut().find(|r| matches!((r.first.row, p.row), (Some(a), Some(b)) if same(a, b))) {
+            Some(r) => { r.texts.extend(texts); if take.len() > r.take.len() { r.take = take } }
+            None => rows.push(Row { first: p, texts, take }),
+        }
+    }
+    rows.into_iter().map(|r| {
+        let copies = r.first.row.map_or(0, |row| deck.cards().filter(|c| same(*c, row)).count());
+        json!({ "name": r.first.name, "row": r.first.row, "copies": copies, "short": r.first.short, "text": r.texts.join(" "), "take": r.take })
+    }).collect()
 }
 
 /// Every deck the server keeps for the players of the account `user_id`, for its launcher (`/web/decks` over the relay):
@@ -106,6 +177,8 @@ pub fn launcher_decks(world: &World, d: &Directory, user_id: u32) -> Json {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn handle(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, data: &DeckData) -> Json { super::handle(request, user_id, accounts, data).0 }
 
     #[test]
     fn the_launcher_gets_every_kept_deck_of_its_own_accounts_players() {

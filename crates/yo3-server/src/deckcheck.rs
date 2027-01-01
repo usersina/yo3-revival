@@ -114,57 +114,125 @@ pub const MAX_PROBLEMS: usize = 6;
 /// duel's start shows only the disconnect dialog, so the server says it in the chat. At most [`MAX_PROBLEMS`], the last
 /// saying how many more.
 pub fn explain(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck: &Deck) -> Vec<String> {
-    let mut out = vec![];
+    cut(problems(world, regulation, owned, deck).into_iter().map(|p| p.text).collect())
+}
+
+/// What kind of thing is wrong: a deck's problems are counted by it ([`verdict`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrong { Size, NotOwned, NotAllowed, WrongDeck }
+
+/// A list of a deck, by the letter Edit Deck's Take out names it with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum List { Main, Extra, Side }
+impl List {
+    pub fn letter(self) -> char { match self { List::Main => 'm', List::Extra => 'e', List::Side => 's' } }
+    pub fn of(self, deck: &Deck) -> &[u16] { match self { List::Main => &deck.main, List::Extra => &deck.extra, List::Side => &deck.side } }
+}
+
+/// One thing wrong with a deck.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub kind: Wrong,
+    /// The card (a CARD_Prop row of it), None for a list's size.
+    pub row: Option<u16>,
+    /// The card's name, or the list's.
+    pub name: String,
+    /// The problem in a few words, beside the name.
+    pub short: String,
+    /// The same as a sentence of its own.
+    pub text: String,
+    /// How many copies out of the deck would end it (0: that wouldn't), and of which list when not of any.
+    pub take: u32,
+    pub from: Option<List>,
+}
+
+/// Everything wrong with `deck`, in [`explain`]'s order.
+pub fn problems(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck: &Deck) -> Vec<Problem> {
+    let mut out: Vec<Problem> = vec![];
     let cid = |row: &u16| world.cards.get(row).map(|c| c.cid);
     let name = |row: &u16| -> String {
         world.added.cards.iter().find(|c| c.row == *row).map(|c| c.name.clone()).or_else(|| cid(row).and_then(|c| world.card_names.get(&c).cloned()))
             .unwrap_or_else(|| format!("card {row}"))
     };
+    let of = |kind, row: u16, short: String, text: String, take: u32| Problem { kind, row: Some(row), name: name(&row), short, text, take, from: None };
+    let copies = |list: &[u16], row: u16| list.iter().filter(|r| **r == row).count() as u32;
+    let all: Vec<u16> = deck.cards().collect();
     let mut seen = vec![];
-    for row in deck.cards() {
+    for &row in &all {
         if seen.contains(&row) { continue }
-        if let Some(why) = out_reason(world, row) { seen.push(row); out.push(format!("{} {why}", name(&row))) }
+        if let (Some(group), Some(why)) = (out_of_play(world, row), out_reason(world, row)) {
+            seen.push(row);
+            out.push(of(Wrong::NotAllowed, row, format!("{} are off here", group.title()), format!("{} {why}", name(&row)), copies(&all, row)));
+        }
     }
-    let Some(rules) = pick(world, regulation) else { return cut(out) };
-    if !(40..=60).contains(&deck.main.len()) { out.push(format!("The Main Deck has {} cards: it needs 40 to 60.", deck.main.len())) }
-    if deck.extra.len() >= 16 { out.push(format!("The Extra Deck has {} cards: at most 15.", deck.extra.len())) }
-    if deck.side.len() >= 16 { out.push(format!("The Side Deck has {} cards: at most 15.", deck.side.len())) }
+    let Some(rules) = pick(world, regulation) else { return out };
+    let size = |name: &str, n: usize, short: String, needs: &str| Problem { kind: Wrong::Size, row: None, name: name.into(), short,
+        text: format!("The {name} has {n} cards: {needs}."), take: 0, from: None };
+    let n = deck.main.len();
+    if n < 40 { out.push(size("Main Deck", n, format!("{n} cards, add {}", 40 - n), "it needs 40 to 60")) }
+    if n > 60 { out.push(size("Main Deck", n, format!("{n} cards, {} too many", n - 60), "it needs 40 to 60")) }
+    for (title, list) in [("Extra Deck", &deck.extra), ("Side Deck", &deck.side)] {
+        if list.len() >= 16 { out.push(size(title, list.len(), format!("{} cards, {} too many", list.len(), list.len() - 15), "at most 15")) }
+    }
     let rows = world.card_view().extra_deck_rows;
     if !rows.is_empty() {
-        let mut seen = vec![];
-        for row in deck.main.iter().filter(|r| rows.contains(r)) {
-            if !seen.contains(row) { seen.push(*row); out.push(format!("{} belongs in the Extra Deck.", name(row))) }
-        }
-        for row in deck.extra.iter().filter(|r| !rows.contains(r)) {
-            if !seen.contains(row) { seen.push(*row); out.push(format!("{} can't be in the Extra Deck.", name(row))) }
+        for (list, extra, says) in [(List::Main, false, "belongs in the Extra Deck"), (List::Extra, true, "can't be in the Extra Deck")] {
+            let mut seen = vec![];
+            for row in list.of(deck).iter().filter(|r| rows.contains(r) != extra) {
+                if seen.contains(row) { continue }
+                seen.push(*row);
+                let short = if extra { "Not an Extra Deck card" } else { "Belongs in the Extra Deck" };
+                out.push(Problem { from: Some(list), ..of(Wrong::WrongDeck, *row, short.into(), format!("{} {says}.", name(row)), copies(list.of(deck), *row)) });
+            }
         }
     }
     // Cards held, counted per card (any artwork), as `owns` counts them.
     let mut have: BTreeMap<u16, u32> = BTreeMap::new();
     for (row, &n) in owned { if let Some(c) = cid(row) { *have.entry(c).or_default() += n } }
     let mut want: Vec<(u16, u16, u32)> = vec![]; // (card, a row of it, copies)
-    for row in deck.cards() {
-        let Some(c) = cid(&row) else { out.push(format!("{} is no card of this server.", name(&row))); continue };
+    for &row in &all {
+        let Some(c) = cid(&row) else {
+            out.push(of(Wrong::NotAllowed, row, "No card of this server".into(), format!("{} is no card of this server.", name(&row)), 1));
+            continue
+        };
         match want.iter_mut().find(|(w, _, _)| *w == c) { Some(w) => w.2 += 1, None => want.push((c, row, 1)) }
     }
     for &(c, row, n) in &want {
         let held = have.get(&c).copied().unwrap_or(0);
-        if held < n { out.push(format!("You hold {held} {} but the deck has {n}.", name(&row))) }
+        if held < n {
+            let short = if held == 0 { "You have none".into() } else { format!("You have {held} of {n}") };
+            out.push(of(Wrong::NotOwned, row, short, format!("You hold {held} {} but the deck has {n}.", name(&row)), n - held));
+        }
     }
-    let banlist = world.banlist_names().iter().find(|(id, _)| *id == rules.id).map_or_else(|| "this banlist".to_owned(), |(_, n)| n.clone());
+    let banlist = banlist_name(world, rules.id);
     for &(c, row, n) in &want {
         let limit = rules.limit(c);
-        if Regulation::NEVER_ALLOWED.contains(&c) { out.push(format!("{} may never be in a deck.", name(&row))) }
-        else if limit == 0 && rules.forbidden().contains(&c) { out.push(format!("{} is Forbidden in {banlist}.", name(&row))) }
+        let mut no = |short: String, text: String, take| out.push(of(Wrong::NotAllowed, row, short, text, take));
+        if Regulation::NEVER_ALLOWED.contains(&c) { no("Never allowed".into(), format!("{} may never be in a deck.", name(&row)), n) }
+        else if limit == 0 && rules.forbidden().contains(&c) { no("Forbidden".into(), format!("{} is Forbidden in {banlist}.", name(&row)), n) }
         // A format's list (no copies of a card it doesn't name) leaves the card out rather than forbidding it.
-        else if limit == 0 { out.push(format!("{} isn't one of {banlist}'s cards.", name(&row))) }
-        else if n > limit { out.push(format!("{}: {n} copies, but {banlist} allows {limit}.", name(&row))) }
-        if crate::engine::NOT_IN_THE_ENGINE.contains(&c) { out.push(format!("{} can't be played on this server yet.", name(&row))) }
+        else if limit == 0 { no(format!("Not in {banlist}"), format!("{} isn't one of {banlist}'s cards.", name(&row)), n) }
+        else if n > limit { no(format!("{n} copies, {limit} allowed"), format!("{}: {n} copies, but {banlist} allows {limit}.", name(&row)), n - limit) }
+        if crate::engine::NOT_IN_THE_ENGINE.contains(&c) { no("Can't be played yet".into(), format!("{} can't be played on this server yet.", name(&row)), n) }
     }
-    cut(out)
+    out
 }
 
-fn cut(mut out: Vec<String>) -> Vec<String> {
+pub fn banlist_name(world: &World, id: u32) -> String {
+    world.banlist_names().iter().find(|(known, _)| *known == id).map_or_else(|| "this banlist".to_owned(), |(_, n)| n.clone())
+}
+
+/// The problems in a line: "4 not owned · 2 not allowed · Main Deck: 36 cards, add 4". None when there are none.
+pub fn verdict(problems: &[Problem]) -> Option<String> {
+    let of = |kind| problems.iter().filter(move |p| p.kind == kind);
+    let n = |kind| of(kind).map(|p| p.take.max(1)).sum::<u32>();
+    let counted = [(Wrong::NotOwned, "not owned"), (Wrong::NotAllowed, "not allowed"), (Wrong::WrongDeck, "in the wrong deck")];
+    let parts: Vec<String> = counted.into_iter().filter(|(k, _)| n(*k) > 0).map(|(k, what)| format!("{} {what}", n(k)))
+        .chain(of(Wrong::Size).map(|p| format!("{}: {}", p.name, p.short))).collect();
+    (!parts.is_empty()).then(|| parts.join("  ·  "))
+}
+
+pub(crate) fn cut(mut out: Vec<String>) -> Vec<String> {
     if out.len() > MAX_PROBLEMS {
         let more = out.len() - (MAX_PROBLEMS - 1);
         out.truncate(MAX_PROBLEMS - 1);
@@ -207,7 +275,7 @@ mod tests {
         let said = explain(&world, 4, &held, &deck(bad.clone()));
         assert_eq!(said, ["The Main Deck has 39 cards: it needs 40 to 60.", "You hold 2 Card 10 but the deck has 3.",
             "Card 1 is Forbidden in Season 16.", "Card 2: 2 copies, but Season 16 allows 1."], "{said:?}");
-        assert!(check(&world, 4, &held, &deck(bad)).is_err(), "the check refuses what explain lists");
+        assert!(check(&world, 4, &held, &deck(bad.clone())).is_err(), "the check refuses what explain lists");
         // A format (no copies of a card it doesn't name): a card outside it is left out, not Forbidden.
         let mut format = super::tests::world();
         let rule = format.regulations.get_mut(&4).unwrap();
@@ -215,6 +283,12 @@ mod tests {
         rule.lists[3] = (4010..=4022).collect();
         let said = explain(&format, 4, &all, &deck((10..=22).flat_map(|r| [r; 3]).chain([30]).collect()));
         assert_eq!(said, ["Card 30 isn't one of Season 16's cards."]);
+        // As the problem list has them: what to take out, and how the whole is summed up.
+        let all_of = problems(&world, 4, &held, &deck(bad.clone()));
+        let few: Vec<(&str, &str, u32)> = all_of.iter().map(|p| (p.name.as_str(), p.short.as_str(), p.take)).collect();
+        assert_eq!(few, [("Main Deck", "39 cards, add 1", 0), ("Card 10", "You have 2 of 3", 1), ("Card 1", "Forbidden", 1), ("Card 2", "2 copies, 1 allowed", 1)]);
+        assert_eq!(verdict(&all_of).as_deref(), Some("1 not owned  ·  2 not allowed  ·  Main Deck: 39 cards, add 1"));
+        assert_eq!(verdict(&problems(&world, 4, &all, &deck(good.clone()))), None);
         // Many problems: the list stops at six lines, the last counting the rest.
         let many: Vec<u16> = (1..=2).chain((30..=40).flat_map(|r| [r; 4])).collect();
         let said = explain(&world, 4, &BTreeMap::new(), &deck(many));

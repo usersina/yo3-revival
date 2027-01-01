@@ -132,7 +132,7 @@ fn switch_said(name: &str, on: bool, playing: bool) -> String {
     }
 }
 /// What a player's own banlists are for (Settings → Singleplayer and Multiplayer's Banlists dialog).
-pub(crate) const BANLISTS_TIP: &str = "Import an EDOPro banlist (lflist.conf). Pick it in the game's Edit Deck → Change Regulations \
+pub(crate) const BANLISTS_TIP: &str = "Import a banlist file (lflist.conf). Pick it in the game's Edit Deck → Change Regulations \
     after its next start: it is then used for your duels against the computer and your rooms.";
 
 #[derive(Clone, Debug)]
@@ -205,11 +205,7 @@ pub enum Message {
     BanlistSet(String, Result<String, String>),
     /// Close the pictures dialog (during a download: stops it too).
     PicturesDialogClose,
-    /// EDOPro's folder, for Edit Deck's Import and Export in the game: Choose… and what was chosen (None: found by itself).
-    PickEdopro,
-    EdoproPicked(Option<std::path::PathBuf>),
-    ForgetEdopro,
-    /// Banlists (#77): your own on your own server, Import… (an EDOPro lflist.conf), the one to export or delete.
+    /// Banlists (#77): your own on your own server, Import… (an lflist.conf), the one to export or delete.
     BanlistsRead(Result<Vec<String>, String>),
     ImportBanlist,
     BanlistImported(Result<Option<String>, String>),
@@ -351,7 +347,7 @@ impl State {
         Task::perform(async move { tokio::task::spawn_blocking(move || backend.banlists(&settings).map_err(|e| format!("{e:#}"))).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::BanlistsRead)
     }
 
-    /// Banlists: Import… an EDOPro lflist.conf as one of yours, or pick one of yours and Export… or Delete it.
+    /// Banlists: Import… an lflist.conf as one of yours, or pick one of yours and Export… or Delete it.
     /// A row's list toggle and its Import…: "3 banlists ⌄" shows the lines under the row (`lines`).
     fn list_control<'a>(&self, count: usize, one: &str, many: &str, open: bool, toggle: fn(bool) -> Message, import: Message) -> Element<'a, Message> {
         let mut controls = row![].spacing(8).align_y(Center);
@@ -377,7 +373,7 @@ impl State {
         if self.banlists.is_empty() || !self.show_banlists { return None }
         let idle = self.busy.is_none();
         Some(Self::lines(&self.banlists, Icon::Book, |name| vec![
-            yo3_skin::icon_button(Icon::Save, idle.then(|| Message::ExportBanlist(name.clone())), "Save it for EDOPro", false),
+            yo3_skin::icon_button(Icon::Save, idle.then(|| Message::ExportBanlist(name.clone())), "Save it as a file", false),
             yo3_skin::icon_button(Icon::Trash, idle.then(|| Message::DeleteBanlistAsk(Some(name.clone()))), "Delete it", false),
         ]))
     }
@@ -550,26 +546,6 @@ impl State {
                 if result.is_ok() { self.shortcut = true }
                 self.result(ctx, result, "The shortcut is on your desktop.")
             }
-            Message::PickEdopro => {
-                self.busy = Some("Choose the folder…");
-                return Task::perform(async { rfd::AsyncFileDialog::new().set_title("Choose the EDOPro folder").pick_folder().await.map(|f| f.path().to_path_buf()) }, Message::EdoproPicked);
-            }
-            Message::EdoproPicked(picked) => {
-                self.busy = None;
-                let (Some(folder), Some(backend)) = (picked, ctx.backend.clone()) else { return Task::none() };
-                match backend.set_edopro(Some(&folder)) {
-                    Ok(found) if found.edopro => self.good("Edit Deck imports from and exports to that EDOPro, from the next PLAY."),
-                    Ok(_) => self.good("That isn't an EDOPro folder, but it works: Edit Deck keeps its .ydk files there, from the next PLAY."),
-                    Err(error) => self.fail(ctx, &format!("Couldn't keep the EDOPro folder.\n{error:#}")), // → Details
-                }
-            }
-            Message::ForgetEdopro => {
-                let Some(backend) = ctx.backend.clone() else { return Task::none() };
-                match backend.set_edopro(None) {
-                    Ok(_) => self.good("The EDOPro folder is found by itself again, from the next PLAY."),
-                    Err(error) => self.fail(ctx, &format!("Couldn't change the EDOPro folder.\n{error:#}")), // → Details
-                }
-            }
             Message::BanlistsRead(Ok(lists)) => {
                 if self.confirm_banlist.as_ref().is_some_and(|p| !lists.contains(p)) { self.confirm_banlist = None }
                 self.banlists = lists;
@@ -580,7 +556,7 @@ impl State {
                 let settings = ctx.settings.clone();
                 self.busy = Some("Importing the banlist…");
                 return Task::perform(async move {
-                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Import an EDOPro banlist").add_filter("EDOPro banlist", &["conf"]).pick_file().await else { return Ok(None) };
+                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Import a banlist").add_filter("Banlist (lflist.conf)", &["conf"]).pick_file().await else { return Ok(None) };
                     let path = file.path().to_path_buf();
                     tokio::task::spawn_blocking(move || backend.import_banlist(&settings, &path).map_err(|e| format!("{e:#}"))).await.map_err(|e| e.to_string())?.map(Some)
                 }, Message::BanlistImported);
@@ -594,7 +570,7 @@ impl State {
                 let settings = ctx.settings.clone();
                 self.busy = Some("Exporting the banlist…");
                 return Task::perform(async move {
-                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Save the banlist for EDOPro").set_file_name("lflist.conf").save_file().await else { return Ok(None) };
+                    let Some(file) = rfd::AsyncFileDialog::new().set_title("Save the banlist").set_file_name("lflist.conf").save_file().await else { return Ok(None) };
                     let path = file.path().to_path_buf();
                     tokio::task::spawn_blocking(move || backend.export_banlist(&settings, &name, &path).map_err(|e| format!("{e:#}"))).await.map_err(|e| e.to_string())?.map(Some)
                 }, Message::BanlistExported);
@@ -912,22 +888,12 @@ impl State {
             row![text("Not set up yet: the game folder is protected and Windows hasn't allowed it.").size(13).color(color::INK_SOFT),
                 yo3_skin::link("Ask again", Message::FixPermission, false)].spacing(8).align_y(Center).into()
         });
-        let edopro = ctx.backend.as_ref().map(|b| b.edopro());
-        let edopro_line = match &edopro {
-            Some((folder, _)) if folder.edopro => folder.path.parent().unwrap_or(&folder.path).display().to_string(),
-            Some((folder, _)) => format!("{} (no EDOPro found)", folder.path.display()),
-            None => "Not found".to_owned(),
-        };
-        let mut edopro_actions = row![].spacing(4).align_y(Center);
-        if edopro.is_some_and(|(_, chosen)| chosen) { edopro_actions = edopro_actions.push(yo3_skin::icon_button(Icon::History, self.busy.is_none().then_some(Message::ForgetEdopro), "Find it by itself again", false)) }
-        let edopro_actions = edopro_actions.push(pill("Change…", self.busy.is_none().then_some(Message::PickEdopro), Kind::Secondary, 120, 32));
         let folder_line = if found { folder } else { format!("{folder}: the game isn't there") };
         column![
             yo3_skin::setting_group("Installation", vec![
                 yo3_skin::setting("Game folder", folder_line, Some(pill("Change…", (!playing).then_some(Message::ChangeGame), Kind::Secondary, 120, 32)), None),
                 yo3_skin::setting("Check files", "Finds what isn't right with the game's files, and how to fix it.",
                     Some(pill("Verify", (self.busy.is_none() && !playing).then_some(Message::Verify), Kind::Secondary, 120, 32)), None),
-                yo3_skin::setting_tip("EDOPro folder", "Edit Deck's Import lists the decks in it, and Export saves yours there.", edopro_line, Some(edopro_actions.into()), None),
             ]),
             yo3_skin::setting_group("Playing", vec![
                 yo3_skin::setting("Screen size", "The game draws its picture larger. From the next PLAY.",

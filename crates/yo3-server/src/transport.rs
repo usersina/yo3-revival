@@ -24,17 +24,19 @@ pub(crate) struct Gate {
     pub problems: Arc<crate::problems::Problems>,
     /// The world, for a player's EDOPro decks (operation 8, `deck_ops`), and what those read of it, made at the first.
     pub world: Option<Arc<World>>,
+    /// Who is online, for the cards a player lent or borrowed.
+    hub: Option<Arc<Mutex<crate::front::Hub>>>,
     decks: std::sync::OnceLock<Result<Arc<crate::deck_ops::DeckData>, String>>,
 }
 
 impl Gate {
     pub fn new(accounts: Arc<Mutex<Directory>>, settings: Arc<crate::settings::Live>, sessions: Arc<Mutex<Sessions>>,
         problems: Arc<crate::problems::Problems>) -> Self {
-        Gate { sessions, accounts, throttle: Mutex::default(), settings, problems, world: None, decks: std::sync::OnceLock::new() }
+        Gate { sessions, accounts, throttle: Mutex::default(), settings, problems, world: None, hub: None, decks: std::sync::OnceLock::new() }
     }
 
-    pub fn with_world(mut self, world: Arc<World>) -> Self {
-        self.world = Some(world);
+    pub fn with_world(mut self, world: Arc<World>, hub: Arc<Mutex<crate::front::Hub>>) -> Self {
+        (self.world, self.hub) = (Some(world), Some(hub));
         self
     }
 
@@ -43,7 +45,7 @@ impl Gate {
         let refused = |e: &str| serde_json::json!({ "ok": false, "error": e });
         let Some(user_id) = self.sessions.locked().user_of(session, Instant::now()) else { return refused("session") };
         let Some(request) = crate::deck_ops::inflate(body)
-            .filter(|r| matches!(r["op"].as_str(), Some("decks" | "import" | "export" | "rename" | "delete" | "banlists" | "banlist_import" | "banlist_export" | "banlist_delete"))) else { return refused("bad_request") };
+            .filter(|r| matches!(r["op"].as_str(), Some("decks" | "check" | "preview" | "import" | "export" | "rename" | "delete" | "banlists" | "banlist_import" | "banlist_export" | "banlist_delete"))) else { return refused("bad_request") };
         let Some(world) = &self.world else { return refused("unavailable") };
         // A player's own banlists (#77): the account's, by its first player's name.
         if request["op"].as_str().is_some_and(|op| op.starts_with("banlist")) {
@@ -53,27 +55,53 @@ impl Gate {
                 Err(message) => serde_json::json!({ "ok": false, "error": "refused", "message": message }),
             };
         }
+        if request["op"] == "check" { return self.check_deck(world, user_id, &request) }
         match self.decks.get_or_init(|| crate::deck_ops::DeckData::from_world(world).map(Arc::new)) {
             Ok(data) => {
-                let mut answer = crate::deck_ops::handle(&request, user_id, &self.accounts, data);
-                if request["op"] == "import" { self.say_why_it_cant_duel(world, user_id, &mut answer) }
+                let (mut answer, deck) = crate::deck_ops::handle(&request, user_id, &self.accounts, data);
+                if let Some(deck) = deck {
+                    self.say_why_it_cant_duel(world, user_id, &deck, &mut answer);
+                    // The cards where the game files them: Edit Deck opens an import from these, unsaved.
+                    let d = world.place_deck(&deck);
+                    answer["rows"] = serde_json::json!({ "main": d.main, "extra": d.extra, "side": d.side });
+                }
                 answer
             }
             Err(e) => { tracing::warn!("[decks] the card data is unavailable: {e}"); refused("unavailable") }
         }
     }
-    /// An imported deck that can't duel yet says so, with each reason in its details: too few cards, over the banlist,
-    /// switched off here. Cards not held are in the details already.
-    fn say_why_it_cant_duel(&self, world: &World, user_id: u32, answer: &mut serde_json::Value) {
-        let Some(deck) = self.accounts.locked().account_of(user_id).and_then(|a| {
-            let p = a.players.into_iter().find(|p| answer["player"] == p.name.as_str())?;
-            p.uploaded.into_iter().find(|d| answer["deck"] == d.name.as_str())
-        }) else { return };
-        let held = deck.cards().map(|row| (row, u32::from(u8::MAX))).collect();
-        let why = crate::deckcheck::explain(world, self.settings.now().login_regulation, &held, &deck);
-        if why.is_empty() && answer["unowned"].as_array().is_none_or(Vec::is_empty) { return }
+    /// Everything wrong with `deck` for the player `name` of the account: for the banlist they chose (Edit Deck's Change
+    /// Regulations), else the server's, and the cards they can play now, borrowed ones included. And that banlist's name.
+    fn deck_problems(&self, world: &World, user_id: u32, name: &str, deck: &crate::front::Deck) -> Option<(Vec<crate::deckcheck::Problem>, String)> {
+        let (chosen, player) = {
+            let d = self.accounts.locked();
+            let account = d.account_of(user_id)?;
+            let id = account.players.iter().find(|p| p.name == name)?.player_id;
+            (account.banlist, d.player(id)?.clone())
+        };
+        let (lent, borrowed) = self.hub.as_ref().map(|h| h.locked().rented(player.player_id)).unwrap_or_default();
+        let owned = crate::trade::usable(world, &player, &lent, &borrowed);
+        let regulation = chosen.filter(|id| world.regulation(*id).is_some()).unwrap_or_else(|| self.settings.now().login_regulation);
+        Some((crate::deckcheck::problems(world, regulation, &owned, deck), crate::deckcheck::banlist_name(world, regulation)))
+    }
+
+    /// A `check`: everything wrong with the cards of Edit Deck's open deck.
+    fn check_deck(&self, world: &World, user_id: u32, request: &serde_json::Value) -> serde_json::Value {
+        let refused = |e: &str| serde_json::json!({ "ok": false, "error": e });
+        let Some(deck) = crate::deck_ops::rows_of(request) else { return refused("bad_request") };
+        let Some((problems, banlist)) = self.deck_problems(world, user_id, request["player"].as_str().unwrap_or_default(), &deck) else { return refused("player") };
+        serde_json::json!({ "ok": true, "banlist": banlist, "problems": crate::deck_ops::problem_rows(world, &deck, &problems) })
+    }
+
+    /// An imported deck that can't duel yet says so, in a line (`verdict`) and with each reason in its details: too few cards,
+    /// over the banlist, switched off here. Cards not held are in the details already.
+    fn say_why_it_cant_duel(&self, world: &World, user_id: u32, deck: &crate::front::Deck, answer: &mut serde_json::Value) {
+        let Some((problems, _)) = self.deck_problems(world, user_id, answer["player"].as_str().unwrap_or_default(), deck) else { return };
+        let Some(verdict) = crate::deckcheck::verdict(&problems) else { answer["can_duel"] = true.into(); return };
+        answer["verdict"] = verdict.into();
         answer["can_duel"] = false.into();
         answer["summary"] = format!("{} It can't duel yet.", answer["summary"].as_str().unwrap_or_default()).into();
+        let why: Vec<String> = crate::deckcheck::cut(problems.into_iter().filter(|p| p.kind != crate::deckcheck::Wrong::NotOwned).map(|p| p.text).collect());
         if why.is_empty() { return }
         let more = answer["details"].as_str().map(|d| format!("\n\n{d}")).unwrap_or_default();
         answer["details"] = format!("Why it can't duel yet\n  {}{more}", why.join("\n  ")).into();
@@ -261,7 +289,7 @@ pub(crate) async fn accept_loop(listener: TcpListener, acceptor: Arc<std::sync::
     accounts: Arc<Mutex<Directory>>, log: Arc<PacketLog>, idle: net::Idle, http: SocketAddr,
     sessions: Arc<Mutex<Sessions>>, problems: Arc<crate::problems::Problems>)
 {
-    let gate = Arc::new(Gate::new(accounts.clone(), world.settings.clone(), sessions, problems).with_world(world.clone()));
+    let gate = Arc::new(Gate::new(accounts.clone(), world.settings.clone(), sessions, problems).with_world(world.clone(), hub.clone()));
     // The connections open now, against the `max-connections` setting, and each address's handshake allowance (#27).
     let open = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let mut buckets = crate::logins::Buckets::default();

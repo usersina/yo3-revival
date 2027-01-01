@@ -1,6 +1,6 @@
 #ifndef YO3_DECK_DESK_H
 #define YO3_DECK_DESK_H
-/* Import, Export and Rename in Edit Deck (#154), and the one rule for a deck's name (deck-name.h) in the game's own Save.
+/* Import, Export and the problem list in Edit Deck (#154), and the one rule for a deck's name (deck-name.h) in the game's own Save.
  *
  * The buttons and their dialogs are Revival's movie (flash/deck-desk), loaded into the trunk's movie beside the card tags'.
  * The trunk (KabanSelect, whose FxDelegateHandler's Accept 0x4636D0 is wrapped at 0x7A60B8) takes its one callback, YO3Desk;
@@ -8,21 +8,21 @@
  *
  * The launcher does the work (crates/yo3-launcher/src/desk.rs): it reads and writes the `.ydk` files and asks the server. Its
  * answer can take seconds, so a thread waits for it and the movie asks for it frame by frame: the game never stands still.
- * What the game keeps is changed on its own thread, through its own functions: the deck's file is written beside the others,
- * the deck store reads its folder again (0x52F240, as starter.h), the editor's list gets the name (0x43DAB0) and the deck is
- * opened as Load Deck opens it (ReadDeckTest 0x443850). */
+ * An imported deck is opened, not kept: its file is written beside the others, the deck store reads its folder again
+ * (0x52F240, as starter.h), the deck is opened as Load Deck opens it (ReadDeckTest 0x443850), and the file goes again (0x52F0C0).
+ * It is then the editor's with unsaved changes, and the game's own Save keeps it. */
 #include "deck-name.h"
 typedef void (__attribute__((thiscall)) *DeskAccept)(void *,void *);
 static DeskAccept desk_accept_original, desk_editor_accept_original;
 static void (*desk_invoke_next)(void *,const char *,const void *,unsigned);
 static BYTE *desk_editor;   /* the DeckEditTest while it is there (kept.h) */
 static void *desk_movie;    /* the trunk's movie with our buttons in it (kept.h) */
-static char desk_link[4096]; /* the last exported deck's ydke:// link, for Copy link */
+
 
 enum { DESK_IDLE, DESK_WAITING, DESK_DONE };
 enum { DESK_BODY=192*1024, DESK_ROUTE=3600, DESK_WAIT=40000 };
 /* One question at a time. The thread owns `route` and `body` until it sets `state`; `of` is the editor it was asked in. */
-static struct { volatile LONG state; BYTE *of; char what[16], deck[256], route[DESK_ROUTE], body[DESK_BODY]; } desk;
+static struct { volatile LONG state; BYTE *of; char what[16], route[DESK_ROUTE], body[DESK_BODY]; } desk;
 
 static const char *desk_file(void) {
     static char path[MAX_PATH * 2 + 64]; static int tried;
@@ -113,16 +113,6 @@ static int desk_write(StarterJob *job, const char *name, const char *hex) {
     HeapFree(GetProcessHeap(),0,bytes);
     return ok;
 }
-/* A deck out of the store and its file (0x52F0C0) and out of the editor's list (0x43DCD0), as Delete does; no request. */
-static void desk_forget(StarterJob *job, const char *name) {
-    GameString player, deck; game_string(&player,job->player); game_string(&deck,name);
-    ((int (__attribute__((thiscall)) *)(void *,GameString,GameString))game_address(0x52f0c0))(job->manager,player,deck);
-    game_string(&deck,name);
-    const GameString *from=&deck; DWORD words=sizeof deck/4; void *editor=desk_editor, *remove=game_address(0x43dcd0);
-    /* EBX the editor, the name by value: the callee frees it (ret 0x1C). */
-    __asm__ volatile("pushl %%ebx; subl $28,%%esp; movl %%esp,%%edi; cld; rep movsl; movl %%eax,%%ebx; call *%%edx; popl %%ebx"
-        : "+S"(from),"+c"(words),"+a"(editor),"+d"(remove) : : "edi","memory","cc");
-}
 /* Whether the frame is the 1024x600 one, as the game's own isH600 asks (0x468810): the application (0x40A500) +0xBC (the CD3D9Driver), its
  * method +0xD0 gives the size, the height at +4. */
 static int desk_small(void) {
@@ -131,17 +121,101 @@ static int desk_small(void) {
     const int *size=((const int *(__attribute__((thiscall)) *)(void *))(*(void ***)driver)[0xd0/4])(driver);
     return size && size[1]==600;
 }
-/* The new deck in the store and the editor's list, and open. */
+/* One file to Windows. */
+static int desk_same_name(const char *a, const char *b) {
+    wchar_t x[YO3_DECK_NAME_BYTES+1], y[YO3_DECK_NAME_BYTES+1];
+    return MultiByteToWideChar(CP_UTF8,0,a,-1,x,YO3_DECK_NAME_BYTES+1)>0 && MultiByteToWideChar(CP_UTF8,0,b,-1,y,YO3_DECK_NAME_BYTES+1)>0
+        && CompareStringW(LOCALE_INVARIANT,NORM_IGNORECASE,x,-1,y,-1)==CSTR_EQUAL;
+}
+/* Whether the editor's list (Load Deck's and Save's) has a deck of this name. */
+static int desk_listed(const char *name) {
+    char held[YO3_DECK_NAME_BYTES+1];
+    BYTE *entry=*(BYTE **)(desk_editor+0x5c), *end=*(BYTE **)(desk_editor+0x60);
+    for(;entry && entry+0x40<=end;entry+=0x40) if(game_string_read((GameString *)entry,held,sizeof held) && desk_same_name(held,name)) return 1;
+    return 0;
+}
+static int desk_kept(StarterJob *job, const char *name) {
+    wchar_t path[MAX_PATH];
+    return desk_listed(name) || !desk_path(job,name,path) || GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES;
+}
+/* The deck whose file was just written, open with nothing kept of it. */
 static void desk_open(StarterJob *job, const char *name) {
     *((BYTE *)job->manager+0x1000f8)=1;
     GameString player, deck; game_string(&player,job->player);
     ((void *(__attribute__((thiscall)) *)(void *,GameString))game_address(0x52f240))(job->manager,player);
-    game_string(&deck,name);
-    ((int (__attribute__((thiscall)) *)(void *,GameString,DWORD))game_address(0x43dab0))(desk_editor,deck,0);
     char file[YO3_DECK_NAME_BYTES+8]; snprintf(file,sizeof file,"%s.y3d",name);
     GfxValue args[5]={gfx_text(file),gfx_num(0),gfx_num(0),gfx_num(0),gfx_num(0)};
     struct { DWORD unused[4]; void *component, *movie; const GfxValue *args; unsigned count; } params={{0},desk_editor+0x2c,desk_movie,args,5};
     ((void (__attribute__((cdecl)) *)(void *))game_address(0x443850))(&params);
+    game_string(&player,job->player); game_string(&deck,name);
+    ((int (__attribute__((thiscall)) *)(void *,GameString,GameString))game_address(0x52f0c0))(job->manager,player,deck);
+    desk_editor[0xba]=1;
+}
+/* A deck that isn't in the list stays unsaved: the game takes opening its Save for having saved (0x442D50), so leaving after
+ * Save, Back would lose an import without a word. In Save's New (its frames from 4 on) the name box starts with its name. */
+static void desk_unsaved(const char *name) {
+    static int filled;
+    BYTE *dialog=*(BYTE **)(desk_editor+0xf0);
+    if(!*name || desk_listed(name)) return;
+    if(!dialog) { desk_editor[0xba]=1; filled=0; return; }
+    BYTE *view=*(BYTE **)(dialog+0x48); void *movie=view?*(void **)(view+4):NULL; double frame, length;
+    if(!movie || !gfx_number(movie,"_root._currentframe",&frame)) return;
+    if(frame<4) { filled=0; return; }
+    if(filled || !gfx_number(movie,"_root.deck_name_s.length",&length)) return;
+    filled=1;
+    if(length==0) gfx_set(movie,"_root.deck_name_s",gfx_text(name));
+}
+
+/* The open deck's cards, as they are now, saved or not: the editor's deck (+0x158) has its Main Deck at +4, Side Deck at +8 and
+ * Extra Deck at +0xC, each a vector (+0x38, +0x3C) of 0x30 bytes a card, its CARD_Prop row the first word (0x418530).
+ * KabanDrop numbers them from 0, 60 and 80 (0x441B80). */
+static const struct { char letter; BYTE at; BYTE first; const char *name; } desk_lists[3]={{'m',4,0,"main"},{'e',12,80,"extra"},{'s',8,60,"side"}};
+static int desk_cards(int list, const BYTE **from) {
+    BYTE *deck=*(BYTE **)(desk_editor+0x158), *cards=deck?*(BYTE **)(deck+desk_lists[list].at):NULL;
+    const BYTE *begin=cards?*(BYTE **)(cards+0x38):NULL, *end=cards?*(BYTE **)(cards+0x3c):NULL;
+    *from=begin;
+    return begin && end>begin?(int)((end-begin)/0x30):0;
+}
+static unsigned desk_row(const BYTE *cards, int i) { return *(const WORD *)(cards+0x30*i); }
+/* Another number for other cards: the movie asks what is wrong with the deck when it changes. */
+static unsigned desk_sum(void) {
+    unsigned sum=2166136261u;
+    for(int l=0;l<3;++l) {
+        const BYTE *cards; int n=desk_cards(l,&cards);
+        for(int i=0;i<n;++i) sum=(sum^desk_row(cards,i))*16777619u;
+        sum=(sum^0xffffu)*16777619u;
+    }
+    return sum;
+}
+static void desk_rows(int list, char *out, size_t size) {
+    const BYTE *cards; int n=desk_cards(list,&cards); size_t at=0;
+    out[0]=0;
+    for(int i=0;i<n && at+8<size;++i) at+=(size_t)snprintf(out+at,size-at,i?",%u":"%u",desk_row(cards,i));
+}
+/* A callback of the editor's, as its movie calls it. */
+static void desk_callback(DWORD code, GfxValue *args, unsigned count) {
+    BYTE *side=*(BYTE **)(desk_editor+0xe8), *view=side?*(BYTE **)(side+0x48):NULL;
+    struct { DWORD unused[4]; void *component, *movie; const GfxValue *args; unsigned count; } params={{0},desk_editor+0x2c,view?*(void **)(view+4):NULL,args,count};
+    if(params.movie) ((void (__attribute__((cdecl)) *)(void *))game_address(code))(&params);
+}
+/* `s12,m345`: one copy of each out of the named list, as a double click on it does (KabanDrop, 0x441A60). The game sorts the
+ * list anew after each, so each is looked up then. */
+static void desk_take(const char *cards_out) {
+    while(*cards_out) {
+        char letter=*cards_out; unsigned row=(unsigned)strtoul(cards_out+1,NULL,10);
+        for(int l=0;l<3;++l) if(desk_lists[l].letter==letter) {
+            const BYTE *cards; int n=desk_cards(l,&cards);
+            while(n-- && desk_row(cards,n)!=row) {}
+            if(n>=0) {
+                GfxValue args[1]={gfx_num(desk_lists[l].first+n)};
+                desk_callback(0x441a60,args,1);
+                desk_editor[0xba]=1; /* unsaved: a dragged card sets it, a double click doesn't */
+            }
+        }
+        cards_out=strchr(cards_out,',');
+        if(!cards_out) return;
+        ++cards_out;
+    }
 }
 
 static void desk_tell(const char *what, const char *kind, const char *extra, const char *text) {
@@ -154,25 +228,25 @@ static void desk_arrived(void) {
     const char *text=strstr(desk.body,"\n\n"); text=text?text+2:"";
     int ok=!strncmp(desk.body,"ok\n",3);
     if(!strcmp(desk.what,"export")) {
-        if(!desk_value(desk.body,"link",desk_link,sizeof desk_link)) desk_link[0]=0;
         if(ok && desk_value(desk.body,"exists",extra,sizeof extra)) { desk_tell("export","exists",extra,text); return; }
-        desk_tell("export",ok?"ok":"no",desk_link[0]?"link":"",text);
-    } else if(!strcmp(desk.what,"files")) {
-        desk_value(desk.body,"folder",extra,sizeof extra);
-        desk_tell("files",ok?"ok":"no",extra,text);
+        desk_tell("export",ok?"ok":"no","",text);
+    } else if(!strcmp(desk.what,"check")) {
+        desk_value(desk.body,"banlist",extra,sizeof extra);
+        desk_tell("check",ok?"ok":"no",extra,text);
+    } else if(!strcmp(desk.what,"files") || !strcmp(desk.what,"preview")) {
+        desk_tell(desk.what,ok?"ok":"no","",text);
     } else {
         StarterJob job={0}; job.manager=*(void **)game_address(0x82d2c8);
-        static const char later[]="The deck is saved on the server, but this PC couldn't keep it now. It is in Load Deck the next time you start the game.";
         if(ok) {
             if(!desk_value(desk.body,"name",name,sizeof name) || yo3_deck_name_tidy(name,tidy) || !job.manager || !desk_player(job.player,sizeof job.player)) ok=0;
             else {
-                /* A name with other capitals is the same file: the old one goes first. */
-                if(!strcmp(desk.what,"rename") && strcmp(desk.deck,name)) desk_forget(&job,desk.deck);
-                ok=desk_write(&job,name,desk_field(desk.body,"file"));
+                /* A name this PC has a deck of, unknown to the server: that one's file is not touched. */
+                for(int n=1;n<100 && desk_kept(&job,name);++n) snprintf(name,sizeof name,"Imported deck (%d)",n);
+                ok=!desk_kept(&job,name) && desk_write(&job,name,desk_field(desk.body,"file"));
             }
-            if(!ok) { tag_log("deck desk: the deck's file could not be written\r\n"); desk_tell(desk.what,"no","",later); return; }
+            if(!ok) { tag_log("deck desk: the deck's file could not be written\r\n"); desk_tell(desk.what,"no","","This PC couldn't open the deck. Check that the disk isn't full and try again."); return; }
             desk_open(&job,name);
-            starter_log(!strcmp(desk.what,"rename")?"[YO3 MOD] deck desk: a deck was renamed\r\n":"[YO3 MOD] deck desk: a deck was imported\r\n");
+            starter_log("[YO3 MOD] deck desk: a deck was imported\r\n");
         }
         desk_tell(desk.what,ok?"ok":"no",ok?name:"",text);
     }
@@ -203,7 +277,12 @@ static int desk_ask(const char *what, ...) {
  *   poll        -> the answer, once it is there
  *   state       -> yo3Desk.state(open deck's name, it has unsaved changes, a dialog of the game's is open, the 1024x600 frame)
  *   lock 1|0    the deck's side of the screen takes no clicks while a dialog of ours is open, as under the game's own
- *   files; import FILE; paste; export ask|yes|new; rename NAME; copy (the exported deck's link) */
+ *   files PATH   a folder of this PC, "" where the last deck came from
+ *   preview FILE what a deck holds, before import FILE; either takes a ydke:// link too
+ *   clip [TEXT]  Windows' clipboard, which the game's text boxes don't know: TEXT into it, or what it holds
+ *   export FOLDER<tab>NAME<tab>ask|yes|new
+ *   check        what is wrong with the open deck, as it is now
+ *   take s12,m3  cards out of it; show ROW a card in the information panel */
 static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *params) {
     void *movie=*(void **)(params+0x14);
     const GfxValue *args=*(const GfxValue **)(params+0x18);
@@ -213,32 +292,44 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
     desk_movie=movie;
     if(!strcmp(what,"poll")) {
         if(desk.state!=DESK_DONE) return;
-        /* An editor closed since: the deck is the server's and in Load Deck at the next start. */
         if(desk.of==desk_editor) desk_arrived();
         desk.state=DESK_IDLE;
         return;
     }
     desk_open_name(deck,sizeof deck);
     if(!strcmp(what,"state")) {
-        GfxValue state[4]={gfx_text(deck),gfx_bool(desk_editor[0xba]),gfx_bool(*(void **)(desk_editor+0xf0)!=NULL),gfx_bool(desk_small())};
-        gfx_invoke(movie,"_root.yo3Desk.state",state,4);
+        desk_unsaved(deck);
+        GfxValue state[5]={gfx_text(deck),gfx_bool(desk_editor[0xba]),gfx_bool(*(void **)(desk_editor+0xf0)!=NULL),gfx_bool(desk_small()),gfx_num(desk_sum())};
+        gfx_invoke(movie,"_root.yo3Desk.state",state,5);
         return;
     }
     if(!strcmp(what,"lock")) { BYTE *side=*(BYTE **)(desk_editor+0xe8); if(side) side[0x41]=*value!='1'; return; }
-    if(!strcmp(what,"copy")) { desk_tell("copy",desk_link[0] && desk_copy(desk_link)?"ok":"no","",""); return; }
+    if(!strcmp(what,"take")) { desk_take(value); return; }
+    if(!strcmp(what,"show")) { GfxValue card[2]={gfx_num(atoi(value)),gfx_num(0)}; desk_callback(0x4414c0,card,2); return; }
     int started=0;
-    if(!strcmp(what,"files")) started=desk_ask("files",NULL);
-    else if(!strcmp(what,"import")) started=desk_ask("import","file",value,NULL);
-    else if(!strcmp(what,"paste")) {
-        static char pasted[2048];
-        if(!desk_pasted(pasted,sizeof pasted)) { desk_tell("import","no","","There is no deck link to paste. Copy a link that starts with ydke:// and try again."); return; }
-        started=desk_ask("import","text",pasted,NULL);
-        if(started<0) { desk_tell("import","no","","What you copied isn't a deck link. Copy a link that starts with ydke:// and try again."); return; }
-    } else if(!strcmp(what,"export")) started=desk_ask("export","deck",deck,"over",value,NULL);
-    else if(!strcmp(what,"rename")) {
-        char name[YO3_DECK_NAME_BYTES+1]; yo3_deck_name_tidy(value,name);
-        started=desk_ask("rename","deck",deck,"name",name,NULL);
-        if(started>0) snprintf(desk.deck,sizeof desk.deck,"%s",deck);
+    static char rows[3][768];
+    if(!strcmp(what,"check") || !strcmp(what,"export")) for(int l=0;l<3;++l) desk_rows(l,rows[l],sizeof rows[l]);
+    if(!strcmp(what,"files")) started=desk_ask("files","dir",value,NULL);
+    else if(!strcmp(what,"clip")) {
+        static char copied[8192];
+        if(*value) desk_copy(value);
+        else if(desk_pasted(copied,sizeof copied)) desk_tell("clip","ok","",copied);
+        return;
+    } else if(!strcmp(what,"preview") || !strcmp(what,"import")) {
+        int link=!strncmp(value,"ydke://",7);
+        started=desk_ask(what,link?"text":"file",value,NULL);
+        if(started<0) { desk_tell(what,"no","",link?"That link is too long to be a deck's.":"That path is too long."); return; }
+    } else if(!strcmp(what,"check")) {
+        started=desk_ask("check",desk_lists[0].name,rows[0],desk_lists[1].name,rows[1],desk_lists[2].name,rows[2],NULL);
+    }
+    else if(!strcmp(what,"export")) {
+        static char folder[4096];
+        snprintf(folder,sizeof folder,"%s",value);
+        char *name=strchr(folder,'\t'), *over=name?strchr(name+1,'\t'):NULL;
+        if(!over) return;
+        *name++=0; *over++=0;
+        started=desk_ask("export","deck",deck,"dir",folder,"name",name,"over",over,
+            desk_lists[0].name,rows[0],desk_lists[1].name,rows[1],desk_lists[2].name,rows[2],NULL);
     } else return;
     if(started<=0) desk_tell(what,"no","","That didn't work. Try again in a moment.");
 }
@@ -247,11 +338,6 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
  * the one rule instead. A deck that differs in capitals only is the same file, so its own spelling is taken, and the game
  * asks before it overwrites it. */
 static DWORD desk_name_original;
-static int desk_same_name(const char *a, const char *b) {
-    wchar_t x[YO3_DECK_NAME_BYTES+1], y[YO3_DECK_NAME_BYTES+1];
-    return MultiByteToWideChar(CP_UTF8,0,a,-1,x,YO3_DECK_NAME_BYTES+1)>0 && MultiByteToWideChar(CP_UTF8,0,b,-1,y,YO3_DECK_NAME_BYTES+1)>0
-        && CompareStringW(LOCALE_INVARIANT,NORM_IGNORECASE,x,-1,y,-1)==CSTR_EQUAL;
-}
 static int __attribute__((fastcall,force_align_arg_pointer)) desk_name(GameString *name) {
     char given[1024], kept[YO3_DECK_NAME_BYTES+1], held[YO3_DECK_NAME_BYTES+1];
     if(!game_string_read(name,given,sizeof given)) strcpy(given,YO3_DECK_NAME_DEFAULT "?"); /* too long to be typed */

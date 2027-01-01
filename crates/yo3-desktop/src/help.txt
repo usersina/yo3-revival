@@ -29,7 +29,7 @@ The ⋯ beside the server list adds a server (by its address, or an invite link 
 In the game, click a player's name, then Send a Present in their Player Information, to give them cards of yours or BP. They get a D-Mail and open it from the map. A present can't be taken back.
 Tag Duel on the map, or in the Duel menu, opens a lobby for duels of two teams, with friends or NPCs in the four seats.
 Settings, Accounts signs you out, signs you out everywhere, or changes your password.
-Signed in, Banlists… imports an EDOPro banlist (lflist.conf) as one of yours on that server, or exports one of them. Play as another account starts a second game signed in to a different account, for example to duel a friend on the same PC. The list Games running shows each game with a Close. Duels between accounts that play from the same PC or network pay no BP and count no record.
+Signed in, Banlists… imports a banlist file (lflist.conf) as one of yours on that server, or exports one of them. Play as another account starts a second game signed in to a different account, for example to duel a friend on the same PC. The list Games running shows each game with a Close. Duels between accounts that play from the same PC or network pay no BP and count no record.
 
 # host | Open to LAN
 Open to LAN (Singleplayer, under Your own server) opens your own server to your friends, on your home network, a VPN or the internet.
@@ -51,7 +51,7 @@ Check that it answers, in the same place while your server is open, tests the po
 
 # settings | Settings
 Settings, at the bottom right, opens Settings; press it again or Back to return. Every change applies at the next PLAY, without restarting YO3 Revival.
-- Game: the game folder, Verify and repair, the EDOPro folder (Edit Deck's Import and Export in the game use its decks), the screen size, opening the game without the launcher (ticking it may ask Windows for permission once), a desktop shortcut, Destiny Draw animation (the card's moment on screen; off, a plain draw), and Card pictures (the anime cards' and the new cards' pictures, downloaded automatically or on a click).
+- Game: the game folder, Verify and repair, the screen size, opening the game without the launcher (ticking it may ask Windows for permission once), a desktop shortcut, Destiny Draw animation (the card's moment on screen; off, a plain draw), and Card pictures (the anime cards' and the new cards' pictures, downloaded automatically or on a click).
 - Accounts: your sign-ins on each server.
 - Singleplayer: the card switches, Legacy Boosters and Future Boosters (the printed cards the game never had, up to 5D's and from ZEXAL on; off on a new server), Legacy Episodes and Future Episodes (the cards only seen in the anime, up to 5D's with the manga's and Boss Duels', and from ZEXAL on), Anime Effects (the game's own cards play as they did in the anime; type anime in Edit Deck's Search Text to list them); a group off, its cards stay in your trunk but are Forbidden, and NPCs play other cards instead, the banlist, restoring a backup, your banlists and a reset. The house rules (Destiny Draw, the Revival rule, Face-up Defense summons), debug duels, unlocking every card and the NPCs' language model are in your server's page, which Manage your server opens.
 - Advanced: Wine on Linux, detailed logs, exporting logs, and resetting the game's local data.
