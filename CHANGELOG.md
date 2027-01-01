@@ -19,6 +19,9 @@ Older entries describe their release at the time. For current setup, use the [RE
   who goes first, with the same countdown. Before, they waited and got it all at once at the end.
 - **Deleting a player in the game asks you to type their name**, not a password. Started from YO3 Revival, the game had no
   password to compare with: your real one was refused and an empty box accepted.
+- **Exporting a deck never replaces another one unasked**, however many decks the folder has. Past 2,000 files it could.
+- **A file that is no deck is refused on import.** One with thousands of numbers could be kept while the game said the server
+  didn't answer, and held up everyone else on the server.
 
 ## v0.1.87 (2026-12-31)
 

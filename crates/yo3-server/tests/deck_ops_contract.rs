@@ -108,3 +108,51 @@ async fn a_deck_request_needs_a_live_session() {
     endpoint.logout(&session).await.unwrap();
     assert_eq!(endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap()["error"], "session", "signed out");
 }
+
+/// A server with the game's cards and one signed-in player, None without the game or the engine's files.
+async fn with_cards(test: &str) -> Option<(Endpoint, yo3_tunnel::Token, yo3_server::Running)> {
+    let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    let game = std::env::var_os("YO3_GAME_DIR").map(std::path::PathBuf::from).unwrap_or_else(yo3_data::default_game_dir);
+    if !engine.join("vendor/cardinfo.json").is_file() || !game.join("package/data002.ypk").is_file() { return None }
+    // SAFETY: nextest runs each test in its own process, and the server reads it only once it has started.
+    unsafe { std::env::set_var("YO3_ENGINE_DIR", &engine) };
+    let (endpoint, data, running) = server(test).await;
+    let session = signed_in(&endpoint).await;
+    let live = admin::running(&data).unwrap();
+    tokio::task::spawn_blocking(move || api::call(&live, &Op::AddPlayer { who: "Yugi".into(), name: "Yugi".into() })).await.unwrap().unwrap();
+    Some((endpoint, session, running))
+}
+
+#[tokio::test]
+async fn whatever_an_imported_file_holds_the_answer_comes_and_says_what_happened() {
+    let Some((endpoint, session, _running)) = with_cards("hostile").await else { return };
+    let mut count = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap()["decks"].as_array().unwrap().len();
+    let junk = |n: u32| (0..n).map(|i| format!("{}\n", 900_000_000 + i)).collect::<String>();
+    // The launcher reads files up to 64 KB, a changed one may send four times that.
+    let files = [
+        ("empty", String::new()), ("binary", "\0\u{1}\u{fffd}\u{202e}PK\u{3}\u{4}".repeat(500)), ("no cards", "#main\n#extra\n!side\n".into()),
+        ("a broken link", "ydke://!!!!AAAA!%%%!".into()), ("a long link", format!("ydke://{}!!!", "AAAA".repeat(20_000))), ("a bare link", "ydke://".into()),
+        ("numbers too big", "#main\n99999999999999999999\n-1\n89631139x\n4294967296\n".into()), ("no section", "89631139\n".into()),
+        ("as much junk as is read", format!("#main\n89631139\n{}", junk(269))), ("one card among junk", format!("#main\n89631139\n{}", junk(6000))), ("only junk", format!("#main\n{}", junk(6000))),
+        ("all it can hold", format!("#main\n89631139\n{}", junk(25_000))), ("one line", "8".repeat(200_000)),
+    ];
+    for (what, ydk) in &files {
+        for name in [*what, "../../../etc/passwd", "CON", "$12", "\u{202e}\0\n"] {
+            let started = std::time::Instant::now();
+            let got = endpoint.decks(&session, &json!({ "op": "import", "name": name, "ydk": ydk })).await;
+            let listed = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap();
+            let now = listed["decks"].as_array().unwrap().len();
+            let got = got.unwrap_or_else(|e| panic!("{what}: no answer ({e}), {} deck(s) kept", now - count));
+            assert_eq!(now > count, got["ok"] == true, "{what}: what it says is what it did: {}", got["message"]);
+            // Past the protocol's own limit, which no launcher sends, there is only the code.
+            assert!(got["ok"] == true || got["error"] == "bad_request" || got["message"].as_str().is_some_and(|m| !m.is_empty() && m.len() < 400), "{what}: {}", got["message"]);
+            assert!(got["details"].as_str().unwrap_or_default().len() < 64 * 1024, "{what}: the game reads 192 KB with the deck");
+            assert!(started.elapsed().as_secs() < 10, "{what}: {:?}", started.elapsed());
+            if let Some(deck) = got["deck"].as_str().filter(|_| got["ok"] == true) {
+                assert!(yo3_proto::deck_name::problem(deck).is_none(), "{what}: {deck:?}");
+                assert_eq!(endpoint.decks(&session, &json!({ "op": "delete", "deck": deck })).await.unwrap()["ok"], true);
+            }
+            count = endpoint.decks(&session, &json!({ "op": "decks" })).await.unwrap()["decks"].as_array().unwrap().len();
+        }
+    }
+}

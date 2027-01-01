@@ -21,6 +21,10 @@ pub struct Ydk {
 
 /// Said of a `ydke://` link that isn't whole (three sections of passcodes, each ended by `!`).
 const BROKEN_LINK: &str = "That deck link is broken or incomplete. Copy it again.";
+/// The most passcodes read: three times a full deck, so one with cards to leave out still comes. Each unknown one is looked
+/// up and named in the answer, under the lock on every account; a file of thousands held it, and its answer was more than a
+/// launcher reads (`yo3_tunnel::MAX_DECK_PLAIN`): the deck was kept and the player told that the server didn't answer.
+const MAX_CODES: usize = 270;
 
 impl Ydk {
     /// A `.ydk` file's text or a `ydke://` link. Lines that are no passcode (`#created by ...`, blank) are skipped; a
@@ -48,7 +52,7 @@ impl Ydk {
         if !any {
             return Err("There are no cards in it.".into());
         }
-        Ok(deck)
+        deck.sized()
     }
 
     fn parse_link(link: &str) -> Result<Ydk, String> {
@@ -65,7 +69,13 @@ impl Ydk {
         };
         let deck = Ydk { main: section(parts[0])?, extra: section(parts[1])?, side: section(parts[2])? };
         if deck == Ydk::default() { return Err("There are no cards in it.".into()) }
-        Ok(deck)
+        deck.sized()
+    }
+
+    fn sized(self) -> Result<Ydk, String> {
+        let n = self.main.len() + self.extra.len() + self.side.len();
+        if n > MAX_CODES { return Err(format!("That isn't a deck: it has {n} cards.")) }
+        Ok(self)
     }
 
     /// The `.ydk` file EDOPro reads: its sections in order, a passcode per copy.

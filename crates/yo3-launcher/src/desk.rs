@@ -22,6 +22,8 @@ use crate::edopro::{self, Folder};
 const MAX_FILE: u64 = 64 * 1024;
 /// The most files listed.
 const MAX_FILES: usize = 2000;
+/// The most bytes of names listed: the game's buffer for an answer holds 192 KB (`DESK_BODY`), and a name must come whole.
+const MAX_LIST: usize = 160 * 1024;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Answer { ok: bool, fields: Vec<(&'static str, String)>, text: String }
@@ -52,19 +54,30 @@ pub fn parse(path: &str) -> Option<(&str, Vec<(&str, String)>)> {
     Some((what, fields))
 }
 
-/// The `.ydk` files of `folder` by name without the ending, as a player sorts them.
+/// Every `.ydk` file of `folder` by name without the ending, as a player sorts them: a save must know them all.
 fn files(folder: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let mut out: Vec<(String, PathBuf)> = std::fs::read_dir(folder)?.filter_map(Result::ok).map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("ydk")) && p.is_file())
-        .filter_map(|p| Some((p.file_stem()?.to_str()?.to_owned(), p))).filter(|(n, _)| !n.contains(['\r', '\n'])).take(MAX_FILES).collect();
+        .filter_map(|p| Some((p.file_stem()?.to_str()?.to_owned(), p))).filter(|(n, _)| !n.contains(['\r', '\n'])).collect();
     out.sort_by_cached_key(|(n, _)| (n.to_lowercase(), n.clone()));
     Ok(out)
+}
+
+/// The names, one a line: as many whole ones as the game can take.
+fn listed(found: Vec<(String, PathBuf)>) -> String {
+    let mut out = String::new();
+    for (name, _) in found.into_iter().take(MAX_FILES) {
+        if out.len() + name.len() + 1 > MAX_LIST { break }
+        if !out.is_empty() { out.push('\n') }
+        out.push_str(&name);
+    }
+    out
 }
 
 pub fn list(folder: &Folder) -> Answer {
     if !folder.edopro { let _ = std::fs::create_dir_all(&folder.path); }
     match files(&folder.path) {
-        Ok(found) => Answer::ok(found.into_iter().map(|(n, _)| n).collect::<Vec<_>>().join("\n")).with("folder", folder.path.display().to_string()),
+        Ok(found) => Answer::ok(listed(found)).with("folder", folder.path.display().to_string()),
         Err(error) => Answer::no(format!("The folder {} can't be read: {error}", folder.path.display())),
     }
 }
@@ -214,6 +227,22 @@ mod tests {
         assert_eq!(list(&folder).body().split('\n').next(), Some("ok"), "ours is made when missing");
         let _ = std::fs::remove_dir_all(&folder.path);
         assert!(!list(&Folder { edopro: true, ..folder }).ok, "an EDOPro's isn't");
+    }
+
+    #[test]
+    fn a_folder_of_any_size_keeps_its_files_and_lists_whole_names() {
+        let folder = scratch("many");
+        let long = "x".repeat(200);
+        for i in 0..MAX_FILES + 50 { std::fs::write(folder.path.join(format!("{i:04} {long}.ydk")), "#main\n1\n").unwrap() }
+        let last = format!("{:04}", MAX_FILES + 49);
+        for i in 0..MAX_FILES + 50 { std::fs::write(folder.path.join(format!("D{i:04}.ydk")), "#main\n1\n").unwrap() }
+        // A folder is read in no order, so a few of them stand for all.
+        for i in (0..MAX_FILES).step_by(MAX_FILES / 40) { assert_eq!(save(&folder, &format!("D{i:04}"), "#main\n2\n", "ask"), Ok(None), "D{i:04} would be lost") }
+        let listed = list(&folder);
+        assert!(listed.body().len() < MAX_LIST + 1024, "the game reads 192 KB");
+        assert!(listed.text.lines().all(|n| n.len() == 205 || n.len() == 5), "no name is cut");
+        assert!(read(&folder, &format!("{last} {long}")).is_ok());
+        let _ = std::fs::remove_dir_all(&folder.path);
     }
 
     #[test]
