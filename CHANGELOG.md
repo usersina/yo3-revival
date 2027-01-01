@@ -13,6 +13,12 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Import and Export:** after typing a folder that doesn't exist, a folder in the list opens again when you press it.
+- Files from a Mac show their accents in the list (é, not a box).
+- **Problems** names cards in your game's language.
+
 ## v0.1.88 (2027-01-01)
 
 - **Import shows your PC's folders.** Go to where your `.ydk` files are, search, or paste a folder or a `ydke://` link into the

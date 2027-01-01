@@ -257,6 +257,25 @@ static void desk_tell(const char *what, const char *kind, const char *extra, con
     GfxValue args[4]={gfx_text(what),gfx_text(kind),gfx_text(extra),gfx_text(text)};
     gfx_invoke(desk_movie,"_root.yo3Desk.answer",args,4);
 }
+/* Problems' lines (desk.rs: "c", the name, the copies, the card's row...), each card by the game's own name for it: the
+ * server's are English, whatever language the game is in. A line without a row, or too long, stays as it is. */
+static void desk_names(const char *text, char *out, size_t size) {
+    size_t at=0;
+    while(*text && at+1<size) {
+        size_t line=strcspn(text,"\n"), room=size-1-at; char name[256]="";
+        const char *first=memchr(text,'\t',line), *second=first?memchr(first+1,'\t',line-(size_t)(first+1-text)):NULL;
+        const char *third=second?memchr(second+1,'\t',line-(size_t)(second+1-text)):NULL;
+        int cid=third && desk_digit(third[1])>=0?card_tags_cid((unsigned)strtoul(third+1,NULL,10)):-1;
+        if(cid>0) card_tags_card_name((unsigned)cid,name,sizeof name);
+        size_t rest=second?line-(size_t)(second-text):0;
+        if(name[0] && 2+strlen(name)+rest<room) {
+            at+=(size_t)snprintf(out+at,room,"%.*s%s%.*s",(int)(first+1-text),text,name,(int)rest,second);
+        } else { size_t n=line<room?line:room; memcpy(out+at,text,n); at+=n; }
+        text+=line;
+        if(*text=='\n') { if(at+1<size) out[at++]='\n'; ++text; }
+    }
+    out[at]=0;
+}
 /* The answer has come: on the game's thread, as the movie asks for it. */
 static void desk_arrived(void) {
     char name[YO3_DECK_NAME_BYTES+1], tidy[YO3_DECK_NAME_BYTES+1], extra[1024];
@@ -267,6 +286,8 @@ static void desk_arrived(void) {
         desk_tell("export",ok?"ok":"no","",text);
     } else if(!strcmp(desk.what,"check")) {
         desk_value(desk.body,"banlist",extra,sizeof extra);
+        static char named[DESK_BODY+4096];
+        if(ok) { desk_names(text,named,sizeof named); text=named; }
         desk_tell("check",ok?"ok":"no",extra,text);
     } else if(!strcmp(desk.what,"files") || !strcmp(desk.what,"preview")) {
         desk_tell(desk.what,ok?"ok":"no","",text);

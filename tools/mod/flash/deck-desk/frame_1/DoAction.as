@@ -1211,6 +1211,9 @@ function pressedRow(n)
    }
    if(found[n].dir || n == picked)
    {
+      // The row is what is meant, whatever stands in the path: a wrong one typed before, or a link.
+      typedLink = "";
+      sheet.path.text = here;
       picked = n;
       take();
    }
