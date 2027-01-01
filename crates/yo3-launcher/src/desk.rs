@@ -4,7 +4,7 @@
 //!
 //! - `files?dir=PATH`: a folder of this PC with its folders and `.ydk` files (`browse.rs`).
 //! - `preview?player=P&file=PATH` (or `text=`, a `ydke://` link): what the deck holds, before it is imported: how many cards,
-//!   then the first ones' names, then why it couldn't duel, a line each.
+//!   then the first ones' names (`cards=`, their rows and copies), then why it couldn't duel, a line each.
 //! - `import?player=P&file=PATH`, or `text=`, `as=` its name if not the file's: `name=`, `file=` the game's deck file in hex, `verdict=` whether it could duel,
 //!   and the cards left out. Nothing is kept, the game opens it unsaved, but with `keep=1` the server has it then.
 //!   `saves=1|0`: whether Import is to save at once from now on (`k` first in the next folder's list). `stop=1`: no use in
@@ -123,6 +123,16 @@ fn previewed(done: &Value) -> String {
     format!("{text}\n{}\n{}", names.join(", "), verdict(done))
 }
 
+/// The rows of the cards `previewed` names, in its order with their copies, "12x3,15x1": the game has its own names for them.
+fn first_rows(done: &Value) -> String {
+    let named = done["cards"].as_array().map_or(0, Vec::len);
+    let mut rows: Vec<(u64, usize)> = vec![];
+    for row in ["main", "extra"].into_iter().flat_map(|k| done["rows"][k].as_array().into_iter().flatten()).filter_map(Value::as_u64) {
+        match rows.iter_mut().find(|(r, _)| *r == row) { Some((_, n)) => *n += 1, None => rows.push((row, 1)) }
+    }
+    rows.iter().take(named).map(|(r, n)| format!("{r}x{n}")).collect::<Vec<_>>().join(",")
+}
+
 /// The same from the file alone, for a server without the dry run: its passcodes counted.
 fn counted(ydk: &str) -> String {
     let (mut n, mut at) = ([0; 3], 0);
@@ -191,7 +201,7 @@ where A: Future<Output = anyhow::Result<Value>> {
         "preview" => {
             let (_, name, ydk) = match deck_of(get("file"), get("text")).await { Ok(deck) => deck, Err(why) => return Answer::no(why) };
             match ask(json!({ "op": "preview", "player": player, "name": deck_name::tidy(&name), "ydk": ydk })).await {
-                Ok(done) if done["ok"] == true => Answer::ok(previewed(&done)),
+                Ok(done) if done["ok"] == true => { let text = Answer::ok(previewed(&done)); match first_rows(&done) { rows if rows.is_empty() => text, rows => text.with("cards", rows) } }
                 Ok(done) if done["error"] == "refused" => Answer::no(refused(&done).unwrap_or_default()),
                 _ => Answer::ok(counted(&ydk)),
             }
@@ -288,6 +298,10 @@ mod tests {
                 "verdict": "2 not owned  ·  Main Deck: 2 cards, add 38" }))
         }).await;
         assert_eq!(got, Answer::ok("Main 2  ·  Extra 1  ·  Side 0  ·  1 card left out\nObelisk ×2, Slifer\nCan't duel yet: 2 not owned  ·  Main Deck: 2 cards, add 38"));
+        // With the rows of the cards it names, for the game's own names: two named here, of three.
+        let named = answer(&asked, &memory, |_| async { Ok(json!({ "ok": true, "main": 3, "extra": 1, "side": 0, "cards": ["Obelisk ×2", "Slifer"],
+            "rows": { "main": [12, 15, 12], "extra": [30], "side": [] }, "can_duel": true })) }).await;
+        assert_eq!(named, Answer::ok("Main 3  ·  Extra 1  ·  Side 0\nObelisk ×2, Slifer\nReady to duel").with("cards", "12x2,15x1"));
         // A server before the dry run, or a silent one: what the file says itself. One that refuses it: why.
         let old = answer(&asked, &memory, |_| async { Ok(json!({ "ok": false, "error": "bad_request" })) }).await;
         assert_eq!(old, Answer::ok("Main 2  ·  Extra 1  ·  Side 0\n\n"));

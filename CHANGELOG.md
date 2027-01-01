@@ -16,8 +16,10 @@ Older entries describe their release at the time. For current setup, use the [RE
 ## Unreleased
 
 - **Import and Export:** after typing a folder that doesn't exist, a folder in the list opens again when you press it.
-- Files from a Mac show their accents in the list (é, not a box).
-- **Problems** names cards in your game's language.
+- Leaving Edit Deck while your deck is still being checked no longer leaves Import, Export and Problems stuck ("That didn't work") until you restart the game.
+- Files from a Mac show their accents in the list (é, not a box), and a file ending in `.YDK` opens too.
+- Stopping an import of several decks no longer leaves one without its name in the results.
+- **Import** and **Problems** name cards in your game's language.
 
 ## v0.1.88 (2027-01-01)
 

@@ -35,6 +35,7 @@ var always = false; // imports are saved at once (the tick in Import's window)
 var ticked = {};  // the files ticked, by name
 var tickCount = 0;   // and how many
 var queue = [];   // the files still to import
+var asking;       // the one the launcher is at
 var stopped = ""; // why the rest of them weren't asked for
 var left = "";    // that as the list says it
 var results;      // {name, brief, good, text}: what came of each of several
@@ -1003,15 +1004,13 @@ function another()
    sheet.count.htmlText = "<p align=\"center\"><font face=\"$DefaultFont\" size=\"16\" color=\"#000000\">Importing " + (results.length + 1) + " of " + sheet.total + "...</font></p>";
    waiting = "keep";
    ticks = 0;
-   GD.call("YO3Desk", ["keep", queue[0].file]);
+   asking = queue[0];
+   GD.call("YO3Desk", ["keep", asking.file]);
 }
 function cameOf(kind, extra, text)
 {
-   var was = queue.shift();
-   if(was == undefined)
-   {
-      was = {name: extra}; // stopped meanwhile
-   }
+   queue.shift(); // none left when it was stopped meanwhile
+   var was = asking;
    if(kind == "ok")
    {
       var end = text.indexOf("\n");
