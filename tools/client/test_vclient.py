@@ -111,7 +111,7 @@ Path(os.environ['TEST_GAME_RAN']).write_text('started')
 
     def login(self, height, online, menu_low, slot):
         """`login select` against fake X tools: a window `height` high whose title menu fingerprints are at
-        (297, online) and (297, menu_low), and whose first player slot is at (600, slot). The clicks made."""
+        (115, online) and (115, menu_low), and whose first player slot is at (600, slot). The clicks made."""
         self.env["TEST_LOGIN_STATE"] = str(self.directory / "login-state")
         self.env["TEST_HEIGHT"] = str(height)
         self.env["TEST_PIXELS"] = f"{online},{menu_low},{slot}"
@@ -138,8 +138,8 @@ pixel = args[args.index('-crop') + 1]
 online, low, slot = os.environ['TEST_PIXELS'].split(',')
 title = not state.exists() or state.read_text().count('\\n') == 0
 rgb = (0,0,0)
-if pixel == f'1x1+297+{online}': rgb = (39,61,117)
-if pixel == f'1x1+297+{low}': rgb = (38,60,116)
+if pixel == f'1x1+115+{online}': rgb = (39,61,117)
+if pixel == f'1x1+115+{low}': rgb = (38,60,116)
 if state.exists() and pixel == f'1x1+600+{slot}': rgb = (38,60,116)
 print('0,0: (%d,%d,%d)' % rgb)
 """)

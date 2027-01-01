@@ -148,14 +148,14 @@ case "${1:-}" in
     # Fingerprints sampled from the real screens (software rendering under Xvfb).
     # Boot: patch check -> KONAMI splash -> "Click the screen" -> title. Click a corner
     # (inert on the title itself) every 3 s until the title's ONLINE button shows.
-    # The menu is ONLINE *and* OFFICIAL WEBSITE buttons both blue; the logo screen shares
+    # The menu is ONLINE *and* OFFICIAL WEBSITE buttons both blue, left of their words (any language); the logo screen shares
     # the first colour for a frame or two, never the second.
     # The 1024x600 frame (Options -> Screen, or a screen too small for 768) crops the title: its menu is 75 px higher.
     # Select Player does not move. Larger windows scale the 768 frame (window_xy), so they keep its coordinates.
     ty=0
     for _ in $(seq 60); do [ -n "$(win)" ] && break; sleep 0.5; done
     if [ -n "$(win)" ] && xdotool getwindowgeometry --shell "$(win)" 2>/dev/null | grep -qx 'HEIGHT=600'; then ty=75; fi
-    menu() { near 297 $((301 - ty)) 39 61 117 && near 297 $((434 - ty)) 38 60 116; }
+    menu() { near 115 $((301 - ty)) 39 61 117 && near 115 $((434 - ty)) 38 60 116; }
     for i in $(seq 240); do
       menu && break
       (( i % 6 == 0 )) && [ -n "$(win)" ] && "$0" click 900 $((700 - 2 * ty))
