@@ -363,40 +363,41 @@ pub fn token_rows(cards: &yo3_data::CardDb) -> std::collections::HashMap<String,
 /// rental and the decks every player starts with.
 fn card_sources(data: &yo3_data::GameData, with_extras: bool) -> Vec<sources::CardSource> {
     use sources::{CardSource, Kind};
+    use yo3_proto::{said, words::Said};
     let cid = |row: &u16| data.cards.by_row(*row).map(|c| c.cid);
     let of = |rows: &mut dyn Iterator<Item = u16>| -> std::collections::HashSet<u16> { rows.filter_map(|r| cid(&r)).collect() };
     let mut all = vec![];
     for p in data.packs.iter().filter(|p| !p.cards.is_empty()) {
         let name = p.name_id().and_then(|id| data.text(id)).filter(|n| !n.is_empty());
         let (kind, name) = match (p.kind, name) {
-            (1, Some(name)) => (Kind::Pack, name.to_string()),
-            (1, None) => (Kind::Pack, format!("Booster Pack {}", p.id)),
+            (1, Some(name)) => (Kind::Pack, Said::from(name)),
+            (1, None) => (Kind::Pack, format!("Booster Pack {}", p.id).into()),
             _ if shop::EXCHANGE_POOLS.contains(&p.id) => (Kind::TradePool, sources::trade_pool_name(p.id)),
             _ if with_extras && p.id == shop::EXTRA_POOL => (Kind::TradePool, sources::trade_pool_name(p.id)),
-            _ if p.id == shop::RENTAL_POOL => (Kind::Rental, "Blister's Rental (the shop lends it)".to_string()),
+            _ if p.id == shop::RENTAL_POOL => (Kind::Rental, said!("Blister's Rental (the shop lends it)")),
             _ => continue,
         };
         all.push(CardSource { kind, name, cards: of(&mut p.cards.iter().copied()) });
     }
     // Structure decks are the shop's (deck_type 1 with art of their own); the starter and the characters' decks are free.
     for d in data.decks.iter().filter(|d| d.kind == 1 && d.record.get("deck_image").and_then(Value::as_str).is_some_and(|i| i != "noImage")) {
-        let name = d.name_id().and_then(|id| data.text(id)).unwrap_or("Structure Deck").to_string();
+        let name = d.name_id().and_then(|id| data.text(id)).unwrap_or("Structure Deck").into();
         all.push(CardSource { kind: Kind::StructureDeck, name, cards: of(&mut d.cards()) });
     }
     if with_extras {
         for d in data.decks.iter().filter(|d| recipe_deck(data, d)) {
-            let name = d.name_id().and_then(|id| data.text(id)).unwrap_or("Theme Deck").to_string();
-            let name = format!("{name} (a deck recipe: the recipes command)");
+            let name = d.name_id().and_then(|id| data.text(id)).unwrap_or("Theme Deck");
+            let name = said!("{0} (a deck recipe: the recipes command)", name);
             let kept = d.cards().filter(|r| data.cards.by_row(*r).is_none_or(|c| !prizes::UNOBTAINABLE.contains(&c.name.as_str())));
             all.push(CardSource { kind: Kind::StructureDeck, name, cards: of(&mut kept.collect::<Vec<_>>().into_iter()) });
         }
     }
     if let Some(d) = data.starter_deck(STARTER_REGULATION) {
-        all.push(CardSource { kind: Kind::FreeDeck, name: "the Starter Deck (every player starts with it)".into(), cards: of(&mut d.cards()) });
+        all.push(CardSource { kind: Kind::FreeDeck, name: said!("the Starter Deck (every player starts with it)"), cards: of(&mut d.cards()) });
     }
     for (npc, who) in OFFICIAL_DECKS {
         if let Some(d) = data.npc_deck(npc) {
-            all.push(CardSource { kind: Kind::FreeDeck, name: format!("{who}'s deck (every player owns its cards)"), cards: of(&mut d.cards()) });
+            all.push(CardSource { kind: Kind::FreeDeck, name: said!("{0}'s deck (every player owns its cards)", who), cards: of(&mut d.cards()) });
         }
     }
     all
@@ -458,7 +459,7 @@ fn shop_deck(data: &yo3_data::GameData, d: &yo3_data::Deck) -> shop::ShopDeck {
 pub fn player_card_sources(data: &yo3_data::GameData, prizes: &prizes::Prizes) -> Vec<sources::CardSource> {
     let mut all = card_sources(data, true);
     let cards = prizes.special.iter().flatten().filter_map(|row| data.cards.by_row(*row).map(|c| c.cid)).collect();
-    all.push(sources::CardSource { kind: sources::Kind::Prize, name: "the Special Pack (a prize for each win in the Stadium's Official Events)".into(), cards });
+    all.push(sources::CardSource { kind: sources::Kind::Prize, name: yo3_proto::said!("the Special Pack (a prize for each win in the Stadium's Official Events)"), cards });
     all
 }
 
@@ -579,10 +580,8 @@ pub fn special_packs(data: &yo3_data::GameData, added: &yo3_data::added::Added) 
 fn added_pack_sources(data: &yo3_data::GameData, added: &yo3_data::added::Added) -> Vec<sources::CardSource> {
     yo3_data::added::added_packs(added).into_iter().filter_map(|(id, _, _, tiers)| {
         let cards: std::collections::HashSet<u16> = tiers.iter().flatten().filter_map(|row| data.cards.by_row(*row).map(|c| c.cid)).collect();
-        let name = match yo3_data::added::PRINTED_PACKS.iter().find(|p| p.id == id) {
-            Some(p) => format!("the {} pack (Blister's, while the server has its cards on)", p.name),
-            None => "the Anime Collection pack (Blister's, while the server has its cards on)".into(),
-        };
+        let pack = yo3_data::added::PRINTED_PACKS.iter().find(|p| p.id == id).map_or("Anime Collection", |p| p.name);
+        let name = yo3_proto::said!("the {0} pack (Blister's, while the server has its cards on)", pack);
         (!cards.is_empty()).then_some(sources::CardSource { kind: sources::Kind::Pack, name, cards })
     }).collect()
 }
@@ -747,6 +746,7 @@ fn world(cfg: &Config, duel_port: u16, http_port: u16) -> anyhow::Result<World> 
                 m.entry(c.cid).or_insert_with(|| c.name.clone());
                 m
             }),
+            card_names_in: data.card_names.clone(),
             card_texts: std::sync::Arc::new(data.cards.iter().filter(|c| !c.desc.is_empty()).fold(std::collections::HashMap::new(), |mut m, c| {
                 m.entry(c.name.clone()).or_insert_with(|| c.desc.clone());
                 m

@@ -149,7 +149,7 @@ pub fn lists_now(world: &crate::front::World) -> Vec<PackList> {
 pub fn special_sources(world: &crate::front::World) -> Vec<crate::sources::CardSource> {
     let switches = world.settings.now().cards;
     special_packs(world).into_iter().map(|p| crate::sources::CardSource { kind: crate::sources::Kind::Pack,
-        name: format!("the {} (Blister's Special Packs)", p.name),
+        name: yo3_proto::said!("the {0} (Blister's Special Packs)", p.name.to_string()),
         cards: p.in_play(world, &switches).iter().flatten().filter_map(|r| world.cards.get(r).map(|c| c.cid)).collect() }).collect()
 }
 

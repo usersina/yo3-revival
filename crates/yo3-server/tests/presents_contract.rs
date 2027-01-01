@@ -102,7 +102,7 @@ fn a_gift_nobody_can_give_is_refused_in_words() {
     assert_eq!(bp(&p, p.a_id), START_BP);
 }
 
-fn send(p: &Pair, offer: &Offer) -> Result<u32, String> { p.server.hub.lock().unwrap().send_present(&p.world, p.a_id, offer) }
+fn send(p: &Pair, offer: &Offer) -> Result<u32, String> { p.server.hub.lock().unwrap().send_present(&p.world, p.a_id, offer).map_err(|e| e.to_string()) }
 fn offer(p: &Pair, cards: &[(u16, u32)], bp: u32) -> Offer { Offer { to: (p.b_id, p.b_name.clone()), cards: cards.to_vec(), bp, message: String::new() } }
 
 #[test]
@@ -180,7 +180,7 @@ fn a_present_is_saved_whole_with_its_mail_and_audit_or_not_at_all() {
     let saved = |id: u32| { let d = Directory::open(vec![], &file).unwrap(); (d.player(id).unwrap().cards.get(&10).copied().unwrap_or(0), d.player_bp(id).unwrap()) };
 
     yo3_server::store::fail_saves(&folder, true).unwrap();
-    assert!(hub.send_present(&world, a, &offer).unwrap_err().contains("nothing was sent"));
+    assert!(hub.send_present(&world, a, &offer).unwrap_err().to_string().contains("nothing was sent"));
     yo3_server::store::fail_saves(&folder, false).unwrap();
     assert_eq!((saved(a), saved(b.player_id)), ((2, START_BP), (0, START_BP)));
 
@@ -233,4 +233,16 @@ fn the_screens_present_is_asked_about_then_sent_once_however_often_it_asks() {
     for bad in ["check=0&id=1&to=X&c=10&bp=0", "check=0&to=X&c=&bp=1"] {
         assert_eq!(presents::answer(&p.world, &p.server.hub, &p.dir, p.a_id, "send", bad).0, "400 Bad Request", "{bad}");
     }
+}
+
+/// The player's language is the login's (0x1F48 `lang`): what the screen shows comes in it, and what the receiver is told in
+/// theirs.
+#[test]
+fn the_screen_answers_in_the_players_language() {
+    let mut p = pair(true);
+    p.a.send(req_with(0x1F48, &[("lang", Value::U32(2))]));
+    p.a.send(req_with(0x1F4C, &[("player_id", Value::U32(p.a_id))]));
+    let ask = asked(&p, "send", &format!("check=1&id=5&to={}&c=10:2&bp=300&m=", p.b_name));
+    assert_eq!(ask, format!("?{} Folgendes schenken: 2 × Kuriboh und 300 BP? Ein Geschenk kann nicht zurückgenommen werden.", p.b_name));
+    assert_eq!(asked(&p, "send", "check=1&id=6&to=Nobody&c=&bp=5&m="), "!Es gibt keinen Spieler mit diesem Namen.");
 }

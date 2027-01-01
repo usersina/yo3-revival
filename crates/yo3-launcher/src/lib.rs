@@ -591,7 +591,7 @@ async fn relay_http(mut local: TcpStream, endpoint: &Endpoint, mut active: tokio
             Some(session) => {
                 desk::answer(asked, &memory, |request| async move { endpoint.decks(&session, &request).await }).await
             }
-            None => desk::Answer::no("You aren't signed in to a server."),
+            None => desk::signed_out(asked),
         };
         let body = answer.body();
         local.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await?;

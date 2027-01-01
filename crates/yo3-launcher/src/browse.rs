@@ -2,6 +2,8 @@
 //! the way up, and the places a deck is likely in. Only names are told and only `.ydk` files are read.
 use std::path::{Component, Path, PathBuf};
 use yo3_proto::deck_name::composed;
+use yo3_proto::said;
+use yo3_proto::words::Said;
 
 /// What the game's file windows remember, in a file beside the helper's profile: the folder the last deck came from or went
 /// to, and on a second line `save` when Import saves decks at once. None: not kept.
@@ -29,8 +31,8 @@ impl Memory {
     }
 }
 
-/// Above the drives of a Windows PC.
-const DRIVES: &str = "This PC";
+/// Above the drives of a Windows PC, in the game's language: the window shows it as the path, and asks for it.
+fn drives_name(lang: u32) -> String { said!("This PC").in_lang(lang) }
 /// The largest `.ydk` file read: a deck is under 2 KB.
 const MAX_FILE: u64 = 64 * 1024;
 /// The most names listed.
@@ -40,7 +42,7 @@ const MAX_LIST: usize = 160 * 1024;
 
 /// A folder's list, a line each, its parts apart by tabs: `w` the folder, `u` the one above, `s` the file to choose (the path
 /// given was a file's), `p` a place's name and path, `d` a folder, `f` a `.ydk` file without its ending, `m` how many more.
-fn lines(at: &str, up: Option<String>, chosen: Option<&str>, places: &[(&str, PathBuf)], folders: Vec<String>, files: Vec<String>) -> String {
+fn lines(at: &str, up: Option<String>, chosen: Option<&str>, places: &[(String, PathBuf)], folders: Vec<String>, files: Vec<String>) -> String {
     let mut out = format!("w\t{at}\n");
     if let Some(up) = up { out.push_str(&format!("u\t{up}\n")) }
     if let Some(name) = chosen { out.push_str(&format!("s\t{name}\n")) }
@@ -194,53 +196,57 @@ fn own(name: &str) -> Option<PathBuf> {
     said.filter(|d| *d != home && d.is_dir()).or_else(|| Some(home.join(name)).filter(|d| d.is_dir()))
 }
 
-fn places() -> Vec<(&'static str, PathBuf)> { ["Documents", "Downloads", "Desktop"].into_iter().filter_map(|n| Some((n, own(n)?))).collect() }
-
-fn drives() -> String {
-    let found = ('C'..='Z').map(|d| format!("{d}:\\")).filter(|d| Path::new(d).is_dir()).collect();
-    lines(DRIVES, None, None, &places(), found, vec![])
+/// Each by its name in the game's language.
+fn places(lang: u32) -> Vec<(String, PathBuf)> {
+    let all = [("Documents", said!("Documents")), ("Downloads", said!("Downloads")), ("Desktop", said!("Desktop"))];
+    all.into_iter().filter_map(|(n, said)| Some((said.in_lang(lang), own(n)?))).collect()
 }
 
-fn open(dir: &Path, chosen: Option<&str>) -> Result<String, String> {
+fn drives(lang: u32) -> String {
+    let found = ('C'..='Z').map(|d| format!("{d}:\\")).filter(|d| Path::new(d).is_dir()).collect();
+    lines(&drives_name(lang), None, None, &places(lang), found, vec![])
+}
+
+fn open(dir: &Path, chosen: Option<&str>, lang: u32) -> Result<String, Said> {
     let (folders, files) = inside(dir).map_err(|e| match e.kind() {
-        std::io::ErrorKind::PermissionDenied => "You have no access to that folder.".to_owned(),
-        _ => format!("That folder can't be opened: {e}"),
+        std::io::ErrorKind::PermissionDenied => said!("You have no access to that folder."),
+        _ => said!("That folder can't be opened: {0}", e.to_string()),
     })?;
-    let up = dir.parent().map(|p| p.display().to_string()).or_else(|| cfg!(windows).then(|| DRIVES.to_owned()));
-    Ok(lines(&dir.display().to_string(), up, chosen, &places(), folders, files))
+    let up = dir.parent().map(|p| p.display().to_string()).or_else(|| cfg!(windows).then(|| drives_name(lang)));
+    Ok(lines(&dir.display().to_string(), up, chosen, &places(lang), folders, files))
 }
 
 /// What is at `to`: a folder, or a `.ydk` file, whose folder it is then with the file chosen. Empty: where the player last
-/// took a deck from or saved one, at first Documents.
-pub fn list(to: &str, memory: &Memory) -> Result<String, String> {
+/// took a deck from or saved one, at first Documents. `lang`: the game's language, for the names that are ours.
+pub fn list(to: &str, memory: &Memory, lang: u32) -> Result<String, Said> {
     if to.trim().is_empty() {
         let starts = [memory.last(), own("Documents"), home()];
-        return starts.into_iter().flatten().filter(|d| d.is_dir()).find_map(|d| open(&d, None).ok())
-            .or_else(|| cfg!(windows).then(drives)).ok_or_else(|| "No folder of this PC can be opened.".into());
+        return starts.into_iter().flatten().filter(|d| d.is_dir()).find_map(|d| open(&d, None, lang).ok())
+            .or_else(|| cfg!(windows).then(|| drives(lang))).ok_or_else(|| said!("No folder of this PC can be opened."));
     }
-    if cfg!(windows) && to.trim() == DRIVES { return Ok(drives()) }
-    let Some(path) = typed(to) else { return Err("Type a whole path, from the drive or the root on.".into()) };
-    if path.is_dir() { return open(&path, None) }
-    if !path.is_file() { return Err("There is no such folder.".into()) }
-    if !is_deck(&path) { return Err("That file is no deck: a deck's ends in .ydk.".into()) }
-    let Some(folder) = path.parent() else { return Err("There is no such folder.".into()) };
+    if cfg!(windows) && to.trim() == drives_name(lang) { return Ok(drives(lang)) }
+    let Some(path) = typed(to) else { return Err(said!("Type a whole path, from the drive or the root on.")) };
+    if path.is_dir() { return open(&path, None, lang) }
+    if !path.is_file() { return Err(said!("There is no such folder.")) }
+    if !is_deck(&path) { return Err(said!("That file is no deck: a deck's ends in .ydk.")) }
+    let Some(folder) = path.parent() else { return Err(said!("There is no such folder.")) };
     // Its name as the list has it.
     let name = path.file_stem().and_then(|n| n.to_str());
     let one = name.map(composed).filter(|n| !folder.join(format!("{n}.ydk")).exists());
-    open(folder, one.as_deref().or(name))
+    open(folder, one.as_deref().or(name), lang)
 }
 
 /// The folder at `path`, to save in.
-pub fn folder(path: &str) -> Result<PathBuf, String> { typed(path).filter(|p| p.is_dir()).ok_or_else(|| "Choose a folder to save in.".into()) }
+pub fn folder(path: &str) -> Result<PathBuf, Said> { typed(path).filter(|p| p.is_dir()).ok_or_else(|| said!("Choose a folder to save in.")) }
 
 /// The `.ydk` file at `path`: its name and its text.
-pub fn read(path: &str) -> Result<(PathBuf, String, String), String> {
-    let path = typed(path).filter(|p| is_deck(p)).ok_or("That isn't a deck's file.")?;
+pub fn read(path: &str) -> Result<(PathBuf, String, String), Said> {
+    let path = typed(path).filter(|p| is_deck(p)).ok_or_else(|| said!("That isn't a deck's file."))?;
     let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    if !path.is_file() { return Err(format!("\"{name}\" isn't in the folder any more.")) }
-    let size = std::fs::metadata(&path).map_err(|e| format!("\"{name}\" can't be read: {e}"))?.len();
-    if size > MAX_FILE { return Err(format!("\"{name}\" is too big to be a deck.")) }
-    let text = std::fs::read(&path).map_err(|e| format!("\"{name}\" can't be read: {e}"))?;
+    if !path.is_file() { return Err(said!("\"{0}\" isn't in the folder any more.", name)) }
+    let size = std::fs::metadata(&path).map_err(|e| said!("\"{0}\" can't be read: {1}", &name, e.to_string()))?.len();
+    if size > MAX_FILE { return Err(said!("\"{0}\" is too big to be a deck.", name)) }
+    let text = std::fs::read(&path).map_err(|e| said!("\"{0}\" can't be read: {1}", &name, e.to_string()))?;
     Ok((path, name, text_of(&text)))
 }
 
@@ -261,7 +267,7 @@ mod tests {
         let (root, memory) = scratch("shows");
         for d in ["Old decks", "art", ".hidden", "dir.ydk"] { std::fs::create_dir(root.join(d)).unwrap() }
         for f in ["b.ydk", "A.YDK", "notes.txt", ".secret.ydk"] { std::fs::write(root.join(f), "#main\n1\n").unwrap() }
-        let got = list(root.to_str().unwrap(), &memory).unwrap();
+        let got = list(root.to_str().unwrap(), &memory, 1).unwrap();
         assert_eq!(of(&got, "d"), ["art", "deck", "dir.ydk", "Old decks"]);
         assert_eq!(of(&got, "f"), [".secret", "A", "b"]);
         assert_eq!(of(&got, "w"), [root.display().to_string()]);
@@ -275,7 +281,7 @@ mod tests {
         std::fs::create_dir(root.join("My decks")).unwrap();
         std::fs::write(root.join("My decks/Gods.ydk"), "#main\n1\n").unwrap();
         let here = root.join("My decks");
-        let at = |text: String| list(&text, &memory).map(|l| of(&l, "w")[0].clone());
+        let at = |text: String| list(&text, &memory, 1).map(|l| of(&l, "w")[0].clone()).map_err(|e| e.to_string());
         for text in [format!("{}", here.display()), format!("  \"{}\" ", here.display()), format!("{}/", here.display()), format!("{}/../My decks/.", here.display())] {
             assert_eq!(at(text.clone()), Ok(here.display().to_string()), "{text}");
         }
@@ -290,7 +296,7 @@ mod tests {
             assert_eq!(read(odd.join(" a .ydk").to_str().unwrap()).unwrap().1, " a ");
         }
         // A deck's file: its folder, and the deck chosen.
-        let got = list(here.join("Gods.ydk").to_str().unwrap(), &memory).unwrap();
+        let got = list(here.join("Gods.ydk").to_str().unwrap(), &memory, 1).unwrap();
         assert_eq!((of(&got, "w"), of(&got, "s")), (vec![here.display().to_string()], vec!["Gods".to_owned()]));
         std::fs::write(root.join("notes.txt"), "x").unwrap();
         assert!(at(root.join("notes.txt").display().to_string()).unwrap_err().contains(".ydk"));
@@ -307,15 +313,15 @@ mod tests {
         let dir = root.join("Poke\u{301}mon");
         std::fs::create_dir(&dir).unwrap();
         for n in ["Cafe\u{301}", "E\u{301}lan", "Élan"] { std::fs::write(dir.join(format!("{n}.ydk")), format!("#main\n1\n#{n}\n")).unwrap() }
-        assert_eq!(of(&list(root.to_str().unwrap(), &memory).unwrap(), "d"), ["deck", "Pokémon"]);
+        assert_eq!(of(&list(root.to_str().unwrap(), &memory, 1).unwrap(), "d"), ["deck", "Pokémon"]);
         let here = root.join("Pokémon");
-        let got = list(here.to_str().unwrap(), &memory).unwrap();
+        let got = list(here.to_str().unwrap(), &memory, 1).unwrap();
         // Two that look the same keep their own names: each can be had.
         assert_eq!(of(&got, "f"), ["Café", "E\u{301}lan", "Élan"]);
         for (n, real) in [("Café", "Cafe\u{301}"), ("E\u{301}lan", "E\u{301}lan"), ("Élan", "Élan")] {
             assert!(read(here.join(format!("{n}.ydk")).to_str().unwrap()).unwrap().2.contains(&format!("#{real}\n")), "{n}");
         }
-        assert_eq!(of(&list(here.join("Café.ydk").to_str().unwrap(), &memory).unwrap(), "s"), ["Café"]);
+        assert_eq!(of(&list(here.join("Café.ydk").to_str().unwrap(), &memory, 1).unwrap(), "s"), ["Café"]);
         assert_eq!(folder(here.to_str().unwrap()), Ok(dir));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -325,7 +331,7 @@ mod tests {
     fn a_file_whose_ending_is_in_capitals_is_read() {
         let (root, memory) = scratch("capitals");
         std::fs::write(root.join("A.YDK"), "#main\n7\n").unwrap();
-        assert_eq!(of(&list(root.to_str().unwrap(), &memory).unwrap(), "f"), ["A"]);
+        assert_eq!(of(&list(root.to_str().unwrap(), &memory, 1).unwrap(), "f"), ["A"]);
         assert_eq!(read(root.join("A.ydk").to_str().unwrap()).unwrap().2, "#main\n7\n");
         assert!(read(root.join("B.ydk").to_str().unwrap()).is_err());
         let _ = std::fs::remove_dir_all(&root);
@@ -335,9 +341,9 @@ mod tests {
     fn it_opens_where_the_last_deck_came_from_while_that_is_there() {
         let (root, memory) = scratch("last");
         memory.remember(&root.join("deck"));
-        assert_eq!(of(&list("", &memory).unwrap(), "w"), [root.join("deck").display().to_string()]);
+        assert_eq!(of(&list("", &memory, 1).unwrap(), "w"), [root.join("deck").display().to_string()]);
         memory.remember(&root.join("gone"));
-        assert_ne!(of(&list("", &memory).unwrap(), "w"), [root.join("gone").display().to_string()]);
+        assert_ne!(of(&list("", &memory, 1).unwrap(), "w"), [root.join("gone").display().to_string()]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

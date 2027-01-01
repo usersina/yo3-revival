@@ -48,7 +48,7 @@ impl Api {
         let (id, name) = Self::deck_player(&d, player).ok_or("No such player.")?;
         let p = d.player(id).ok_or("No such player.")?;
         let cards = ydk::Cards { cards: &gifts.cards, starting: &starting, passcodes: &passcodes };
-        ydk::export_named(&name, &ydk::decks_of(p, self.starter().as_ref()), deck, &cards)
+        ydk::export_named(&name, &ydk::decks_of(p, self.starter().as_ref()), deck, &cards).map_err(|e| e.to_string())
     }
 
     /// `import-deck`: the `.ydk` file or `ydke://` link `text` kept as the player's deck `name` (`ydk::import_for`), in one
@@ -66,9 +66,9 @@ impl Api {
         let (player_id, player_name) = Self::deck_player(&d, player).ok_or_else(missing)?;
         let p = d.player(player_id).ok_or_else(missing)?;
         let cards = ydk::Cards { cards: &gifts.cards, starting: &starting, passcodes: &passcodes };
-        let kept = ydk::import_for(p, &ydk::decks_of(p, self.starter().as_ref()), name, text, &cards).map_err(invalid)?;
+        let kept = ydk::import_for(p, &ydk::decks_of(p, self.starter().as_ref()), name, text, &cards).map_err(|e| invalid(e.to_string()))?;
         let mut next = d.prepare_player(player_id, |p| { p.uploaded.push(kept.deck.clone()); crate::front::keep_newest(&mut p.uploaded); Ok(()) }).map_err(invalid)?;
-        let mut result = kept.json(&player_name);
+        let mut result = kept.json(&player_name, yo3_proto::words::ENGLISH);
         if let Some(note) = self.world.as_deref().and_then(|w| crate::deckcheck::out_import_note(w, &kept.deck)) {
             for key in ["summary", "message"] {
                 if let Some(text) = result[key].as_str() { result[key] = format!("{text} {note}").into() }

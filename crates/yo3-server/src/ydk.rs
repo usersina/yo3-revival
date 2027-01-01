@@ -6,7 +6,8 @@
 //! (`engine/added-cards.json`: their passcode under the id the client knows, a stand-in for the newer ones, #75) and the
 //! anime versions (`engine/anime-cards.json`: an anime passcode names the game's card it is the anime version of, #60).
 use base64::Engine as _;
-use yo3_proto::deck_name;
+use yo3_proto::{deck_name, said};
+use yo3_proto::words::Said;
 use serde_json::Value as Json;
 use std::collections::HashMap;
 use std::path::Path;
@@ -20,7 +21,7 @@ pub struct Ydk {
 }
 
 /// Said of a `ydke://` link that isn't whole (three sections of passcodes, each ended by `!`).
-const BROKEN_LINK: &str = "That deck link is broken or incomplete. Copy it again.";
+fn broken_link() -> Said { said!("That deck link is broken or incomplete. Copy it again.") }
 /// The most passcodes read: three times a full deck, so one with cards to leave out still comes. Each unknown one is looked
 /// up and named in the answer, under the lock on every account; a file of thousands held it, and its answer was more than a
 /// launcher reads (`yo3_tunnel::MAX_DECK_PLAIN`): the deck was kept and the player told that the server didn't answer.
@@ -29,7 +30,7 @@ pub(crate) const MAX_CODES: usize = 270;
 impl Ydk {
     /// A `.ydk` file's text or a `ydke://` link. Lines that are no passcode (`#created by ...`, blank) are skipped; a
     /// passcode before any section counts as the main deck's, as EDOPro reads it.
-    pub fn parse(text: &str) -> Result<Ydk, String> {
+    pub fn parse(text: &str) -> Result<Ydk, Said> {
         let text = text.trim_start_matches('\u{feff}').trim();
         if let Some(link) = text.strip_prefix("ydke://") {
             return Ydk::parse_link(link);
@@ -50,31 +51,31 @@ impl Ydk {
             }
         }
         if !any {
-            return Err("There are no cards in it.".into());
+            return Err(said!("There are no cards in it."));
         }
         deck.sized()
     }
 
-    fn parse_link(link: &str) -> Result<Ydk, String> {
+    fn parse_link(link: &str) -> Result<Ydk, Said> {
         let parts: Vec<&str> = link.split('!').collect();
         if parts.len() < 3 {
-            return Err(BROKEN_LINK.into());
+            return Err(broken_link());
         }
-        let section = |b64: &str| -> Result<Vec<u32>, String> {
-            let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| BROKEN_LINK)?;
+        let section = |b64: &str| -> Result<Vec<u32>, Said> {
+            let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| broken_link())?;
             if bytes.len() % 4 != 0 {
-                return Err(BROKEN_LINK.into());
+                return Err(broken_link());
             }
             Ok(bytes.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect())
         };
         let deck = Ydk { main: section(parts[0])?, extra: section(parts[1])?, side: section(parts[2])? };
-        if deck == Ydk::default() { return Err("There are no cards in it.".into()) }
+        if deck == Ydk::default() { return Err(said!("There are no cards in it.")) }
         deck.sized()
     }
 
-    fn sized(self) -> Result<Ydk, String> {
+    fn sized(self) -> Result<Ydk, Said> {
         let n = self.main.len() + self.extra.len() + self.side.len();
-        if n > MAX_CODES { return Err(format!("That isn't a deck: it has {n} cards.")) }
+        if n > MAX_CODES { return Err(said!("That isn't a deck: it has {0} cards.", n)) }
         Ok(self)
     }
 
@@ -168,14 +169,14 @@ impl Why {
     }
 
     /// The reason in a few words (the answer's `reason`).
-    pub fn text(self) -> String {
+    pub fn text(self) -> Said {
         match self {
-            Why::CantShow(kind) => format!("the game can't show {kind} Monsters"),
-            Why::Token => "Tokens are never in a deck".into(),
-            Why::Later => "printed after the game and not added to this server".into(),
-            Why::NotAdded => "not added to this server".into(),
-            Why::NoRow => "not in this server's card list".into(),
-            Why::Unknown => "passcodes no card data here knows".into(),
+            Why::CantShow(kind) => said!("the game can't show {0} Monsters", kind),
+            Why::Token => said!("Tokens are never in a deck"),
+            Why::Later => said!("printed after the game and not added to this server"),
+            Why::NotAdded => said!("not added to this server"),
+            Why::NoRow => said!("not in this server's card list"),
+            Why::Unknown => said!("passcodes no card data here knows"),
         }
     }
 }
@@ -407,10 +408,10 @@ pub fn export(main: &[u16], extra: &[u16], side: &[u16], passcodes: &Passcodes, 
 /// The decks the server keeps for a player, which an import doesn't go past (it is refused, not dropped).
 pub const MAX_DECKS: usize = crate::front::MAX_KEPT_DECKS;
 /// What a player with that many is told.
-pub fn full() -> String { format!("There are {MAX_DECKS} decks already, the most a player can have. Delete one first.") }
+pub fn full() -> Said { said!("There are {0} decks already, the most a player can have. Delete one first.", MAX_DECKS) }
 /// The most cards of a deck's lists: Edit Deck has places for these (its size check `0x51AC50`), so more would be cards
 /// the player couldn't see.
-const MOST: [(&str, usize); 3] = [("Main", 60), ("Extra", 15), ("Side", 15)];
+fn most() -> [(Said, usize); 3] { [(said!("Main Deck"), 60), (said!("Extra Deck"), 15), (said!("Side Deck"), 15)] }
 
 /// What an import needs to know of the server: every card (row, Konami id, name; `gifts::Gifts::cards`), the rows a
 /// player starts with, the starter deck's name when the player still has it, and the passcodes.
@@ -478,14 +479,14 @@ impl Kept {
     }
 
     /// The answer: the counts, the lists, and the words: `summary` and `details` apart for Edit Deck, which shows the rest
-    /// on demand, `message` both and when the game has it (the command line, the panel, older launchers).
-    pub fn json(&self, player: &str) -> serde_json::Value {
+    /// on demand, `message` both and when the game has it (the command line, the panel, older launchers), all three in English; the left-out cards' reasons in `lang`.
+    pub fn json(&self, player: &str, lang: u32) -> serde_json::Value {
         let d = &self.deck;
         let (summary, details) = (self.summary(player), self.details());
         let message = details.iter().map(String::as_str).chain([NEXT]).fold(summary.clone(), |m, d| format!("{m}\n\n{d}"));
         serde_json::json!({ "player": player, "deck": d.name, "main": d.main.len(), "extra": d.extra.len(), "side": d.side.len(),
             "unknown": self.unknown.iter().map(|l| {
-                let mut o = serde_json::json!({ "passcode": l.passcode, "part": l.part.id(), "copies": l.copies, "reason": l.why.text() });
+                let mut o = serde_json::json!({ "passcode": l.passcode, "part": l.part.id(), "copies": l.copies, "reason": l.why.text().in_lang(lang) });
                 if let Some(name) = &l.name { o["name"] = name.clone().into() }
                 o
             }).collect::<Vec<_>>(),
@@ -561,13 +562,13 @@ pub fn delete(p: &mut crate::front::Player, starter: Option<&crate::front::Deck>
 }
 
 /// The `.ydk` file and `ydke://` link of the deck named `name`; cards EDOPro has no passcode for are left out and named.
-pub fn export_named(player: &str, decks: &[crate::front::Deck], name: &str, cards: &Cards) -> Result<serde_json::Value, String> {
-    export_deck(player, decks.iter().find(|k| k.name == name).ok_or_else(|| format!("{player} has no deck named \"{name}\"."))?, cards)
+pub fn export_named(player: &str, decks: &[crate::front::Deck], name: &str, cards: &Cards) -> Result<serde_json::Value, Said> {
+    export_deck(player, decks.iter().find(|k| k.name == name).ok_or_else(|| said!("{0} has no deck named \"{1}\".", player, name))?, cards)
 }
 
 /// The deck `k`, kept or only open in Edit Deck, as a `.ydk` file and a link.
-pub fn export_deck(player: &str, k: &crate::front::Deck, cards: &Cards) -> Result<serde_json::Value, String> {
-    if k.cards().next().is_none() { return Err("The deck has no cards.".into()) }
+pub fn export_deck(player: &str, k: &crate::front::Deck, cards: &Cards) -> Result<serde_json::Value, Said> {
+    if k.cards().next().is_none() { return Err(said!("The deck has no cards.")) }
     let cid_of: HashMap<u16, u16> = cards.cards.iter().map(|c| (c.row, c.cid)).collect();
     let (out, left) = export(&k.main, &k.extra, &k.side, cards.passcodes, |row| cid_of.get(&row).copied());
     let names: Vec<String> = left.iter().map(|row| cards.cards.iter().find(|c| c.row == *row).map_or(format!("row {row}"), |c| c.name.clone())).collect();
@@ -582,7 +583,7 @@ pub fn export_deck(player: &str, k: &crate::front::Deck, cards: &Cards) -> Resul
 /// The `.ydk` file or `ydke://` link `text` as a new deck of the player `p` (whose decks are `decks`), named `name`
 /// (a free one: "Deck (2)" when taken). Passcodes with no card here are left out; cards the player doesn't hold are kept
 /// and named (Edit Deck shows them, a duel's deck check refuses them).
-pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: &str, text: &str, cards: &Cards) -> Result<Kept, String> {
+pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: &str, text: &str, cards: &Cards) -> Result<Kept, Said> {
     let parsed = Ydk::parse(text)?;
     // How many of each row the player holds, starting cards included (as `collection`).
     let mut have: HashMap<u16, i64> = HashMap::new();
@@ -598,10 +599,10 @@ pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: 
     };
     let got = import(&parsed, cards.passcodes, row_of);
     if got.main.is_empty() && got.extra.is_empty() {
-        return Err("None of the deck's cards are cards of this server.".into());
+        return Err(said!("None of the deck's cards are cards of this server."));
     }
-    for ((list, most), n) in MOST.into_iter().zip([got.main.len(), got.extra.len(), got.side.len()]) {
-        if n > most { return Err(format!("The deck has {n} cards in its {list} Deck, and the game has room for {most}.")) }
+    for ((list, most), n) in self::most().into_iter().zip([got.main.len(), got.extra.len(), got.side.len()]) {
+        if n > most { return Err(said!("The deck has {0} cards in its {1}, and the game has room for {2}.", n, list, most)) }
     }
     if p.uploaded.len() >= MAX_DECKS {
         return Err(full());
@@ -775,7 +776,7 @@ mod tests {
         ]);
         // A short sentence, and apart from it a part per reason, its cards by name under their place in the deck.
         let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: got.main, ..Default::default() }, unknown: got.unknown, versions: vec![], unowned: vec![("Pot of Greed".into(), 2)] };
-        let json = kept.json("Yugi");
+        let json = kept.json("Yugi", 1);
         assert_eq!(json["summary"], "Imported \"D\" for Yugi: 1 + 0 + 0 cards. 7 cards left out.");
         assert_eq!(json["details"], "Link Monsters, which the game can't show: 1 card\n  Extra Deck: Linkuriboh\n\n\
             Printed after the game, not added here: 3 cards\n  Main Deck: Ash Blossom & Joyous Spring ×2\n  Side Deck: Ash Blossom & Joyous Spring\n\n\
@@ -784,7 +785,7 @@ mod tests {
             Passcodes no card data here knows (retired or custom cards): 1 card\n  Main Deck: 12345678\n\n\
             In the deck, but not held: 2 cards\n  Pot of Greed ×2");
         assert_eq!(json["message"].as_str().unwrap(), format!("{}\n\n{}\n\n{NEXT}", json["summary"].as_str().unwrap(), json["details"].as_str().unwrap()), "both, for the command line and older launchers");
-        let first = &kept.json("Yugi")["unknown"][0];
+        let first = &kept.json("Yugi", 1)["unknown"][0];
         assert_eq!((first["passcode"].as_u64(), first["copies"].as_u64(), first["name"].as_str()), (Some(14558127), Some(2), Some("Ash Blossom & Joyous Spring")));
         assert_eq!((first["part"].as_str(), first["reason"].as_str()), (Some("main"), Some("printed after the game and not added to this server")));
     }
@@ -792,7 +793,7 @@ mod tests {
     #[test]
     fn a_deck_that_came_whole_is_one_sentence() {
         let kept = Kept { deck: crate::front::Deck { name: "D".into(), main: vec![816], ..Default::default() }, unknown: vec![], versions: vec![], unowned: vec![] };
-        let json = kept.json("Yugi");
+        let json = kept.json("Yugi", 1);
         assert_eq!(json["message"], "Imported \"D\" for Yugi: 1 + 0 + 0 cards.\n\nIt is in Load Deck the next time the game lists the decks.");
         assert_eq!((json["summary"].as_str(), json["details"].is_null()), (Some("Imported \"D\" for Yugi: 1 + 0 + 0 cards."), true));
     }

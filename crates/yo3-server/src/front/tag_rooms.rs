@@ -4,7 +4,8 @@
 //! the next one.
 use std::time::{Duration, Instant};
 
-use yo3_proto::{Message, Value};
+use yo3_proto::words::{ENGLISH, Said};
+use yo3_proto::{Message, Value, said};
 
 use super::{Hub, LINKED_DUEL, Match, Player, SINGLE_MODE, Waiting, World, chat_note, duel_over_uncounted};
 use crate::lock::Locked;
@@ -26,8 +27,6 @@ pub const AWAY: Duration = Duration::from_secs(13);
 /// (long enough to build a deck in Edit Deck meanwhile).
 pub const HOST_AWAY: Duration = Duration::from_secs(120);
 pub const FORGOTTEN: Duration = Duration::from_secs(3600);
-
-pub(super) const TEAMS: [&str; 2] = ["Blue", "Red"];
 
 pub(super) struct Member {
     pub id: u32,
@@ -107,19 +106,14 @@ const READY: &str = "Everyone, open Duel, choose Auto Duel and confirm: the tag 
 const COUNTS: &str = "A tag duel gives BP and doesn't change your record or ranking.";
 
 const HOST_ONLY: &str = "Only the one who made the tag duel picks its players (tagduel leave to make your own).";
-const BUSY: &str = "The server has as many duels as it can hold: yours starts when one ends.";
 
 fn full(team: usize) -> String {
     if team == 0 { "You have a partner, or asked one already." } else { "The other team is full, or asked already." }.into()
 }
 
 /// "A", "A and B", "A, B and C".
-pub(super) fn and(names: &[&str]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.to_string(),
-        [first @ .., last] => format!("{} and {last}", first.join(", ")),
-    }
+pub(super) fn and(names: &[&str]) -> Said {
+    Said::list(names.iter().map(|n| Said::from(*n)).collect())
 }
 
 impl Room {
@@ -260,18 +254,20 @@ impl Hub {
         self.tag_room(player).is_some_and(|at| self.tag_rooms.all[at].shared())
     }
 
-    pub(super) fn tell(&self, player: u32, line: &str) {
-        self.push(player, &chat_note(super::commands::SERVER, line));
+    /// A line of the server's in a player's chat, in their language.
+    pub(super) fn tell(&self, player: u32, line: impl Into<Said>) {
+        self.push(player, &chat_note(super::commands::SERVER, &line.into().in_lang(self.lang_of(player).unwrap_or(ENGLISH))));
     }
 
-    pub(super) fn tell_room(&self, at: usize, line: &str) {
-        for m in self.tag_rooms.all[at].members() { self.tell_member(at, m.id, line); }
+    pub(super) fn tell_room(&self, at: usize, line: impl Into<Said>) {
+        let line = line.into();
+        for m in self.tag_rooms.all[at].members() { self.tell_member(at, m.id, &line); }
     }
 
     /// A line for one of a tag duel's people: in the chat, and on the lobby's own line, which hides the chat at first.
-    pub(super) fn tell_member(&self, at: usize, player: u32, line: &str) {
+    pub(super) fn tell_member(&self, at: usize, player: u32, line: &Said) {
         self.tell(player, line);
-        if self.tag_rooms.all[at].lobby { self.push(player, &super::tag_lobby::note(line)); }
+        if self.tag_rooms.all[at].lobby { self.push(player, &super::tag_lobby::note(line, self.lang_of(player).unwrap_or(ENGLISH))); }
     }
 
     /// The teams as they are now, to everyone: in the chat, with what to do once they are full, and on the lobby screens.
@@ -279,7 +275,7 @@ impl Hub {
         self.push_lobby(at);
         let room = &self.tag_rooms.all[at];
         if room.lobby { return }
-        self.tell_room(at, &room.line());
+        self.tell_room(at, room.line());
         if room.complete() { self.tell_room(at, READY); self.tell_room(at, COUNTS) }
     }
 
@@ -317,10 +313,10 @@ impl Hub {
     /// Ends a room nobody but its host is in, or nobody at all.
     fn tag_close_deserted(&mut self, at: usize) {
         if !self.tag_rooms.all[at].deserted() { return }
-        self.tell_room(at, "Nobody else is in your tag duel any more, so it is off.");
+        self.tell_room(at, said!("Nobody else is in your tag duel any more, so it is off."));
         let room = self.tag_rooms.all.remove(at);
         for i in &room.invited {
-            self.tell(i.player, "The tag duel you were asked to is off.");
+            self.tell(i.player, said!("The tag duel you were asked to is off."));
             self.push_no_invite(i.player);
         }
         for m in room.seats.into_iter().flatten() { self.tag_release(m); }
@@ -332,7 +328,7 @@ impl Hub {
         let now = Instant::now();
         self.tag_expire(now);
         if self.tag_room(host).is_some_and(|at| self.tag_rooms.all[at].host != host) { return vec![HOST_ONLY.into()] }
-        if let Err(why) = self.tag_may_ask(host, &to) { return vec![why] }
+        if let Err(why) = self.tag_may_ask(host, &to) { return vec![why.to_string()] }
         let Some(at) = self.tag_room_of_host((host, name)) else { return vec![HOST_ONLY.into()] };
         let room = &self.tag_rooms.all[at];
         let Some(seat) = room.free(room.team_of_host(team)) else { return vec![full(team)] };
@@ -342,10 +338,10 @@ impl Hub {
     }
 
     /// Whether `host` may ask a player: online, not ignoring them, in no tag duel with others and not asked by anyone.
-    pub(super) fn tag_may_ask(&self, host: u32, (to, name): &(u32, String)) -> Result<(), String> {
-        if !self.is_online(*to) || self.social.ignores(*to, host) { return Err(format!("{name} isn't online.")) }
+    pub(super) fn tag_may_ask(&self, host: u32, (to, name): &(u32, String)) -> Result<(), Said> {
+        if !self.is_online(*to) || self.social.ignores(*to, host) { return Err(said!("{0} isn't online.", name)) }
         if self.tag_taken(*to) || self.tag_rooms.all.iter().any(|r| r.invited.iter().any(|i| i.player == *to)) {
-            return Err(format!("{name} is in a tag duel, or was already asked to one."))
+            return Err(said!("{0} is in a tag duel, or was already asked to one.", name))
         }
         Ok(())
     }
@@ -357,7 +353,7 @@ impl Hub {
         let mine = room.seat_of(room.host).unwrap_or(0) / 2;
         let place = if seat / 2 == mine { "as their partner" } else { "against them" };
         let line = format!("{} asks you to a tag duel, {place}. Type !tagduel yes or !tagduel no.", room.host_name());
-        self.tell(player, &line);
+        self.tell(player, line);
         self.push_invite(at, player);
         self.push_lobby(at);
     }
@@ -385,7 +381,7 @@ impl Hub {
             room.invited = open;
             let host = room.host;
             for i in &late {
-                self.tell_member(at, host, &format!("{} didn't answer your tag duel in time.", i.name));
+                self.tell_member(at, host, &said!("{0} didn't answer your tag duel in time.", &i.name));
                 self.push_no_invite(i.player);
             }
             if !late.is_empty() {
@@ -396,16 +392,16 @@ impl Hub {
     }
 
     /// The answer to an invitation.
-    pub(super) fn tag_answer(&mut self, (me, name): (u32, &str), yes: bool) -> Vec<String> {
+    pub(super) fn tag_answer(&mut self, (me, name): (u32, &str), yes: bool) -> Vec<Said> {
         let now = Instant::now();
         let found = self.tag_rooms.all.iter().enumerate().find_map(|(at, r)| {
             r.invited.iter().position(|i| i.player == me && now.saturating_duration_since(i.since) < INVITE).map(|i| (at, i))
         });
-        let Some((at, i)) = found else { return vec!["Nobody waits for your answer to a tag duel (an invitation lasts two minutes).".into()] };
+        let Some((at, i)) = found else { return vec![said!("Nobody waits for your answer to a tag duel (an invitation lasts two minutes).")] };
         let invite = self.tag_rooms.all[at].invited.remove(i);
         self.push_no_invite(me);
         if !yes {
-            self.tell_member(at, self.tag_rooms.all[at].host, &format!("{name} doesn't join your tag duel."));
+            self.tell_member(at, self.tag_rooms.all[at].host, &said!("{0} doesn't join your tag duel.", name));
             self.push_lobby(at);
             self.tag_close_deserted(at);
             return vec!["You don't join the tag duel.".into()]
@@ -413,11 +409,11 @@ impl Hub {
         if self.tag_taken(me) {
             self.push_lobby(at);
             self.tag_close_deserted(at);
-            return vec!["You are in a tag duel already (tagduel leave to leave it).".into()]
+            return vec![said!("You are in a tag duel already (tagduel leave to leave it).")]
         }
         let room = &self.tag_rooms.all[at];
         let seat = if room.empty(invite.seat) { Some(invite.seat) } else { room.place() };
-        let Some(seat) = seat else { return vec!["The tag duel is full by now.".into()] };
+        let Some(seat) = seat else { return vec![said!("The tag duel is full by now.")] };
         self.tag_sit_new((me, name), room.id, seat);
         vec!["You joined the tag duel.".into()]
     }
@@ -432,8 +428,8 @@ impl Hub {
         let gone = room.npcs[seat].take();
         room.seats[seat] = Some(member);
         if room.lobby {
-            let line = match gone { Some((_, npc)) => format!("{name} joined in {npc}'s place."), None => format!("{name} joined.") };
-            self.tell_room(at, &line);
+            let line = match gone { Some((_, npc)) => said!("{0} joined in {1}'s place.", name, npc), None => said!("{0} joined.", name) };
+            self.tell_room(at, line);
         }
         self.tag_stop_start(at, None);
         self.tell_teams(at);
@@ -466,7 +462,7 @@ impl Hub {
         let asked: Vec<&str> = room.invited.iter().map(|i| i.name.as_str()).collect();
         if !asked.is_empty() { lines.push(format!("Asked: {}.", asked.join(", "))) }
         if room.lobby {
-            lines.push(room.status().1);
+            lines.push(room.status().1.to_string());
         } else if room.complete() {
             let away: Vec<&str> = room.members().filter(|m| m.ready.is_none()).map(|m| m.name.as_str()).collect();
             lines.push(if away.is_empty() { "Everyone is ready.".into() } else { format!("Not in Auto Duel yet: {}.", away.join(", ")) });
@@ -481,29 +477,29 @@ impl Hub {
             let room = &mut self.tag_rooms.all[at];
             let i = room.invited.iter().position(|i| i.player == me).unwrap_or_default();
             let (host, name) = (room.host, room.invited.remove(i).name);
-            self.tell_member(at, host, &format!("{name} signed out before answering your tag duel."));
+            self.tell_member(at, host, &said!("{0} signed out before answering your tag duel.", name));
             self.push_lobby(at);
             self.tag_close_deserted(at);
         }
         let Some(at) = self.tag_room(me) else { return false };
-        self.tag_take_out(at, me, "left");
+        self.tag_take_out(at, me, false);
         true
     }
 
-    /// `player` is out of room `at`: they `left`, or the host had them leave.
-    pub(super) fn tag_take_out(&mut self, at: usize, player: u32, how: &str) {
+    /// `player` is out of room `at`: they left, or the host had them leave.
+    pub(super) fn tag_take_out(&mut self, at: usize, player: u32, by_host: bool) {
         let room = &mut self.tag_rooms.all[at];
         let Some(seat) = room.seat_of(player) else { return };
         let Some(member) = room.seats[seat].take() else { return };
         room.asks.retain(|(from, to)| *from != player && *to != player);
-        let mut line = format!("{} {how}.", member.name);
+        let mut line = if by_host { said!("{0} was taken out by the host.", &member.name) } else { said!("{0} left.", &member.name) };
         let next = room.members().next().map(|m| (m.id, m.name.clone()));
         if room.host == player && let Some(next) = next {
             room.host = next.0;
-            line = format!("{line} {} leads the tag duel now.", next.1);
+            line = said!("{0} {1} leads the tag duel now.", line, next.1);
         }
-        if !room.lobby { line = format!("{line} {}", room.line()); }
-        self.tell_room(at, &line);
+        if !room.lobby { line = Said::Join(" ", vec![line, room.line().into()]); }
+        self.tell_room(at, line);
         self.tag_stop_start(at, None);
         self.push_lobby(at);
         self.tag_release(member);
@@ -537,7 +533,7 @@ impl Hub {
     }
 
     /// The start under way is off (nothing to do without one); `why` is told to everyone.
-    pub(super) fn tag_stop_start(&mut self, at: usize, why: Option<&str>) {
+    pub(super) fn tag_stop_start(&mut self, at: usize, why: Option<Said>) {
         let room = &mut self.tag_rooms.all[at];
         if !matches!(room.phase, Phase::Starting(_)) { return }
         room.phase = Phase::Open;
@@ -558,10 +554,10 @@ impl Hub {
             let Phase::Starting(since) = room.phase else { continue };
             if now.saturating_duration_since(since) < START { continue }
             let late: Vec<&str> = room.members().filter(|m| !m.arrived && m.ready.is_none()).map(|m| m.name.as_str()).collect();
-            let why = if late.is_empty() { "The tag duel didn't start: try again.".to_string() } else { format!("The tag duel didn't start: {}'s game didn't answer.", and(&late)) };
+            let why = if late.is_empty() { said!("The tag duel didn't start: try again.") } else { said!("The tag duel didn't start: {0}'s game didn't answer.", and(&late)) };
             let late: Vec<u32> = room.members().filter(|m| !m.arrived && m.ready.is_none()).map(|m| m.id).collect();
             for id in late { if let Some(m) = self.tag_rooms.all[at].member(id) { m.set = false } }
-            self.tag_stop_start(at, Some(&why));
+            self.tag_stop_start(at, Some(why));
             self.push_lobby(at);
         }
         let settled = |m: &Member| m.ready.as_ref().is_some_and(|w| now.saturating_duration_since(w.since) >= SETTLE);
@@ -574,7 +570,7 @@ impl Hub {
             if self.duels_busy() {
                 self.tag_rooms.all[at].told_busy = true;
                 self.tag_stop_start(at, None);
-                self.tell_room(at, BUSY);
+                self.tell_room(at, said!("The server has as many duels as it can hold: yours starts when one ends."));
                 self.push_lobby(at);
             } else {
                 self.launch_tag_duel(at);
@@ -662,7 +658,7 @@ impl Hub {
             }
             let gone = room.members().find(|m| m.id == room.host).is_some_and(|m| m.away && m.seen.is_none_or(|t| now.saturating_duration_since(t) >= HOST_AWAY));
             let next = room.members().find(|m| !m.away).map(|m| (m.id, m.name.clone())).filter(|_| gone);
-            if let Some((id, name)) = &next { room.host = *id; self.tell_room(at, &format!("{name} leads the tag duel now: its host is away.")); }
+            if let Some((id, name)) = &next { room.host = *id; self.tell_room(at, said!("{0} leads the tag duel now: its host is away.", name)); }
             if changed.is_empty() && next.is_none() { continue }
             self.push_lobby(at);
         }

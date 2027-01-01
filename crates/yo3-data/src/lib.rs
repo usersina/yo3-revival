@@ -375,13 +375,33 @@ pub struct GameData {
     /// The Field Spells the game has a duel field picture for (`data/field/<Konami id>_1.png`): another one shows a white
     /// field.
     pub field_pictures: std::collections::HashSet<u16>,
+    /// The game's own cards by name in each of its languages (0 Japanese, 1 English, then German, French, Italian,
+    /// Spanish, Korean), by Konami id.
+    pub card_names: HashMap<u16, std::sync::Arc<[String; 7]>>,
+}
+
+/// Every card's name in the game's seven languages, by Konami id.
+fn names_in_each_language(ypk: &Ypk, prop: &[u8]) -> HashMap<u16, std::sync::Arc<[String; 7]>> {
+    let mut all: HashMap<u16, [String; 7]> = HashMap::new();
+    for (at, code) in ["J", "E", "G", "F", "I", "S", "K"].into_iter().enumerate() {
+        // A copy of the game without one of its languages: those names are then the English ones (`Said::in_lang`).
+        let (Ok(index), Ok(names)) = (ypk.read_required(&format!("data/bin#/CARD_Indx_{code}.bin")), ypk.read_required(&format!("data/bin#/CARD_Name_{code}.bin")))
+            else { continue };
+        for card in CardDb::parse(prop, &index, &names, &[]).iter() {
+            let of = &mut all.entry(card.cid).or_default()[at];
+            if of.is_empty() { of.clone_from(&card.name) }
+        }
+    }
+    all.into_iter().map(|(cid, names)| (cid, std::sync::Arc::new(names))).collect()
 }
 
 impl GameData {
     pub fn load(game_dir: &Path) -> Result<GameData> {
         let ypk = Ypk::open(game_dir.join("package/data002.ypk"))?;
+        let prop = ypk.read_required("data/bin#/CARD_Prop.bin")?;
+        let card_names = names_in_each_language(&ypk, &prop);
         let mut cards = CardDb::parse(
-            &ypk.read_required("data/bin#/CARD_Prop.bin")?,
+            &prop,
             &ypk.read_required("data/bin#/CARD_Indx_E.bin")?,
             &ypk.read_required("data/bin#/CARD_Name_E.bin")?,
             &ypk.read_required("data/bin#/CARD_Desc_E.bin")?,
@@ -427,7 +447,7 @@ impl GameData {
         let catalogue = parse_catalogue(&ypk.read_required("data/extra/yo3pbininfo.bin")?);
         let field_pictures = ypk.entries().iter()
             .filter_map(|e| e.name.strip_prefix("data/field/")?.strip_suffix("_1.png")?.parse().ok()).collect();
-        Ok(GameData { cards, regulations, decks, packs, texts, catalogue, field_pictures })
+        Ok(GameData { cards, regulations, decks, packs, texts, catalogue, field_pictures, card_names })
     }
 
     /// Adds the new avatar items' catalogue rows and names (`added.avatar_items`; the launcher's copy of the catalogue has

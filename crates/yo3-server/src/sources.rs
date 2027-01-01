@@ -2,6 +2,8 @@
 //! and the decks every player starts with, all read from the client's own files. `/where NAME` in the chat looks
 //! a card up here.
 use std::collections::HashSet;
+use yo3_proto::said;
+use yo3_proto::words::Said;
 
 /// What kind of place a card comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,20 +22,20 @@ pub enum Kind {
 #[derive(Clone, Debug)]
 pub struct CardSource {
     pub kind: Kind,
-    pub name: String,
+    pub name: Said,
     pub cards: HashSet<u16>,
 }
 
 /// The booster packs a Trade Card pool covers, by the pool's pack file (264-268; `shop::EXCHANGE_POOLS`).
-pub fn trade_pool_name(pool: u32) -> String {
+pub fn trade_pool_name(pool: u32) -> Said {
     const RUNS: [(u32, u32); 5] = [(1, 14), (15, 23), (24, 32), (33, 40), (41, 48)];
     if pool == crate::shop::EXTRA_POOL {
-        return "Blister's Trade Card (the extra card list)".to_string();
+        return said!("Blister's Trade Card (the extra card list)");
     }
     let at = pool.saturating_sub(*crate::shop::EXCHANGE_POOLS.start()) as usize;
     match RUNS.get(at) {
-        Some((first, last)) => format!("Blister's Trade Card (cards from Booster Packs {first}-{last})"),
-        None => "Blister's Trade Card".to_string(),
+        Some((first, last)) => said!("Blister's Trade Card (cards from Booster Packs {0}-{1})", *first, *last),
+        None => said!("Blister's Trade Card"),
     }
 }
 
@@ -56,13 +58,13 @@ pub(crate) fn matches(name: &str, query: &str) -> bool {
 
 /// Where a card comes from in a sentence, for one the player lacks: the first two places and how many more. `cids` are the
 /// card's Konami ids.
-pub fn of_card(cids: &[u16], sources: &[CardSource]) -> String {
-    let places: Vec<&str> = sources.iter().filter(|s| cids.iter().any(|c| s.cards.contains(c))).map(|s| s.name.as_str()).collect();
+pub fn of_card(cids: &[u16], sources: &[CardSource]) -> Said {
+    let places: Vec<&Said> = sources.iter().filter(|s| cids.iter().any(|c| s.cards.contains(c))).map(|s| &s.name).collect();
     match places[..] {
-        [] => "Nothing on this server gives it, but another player may have it to trade.".into(),
-        [one] => format!("Get it from {one}."),
-        [one, two] => format!("Get it from {one} or {two}."),
-        [one, two, ..] => format!("Get it from {one}, {two} or {} more.", places.len() - 2),
+        [] => said!("Nothing on this server gives it, but another player may have it to trade."),
+        [one] => said!("Get it from {0}.", one),
+        [one, two] => said!("Get it from {0} or {1}.", one, two),
+        [one, two, ..] => said!("Get it from {0}, {1} or {2} more.", one, two, places.len() - 2),
     }
 }
 
@@ -90,7 +92,7 @@ pub fn answer(query: &str, names: &std::collections::HashMap<u16, String>, sourc
     by_name.into_values().map(|(name, cids)| {
         let places: Vec<&CardSource> = sources.iter().filter(|s| cids.iter().any(|c| s.cards.contains(c))).collect();
         if places.is_empty() { return format!("{name}: no normal route (nothing on this server gives it).") }
-        let mut parts: Vec<String> = places.iter().take(MAX_PLACES).map(|s| s.name.clone()).collect();
+        let mut parts: Vec<String> = places.iter().take(MAX_PLACES).map(|s| s.name.to_string()).collect();
         if places.len() > MAX_PLACES { parts.push(format!("and {} more", places.len() - MAX_PLACES)) }
         format!("{name}: {}", parts.join("; "))
     }).collect()
@@ -102,7 +104,7 @@ mod tests {
 
     #[test]
     fn pools_are_named_by_the_booster_packs_they_cover() {
-        assert!(trade_pool_name(264).contains("1-14") && trade_pool_name(268).contains("41-48"));
+        assert!(trade_pool_name(264).to_string().contains("1-14") && trade_pool_name(268).to_string().contains("41-48"));
     }
 
     #[test]
@@ -112,7 +114,7 @@ mod tests {
         assert_eq!(of_card(&[1], &four[..1]), "Get it from A.");
         assert_eq!(of_card(&[9, 1], &four[..2]), "Get it from A or B.");
         assert_eq!(of_card(&[1], &four), "Get it from A, B or 2 more.");
-        assert!(of_card(&[2], &four).starts_with("Nothing on this server gives it"));
+        assert!(of_card(&[2], &four).to_string().starts_with("Nothing on this server gives it"));
     }
 
     #[test]

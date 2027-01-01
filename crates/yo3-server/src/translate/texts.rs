@@ -542,18 +542,19 @@ pub(super) fn look_words(lang: u32) -> &'static str {
 
 /// The second line of a chain chance's banner (`chain_field`), in the game's language as [`hint_words`] picks it: what to
 /// click, and how to pass unless the chain is forced. The game has no such text: the original asked in a dialog. The
-/// banner shows two lines of 418 pixels (about 64 Latin characters, 26 wide ones), so each is one line.
+/// banner shows two lines of 418 pixels: at most 60 Latin characters or 26 wide ones, so each is one line (a longer German
+/// one lost its end).
 pub(super) fn chain_words(lang: u32, forced: bool) -> &'static str {
     match (lang, forced) {
         (0, false) => "光るカードをクリックで発動、右クリックでパス。",
         (0, true) => "先に発動する光るカードをクリック。",
-        (2, false) => "Leuchtende Karte anklicken: aktivieren. Rechtsklick: passen.",
+        (2, false) => "Leuchtende Karte: aktivieren. Rechtsklick: passen.",
         (2, true) => "Klicke auf die Karte, deren Effekt zuerst aktiviert wird.",
         (3, false) => "Clic sur une carte illuminée : l'activer. Clic droit : passer.",
         (3, true) => "Cliquez sur la carte dont l'effet s'active en premier.",
-        (4, false) => "Clicca una carta illuminata per attivarla; tasto destro: passa.",
+        (4, false) => "Clicca una carta illuminata: attivala. Destro: passa.",
         (4, true) => "Clicca sulla carta il cui effetto si attiva per primo.",
-        (5, false) => "Clic en una carta iluminada: activarla. Clic derecho: pasar.",
+        (5, false) => "Clic en carta iluminada: activarla. Derecho: pasar.",
         (5, true) => "Haz clic en la carta cuyo efecto se activa primero.",
         (6, false) => "빛나는 카드 클릭: 발동, 오른쪽 클릭: 넘기기",
         (6, true) => "먼저 발동할 빛나는 카드를 클릭하세요.",

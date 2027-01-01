@@ -8,6 +8,8 @@ use crate::accounts::Directory;
 use super::{Hub, World, chat_note, commands::SERVER};
 use crate::lock::Locked;
 use crate::store::{self, AuditRow};
+use yo3_proto::said;
+use yo3_proto::words::{ENGLISH, Said};
 
 /// What one account may give in a day (JST, as every time the game shows).
 pub const CARDS_A_DAY: u32 = 20;
@@ -54,22 +56,16 @@ impl Offer {
     fn rows(&self) -> Vec<u16> { self.cards.iter().flat_map(|&(row, n)| std::iter::repeat_n(row, n as usize)).collect() }
 
     /// "2 × Dark Magician and 500 BP".
-    pub fn words(&self, world: &World) -> String {
-        let mut names: BTreeMap<String, u32> = BTreeMap::new();
-        for &(row, n) in &self.cards { *names.entry(card_name(world, row)).or_default() += n; }
-        let mut parts: Vec<String> = names.into_iter().map(|(name, n)| if n == 1 { name } else { format!("{n} × {name}") }).collect();
-        if self.bp > 0 { parts.push(format!("{} BP", self.bp)); }
-        match parts.split_last() {
-            Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-            Some((last, _)) => last.clone(),
-            None => String::new(),
+    pub fn words(&self, world: &World) -> Said {
+        let mut names: BTreeMap<String, (Said, u32)> = BTreeMap::new();
+        for &(row, n) in &self.cards {
+            let name = world.card_said(row);
+            names.entry(name.to_string()).or_insert((name, 0)).1 += n;
         }
+        let mut parts: Vec<Said> = names.into_values().map(|(name, n)| if n == 1 { name } else { Said::Join(" × ", vec![n.into(), name]) }).collect();
+        if self.bp > 0 { parts.push(format!("{} BP", self.bp).into()); }
+        Said::list(parts)
     }
-}
-
-/// A row's card by name.
-pub fn card_name(world: &World, row: u16) -> String {
-    world.cards.get(&row).and_then(|c| world.card_names.get(&c.cid)).cloned().unwrap_or_else(|| format!("card {row}"))
 }
 
 /// A message as it is kept: one line of printable characters, at most [`MESSAGE_MAX`].
@@ -102,10 +98,12 @@ impl Receipts {
 /// The present screen's requests from the connection DLL (`/web/present/...`, tools/mod/present-send.h) for player `me`:
 /// `cards?p=PAGE&q=SEARCH` (the collection, a page at a time) and `send?check=0|1&id=N&to=NAME&c=ROW:COPIES,...&bp=N&m=TEXT`
 /// (`check=1` asks what would happen, `0` sends). A body starting with `!` says why not, `?` asks for the confirmation
-/// and `=` says it was sent.
+/// and `=` says it was sent. The words are in the player's language; a search finds a card by its English name too.
 pub fn answer(world: &World, hub: &std::sync::Mutex<Hub>, accounts: &std::sync::Mutex<Directory>, me: u32, route: &str, query: &str) -> (&'static str, String) {
     let fields = crate::panel::form(query);
     let field = |name: &str| fields.get(name).map_or("", String::as_str);
+    let lang = hub.locked().lang_of(me).unwrap_or(ENGLISH);
+    let no = |why: &Said| ("200 OK", format!("!{}", why.in_lang(lang)));
     match route {
         "cards" => {
             let lent = hub.locked().rentals.lent_by(me);
@@ -115,8 +113,9 @@ pub fn answer(world: &World, hub: &std::sync::Mutex<Hub>, accounts: &std::sync::
             let wanted = field("q").trim().to_lowercase();
             let mut cards: Vec<(String, u16, u32)> = crate::trade::collection(world, player).into_iter()
                 .filter(|&(row, n)| n > 0 && world.cards.contains_key(&row) && crate::deckcheck::out_of_play(world, row).is_none())
-                .map(|(row, n)| (card_name(world, row), row, n))
-                .filter(|(name, _, _)| wanted.is_empty() || crate::sources::matches(&name.to_lowercase(), &wanted)).collect();
+                .map(|(row, n)| (world.card_said(row), row, n))
+                .filter(|(name, _, _)| wanted.is_empty() || [lang, ENGLISH].iter().any(|l| crate::sources::matches(&name.in_lang(*l).to_lowercase(), &wanted)))
+                .map(|(name, row, n)| (name.in_lang(lang), row, n)).collect();
             cards.sort_by_key(|c| (c.0.to_lowercase(), c.1));
             let pages = cards.len().div_ceil(PAGE).max(1);
             let page = field("p").parse::<usize>().unwrap_or(0).min(pages - 1);
@@ -140,25 +139,26 @@ pub fn answer(world: &World, hub: &std::sync::Mutex<Hub>, accounts: &std::sync::
             }
             let (Ok(id), Ok(bp)) = (field("id").parse::<u32>(), field("bp").parse::<u32>()) else { return ("400 Bad Request", String::new()) };
             let named = accounts.locked().player_named(field("to")).map(|(id, _, name)| (id, name));
-            let Some(to) = named else { return ("200 OK", "!There is no player of that name.".into()) };
+            let Some(to) = named else { return no(&said!("There is no player of that name.")) };
             let offer = Offer { to, cards: goods.into_iter().collect(), bp, message: clean(field("m")) };
             if field("check") == "1" {
                 let hub = hub.locked();
                 let d = accounts.locked();
-                if let Err(why) = hub.check_present(world, &d, me, &offer) { return ("200 OK", format!("!{why}")) }
+                if let Err(why) = hub.check_present(world, &d, me, &offer) { return no(&why) }
                 let short = d.player(me).map(|p| decks_short(world, p, &offer.cards)).unwrap_or_default();
-                let note = if short.is_empty() { String::new() } else { format!(" Your deck {} would be a card short.", short.join(", ")) };
-                return ("200 OK", format!("?Give {} to {}?{note} A present can't be taken back.", offer.words(world), offer.to.1))
+                let ask = if short.is_empty() { said!("Give {0} to {1}? A present can't be taken back.", offer.words(world), &offer.to.1) }
+                    else { said!("Give {0} to {1}? Your deck {2} would be a card short. A present can't be taken back.", offer.words(world), &offer.to.1, short.join(", ")) };
+                return ("200 OK", format!("?{}", ask.in_lang(lang)))
             }
             let mut hub = hub.locked();
             if let Some(before) = hub.present_receipts.of(me, id) { return ("200 OK", before) }
             match hub.send_present(world, me, &offer) {
                 Ok(_) => {
-                    let sent = format!("=Sent to {}: {}.", offer.to.1, offer.words(world));
+                    let sent = format!("={}", said!("Sent to {0}: {1}.", &offer.to.1, offer.words(world)).in_lang(lang));
                     hub.present_receipts.keep(me, id, &sent);
                     ("200 OK", sent)
                 }
-                Err(why) => ("200 OK", format!("!{why}")),
+                Err(why) => no(&why),
             }
         }
         _ => ("404 Not Found", String::new()),
@@ -167,56 +167,56 @@ pub fn answer(world: &World, hub: &std::sync::Mutex<Hub>, accounts: &std::sync::
 
 impl Hub {
     /// Whether `from` can give `offer` now, by the rules of #136, or why not in the player's words.
-    pub fn check_present(&self, world: &World, d: &Directory, from: u32, offer: &Offer) -> Result<(), String> {
+    pub fn check_present(&self, world: &World, d: &Directory, from: u32, offer: &Offer) -> Result<(), Said> {
         let settings = world.settings.now();
         let to = offer.to.0;
         let name = &offer.to.1;
-        if !settings.presents { return Err("Presents are turned off on this server.".into()) }
-        let (Some(me), Some(them)) = (d.player(from), d.player(to)) else { return Err(format!("There is no player named {name}.")) };
-        if d.user_of_player(from) == d.user_of_player(to) { return Err("You can't send a present to yourself.".into()) }
+        if !settings.presents { return Err(said!("Presents are turned off on this server.")) }
+        let (Some(me), Some(them)) = (d.player(from), d.player(to)) else { return Err(said!("There is no player named {0}.", name)) };
+        if d.user_of_player(from) == d.user_of_player(to) { return Err(said!("You can't send a present to yourself.")) }
         // `Hub::linked` would take the accounts' lock, which the caller holds.
-        if settings.linked_fair && d.players_linked(from, to, crate::logins::now()) { return Err(format!("You and {name} play from one place, so you can't send each other presents.")) }
-        if self.social.ignores(to, from) { return Err(format!("{name} takes no presents from you.")) }
+        if settings.linked_fair && d.players_linked(from, to, crate::logins::now()) { return Err(said!("You and {0} play from one place, so you can't send each other presents.", name)) }
+        if self.social.ignores(to, from) { return Err(said!("{0} takes no presents from you.", name)) }
         let now = crate::logins::now();
         if d.user_of_player(from).and_then(|u| d.login_by_id(u)).is_some_and(|l| l.refusal(now).is_some()) {
-            return Err("Your account can't send presents now.".into())
+            return Err(said!("Your account can't send presents now."))
         }
-        if !offer.message.is_empty() && d.mute_of_player(from, now).is_some() { return Err("You are muted, so your present can't carry a message.".into()) }
-        if self.in_scene(from) { return Err("Finish your trade first.".into()) }
+        if !offer.message.is_empty() && d.mute_of_player(from, now).is_some() { return Err(said!("You are muted, so your present can't carry a message.")) }
+        if self.in_scene(from) { return Err(said!("Finish your trade first.")) }
         let count = offer.count();
-        if count == 0 && offer.bp == 0 { return Err("Choose a card or some BP to give.".into()) }
-        if offer.cards.iter().any(|(_, n)| *n == 0) { return Err("Give at least one copy.".into()) }
+        if count == 0 && offer.bp == 0 { return Err(said!("Choose a card or some BP to give.")) }
+        if offer.cards.iter().any(|(_, n)| *n == 0) { return Err(said!("Give at least one copy.")) }
         let given = d.given_by(from).on(today());
         if given.cards.saturating_add(count) > CARDS_A_DAY {
-            return Err(format!("You can give {CARDS_A_DAY} cards a day: {} left today.", CARDS_A_DAY.saturating_sub(given.cards)))
+            return Err(said!("You can give {0} cards a day: {1} left today.", CARDS_A_DAY, CARDS_A_DAY.saturating_sub(given.cards)))
         }
         if given.bp.saturating_add(offer.bp) > BP_A_DAY {
-            return Err(format!("You can give {BP_A_DAY} BP a day: {} left today.", BP_A_DAY.saturating_sub(given.bp)))
+            return Err(said!("You can give {0} BP a day: {1} left today.", BP_A_DAY, BP_A_DAY.saturating_sub(given.bp)))
         }
         let have = d.player_bp(from).unwrap_or(0);
-        if offer.bp > have { return Err(format!("You have {have} BP.")) }
-        if d.player_bp(to).unwrap_or(0).checked_add(offer.bp).is_none() { return Err(format!("{name} can't hold more BP.")) }
+        if offer.bp > have { return Err(said!("You have {0} BP.", have)) }
+        if d.player_bp(to).unwrap_or(0).checked_add(offer.bp).is_none() { return Err(said!("{0} can't hold more BP.", name)) }
         for &(row, _) in &offer.cards {
             if let Some(group) = crate::deckcheck::out_of_play(world, row) {
-                return Err(format!("{} needs {} cards, which are off on this server.", card_name(world, row), group.title()))
+                return Err(said!("{0} needs {1} cards, which are off on this server.", world.card_said(row), group.title()))
             }
         }
         if !crate::trade::owns(world, me, &self.rentals.lent_by(from), &offer.rows()) {
-            return Err("You don't have those cards to give (cards you lent out stay yours but can't be given).".into())
+            return Err(said!("You don't have those cards to give (cards you lent out stay yours but can't be given)."))
         }
         let theirs = crate::trade::collection(world, them);
         let mut adding: BTreeMap<u16, u32> = BTreeMap::new();
         for &(row, n) in &offer.cards { *adding.entry(row).or_default() += n; }
         if let Some((row, _)) = adding.iter().find(|(row, n)| theirs.get(row).copied().unwrap_or(0) + **n > COPIES_MAX) {
-            return Err(format!("{name} can't hold more copies of {}.", card_name(world, *row)))
+            return Err(said!("{0} can't hold more copies of {1}.", name, world.card_said(*row)))
         }
-        if self.mail.count(to) >= crate::mail::MAX_WAITING { return Err(format!("{name}'s mailbox is full.")) }
+        if self.mail.count(to) >= crate::mail::MAX_WAITING { return Err(said!("{0}'s mailbox is full.", name)) }
         Ok(())
     }
 
     /// Sends a present: checked again and saved in one step under the accounts' lock, then shown. The sender's BP after it.
-    pub fn send_present(&mut self, world: &World, from: u32, offer: &Offer) -> Result<u32, String> {
-        let directory = self.directory.clone().ok_or("Presents need a saved account.")?;
+    pub fn send_present(&mut self, world: &World, from: u32, offer: &Offer) -> Result<u32, Said> {
+        let directory = self.directory.clone().ok_or_else(|| said!("Presents need a saved account."))?;
         let mut d = directory.locked();
         self.check_present(world, &d, from, offer)?;
         let sender = d.player(from).map(|p| p.name.clone()).unwrap_or_default();
@@ -231,15 +231,19 @@ impl Hub {
         let after = serde_json::json!({ "from": count(&next, from), "to": count(&next, to) });
         let words = offer.words(world);
         let said = if offer.message.is_empty() { String::new() } else { format!("\n\n\"{}\"", offer.message) };
-        let body = format!("{sender} sent you a present: {words}.{said}\n\nIt is yours already. To send one back, click their name, then Send a Present (or whisper gift to Server).");
-        let mail = self.bp_mail().prepare_from((from, &sender), (to, &offer.to.1), "A present for you", body)?;
+        // In the receiver's language while they are here; a mail for someone who isn't is in English.
+        let lang = self.lang_of(to).unwrap_or(ENGLISH);
+        let told = said!("{0} sent you a present: {1}.", &sender, words.clone()).in_lang(lang);
+        let back = said!("It is yours already. To send one back, click their name, then Send a Present (or whisper gift to Server).");
+        let body = format!("{told}{said}\n\n{}", back.in_lang(lang));
+        let mail = self.bp_mail().prepare_from((from, &sender), (to, &offer.to.1), &said!("A present for you").in_lang(lang), body)?;
         if let Some(dir) = self.records_file.as_deref().and_then(std::path::Path::parent).map(std::path::Path::to_path_buf) {
             let row = AuditRow { at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true), actor: format!("player:{sender}"), origin: "game".into(),
                 op: "player-present".into(), target: offer.to.1.clone(), before: Some(before), after: Some(after),
                 detail: Some(serde_json::json!({ "user": sender, "from_id": from, "to_id": to, "cards": offer.cards, "bp": offer.bp, "message": offer.message })) };
             store::together(&dir, || { next.persist()?; mail.persist()?; store::audit(&dir, &row) }).map_err(|e| {
                 tracing::warn!("[present] {sender} -> {}: not saved, nothing moved: {e}", offer.to.1);
-                "The present could not be saved, so nothing was sent. Try again later.".to_string()
+                said!("The present could not be saved, so nothing was sent. Try again later.")
             })?;
         }
         *d = next;
@@ -254,7 +258,7 @@ impl Hub {
         if let Some(trunk) = from_trunk && !self.matches.values().any(|m| m.players.contains(&from)) { self.push(from, &trunk); }
         if offer.bp > 0 { self.push_bp(&mine, left); self.push_bp(&others, theirs); }
         let line = if offer.message.is_empty() { String::new() } else { format!(" \"{}\"", offer.message) };
-        self.push(to, &chat_note(SERVER, &format!("{sender} sent you a present: {words}.{line}")));
+        self.push(to, &chat_note(SERVER, &format!("{told}{line}")));
         tracing::info!(player = from, to, bp = offer.bp, cards = offer.count(), "[present] {sender} -> {}: {words}", offer.to.1);
         Ok(left)
     }

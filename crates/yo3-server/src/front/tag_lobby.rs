@@ -13,9 +13,10 @@
 //! seats are 0 and 1 (Blue), 2 and 3 (Red).
 use std::time::Instant;
 
-use yo3_proto::{Message, Value};
+use yo3_proto::words::{ENGLISH, Said};
+use yo3_proto::{Message, Value, said};
 
-use super::tag_rooms::{AWAY, Phase, Room, TEAMS, and};
+use super::tag_rooms::{AWAY, Phase, Room, and};
 use super::{FrontSession, Hub, REVIVAL_TAG, World};
 use crate::lock::Locked;
 
@@ -30,33 +31,35 @@ fn told(text: String) -> Message {
     Message::reply(REVIVAL_TAG).with("tag", Value::text(&text))
 }
 
-pub(super) fn note(line: &str) -> Message {
-    told(format!("note|{}", line.replace('|', " ")))
+/// Why something wasn't done, or what happened, in the reader's language.
+pub(super) fn note(line: &Said, lang: u32) -> Message {
+    told(format!("note|{}", line.in_lang(lang).replace('|', " ")))
 }
 
 impl Room {
     /// Whether the host may start, and what the duel waits for.
-    pub(super) fn status(&self) -> (bool, String) {
+    pub(super) fn status(&self) -> (bool, Said) {
         match self.phase {
-            Phase::Starting(_) => return (false, "The duel is starting...".into()),
-            Phase::Duel(_) => return (false, "The duel is being played.".into()),
+            Phase::Starting(_) => return (false, said!("The duel is starting...")),
+            Phase::Duel(_) => return (false, said!("The duel is being played.")),
             Phase::Open => {}
         }
         // An invited seat is someone's: a start would leave them out.
         let invited: Vec<&str> = self.invited.iter().map(|i| i.name.as_str()).collect();
-        if !invited.is_empty() { return (false, format!("Waiting for {} to answer the invitation.", and(&invited))) }
+        if !invited.is_empty() { return (false, said!("Waiting for {0} to answer the invitation.", and(&invited))) }
         if let Some(t) = [0, 1].into_iter().find(|&t| self.empty(t * 2) && self.empty(t * 2 + 1)) {
-            return (false, format!("The {} team needs a duelist or a computer.", TEAMS[t]))
+            return (false, if t == 0 { said!("The Blue team needs a duelist or a computer.") } else { said!("The Red team needs a duelist or a computer.") })
         }
-        if self.taken() < 3 { return (false, "Fill one more seat: a tag duel takes three or four.".into()) }
+        if self.taken() < 3 { return (false, said!("Fill one more seat: a tag duel takes three or four.")) }
         let guests = || self.members().filter(|m| m.id != self.host);
         let away: Vec<&str> = guests().filter(|m| m.away && m.ready.is_none()).map(|m| m.name.as_str()).collect();
-        if !away.is_empty() { return (false, format!("Waiting for {} to come back to the lobby.", and(&away))) }
+        if !away.is_empty() { return (false, said!("Waiting for {0} to come back to the lobby.", and(&away))) }
         let unready: Vec<&str> = guests().filter(|m| !m.is_ready()).map(|m| m.name.as_str()).collect();
-        if !unready.is_empty() { return (false, format!("Waiting for {} to press Ready.", and(&unready))) }
+        if !unready.is_empty() { return (false, said!("Waiting for {0} to press Ready.", and(&unready))) }
         (true, match self.lone() {
-            Some(t) => format!("Ready: {} duels alone, with {} LP.", TEAMS[t], self.team_lp(t)),
-            None => "Ready to start.".into(),
+            Some(0) => said!("Ready: Blue duels alone, with {0} LP.", self.team_lp(0)),
+            Some(t) => said!("Ready: Red duels alone, with {0} LP.", self.team_lp(t)),
+            None => said!("Ready to start."),
         })
     }
 
@@ -70,13 +73,13 @@ impl Room {
     /// `...|person|NAME|LEVEL|ready, waiting or away|DECK|in, out or -|FLAG|AVATAR` (whether they asked you to swap places, or
     /// you them; an opponent's deck isn't named, only that there is one: "-"; the flag's picture in the duel; `avatar1`'s
     /// bytes in hex, from which the connection DLL has the game render their faces, tag-faces.h).
-    fn told_to(&self, me: u32, level: impl Fn(u32) -> u32, country: impl Fn(u32) -> u32, series: impl Fn(u32) -> u32,
+    fn told_to(&self, (me, lang): (u32, u32), level: impl Fn(u32) -> u32, country: impl Fn(u32) -> u32, series: impl Fn(u32) -> u32,
                avatar: impl Fn(u32) -> String) -> String {
         let phase = match self.phase { Phase::Open => "open", Phase::Starting(_) => "starting", Phase::Duel(_) => "duel" };
         let seat = |p: u32| self.seat_of(p).unwrap_or(0);
         let (can, status) = self.status();
         let mut out = format!("room|{}|{phase}|{}|{}|{}|{}|{}|{}|{}\nstatus|{}|{}\n", self.id, seat(self.host), seat(me), u8::from(self.open), self.banlist,
-            self.team_lp(0), self.team_lp(1), u8::from(self.partner_cards), u8::from(can), clean_line(&status));
+            self.team_lp(0), self.team_lp(1), u8::from(self.partner_cards), u8::from(can), clean_line(&status.in_lang(lang)));
         for s in 0..4 {
             out.push_str(&format!("seat|{s}|{}|", u8::from(self.leads(s))));
             out.push_str(&match (&self.seats[s], &self.npcs[s], self.kept_for(s)) {
@@ -115,7 +118,7 @@ impl Hub {
         let Some(room) = self.tag_rooms.all.get(at) else { return };
         let avatar = |p: u32| self.avatar_of(p).unwrap_or_default().iter().map(|b| format!("{b:02x}")).collect::<String>();
         for m in room.members() {
-            self.push(m.id, &told(room.told_to(m.id, |p| self.level_of(p), |p| self.flag_of(p), |npc| self.flags.npc(npc), avatar)));
+            self.push(m.id, &told(room.told_to((m.id, self.lang_of(m.id).unwrap_or(ENGLISH)), |p| self.level_of(p), |p| self.flag_of(p), |npc| self.flags.npc(npc), avatar)));
         }
     }
 
@@ -200,11 +203,11 @@ impl Hub {
     }
 
     /// `me` sits on seat `s`, or asks its person to change places; what to tell them.
-    fn tag_sit(&mut self, at: usize, me: u32, s: usize) -> Option<String> {
+    fn tag_sit(&mut self, at: usize, me: u32, s: usize) -> Option<Said> {
         let room = &mut self.tag_rooms.all[at];
         let mine = room.seat_of(me)?;
         if s == mine { return None }
-        if let Some(i) = room.kept_for(s) { return Some(format!("That seat is kept for {}, who was asked to join.", i.name)) }
+        if let Some(i) = room.kept_for(s) { return Some(said!("That seat is kept for {0}, who was asked to join.", &i.name)) }
         let Some((other, name, away)) = room.seats[s].as_ref().map(|m| (m.id, m.name.clone(), m.away)) else {
             room.swap(mine, s);
             self.tag_stop_start(at, None);
@@ -217,15 +220,15 @@ impl Hub {
             self.push_lobby(at);
             return None
         }
-        if away { return Some(format!("{name} is away from the lobby.")) }
+        if away { return Some(said!("{0} is away from the lobby.", name)) }
         room.asks.retain(|(from, _)| *from != me);
         room.asks.push((me, other));
         self.push_lobby(at);
-        Some(format!("You asked {name} to swap places."))
+        Some(said!("You asked {0} to swap places.", name))
     }
 
     /// The answer to the first who asked `me` to swap places.
-    fn tag_swap(&mut self, at: usize, me: u32, yes: bool) -> Option<String> {
+    fn tag_swap(&mut self, at: usize, me: u32, yes: bool) -> Option<Said> {
         let room = &mut self.tag_rooms.all[at];
         let i = room.asks.iter().position(|(_, to)| *to == me)?;
         let (from, _) = room.asks.remove(i);
@@ -235,7 +238,7 @@ impl Hub {
             self.tag_stop_start(at, None);
         } else {
             let name = room.seats[b].as_ref().map_or(String::new(), |m| m.name.clone());
-            self.push(from, &note(&format!("{name} stays on their seat.")));
+            self.push(from, &note(&said!("{0} stays on their seat.", name), self.lang_of(from).unwrap_or(ENGLISH)));
         }
         self.push_lobby(at);
         None
@@ -246,13 +249,14 @@ impl Hub {
         let room = &mut self.tag_rooms.all[at];
         if let Some(i) = room.invited.iter().position(|i| i.seat == s) {
             let i = room.invited.remove(i);
-            self.tell(i.player, "The tag duel you were asked to is off.");
+            self.tell(i.player, said!("The tag duel you were asked to is off."));
             self.push_no_invite(i.player);
         } else if room.npcs[s].take().is_none() {
             let Some(id) = room.seats[s].as_ref().map(|m| m.id).filter(|id| *id != room.host) else { return };
             let by = clean(room.host_name());
-            self.tag_take_out(at, id, "was taken out by the host");
-            self.push(id, &told(format!("out|{by} took you out of the tag duel.")));
+            self.tag_take_out(at, id, true);
+            let line = said!("{0} took you out of the tag duel.", by).in_lang(self.lang_of(id).unwrap_or(ENGLISH));
+            self.push(id, &told(format!("out|{}", clean_line(&line))));
             return;
         }
         self.tag_stop_start(at, None);
@@ -294,7 +298,9 @@ impl FrontSession {
         let (me, name) = (self.player().player_id, self.player().name.clone());
         let world = self.world.clone();
         let lp = world.test_lp.unwrap_or_else(|| world.settings.now().start_lp);
-        let said = |line: Option<String>| line.iter().map(|l| note(l)).collect::<Vec<_>>();
+        let lang = self.hub().lang_of(me).unwrap_or(ENGLISH);
+        let note = |line: Said| vec![note(&line, lang)];
+        let said = |line: Option<Said>| line.map(note).unwrap_or_default();
         match verb {
             "hello" => {
                 let mut hub = self.hub();
@@ -324,14 +330,14 @@ impl FrontSession {
             "join" => {
                 let id = a.parse().unwrap_or(0);
                 let mut hub = self.hub();
-                if hub.tag_taken(me) { return vec![note("Leave your own tag duel first.")] }
-                let Some(at) = hub.tag_rooms.all.iter().position(|r| r.id == id) else { return vec![note("That tag duel is off."), told(hub.tag_list(&world, me))] };
+                if hub.tag_taken(me) { return note(said!("Leave your own tag duel first.")) }
+                let Some(at) = hub.tag_rooms.all.iter().position(|r| r.id == id) else { return [note(said!("That tag duel is off.")), vec![told(hub.tag_list(&world, me))]].concat() };
                 if hub.tag_rooms.all[at].invited.iter().any(|i| i.player == me) {
                     hub.tag_answer((me, &name), true);
                 } else {
                     let room = &hub.tag_rooms.all[at];
                     let seat = room.place().filter(|_| room.phase == Phase::Open && hub.may_join(room, me));
-                    let Some(seat) = seat else { return vec![note("That tag duel is full, or isn't open to all."), told(hub.tag_list(&world, me))] };
+                    let Some(seat) = seat else { return [note(said!("That tag duel is full, or isn't open to all.")), vec![told(hub.tag_list(&world, me))]].concat() };
                     hub.tag_sit_new((me, &name), id, seat);
                 }
                 if let Some(at) = hub.tag_here(me, lp) { hub.push_lobby(at) }
@@ -355,15 +361,15 @@ impl FrontSession {
         let deck = clean(if verb == "ready" { b } else { a });
         if (verb == "ready" && a == "1") || verb == "start" {
             let banlist = { let hub = self.hub(); hub.tag_room(me).map(|at| hub.tag_rooms.all[at].banlist) };
-            if let Some(banlist) = banlist && let Err(why) = self.tag_deck_fits(&deck, banlist) { return vec![note(&why)] }
-            if self.stale_game() { return vec![note(crate::engine::STALE_GAME_NOTE)] }
+            if let Some(banlist) = banlist && let Err(why) = self.tag_deck_fits(&deck, banlist) { return note(why) }
+            if self.stale_game() { return note(Said::Word(crate::engine::STALE_GAME_NOTE, vec![])) }
         }
         let asked = (verb == "invite" && !b.is_empty()).then(|| self.player_named(b)).flatten();
         // Asked from Player Information (no seat) by someone in no tag duel: a lobby of their own to ask them to.
         if verb == "invite" && seat.is_none() && let Some(to) = &asked && to.0 != me {
             let hub = self.hub();
             if !hub.tag_taken(me) {
-                if let Err(why) = hub.tag_may_ask(me, to) { return vec![note(&why)] }
+                if let Err(why) = hub.tag_may_ask(me, to) { return note(why) }
                 drop(hub);
                 self.tag_new(false, false);
             }
@@ -372,7 +378,7 @@ impl FrontSession {
         let Some(at) = hub.tag_here(me, lp) else { return vec![told("none".into())] };
         let room = &mut hub.tag_rooms.all[at];
         if matches!(verb, "npc" | "clear" | "invite" | "open" | "cards" | "banlist" | "start") && room.host != me {
-            return vec![note(&format!("Only {} can do that, who leads this tag duel.", room.host_name()))]
+            return note(said!("Only {0} can do that, who leads this tag duel.", room.host_name()))
         }
         match verb {
             "sit" => return said(seat.and_then(|s| hub.tag_sit(at, me, s))),
@@ -390,17 +396,17 @@ impl FrontSession {
             "clear" => { if let Some(s) = seat { hub.tag_clear(at, s) } return vec![] }
             "npc" => {
                 let (Some(s), Some(who)) = (seat, b.parse().ok().and_then(|id| npc(&world, id))) else { return vec![] };
-                if room.seats[s].is_some() || room.kept_for(s).is_some() { return vec![note("That seat is taken.")] }
+                if room.seats[s].is_some() || room.kept_for(s).is_some() { return note(said!("That seat is taken.")) }
                 room.npcs[s] = Some(who);
                 hub.tag_stop_start(at, None);
             }
             "invite" => {
-                let Some(to) = asked else { return vec![note("No player has that name.")] };
+                let Some(to) = asked else { return note(said!("No player has that name.")) };
                 let free = || room.place().filter(|&s| room.empty(s));
-                let Some(s) = seat.or_else(free) else { return vec![note("Every seat is taken: empty one first.")] };
-                if to.0 == me { return vec![note("You are in it already.")] }
-                if room.seats[s].is_some() || room.kept_for(s).is_some() { return vec![note("That seat is taken.")] }
-                if let Err(why) = hub.tag_may_ask(me, &to) { return vec![note(&why)] }
+                let Some(s) = seat.or_else(free) else { return note(said!("Every seat is taken: empty one first.")) };
+                if to.0 == me { return note(said!("You are in it already.")) }
+                if room.seats[s].is_some() || room.kept_for(s).is_some() { return note(said!("That seat is taken.")) }
+                if let Err(why) = hub.tag_may_ask(me, &to) { return note(why) }
                 hub.tag_rooms.all[at].npcs[s] = None;
                 hub.tag_stop_start(at, None);
                 hub.tag_ask(at, to, s, Instant::now());
@@ -424,13 +430,13 @@ impl FrontSession {
             }
             "start" => {
                 let (can, why) = room.status();
-                if !can { return vec![note(&why)] }
+                if !can { return note(why) }
                 room.phase = Phase::Starting(Instant::now());
                 for m in room.seats.iter_mut().flatten() { m.arrived = false }
                 if let Some(m) = room.member(me) { m.deck = deck }
                 if hub.duels_busy() {
                     hub.tag_stop_start(at, None);
-                    return vec![note("The server has as many duels as it can hold: try again in a moment.")]
+                    return note(said!("The server has as many duels as it can hold: try again in a moment."))
                 }
             }
             _ => return vec![],
@@ -441,12 +447,12 @@ impl FrontSession {
 
     /// Whether the player's saved deck of that name may be used under a banlist; a deck the server doesn't know yet is
     /// checked when the duel takes it.
-    fn tag_deck_fits(&self, name: &str, banlist: u32) -> Result<(), String> {
-        if name.is_empty() { return Err("Choose your deck first.".into()) }
+    fn tag_deck_fits(&self, name: &str, banlist: u32) -> Result<(), Said> {
+        if name.is_empty() { return Err(said!("Choose your deck first.")) }
         let Some(deck) = self.uploaded_decks().into_iter().find(|d| clean(&d.name) == name) else { return Ok(()) };
         let (_, owned) = self.deck_terms(None);
-        match crate::deckcheck::explain(&self.world, banlist, &owned, &deck).first() {
-            Some(problem) => Err(format!("\"{name}\" can't be used here: {problem}")),
+        match crate::deckcheck::problems(&self.world, banlist, &owned, &deck).first() {
+            Some(problem) => Err(said!("\"{0}\" can't be used here: {1}", name, &problem.text)),
             None => Ok(()),
         }
     }

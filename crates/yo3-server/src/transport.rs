@@ -60,7 +60,7 @@ impl Gate {
             Ok(data) => {
                 let (mut answer, deck) = crate::deck_ops::handle(&request, user_id, &self.accounts, data);
                 if let Some(deck) = deck {
-                    self.say_why_it_cant_duel(world, user_id, &deck, &mut answer);
+                    self.say_why_it_cant_duel(world, user_id, &deck, &mut answer, crate::deck_ops::lang_of(&request));
                     // The cards where the game files them: Edit Deck opens an import from these, unsaved.
                     let d = world.place_deck(&deck);
                     answer["rows"] = serde_json::json!({ "main": d.main, "extra": d.extra, "side": d.side });
@@ -72,7 +72,7 @@ impl Gate {
     }
     /// Everything wrong with `deck` for the player `name` of the account: for the banlist they chose (Edit Deck's Change
     /// Regulations), else the server's, and the cards they can play now, borrowed ones included. And that banlist's name.
-    fn deck_problems(&self, world: &World, user_id: u32, name: &str, deck: &crate::front::Deck) -> Option<(Vec<crate::deckcheck::Problem>, String)> {
+    fn deck_problems(&self, world: &World, user_id: u32, name: &str, deck: &crate::front::Deck) -> Option<(Vec<crate::deckcheck::Problem>, yo3_proto::words::Said)> {
         let (chosen, player) = {
             let d = self.accounts.locked();
             let account = d.account_of(user_id)?;
@@ -90,18 +90,19 @@ impl Gate {
         let refused = |e: &str| serde_json::json!({ "ok": false, "error": e });
         let Some(deck) = crate::deck_ops::rows_of(request) else { return refused("bad_request") };
         let Some((problems, banlist)) = self.deck_problems(world, user_id, request["player"].as_str().unwrap_or_default(), &deck) else { return refused("player") };
-        serde_json::json!({ "ok": true, "banlist": banlist, "problems": crate::deck_ops::problem_rows(world, &deck, &problems) })
+        let lang = crate::deck_ops::lang_of(request);
+        serde_json::json!({ "ok": true, "banlist": banlist.in_lang(lang), "problems": crate::deck_ops::problem_rows(world, &deck, &problems, lang) })
     }
 
     /// An imported deck that can't duel yet says so, in a line (`verdict`) and with each reason in its details: too few cards,
     /// over the banlist, switched off here. Cards not held are in the details already.
-    fn say_why_it_cant_duel(&self, world: &World, user_id: u32, deck: &crate::front::Deck, answer: &mut serde_json::Value) {
+    fn say_why_it_cant_duel(&self, world: &World, user_id: u32, deck: &crate::front::Deck, answer: &mut serde_json::Value, lang: u32) {
         let Some((problems, _)) = self.deck_problems(world, user_id, answer["player"].as_str().unwrap_or_default(), deck) else { return };
         let Some(verdict) = crate::deckcheck::verdict(&problems) else { answer["can_duel"] = true.into(); return };
-        answer["verdict"] = verdict.into();
+        answer["verdict"] = verdict.in_lang(lang).into();
         answer["can_duel"] = false.into();
         answer["summary"] = format!("{} It can't duel yet.", answer["summary"].as_str().unwrap_or_default()).into();
-        let why: Vec<String> = crate::deckcheck::cut(problems.into_iter().filter(|p| p.kind != crate::deckcheck::Wrong::NotOwned).map(|p| p.text).collect());
+        let why: Vec<String> = crate::deckcheck::cut(problems.into_iter().filter(|p| p.kind != crate::deckcheck::Wrong::NotOwned).map(|p| p.text.to_string()).collect());
         if why.is_empty() { return }
         let more = answer["details"].as_str().map(|d| format!("\n\n{d}")).unwrap_or_default();
         answer["details"] = format!("Why it can't duel yet\n  {}{more}", why.join("\n  ")).into();
@@ -651,8 +652,9 @@ fn card_tags_route(world: &World, hub: &std::sync::Mutex<crate::front::Hub>, acc
     let card_of = |row: u16| world.cards.get(&row).map_or(row, |c| c.cid);
     let monster = |row: u16| !matches!(world.card_kinds.get(&card_of(row)), Some(13 | 14));
     let mut hub = hub.locked();
+    let lang = hub.lang_of(id).unwrap_or(yo3_proto::words::ENGLISH);
     let before = crate::front::card_signature(world, &player, hub.card_tags.of(id));
-    let (status, body) = crate::card_tags::answer(&mut hub.card_tags, id, &owned, card_of, monster, route, query);
+    let (status, body) = crate::card_tags::answer(&mut hub.card_tags, (id, lang), &owned, card_of, monster, route, query);
     if route != "/set" || !status.starts_with("200") || body.starts_with('!') { return (status, body) }
     // A changed Ace or Trump goes into the records others get from now on (an opponent's vsPlayerData), and into the
     // reply, for the game's own record and the help line.

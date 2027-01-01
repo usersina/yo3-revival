@@ -34,7 +34,7 @@ fn every_deck_of_a_folder() {
     let (mut whole, mut bad) = (0, 0);
     for file in &files {
         let name = file.strip_prefix(&folder).unwrap_or(file).display().to_string();
-        let ydk = match std::fs::read(file).map_err(|e| e.to_string()).and_then(|t| Ydk::parse(&String::from_utf8_lossy(&t))) {
+        let ydk = match std::fs::read(file).map_err(|e| e.to_string()).and_then(|t| Ydk::parse(&String::from_utf8_lossy(&t)).map_err(|e| e.to_string())) {
             Ok(ydk) => ydk,
             Err(e) => { bad += 1; println!("{name}: {e}"); continue }
         };

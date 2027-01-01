@@ -380,8 +380,8 @@ impl FrontSession {
         let me = (self.player().player_id, self.player().name.clone());
         let (word, rest) = arg.trim().split_once(char::is_whitespace).unwrap_or((arg.trim(), ""));
         let team = match word.to_ascii_lowercase().as_str() {
-            "yes" => return self.hub().tag_answer((me.0, &me.1), true),
-            "no" => return self.hub().tag_answer((me.0, &me.1), false),
+            "yes" => return self.hub().tag_answer((me.0, &me.1), true).iter().map(|l| l.to_string()).collect(),
+            "no" => return self.hub().tag_answer((me.0, &me.1), false).iter().map(|l| l.to_string()).collect(),
             "start" => { let world = self.world.clone(); return self.hub().tag_fill(&world, me.0) }
             "leave" => return vec![if self.hub().leave_tag_room(me.0) { "You left the tag duel." } else { "You are in no tag duel." }.into()],
             "with" => Some(0),
@@ -453,7 +453,7 @@ impl FrontSession {
                 return vec![match sent {
                     Ok(left) if offer.bp > 0 => format!("Sent to {}: {}. You have {left} BP left.", offer.to.1, offer.words(&world)),
                     Ok(_) => format!("Sent to {}: {}.", offer.to.1, offer.words(&world)),
-                    Err(why) => why,
+                    Err(why) => why.to_string(),
                 }]
             }
             _ => {}
@@ -486,9 +486,9 @@ impl FrontSession {
         let Some(offer) = found else { return vec![wrong.unwrap_or_else(|| usage().remove(0))] };
         let checked = {
             let hub = self.hub();
-            match &self.directory { Some(d) => hub.check_present(&world, &d.locked(), me, &offer), None => Err("Presents need a saved account.".into()) }
+            match &self.directory { Some(d) => hub.check_present(&world, &d.locked(), me, &offer), None => Err(yo3_proto::said!("Presents need a saved account.")) }
         };
-        if let Err(why) = checked { return vec![why] }
+        if let Err(why) = checked { return vec![why.to_string()] }
         let mut lines = vec![format!("A present for {}: {}.", offer.to.1, offer.words(&world))];
         if !offer.message.is_empty() { lines.push(format!("Message: \"{}\"", offer.message)) }
         let short = super::presents::decks_short(&world, &self.saved_self(), &offer.cards);

@@ -147,9 +147,9 @@ pub fn more_listing(rows: impl IntoIterator<Item = u16>) -> String {
 /// Tagging (`on`) or untagging one card from Edit Deck by one of its rows (`/web/card-tags/set`): every owned artwork
 /// of the card changes (`card_of` a row's Konami id, `is_monster` for Ace); the rows that change, or why not.
 pub fn set_row(owned: &BTreeMap<u16, u32>, current: &BTreeMap<u16, u8>, row: u16, tag: Tag, on: bool, card_of: impl Fn(u16) -> u16,
-               is_monster: bool) -> Result<BTreeMap<u16, u8>, String> {
-    if !owned.get(&row).is_some_and(|&n| n > 0) { return Err("You don't own that card.".into()) }
-    if on && tag == Tag::Ace && !is_monster { return Err("Ace is a monster. Trump can be any card.".into()) }
+               is_monster: bool) -> Result<BTreeMap<u16, u8>, yo3_proto::words::Said> {
+    if !owned.get(&row).is_some_and(|&n| n > 0) { return Err(yo3_proto::said!("You don't own that card.")) }
+    if on && tag == Tag::Ace && !is_monster { return Err(yo3_proto::said!("Ace is a monster. Trump can be any card.")) }
     let card = card_of(row);
     let rows: Vec<u16> = owned.iter().filter(|(r, n)| **n > 0 && card_of(**r) == card).map(|(r, _)| *r).collect();
     Ok(change(current, &rows, tag, on, card_of))
@@ -159,9 +159,9 @@ pub fn set_row(owned: &BTreeMap<u16, u32>, current: &BTreeMap<u16, u8>, row: u16
 /// card's (by `row`, one of its artworks) is set or cleared as [`set_row`] does; the rows that change, or why not
 /// (nothing changes then).
 pub fn set_mask(owned: &BTreeMap<u16, u32>, current: &BTreeMap<u16, u8>, row: u16, mask: u8, card_of: impl Fn(u16) -> u16,
-                is_monster: bool) -> Result<BTreeMap<u16, u8>, String> {
+                is_monster: bool) -> Result<BTreeMap<u16, u8>, yo3_proto::words::Said> {
     let had = current.get(&row).copied().unwrap_or(0);
-    if mask & Tag::Ace.bit() != 0 && had & Tag::Ace.bit() == 0 && !is_monster { return Err("Ace is a monster. Trump can be any card.".into()) }
+    if mask & Tag::Ace.bit() != 0 && had & Tag::Ace.bit() == 0 && !is_monster { return Err(yo3_proto::said!("Ace is a monster. Trump can be any card.")) }
     let (mut now, mut changed) = (current.clone(), BTreeMap::new());
     for tag in ALL {
         let on = mask & tag.bit() != 0;
@@ -174,9 +174,9 @@ pub fn set_mask(owned: &BTreeMap<u16, u32>, current: &BTreeMap<u16, u8>, row: u1
     Ok(changed)
 }
 
-/// The connection DLL's requests (`/web/card-tags` and `/web/card-tags/set?row=R&mask=M`) for player `id`, who owns
+/// The connection DLL's requests (`/web/card-tags` and `/web/card-tags/set?row=R&mask=M`) for a player (id and language), who owns
 /// `owned`: an HTTP status and the body (`row|byte` lines, or `!why` for a refused change).
-pub fn answer(store: &mut CardTags, id: u32, owned: &BTreeMap<u16, u32>, card_of: impl Fn(u16) -> u16, monster: impl Fn(u16) -> bool,
+pub fn answer(store: &mut CardTags, (id, lang): (u32, u32), owned: &BTreeMap<u16, u32>, card_of: impl Fn(u16) -> u16, monster: impl Fn(u16) -> bool,
               route: &str, query: &str) -> (&'static str, String) {
     let Ok(kept) = store.of(id) else { return ("503 Service Unavailable", String::new()) };
     let current = self::owned(kept, owned);
@@ -193,7 +193,7 @@ pub fn answer(store: &mut CardTags, id: u32, owned: &BTreeMap<u16, u32>, card_of
                     tracing::info!(player = id, row, mask, "[card tags] set from Edit Deck's Tag dialog");
                     ("200 OK", listing(&changed))
                 }
-                Err(why) => ("200 OK", format!("!{why}\n")),
+                Err(why) => ("200 OK", format!("!{}\n", why.in_lang(lang))),
             }
         }
         _ => ("404 Not Found", String::new()),
@@ -324,7 +324,7 @@ mod tests {
         assert_eq!(changed, BTreeMap::from([(10, 32), (11, 32), (20, 0)]), "both artworks, and the old Ace loses it");
         assert_eq!(listing(&changed), "10|32\n11|32\n20|0\n");
         assert!(set_row(&owned, &current, 30, Tag::Destiny, true, card_of, true).is_err(), "not owned");
-        assert_eq!(set_row(&owned, &current, 10, Tag::Ace, true, card_of, false), Err("Ace is a monster. Trump can be any card.".into()));
+        assert_eq!(set_row(&owned, &current, 10, Tag::Ace, true, card_of, false), Err(yo3_proto::said!("Ace is a monster. Trump can be any card.")));
         assert!(set_row(&owned, &current, 20, Tag::Ace, false, card_of, false).is_ok(), "untagging needs no monster");
     }
 
@@ -333,14 +333,14 @@ mod tests {
         let mut store = CardTags::default();
         let owned = BTreeMap::from([(10, 1), (11, 1), (20, 1)]);
         let monster = |_| true;
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "", ""), ("200 OK", String::new()));
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=20&mask=2").1, "20|2\n");
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "", ""), ("200 OK", "20|2\n".into()));
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=40&mask=2").1, "!You don't own that card.\n");
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=10&mask=999").0, "400 Bad Request");
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=10&tag=b&on=1").0, "400 Bad Request");
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/x", "").0, "404 Not Found");
-        assert_eq!(answer(&mut store, 8, &owned, card_of, monster, "", "").1, "", "another player's own tags");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "", ""), ("200 OK", String::new()));
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=20&mask=2").1, "20|2\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "", ""), ("200 OK", "20|2\n".into()));
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=40&mask=2").1, "!You don't own that card.\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=10&mask=999").0, "400 Bad Request");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=10&tag=b&on=1").0, "400 Bad Request");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/x", "").0, "404 Not Found");
+        assert_eq!(answer(&mut store, (8, 1), &owned, card_of, monster, "", "").1, "", "another player's own tags");
     }
 
     #[test]
@@ -368,15 +368,15 @@ mod tests {
         let owned = BTreeMap::from([(10, 1), (11, 1), (20, 1), (30, 1)]);
         let monster = |row: u16| row != 20;
         // Destiny and Tag B on both artworks of card 100.
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=10&mask=18").1, "10|18\n11|18\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=10&mask=18").1, "10|18\n11|18\n");
         // Ace to card 300, then Ace and Trump to card 100: Ace leaves card 300.
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=30&mask=32").1, "30|32\n");
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=11&mask=114").1, "10|114\n11|114\n30|0\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=30&mask=32").1, "30|32\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=11&mask=114").1, "10|114\n11|114\n30|0\n");
         // A Spell can't be Ace, and nothing of the set changes.
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=20&mask=36").1, "!Ace is a monster. Trump can be any card.\n");
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "", "").1, "10|114\n11|114\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=20&mask=36").1, "!Ace is a monster. Trump can be any card.\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "", "").1, "10|114\n11|114\n");
         // Clearing every tag.
-        assert_eq!(answer(&mut store, 7, &owned, card_of, monster, "/set", "row=10&mask=0").1, "10|0\n11|0\n");
+        assert_eq!(answer(&mut store, (7, 1), &owned, card_of, monster, "/set", "row=10&mask=0").1, "10|0\n11|0\n");
     }
 
     #[test]

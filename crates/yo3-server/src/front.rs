@@ -11,7 +11,7 @@ use crate::lock::Locked;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use yo3_proto::{Message, Packet, Value, deck_name};
+use yo3_proto::{Message, Packet, Value, deck_name, words::Said};
 
 use crate::mail::{Mail, Mailbox};
 use crate::social::Social;
@@ -761,6 +761,8 @@ pub struct World {
     pub titles: Arc<crate::titles::TitleData>,
     /// Each Konami id's English name, for the rules engine to find another print of a card (`Engine::new_duel`).
     pub card_names: HashMap<u16, String>,
+    /// The game's own cards' names in its seven languages, by Konami id (`yo3_data::GameData::card_names`).
+    pub card_names_in: HashMap<u16, Arc<[String; yo3_proto::words::LANGUAGES]>>,
     /// Each card's text by its English name, as the client shows it (2010–2012 wording; added cards their own): what an NPC
     /// playing on its own judgement reads (#129, `llm_brain::Know`).
     pub card_texts: Arc<HashMap<String, String>>,
@@ -883,6 +885,14 @@ pub const DUELS_UNAVAILABLE: (&str, &str) = (
 );
 
 impl World {
+    /// The card of a CARD_Prop row by name, in the reader's language (a card the game never had: in English).
+    pub fn card_said(&self, row: u16) -> Said {
+        if let Some(card) = self.added.cards.iter().find(|c| c.row == row) { return Said::from(&card.name) }
+        let cid = self.cards.get(&row).map(|c| c.cid);
+        if let Some(names) = cid.and_then(|c| self.card_names_in.get(&c)) { return Said::Each(names.clone()) }
+        cid.and_then(|c| self.card_names.get(&c)).map_or_else(|| format!("card {row}").into(), Said::from)
+    }
+
     /// A banlist by id: the game's, the host's or a player's (#77).
     pub fn regulation(&self, id: u32) -> Option<yo3_data::Regulation> {
         let more_off = self.settings.now().cards.no_boosters().then(|| self.regulations_without_more.get(&id)).flatten();
@@ -1063,6 +1073,7 @@ impl World {
             card_arts: HashMap::new(),
             titles: Default::default(),
             card_names: HashMap::new(),
+            card_names_in: HashMap::new(),
             card_texts: Default::default(),
             extra_deck_rows: Default::default(),
             profiles: Default::default(),

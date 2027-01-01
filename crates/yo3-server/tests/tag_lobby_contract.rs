@@ -106,6 +106,29 @@ fn people_join_the_emptier_team_and_the_status_says_what_the_start_waits_for() {
     assert_eq!(lobby(&mut c[0]).status, "Waiting for Duelist 3, Duelist 1 and Duelist 2 to press Ready.");
 }
 
+/// The login's `lang` (0x1F48): one lobby, its words in each person's own language.
+#[test]
+fn each_person_reads_the_lobby_in_their_games_language() {
+    let (_server, mut c) = open_lobby(0);
+    let id = lobby(&mut c[0]).id().to_string();
+    let speaks = |c: &mut Client, id: u32, lang: u32| {
+        c.send(req_with(0x1F48, &[("lang", Value::U32(lang))]));
+        c.send(req_with(0x1F4C, &[("player_id", Value::U32(id))]));
+    };
+    speaks(&mut c[1], 1002, 2);
+    speaks(&mut c[2], 1003, 0);
+    speaks(&mut c[3], 1004, 7);
+    for x in &mut c[1..=3] { ask(x, &format!("join|{id}")); }
+    let waits: Vec<String> = c[..4].iter_mut().map(|x| lobby(x).status).collect();
+    assert_eq!(waits[0], "Waiting for Duelist 3, Duelist 1 and Duelist 2 to press Ready.");
+    assert_eq!(waits[1], "Warten auf „Bereit“ von Duelist 3, Duelist 1 und Duelist 2.");
+    assert!(waits[2].contains("Duelist 2") && waits[2].chars().any(|c| ('ぁ'..='ん').contains(&c)), "{waits:?}");
+    assert_eq!(waits[3], waits[0], "a language we have no words in reads English");
+    // What one does is told to the other in the other's words.
+    let refused = note(&ask(&mut c[1], "npc|1|120"));
+    assert!(refused.starts_with("Das kann nur Duelist 0"), "{refused}");
+}
+
 /// The connection DLL has the game render each person's faces from it (tools/mod/tag-faces.h).
 #[test]
 fn each_person_comes_with_their_avatar() {
