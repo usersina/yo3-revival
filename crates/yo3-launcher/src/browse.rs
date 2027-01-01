@@ -1,6 +1,7 @@
 //! The folders of this PC as Edit Deck's Import and Export show them (#154, `desk.rs`): a folder's own folders and its `.ydk` files,
 //! the way up, and the places a deck is likely in. Only names are told and only `.ydk` files are read.
 use std::path::{Component, Path, PathBuf};
+use yo3_proto::deck_name::composed;
 
 /// What the game's file windows remember, in a file beside the helper's profile: the folder the last deck came from or went
 /// to, and on a second line `save` when Import saves decks at once. None: not kept.
@@ -56,6 +57,32 @@ fn lines(at: &str, up: Option<String>, chosen: Option<&str>, places: &[(&str, Pa
     out
 }
 
+/// The names as the game can draw them, accents in their letters (a Mac's files have them apart, and the game shows a box for
+/// each): [`there`] finds the file again. One whose drawn name another has keeps its own.
+fn shown(names: Vec<String>) -> Vec<String> {
+    let all: std::collections::HashSet<String> = names.iter().cloned().collect();
+    let mut told = std::collections::HashSet::new();
+    names.into_iter().map(|n| {
+        let one = composed(&n);
+        if one == n || all.contains(&one) || !told.insert(one.clone()) { n } else { one }
+    }).collect()
+}
+
+/// `path` as the disk has it: a part that isn't there, but is with its accents written the other way, is that one.
+fn there(path: PathBuf) -> PathBuf {
+    if path.exists() { return path }
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        let next = out.join(part);
+        let other = || {
+            let want = composed(part.as_os_str().to_str()?);
+            std::fs::read_dir(&out).ok()?.filter_map(Result::ok).map(|e| e.file_name()).find(|n| n.to_str().is_some_and(|n| composed(n) == want))
+        };
+        out = if next.exists() { next } else { match other() { Some(name) => out.join(name), None => next } };
+    }
+    out
+}
+
 fn named(name: &str) -> bool { !name.contains(['\t', '\r', '\n']) }
 
 /// Whether the system hides it: a leading dot, or Windows' hidden and system marks.
@@ -80,7 +107,7 @@ fn inside(dir: &Path) -> std::io::Result<(Vec<String>, Vec<String>)> {
             if !hidden(&entry) && let Some(n) = path.file_name().and_then(|n| n.to_str()).filter(|n| named(n)) { folders.push(n.to_owned()) }
         } else if is_deck(&path) && path.is_file() && let Some(n) = path.file_stem().and_then(|n| n.to_str()).filter(|n| named(n)) { files.push(n.to_owned()) }
     }
-    Ok((sorted(folders), sorted(files)))
+    Ok((sorted(shown(folders)), sorted(shown(files))))
 }
 
 fn is_deck(path: &Path) -> bool { path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ydk")) }
@@ -103,7 +130,7 @@ fn typed(text: &str) -> Option<PathBuf> {
         _ if cfg!(windows) && text.len() == 2 && text.ends_with(':') => PathBuf::from(format!("{text}\\")),
         _ => PathBuf::from(text),
     };
-    path.is_absolute().then(|| plain(&path))
+    path.is_absolute().then(|| there(plain(&path)))
 }
 
 /// `path` without its `.` and `..`.
@@ -191,7 +218,10 @@ pub fn list(to: &str, memory: &Memory) -> Result<String, String> {
     if !path.is_file() { return Err("There is no such folder.".into()) }
     if !is_deck(&path) { return Err("That file is no deck: a deck's ends in .ydk.".into()) }
     let Some(folder) = path.parent() else { return Err("There is no such folder.".into()) };
-    open(folder, path.file_stem().and_then(|n| n.to_str()))
+    // Its name as the list has it.
+    let name = path.file_stem().and_then(|n| n.to_str());
+    let one = name.map(composed).filter(|n| !folder.join(format!("{n}.ydk")).exists());
+    open(folder, one.as_deref().or(name))
 }
 
 /// The folder at `path`, to save in.
@@ -260,6 +290,27 @@ mod tests {
         assert!(at(root.join("notes.txt").display().to_string()).unwrap_err().contains(".ydk"));
         assert_eq!(at(root.join("gone").display().to_string()).unwrap_err(), "There is no such folder.");
         assert!(at("decks".into()).unwrap_err().contains("whole path"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A Mac's files have accents apart from their letters, which the game can't draw.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn split_accents_are_shown_as_one_letter_and_found_again() {
+        let (root, memory) = scratch("accents");
+        let dir = root.join("Poke\u{301}mon");
+        std::fs::create_dir(&dir).unwrap();
+        for n in ["Cafe\u{301}", "E\u{301}lan", "Élan"] { std::fs::write(dir.join(format!("{n}.ydk")), format!("#main\n1\n#{n}\n")).unwrap() }
+        assert_eq!(of(&list(root.to_str().unwrap(), &memory).unwrap(), "d"), ["deck", "Pokémon"]);
+        let here = root.join("Pokémon");
+        let got = list(here.to_str().unwrap(), &memory).unwrap();
+        // Two that look the same keep their own names: each can be had.
+        assert_eq!(of(&got, "f"), ["Café", "E\u{301}lan", "Élan"]);
+        for (n, real) in [("Café", "Cafe\u{301}"), ("E\u{301}lan", "E\u{301}lan"), ("Élan", "Élan")] {
+            assert!(read(here.join(format!("{n}.ydk")).to_str().unwrap()).unwrap().2.contains(&format!("#{real}\n")), "{n}");
+        }
+        assert_eq!(of(&list(here.join("Café.ydk").to_str().unwrap(), &memory).unwrap(), "s"), ["Café"]);
+        assert_eq!(folder(here.to_str().unwrap()), Ok(dir));
         let _ = std::fs::remove_dir_all(&root);
     }
 

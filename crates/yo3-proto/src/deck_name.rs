@@ -36,7 +36,7 @@ fn cut(name: &str, chars: usize, bytes: usize) -> &str {
 
 /// `name` with each accent in its letter (Unicode's NFC): a Mac's files have them apart, and the two look the same. Edit
 /// Deck does it with Windows' own (`desk_tidy`, tools/mod/deck-desk.h).
-fn composed(name: &str) -> String { name.nfc().collect() }
+pub fn composed(name: &str) -> String { name.nfc().collect() }
 
 /// Any text as a name that works: accents in their letters, characters a file can't have become spaces, runs of spaces one, none at the ends, cut to
 /// the length the game takes; no `$` at the start, which the game reads as the number of a text. [`DEFAULT`] when nothing is left. A name that works already comes back as it is.
