@@ -13,7 +13,7 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
-## Unreleased
+## v0.1.89 (2027-01-01)
 
 - **Import and Export:** after typing a folder that doesn't exist, a folder in the list opens again when you press it.
 - Leaving Edit Deck while your deck is still being checked no longer leaves Import, Export and Problems stuck ("That didn't work") until you restart the game.
