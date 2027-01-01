@@ -68,15 +68,21 @@ fn shown(names: Vec<String>) -> Vec<String> {
     }).collect()
 }
 
-/// `path` as the disk has it: a part that isn't there, but is with its accents written the other way, is that one.
+/// A name as the list tells it: accents in their letters, and a deck file's ending in small letters (a Mac or Linux has `A.YDK`).
+fn spelled(name: &str) -> String {
+    let name = composed(name);
+    match name.len().checked_sub(4).and_then(|at| name.split_at_checked(at)) { Some((stem, end)) if end.eq_ignore_ascii_case(".ydk") => format!("{stem}.ydk"), _ => name }
+}
+
+/// `path` as the disk has it: a part that isn't there, but is as the list would tell it, is that one.
 fn there(path: PathBuf) -> PathBuf {
     if path.exists() { return path }
     let mut out = PathBuf::new();
     for part in path.components() {
         let next = out.join(part);
         let other = || {
-            let want = composed(part.as_os_str().to_str()?);
-            std::fs::read_dir(&out).ok()?.filter_map(Result::ok).map(|e| e.file_name()).find(|n| n.to_str().is_some_and(|n| composed(n) == want))
+            let want = spelled(part.as_os_str().to_str()?);
+            std::fs::read_dir(&out).ok()?.filter_map(Result::ok).map(|e| e.file_name()).find(|n| n.to_str().is_some_and(|n| spelled(n) == want))
         };
         out = if next.exists() { next } else { match other() { Some(name) => out.join(name), None => next } };
     }
@@ -311,6 +317,17 @@ mod tests {
         }
         assert_eq!(of(&list(here.join("Café.ydk").to_str().unwrap(), &memory).unwrap(), "s"), ["Café"]);
         assert_eq!(folder(here.to_str().unwrap()), Ok(dir));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The list leaves the ending out, so the game asks for `A.ydk`.
+    #[test]
+    fn a_file_whose_ending_is_in_capitals_is_read() {
+        let (root, memory) = scratch("capitals");
+        std::fs::write(root.join("A.YDK"), "#main\n7\n").unwrap();
+        assert_eq!(of(&list(root.to_str().unwrap(), &memory).unwrap(), "f"), ["A"]);
+        assert_eq!(read(root.join("A.ydk").to_str().unwrap()).unwrap().2, "#main\n7\n");
+        assert!(read(root.join("B.ydk").to_str().unwrap()).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 
