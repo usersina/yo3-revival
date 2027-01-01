@@ -32,6 +32,11 @@ class Checks(unittest.TestCase):
                 os.utime(Path(d, name), (time.time() + i, time.time() + i))
             self.assertEqual(smoke.newest_bundle(d).name, 'yo3-revival-desktop-v3-windows-x86_64.zip')
 
+    def test_each_vm_says_where_its_game_is(self):
+        self.assertEqual(smoke.game_of('win11', paths=[smoke.ROOT / 'tools/vm/vms.toml']), (r'C:\Games\Yu-Gi-Oh! ONLINE 3', 768))
+        self.assertEqual(smoke.game_of('win10', paths=[smoke.ROOT / 'tools/vm/vms.toml']), (smoke.GAME, 600))
+        self.assertEqual(smoke.game_of('win11', r'D:\Game', 600), (r'D:\Game', 600))
+
     def test_the_guest_batch_starts_the_bundles_launcher_with_its_dll(self):
         bat = smoke.play_bat()
         self.assertIn(r'"C:\YO3-smoke\yo3-revival-desktop\yo3-launcher.exe" --profile C:\YO3-smoke\client-1.json', bat)

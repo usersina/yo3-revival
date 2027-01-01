@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,6 +79,15 @@ def play_bat(guest=GUEST, game=GAME):
                         f'--injector "{b}\\yo3-auth-launch.exe" --dll "{b}\\yo3-auth.dll" > {guest}\\launcher.log 2>&1', ''])
 
 
+def game_of(vm_name, game=None, frame=None, paths=(ROOT / 'tools/vm/vms.toml', Path.home() / '.config/yo3-revival/vms.toml')):
+    """The game's folder in the guest and its frame's height: as given, else the VM's in vms.toml, else the usual ones."""
+    vm_values = {}
+    for path in paths:
+        if path.is_file():
+            vm_values |= tomllib.loads(path.read_text()).get(vm_name, {})
+    return game or vm_values.get('game', GAME), frame or vm_values.get('frame', 600)
+
+
 def checks(log, nonce):
     """Each check's result, from the server's log since the game started (its packet log and its own lines)."""
     return {
@@ -104,14 +114,15 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--vm', default='win11')
     p.add_argument('--bundle', type=Path, help='a Windows Desktop zip (default: the newest in dist/)')
-    p.add_argument('--game-dir', default=GAME, help='the game folder in the guest')
+    p.add_argument('--game-dir', help="the game folder in the guest (default: the VM's `game` in vms.toml)")
     p.add_argument('--port', type=int, default=1214, help="the server's TLS port, one the libvirt zone allows")
     p.add_argument('--http', type=int, default=18080, help="the server's loopback HTTP port")
     p.add_argument('--out', type=Path, help='where the screenshots and the server log go (default: a temporary folder)')
-    p.add_argument('--frame', type=int, choices=sorted(FRAMES), default=600,
-                   help='the game\'s frame height: 768 for a first start without saved settings')
+    p.add_argument('--frame', type=int, choices=sorted(FRAMES),
+                   help="the game's frame height: 768 for a first start without saved settings (default: the VM's `frame`)")
     p.add_argument('--keep', action='store_true', help='leave the game, the server and the guest files when done')
     args = p.parse_args(argv)
+    args.game_dir, args.frame = game_of(args.vm, args.game_dir, args.frame)
     try:
         return smoke(args)
     except Fail as e:
