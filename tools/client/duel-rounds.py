@@ -110,8 +110,17 @@ class Rounds:
         time.sleep(1)
 
     def stage(self):
+        """START, again every few seconds while the lobby stands: it takes no click while it fades in (see `add`)."""
         self.click(START)
-        self.wait('Kaiba Corporation', lambda s: has(s, 'SelectNpcScene') and called(s, 'setSpeech', self.since()), 60)
+        pressed = time.monotonic()
+
+        def again(state):
+            nonlocal pressed
+            if not has(state, 'SelectNpcScene') and time.monotonic() - pressed > 6:
+                print('  START took no click; again', flush=True)
+                self.click(START)
+                pressed = time.monotonic()
+        self.wait('Kaiba Corporation', lambda s: has(s, 'SelectNpcScene') and called(s, 'setSpeech', self.since()), 60, again)
         time.sleep(1)
 
     def janken(self, state):
