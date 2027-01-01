@@ -167,9 +167,9 @@ pub fn problems(world: &World, regulation: u32, owned: &BTreeMap<u16, u32>, deck
     }
     let Some(rules) = pick(world, regulation) else { return out };
     let size = |name: &str, n: usize, short: String, needs: &str| Problem { kind: Wrong::Size, row: None, name: name.into(), short,
-        text: format!("The {name} has {n} cards: {needs}."), take: 0, from: None };
+        text: format!("The {name} has {n} card{}: {needs}.", if n == 1 { "" } else { "s" }), take: 0, from: None };
     let n = deck.main.len();
-    if n < 40 { out.push(size("Main Deck", n, format!("{n} cards, add {}", 40 - n), "it needs 40 to 60")) }
+    if n < 40 { out.push(size("Main Deck", n, format!("{n} card{}, add {}", if n == 1 { "" } else { "s" }, 40 - n), "it needs 40 to 60")) }
     if n > 60 { out.push(size("Main Deck", n, format!("{n} cards, {} too many", n - 60), "it needs 40 to 60")) }
     for (title, list) in [("Extra Deck", &deck.extra), ("Side Deck", &deck.side)] {
         if list.len() >= 16 { out.push(size(title, list.len(), format!("{} cards, {} too many", list.len(), list.len() - 15), "at most 15")) }

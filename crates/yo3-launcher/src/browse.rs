@@ -2,8 +2,8 @@
 //! the way up, and the places a deck is likely in. Only names are told and only `.ydk` files are read.
 use std::path::{Component, Path, PathBuf};
 
-/// Where the game's file windows open: the folder the last deck came from or went to, kept in a file beside the helper's
-/// profile. None: not kept.
+/// What the game's file windows remember, in a file beside the helper's profile: the folder the last deck came from or went
+/// to, and on a second line `save` when Import saves decks at once. None: not kept.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Memory(pub Option<PathBuf>);
 
@@ -11,13 +11,20 @@ impl Memory {
     pub fn beside(profile: Option<&Path>) -> Memory { Memory(profile.and_then(Path::parent).map(|dir| dir.join("deck-folder.txt"))) }
 
     pub fn last(&self) -> Option<PathBuf> {
-        let said = std::fs::read_to_string(self.0.as_deref()?).ok()?;
-        Some(PathBuf::from(said.trim())).filter(|p| p.is_absolute())
+        Some(PathBuf::from(self.said()?.lines().next()?.trim())).filter(|p| p.is_absolute())
     }
+    fn said(&self) -> Option<String> { std::fs::read_to_string(self.0.as_deref()?).ok() }
 
     /// The windows open in `dir` next time. Nothing lost when it can't be kept.
-    pub fn remember(&self, dir: &Path) {
-        if let Some(file) = &self.0 { let _ = std::fs::write(file, dir.display().to_string()); }
+    pub fn remember(&self, dir: &Path) { self.keep(&dir.display().to_string(), self.saves()) }
+
+    /// Whether Import saves decks at once.
+    pub fn saves(&self) -> bool { self.said().is_some_and(|s| s.lines().nth(1) == Some("save")) }
+    pub fn set_saves(&self, on: bool) {
+        if on != self.saves() { self.keep(self.said().as_deref().and_then(|s| s.lines().next()).unwrap_or_default(), on) }
+    }
+    fn keep(&self, dir: &str, saves: bool) {
+        if let Some(file) = &self.0 { let _ = std::fs::write(file, format!("{dir}{}", if saves { "\nsave" } else { "" })); }
     }
 }
 
@@ -81,8 +88,14 @@ fn is_deck(path: &Path) -> bool { path.extension().is_some_and(|e| e.eq_ignore_a
 /// A path as typed or pasted: quotes around it, `~`, a Linux path to a helper under Wine, `..` taken out. None when it
 /// doesn't start at a root.
 fn typed(text: &str) -> Option<PathBuf> {
+    // As it is when that is there: a folder's name may end in a space or a quote.
+    let exact = Path::new(text);
+    if exact.is_absolute() && exact.exists() && !(cfg!(windows) && text.starts_with('/')) { return Some(plain(exact)) }
     let text = text.trim().trim_matches('"').trim_matches('\'').trim();
-    let text = text.strip_prefix("file://").unwrap_or(text);
+    let link = text.strip_prefix("file://").map(unescaped);
+    let text = link.as_deref().unwrap_or(text);
+    // Windows' own are file:///C:/...
+    let text = text.strip_prefix('/').filter(|t| cfg!(windows) && t.as_bytes().get(1) == Some(&b':')).unwrap_or(text);
     let path = match text.strip_prefix('~') {
         Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => home()?.join(rest.trim_start_matches(['/', '\\'])),
         _ if cfg!(windows) && text.starts_with('/') && !text.starts_with("//") => PathBuf::from(format!("Z:{text}")),
@@ -90,12 +103,33 @@ fn typed(text: &str) -> Option<PathBuf> {
         _ if cfg!(windows) && text.len() == 2 && text.ends_with(':') => PathBuf::from(format!("{text}\\")),
         _ => PathBuf::from(text),
     };
-    if !path.is_absolute() { return None }
+    path.is_absolute().then(|| plain(&path))
+}
+
+/// `path` without its `.` and `..`.
+fn plain(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
         match part { Component::ParentDir => { out.pop(); } Component::CurDir => {} part => out.push(part) }
     }
-    Some(out)
+    out
+}
+
+/// A file link's path: `%20` is a space.
+fn unescaped(text: &str) -> String {
+    let (b, mut out, mut i) = (text.as_bytes(), vec![], 0);
+    while i < b.len() {
+        let hex = text.get(i + 1..i + 3).filter(|h| b[i] == b'%' && h.bytes().all(|c| c.is_ascii_hexdigit()));
+        match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) { Some(c) => { out.push(c); i += 3 } None => { out.push(b[i]); i += 1 } }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A file's text whatever program wrote it: Notepad's "Unicode" (UTF-16) too, and an old Mac's line ends.
+fn text_of(bytes: &[u8]) -> String {
+    let wide = |of: fn([u8; 2]) -> u16| String::from_utf16_lossy(&bytes[2..].chunks_exact(2).map(|c| of([c[0], c[1]])).collect::<Vec<_>>());
+    let text = match bytes { [0xFF, 0xFE, ..] => wide(u16::from_le_bytes), [0xFE, 0xFF, ..] => wide(u16::from_be_bytes), _ => String::from_utf8_lossy(bytes).into_owned() };
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 fn home() -> Option<PathBuf> { std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).filter(|h| !h.is_empty()).map(PathBuf::from) }
@@ -171,7 +205,7 @@ pub fn read(path: &str) -> Result<(PathBuf, String, String), String> {
     let size = std::fs::metadata(&path).map_err(|e| format!("\"{name}\" can't be read: {e}"))?.len();
     if size > MAX_FILE { return Err(format!("\"{name}\" is too big to be a deck.")) }
     let text = std::fs::read(&path).map_err(|e| format!("\"{name}\" can't be read: {e}"))?;
-    Ok((path, name, String::from_utf8_lossy(&text).into_owned()))
+    Ok((path, name, text_of(&text)))
 }
 
 #[cfg(test)]
@@ -209,6 +243,16 @@ mod tests {
         for text in [format!("{}", here.display()), format!("  \"{}\" ", here.display()), format!("{}/", here.display()), format!("{}/../My decks/.", here.display())] {
             assert_eq!(at(text.clone()), Ok(here.display().to_string()), "{text}");
         }
+        assert_eq!(at(format!("file://{}", here.display().to_string().replace(' ', "%20"))), Ok(here.display().to_string()));
+        // Names that end in what is trimmed off a pasted path.
+        #[cfg(unix)]
+        for odd in ["ends in a space ", "the boys'", "100%20"] {
+            let odd = root.join(odd);
+            std::fs::create_dir(&odd).unwrap();
+            assert_eq!(at(odd.display().to_string()), Ok(odd.display().to_string()));
+            std::fs::write(odd.join(" a .ydk"), "#main\n1\n").unwrap();
+            assert_eq!(read(odd.join(" a .ydk").to_str().unwrap()).unwrap().1, " a ");
+        }
         // A deck's file: its folder, and the deck chosen.
         let got = list(here.join("Gods.ydk").to_str().unwrap(), &memory).unwrap();
         assert_eq!((of(&got, "w"), of(&got, "s")), (vec![here.display().to_string()], vec!["Gods".to_owned()]));
@@ -236,6 +280,16 @@ mod tests {
         assert!(got.len() <= MAX_LIST, "the game reads 192 KB");
         assert!(of(&got, "f").iter().all(|n| n.len() == 205));
         assert_eq!(of(&got, "m"), [(names.len() - of(&got, "f").len()).to_string()]);
+    }
+
+    #[test]
+    fn a_file_reads_the_same_whatever_wrote_it() {
+        let text = "#main\n89631139\n";
+        let wide = |mark: [u8; 2], of: fn(u16) -> [u8; 2]| mark.into_iter().chain(text.encode_utf16().flat_map(of)).collect::<Vec<u8>>();
+        for bytes in [text.into(), text.replace('\n', "\r\n").into(), text.replace('\n', "\r").into(), wide([0xFF, 0xFE], u16::to_le_bytes), wide([0xFE, 0xFF], u16::to_be_bytes)] {
+            assert_eq!(text_of(&bytes), text, "{bytes:?}");
+        }
+        assert_eq!(text_of(&[0xFF, 0xFE, 1]), "");
     }
 
     #[test]

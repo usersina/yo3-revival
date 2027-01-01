@@ -5,8 +5,10 @@
 //! - `files?dir=PATH`: a folder of this PC with its folders and `.ydk` files (`browse.rs`).
 //! - `preview?player=P&file=PATH` (or `text=`, a `ydke://` link): what the deck holds, before it is imported: how many cards,
 //!   then the first ones' names, then why it couldn't duel, a line each.
-//! - `import?player=P&file=PATH`, or `text=`: `name=`, `file=` the game's deck file in hex, and the cards left out. Nothing is
-//!   kept: the game opens it unsaved.
+//! - `import?player=P&file=PATH`, or `text=`, `as=` its name if not the file's: `name=`, `file=` the game's deck file in hex, `verdict=` whether it could duel,
+//!   and the cards left out. Nothing is kept, the game opens it unsaved, but with `keep=1` the server has it then.
+//!   `saves=1|0`: whether Import is to save at once from now on (`k` first in the next folder's list). `stop=1`: no use in
+//!   asking for another.
 //! - `export?player=P&deck=D&main=&extra=&side=&dir=PATH&name=N&over=ask|yes|new`: saves the open deck as `N.ydk` in the
 //!   folder; `exists=` instead when another deck's file has the name.
 //! - `check?player=P&main=1,2&extra=&side=`: everything wrong with the open deck (rows of the game's), a line each, its parts
@@ -180,7 +182,11 @@ where A: Future<Output = anyhow::Result<Value>> {
     match what {
         "files" => {
             let (to, memory) = (get("dir").to_owned(), memory.clone());
-            match aside(move || browse::list(&to, &memory)).await { Ok(list) => Answer::ok(list), Err(why) => Answer::no(why) }
+            let saves = memory.saves();
+            match aside(move || browse::list(&to, &memory)).await {
+                Ok(list) => Answer::ok(if saves { format!("k\n{list}") } else { list }),
+                Err(why) => Answer::no(why),
+            }
         }
         "preview" => {
             let (_, name, ydk) = match deck_of(get("file"), get("text")).await { Ok(deck) => deck, Err(why) => return Answer::no(why) };
@@ -198,16 +204,26 @@ where A: Future<Output = anyhow::Result<Value>> {
                 Err(_) => Answer::no(SILENT),
             }
         }
-        // Nothing is kept: the game opens the deck's file unsaved, and its own Save keeps it.
+        // Kept by the server only when asked: else the game opens the deck's file unsaved, and its own Save keeps it.
         "import" => {
             let (from, name, ydk) = match deck_of(get("file"), get("text")).await { Ok(deck) => deck, Err(why) => return Answer::no(why) };
-            let Ok(done) = ask(json!({ "op": "preview", "player": player, "name": deck_name::tidy(&name), "ydk": ydk })).await else { return Answer::no(SILENT) };
+            // A name the game has free: it also knows decks only this PC has.
+            let name = match get("as") { "" => name, free => free.to_owned() };
+            let keep = get("keep") == "1";
+            if let "0" | "1" = get("saves") { memory.set_saves(get("saves") == "1") }
+            let op = if keep { "import" } else { "preview" };
+            let Ok(done) = ask(json!({ "op": op, "player": player, "name": deck_name::tidy(&name), "ydk": ydk })).await else { return Answer::no(SILENT).with("stop", "1") };
             if done["error"] == "bad_request" { return Answer::no(OLD) }
-            if let Some(why) = refused(&done) { return Answer::no(why) }
+            if let Some(why) = refused(&done) {
+                let no = Answer::no(why);
+                return if done["full"] == true || done["error"] == "session" { no.with("stop", "1") } else { no };
+            }
             let name = done["deck"].as_str().unwrap_or_default();
-            if !done["rows"].is_object() { return Answer::no(OLD) }
+            if !done["rows"].is_object() {
+                return Answer::no(if keep { format!("\"{name}\" is saved on the server. It is in Load Deck the next time you start the game.") } else { OLD.into() })
+            }
             if let Some(dir) = from.as_deref().and_then(Path::parent) { memory.remember(dir) }
-            Answer::ok(left_out(&done)).with("name", name.to_owned()).with("file", hex(&crate::decks::deck_file(name, &done["rows"])))
+            Answer::ok(left_out(&done)).with("verdict", verdict(&done)).with("name", name.to_owned()).with("file", hex(&crate::decks::deck_file(name, &done["rows"])))
         }
         "export" => {
             let deck = get("deck");
@@ -312,9 +328,24 @@ mod tests {
         let asked = format!("import?player=Yugi&file={}", folder.join("Gods.ydk").display());
         let got = answer(&asked, &memory, ask).await;
         assert!(got.ok, "{got:?}");
-        assert_eq!((got.fields[0].1.as_str(), got.text.as_str()), ("Gods (2)", "x\tLinkuriboh\t3\t\t\tLeft out\tIt isn't in the deck: the game can't show Link Monsters.\nx\tPasscode 5\t1\t\t\tLeft out\tIt isn't in the deck: x y."));
-        assert_eq!(got.fields[1].1, hex(&crate::decks::deck_file("Gods (2)", &json!({ "main": [5], "extra": [], "side": [] }))));
+        assert_eq!((got.fields[1].1.as_str(), got.text.as_str()), ("Gods (2)", "x\tLinkuriboh\t3\t\t\tLeft out\tIt isn't in the deck: the game can't show Link Monsters.\nx\tPasscode 5\t1\t\t\tLeft out\tIt isn't in the deck: x y."));
+        assert_eq!(got.fields[0].1, "It can't duel yet.");
+        assert_eq!(got.fields[2].1, hex(&crate::decks::deck_file("Gods (2)", &json!({ "main": [5], "extra": [], "side": [] }))));
         assert_eq!(memory.last(), Some(folder.clone()), "the window opens there next time");
+        // Saved at once: the server keeps it, and the choice is remembered.
+        let kept = answer(&format!("{asked}&keep=1&saves=1"), &memory, |r| async move {
+            assert_eq!(r["op"], "import");
+            Ok(json!({ "ok": true, "deck": "Gods", "can_duel": true, "rows": { "main": [5], "extra": [], "side": [] } }))
+        }).await;
+        assert_eq!((kept.ok, kept.fields[0].1.as_str()), (true, "Ready to duel"));
+        let list = |m: Memory| async move { answer("files?dir=", &m, |_| async { Ok(json!({})) }).await.text };
+        assert!(list(memory.clone()).await.starts_with("k\nw\t"));
+        assert_eq!(memory.last(), Some(folder.clone()));
+        answer(&format!("{asked}&saves=0"), &memory, ask).await;
+        assert!(list(memory.clone()).await.starts_with("w\t"));
+        // No room for any more: the rest of several isn't asked for.
+        let full = answer(&format!("{asked}&keep=1"), &memory, |_| async { Ok(json!({ "ok": false, "error": "refused", "full": true, "message": "Full." })) }).await;
+        assert_eq!((full.ok, full.text.as_str(), full.fields[0].0), (false, "Full.", "stop"));
         // The server is silent, or refuses: its words, and no file.
         let silent = answer(&asked, &memory, |_| async { anyhow::bail!("timed out") }).await;
         assert!(!silent.ok && silent.text.contains("didn't answer"));

@@ -490,7 +490,7 @@ pub async fn session_alive(server: &Server, session: &yo3_tunnel::Token) -> Resu
     Err(Problem::Unreachable)
 }
 
-/// The signed-in account's EDOPro decks on `server` (TLS operation 8, the server's `deck_ops`): `request` is
+/// The signed-in account's decks on `server` (TLS operation 8, the server's `deck_ops`): `request` is
 /// `{op: "decks"|"import"|"export", ...}`. The answer, or why not as a sentence a player reads.
 pub async fn decks(server: &Server, session: &yo3_tunnel::Token, request: &serde_json::Value) -> Result<serde_json::Value, String> {
     let unreachable = "The server can't be reached. Try again in a moment.".to_owned();

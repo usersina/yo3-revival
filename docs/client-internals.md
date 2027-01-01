@@ -1571,7 +1571,7 @@ duel lobby): the movie loads the kit into `_root.yo3Kit.kit` and the button appe
 `YO3PresentCards` and `YO3PresentSend`. Two things about text: a field finds only the fonts of the movie its clip was made in, so the
 screen's clips are made inside the kit's movie (which imports `$DefaultFont`), and a field typed into drops its format, given back at each change.
 
-### Import, Export and Rename in Edit Deck
+### Import, Export and Problems in Edit Deck
 
 `tools/mod/deck-desk.h` with the movie `flash/deck-desk` (#154). The editor is `DeckEditTest` (vtable `0x7A4EBC`,
 destructor `0x43EF70`; its FxDelegateHandler at `+0x2C`, Accept `0x43F190` at `0x7A4F0C`), the Trunk beside it
@@ -1580,10 +1580,12 @@ destructor `0x43EF70`; its FxDelegateHandler at `+0x2C`, Accept `0x43F190` at `0
 | Where | What |
 | --- | --- |
 | editor `+0x5C`/`+0x60` | the deck list, `0x40` an entry: name `+0`, comment `+0x1C`, on the server `+0x38` |
-| editor `+0xBA` | the open deck has unsaved changes |
+| editor `+0xBA` | the open deck has unsaved changes: leaving asks "Save changes before exiting?" (`0x442A70`). Save clears it as its window opens (`0x442D50`) |
 | editor `+0xE8`, its `+0x41` | the deck's movie, whether it takes input (0 under a dialog) |
 | editor `+0xF0` | the open dialog of the game's |
 | editor `+0x158`, its `+0x1C` | the open deck's model, its name |
+| the model's `+4`, `+8`, `+0xC` | Main, Side and Extra: each a list with its cards from `+0x38` to `+0x3C`, `0x30` bytes a card, the CARD_Prop row first |
+| `0x441A60`, `0x4414C0` | KabanDrop: a card out of the deck, by place (Main from 0, Side from 60, Extra from 80); CardSelect: a row's large picture |
 | `0x443850` | ReadDeckTest: opens `NAME.y3d` |
 | `0x43DAB0`, `0x43DCD0` | a name into the deck list, out of it (EBX the editor) |
 | `0x52F240`, `0x52F0C0` | the file manager (`0x82D2C8`) reads the player's deck folder again (its `+0x1000F8` set first), deletes a deck from the store and the disk |
@@ -1591,9 +1593,12 @@ destructor `0x43EF70`; its FxDelegateHandler at `+0x2C`, Accept `0x43F190` at `0
 | `0x468810` | isH600: the application's `+0xBC`, method `+0xD0`, height at `+4` |
 
 The movie asks (`YO3Desk(what, value)`), a thread asks the launcher (`decks/…` on the loopback HTTP), and the movie polls
-for the answer, which is applied on the game's thread: a slow server never stops the game. An import is saved by the
-server, written as the local `.y3d`, then listed and opened by the game's own functions; an answer that comes after the
-editor closed is left for the next start. In the 1024×600 frame the chat's tabs lie over y 545, where the buttons are, so
+for the answer, which is applied on the game's thread: a slow server never stops the game. An import
+asks the server for the deck's rows (`preview`, nothing kept). They are written as a `.y3d` under a name no deck of this PC
+has, the store reads the folder again and ReadDeckTest opens it; then `0x52F0C0` takes the file and the store's copy away,
+which leaves the deck open and unsaved (`+0xBA` is set again while its name is in no list). The game's Save keeps it: New
+in that window gets the name (`_root.deck_name_s`). Saved at once, the server keeps it (`import`), and its file stays and is
+listed. The mouse is found over text only in our movie, not over drawn shapes, and the game's text boxes know no Ctrl keys. In the 1024×600 frame the chat's tabs lie over y 545, where the buttons are, so
 they go in the Side heading. A text that starts with `$` is looked up as one of the game's own by number: a deck's name
 can't start with it.
 

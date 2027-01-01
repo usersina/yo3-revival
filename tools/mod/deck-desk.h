@@ -24,6 +24,7 @@ enum { DESK_BODY=192*1024, DESK_ROUTE=3600, DESK_WAIT=40000 };
 /* One question at a time. The thread owns `route` and `body` until it sets `state`; `of` is the editor it was asked in. */
 static struct { volatile LONG state; BYTE *of; char what[16], route[DESK_ROUTE], body[DESK_BODY]; } desk;
 
+static char desk_saves[2]; /* "1", "0", or empty: not said since the game started */
 static const char *desk_file(void) {
     static char path[MAX_PATH * 2 + 64]; static int tried;
     return card_tags_file("deck-desk",yo3_deck_desk_swf,sizeof yo3_deck_desk_swf,path,sizeof path,&tried);
@@ -138,16 +139,50 @@ static int desk_kept(StarterJob *job, const char *name) {
     wchar_t path[MAX_PATH];
     return desk_listed(name) || !desk_path(job,name,path) || GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES;
 }
-/* The deck whose file was just written, open with nothing kept of it. */
-static void desk_open(StarterJob *job, const char *name) {
+/* The one rule (deck-name.h), with accents in their letters first, as deck_name.rs has them: a Mac's files have them apart. */
+static int desk_tidy(const char *given, char *out) {
+    wchar_t wide[1024], one[1024]; char text[3072];
+    if(MultiByteToWideChar(CP_UTF8,0,given,-1,wide,1024)>0 && FoldStringW(MAP_PRECOMPOSED,wide,-1,one,1024)>0
+        && WideCharToMultiByte(CP_UTF8,0,one,-1,text,sizeof text,NULL,NULL)>0) { yo3_deck_name_tidy(text,out); return strcmp(given,out)!=0; }
+    return yo3_deck_name_tidy(given,out);
+}
+/* `given` as a deck's name no deck here has: then " (2)", " (3)"..., the words cut to make room for it. */
+static void desk_free(StarterJob *job, const char *given, char *out) {
+    char base[YO3_DECK_NAME_BYTES+1], tried[YO3_DECK_NAME_BYTES+16];
+    desk_tidy(given,base); strcpy(out,base);
+    for(int n=2;n<1000 && desk_kept(job,out);++n) for(;;) {
+        snprintf(tried,sizeof tried,"%s (%d)",base,n);
+        if(!yo3_deck_name_tidy(tried,out)) break;
+        size_t at=strlen(base); /* too long: a letter less, and no space before the number */
+        do --at; while(at && ((base[at]&0xc0)==0x80 || base[at-1]==' '));
+        if(!at) break;
+        base[at]=0;
+    }
+}
+/* The name of the file at `path`, without its ending. A Linux path to a helper outside Wine may have \ in a name. */
+static void desk_stem(const char *path, char *out, size_t size) {
+    const char *from=strrchr(path,'/'), *back=*path=='/'?NULL:strrchr(path,'\\');
+    if(back && (!from || back>from)) from=back;
+    from=from?from+1:path;
+    snprintf(out,size,"%s",from);
+    size_t n=strlen(out); if(n>4 && out[n-4]=='.') out[n-4]=0;
+}
+/* The store reads the player's folder again, with the file just written. */
+static void desk_reread(StarterJob *job) {
     *((BYTE *)job->manager+0x1000f8)=1;
-    GameString player, deck; game_string(&player,job->player);
+    GameString player; game_string(&player,job->player);
     ((void *(__attribute__((thiscall)) *)(void *,GameString))game_address(0x52f240))(job->manager,player);
+}
+/* A deck of the store, open as Load Deck opens it. */
+static void desk_open(const char *name) {
     char file[YO3_DECK_NAME_BYTES+8]; snprintf(file,sizeof file,"%s.y3d",name);
     GfxValue args[5]={gfx_text(file),gfx_num(0),gfx_num(0),gfx_num(0),gfx_num(0)};
     struct { DWORD unused[4]; void *component, *movie; const GfxValue *args; unsigned count; } params={{0},desk_editor+0x2c,desk_movie,args,5};
     ((void (__attribute__((cdecl)) *)(void *))game_address(0x443850))(&params);
-    game_string(&player,job->player); game_string(&deck,name);
+}
+/* Nothing kept of an open deck: its file and the store's copy go, and it has unsaved changes. */
+static void desk_loose(StarterJob *job, const char *name) {
+    GameString player, deck; game_string(&player,job->player); game_string(&deck,name);
     ((int (__attribute__((thiscall)) *)(void *,GameString,GameString))game_address(0x52f0c0))(job->manager,player,deck);
     desk_editor[0xba]=1;
 }
@@ -239,16 +274,35 @@ static void desk_arrived(void) {
         StarterJob job={0}; job.manager=*(void **)game_address(0x82d2c8);
         if(ok) {
             if(!desk_value(desk.body,"name",name,sizeof name) || yo3_deck_name_tidy(name,tidy) || !job.manager || !desk_player(job.player,sizeof job.player)) ok=0;
-            else {
+            else if(!strcmp(desk.what,"keep")) {
+                /* The server's name for it. A file of this PC only that has it is put aside, not lost. */
+                wchar_t path[MAX_PATH], aside[MAX_PATH+8];
+                if(desk_path(&job,name,path) && GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES) {
+                    _snwprintf(aside,MAX_PATH+8,L"%ls.before",path); aside[MAX_PATH+7]=0;
+                    MoveFileExW(path,aside,MOVEFILE_REPLACE_EXISTING);
+                }
+                ok=desk_write(&job,name,desk_field(desk.body,"file"));
+            } else {
                 /* A name this PC has a deck of, unknown to the server: that one's file is not touched. */
-                for(int n=1;n<100 && desk_kept(&job,name);++n) snprintf(name,sizeof name,"Imported deck (%d)",n);
+                strcpy(tidy,name); desk_free(&job,tidy,name);
                 ok=!desk_kept(&job,name) && desk_write(&job,name,desk_field(desk.body,"file"));
             }
+            if(!ok && !strcmp(desk.what,"keep")) { desk_tell("keep","no","","The deck is saved on the server, but this PC couldn't keep it now. It is in Load Deck the next time you start the game."); return; }
             if(!ok) { tag_log("deck desk: the deck's file could not be written\r\n"); desk_tell(desk.what,"no","","This PC couldn't open the deck. Check that the disk isn't full and try again."); return; }
-            desk_open(&job,name);
+            desk_reread(&job);
+            if(!strcmp(desk.what,"keep")) {
+                GameString deck; game_string(&deck,name);
+                if(!desk_listed(name)) ((int (__attribute__((thiscall)) *)(void *,GameString,DWORD))game_address(0x43dab0))(desk_editor,deck,0);
+                else game_string_free(&deck);
+            } else { desk_open(name); desk_loose(&job,name); }
             starter_log("[YO3 MOD] deck desk: a deck was imported\r\n");
         }
-        desk_tell(desk.what,ok?"ok":"no",ok?name:"",text);
+        static char told[DESK_BODY];
+        char verdict[512];
+        if(!ok) { desk_tell(desk.what,"no",desk_value(desk.body,"stop",extra,sizeof extra)?"stop":"",text); return; }
+        desk_value(desk.body,"verdict",verdict,sizeof verdict);
+        snprintf(told,sizeof told,"%s\n%s",verdict,text);
+        desk_tell(desk.what,"ok",name,told);
     }
 }
 
@@ -279,6 +333,8 @@ static int desk_ask(const char *what, ...) {
  *   lock 1|0    the deck's side of the screen takes no clicks while a dialog of ours is open, as under the game's own
  *   files PATH   a folder of this PC, "" where the last deck came from
  *   preview FILE what a deck holds, before import FILE; either takes a ydke:// link too
+ *   keep FILE    the same, but saved at once and not opened; open NAME a saved deck
+ *   saves 1|0    whether the player wants imports saved at once, told to the launcher with the next one
  *   clip [TEXT]  Windows' clipboard, which the game's text boxes don't know: TEXT into it, or what it holds
  *   export FOLDER<tab>NAME<tab>ask|yes|new
  *   check        what is wrong with the open deck, as it is now
@@ -306,6 +362,8 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
     if(!strcmp(what,"lock")) { BYTE *side=*(BYTE **)(desk_editor+0xe8); if(side) side[0x41]=*value!='1'; return; }
     if(!strcmp(what,"take")) { desk_take(value); return; }
     if(!strcmp(what,"show")) { GfxValue card[2]={gfx_num(atoi(value)),gfx_num(0)}; desk_callback(0x4414c0,card,2); return; }
+    if(!strcmp(what,"open")) { if(desk_listed(value)) desk_open(value); return; }
+    if(!strcmp(what,"saves")) { desk_saves[0]=*value=='1'?'1':'0'; return; }
     int started=0;
     static char rows[3][768];
     if(!strcmp(what,"check") || !strcmp(what,"export")) for(int l=0;l<3;++l) desk_rows(l,rows[l],sizeof rows[l]);
@@ -315,9 +373,15 @@ static void __attribute__((cdecl,force_align_arg_pointer)) desk_call(BYTE *param
         if(*value) desk_copy(value);
         else if(desk_pasted(copied,sizeof copied)) desk_tell("clip","ok","",copied);
         return;
-    } else if(!strcmp(what,"preview") || !strcmp(what,"import")) {
-        int link=!strncmp(value,"ydke://",7);
-        started=desk_ask(what,link?"text":"file",value,NULL);
+    } else if(!strcmp(what,"preview") || !strcmp(what,"import") || !strcmp(what,"keep")) {
+        int link=!strncmp(value,"ydke://",7), keep=!strcmp(what,"keep");
+        /* Decks past the server's fifty are on this PC only: their names are taken too. */
+        char stem[1024]="", as[YO3_DECK_NAME_BYTES+1]="";
+        StarterJob job={0}; job.manager=*(void **)game_address(0x82d2c8);
+        if(!link) desk_stem(value,stem,sizeof stem);
+        if(job.manager && strcmp(what,"preview") && desk_player(job.player,sizeof job.player)) desk_free(&job,stem,as);
+        started=desk_ask(keep?"import":what,link?"text":"file",value,"keep",keep?"1":"0","saves",desk_saves,"as",as,NULL);
+        if(started>0 && keep) strcpy(desk.what,"keep");
         if(started<0) { desk_tell(what,"no","",link?"That link is too long to be a deck's.":"That path is too long."); return; }
     } else if(!strcmp(what,"check")) {
         started=desk_ask("check",desk_lists[0].name,rows[0],desk_lists[1].name,rows[1],desk_lists[2].name,rows[2],NULL);
@@ -341,7 +405,7 @@ static DWORD desk_name_original;
 static int __attribute__((fastcall,force_align_arg_pointer)) desk_name(GameString *name) {
     char given[1024], kept[YO3_DECK_NAME_BYTES+1], held[YO3_DECK_NAME_BYTES+1];
     if(!game_string_read(name,given,sizeof given)) strcpy(given,YO3_DECK_NAME_DEFAULT "?"); /* too long to be typed */
-    yo3_deck_name_tidy(given,kept);
+    desk_tidy(given,kept);
     BYTE *entry=desk_editor?*(BYTE **)(desk_editor+0x5c):NULL, *end=desk_editor?*(BYTE **)(desk_editor+0x60):NULL;
     for(;entry && entry+0x40<=end;entry+=0x40)
         if(game_string_read((GameString *)entry,held,sizeof held) && desk_same_name(held,kept)) { strcpy(kept,held); break; }

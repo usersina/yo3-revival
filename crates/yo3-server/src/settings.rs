@@ -161,7 +161,7 @@ pub const REGISTRY: &[Setting] = &[
         kind: Kind::Number { min: 0, max: 100_000 }, applies: Applies::NextRequest, default: || json!(crate::shop::RENTAL_BP) },
     Setting { name: "rental-days", help: "Days the shop's Rental lasts",
         kind: Kind::Number { min: 1, max: 365 }, applies: Applies::NextRequest, default: || json!(crate::shop::RENTAL_DAYS) },
-    Setting { name: "player-banlists", help: "Banlists each account may keep on the server, imported from EDOPro lflist.conf files in Desktop (0: off)",
+    Setting { name: "player-banlists", help: "Banlists each account may keep on the server, imported from lflist.conf files in Desktop (0: off)",
         kind: Kind::Number { min: 0, max: 10 }, applies: Applies::NextRequest, default: || json!(3) },
     Setting { name: "report-limit", help: "Player reports (`/report` in the chat) one player may send in an hour (0: reports are off)",
         kind: Kind::Number { min: 0, max: 1000 }, applies: Applies::NextRequest, default: || json!(5) },

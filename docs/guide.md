@@ -133,7 +133,7 @@ while the server runs or stopped, and each applies at its own moment:
 | `special-packs`, `special-pack-cost` | on, 200 | At the game's next request | Whether Blister sells the Special Packs (Purchase Special Packs), and the BP each costs |
 | `trade-cards` | 10 | At the game's next request | Cards of their own a player gives for one card in Blister's Trade Card |
 | `rental-cards`, `rental-bp`, `rental-days` | 5, 100, 7 | At the game's next request | The shop Rental's offer: how many cards, for how many BP, for how many days |
-| `player-banlists` | 3 | At the next import | Banlists each account may keep on the server, imported from EDOPro `lflist.conf` files in Desktop (#77); 0 turns players' own banlists off |
+| `player-banlists` | 3 | At the next import | Banlists each account may keep on the server, imported from `lflist.conf` files in Desktop (#77); 0 turns players' own banlists off |
 | `report-limit` | 5 | At the game's next request | Reports (`/report` in the chat) one player may send in an hour; 0 turns them off |
 | `games-per-device` | 1 | At once | Games one PC may run at once (the launcher's Play as another account): a launcher sends a random install id with its sign-ins, and a second game from the same one is refused past this number (admins and moderators are exempt). The default changes nothing until a host raises it ([linked accounts](hosting.md#linked-accounts-and-fair-play)) |
 | `linked-accounts` | `fair` | At once | `fair`: accounts seen on one PC or address are linked, and a duel between them pays no BP and counts no record, rating or title, and they can't trade or rent to each other. `off`: they are strangers |
@@ -427,7 +427,7 @@ every player can pick them like the game's.
 ./yo3-server remove-banlist "Goat Format" --player Yugi  # players who picked it are back on the server's
 ```
 
-**Your own banlists (#77).** Put EDOPro banlist files (`lflist.conf`, the same format EDOPro uses: `!Name`, then
+**Your own banlists (#77).** Put banlist files (`lflist.conf`, EDOPro's format: `!Name`, then
 `passcode count` lines, `$whitelist` for a format where unlisted cards are allowed none) in the data folder's
 `banlists/` folder, any name ending in `.conf`, and restart the server. Each list becomes a banlist like the game's own,
 numbered from 21 (`banlists/ids.json` keeps the numbers, so a number is never given to another list), at most 20 at a
@@ -542,7 +542,7 @@ accounts for the Scripts edition on your own PC. Keep each key profile private (
 ./yo3-server decks Alice                     # Alice's decks: name and main + Extra + side sizes
 ./yo3-server card-tags Alice                 # her tagged cards (chat: tag CARD destiny|ace|trump|a-d) and their tags
 ./yo3-server tag-card "Dark Magician" ace --player Alice   # tag one of her cards as the chat's tag does (--off takes it off; works stopped)
-./yo3-server import-deck Dragons.ydk --player Alice      # an EDOPro deck (.ydk file or ydke:// link) into her Load Deck
+./yo3-server import-deck Dragons.ydk --player Alice      # a deck (.ydk file or ydke:// link) into her Load Deck
 ./yo3-server export-deck "Dragons" --player Alice --out Dragons.ydk   # one of her decks as a .ydk file (and its ydke:// link)
 ./yo3-server rename-deck "Dragons" "Blue-Eyes" --player Alice      # renamed: her launchers drop the old file at the next start
 ./yo3-server delete-deck "Blue-Eyes" --player Alice                 # deleted, from every PC she plays on at the next start

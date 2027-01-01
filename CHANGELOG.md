@@ -15,6 +15,18 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Import shows your PC's folders.** Go to where your `.ydk` files are, search, or paste a folder or a `ydke://` link into the
+  path box. Choosing a deck shows what is in it before you import it. No other program is needed.
+- **Import several decks at once.** Tick as many as you like; each is saved, and a list says what each one still needs. When
+  your fifty are full it stops and says so.
+- **An imported deck is yours to look at first.** It opens in Edit Deck unsaved, and the game's own Save keeps it, with the
+  name ready. Tick **Save to my decks** to have it saved at once, as before. Rename is gone: Save does it.
+- **More deck files can be read:** ones saved as UTF-16 by Notepad or with old line ends, and names from a Mac, whose accents
+  came apart and made a second deck of the same name.
+- **Problems, a new button in Edit Deck,** lists what keeps the open deck from dueling: the cards you don't own and where to
+  get them, too many copies, too few cards. It shows each card and takes cards out, one or all.
+- **Export saves where you choose,** under the name you choose, also with changes you haven't saved. Ctrl+C, Ctrl+X and
+  Ctrl+V work in these windows.
 - **Tag duels: your partner watches rock-paper-scissors live.** They see each throw as it happens, draws too, and who chooses
   who goes first, with the same countdown. Before, they waited and got it all at once at the end.
 - **Deleting a player in the game asks you to type their name**, not a password. Started from YO3 Revival, the game had no

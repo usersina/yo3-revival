@@ -114,7 +114,8 @@ fn answer(request: &Json, user_id: u32, accounts: &Arc<Mutex<Directory>>, data: 
     };
     match answer {
         Ok(mut v) => { v["ok"] = json!(true); v }
-        Err(message) => json!({ "ok": false, "error": "refused", "message": message }),
+        // `full`: no other deck can be imported either.
+        Err(message) => json!({ "ok": false, "error": "refused", "full": message == ydk::full(), "message": message }),
     }
 }
 

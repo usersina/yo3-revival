@@ -330,7 +330,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
     delete_name_install(); /* Select Player's Delete asks for the name; in the same chain */
     present_install(); /* Send a Present in Player Information (#136); after tag_hall_install (the invoke chain) */
     card_tags_install(); /* Edit Deck's tags from the server, several a card; after tag_hall_install (the invoke chain) */
-    desk_install(); /* Edit Deck's Import, Export and Rename, and one rule for deck names (#154); after card_tags_install */
+    desk_install(); /* Edit Deck's Import, Export and Problems, and one rule for deck names (#154); after card_tags_install */
     if (!usable_lights_install()) starter_log("[YO3 MOD] usable cards: the field code is not the expected one; piles light up only while a card is picked\r\n");
     if (!seen_cards_install()) starter_log("[YO3 MOD] seen cards: the card panel code is not the expected one; a Set card an effect shows stays a card back there\r\n");
     if (!pile_look_install()) starter_log("[YO3 MOD] pile look: the field code is not the expected one; piles open only while the game waits for the player\r\n");

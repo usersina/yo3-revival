@@ -171,6 +171,24 @@ async fn whatever_an_imported_file_holds_the_answer_comes_and_says_what_happened
     }
 }
 
+/// Several files at once: when the player's fifty are there, the answer says so apart from its words (`full`), and the launcher
+/// asks for no more. A file that is no deck says nothing about room.
+#[tokio::test]
+async fn an_import_past_the_last_place_says_that_none_is_left() {
+    let Some((endpoint, session, _running)) = with_cards("full").await else { return };
+    let import = |ydk: &'static str| { let (e, s) = (&endpoint, &session); async move { e.decks(s, &json!({ "op": "import", "name": "One", "ydk": ydk })).await.unwrap() } };
+    let mut kept = 0;
+    let last = loop {
+        let got = import("#main\n89631139\n").await;
+        if got["ok"] != true { break got }
+        kept += 1;
+        assert!(kept <= 50, "never full");
+    };
+    assert_eq!(last["full"], true, "{last}");
+    assert!(last["message"].as_str().unwrap().contains("Delete one first"), "{last}");
+    assert_eq!(import("no deck").await["full"], false);
+}
+
 /// Edit Deck's problem list (`check`): the open deck's rows, saved or not, each card once with what to do about it.
 #[tokio::test]
 async fn a_deck_is_checked_card_by_card_as_it_is_edited() {

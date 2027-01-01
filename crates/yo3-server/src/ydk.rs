@@ -406,6 +406,8 @@ pub fn export(main: &[u16], extra: &[u16], side: &[u16], passcodes: &Passcodes, 
 
 /// The decks the server keeps for a player, which an import doesn't go past (it is refused, not dropped).
 pub const MAX_DECKS: usize = crate::front::MAX_KEPT_DECKS;
+/// What a player with that many is told.
+pub fn full() -> String { format!("There are {MAX_DECKS} decks already, the most a player can have. Delete one first.") }
 /// The most cards of a deck's lists: Edit Deck has places for these (its size check `0x51AC50`), so more would be cards
 /// the player couldn't see.
 const MOST: [(&str, usize); 3] = [("Main", 60), ("Extra", 15), ("Side", 15)];
@@ -602,7 +604,7 @@ pub fn import_for(p: &crate::front::Player, decks: &[crate::front::Deck], name: 
         if n > most { return Err(format!("The deck has {n} cards in its {list} Deck, and the game has room for {most}.")) }
     }
     if p.uploaded.len() >= MAX_DECKS {
-        return Err(format!("There are {MAX_DECKS} decks already, the most a player can have. Delete one first."));
+        return Err(full());
     }
     let free = deck_name::free(name, decks.iter().map(|d| d.name.as_str()));
     let mut wanted: HashMap<u16, i64> = HashMap::new();

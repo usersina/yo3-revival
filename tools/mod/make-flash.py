@@ -39,7 +39,7 @@ flash-movies.h:
                to its hand (tools/mod/destiny-draw.h), carried by the DLL
   tag-think    a tag duel's thinking bubble beside the partner's head, in place of "Now Thinking" (#97,
                tools/mod/tag-duel.h), carried by the DLL
-  deck-desk    Edit Deck's Import, Export and Rename buttons and their dialogs (#154, tools/mod/deck-desk.h), carried by
+  deck-desk    Edit Deck's Import, Export and Problems buttons and their dialogs (#154, tools/mod/deck-desk.h), carried by
                the DLL
   delete-name  Select Player's Delete asking for the player's name instead of the password (tools/mod/delete-name.h),
                carried by the DLL

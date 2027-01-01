@@ -73,7 +73,7 @@ static int game_check_all(DeckCheck *check, void *manager) {
 typedef struct { void *manager, *connection; void **decks; DeckCheck check; char player[65]; } StarterJob;
 static int starter_local_path(StarterJob *job, const char *suffix, wchar_t *out) {
     char root[MAX_PATH], full[MAX_PATH];
-    if(!yo3_starter_safe_name(job->player) || !game_string_read((GameString *)((BYTE *)job->manager+0x50),root,sizeof root)) return 0;
+    if(!job->manager || !yo3_starter_safe_name(job->player) || !game_string_read((GameString *)((BYTE *)job->manager+0x50),root,sizeof root)) return 0;
     int n=snprintf(full,sizeof full,"%s\\players\\%s\\%s",root,job->player,suffix);
     return n>0 && n<(int)sizeof full && MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,full,-1,out,MAX_PATH)>0;
 }

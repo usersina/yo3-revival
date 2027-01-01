@@ -5,6 +5,8 @@
 //! only are one deck. A name from outside (a file's name, a typed one) goes through [`tidy`], which always gives a name
 //! that works; [`free`] then finds one no other deck has.
 
+use unicode_normalization::UnicodeNormalization;
+
 /// The most characters of a name: what Edit Deck's Save dialog takes (`yo3_data::added::DECK_NAME_MAX`).
 pub const MAX_CHARS: usize = 32;
 /// The most bytes (UTF-8): what the server reads of a deck's name.
@@ -32,10 +34,14 @@ fn cut(name: &str, chars: usize, bytes: usize) -> &str {
     name[..end].trim_end_matches([' ', '.'])
 }
 
-/// Any text as a name that works: characters a file can't have become spaces, runs of spaces one, none at the ends, cut to
+/// `name` with each accent in its letter (Unicode's NFC): a Mac's files have them apart, and the two look the same. Edit
+/// Deck does it with Windows' own (`desk_tidy`, tools/mod/deck-desk.h).
+fn composed(name: &str) -> String { name.nfc().collect() }
+
+/// Any text as a name that works: accents in their letters, characters a file can't have become spaces, runs of spaces one, none at the ends, cut to
 /// the length the game takes; no `$` at the start, which the game reads as the number of a text. [`DEFAULT`] when nothing is left. A name that works already comes back as it is.
 pub fn tidy(name: &str) -> String {
-    let spaced: String = name.chars().filter(|&c| !invisible(c)).map(|c| if forbidden(c) || c.is_whitespace() { ' ' } else { c }).collect();
+    let spaced: String = name.nfc().filter(|&c| !invisible(c)).map(|c| if forbidden(c) || c.is_whitespace() { ' ' } else { c }).collect();
     let words = spaced.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     let mut out = cut(words.trim_start_matches(['$', ' ']), MAX_CHARS, MAX_BYTES).to_owned();
     if device(&out) { out = cut(&format!("Deck {out}"), MAX_CHARS, MAX_BYTES).to_owned() }
@@ -43,16 +49,17 @@ pub fn tidy(name: &str) -> String {
 }
 
 /// Whether two names are one deck: case aside, as Windows names files.
-pub fn same(a: &str, b: &str) -> bool { a == b || a.to_lowercase() == b.to_lowercase() }
+pub fn same(a: &str, b: &str) -> bool { a == b || key(a) == key(b) }
+fn key(name: &str) -> String { composed(name).to_lowercase() }
 
 /// [`tidy`], then " (2)", " (3)"… when `taken` has the name: the words are cut to make room, never the number.
 pub fn free<'a>(name: &str, taken: impl IntoIterator<Item = &'a str>) -> String {
-    let taken: Vec<String> = taken.into_iter().map(str::to_lowercase).collect();
+    let taken: Vec<String> = taken.into_iter().map(key).collect();
     let base = tidy(name);
     let mut out = base.clone();
     let mut number = 1;
     // Each try ends in another number, so one of `taken.len() + 1` is free: this ends.
-    while taken.contains(&out.to_lowercase()) {
+    while taken.contains(&key(&out)) {
         number += 1;
         let suffix = format!(" ({number})");
         out = format!("{}{suffix}", cut(&base, MAX_CHARS - suffix.len(), MAX_BYTES - suffix.len()));
@@ -81,6 +88,15 @@ pub fn fits_a_file(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An accent apart from its letter (a file from a Mac) and in it are one name.
+    #[test]
+    fn a_split_accent_is_the_same_name() {
+        let (apart, one) = ("Cafe\u{301} Poke\u{301}mon", "Café Pokémon");
+        assert_eq!(tidy(apart), one);
+        assert!(same(apart, one) && same(apart, "CAFÉ POKÉMON"));
+        assert_eq!(free(one, [apart]), "Café Pokémon (2)");
+    }
 
     /// `tests/deck_names.txt`: `given<TAB>kept` lines, `\xNN` a byte.
     fn cases() -> Vec<(String, String)> {

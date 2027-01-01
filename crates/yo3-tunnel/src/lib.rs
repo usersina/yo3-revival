@@ -34,7 +34,7 @@ pub const MAX_PROBLEM_REPORT: usize = 256 * 1024;
 /// ...and at most this many once inflated.
 pub const MAX_PROBLEM_PLAIN: usize = 1024 * 1024;
 
-/// A player's EDOPro deck request (operation 8) as sent, deflate-compressed JSON, at most this many bytes (and the answer)...
+/// A player's deck request (operation 8) as sent, deflate-compressed JSON, at most this many bytes (and the answer)...
 pub const MAX_DECK_REQUEST: usize = 64 * 1024;
 /// ...and at most this many once inflated.
 pub const MAX_DECK_PLAIN: usize = 256 * 1024;
@@ -372,7 +372,7 @@ impl Endpoint {
         finish_response(id, &mut tls).await
     }
 
-    /// A player's EDOPro decks (operation 8, the server's `deck_ops`): `request` (`{op: "decks"|"import"|"export"|"rename"|"delete", ...}`)
+    /// A player's decks (operation 8, the server's `deck_ops`): `request` (`{op: "decks"|"import"|"export"|"rename"|"delete", ...}`)
     /// for `session`'s account; the answer, with `ok` and the result or `error`.
     pub async fn decks(&self, session: &Token, request: &serde_json::Value) -> anyhow::Result<serde_json::Value> {
         use std::io::Read;

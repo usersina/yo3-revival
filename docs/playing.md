@@ -161,34 +161,36 @@ or limits (Heavy Storm, Premature Burial...): edit them, or choose a list that a
 computer. When no deck of yours can be used ("There are no valid Decks available."), the box says what is wrong with your
 newest one; `!deck` in the chat window lists them all.
 
-**EDOPro decks.** Edit Deck has three buttons under your deck: **Import**, **Export** and **Rename**.
+**Decks from other programs and sites.** They come as `.ydk` files or `ydke://` links. Edit Deck has three buttons under
+your deck: **Import**, **Export** and **Problems**.
 
-- **Import** lists the `.ydk` files in your EDOPro's `deck` folder (type to search), or takes a `ydke://` link you copied
-  (**Paste link**). The deck opens straight away and is in Load Deck, on every PC you play on. With changes you haven't
-  saved, the game asks first.
-- **Export** saves the open deck to that folder; **Copy link** copies its `ydke://` link. When the folder has another deck
-  of that name, you choose: **Keep both** or **Replace**.
-- **Rename** gives the open deck another name. Delete is in Load Deck and Save, as before.
-
-The folder is found by itself; choose another in the launcher (Settings → Game → EDOPro folder).
+- **Import** shows the folders of your PC and the `.ydk` files in them. Go where your decks are, type to search, or paste a
+  folder's path or a `ydke://` link into the path box. Choose a deck to see what is in it, then press **Import**: it opens in
+  Edit Deck, and nothing is kept until you press the game's **Save**, which has its name ready.
+- **Save to my decks**, ticked, saves the deck at once as well. Your choice is remembered.
+- **Several at once:** tick the boxes before their names (Ctrl, Shift and **Select all** work too). They are all saved, as
+  only one deck can be open, and the one you had open stays. A list then says what each still needs; **Open** opens one.
+- **Export** saves the open deck as a `.ydk` file, also with changes you haven't saved: choose the folder and the name. When
+  the folder has another deck of that name, you choose: **Keep both** or **Replace**.
+- **Problems** lists what keeps the open deck from dueling: cards you don't own and where to get them, too many copies for the
+  banlist, too few cards. Choose a card to see it, and **Take out** or **Take all out**. The number follows the deck as you
+  edit it, and it is there for every deck you open, imported or not.
 
 Any name works: characters a file can't have become spaces, a long name is cut to 32 characters, and a taken one gets
-"(2)". Cards the server doesn't have are left out, and **Details** names them with why: Link, Xyz and Pendulum Monsters,
-which the game can't show, or cards printed after the game that this server hasn't added. Cards you don't hold stay in the
-deck, crossed out, and a deck that can't duel yet says why. A deck over 60 Main, 15 Extra or 15 Side cards is refused.
-Another version of a card the game has (Pre-Errata, Manga, Goat) comes as the game's own. Every card of the game and every
-added card has its EDOPro passcode, so a deck goes out and comes back card for card (but Konami's five prize cards nobody
-has effects for). EDOPro leaves out cards it doesn't know yet without a word, so Export names any your EDOPro is too old for:
-update EDOPro to get them.
+"(2)", and accents and capitals make no other name. Cards the server doesn't have are left out, and Problems names them with why: Link, Xyz and Pendulum Monsters, which
+the game can't show, or cards printed after the game that this server hasn't added. That list of left-out cards lasts until
+you close the game, as they are no part of the deck. Cards you don't hold stay in the deck, crossed out. A deck over 60 Main,
+15 Extra or 15 Side cards is refused. Another version of a card the game has (Pre-Errata, Manga, Goat) comes as the game's
+own. A deck goes out and comes back card for card (but Konami's five prize cards nobody has effects for).
 
 The server keeps fifty decks for you. With fifty, Import asks you to delete one first; saving another keeps it, and the
 chat names the oldest, which is then on this PC only.
 
-**Your own banlists.** Desktop imports an EDOPro banlist (`lflist.conf`, the format sites such as format libraries
+**Your own banlists.** Desktop imports a banlist file (`lflist.conf`, the format sites such as format libraries
 share: Goat, Edison...) as one of your own, up to 3 on a server: Settings → Singleplayer → Your data → Your banlists for your
 own server, **Banlists…** under your User ID on a Multiplayer server. Every player there can pick it: it is in Edit Deck →
 Change Regulations from the game's next start, for duels against the computer and the rooms you host. In Desktop's
-Settings, **N banlists** shows yours: the download button writes one back for EDOPro and the bin deletes it (players who
+Settings, **N banlists** shows yours: the download button writes one back as a file and the bin deletes it (players who
 picked it are back on the host's banlist); **Banlists…** has the same buttons.
 
 **Two accounts on one PC.** Your launcher can run a second game as another account
@@ -323,7 +325,7 @@ Deck card.
   They show from the next PLAY. A card with no picture (not fetched yet, or the download was cancelled or failed) keeps
   the game's own picture with the anime card's stats and text, and your own pictures are never replaced
   ([how](anime-cards.md#artwork)). The manga Gods and the anime Divine Serpent Geh come with pictures of their own, and
-  any card's picture can be your own: put it in the `pics` folder, named by the card's passcode, as in EDOPro
+  any card's picture can be your own: put it in the `pics` folder, named by the card's passcode
   ([where](launcher.md#card-pictures)).
 - **Reconstructions.** Dark Strike Fighter and Fortune Lady Fire have no real anime script upstream, so ours are rebuilt from
   descriptions of the episodes and the card's text says so ([what each does](anime-cards.md#reconstructions)): Dark Strike

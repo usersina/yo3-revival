@@ -184,7 +184,7 @@ export const sections: Section[] = [
       },
       'player-banlists': {
         label: 'Personal banlists per account',
-        help: 'Imported from EDOPro in the launcher. 0 turns them off.',
+        help: 'Imported from banlist files in the launcher. 0 turns them off.',
       },
       'report-limit': {
         label: 'Player reports an hour',
