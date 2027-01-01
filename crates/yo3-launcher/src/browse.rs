@@ -127,7 +127,7 @@ fn unescaped(text: &str) -> String {
 
 /// A file's text whatever program wrote it: Notepad's "Unicode" (UTF-16) too, and an old Mac's line ends.
 fn text_of(bytes: &[u8]) -> String {
-    let wide = |of: fn([u8; 2]) -> u16| String::from_utf16_lossy(&bytes[2..].chunks_exact(2).map(|c| of([c[0], c[1]])).collect::<Vec<_>>());
+    let wide = |of: fn([u8; 2]) -> u16| String::from_utf16_lossy(&bytes[2..].as_chunks::<2>().0.iter().map(|&c| of(c)).collect::<Vec<_>>());
     let text = match bytes { [0xFF, 0xFE, ..] => wide(u16::from_le_bytes), [0xFE, 0xFF, ..] => wide(u16::from_be_bytes), _ => String::from_utf8_lossy(bytes).into_owned() };
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
