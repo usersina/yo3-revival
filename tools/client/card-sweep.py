@@ -72,9 +72,17 @@ class Sweeper(Client):
         time.sleep(2)
         self.click_until(120, 338, lambda ui: any('DeckEditTest' in c['class'] for c in ui.get('components', [])), 'Edit Deck')
         time.sleep(8)
-        self.click_until(20, 75, lambda ui: any(t.get('id') == 14050 for t in ui.get('texts', [])), 'Load Deck')
-        time.sleep(3)
-        return listed(self.calls())
+        # The probe keeps the last 60 calls: what the dialog does next can push the first rows out, so gather them as they come.
+        rows = {}
+
+        def there(ui):
+            rows.update(listed([c['call'] for c in ui.get('flash', [])]))
+            return any(t.get('id') == 14050 for t in ui.get('texts', []))
+        self.click_until(20, 75, there, 'Load Deck')
+        for _ in range(10):
+            there(self.ui())
+            time.sleep(0.3)
+        return rows
 
 
 def sweep(client, wanted, names):
