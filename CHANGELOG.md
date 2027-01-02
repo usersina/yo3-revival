@@ -13,6 +13,11 @@ whose newest version is already released skips the server release but can delive
 Older entries describe their release at the time. For current setup, use the [README](README.md) and
 [graphical setup guide](docs/launcher.md). Releases through v0.0.3 predate the graphical launcher and TLS login.
 
+## Unreleased
+
+- **Cathy's cats, and Trey's and Mizar's cards**: 26 more of ZEXAL's anime cards, among them Stray Cat, Monster Cat, Cat
+  World, Stonehenge Shield, Final Prophecy, Damage Alteration and Dragon King's Demise. They play with Future Episodes on.
+
 ## v0.1.90 (2027-01-01)
 
 - **The windows we added speak your game's language.** Import, Export and Problems, the tag duel list and lobby, Send a

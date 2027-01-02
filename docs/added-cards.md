@@ -426,6 +426,13 @@ Card of Adversity's script asks for a Special Summoned monster on the opponent's
 monster"), kept as it is. At ∞ (`tests/infinite_lp.rs`): Mirror Shade pays nothing, and Evil 1's "LP - 1" is ∞ again, so
 ∞ LP stay; Giant Sky Sword needs 1000 or less LP.
 
+**Batch 38** (rows 8951-8976, `tests/anime_only_38.rs`): 26 of Cathy Katherine's, Trey's and Mizar's cards (stand-ins
+3700-3725). Left out, having nothing to work with here: Chronomaly Resonance, Palenque Sarcophagus, Heart of Stone, Thunder
+Pot and Orichalcum Mirage (no "Chronomaly" monster), Number Lifter, Atlandis Invitation, Tachyon Drive, Tachyon Cannon and
+Tachyon Unit (all Xyz Monsters' support) and Galaxy Rebirth (no "Galaxy" monster). Sunken Kingdom stays for its WATER
+monsters' 300 ATK. Three overrides: Ergosphere wants its dragon face-up, Dragon King's Demise counts the ATK the Dragons had
+on the field, and Catnip Turbine goes only on a monster of its player's.
+
 ## The card switches
 
 Each [group](#its-group-the-four-files) is a live setting of the host's, and the anime versions of the game's own cards
