@@ -434,6 +434,29 @@ they name (after 5D's, batches 13 and 14) and came with them. Sunken Kingdom sta
 monsters' 300 ATK. Three overrides: Ergosphere wants its dragon face-up, Dragon King's Demise counts the ATK the Dragons had
 on the field, and Catnip Turbine goes only on a monster of its player's.
 
+**Batches 39 to 46** (rows 9099-9323, `tests/anime_only_39_to_42.rs` and `tests/anime_only_43_to_49.rs`): 219 cards and the
+Woof, Pooch Party, Balloon, Infection Bug, Tomato and Raft Tokens. They close the list of ZEXAL's ready cards. Left out, by
+batch, each about Xyz Monsters or with nothing to work on here:
+
+| Batch | Left out |
+| --- | --- |
+| 39 | Rank-Up Rising, Card of Ascension, Chaos Barrier, Hundred Summon, Chaos Tempest Draw, Chaos Hundred Universe, Space Gate, Monopole Chain |
+| 40 | Xyz Plant |
+| 41 | Deep Anglerfish (its "Jr." doesn't exist, and its script is broken) |
+| 43 | Number Karma, Number Lockdown, Comic Field, Ordeal of the Hero, Chaos Alliance |
+| 44 | Infection Medium, Land of Frozen Flames |
+| 45 | Mosquito Commando, Ninjitsu Art of Mosquito Combustion |
+| 46 | Parallel Unit, Solid Overlay, Mysterious Monolith |
+
+**Batches 47 to 49** (rows 9324-9330), judged card by card: 7 of the 117 whose scripts read Xyz Monsters do something without
+one. The other 110 do nothing here, or shut the game down without Xyz Monsters to play (Xyz Colosseum, Rank Domination and
+Xyz Frame stop every other attack), or put a card under another (Magical Tomb), which the client can't show.
+
+Twenty-two overrides for these batches (`engine/overrides/README.md`), each with its scenario. Elastic Space's keeps the
+engine alive: the per-card fuzz found its script stopping it. Gimmick Puppet
+Princess, Pompadour Blizzardon and Magnet Chameleon never did anything before theirs. Space Ration, Split Defender, Shining Reborn and Traitor Fog are Limited in Revival Season. At ∞
+(`tests/infinite_lp.rs`): Take a Chance, Hyper Burning and Direct Magnet leave ∞ LP as they are.
+
 ## The card switches
 
 Each [group](#its-group-the-four-files) is a live setting of the host's, and the anime versions of the game's own cards
@@ -770,6 +793,14 @@ What each rule brought, and what it left out:
   Orichalcum Mirage as rows 9036-9040. Palenque Sarcophagus (two cards for nothing) is Limited in Revival Season. Two
   overrides: Resonance does nothing when the hand has no monster left to bring, and Heart of Stone answers only its player's
   attacks. Tested in `tests/chronomaly.rs` (22 scenarios). Both batches join the ZEXAL Duelists pack (304).
+- **After 5D's, batches 15 to 20 (2027-01-02):** the other partners ZEXAL's anime-only support needs, 58 monsters as rows
+  9041-9098: Quattro's Gimmick Puppets (13), Alito's Battlin' Boxers (12), Nistro's Heroic Challengers (11), Yuma's Gagaga
+  (12), Trey and Quinton's Heraldic Beasts (8), D.D. Jet Iron and Coach Captain Bearman. Left out, as they only work with an
+  Xyz Monster: Gimmick Puppet Nightmare, Rouge Doll and Cattle Scream; Battlin' Boxer Shadow; Heroic Challenger - Extra Sword;
+  Gagaga Ganbara Knight, Gagaga Magician - Gagaga Magic and Gagaga Girl - Cell Phone Subtraction; Heraldic Beast Twin-Headed
+  Eagle and Unicorn. The themes' printed Spells and Traps were not asked for. Twelve have anime versions; Gagaga Girl, Heroic
+  Challenger - Double Lance, Heraldic Beast Leo, Gimmick Puppet Magnet Doll and Battlin' Boxer Switchitter stay printed with
+  anime versions on. Tested in `tests/zexal_partner_themes.rs`. They join the ZEXAL Duelists pack (304).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

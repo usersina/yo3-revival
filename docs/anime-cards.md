@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-effects` setting on (a host sets it; a single player turns on **Anime Effects** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1096 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-effects` setting on (a host sets it; a single player turns on **Anime Effects** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1108 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -451,6 +451,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Battlewasp - Pin the Bullseye | 511001944 |  |
 | Battlewasp - Sting the Poison | 511001946 |  |
 | Battlewasp - Twinbow the Attacker | 511001945 |  |
+| Battlin' Boxer Headgeared | 511016004 |  |
+| Battlin' Boxer Rib Gardna | 511003088 |  |
 | Beelze of the Diabolic Dragons | 511001992 |  |
 | Beelzeus of the Diabolic Dragons | 511001993 |  |
 | Berserk Dragon | 511000378 |  |
@@ -819,6 +821,11 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Future Fusion | 513000094 |  |
 | Gabrion, the Timelord | 513000043 | names other anime cards |
 | Gadget Box | 511001301 |  |
+| Gagaga Caesar | 511013027 |  |
+| Gagaga Child | 511018009 |  |
+| Gagaga Head | 511015114 |  |
+| Gagaga Magician | 511013003 |  |
+| Gagaga Mancer | 511020004 |  |
 | Galaxy Dragon | 511003214 |  |
 | Galaxy Knight | 511013032 |  |
 | Galaxy Mirror Sage | 511002895 |  |
@@ -837,6 +844,9 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Ghostrick Museum | 151000021 |  |
 | Giant Rex | 100000315 |  |
 | Gilti-Gearfried the Magical Steel Knight | 511002372 |  |
+| Gimmick Puppet Gear Changer | 511002738 |  |
+| Gimmick Puppet Scissor Arms | 511002865 |  |
+| Gimmick Puppet Shadow Feeler | 511002827 |  |
 | Gingerbread House | 511000430 |  |
 | Glacial Beast Iceberg Narwhal | 511001965 |  |
 | Gladiator Beast Andabata | 511009300 |  |
@@ -880,6 +890,8 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Hayate the Earth Star | 511002011 |  |
 | Heartfelt Appeal | 511247013 |  |
 | Heliosphere Dragon | 511002741 |  |
+| Heraldic Beast Basilisk | 511003202 |  |
+| Heraldic Beast Berners Falcon | 511002869 |  |
 | Hexe Trude | 511000434 |  |
 | Hi-Speed Re-Level | 511310016 |  |
 | Hi-Speedroid Chanbara | 511020002 |  |
@@ -1498,6 +1510,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Alligator's Sword | upstream 511003060: the anime Normal Monster is equivalent |
 | Anthrosaurus | upstream 511003069: the anime Normal Monster is equivalent |
 | Armament Reincarnation | added card (#75); upstream's anime version (511000708) equips copies of Equip cards it makes out of nothing, which the client can't follow (batch 51's fuzz) |
+| Battlin' Boxer Switchitter | added card (#75); upstream 511002761 only counts double for an Xyz Summon |
 | Bloom Diva the Melodious Choir | added card (#75); upstream 511002487 calls Card.IsMelodiousSongtress, which the engine's core does not have: it plays as printed |
 | Bloom Prima the Melodious Choir | added card (#75); upstream 700000029 calls Card.IsMelodiousSongtress, which the engine's core does not have: it plays as printed |
 | Born from Draconis | added card (#75); upstream's anime version (511000662) summons a Level 10 "Cyber" monster from the hand, and the client's can't be Special Summoned by an effect (batch 51's fuzz) |
@@ -1507,14 +1520,18 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Fiend's Mirror | upstream 511002611 is a different card or a prize card |
 | Flying Elephant | added card (#75); upstream 511002505 has no script: it plays as printed |
 | Frightfur Reborn | added card (#75); upstream 511009041: a placeholder ("Replaced by OCG") with no script |
+| Gagaga Girl | added card (#75); upstream 511018010 only reduces an Xyz Monster's ATK when used for one |
 | Galaxy Tyranno | upstream 511002848 only Xyz Summons |
 | Galaxy-Eyes Photon Dragon | upstream 511003205 adds only what it does to an Xyz Monster, and could come out by its own Tribute alone: Galactikuriboh and Photon Change Dragon could not bring it |
 | Gathering Light | added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show |
+| Gimmick Puppet Magnet Doll | added card (#75); upstream 511002739 only came out against an Xyz Monster |
 | Glass Slippers | added card (#75); upstream 511000433: its move to the opponent's monster after Prinzessin's battle damage never happens in the engine (scenario 2026-11-25): it plays as printed |
 | Goyo Emperor | added card (#75); upstream 511002109 calls Card.IsGoyo, which the engine's core does not have: it plays as printed |
 | Goyo King | added card (#75); upstream 511001744 calls Card.IsGoyo, which the engine's core does not have: it plays as printed |
 | Guardian Dreadscythe | added card (#75); upstream 511002452: its anime script has an effect used from the Deck (EVENT_TO_GRAVE), which the client's menus have not been shown to offer: it plays as printed |
+| Heraldic Beast Leo | added card (#75); upstream 511001663 could never be Summoned, and lost its search |
 | Hero of the East | upstream 511003068: the anime Normal Monster is equivalent |
+| Heroic Challenger - Double Lance | added card (#75); upstream 511002760 only counts double for an Xyz Summon |
 | Idaten the Conqueror Star | added card (#75); upstream 511002013 calls Card.IsEarth, Card.IsSky, which the engine's core does not have: it plays as printed |
 | Jumbo Drill | added card (#75); upstream 511009061 calls Card.IsHeavyIndustry, which the engine's core does not have: it plays as printed |
 | Juragedo | added card (#75); upstream 511000286 has no script: it plays as printed |
@@ -1539,7 +1556,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,400 of 7,559 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1721,6 +1738,15 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Battlewasp - Rapier the Onslaught | added card (#75) |
 | Battlewasp - Sachi the Ceremonial Bow | added card (#75) |
 | Battlewasp Wind | added card (#75) |
+| Battlin' Boxer Big Bandage | added card (#75) |
+| Battlin' Boxer Chief Second | added card (#75) |
+| Battlin' Boxer Counterpunch | added card (#75) |
+| Battlin' Boxer Glassjaw | added card (#75) |
+| Battlin' Boxer Promoter | added card (#75) |
+| Battlin' Boxer Rabbit Puncher | added card (#75) |
+| Battlin' Boxer Sparrer | added card (#75) |
+| Battlin' Boxer Uppercutter | added card (#75) |
+| Battlin' Boxer Veil | added card (#75) |
 | Baxia, Brightness of the Yang Zing | added card (#75) |
 | Beacon of White | added card (#75) |
 | Beast of Talwar - The Sword Summit | added card (#75) |
@@ -1880,6 +1906,7 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Clorless, Chaos King of Dark World | added card (#75) |
 | Cloudcastle | added card (#75) |
 | Cloudian Aerosol | added card (#75) |
+| Coach Captain Bearman | added card (#75) |
 | Coach Soldier Wolfbark | added card (#75) |
 | Cockadoodledoo | added card (#75) |
 | Comic Cat | added card (#75) |
@@ -1975,6 +2002,7 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | D - Tactics | added card (#75) |
 | D.D. Destroyer | added card (#75) |
 | D.D. Esper Star Sparrow | added card (#75) |
+| D.D. Jet Iron | added card (#75) |
 | Daigusto Falcos | added card (#75) |
 | Daigusto Laplampilica | added card (#75) |
 | Damage Diet | added card (#75) |
@@ -2316,6 +2344,9 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Fusion Reserve | added card (#75) |
 | Future Fusion Nova | added card (#75) |
 | Gadget Gamer | added card (#75) |
+| Gagaga Clerk | added card (#75) |
+| Gagaga Gardna | added card (#75) |
+| Gagaga Sister | added card (#75) |
 | Gaia the Fierce Knight Origin | added card (#75) |
 | Gaia the Magical Knight | added card (#75) |
 | Gaia the Magical Knight of Dragons | added card (#75) |
@@ -2376,6 +2407,15 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Ghost Wyvern, the Underworld Dragon | added card (#75) |
 | Gigarays Gandora the Dragon of Destruction | added card (#75) |
 | Gillagillancer | added card (#75) |
+| Gimmick Puppet Bisque Doll | added card (#75) |
+| Gimmick Puppet Des Troy | added card (#75) |
+| Gimmick Puppet Dreary Doll | added card (#75) |
+| Gimmick Puppet Egg Head | added card (#75) |
+| Gimmick Puppet Fiendish Knight | added card (#75) |
+| Gimmick Puppet Humpty Dumpty | added card (#75) |
+| Gimmick Puppet Little Soldiers | added card (#75) |
+| Gimmick Puppet Terror Baby | added card (#75) |
+| Gimmick Puppet Twilight Joker | added card (#75) |
 | Gishki Avance | added card (#75) |
 | Gishki Diviner | added card (#75) |
 | Gishki Emilia | added card (#75) |
@@ -2460,7 +2500,22 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Heart of Gaia | added card (#75) |
 | Heart of the Blue-Eyes | added card (#75) |
 | Heavy Storm Duster | added card (#75) |
+| Heraldic Beast Aberconway | added card (#75) |
+| Heraldic Beast Amphisbaena | added card (#75) |
+| Heraldic Beast Eale | added card (#75) |
+| Heraldic Beast Gryphon | added card (#75) |
+| Heraldic Beast Stad Whale | added card (#75) |
 | Hero's Rule 1: Five Freedoms | added card (#75) |
+| Heroic Challenger - Ambush Soldier | added card (#75) |
+| Heroic Challenger - Assault Halberd | added card (#75) |
+| Heroic Challenger - Clasp Sword | added card (#75) |
+| Heroic Challenger - Knuckle Sword | added card (#75) |
+| Heroic Challenger - Morning Star | added card (#75) |
+| Heroic Challenger - Night Watchman | added card (#75) |
+| Heroic Challenger - Spartan | added card (#75) |
+| Heroic Challenger - Swordshield | added card (#75) |
+| Heroic Challenger - Thousand Blades | added card (#75) |
+| Heroic Challenger - War Hammer | added card (#75) |
 | Hexa Spirit of the Ice Barrier | added card (#75) |
 | Hi-Speedroid Clear Wing Rider | added card (#75) |
 | Hi-Speedroid Cork Shooter | added card (#75) |
@@ -2866,6 +2921,7 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | One Day of Peace | added card (#75) |
 | One-Shot Wand | added card (#75) |
 | One-Way Synchro | added card (#75) |
+| Onomatokage | added card (#75) |
 | Opening of the Spirit Gates | added card (#75) |
 | Original Bamboo Sword | added card (#75) |
 | Ostinato | added card (#75) |
@@ -3458,6 +3514,7 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Unification of the Cubic Lords | added card (#75) |
 | Unpossessed | added card (#75) |
 | Upstart Golden Ninja | added card (#75) |
+| Utopic Onomatopoeia | added card (#75) |
 | Valkyrian Knight | added card (#75) |
 | Vampire Awakening | added card (#75) |
 | Vampire Domination | added card (#75) |
@@ -3567,4 +3624,5 @@ Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no
 | Zombina | added card (#75) |
 | Zombino | added card (#75) |
 | Zubaba Knight | added card (#75) |
+| Zubababancho Gagagacoat | added card (#75) |
 | Zuijin of the Ice Barrier | added card (#75) |

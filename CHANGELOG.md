@@ -22,6 +22,13 @@ Older entries describe their release at the time. For current setup, use the [RE
   Thunder Pot and Orichalcum Mirage.
 - **Cathy's cats, and Trey's and Mizar's cards**: 26 more of ZEXAL's anime cards, among them Stray Cat, Monster Cat, Cat
   World, Stonehenge Shield, Final Prophecy, Damage Alteration and Dragon King's Demise. They play with Future Episodes on.
+- **Five more ZEXAL decks' monsters**: Quattro's Gimmick Puppets, Alito's Battlin' Boxers, Nistro's Heroic Challengers, Yuma's
+  Gagaga and the Heraldic Beasts, with D.D. Jet Iron and Coach Captain Bearman: 58 printed cards. They play with Future
+  Boosters on and are in the ZEXAL Duelists pack.
+- **The rest of ZEXAL's anime cards**: 226 more, among them Unsinkable Titanica, Indestructible Airship Hindenkraft,
+  Electromagnetic Magnedragon, the Junk Robots, the Debuggers, Tomato Paradise and Numeron Spell Revision. They play with
+  Future Episodes on and are in the Anime Collection pack. Cards about Xyz Monsters are left out.
+- **Revival Season** limits four of them to one copy: Space Ration, Split Defender, Shining Reborn and Traitor Fog.
 - **A rare frozen duel is fixed.** A borrowed monster going back to a full field could stop the duel for good when a card
   like Sacred Arrow was in someone's deck. It is now destroyed, as the rules say, and the duel goes on.
 

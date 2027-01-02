@@ -702,3 +702,37 @@ fn evil_1_at_infinite_lp_leaves_infinite() {
     assert_eq!((s.lp(0), s.count(0, "mzone", THUNDER_KID), s.count(1, "mzone", WARWOLF)), (INFINITE, 1, 1), "{}", s.context());
     clean(&s);
 }
+
+#[test]
+fn take_a_chance_at_infinite_lp_leaves_infinite() {
+    // Take a Chance: "You can roll a six-sided die, and if the result is 6, multiply your LP by 5. Otherwise, your LP become
+    // the same amount you had when this card was activated … also you take 1000 damage during each of your Standby Phases."
+    // Five times ∞ is ∞, and so is ∞ put back or hit for 1000.
+    let chance = card("Take a Chance");
+    let Some(mut s) = infinite(&[hand(0, chance)]) else { return };
+    s.run(&[Activate(chance), Activate(chance), EndTurn]).unwrap();
+    assert_eq!(s.lp(0), INFINITE, "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn hyper_burning_at_infinite_lp_stops_infinite_damage() {
+    // Hyper Burning: "If your LP would become 0 by battle damage …: Pay half your LP; that damage becomes 0." Geh's direct
+    // attack takes ∞ of ∞; half of ∞ paid is ∞.
+    let burning = card("Hyper Burning");
+    let Some(mut s) = infinite(&[set(0, burning), mon(1, GEH)]) else { return };
+    s.run_both([&[EndTurn, Chain(burning)], &[Attack(GEH), EndTurn]]).unwrap();
+    assert_eq!((s.lp(0), s.count(0, "grave", burning)), (INFINITE, 1), "{}", s.context());
+    clean(&s);
+}
+
+#[test]
+fn direct_magnet_at_infinite_lp_halves_nothing() {
+    // Direct Magnet: "Halve your LP, then target 1 "Electromagnetic Magnedragon" you control; halve its ATK, also it can attack
+    // directly this turn." Half of ∞ is ∞; the dragon's 3500 is 1750.
+    let [direct, dragon] = ["Direct Magnet", "Electromagnetic Magnedragon"].map(card);
+    let Some(mut s) = infinite(&[hand(0, direct), mon(0, dragon)]) else { return };
+    s.run(&[Activate(direct)]).unwrap();
+    assert_eq!((s.lp(0), s.attack_of(0, dragon)), (INFINITE, Some(1750)), "{}", s.context());
+    clean(&s);
+}

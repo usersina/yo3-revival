@@ -266,6 +266,10 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Speedroid Terrortop | Special Summons itself to an empty field and searches a Speedroid: a free monster and a Tuner for any deck's first Synchro Summon. |
 | Hi-Speedroid Kitedrake | Destroys every other card on the field when Synchro Summoned, from any WIND Machine Tuner and a Level 4: a field wipe from the Extra Deck. |
 | Palenque Sarcophagus | Draws 2 cards for no cost beside any Chronomaly monster: Pot of Greed for the deck. |
+| Space Ration | Draws 2 cards for no cost beside D.D. Esper Star Sparrow: Pot of Greed for the deck. |
+| Split Defender | Takes the opponent's best defender for good, at no cost, from an empty field: a Change of Heart that never gives back. |
+| Shining Reborn | Empties the opponent's whole hand for two Tributes, which Tokens can pay. |
+| Traitor Fog | Takes any Special Summoned monster for good, at no cost: the opponent's best Summon changes sides. |
 
 ## Semi-Limited (2)
 
