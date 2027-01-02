@@ -1034,6 +1034,30 @@ fn a_trap_monster_with_no_zone_to_go_back_to_goes_to_the_graveyard() {
     clean(&s);
 }
 
+/// A monster taken until the End Phase (Change of Heart) whose owner's Monster Zones are full by then (Ojama Trio): the
+/// core destroys it by the rule. With a card in the duel that watches destructions (Sacred Arrow, in a hand), the core's
+/// adjust step ran before the monster had left the field and asked for its return again and again: the engine hung (card
+/// fuzz, seed 97245, 2027-01-02). `guards.lua` keeps it where it is while it is being destroyed.
+#[test]
+fn a_returning_monster_with_no_free_zone_is_destroyed_while_destructions_are_watched() {
+    use yo3_server::engine::{Spawn, SpawnPlace};
+    const OJAMA_TRIO: u16 = 5738;
+    const HEART: u16 = 4860; // Change of Heart
+    let Some(dir) = engine_dir() else { return };
+    let [arrow, skull, imp] = [card("Sacred Arrow"), 4028, 4012];
+    let at = |team, place, cid| Spawn { team, place, cid };
+    let field = [at(1, SpawnPlace::Monster, skull), at(1, SpawnPlace::Monster, imp), at(1, SpawnPlace::Monster, imp),
+        at(0, SpawnPlace::Hand, HEART), at(0, SpawnPlace::SpellSet, OJAMA_TRIO), at(1, SpawnPlace::Hand, arrow)];
+    let decks = [(&[imp; 40][..], &[][..]), (&[imp; 40][..], &[][..])];
+    let mut s = Scenario::start_anime_field(&dir, 7, 8000, decks, &field).unwrap();
+    s.prefer(&[(1, skull), (0, imp)]);
+    s.run(&[Activate(HEART), Activate(OJAMA_TRIO)]).unwrap();
+    assert_eq!(s.count(0, "mzone", skull), 1, "{}", s.context());
+    s.run(&[EndTurn]).unwrap();
+    assert_eq!((s.count(0, "mzone", skull), s.count(1, "grave", skull)), (0, 1), "{}", s.context());
+    assert!(s.problems.is_empty(), "{:#?}", s.problems);
+}
+
 /// Card Advance asks how many cards to look at (1 to 5) before ordering them: the translator answers the most for the
 /// player, who goes straight to ordering the top cards (the number window had no words and looking at fewer never helps).
 #[test]

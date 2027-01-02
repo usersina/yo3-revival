@@ -214,6 +214,17 @@ end
 -- by the rule instead, as the core does a monster with no free Monster Zone to go back to (and sent to the Graveyard if
 -- it can't be destroyed). The wanted controller is the core's own (card::refresh_control_status): the newest control
 -- effect's player, else the owner.
+local function wanted(c)
+	local want = c:GetOwner()
+	local controls = { c:IsHasEffect(EFFECT_SET_CONTROL) }
+	local last = controls[#controls]
+	if last then
+		local v = last:GetValue()
+		if type(v) == "function" then v = v(last, c) end
+		if type(v) == "number" then want = v end
+	end
+	return want
+end
 local stranded = Effect.GlobalEffect()
 stranded:SetType(EFFECT_TYPE_FIELD + EFFECT_TYPE_CONTINUOUS)
 stranded:SetCode(EVENT_ADJUST)
@@ -223,14 +234,7 @@ stranded:SetOperation(function()
 	local g = Group.CreateGroup()
 	for c in Duel.GetFieldGroup(0, LOCATION_MZONE, LOCATION_MZONE):Iter() do
 		if c:IsType(TYPE_TRAPMONSTER) and c:IsAbleToChangeControler() then
-			local want = c:GetOwner()
-			local controls = { c:IsHasEffect(EFFECT_SET_CONTROL) }
-			local last = controls[#controls]
-			if last then
-				local v = last:GetValue()
-				if type(v) == "function" then v = v(last, c) end
-				if type(v) == "number" then want = v end
-			end
+			local want = wanted(c)
 			if want ~= c:GetControler() and Duel.GetLocationCount(want, LOCATION_SZONE, want, LOCATION_REASON_CONTROL) <= 0 then
 				g:AddCard(c)
 			end
@@ -242,3 +246,19 @@ stranded:SetOperation(function()
 	if #left > 0 then Duel.SendtoGrave(left, REASON_RULE) end
 end)
 Duel.RegisterEffect(stranded, 0)
+
+-- A monster whose control goes back to a player with no free Monster Zone: the core destroys it by the rule. An effect that
+-- watches destructions (Sacred Arrow, in any Deck) makes the core adjust before the monster has left the field; that adjust
+-- asks for the return again, skips the destruction as already under way, and does so forever: the engine hung. While it is
+-- being destroyed its control stays where it is, so the destruction goes on; one that is replaced ends the hold with it.
+local leaving = Effect.GlobalEffect()
+leaving:SetType(EFFECT_TYPE_FIELD)
+leaving:SetCode(EFFECT_CANNOT_CHANGE_CONTROL)
+leaving:SetProperty(EFFECT_FLAG_CANNOT_DISABLE + EFFECT_FLAG_IGNORE_IMMUNE)
+leaving:SetTargetRange(LOCATION_MZONE, LOCATION_MZONE)
+leaving:SetTarget(function(_, c)
+	if not c:IsStatus(STATUS_DESTROY_CONFIRMED) then return false end
+	local want = wanted(c)
+	return want ~= c:GetControler() and Duel.GetLocationCount(want, LOCATION_MZONE, want, LOCATION_REASON_CONTROL) <= 0
+end)
+Duel.RegisterEffect(leaving, 0)
