@@ -79,13 +79,13 @@ def rows(include_listed=False):
             out.append((c['name'], 'anime-only', found, c['desc']))
     with open(os.path.join(ENGINE, 'anime-cards.json'), encoding='utf-8') as f:
         anime = json.load(f)
-    rebuilt = {r['cid']: r.get('text') for r in anime['records']}
+    rebuilt = {r['code']: r.get('text') for r in anime['records']}
     mapped = [c for c in anime['cards'] if c.get('status') == 'mapped']
     animes = texts(os.path.join(CDB, 'cards-unofficial.cdb'), [c['anime'] for c in mapped])
     animes.update(texts(os.path.join(CDB, 'cards.cdb'), [c['anime'] for c in mapped if c['anime'] not in animes]))
     printed = texts(os.path.join(CDB, 'cards.cdb'), [c['official'] for c in mapped if c.get('official')])
     for c in mapped:
-        text = rebuilt.get(c['cid']) or animes.get(c['anime'])
+        text = rebuilt.get(c['anime']) or animes.get(c['anime'])
         if not text:
             continue
         found = signals(text) - signals(printed.get(c.get('official'), ''))
