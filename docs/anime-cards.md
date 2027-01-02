@@ -2,7 +2,7 @@
 
 <!-- Made by tools/engine/anime-map.py from engine/anime/cards.tsv: do not edit by hand. -->
 
-With the `anime-effects` setting on (a host sets it; a single player turns on **Anime Effects** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1081 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
+With the `anime-effects` setting on (a host sets it; a single player turns on **Anime Effects** in Desktop's Settings → Singleplayer: [playing](playing.md#anime-card-versions)), the 1096 cards below play by their anime effects, ProjectIgnis' unofficial scripts (CardScripts `915c6ff`), in NPC and player duels, and the game shows them as their anime versions: the **card profile**. The other cards, and the 3 retained or held back below, play and show as they always did. The reviewed table is the issue [#60](https://github.com/usersina/yo3-revival/issues/60); an unofficial script loading without an error is not proof of anime accuracy, only that it plays.
 
 ## The card profile
 
@@ -82,6 +82,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Castle of Dark Illusions | flags: -Flip |
 | Catapult Warrior | atk: 1000 -> 2000 |
 | Chiron the Mage | race: 32768 -> 16384 |
+| Chronomaly Crystal Skull | flags: +Special Summon only |
 | Chthonian Blast | kind: the game's card is a Trap, the anime one a Spell |
 | Clock Resonator | race: 8 -> 32 |
 | Conduction Warrior Linear Magnum Plus Minus | flags: -Special Summon only |
@@ -129,6 +130,7 @@ These cards differ from the game's in what the client draws; the profile covers 
 | Flower Cardian Clover with Boar | flags: -Special Summon only |
 | Flower Cardian Maple with Deer | flags: -Special Summon only |
 | Future Fusion | subtype: -Continuous, +Equip |
+| Galaxy Knight | atk: 2800 -> 2000 |
 | Gearspring Spirit | flags: -Special Summon only |
 | Geira Guile the Cubic King | flags: -Special Summon only |
 | Gernia | type: +Normal, -Effect<br>race: 16 -> 8 |
@@ -245,14 +247,14 @@ A card is released only when the client side of each difference is proven: the c
 
 | Category | What the client shows | Cards that differ | Test card and scenario |
 | --- | --- | ---: | --- |
-| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 37 | Wall of Ivy: its token comes when it is attacked face-up |
+| flags | nothing: Flip and Special Summon only are shown nowhere, the engine plays the anime card | 38 | Wall of Ivy: its token comes when it is attacked face-up |
 | subtype | a Spell or Trap's own kind (Continuous, Quick-Play, Equip, Field, Counter) | 33 | Fiend's Sanctuary: a Quick-Play Spell, activated on the opponent's turn |
 | type | Normal, Effect, Tuner, Ritual and the other kinds of monster | 29 | Boost Warrior: a Tuner, so it Synchro Summons |
 | deck | Main or Extra Deck: a Fusion Monster is an Extra Deck card, a Normal one a Main Deck card | 10 | Perfect Machine King: a Fusion Monster, Fusion Summoned from the Extra Deck |
 | level | Level | 16 | Rapid Warrior: Level 3, so it makes the Level 6 Synchro Monster |
 | attribute | attribute | 22 | Granadora: DARK, so Umiiruka does not raise it |
 | race | type of monster (Warrior, Beast...) | 27 | Chiron the Mage: a Beast, so Sogen does not raise it |
-| atk | ATK, also a number that is not a multiple of ten, and `?` | 16 | Pumpking the King of Ghosts: 1500 ATK, the damage it takes |
+| atk | ATK, also a number that is not a multiple of ten, and `?` | 17 | Pumpking the King of Ghosts: 1500 ATK, the damage it takes |
 | def | DEF, as ATK | 23 | Earthbound Immortal Chacu Challhua: 1600 DEF |
 | kind | Monster, Spell or Trap | 21 | Mind Control: a Trap, activated on the opponent's turn |
 
@@ -535,6 +537,12 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Chimeratech Overdragon | 511002108 |  |
 | Chiron the Mage | 511310000 |  |
 | Chosen One | 513000116 |  |
+| Chronomaly Aztec Mask Golem | 511023001 |  |
+| Chronomaly Cabrera Trebuchet | 511020011 |  |
+| Chronomaly Colossal Head | 511023002 |  |
+| Chronomaly Crystal Skull | 511002861 |  |
+| Chronomaly Moai | 511002862 |  |
+| Chronomaly Winged Sphinx | 511002863 |  |
 | Chthonian Alliance | 511002542 |  |
 | Chthonian Blast | 511002541 |  |
 | Chthonian Soldier | 511001211 |  |
@@ -811,6 +819,9 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Future Fusion | 513000094 |  |
 | Gabrion, the Timelord | 513000043 | names other anime cards |
 | Gadget Box | 511001301 |  |
+| Galaxy Dragon | 511003214 |  |
+| Galaxy Knight | 511013032 |  |
+| Galaxy Mirror Sage | 511002895 |  |
 | Ganbara Lancer | 511002772 |  |
 | Gandora-X the Dragon of Demolition | 511600050 |  |
 | Garbage Lord | 344000000 |  |
@@ -943,6 +954,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Kuribeh | 511000152 |  |
 | Kuriboh | 511002854 |  |
 | Kuriboo | 511000154 |  |
+| Kuriphoton | 511806000 |  |
 | Labyrinth Tank | 511002616 |  |
 | Larvae Moth | 511002500 |  |
 | Last Minute Cancel | 511600127 |  |
@@ -978,6 +990,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Lost Wind | 511247005 |  |
 | Lullaby of Obedience | 511000168 |  |
 | Lumenize | 511027294 |  |
+| Luminous Dragon Ritual | 511003070 |  |
 | Lunalight Black Sheep | 511002220 |  |
 | Lunalight Blue Cat | 511001286 |  |
 | Lunalight Cat Dancer | 511001289 |  |
@@ -1097,6 +1110,7 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Owner's Seal | 810000071 |  |
 | Pair Cycroid | 511002958 |  |
 | Paladin of Dark Dragon | 100000488 |  |
+| Paladin of Photon Dragon | 511600385 |  |
 | Parallel Selection | 511027651 |  |
 | Pegasus Wing | 100000526 |  |
 | Penguin Sword | 511000375 |  |
@@ -1109,6 +1123,9 @@ Temple of the Kings (5231) keeps the game's version: its anime rules would need 
 | Phantom Skyblaster | 511002834 | makes Skyblaster Token |
 | Phoenix Gearblade | 511310027 |  |
 | Phoenixian Cluster Amaryllis | 511027024 |  |
+| Photon Advancer | 511002072 |  |
+| Photon Jumper | 511002073 |  |
+| Photon Satellite | 511002101 |  |
 | Photon Thrasher | 511002816 |  |
 | Pianissimo | 511001253 |  |
 | Pinpoint Guard | 511024005 |  |
@@ -1490,6 +1507,8 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Fiend's Mirror | upstream 511002611 is a different card or a prize card |
 | Flying Elephant | added card (#75); upstream 511002505 has no script: it plays as printed |
 | Frightfur Reborn | added card (#75); upstream 511009041: a placeholder ("Replaced by OCG") with no script |
+| Galaxy Tyranno | upstream 511002848 only Xyz Summons |
+| Galaxy-Eyes Photon Dragon | upstream 511003205 adds only what it does to an Xyz Monster, and could come out by its own Tribute alone: Galactikuriboh and Photon Change Dragon could not bring it |
 | Gathering Light | added card (#75); upstream 511009330 keeps cards underneath itself, as Xyz Materials, which the client can't show |
 | Glass Slippers | added card (#75); upstream 511000433: its move to the opponent's monster after Prinzessin's battle damage never happens in the engine (scenario 2026-11-25): it plays as printed |
 | Goyo Emperor | added card (#75); upstream 511002109 calls Card.IsGoyo, which the engine's core does not have: it plays as printed |
@@ -1503,6 +1522,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Little D | upstream 511003059: the anime Normal Monster is equivalent |
 | Meotoko | upstream 511003063: the anime Normal Monster is equivalent |
 | Orgoth the Relentless | added card (#75); upstream 140000074 has no script: it plays as printed |
+| Photon Caesar | upstream 511002849 is only about being an Xyz Material |
 | Poisonous Viper | added card (#75); upstream's anime version (511002284) is typed as a Token, so it can't stay in a Deck (batch 51's smoke) |
 | Predaplant Lilizard | added card (#75); upstream 511009407: the anime version is only the printed card's draw |
 | Promotion | added card (#75); upstream's anime version (511009143) Tributes Puppet Pawn and summons Puppet Rook, Queen, Bishop or Knight, none a card of the client (batch 51's fuzz) |
@@ -1519,7 +1539,7 @@ Extra Deck), or when the research or the script is not settled. Each reason is k
 | Wolf | upstream 511003065: the anime Normal Monster is equivalent |
 | Zera the Mant | upstream 511002610 is a different card or a prize card |
 
-Every other card of the game (6,320 of 7,444 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
+Every other card of the game (6,359 of 7,501 in `engine/anime/cards.tsv`) has no anime_id: no anime version, or none we use, and keeps its current behaviour.
 
 | Card | Note |
 | --- | --- |
@@ -1840,6 +1860,18 @@ Every other card of the game (6,320 of 7,444 in `engine/anime/cards.tsv`) has no
 | Chronicle Magician | added card (#75) |
 | Chronicle Sorceress | added card (#75) |
 | Chronicler of Nephthys | added card (#75) |
+| Chronomaly Acambaro Figures | added card (#75) |
+| Chronomaly Crystal Bones | added card (#75) |
+| Chronomaly Golden Jet | added card (#75) |
+| Chronomaly Gordian Knot | added card (#75) |
+| Chronomaly Magella Globe | added card (#75) |
+| Chronomaly Mayan Machine | added card (#75) |
+| Chronomaly Moai Carrier | added card (#75) |
+| Chronomaly Mud Golem | added card (#75) |
+| Chronomaly Nebra Disk | added card (#75) |
+| Chronomaly Sol Monolith | added card (#75) |
+| Chronomaly Tula Guardian | added card (#75) |
+| Chronomaly Tuspa Rocket | added card (#75) |
 | Clear Cube | added card (#75) |
 | Clear Phantom | added card (#75) |
 | Clear Rage Golem | added card (#75) |
@@ -2287,7 +2319,20 @@ Every other card of the game (6,320 of 7,444 in `engine/anime/cards.tsv`) has no
 | Gaia the Fierce Knight Origin | added card (#75) |
 | Gaia the Magical Knight | added card (#75) |
 | Gaia the Magical Knight of Dragons | added card (#75) |
+| Galactikuriboh | added card (#75) |
+| Galaxy Brave | added card (#75) |
+| Galaxy Cleric | added card (#75) |
 | Galaxy Cyclone | added card (#75) |
+| Galaxy Defense Robot Orbital 7 | added card (#75) |
+| Galaxy Serpent | added card (#75) |
+| Galaxy Soldier | added card (#75) |
+| Galaxy Summoner | added card (#75) |
+| Galaxy War Drake | added card (#75) |
+| Galaxy Wizard | added card (#75) |
+| Galaxy Worm | added card (#75) |
+| Galaxy-Eyes Afterglow Dragon | added card (#75) |
+| Galaxy-Eyes Cloudragon | added card (#75) |
+| Galaxy-Eyes Photon Change Dragon | added card (#75) |
 | Galloping Gaia | added card (#75) |
 | Gameciel, the Sea Turtle Kaiju | added card (#75) |
 | Gamma The Electromagnet Warrior | added card (#75) |
@@ -2849,6 +2894,19 @@ Every other card of the game (6,320 of 7,444 in `engine/anime/cards.tsv`) has no
 | Phantom Gryphon | added card (#75) |
 | Phantom of Yubel | added card (#75) |
 | Phoenix Beast Gairuda | added card (#75) |
+| Photon Cerberus | added card (#75) |
+| Photon Chargeman | added card (#75) |
+| Photon Circle | added card (#75) |
+| Photon Crusher | added card (#75) |
+| Photon Delta Wing | added card (#75) |
+| Photon Emperor | added card (#75) |
+| Photon Leo | added card (#75) |
+| Photon Lizard | added card (#75) |
+| Photon Orbital | added card (#75) |
+| Photon Pirate | added card (#75) |
+| Photon Sabre Tiger | added card (#75) |
+| Photon Vanisher | added card (#75) |
+| Photon Wyvern | added card (#75) |
 | Pile Armed Dragon | added card (#75) |
 | Pilica, Descendant of Gusto | added card (#75) |
 | Pinecono | added card (#75) |
@@ -3384,6 +3442,7 @@ Every other card of the game (6,320 of 7,444 in `engine/anime/cards.tsv`) has no
 | Twilight Ninja Shingetsu | added card (#75) |
 | Twilight Rose Black Knight | added card (#75) |
 | Twilight Twin Dragons | added card (#75) |
+| Twin Photon Lizard | added card (#75) |
 | Twin Twisters | added card (#75) |
 | Two-for-One Repair Job | added card (#75) |
 | Tyrant's Tantrum | added card (#75) |

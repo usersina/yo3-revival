@@ -204,6 +204,11 @@ fn every_card_of_the_post_5ds_batches_is_in_a_pack() {
         assert!(batch.iter().all(|c| rows.contains(&c.row)), "{}: a batch card outside the pack", pack.name);
         assert_eq!(tiers.len(), 4, "{}: Common, Rare, Super and Ultra all present", pack.name);
     }
+    // And no batch was added without a pack to get its cards from.
+    let forgotten: Vec<_> = added.cards.iter().filter(|c| c.note.starts_with("Post-5D's batch") && !c.token)
+        .filter(|c| !yo3_data::added::PRINTED_PACKS.iter().any(|p| p.notes.iter().any(|n| c.note.starts_with(n))))
+        .map(|c| (&c.name, &c.note)).collect();
+    assert!(forgotten.is_empty(), "in no pack: {forgotten:?}");
 }
 
 /// The custom NPC slots (`CUSTOM_NPC_SLOTS`, 25-99) have their texts to themselves in every language: the name and help

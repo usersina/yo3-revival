@@ -265,6 +265,7 @@ The strongest cards: free card advantage, board wipes, the searches and engines 
 | Ostinato | Fusion Summons a Melodious from two cards of the Deck, and both materials come back at the End Phase: two monsters and a Fusion from one card. |
 | Speedroid Terrortop | Special Summons itself to an empty field and searches a Speedroid: a free monster and a Tuner for any deck's first Synchro Summon. |
 | Hi-Speedroid Kitedrake | Destroys every other card on the field when Synchro Summoned, from any WIND Machine Tuner and a Level 4: a field wipe from the Extra Deck. |
+| Palenque Sarcophagus | Draws 2 cards for no cost beside any Chronomaly monster: Pot of Greed for the deck. |
 
 ## Semi-Limited (2)
 

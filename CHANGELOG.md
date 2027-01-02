@@ -15,8 +15,15 @@ Older entries describe their release at the time. For current setup, use the [RE
 
 ## Unreleased
 
+- **Kite's Photon and Galaxy, and Trey's Chronomaly**: 57 printed cards, led by Galaxy-Eyes Photon Dragon, with Galaxy
+  Soldier, Galaxy Knight, Photon Emperor, Chronomaly Nebra Disk and the rest. They play with Future Boosters on and are in
+  the ZEXAL Duelists pack. Their Xyz Monsters are left out: the game can't show them. With Future Episodes on they bring
+  seven anime cards along: Galaxy Rebirth, Galaxy Shockwave, Chronomaly Resonance, Palenque Sarcophagus, Heart of Stone,
+  Thunder Pot and Orichalcum Mirage.
 - **Cathy's cats, and Trey's and Mizar's cards**: 26 more of ZEXAL's anime cards, among them Stray Cat, Monster Cat, Cat
   World, Stonehenge Shield, Final Prophecy, Damage Alteration and Dragon King's Demise. They play with Future Episodes on.
+- **A rare frozen duel is fixed.** A borrowed monster going back to a full field could stop the duel for good when a card
+  like Sacred Arrow was in someone's deck. It is now destroyed, as the rules say, and the duel goes on.
 
 ## v0.1.90 (2027-01-01)
 

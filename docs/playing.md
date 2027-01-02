@@ -646,8 +646,9 @@ the anime-only cards (cards from the anime never printed; five a pack, one of th
 that are on. With both off it isn't on the shelf. The **Fusion Dimension** pack, first on the shelf after it, holds cards printed after 5D's (Sora's
 Frightfurs, Yuri's Predaplants, Zuzu's Melodious, Celina's Lunalights) at a booster pack's price, while **Future Boosters** is on; the
 **Synchro Dimension** pack after it holds Yugo's Speedroids, Rin's Windwitches, Gong's Superheavy Samurai, Shinji's
-Battlewasps and the Flower Cardians, the **Ritual Dimension** pack Aura's Prediction Princesses, and the **ZEXAL Duelists**, **ARC-V
-Duelists** and **VRAINS Duelists** packs the other cards those series' duelists played.
+Battlewasps and the Flower Cardians, the **Ritual Dimension** pack Aura's Prediction Princesses, the **ZEXAL Duelists** pack
+Kite's Photon and Galaxy, Trey's Chronomaly and the other cards that series' duelists played, and the **ARC-V Duelists** and
+**VRAINS Duelists** packs theirs.
 
 **Purchase Special Packs** has three packs of this project (200 BP each; the original's were event prizes whose contents are
 lost). Each of their rarer cards is a Rare 75% of the time, a Super Rare 18%, an Ultra Rare 6% and a Secret Rare 1%:

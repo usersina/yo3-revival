@@ -427,9 +427,10 @@ monster"), kept as it is. At ∞ (`tests/infinite_lp.rs`): Mirror Shade pays not
 ∞ LP stay; Giant Sky Sword needs 1000 or less LP.
 
 **Batch 38** (rows 8951-8976, `tests/anime_only_38.rs`): 26 of Cathy Katherine's, Trey's and Mizar's cards (stand-ins
-3700-3725). Left out, having nothing to work with here: Chronomaly Resonance, Palenque Sarcophagus, Heart of Stone, Thunder
-Pot and Orichalcum Mirage (no "Chronomaly" monster), Number Lifter, Atlandis Invitation, Tachyon Drive, Tachyon Cannon and
-Tachyon Unit (all Xyz Monsters' support) and Galaxy Rebirth (no "Galaxy" monster). Sunken Kingdom stays for its WATER
+3700-3725). Left out, having nothing to work with here: Number Lifter, Atlandis Invitation, Tachyon
+Drive, Tachyon Cannon and Tachyon Unit (all Xyz Monsters' support). Chronomaly Resonance, Palenque Sarcophagus, Heart of
+Stone, Thunder Pot, Orichalcum Mirage and Galaxy Rebirth, and batch 37's Galaxy Shockwave, waited for the printed monsters
+they name (after 5D's, batches 13 and 14) and came with them. Sunken Kingdom stays for its WATER
 monsters' 300 ATK. Three overrides: Ergosphere wants its dragon face-up, Dragon King's Demise counts the ATK the Dragons had
 on the field, and Catnip Turbine goes only on a monster of its player's.
 
@@ -756,6 +757,19 @@ What each rule brought, and what it left out:
   half works. The five scripts the card tool flags for a first card unchecked read their own targets: no override.
   Lunalight Masquerade widens Fusion Materials (`tests/material_search.rs`). Tested in `tests/lunalight.rs` (5
   scenarios). No ∞ cases and no Revival Season limits. They join the Fusion Dimension pack (301; Leo Dancer Ultra).
+- **After 5D's, batch 13 (2027-01-02):** Kite's Photon and Galaxy (ZEXAL), the first of the partners ZEXAL's anime-only
+  support needs: the 38 monsters that do something without an Xyz Monster, and Luminous Dragon Ritual, as rows 8977-9015
+  ("Post-5D's batch 13: Kite Tenjo's Photon and Galaxy (ZEXAL)"). Left out: Photon Slasher and Galaxy-Eyes Tachyon Primal,
+  which only work beside an Xyz Monster, and the two themes' printed Spells and Traps. Galactikuriboh came off
+  `named.tsv`'s skip list: most of its effects want no Xyz Monster. Rows 9034 and 9035 are the anime-only Galaxy Shockwave and
+  Galaxy Rebirth. Galaxy-Eyes Photon Dragon, Galaxy Tyranno and Photon Caesar stay printed with anime versions on: their
+  anime effects are about Xyz Monsters, and the anime dragon could only come out by its own Tribute. Tested in
+  `tests/photon_galaxy.rs` (34 scenarios).
+- **After 5D's, batch 14 (2027-01-02):** Trey's Chronomaly (ZEXAL): its 18 monsters as rows 9016-9033 ("Post-5D's batch 14:
+  Trey's Chronomaly (ZEXAL)"), and the anime-only Chronomaly Resonance, Palenque Sarcophagus, Heart of Stone, Thunder Pot and
+  Orichalcum Mirage as rows 9036-9040. Palenque Sarcophagus (two cards for nothing) is Limited in Revival Season. Two
+  overrides: Resonance does nothing when the hand has no monster left to bring, and Heart of Stone answers only its player's
+  attacks. Tested in `tests/chronomaly.rs` (22 scenarios). Both batches join the ZEXAL Duelists pack (304).
 
 ### Yu-Gi-Oh! R and GX manga coverage
 

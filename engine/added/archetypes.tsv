@@ -78,11 +78,11 @@ setcode	decision	example	reason
 0x0050	out	Venom Boa	later: Venom Fusion Dragons (ARC-V)
 0x0051	out	Gadget Arms	generic: Gadget (Cyberse)
 0x0052	out	Fairy Guardian	generic: Guardian
-0x0055	out	Photon Generator Unit	later: Photon (ZEXAL)
+0x0055	out	Photon Generator Unit	later: Photon (ZEXAL); its monsters are in by hand (after 5D's, batch 13)
 0x0057	in	Barrier Resonator	
 0x005a	out	Bolt Penguin	generic: Penguin
 0x005b	in	Cherry Inmato	
-0x005c	out	Andro Sphinx	later: Chronomaly (ZEXAL)
+0x005c	out	Andro Sphinx	later: Chronomaly (ZEXAL); its monsters are in by hand (after 5D's, batch 14)
 0x005d	in	Ultimate Insect LV1	
 0x005e	in	Dark Mimic LV1	
 0x005f	in	Mystic Swordsman LV2	
