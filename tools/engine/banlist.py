@@ -111,7 +111,7 @@ def page(rows):
     off = [(name, copies, n) for name, copies, _, _, n in rows if n is not None]
     if off:
         out += ['## With More Cards off', '',
-                'A host can keep the cards the game never had out of play (`more-cards` off, [added cards](added-cards.md#more-cards-the-setting)). '
+                'A host can keep the cards the game never had out of play (both Boosters groups off, [added cards](added-cards.md#the-card-switches)). '
                 'These rows exist only because of those cards, so they go back to their copies without them.', '',
                 '| Card | Copies | Without More Cards |', '| --- | --- | --- |']
         out += ['| %s | %d | %d |' % (name.replace('|', '\\|'), copies, n) for name, copies, n in off]
